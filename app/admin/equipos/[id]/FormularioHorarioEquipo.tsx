@@ -1,0 +1,226 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+type Cancha = { id: string; nombre: string }
+type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
+type Entrenador = { id: string; nombre: string }
+
+function aMinutos(horaHHMM: string): number {
+  const [h, m] = horaHHMM.split(':').map(Number)
+  return h * 60 + m
+}
+
+function minutosAHora(totalMinutos: number): string {
+  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
+  const horas = Math.floor(minutosEnDia / 60)
+  const minutos = minutosEnDia % 60
+  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
+}
+
+export default function FormularioHorarioEquipo({
+  equipoId, pabellones, entrenadores, entrenadorPrincipalId,
+}: {
+  equipoId: string
+  pabellones: Pabellon[]
+  entrenadores: Entrenador[]
+  entrenadorPrincipalId: string | null
+}) {
+  const [mostrar, setMostrar] = useState(false)
+  const [diaSemana, setDiaSemana] = useState('')
+  const [hora, setHora] = useState('')
+  const [horaFin, setHoraFin] = useState('')
+
+  function cambiarHoraInicio(nuevaHora: string) {
+    const horaAnterior = hora
+    setHora(nuevaHora)
+
+    if (!horaFin) {
+      // Sin hora fin todavía: sugerimos 90 minutos por defecto
+      setHoraFin(minutosAHora(aMinutos(nuevaHora) + 90))
+    } else if (horaAnterior) {
+      // Ya había una duración marcada: la mantenemos, desplazando el fin
+      const duracionActual = aMinutos(horaFin) - aMinutos(horaAnterior)
+      setHoraFin(minutosAHora(aMinutos(nuevaHora) + duracionActual))
+    }
+  }
+
+  const [pabellonId, setPabellonId] = useState('')
+  const [canchaId, setCanchaId] = useState('')
+  const [entrenadorId, setEntrenadorId] = useState(entrenadorPrincipalId ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const router = useRouter()
+  const supabase = crearClienteSupabase()
+
+  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
+
+  useEffect(() => {
+    if (canchasDelPabellon.length === 1 && canchaId !== canchasDelPabellon[0].id) {
+      setCanchaId(canchasDelPabellon[0].id)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pabellonId])
+
+  async function crear(evento: React.FormEvent) {
+    evento.preventDefault()
+
+    if (diaSemana === '' || !hora || !horaFin || !canchaId || !entrenadorId) {
+      setError('Completa día, hora de inicio, hora de fin, pabellón/cancha y entrenador.')
+      return
+    }
+
+    const duracionNum = aMinutos(horaFin) - aMinutos(hora)
+
+    if (duracionNum <= 0) {
+      setError('La hora de fin debe ser posterior a la hora de inicio.')
+      return
+    }
+
+    setError(null)
+    setGuardando(true)
+
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+
+    const { data: existentes, error: errorConsulta } = await supabase
+      .from('horarios_recurrentes')
+      .select('id, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
+      .eq('cancha_id', canchaId)
+      .eq('dia_semana', Number(diaSemana))
+
+    if (errorConsulta) {
+      setGuardando(false)
+      setError('No se ha podido comprobar disponibilidad: ' + errorConsulta.message)
+      return
+    }
+
+    const inicioNuevo = aMinutos(hora)
+    const finNuevo = inicioNuevo + duracionNum
+
+    const conflictos = (existentes ?? []).filter((h: any) => {
+      const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
+      if (!activo) return false
+      const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
+      const finExistente = inicioExistente + (h.duracion_minutos ?? 90)
+      // Dos franjas se solapan si una empieza antes de que la otra termine, en ambos sentidos
+      return inicioNuevo < finExistente && inicioExistente < finNuevo
+    })
+
+    if (conflictos.length > 0) {
+      setGuardando(false)
+      const lista = conflictos
+        .map((c: any) => `${c.equipos?.nombre ?? '—'} de ${c.hora_inicio.slice(0, 5)} a ${
+          new Date(0, 0, 0, 0, aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90)).toTimeString().slice(0, 5)
+        }`)
+        .join(', ')
+      setError(
+        `No se puede crear: se solapa con ${lista} en esa misma cancha y día (${nombreDia(Number(diaSemana))}). Cambia la hora, la duración, la cancha, o modifica primero el horario existente.`
+      )
+      return
+    }
+
+    const { error } = await supabase.from('horarios_recurrentes').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: Number(diaSemana),
+      hora_inicio: hora,
+      duracion_minutos: duracionNum,
+      entrenador_habitual_id: entrenadorId,
+    })
+
+    setGuardando(false)
+
+    if (error) {
+      setError('No se ha podido crear: ' + error.message)
+      return
+    }
+
+    setDiaSemana(''); setHora(''); setHoraFin(''); setPabellonId(''); setCanchaId('')
+    setMostrar(false)
+    router.refresh()
+  }
+
+  if (!mostrar) {
+    return (
+      <button
+        onClick={() => setMostrar(true)}
+        className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50"
+      >
+        + Añadir horario recurrente
+      </button>
+    )
+  }
+
+  return (
+    <form onSubmit={crear} className="bg-gray-50 border border-gray-200 rounded-md p-3">
+      <div className="flex flex-wrap gap-2 items-end">
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Día</label>
+          <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+            <option value="">Selecciona…</option>
+            {DIAS_SEMANA.map((d) => <option key={d.valor} value={d.valor}>{d.etiqueta}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Hora</label>
+          <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28" />
+        </div>
+
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Hora fin</label>
+          <input
+            type="time"
+            step={60}
+            value={horaFin}
+            onChange={(e) => setHoraFin(e.target.value)}
+            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Pabellón</label>
+          <select value={pabellonId} onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+            <option value="">Selecciona…</option>
+            {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          </select>
+        </div>
+
+        {canchasDelPabellon.length > 1 && (
+          <div>
+            <label className="block text-xs text-gray-500 mb-1">Cancha</label>
+            <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+              <option value="">Selecciona…</option>
+              {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs text-gray-500 mb-1">Entrenador</label>
+          <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+            <option value="">Selecciona…</option>
+            {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
+          </select>
+        </div>
+
+        <button type="submit" disabled={guardando} className="text-sm bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+          {guardando ? 'Comprobando…' : 'Crear'}
+        </button>
+        <button type="button" onClick={() => setMostrar(false)} className="text-xs text-gray-500">
+          Cancelar
+        </button>
+      </div>
+      {entrenadorPrincipalId && (
+        <p className="text-xs text-gray-400 mt-2">
+          El entrenador viene sugerido por defecto según el entrenador principal del equipo — puedes cambiarlo si este horario en concreto lo lleva otra persona.
+        </p>
+      )}
+      {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+    </form>
+  )
+}

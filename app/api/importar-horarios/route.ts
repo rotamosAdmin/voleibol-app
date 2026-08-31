@@ -1,0 +1,225 @@
+import { NextResponse } from 'next/server'
+import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+const DIAS_TEXTO: Record<string, number> = {
+  domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
+  jueves: 4, viernes: 5, sabado: 6, sábado: 6,
+}
+
+function aMinutos(horaHHMM: string): number {
+  const [h, m] = horaHHMM.split(':').map(Number)
+  return h * 60 + m
+}
+
+function horaValida(hora: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(hora)
+}
+
+// Parser de CSV sencillo, admite campos entre comillas con el separador
+// dentro. El separador se recibe como parámetro (";" para el formato
+// español de Excel, "," para el formato internacional).
+function parsearCSV(texto: string, separador: string): string[][] {
+  const filas: string[][] = []
+  let fila: string[] = []
+  let campo = ''
+  let dentroComillas = false
+
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]
+    if (dentroComillas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++ }
+      else if (c === '"') { dentroComillas = false }
+      else { campo += c }
+    } else {
+      if (c === '"') dentroComillas = true
+      else if (c === separador) { fila.push(campo); campo = '' }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && texto[i + 1] === '\n') i++
+        fila.push(campo); campo = ''
+        if (fila.some((v) => v !== '')) filas.push(fila)
+        fila = []
+      } else { campo += c }
+    }
+  }
+  if (campo !== '' || fila.length > 0) { fila.push(campo); filas.push(fila) }
+  return filas
+}
+
+// Detecta si el archivo usa ";" (formato español/Excel) o "," (formato
+// internacional), mirando solo la primera línea (la cabecera).
+function detectarSeparador(texto: string): string {
+  const primeraLinea = texto.split(/\r?\n/)[0] ?? ''
+  const puntosYComa = (primeraLinea.match(/;/g) ?? []).length
+  const comas = (primeraLinea.match(/,/g) ?? []).length
+  return puntosYComa >= comas ? ';' : ','
+}
+
+export async function POST(peticion: Request) {
+  const supabase = await crearClienteSupabaseServidor()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
+  }
+
+  const { data: perfil } = await supabase.from('perfiles').select('rol').eq('id', user.id).single()
+  if (perfil?.rol !== 'admin') {
+    return NextResponse.json({ error: 'Solo un administrador puede importar' }, { status: 403 })
+  }
+
+  const { contenidoCSV } = await peticion.json()
+  if (!contenidoCSV) {
+    return NextResponse.json({ error: 'No se ha recibido ningún archivo' }, { status: 400 })
+  }
+
+  // Quitamos el BOM (marcador de codificación) si el archivo lo trae
+  const textoLimpio = contenidoCSV.replace(/^\uFEFF/, '')
+  const separador = detectarSeparador(textoLimpio)
+  const filas = parsearCSV(textoLimpio, separador)
+  if (filas.length < 2) {
+    return NextResponse.json({ error: 'El archivo está vacío o no tiene filas de datos' }, { status: 400 })
+  }
+
+  const cabecera = filas[0].map((c) => c.trim().toLowerCase())
+  const columnas = ['equipo', 'dia_semana', 'hora_inicio', 'hora_fin', 'pabellon', 'cancha', 'entrenador']
+  const indices = columnas.map((c) => cabecera.indexOf(c))
+
+  if (indices.some((i) => i === -1)) {
+    return NextResponse.json({
+      error: `La cabecera del CSV debe tener exactamente estas columnas: ${columnas.join(', ')}`,
+    }, { status: 400 })
+  }
+
+  // Cargamos de una vez todo lo necesario para resolver nombres → id
+  const [{ data: equipos }, { data: pabellones }, { data: entrenadores }, { data: horariosExistentes }] =
+    await Promise.all([
+      supabase.from('equipos').select('id, nombre'),
+      supabase.from('pabellones').select('id, nombre, canchas(id, nombre)'),
+      supabase.from('perfiles').select('id, nombre').eq('rol', 'entrenador'),
+      supabase.from('horarios_recurrentes').select('cancha_id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta'),
+    ])
+
+  const buscarEquipo = (nombre: string) =>
+    equipos?.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+
+  const buscarPabellon = (nombre: string) =>
+    (pabellones as any[])?.find((p) => p.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+
+  const buscarEntrenador = (nombre: string) =>
+    entrenadores?.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+
+  const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
+
+  const resultados: { fila: number; estado: 'ok' | 'error'; mensaje: string }[] = []
+  const nuevosParaConflicto: { cancha_id: string; dia_semana: number; inicio: number; fin: number; fila: number }[] = []
+
+  const filasDatos = filas.slice(1)
+
+  for (let idx = 0; idx < filasDatos.length; idx++) {
+    const numeroFila = idx + 2 // +2: la fila 1 es la cabecera, y es 1-indexado para el usuario
+    const cols = filasDatos[idx]
+    const valor = (nombreColumna: string) => (cols[indices[columnas.indexOf(nombreColumna)]] ?? '').trim()
+
+    const nombreEquipo = valor('equipo')
+    const nombreDiaTexto = valor('dia_semana')
+    const horaInicio = valor('hora_inicio')
+    const horaFin = valor('hora_fin')
+    const nombrePabellon = valor('pabellon')
+    const nombreCancha = valor('cancha')
+    const nombreEntrenador = valor('entrenador')
+
+    if (!nombreEquipo || !nombreDiaTexto || !horaInicio || !horaFin || !nombrePabellon || !nombreCancha || !nombreEntrenador) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Faltan datos en alguna columna.' })
+      continue
+    }
+
+    const equipo = buscarEquipo(nombreEquipo)
+    if (!equipo) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `No existe ningún equipo llamado "${nombreEquipo}".` })
+      continue
+    }
+
+    const diaSemana = DIAS_TEXTO[nombreDiaTexto.trim().toLowerCase()]
+    if (diaSemana === undefined) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `"${nombreDiaTexto}" no es un día de la semana válido (usa Lunes, Martes...).` })
+      continue
+    }
+
+    if (!horaValida(horaInicio) || !horaValida(horaFin)) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'La hora debe tener formato HH:MM (ej. 17:00).' })
+      continue
+    }
+
+    const inicioMin = aMinutos(horaInicio)
+    const finMin = aMinutos(horaFin)
+    if (finMin <= inicioMin) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'La hora de fin debe ser posterior a la hora de inicio.' })
+      continue
+    }
+
+    const pabellon = buscarPabellon(nombrePabellon)
+    if (!pabellon) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `No existe ningún pabellón llamado "${nombrePabellon}".` })
+      continue
+    }
+
+    const cancha = (pabellon.canchas as any[])?.find((c) => c.nombre.trim().toLowerCase() === nombreCancha.trim().toLowerCase())
+    if (!cancha) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `El pabellón "${nombrePabellon}" no tiene ninguna cancha llamada "${nombreCancha}".` })
+      continue
+    }
+
+    const entrenador = buscarEntrenador(nombreEntrenador)
+    if (!entrenador) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `No existe ningún entrenador llamado "${nombreEntrenador}".` })
+      continue
+    }
+
+    // Comprobar solapamiento con horarios YA existentes en esa cancha/día
+    const conflictoExistente = (horariosExistentes ?? []).find((h: any) => {
+      if (h.cancha_id !== cancha.id || h.dia_semana !== diaSemana) return false
+      const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
+      if (!activo) return false
+      const hInicio = aMinutos(h.hora_inicio.slice(0, 5))
+      const hFin = hInicio + (h.duracion_minutos ?? 90)
+      return inicioMin < hFin && hInicio < finMin
+    })
+    if (conflictoExistente) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Se solapa con un horario ya existente en esa cancha y día.' })
+      continue
+    }
+
+    // Comprobar solapamiento con otras filas de este mismo CSV
+    const conflictoEnLote = nuevosParaConflicto.find((n) =>
+      n.cancha_id === cancha.id && n.dia_semana === diaSemana &&
+      inicioMin < n.fin && n.inicio < finMin
+    )
+    if (conflictoEnLote) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `Se solapa con la fila ${conflictoEnLote.fila} de este mismo archivo.` })
+      continue
+    }
+
+    const { error: errorInsercion } = await supabase.from('horarios_recurrentes').insert({
+      equipo_id: equipo.id,
+      cancha_id: cancha.id,
+      dia_semana: diaSemana,
+      hora_inicio: horaInicio,
+      duracion_minutos: finMin - inicioMin,
+      entrenador_habitual_id: entrenador.id,
+    })
+
+    if (errorInsercion) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + errorInsercion.message })
+      continue
+    }
+
+    nuevosParaConflicto.push({ cancha_id: cancha.id, dia_semana: diaSemana, inicio: inicioMin, fin: finMin, fila: numeroFila })
+    resultados.push({ fila: numeroFila, estado: 'ok', mensaje: `${nombreEquipo} — ${nombreDiaTexto} ${horaInicio}-${horaFin}` })
+  }
+
+  const okCount = resultados.filter((r) => r.estado === 'ok').length
+  const errorCount = resultados.filter((r) => r.estado === 'error').length
+
+  return NextResponse.json({ total: resultados.length, ok: okCount, errores: errorCount, resultados })
+}

@@ -1,0 +1,85 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from './zonaHoraria'
+import { tipoBalonDeEquipo } from './clasificacionEquipos'
+
+/**
+ * Comprueba los horarios recurrentes de HOY para este entrenador y, si
+ * todavía no existe una sesión generada para alguno de ellos, la crea —
+ * calculando el tipo de balón correcto (V4000 o V5000) según el tipo de
+ * liga del equipo.
+ * Es seguro llamarla en cada visita: si la sesión ya existe, no duplica
+ * nada (se apoya en el índice único de la base de datos).
+ *
+ * Devuelve las sesiones de hoy para este entrenador (excluyendo las
+ * canceladas).
+ */
+export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId: string) {
+  const { fechaISO, diaSemana } = fechaHoyEnZonaClub()
+
+  const { data: horarios, error: errorHorarios } = await supabase
+    .from('horarios_recurrentes')
+    .select('id, equipo_id, cancha_id, hora_inicio, entrenador_habitual_id, equipos(tipo_liga)')
+    .eq('entrenador_habitual_id', usuarioId)
+    .eq('dia_semana', diaSemana)
+    .lte('vigente_desde', fechaISO)
+    .or(`vigente_hasta.is.null,vigente_hasta.gte.${fechaISO}`)
+
+  if (errorHorarios) {
+    throw new Error('No se han podido consultar los horarios recurrentes: ' + errorHorarios.message)
+  }
+
+  if (horarios && horarios.length > 0) {
+    const filasNuevas = await Promise.all(
+      horarios.map(async (horario: any) => {
+        const tipoBalon = tipoBalonDeEquipo(horario.equipos?.tipo_liga ?? null)
+
+        const { data: disponibles } = await supabase.rpc('balones_disponibles_cancha', {
+          p_cancha_id: horario.cancha_id,
+          p_tipo_balon: tipoBalon,
+        })
+
+        return {
+          horario_recurrente_id: horario.id,
+          equipo_id: horario.equipo_id,
+          cancha_id: horario.cancha_id,
+          entrenador_asignado_id: horario.entrenador_habitual_id,
+          entrenador_real_id: horario.entrenador_habitual_id,
+          fecha_hora: construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5)),
+          tipo_balon: tipoBalon,
+          balones_recibidos: disponibles ?? 0,
+          estado: 'pendiente' as const,
+        }
+      })
+    )
+
+    const { error: errorInsercion } = await supabase
+      .from('sesiones')
+      .upsert(filasNuevas, {
+        onConflict: 'horario_recurrente_id,fecha_hora',
+        ignoreDuplicates: true,
+      })
+
+    if (errorInsercion) {
+      throw new Error('No se han podido generar las sesiones de hoy: ' + errorInsercion.message)
+    }
+  }
+
+  const { data: sesionesDeHoy, error: errorLectura } = await supabase
+    .from('sesiones')
+    .select(`
+      id, fecha_hora, balones_recibidos, balones_perdidos, estado,
+      equipos ( nombre ),
+      canchas ( nombre, pabellones ( nombre ) )
+    `)
+    .or(`entrenador_asignado_id.eq.${usuarioId},entrenador_real_id.eq.${usuarioId}`)
+    .neq('estado', 'cancelada')
+    .gte('fecha_hora', `${fechaISO}T00:00:00`)
+    .lt('fecha_hora', `${fechaISO}T23:59:59`)
+    .order('fecha_hora')
+
+  if (errorLectura) {
+    throw new Error('No se han podido cargar las sesiones de hoy: ' + errorLectura.message)
+  }
+
+  return sesionesDeHoy ?? []
+}
