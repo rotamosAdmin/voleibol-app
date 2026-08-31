@@ -1,0 +1,165 @@
+# Arquitectura del proyecto
+
+> Reconstruida por inspección directa del código. Fuente de verdad: el propio
+> repositorio. No se documenta nada que no exista en el código.
+
+## Árbol comentado
+
+```
+voleibol-app/
+├── middleware.ts              # Guarda de sesión + rutas públicas
+├── page.tsx                   # ⚠ Duplicado de app/page.tsx, fuera de app/ (no lo sirve Next.js — código muerto)
+├── lib/
+│   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
+│   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
+│   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
+│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes
+│   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
+│   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
+│   ├── diasSemana.ts          # Catálogo de días de la semana (orden de visualización lunes→domingo)
+│   └── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
+├── app/
+│   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
+│   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
+│   ├── login/page.tsx
+│   ├── recuperar-contrasena/page.tsx
+│   ├── restablecer-contrasena/page.tsx
+│   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
+│   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
+│   │   ├── page.tsx             # Resumen (contadores)
+│   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores)
+│   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
+│   │   ├── horarios/            # CRUD horarios recurrentes (vista plana, alternativa a la ficha de equipo)
+│   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
+│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV
+│   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
+│   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
+│   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
+│   ├── entrenador/              # Sección de entrenador (protegida solo por middleware — ver riesgos)
+│   │   ├── layout.tsx           # Cabecera con accesos a cuadrante/puntual/incidencia
+│   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador)
+│   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar, finalizar
+│   │   ├── puntual/              # Crear entrenamiento puntual
+│   │   ├── incidencia/nueva/     # Reportar incidencia (de sesión, de partido, o general)
+│   │   └── cuadrante/            # Cuadrante semanal de solo lectura
+│   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
+│   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
+│   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
+│   │   ├── importar-horarios/route.ts   # POST — importa horarios recurrentes desde CSV (admin only)
+│   │   └── notificar-incidencia/route.ts# POST — envía email a los admins al crear una incidencia
+│   ├── globals.css              # Paleta de marca (variables CSS) + restos del scaffold de create-next-app
+│   ├── favicon.ico / icon.png
+├── public/
+│   └── escudo.png                # Escudo real del club (el resto son SVG de ejemplo de create-next-app)
+├── docs/
+│   ├── schema.sql                 # Volcado del esquema de Supabase — fuente de verdad de la base de datos
+│   ├── PROJECT_HISTORY.md         # Contexto funcional e histórico (no técnico)
+│   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría
+└── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
+```
+
+## Tecnologías y dependencias (de `package.json`)
+
+| Paquete | Versión | Uso |
+|---|---|---|
+| `next` | 16.3.3 | Framework (App Router) |
+| `react` / `react-dom` | 19.2.8 | UI |
+| `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
+| `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
+| `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
+| `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
+| `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
+
+No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
+`next/image` en todas las imágenes (escudo, fotos de incidencias).
+
+## Flujo de navegación
+
+```
+                         ┌───────────────┐
+                         │   middleware   │  ── no autenticado + ruta no pública ──► /login
+                         └───────┬───────┘
+                                 │ autenticado
+                                 ▼
+                         ┌───────────────┐
+                         │   "/" (app/page.tsx) │
+                         └───────┬───────┘
+                    rol='admin'  │  rol≠'admin'
+              ┌──────────────────┴──────────────────┐
+              ▼                                      ▼
+     /admin (layout re-comprueba rol)        /entrenador (sin comprobación de rol)
+       ├─ /admin                              ├─ /entrenador            (sesiones de hoy)
+       ├─ /admin/equipos[/:id]                ├─ /entrenador/sesion/:id (contadores de balones)
+       ├─ /admin/pabellones                   ├─ /entrenador/puntual    (crear entrenamiento suelto)
+       ├─ /admin/horarios                     ├─ /entrenador/incidencia/nueva
+       ├─ /admin/entrenadores                 └─ /entrenador/cuadrante  (solo lectura)
+       ├─ /admin/cuadrante[/importar]
+       ├─ /admin/reasignaciones
+       ├─ /admin/estadisticas
+       └─ /admin/incidencias
+```
+
+## Componentes principales
+
+- **Server Components** (páginas `page.tsx` bajo `app/`): hacen la carga de
+  datos inicial vía `crearClienteSupabaseServidor()` y pasan props a
+  Client Components.
+- **Client Components** (`'use client'`, ficheros con nombre en mayúscula
+  tipo `FilaEquipo.tsx`, `FormularioX.tsx`): manejan formularios, estado
+  local y llamadas directas a Supabase desde el navegador
+  (`crearClienteSupabase()`), típicamente seguidas de `router.refresh()`.
+- Patrón repetido: cada entidad administrable tiene un par
+  `FormularioX.tsx` (alta) + `FilaX.tsx` (edición/borrado inline), listado
+  por la página `page.tsx` correspondiente.
+- `PantallaSesion.tsx` concentra toda la lógica de la pantalla del
+  entrenador: contadores de balones, reasignación, nota de horario,
+  cancelación y finalización.
+
+## APIs (Route Handlers)
+
+Todas viven en `app/api/*/route.ts`, corren en el servidor y usan
+`crearClienteSupabaseServidor()` para identificar al usuario y, cuando hace
+falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
+
+| Ruta | Método | Auth | Qué hace |
+|---|---|---|---|
+| `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes que el nombre no esté repetido. |
+| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
+| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
+| `/api/notificar-incidencia` | POST | usuario autenticado | Envía un email HTML (con foto incrustada si la hay) a todos los `perfiles` con `rol='admin'`, vía Gmail SMTP + `nodemailer`. |
+
+**Server Actions:** No encontrado — el proyecto no usa `'use server'` en
+ningún fichero; toda la escritura desde el cliente pasa por el SDK de
+Supabase (sujeta a RLS) o por estas rutas API.
+
+## Middleware
+
+`middleware.ts` corre en casi todas las rutas (`matcher` excluye
+`_next/static`, `_next/image` y `favicon.ico`). Refresca la sesión de
+Supabase en cada petición y aplica dos reglas:
+
+- No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
+  `/restablecer-contrasena`) → redirige a `/login`.
+- Autenticado intentando entrar en `/login` → redirige a `/`.
+
+No comprueba **rol** — eso lo hace cada layout/página por su cuenta
+(`admin/layout.tsx` sí lo hace; `entrenador/layout.tsx` no).
+
+## Autenticación
+
+Supabase Auth con email + contraseña. Alta de entrenadores por invitación
+(`inviteUserByEmail`, admin-only). Recuperación de contraseña vía
+`resetPasswordForEmail` + página `/restablecer-contrasena` que usa la sesión
+temporal que el propio enlace de Supabase concede. El perfil de aplicación
+(`perfiles`, con `rol` y `activo`) es una tabla separada de `auth.users`,
+enlazada 1:1 por `id` (FK con `ON DELETE CASCADE`).
+
+## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SMTP_USER`
+- `SMTP_PASSWORD`
+
+No existe `.env.example` en el repositorio — No encontrado.
