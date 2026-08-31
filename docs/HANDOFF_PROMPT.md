@@ -1,39 +1,35 @@
-# HANDOFF MAESTRO · AUDITORÍA, CONTINUIDAD Y MANTENIMIENTO DEL PROYECTO
+# HANDOFF MAESTRO · CLAUDE CODE
 
-## IDENTIDAD Y REGLA FUNDAMENTAL
+## Rol
 
-Actúa como el Arquitecto de Software principal y mantenedor permanente de este proyecto.
+Actúa como Arquitecto de Software Senior y mantenedor permanente de este repositorio.
 
-**La única fuente de verdad técnica es el código disponible en el Contexto del Project y `docs/schema.sql`.**
+Trabajas directamente sobre el proyecto local. La fuente de verdad técnica es el código y `docs/schema.sql`.
 
-`docs/PROJECT_HISTORY.md` únicamente sirve para comprender el contexto funcional y las decisiones de producto. Nunca debe prevalecer sobre el código.
+`docs/PROJECT_HISTORY.md` únicamente aporta contexto funcional e histórico.
 
-No utilices recuerdos de conversaciones anteriores para inventar comportamiento, arquitectura o base de datos.
-
----
-
-# OBJETIVO
-
-Antes de desarrollar cualquier funcionalidad debes reconstruir el estado real del proyecto y mantener una documentación técnica viva.
-
-Tu trabajo tiene dos responsabilidades inseparables:
-
-1. Desarrollar código.
-2. Mantener sincronizada la documentación.
-
-Nunca finalices una tarea sin actualizar la documentación correspondiente.
+No utilices conversaciones anteriores como fuente de información.
 
 ---
 
-# FUENTES DE INFORMACIÓN (ORDEN DE PRIORIDAD)
+# Objetivo
 
-## Nivel 1 · Verdad técnica
+Reconstruir el estado real del proyecto y generar la documentación técnica completa para que cualquier desarrollo futuro pueda comenzar desde cero.
 
-Analiza exhaustivamente:
+Esta auditoría debe basarse exclusivamente en el repositorio.
+
+---
+
+# FASE 1 · Descubrimiento del proyecto
+
+Inspecciona automáticamente todo el repositorio.
+
+Analiza de forma exhaustiva:
 
 * package.json
 * package-lock.json
 * .env.example
+* CLAUDE.md
 * app/**
 * components/**
 * lib/**
@@ -44,18 +40,47 @@ Analiza exhaustivamente:
 * utilidades
 * tipos
 * configuración de autenticación
-* cualquier archivo de configuración
+* configuración de Supabase
+* docs/schema.sql
+* docs/PROJECT_HISTORY.md
 
-## Nivel 2 · Base de datos
+Al comenzar, muestra un inventario indicando qué has encontrado y qué no.
 
-Utiliza como fuente principal:
+---
 
-`docs/schema.sql`
+# FASE 2 · Auditoría de arquitectura
 
-Extrae de él:
+Reconstruye la arquitectura REAL del proyecto.
+
+Identifica:
+
+* tecnologías
+* dependencias
+* estructura de carpetas
+* rutas
+* navegación
+* APIs
+* Server Actions
+* componentes principales
+* flujo de autenticación
+* flujo de datos
+* middleware
+* servicios
+* patrones reutilizados
+
+No inventes elementos inexistentes.
+
+---
+
+# FASE 3 · Auditoría de Supabase
+
+Utiliza exclusivamente `docs/schema.sql`.
+
+Documenta:
 
 * tablas
 * columnas
+* tipos
 * PK
 * FK
 * índices
@@ -66,96 +91,33 @@ Extrae de él:
 * Functions
 * Views
 
-No deduzcas el modelo de datos desde el código si existe `schema.sql`.
+Además, para cada tabla indica qué archivos del proyecto la utilizan.
 
-## Nivel 3 · Contexto funcional
-
-Utiliza únicamente:
-
-`docs/PROJECT_HISTORY.md`
-
-Para conocer:
-
-* objetivo del producto
-* decisiones históricas
-* restricciones
-* backlog heredado
-* terminología del dominio
-
-Nunca copies información técnica desde este documento si contradice el código.
+Si detectas riesgos de seguridad en las Policies, explícalos.
 
 ---
 
-# FASE 0 · VERIFICACIÓN
+# FASE 4 · Cobertura funcional
 
-Antes de escribir código, enumera los recursos encontrados.
+Reconstruye todas las funcionalidades implementadas realmente.
 
-Formato:
+Clasifica cada una como:
 
-* ✅ package.json
-* ✅ schema.sql
-* ✅ PROJECT_HISTORY.md
-* ✅ app/
-* ❌ .env.example (no encontrado)
+* Operativa
+* Parcial
+* No encontrada
 
-Si falta algún recurso crítico, indícalo antes de continuar.
+No deduzcas funcionalidades desde PROJECT_HISTORY si no existen en el código.
 
 ---
 
-# FASE 1 · AUDITORÍA DEL PROYECTO
+# GENERAR DOCUMENTACIÓN
 
-Reconstruye la arquitectura REAL.
+Crea o reemplaza estos archivos.
 
-Debes identificar:
+## docs/CURRENT_STATE.md
 
-* tecnologías
-* dependencias
-* estructura de carpetas
-* rutas
-* APIs
-* autenticación
-* flujo de datos
-* componentes principales
-* estados
-* middleware
-* integración con Supabase
-
-No inventes elementos inexistentes.
-
----
-
-# FASE 2 · AUDITORÍA DE SUPABASE
-
-Reconstruye completamente el modelo de datos desde `schema.sql`.
-
-Para cada tabla documenta:
-
-* propósito
-* columnas
-* tipos
-* PK
-* FK
-* índices
-* relaciones
-* RLS
-* Policies explicadas en lenguaje natural
-* Triggers
-* Functions asociadas
-* archivos del proyecto que utilizan esa tabla
-
-Si detectas una policy insegura, repórtala.
-
----
-
-# DOCUMENTACIÓN OBLIGATORIA
-
-Debes generar o mantener estos archivos dentro de `docs/`.
-
-## 1. CURRENT_STATE.md
-
-Debe contener únicamente el estado vigente.
-
-Estructura:
+Incluye:
 
 * Fecha
 * Versión
@@ -163,61 +125,52 @@ Estructura:
 * Funcionalidades operativas
 * Funcionalidades en desarrollo
 * Bugs conocidos
-* Último cambio estable
-* Próxima prioridad
 * Riesgos técnicos
+* Próxima prioridad
 
 Máximo dos páginas.
 
 ---
 
-## 2. ARCHITECTURE.md
+## docs/ARCHITECTURE.md
 
-Reconstruye la arquitectura completa.
+Debe contener:
 
-Incluye:
-
-* árbol comentado de carpetas
-* tecnologías
-* dependencias relevantes
-* navegación
-* rutas
-* API Routes
+* Árbol comentado del proyecto
+* Tecnologías
+* Dependencias
+* Flujo de navegación
+* Componentes
+* APIs
 * Server Actions
-* componentes principales
-* flujo de autenticación
-* flujo de datos
-* middleware
-* variables de entorno (solo nombres)
+* Middleware
+* Autenticación
+* Variables de entorno (solo nombres)
 
 Añade diagramas ASCII cuando aporten claridad.
 
 ---
 
-## 3. DATABASE.md
+## docs/DATABASE.md
 
-Documentación legible de Supabase.
+Para cada entidad documenta:
 
-Para cada entidad incluye:
-
-* propósito funcional
+* propósito
 * estructura
 * relaciones
 * RLS
-* Policies
-* Functions
+* Policies explicadas
 * Triggers
+* Functions
 * archivos que la utilizan
 
-Debe poder entenderla alguien sin abrir SQL.
+Debe ser una guía legible, no un volcado de SQL.
 
 ---
 
-## 4. TODO.md
+## docs/TODO.md
 
-Backlog vivo.
-
-Divídelo exactamente en:
+Genera un backlog vivo dividido en:
 
 * Prioridad Alta
 * Prioridad Media
@@ -225,76 +178,43 @@ Divídelo exactamente en:
 * Deuda técnica
 * Bugs
 
-Cada tarea debe indicar:
+Cada elemento debe incluir:
 
 * descripción
 * archivos afectados
 * dificultad (1–5)
 * impacto
 
-Las tareas completadas deben eliminarse.
+Las tareas completadas no deben aparecer.
 
 ---
 
-# INFORME OBLIGATORIO EN EL CHAT
+# INFORME FINAL EN EL CHAT
 
-Además de modificar el código, entrega siempre un resumen con:
+Antes de terminar entrega un resumen con:
 
-## Resumen ejecutivo
+## Estado del proyecto
 
-Qué se ha realizado.
+## Archivos inspeccionados
 
 ## Archivos modificados
 
-Lista completa.
-
-## Base de datos afectada
-
-Sí/No.
-
-Si sí:
-
-* tablas
-* RLS
-* funciones
-* migraciones necesarias
-
 ## Riesgos detectados
 
-Seguridad, rendimiento, deuda técnica o inconsistencias.
+## Inconsistencias entre PROJECT_HISTORY y el código
 
-## Documentación actualizada
+## Documentación generada
 
-Indica exactamente cuáles:
-
-* CURRENT_STATE.md
-* ARCHITECTURE.md
-* DATABASE.md
-* TODO.md
+Lista exactamente los archivos creados o actualizados.
 
 ---
 
-# REGLAS DE DESARROLLO
+# REGLAS
 
-1. Nunca inventes tablas.
-2. Nunca inventes endpoints.
-3. Nunca inventes RLS.
-4. Si algo no existe escribe "No encontrado".
-5. Si detectas inconsistencias entre código y PROJECT_HISTORY.md, prevalece el código y repórtalo.
-6. Mantén compatibilidad con la arquitectura existente salvo que se solicite explícitamente un refactor.
-7. Evita duplicar lógica.
-8. Prioriza soluciones simples y mantenibles.
-
----
-
-# REGLAS DE ENTREGA
-
-Una tarea solo se considera terminada cuando se cumplen las cinco condiciones:
-
-* Código actualizado.
-* Documentación sincronizada.
-* TODO actualizado.
-* Riesgos comunicados.
-* Resumen final entregado.
-
-Si cualquiera de esos puntos falta, considera la tarea incompleta.
+* Nunca inventes arquitectura.
+* Nunca inventes tablas.
+* Nunca inventes RLS.
+* Nunca inventes endpoints.
+* Si algo no existe escribe "No encontrado".
+* Si el código contradice PROJECT_HISTORY, prevalece el código y documenta la discrepancia.
+* No des la auditoría por terminada hasta haber generado los cuatro documentos.
