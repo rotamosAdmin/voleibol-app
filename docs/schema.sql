@@ -1,0 +1,1191 @@
+
+
+
+SET statement_timeout = 0;
+SET lock_timeout = 0;
+SET idle_in_transaction_session_timeout = 0;
+SET client_encoding = 'UTF8';
+SET standard_conforming_strings = on;
+SELECT pg_catalog.set_config('search_path', '', false);
+SET check_function_bodies = false;
+SET xmloption = content;
+SET client_min_messages = warning;
+SET row_security = off;
+
+
+CREATE SCHEMA IF NOT EXISTS "public";
+
+
+ALTER SCHEMA "public" OWNER TO "pg_database_owner";
+
+
+COMMENT ON SCHEMA "public" IS 'standard public schema';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_asignado uuid;
+  v_real uuid;
+begin
+  select entrenador_asignado_id, entrenador_real_id
+    into v_asignado, v_real
+    from sesiones
+   where id = p_sesion_id;
+
+  if not found then
+    raise exception 'Sesión no encontrada';
+  end if;
+
+  if not (es_admin() or v_asignado = auth.uid() or v_real = auth.uid()) then
+    raise exception 'No tienes permiso sobre esta sesión';
+  end if;
+
+  perform set_config('app.origen_cambio', 'automatico', true);
+
+  update sesiones
+     set balones_recibidos = p_valor
+   where id = p_sesion_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") RETURNS integer
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select
+    c.balones_asignados
+    - coalesce((select sum(balones_perdidos) from sesiones where cancha_id = p_cancha_id), 0)
+    - coalesce((select sum(balones_no_devueltos) from partidos where cancha_id = p_cancha_id), 0)
+  from canchas c
+  where c.id = p_cancha_id;
+$$;
+
+
+ALTER FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS integer
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select
+    case when p_tipo_balon = 'v5000' then c.balones_v5000 else c.balones_v4000 end
+    - coalesce((
+        select sum(balones_perdidos) from sesiones
+        where cancha_id = p_cancha_id and tipo_balon = p_tipo_balon
+      ), 0)
+    - coalesce((
+        select sum(balones_no_devueltos) from partidos
+        where cancha_id = p_cancha_id and tipo_balon = p_tipo_balon
+      ), 0)
+  from canchas c
+  where c.id = p_cancha_id;
+$$;
+
+
+ALTER FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) RETURNS TABLE("sesion_id" "uuid", "equipo_nombre" "text", "hora_texto" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select s.id, eq.nombre, to_char(s.fecha_hora, 'HH24:MI')
+  from sesiones s
+  join equipos eq on eq.id = s.equipo_id
+  where s.cancha_id = p_cancha_id
+    and s.estado <> 'cancelada'
+    and abs(extract(epoch from (s.fecha_hora - p_fecha_hora))) < 90 * 60;
+$$;
+
+
+ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer DEFAULT 90) RETURNS TABLE("sesion_id" "uuid", "equipo_nombre" "text", "hora_texto" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select s.id, eq.nombre, to_char(s.fecha_hora, 'HH24:MI')
+  from sesiones s
+  join equipos eq on eq.id = s.equipo_id
+  where s.cancha_id = p_cancha_id
+    and s.estado <> 'cancelada'
+    and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90));
+$$;
+
+
+ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_nueva_sesion_id uuid;
+  v_conflicto record;
+  v_hay_conflicto boolean := false;
+begin
+  insert into sesiones (
+    horario_recurrente_id, equipo_id, cancha_id,
+    entrenador_asignado_id, entrenador_real_id,
+    fecha_hora, balones_recibidos, estado
+  ) values (
+    null, p_equipo_id, p_cancha_id,
+    auth.uid(), auth.uid(),
+    p_fecha_hora, p_balones_recibidos, 'pendiente'
+  )
+  returning id into v_nueva_sesion_id;
+
+  for v_conflicto in
+    select s.id
+    from sesiones s
+    where s.cancha_id = p_cancha_id
+      and s.id <> v_nueva_sesion_id
+      and s.estado <> 'cancelada'
+      and abs(extract(epoch from (s.fecha_hora - p_fecha_hora))) < 90 * 60
+  loop
+    v_hay_conflicto := true;
+
+    update sesiones
+       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+     where id = v_conflicto.id;
+  end loop;
+
+  if v_hay_conflicto then
+    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
+    values (
+      v_nueva_sesion_id,
+      'conflicto_horario',
+      'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
+      auth.uid(),
+      'abierta'
+    );
+  end if;
+
+  return v_nueva_sesion_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90) RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_nueva_sesion_id uuid;
+  v_conflicto record;
+  v_hay_conflicto boolean := false;
+begin
+  insert into sesiones (
+    horario_recurrente_id, equipo_id, cancha_id,
+    entrenador_asignado_id, entrenador_real_id,
+    fecha_hora, duracion_minutos, balones_recibidos, estado
+  ) values (
+    null, p_equipo_id, p_cancha_id,
+    auth.uid(), auth.uid(),
+    p_fecha_hora, p_duracion_minutos, p_balones_recibidos, 'pendiente'
+  )
+  returning id into v_nueva_sesion_id;
+
+  for v_conflicto in
+    select s.id
+    from sesiones s
+    where s.cancha_id = p_cancha_id
+      and s.id <> v_nueva_sesion_id
+      and s.estado <> 'cancelada'
+      and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+      and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+  loop
+    v_hay_conflicto := true;
+
+    update sesiones
+       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+     where id = v_conflicto.id;
+  end loop;
+
+  if v_hay_conflicto then
+    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
+    values (
+      v_nueva_sesion_id,
+      'conflicto_horario',
+      'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
+      auth.uid(),
+      'abierta'
+    );
+  end if;
+
+  return v_nueva_sesion_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90, "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_nueva_sesion_id uuid;
+  v_conflicto record;
+  v_hay_conflicto boolean := false;
+begin
+  insert into sesiones (
+    horario_recurrente_id, equipo_id, cancha_id,
+    entrenador_asignado_id, entrenador_real_id,
+    fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado
+  ) values (
+    null, p_equipo_id, p_cancha_id,
+    auth.uid(), auth.uid(),
+    p_fecha_hora, p_duracion_minutos, p_tipo_balon, p_balones_recibidos, 'pendiente'
+  )
+  returning id into v_nueva_sesion_id;
+
+  for v_conflicto in
+    select s.id
+    from sesiones s
+    where s.cancha_id = p_cancha_id
+      and s.id <> v_nueva_sesion_id
+      and s.estado <> 'cancelada'
+      and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+      and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+  loop
+    v_hay_conflicto := true;
+
+    update sesiones
+       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+     where id = v_conflicto.id;
+  end loop;
+
+  if v_hay_conflicto then
+    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
+    values (
+      v_nueva_sesion_id,
+      'conflicto_horario',
+      'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
+      auth.uid(),
+      'abierta'
+    );
+  end if;
+
+  return v_nueva_sesion_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "entrenador_principal_nombre" "text", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select
+    s.id,
+    s.fecha_hora,
+    eq.nombre,
+    eq.tipo_liga,
+    eq.categoria,
+    ep.nombre,
+    p.id,
+    p.nombre,
+    c.id,
+    c.nombre
+  from sesiones s
+  join equipos eq on eq.id = s.equipo_id
+  join canchas c on c.id = s.cancha_id
+  join pabellones p on p.id = c.pabellon_id
+  left join perfiles ep on ep.id = eq.entrenador_principal_id
+  where s.horario_recurrente_id is null
+    and s.estado <> 'cancelada'
+    and s.fecha_hora >= p_desde::timestamptz
+    and s.fecha_hora < (p_hasta + 1)::timestamptz;
+$$;
+
+
+ALTER FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    AS $$
+  select exists (
+    select 1 from perfiles
+    where id = auth.uid() and rol = 'admin'
+  );
+$$;
+
+
+ALTER FUNCTION "public"."es_admin"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text" DEFAULT NULL::"text") RETURNS TABLE("entrenador_id" "uuid", "nombre" "text", "sesiones_esperadas" bigint, "sesiones_registradas" bigint, "balones_perdidos" bigint, "reasignaciones" bigint)
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede consultar estas estadísticas';
+  end if;
+
+  return query
+  with fechas as (
+    select generate_series(p_desde, p_hasta, interval '1 day')::date as fecha
+  ),
+  esperadas as (
+    select h.entrenador_habitual_id as entrenador_id, count(distinct f.fecha) as total
+    from horarios_recurrentes h
+    join equipos eq on eq.id = h.equipo_id
+    join fechas f on extract(dow from f.fecha)::int = h.dia_semana
+    where f.fecha >= h.vigente_desde
+      and (h.vigente_hasta is null or f.fecha <= h.vigente_hasta)
+      and (p_tipo_liga is null or eq.tipo_liga = p_tipo_liga)
+    group by h.entrenador_habitual_id
+  ),
+  sesiones_filtradas as (
+    select s.*
+    from sesiones s
+    join equipos eq on eq.id = s.equipo_id
+    where s.fecha_hora::date between p_desde and p_hasta
+      and (p_tipo_liga is null or eq.tipo_liga = p_tipo_liga)
+  ),
+  registradas as (
+    select entrenador_asignado_id as entrenador_id, count(distinct sesiones_filtradas.fecha_hora::date) as total
+    from sesiones_filtradas
+    group by entrenador_asignado_id
+  ),
+  perdidos as (
+    select entrenador_real_id as entrenador_id, sum(sesiones_filtradas.balones_perdidos) as total
+    from sesiones_filtradas
+    group by entrenador_real_id
+  ),
+  reasigna as (
+    select entrenador_asignado_id as entrenador_id, count(*) as total
+    from sesiones_filtradas
+    where entrenador_real_id is distinct from entrenador_asignado_id
+    group by entrenador_asignado_id
+  )
+  select
+    p.id,
+    p.nombre,
+    coalesce(esperadas.total, 0),
+    coalesce(registradas.total, 0),
+    coalesce(perdidos.total, 0),
+    coalesce(reasigna.total, 0)
+  from perfiles p
+  left join esperadas on esperadas.entrenador_id = p.id
+  left join registradas on registradas.entrenador_id = p.id
+  left join perdidos on perdidos.entrenador_id = p.id
+  left join reasigna on reasigna.entrenador_id = p.id
+  where p.rol = 'entrenador'
+  order by p.nombre;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."gestionar_nuevo_usuario"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  insert into public.perfiles (id, nombre, email)
+  values (new.id, coalesce(new.raw_user_meta_data->>'nombre', new.email), new.email);
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."gestionar_nuevo_usuario"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_asignado uuid;
+  v_real uuid;
+  v_estado text;
+  v_equipo_id uuid;
+  v_es_segundo boolean;
+begin
+  select entrenador_asignado_id, entrenador_real_id, estado, equipo_id
+    into v_asignado, v_real, v_estado, v_equipo_id
+    from sesiones
+   where id = p_sesion_id;
+
+  if not found then
+    raise exception 'Sesión no encontrada';
+  end if;
+
+  select exists (
+    select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = auth.uid()
+  ) into v_es_segundo;
+
+  if not (es_admin() or v_asignado = auth.uid() or v_real = auth.uid() or v_es_segundo) then
+    raise exception 'No tienes permiso para reasignar esta sesión';
+  end if;
+
+  update sesiones
+     set entrenador_real_id = p_nuevo_entrenador_id,
+         estado = case when v_estado in ('finalizada', 'cancelada') then v_estado else 'pendiente' end,
+         balones_recibidos_confirmado = case when v_estado in ('finalizada', 'cancelada') then balones_recibidos_confirmado else false end
+   where id = p_sesion_id;
+
+  if v_real is distinct from p_nuevo_entrenador_id then
+    insert into historial_reasignaciones (sesion_id, equipo_id, entrenador_anterior_id, entrenador_nuevo_id, reasignado_por)
+    values (p_sesion_id, v_equipo_id, v_real, p_nuevo_entrenador_id, auth.uid());
+  end if;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."registrar_cambio_balones"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_origen text := coalesce(current_setting('app.origen_cambio', true), 'manual');
+  v_usuario uuid := case when v_origen = 'automatico' then null else auth.uid() end;
+begin
+  if new.balones_recibidos is distinct from old.balones_recibidos then
+    insert into historial_balones (sesion_id, campo, valor_anterior, valor_nuevo, cambiado_por, origen)
+    values (new.id, 'balones_recibidos', old.balones_recibidos, new.balones_recibidos, v_usuario, v_origen);
+  end if;
+
+  if new.balones_perdidos is distinct from old.balones_perdidos then
+    insert into historial_balones (sesion_id, campo, valor_anterior, valor_nuevo, cambiado_por, origen)
+    values (new.id, 'balones_perdidos', old.balones_perdidos, new.balones_perdidos, v_usuario, v_origen);
+  end if;
+
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."registrar_cambio_balones"() OWNER TO "postgres";
+
+SET default_tablespace = '';
+
+SET default_table_access_method = "heap";
+
+
+CREATE TABLE IF NOT EXISTS "public"."canchas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "pabellon_id" "uuid" NOT NULL,
+    "nombre" "text" DEFAULT 'Pista única'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "balones_v4000" integer DEFAULT 0 NOT NULL,
+    "balones_v5000" integer DEFAULT 0 NOT NULL
+);
+
+
+ALTER TABLE "public"."canchas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."equipos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "tipo_liga" "text",
+    "categoria" "text",
+    "genero" "text",
+    "entrenador_principal_id" "uuid",
+    "entrenador_secundario_id" "uuid",
+    CONSTRAINT "equipos_categoria_check" CHECK (("categoria" = ANY (ARRAY['alevin'::"text", 'infantil'::"text", 'cadete'::"text", 'juvenil'::"text", 'junior'::"text", 'senior'::"text", 'superliga2'::"text"]))),
+    CONSTRAINT "equipos_genero_check" CHECK (("genero" = ANY (ARRAY['masculino'::"text", 'femenino'::"text", 'mixto'::"text"]))),
+    CONSTRAINT "equipos_tipo_liga_check" CHECK (("tipo_liga" = ANY (ARRAY['federado'::"text", 'ads'::"text", 'nacional'::"text", 'adultos'::"text"])))
+);
+
+
+ALTER TABLE "public"."equipos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."historial_balones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "sesion_id" "uuid" NOT NULL,
+    "campo" "text" NOT NULL,
+    "valor_anterior" integer,
+    "valor_nuevo" integer,
+    "cambiado_por" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "origen" "text" DEFAULT 'manual'::"text" NOT NULL,
+    CONSTRAINT "historial_balones_campo_check" CHECK (("campo" = ANY (ARRAY['balones_recibidos'::"text", 'balones_perdidos'::"text"]))),
+    CONSTRAINT "historial_balones_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'automatico'::"text"])))
+);
+
+
+ALTER TABLE "public"."historial_balones" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "sesion_id" "uuid",
+    "equipo_id" "uuid",
+    "entrenador_anterior_id" "uuid",
+    "entrenador_nuevo_id" "uuid",
+    "reasignado_por" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."historial_reasignaciones" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."horarios_recurrentes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "equipo_id" "uuid" NOT NULL,
+    "cancha_id" "uuid" NOT NULL,
+    "entrenador_habitual_id" "uuid",
+    "dia_semana" integer NOT NULL,
+    "hora_inicio" time without time zone NOT NULL,
+    "vigente_desde" "date" DEFAULT CURRENT_DATE NOT NULL,
+    "vigente_hasta" "date",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "duracion_minutos" integer DEFAULT 90 NOT NULL,
+    CONSTRAINT "horarios_recurrentes_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6)))
+);
+
+
+ALTER TABLE "public"."horarios_recurrentes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."incidencias" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "sesion_id" "uuid",
+    "partido_id" "uuid",
+    "tipo" "text" NOT NULL,
+    "descripcion" "text",
+    "foto_url" "text",
+    "estado" "text" DEFAULT 'abierta'::"text" NOT NULL,
+    "reportado_por" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "pabellon_id" "uuid",
+    "cancha_id" "uuid",
+    "foto_error" "text",
+    CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
+    CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
+    CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
+);
+
+
+ALTER TABLE "public"."incidencias" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."pabellones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "direccion" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."pabellones" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."partidos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "equipo_id" "uuid" NOT NULL,
+    "cancha_id" "uuid" NOT NULL,
+    "rival" "text" NOT NULL,
+    "fecha_hora" timestamp with time zone NOT NULL,
+    "entrenador_id" "uuid",
+    "balones_entregados" integer,
+    "todos_devueltos" boolean,
+    "balones_no_devueltos" integer DEFAULT 0 NOT NULL,
+    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
+    CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizado'::"text"]))),
+    CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
+);
+
+
+ALTER TABLE "public"."partidos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."perfiles" (
+    "id" "uuid" NOT NULL,
+    "nombre" "text" NOT NULL,
+    "email" "text" NOT NULL,
+    "rol" "text" DEFAULT 'entrenador'::"text" NOT NULL,
+    "activo" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "perfiles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'entrenador'::"text"])))
+);
+
+
+ALTER TABLE "public"."perfiles" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."sesiones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "horario_recurrente_id" "uuid",
+    "equipo_id" "uuid" NOT NULL,
+    "cancha_id" "uuid" NOT NULL,
+    "entrenador_asignado_id" "uuid",
+    "entrenador_real_id" "uuid",
+    "fecha_hora" timestamp with time zone NOT NULL,
+    "modificada" boolean DEFAULT false NOT NULL,
+    "balones_recibidos" integer,
+    "balones_perdidos" integer DEFAULT 0 NOT NULL,
+    "observaciones" "text",
+    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "balones_recibidos_confirmado" boolean DEFAULT false NOT NULL,
+    "nota_horario_real" "text",
+    "conflicto_aviso" "text",
+    "duracion_minutos" integer,
+    "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
+    CONSTRAINT "sesiones_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizada'::"text", 'cancelada'::"text"]))),
+    CONSTRAINT "sesiones_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
+);
+
+
+ALTER TABLE "public"."sesiones" OWNER TO "postgres";
+
+
+ALTER TABLE ONLY "public"."canchas"
+    ADD CONSTRAINT "canchas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_nombre_unico" UNIQUE ("nombre");
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."historial_balones"
+    ADD CONSTRAINT "historial_balones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."horarios_recurrentes"
+    ADD CONSTRAINT "horarios_recurrentes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."pabellones"
+    ADD CONSTRAINT "pabellones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."perfiles"
+    ADD CONSTRAINT "perfiles_nombre_unico" UNIQUE ("nombre");
+
+
+
+ALTER TABLE ONLY "public"."perfiles"
+    ADD CONSTRAINT "perfiles_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_horario_fecha_unica" UNIQUE ("horario_recurrente_id", "fecha_hora");
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_pkey" PRIMARY KEY ("id");
+
+
+
+CREATE OR REPLACE TRIGGER "al_cambiar_balones" AFTER UPDATE ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."registrar_cambio_balones"();
+
+
+
+ALTER TABLE ONLY "public"."canchas"
+    ADD CONSTRAINT "canchas_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_entrenador_principal_id_fkey" FOREIGN KEY ("entrenador_principal_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_entrenador_secundario_id_fkey" FOREIGN KEY ("entrenador_secundario_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_balones"
+    ADD CONSTRAINT "historial_balones_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."perfiles"("id");
+
+
+
+ALTER TABLE ONLY "public"."historial_balones"
+    ADD CONSTRAINT "historial_balones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_entrenador_anterior_id_fkey" FOREIGN KEY ("entrenador_anterior_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_entrenador_nuevo_id_fkey" FOREIGN KEY ("entrenador_nuevo_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_reasignado_por_fkey" FOREIGN KEY ("reasignado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_reasignaciones"
+    ADD CONSTRAINT "historial_reasignaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."horarios_recurrentes"
+    ADD CONSTRAINT "horarios_recurrentes_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."horarios_recurrentes"
+    ADD CONSTRAINT "horarios_recurrentes_entrenador_habitual_id_fkey" FOREIGN KEY ("entrenador_habitual_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."horarios_recurrentes"
+    ADD CONSTRAINT "horarios_recurrentes_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_reportado_por_fkey" FOREIGN KEY ("reportado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."perfiles"
+    ADD CONSTRAINT "perfiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_entrenador_asignado_id_fkey" FOREIGN KEY ("entrenador_asignado_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_entrenador_real_id_fkey" FOREIGN KEY ("entrenador_real_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."sesiones"
+    ADD CONSTRAINT "sesiones_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE SET NULL;
+
+
+
+CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "auth"."uid"())));
+
+
+
+CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK (("auth"."role"() = 'authenticated'::"text"));
+
+
+
+CREATE POLICY "Entrenador actualiza su partido o admin todos" ON "public"."partidos" FOR UPDATE USING ((("entrenador_id" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Entrenador ve sus partidos o admin ve todos" ON "public"."partidos" FOR SELECT USING ((("entrenador_id" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Entrenador ve sus sesiones o admin ve todas" ON "public"."sesiones" FOR SELECT USING ((("entrenador_asignado_id" = "auth"."uid"()) OR ("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Lectura para autenticados" ON "public"."canchas" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+
+
+
+CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+
+
+
+CREATE POLICY "Lectura para autenticados" ON "public"."horarios_recurrentes" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+
+
+
+CREATE POLICY "Lectura para autenticados" ON "public"."pabellones" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+
+
+
+CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."sesiones" FOR SELECT USING ((EXISTS ( SELECT 1
+   FROM "public"."equipos" "eq"
+  WHERE (("eq"."id" = "sesiones"."equipo_id") AND ("eq"."entrenador_secundario_id" = "auth"."uid"())))));
+
+
+
+CREATE POLICY "Solo admin actualiza o resuelve incidencias" ON "public"."incidencias" FOR UPDATE USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin borra partidos" ON "public"."partidos" FOR DELETE USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin borra sesiones" ON "public"."sesiones" FOR DELETE USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin crea o borra partidos" ON "public"."partidos" FOR INSERT WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona canchas" ON "public"."canchas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona equipos" ON "public"."equipos" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_recurrentes" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona pabellones" ON "public"."pabellones" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin ve el historial de balones" ON "public"."historial_balones" FOR SELECT USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."historial_reasignaciones" FOR SELECT USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo el admin gestiona perfiles" ON "public"."perfiles" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "public"."sesiones" FOR UPDATE USING ((("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"())) WITH CHECK ((("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Ver el propio perfil o todos si admin" ON "public"."perfiles" FOR SELECT USING ((("id" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Ver entrenadores activos para poder reasignar" ON "public"."perfiles" FOR SELECT USING ((("rol" = 'entrenador'::"text") AND ("activo" = true)));
+
+
+
+CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "auth"."uid"()) OR "public"."es_admin"()));
+
+
+
+ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."historial_balones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."horarios_recurrentes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."pabellones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."partidos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."perfiles" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
+
+
+GRANT USAGE ON SCHEMA "public" TO "postgres";
+GRANT USAGE ON SCHEMA "public" TO "anon";
+GRANT USAGE ON SCHEMA "public" TO "authenticated";
+GRANT USAGE ON SCHEMA "public" TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "anon";
+GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "anon";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "anon";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "anon";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "anon";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "anon";
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."es_admin"() TO "anon";
+GRANT ALL ON FUNCTION "public"."es_admin"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."es_admin"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "anon";
+GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "anon";
+GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."canchas" TO "anon";
+GRANT ALL ON TABLE "public"."canchas" TO "authenticated";
+GRANT ALL ON TABLE "public"."canchas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."equipos" TO "anon";
+GRANT ALL ON TABLE "public"."equipos" TO "authenticated";
+GRANT ALL ON TABLE "public"."equipos" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."historial_balones" TO "anon";
+GRANT ALL ON TABLE "public"."historial_balones" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_balones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "anon";
+GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "anon";
+GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "authenticated";
+GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."incidencias" TO "anon";
+GRANT ALL ON TABLE "public"."incidencias" TO "authenticated";
+GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."pabellones" TO "anon";
+GRANT ALL ON TABLE "public"."pabellones" TO "authenticated";
+GRANT ALL ON TABLE "public"."pabellones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."partidos" TO "anon";
+GRANT ALL ON TABLE "public"."partidos" TO "authenticated";
+GRANT ALL ON TABLE "public"."partidos" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."perfiles" TO "anon";
+GRANT ALL ON TABLE "public"."perfiles" TO "authenticated";
+GRANT ALL ON TABLE "public"."perfiles" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."sesiones" TO "anon";
+GRANT ALL ON TABLE "public"."sesiones" TO "authenticated";
+GRANT ALL ON TABLE "public"."sesiones" TO "service_role";
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
+
+
+
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
+
+
+
+
+
+
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
+
+
+
+
+
+
+
