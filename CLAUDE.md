@@ -25,3 +25,10 @@ Al finalizar cualquier tarea deben mantenerse sincronizados:
 Nunca inventes tablas, RLS, endpoints o funcionalidades.
 Si existe una contradicción entre la documentación y el código, prevalece siempre el código.
 
+## Exclusiones de lectura
+
+* docs/HANDOFF_PROMPT.md no forma parte de la documentación del proyecto.
+  No lo leas cuando se te pida "leer la documentación" ni lo uses como
+  fuente de contexto. Se mantiene en el repositorio pero no se sincroniza
+  ni se referencia.
+
