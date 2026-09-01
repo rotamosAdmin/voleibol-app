@@ -145,6 +145,21 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/7-no-se-ve-escudo`] No se ve el escudo en la
+  pantalla de login.** Reportado por el usuario. Causa: el `matcher` de
+  `proxy.ts` solo excluía `_next/static`, `_next/image` y `favicon.ico`;
+  cualquier otro fichero estático de `public/` (incluido `escudo.png`)
+  pasaba por el proxy igual que una ruta de aplicación. Un usuario sin
+  sesión en `/login` dispara una petición `GET /escudo.png` que el proxy
+  evalúa como "no autenticado + ruta no pública" y redirige (307) a
+  `/login`, devolviendo HTML donde el `<img>` esperaba `image/png`. Mismo
+  bug, no reportado, también en `app/icon.png` (icono de pestaña del
+  navegador). `favicon.ico` no estaba afectado (ya tenía exclusión
+  explícita). Corregido generalizando la exclusión del `matcher` por
+  extensión de archivo (`.png|.jpg|.jpeg|.svg|.ico|.webp|.gif`) en vez de
+  listar nombres sueltos, para que no reaparezca con otro asset futuro de
+  `public/`. Archivos: `proxy.ts`.
+
 - **[Corregido en `bugfix/3-eliminar-warning`] Warning de deprecación
   "middleware" al arrancar `npm run dev`.** Reportado por el usuario: al
   ejecutar `npm run dev` aparecía `⚠ The "middleware" file convention is

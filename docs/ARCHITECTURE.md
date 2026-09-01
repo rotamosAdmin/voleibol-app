@@ -139,8 +139,12 @@ Supabase (sujeta a RLS) o por estas rutas API.
 
 `proxy.ts` (convención "proxy" de Next.js 16 — antes "middleware", renombrado
 solo de fichero y de función exportada, misma lógica) corre en casi todas
-las rutas (`matcher` excluye
-`_next/static`, `_next/image` y `favicon.ico`). Refresca la sesión de
+las rutas (`matcher` excluye `_next/static`, `_next/image`, `favicon.ico` y,
+por extensión de archivo, cualquier estático servido desde `public/` o
+`app/` — `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.webp`, `.gif` — para que
+imágenes como `escudo.png` o `icon.png` no se redirijan a `/login` cuando
+las pide un usuario sin sesión; ver bug "no se ve el escudo en login" en
+`docs/TODO.md`). Refresca la sesión de
 Supabase en cada petición y aplica dos reglas:
 
 - No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
