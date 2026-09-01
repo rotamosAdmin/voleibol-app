@@ -74,7 +74,9 @@ export default function FilaHorario({
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase.from('horarios_recurrentes').delete().eq('id', horario.id)
+    const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_horario_recurrente', {
+      p_horario_id: horario.id,
+    })
 
     setProcesando(false)
 
@@ -82,6 +84,18 @@ export default function FilaHorario({
       setError('No se ha podido borrar: ' + error.message)
       return
     }
+
+    // Si alguna sesión tenía un aviso de conflicto precisamente contra este
+    // horario, la RPC ya lo ha resuelto — avisa por email de que ya no hay
+    // conflicto, igual que al cancelar un entrenamiento.
+    for (const fila of incidenciasResueltas ?? []) {
+      fetch('/api/notificar-conflicto-resuelto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
+      }).catch(() => {})
+    }
+
     router.refresh()
   }
 

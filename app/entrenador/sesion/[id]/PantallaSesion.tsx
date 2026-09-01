@@ -47,6 +47,7 @@ export default function PantallaSesion({
 
   // --- Cancelar ---
   const [cancelando, setCancelando] = useState(false)
+  const [conflictoAviso, setConflictoAviso] = useState(sesion.conflicto_aviso)
 
   const finalizada = estado === 'finalizada'
   const cancelada = estado === 'cancelada'
@@ -182,7 +183,9 @@ export default function PantallaSesion({
     setCancelando(true)
     setError(null)
 
-    const { error } = await supabase.from('sesiones').update({ estado: 'cancelada' }).eq('id', sesion.id)
+    const { data: incidenciasResueltas, error } = await supabase.rpc('cancelar_entrenamiento', {
+      p_sesion_id: sesion.id,
+    })
 
     setCancelando(false)
 
@@ -191,6 +194,18 @@ export default function PantallaSesion({
       return
     }
     setEstado('cancelada')
+    setConflictoAviso(null)
+
+    // Si al cancelar se ha resuelto algún conflicto de horario (el propio o
+    // el de otra sesión que colisionaba con esta), avisa al gestor de
+    // material de que ya no hace falta que se preocupe por ello.
+    for (const fila of incidenciasResueltas ?? []) {
+      fetch('/api/notificar-conflicto-resuelto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
+      }).catch(() => {})
+    }
   }
 
   async function finalizar() {
@@ -243,9 +258,9 @@ export default function PantallaSesion({
           </span>
         </div>
 
-        {sesion.conflicto_aviso && (
+        {conflictoAviso && (
           <p className="text-xs text-[var(--rojo)] bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-2">
-            ⚠️ {sesion.conflicto_aviso}
+            ⚠️ {conflictoAviso}
           </p>
         )}
 

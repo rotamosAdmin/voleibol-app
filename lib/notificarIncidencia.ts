@@ -1,0 +1,217 @@
+import nodemailer from 'nodemailer'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { crearClienteSupabaseAdmin } from './supabaseAdmin'
+
+const TIPOS: Record<string, string> = {
+  red: 'Red',
+  poste: 'Poste',
+  material: 'Material',
+  otra: 'Otra',
+  conflicto_horario: 'Conflicto de horario',
+}
+
+// Evita que un texto con < > & rompa el HTML del correo o inyecte nada raro
+function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+const CONSULTA_INCIDENCIA = `
+  tipo, descripcion, foto_url, foto_error, fecha_hora,
+  reportado_por:perfiles!incidencias_reportado_por_fkey ( nombre ),
+  sesiones ( equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
+  partidos ( rival, equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
+  pabellones ( nombre ),
+  canchas ( nombre )
+`
+
+function construirContexto(incidencia: any): string {
+  if (incidencia.sesiones) {
+    const s = incidencia.sesiones
+    return `${s.equipos?.nombre ?? '—'} · ${s.canchas?.pabellones?.nombre ?? ''} ${s.canchas?.nombre ?? ''} (entrenamiento)`
+  }
+  if (incidencia.partidos) {
+    const p = incidencia.partidos
+    return `${p.equipos?.nombre ?? '—'} vs ${p.rival} · ${p.canchas?.pabellones?.nombre ?? ''} ${p.canchas?.nombre ?? ''} (partido)`
+  }
+  return `${incidencia.pabellones?.nombre ?? '—'} ${incidencia.canchas?.nombre ?? ''} (general)`
+}
+
+async function obtenerDestinatariosAdmin(): Promise<string[]> {
+  const supabaseAdmin = crearClienteSupabaseAdmin()
+  const { data: admins } = await supabaseAdmin.from('perfiles').select('email').eq('rol', 'admin')
+  return (admins ?? []).map((a) => a.email).filter(Boolean) as string[]
+}
+
+function crearTransportador() {
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASSWORD,
+    },
+  })
+}
+
+type ResultadoNotificacion =
+  | { ok: true; aviso?: string }
+  | { ok: false; status: number; error: string }
+
+/**
+ * Envía a todos los admins el email de aviso de una incidencia recién
+ * creada. Se usa tanto desde la ruta API (cuando la reporta un entrenador
+ * desde el formulario) como directamente desde el servidor (cuando la crea
+ * el propio sistema al detectar un conflicto de horario) — por eso recibe
+ * el cliente de Supabase ya autenticado en vez de crear uno propio, y no
+ * depende de ninguna petición HTTP.
+ */
+export async function notificarIncidencia(
+  supabase: SupabaseClient,
+  incidenciaId: string
+): Promise<ResultadoNotificacion> {
+  const { data: incidencia, error } = await supabase
+    .from('incidencias')
+    .select(CONSULTA_INCIDENCIA)
+    .eq('id', incidenciaId)
+    .single()
+
+  if (error || !incidencia) {
+    return { ok: false, status: 404, error: 'No se ha podido leer la incidencia' }
+  }
+
+  const inc = incidencia as any
+  const contexto = construirContexto(inc)
+  const destinatarios = await obtenerDestinatariosAdmin()
+
+  if (destinatarios.length === 0) {
+    return { ok: true, aviso: 'No hay administradores con email configurado' }
+  }
+
+  const tipoLegible = TIPOS[inc.tipo] ?? inc.tipo
+  const nombreReportador = inc.reportado_por?.nombre ?? '—'
+  const descripcion = inc.descripcion ?? '(sin descripción)'
+  const fecha = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+
+  // Versión en texto plano, por si el cliente de correo no muestra HTML
+  const textoPlano = [
+    'Se ha reportado una nueva incidencia.',
+    '',
+    `Tipo: ${tipoLegible}`,
+    `Contexto: ${contexto}`,
+    `Descripción: ${descripcion}`,
+    `Reportado por: ${nombreReportador}`,
+    `Fecha: ${fecha}`,
+    inc.foto_url ? `Foto: ${inc.foto_url}` : '',
+    inc.foto_error ? `(Se quiso adjuntar una foto pero no llegó: ${inc.foto_error})` : '',
+  ].filter(Boolean).join('\n')
+
+  // Versión en HTML, con la foto incrustada de verdad (no solo un enlace)
+  const htmlContenido = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
+      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">Nueva incidencia (${escaparHtml(tipoLegible)})</h2>
+      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+
+      <p style="margin:0 0 8px; font-size:14px;"><strong>Descripción:</strong> ${escaparHtml(descripcion)}</p>
+      <p style="margin:0 0 8px; font-size:14px;"><strong>Reportado por:</strong> ${escaparHtml(nombreReportador)}</p>
+      <p style="margin:0 0 16px; font-size:14px;"><strong>Fecha:</strong> ${escaparHtml(fecha)}</p>
+
+      ${inc.foto_url ? `
+        <p style="margin:0 0 8px; font-size:14px;"><strong>Foto:</strong></p>
+        <img src="${inc.foto_url}" alt="Foto de la incidencia" style="max-width:100%; width:400px; border-radius:8px; border:1px solid #ddd; display:block;" />
+      ` : ''}
+
+      ${inc.foto_error ? `
+        <p style="margin:16px 0 0; font-size:13px; color:#7A5F0A; background:#FBF0CC; padding:10px 12px; border-radius:8px;">
+          Se quiso adjuntar una foto pero no llegó: ${escaparHtml(inc.foto_error)}
+        </p>
+      ` : ''}
+    </div>
+  `
+
+  try {
+    await crearTransportador().sendMail({
+      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      to: destinatarios.join(','),
+      subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
+      text: textoPlano,
+      html: htmlContenido,
+    })
+  } catch (e: any) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  }
+
+  return { ok: true }
+}
+
+/**
+ * Envía a todos los admins el email de aviso de que un conflicto de horario
+ * ya avisado antes ha dejado de existir (se canceló uno de los dos
+ * entrenamientos que colisionaban).
+ *
+ * Usa siempre el cliente con service role para leer la incidencia, en vez
+ * del cliente autenticado de quien resuelve el conflicto: quien cancela un
+ * entrenamiento no es necesariamente quien reportó la incidencia original
+ * (puede ser el entrenador de la OTRA sesión, o un admin), y con las
+ * policies normales de "incidencias" podría no tener permiso para leerla.
+ */
+export async function notificarConflictoResuelto(incidenciaId: string): Promise<ResultadoNotificacion> {
+  const supabaseAdmin = crearClienteSupabaseAdmin()
+
+  const { data: incidencia, error } = await supabaseAdmin
+    .from('incidencias')
+    .select(CONSULTA_INCIDENCIA)
+    .eq('id', incidenciaId)
+    .single()
+
+  if (error || !incidencia) {
+    return { ok: false, status: 404, error: 'No se ha podido leer la incidencia' }
+  }
+
+  const inc = incidencia as any
+  const contexto = construirContexto(inc)
+  const destinatarios = await obtenerDestinatariosAdmin()
+
+  if (destinatarios.length === 0) {
+    return { ok: true, aviso: 'No hay administradores con email configurado' }
+  }
+
+  const fecha = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+
+  const textoPlano = [
+    'El conflicto de horario que se había avisado ya no existe.',
+    '',
+    `Contexto: ${contexto}`,
+    `Detectado originalmente: ${fecha}`,
+    'Motivo: se ha cancelado uno de los entrenamientos que coincidían en esa cancha y horario.',
+  ].join('\n')
+
+  const htmlContenido = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
+      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">✅ Conflicto de horario resuelto</h2>
+      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        El solapamiento que se avisó ya no existe: se ha cancelado uno de los
+        entrenamientos que coincidían en esa cancha y horario.
+      </p>
+      <p style="margin:16px 0 0; font-size:13px; color:#666;">Detectado originalmente: ${escaparHtml(fecha)}</p>
+    </div>
+  `
+
+  try {
+    await crearTransportador().sendMail({
+      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      to: destinatarios.join(','),
+      subject: `Conflicto de horario resuelto — ${contexto}`,
+      text: textoPlano,
+      html: htmlContenido,
+    })
+  } catch (e: any) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  }
+
+  return { ok: true }
+}

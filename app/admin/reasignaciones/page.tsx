@@ -111,7 +111,7 @@ export default async function PaginaReasignaciones({
             <div className="flex justify-between items-center mb-1">
               <span className="font-medium">{fila.equipos?.nombre ?? '—'}</span>
               <span className="text-xs text-gray-400">
-                {new Date(fila.fecha_hora).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {new Date(fila.fecha_hora).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
               </span>
             </div>
             <p className="text-gray-600">
