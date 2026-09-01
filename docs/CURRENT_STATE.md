@@ -23,7 +23,7 @@ horarios, entrenadores, incidencias y estadísticas.
 
 - Autenticación completa: login, cierre de sesión, recuperación y
   restablecimiento de contraseña (`app/login`, `app/recuperar-contrasena`,
-  `app/restablecer-contrasena`, `middleware.ts`).
+  `app/restablecer-contrasena`, `proxy.ts`).
 - Generación automática de sesiones diarias a partir de horarios recurrentes,
   con cálculo de balones disponibles y tipo de balón al vuelo
   (`lib/generarSesiones.ts`).
@@ -88,7 +88,7 @@ horarios, entrenadores, incidencias y estadísticas.
   `create-next-app` (`--background`, `--foreground`) sin usar, y un
   comentario residual de copia/pegado (`AÑADE ESTO AL FINAL DE TU...`).
 - `app/entrenador/layout.tsx` no comprueba el rol del usuario (solo lo hace
-  `middleware.ts` a nivel de autenticación). Un usuario con rol `admin` puede
+  `proxy.ts` a nivel de autenticación). Un usuario con rol `admin` puede
   navegar directamente a `/entrenador/*` sin ser redirigido — riesgo bajo,
   pero asimétrico respecto a `admin/layout.tsx`, que sí bloquea a los no-admin.
 - Ver `docs/DATABASE.md` para el detalle de riesgos en las políticas RLS

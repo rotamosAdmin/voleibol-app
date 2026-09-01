@@ -38,7 +38,7 @@ con nombre, email, rol y estado activo/inactivo.
 `CREATE TRIGGER` que la conecte a `auth.users`).
 
 **Archivos que la usan:** prácticamente toda la app resuelve `rol` desde aquí
-(`middleware.ts` no, pero sí `app/page.tsx`, `admin/layout.tsx`,
+(`proxy.ts` no, pero sí `app/page.tsx`, `admin/layout.tsx`,
 `app/api/*/route.ts`); `admin/entrenadores/*`, `admin/equipos/*` (selects de
 entrenador principal/secundario), `PantallaSesion.tsx` (lista para reasignar).
 

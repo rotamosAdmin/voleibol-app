@@ -145,6 +145,18 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/3-eliminar-warning`] Warning de deprecación
+  "middleware" al arrancar `npm run dev`.** Reportado por el usuario: al
+  ejecutar `npm run dev` aparecía `⚠ The "middleware" file convention is
+  deprecated. Please use "proxy" instead.`. Causa: Next.js 16 renombró la
+  convención de fichero de `middleware.ts` a `proxy.ts` (y la función
+  exportada, de `middleware` a `proxy`); el proyecto seguía usando la
+  convención antigua, que Next 16.3.3 sigue soportando pero marca como
+  obsoleta. Corregido renombrando `middleware.ts` → `proxy.ts` y la función
+  exportada `middleware()` → `proxy()`, sin cambios de lógica. Archivos:
+  `proxy.ts` (antes `middleware.ts`), y referencias actualizadas en
+  `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE.md`, `docs/DATABASE.md`.
+
 - **[Corregido en `bugfix/2-sesiones-superpuestas`] Hora incorrecta en el
   aviso de conflicto (desfase de 2h).** Reportado por el usuario en
   pruebas: al detectar un conflicto contra una sesión ya existente de las

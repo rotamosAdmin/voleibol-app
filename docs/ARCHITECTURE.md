@@ -7,7 +7,7 @@
 
 ```
 voleibol-app/
-├── middleware.ts              # Guarda de sesión + rutas públicas
+├── proxy.ts                   # Guarda de sesión + rutas públicas (convención "proxy", antes "middleware")
 ├── page.tsx                   # ⚠ Duplicado de app/page.tsx, fuera de app/ (no lo sirve Next.js — código muerto)
 ├── lib/
 │   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
@@ -135,9 +135,11 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 ningún fichero; toda la escritura desde el cliente pasa por el SDK de
 Supabase (sujeta a RLS) o por estas rutas API.
 
-## Middleware
+## Proxy
 
-`middleware.ts` corre en casi todas las rutas (`matcher` excluye
+`proxy.ts` (convención "proxy" de Next.js 16 — antes "middleware", renombrado
+solo de fichero y de función exportada, misma lógica) corre en casi todas
+las rutas (`matcher` excluye
 `_next/static`, `_next/image` y `favicon.ico`). Refresca la sesión de
 Supabase en cada petición y aplica dos reglas:
 
