@@ -25,6 +25,7 @@ export default async function PaginaIncidencias({
     .from('incidencias')
     .select(`
       id, tipo, descripcion, foto_url, foto_error, estado, fecha_hora,
+      resuelta_en, resuelta_por ( nombre ),
       reportado_por ( nombre ),
       sesiones ( equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
       partidos ( rival, equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
@@ -101,6 +102,8 @@ export default async function PaginaIncidencias({
                 fotoError: incidencia.foto_error,
                 estado: incidencia.estado,
                 fechaHora: incidencia.fecha_hora,
+                resueltaEn: incidencia.resuelta_en,
+                resueltaPorNombre: incidencia.resuelta_por?.nombre ?? null,
                 reportadoPor: incidencia.reportado_por?.nombre ?? 'Desconocido',
                 contexto,
               }}

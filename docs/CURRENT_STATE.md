@@ -33,6 +33,19 @@ horarios, entrenadores, incidencias y estadísticas.
 - Entrenamiento puntual, con detección de conflicto de horario por
   solapamiento real (`app/entrenador/puntual`, RPC `crear_entrenamiento_puntual`
   + `comprobar_conflicto_horario`).
+- Borrado de entrenamientos puntuales por el admin, desde la ficha del
+  equipo (`app/admin/equipos/[id]`) y desde el cuadrante semanal
+  (`app/admin/cuadrante`), vía RPC `borrar_entrenamiento_puntual` — con
+  aviso reforzado en el `confirm()` si la sesión ya tiene balones perdidos
+  o incidencias registradas (se pierden al borrarla), y resolución
+  automática de conflictos huérfanos igual que al cancelar o borrar un
+  horario recurrente.
+- Fecha y autor de cierre en `incidencias` (`resuelta_en`, `resuelta_por`):
+  `/admin/incidencias` y el email de "conflicto resuelto" muestran cuándo
+  se abrió y cuándo se resolvió cada incidencia, distinguiendo cierre
+  automático (efecto colateral de cancelar/borrar un entrenamiento u
+  horario) de cierre manual desde el propio panel (con el nombre del
+  admin).
 - Cancelación de entrenamiento y nota de hora real distinta a la habitual.
 - Segundo entrenador por equipo, con visibilidad propia de sesiones.
 - Reasignación de sesiones entre entrenadores, con histórico

@@ -297,3 +297,93 @@
   de a la pantalla de la sesión, para que el paso a "En curso" solo ocurra
   cuando el entrenador entra de forma explícita a llevarlo. Archivos:
   `app/entrenador/puntual/page.tsx`.
+
+- **[Implementado en `feature/1-borrado-entrenam-punt`] Borrado de sesiones
+  puntuales por el admin.** Hasta ahora no existía ningún botón de borrado
+  de `sesiones` en toda la app, pese a que la policy RLS `Solo admin borra
+  sesiones` ya lo permitía a nivel de base de datos. Nueva RPC
+  `borrar_entrenamiento_puntual(p_sesion_id)` (`SECURITY DEFINER`, sigue el
+  mismo patrón que `borrar_horario_recurrente()`): comprueba `es_admin()`,
+  rechaza sesiones que no sean puntuales (`horario_recurrente_id IS NOT
+  NULL`), borra la fila (el resto de incidencias, historial de balones e
+  historial de reasignaciones caen en cascada por FK), y resuelve los
+  avisos de conflicto huérfanos de otras sesiones de la misma cancha,
+  igual que al cancelar o borrar un horario. Solo vista admin — sin
+  cambios en `app/entrenador/*`. Botón disponible en dos sitios: la ficha
+  del equipo (`app/admin/equipos/[id]/FilaEntrenamientoPuntual.tsx`) y el
+  cuadrante semanal (`app/admin/cuadrante/BotonBorrarPuntual.tsx`), con
+  aviso de confirmación reforzado si la sesión ya tiene balones perdidos o
+  incidencias abiertas registrados (se pierden al borrar, a diferencia de
+  cancelar). Archivos: `docs/schema.sql`,
+  `supabase/borrar_entrenamiento_puntual.sql`,
+  `app/admin/equipos/[id]/page.tsx`,
+  `app/admin/equipos/[id]/FilaEntrenamientoPuntual.tsx` (nuevo),
+  `app/admin/cuadrante/page.tsx`,
+  `app/admin/cuadrante/BotonBorrarPuntual.tsx` (nuevo).
+
+  **Bug detectado en pruebas manuales y corregido de camino (v2 de la
+  RPC).** Si la sesión puntual borrada era precisamente la que tenía su
+  propia incidencia `conflicto_horario` abierta (no la de la sesión
+  contraria, sino la suya), el `ON DELETE CASCADE` de
+  `incidencias.sesion_id` la borraba físicamente en el mismo `DELETE` de
+  la sesión — nunca pasaba por `estado = 'resuelta'`, y el cliente llamaba
+  a `/api/notificar-conflicto-resuelto` con un `incidenciaId` que ya no
+  existía en la base de datos, así que el email tampoco se enviaba nunca.
+  Las otras dos funciones del mismo patrón (`cancelar_entrenamiento()`,
+  `borrar_horario_recurrente()`) no tienen este problema porque ninguna de
+  las dos borra la fila de `sesiones`. Corregido resolviendo esa
+  incidencia (si existe) **antes** de borrar la sesión: se marca
+  `resuelta` y se desvincula (`sesion_id = null`), reasociándola a la
+  cancha/pabellón como incidencia general, para que sobreviva al borrado y
+  el cliente pueda seguir leyéndola y disparar el email. Archivos:
+  `docs/schema.sql`, `supabase/borrar_entrenamiento_puntual.sql` (v2, hay
+  que volver a ejecutarlo).
+
+  **Segundo bug detectado en pruebas manuales y corregido de camino (v3 de
+  la RPC).** La v2 desvinculaba la incidencia sin conservar el equipo (solo
+  cancha/pabellón), así que tanto en `/admin/incidencias` como en el email
+  de "conflicto resuelto" el contexto pasaba a verse genérico ("Pista 1
+  (general)"), perdiendo el nombre del equipo que sí se veía mientras la
+  incidencia estaba abierta ("INFA M · Pabellón Pista 1 (entrenamiento)").
+  Además, `notificarConflictoResuelto()` nunca había mostrado la
+  `descripcion` de la incidencia en el email — ni siquiera para las
+  incidencias resueltas por `cancelar_entrenamiento()` o
+  `borrar_horario_recurrente()`, donde el contexto sí se conserva
+  correctamente. Corregido en dos frentes: (1) `borrar_entrenamiento_puntual()`
+  captura equipo/pabellón/cancha por join justo antes de borrar la sesión
+  (única forma de conservarlo, ya que tras el borrado no hay ningún join
+  posible) y los guarda como texto en la `descripcion` de la incidencia ya
+  resuelta; (2) `notificarConflictoResuelto()` (`lib/notificarIncidencia.ts`)
+  ahora incluye esa `descripcion` en el email (texto y HTML), y el texto
+  fijo de "Motivo" se generalizó para cubrir las tres formas de resolución
+  (cancelar, borrar horario recurrente, borrar puntual) en vez de asumir
+  siempre "se ha cancelado". Archivos: `docs/schema.sql`,
+  `supabase/borrar_entrenamiento_puntual.sql` (v3, hay que volver a
+  ejecutarlo), `lib/notificarIncidencia.ts`.
+
+  **Ampliación pedida por el usuario tras probar: fecha y autor de cierre
+  de la incidencia.** Ni `/admin/incidencias` ni el email de "conflicto
+  resuelto" mostraban cuándo se había resuelto una incidencia ni quién (o
+  qué) la resolvió — solo la fecha de apertura (`fecha_hora`). Nuevas
+  columnas en `incidencias`: `resuelta_en` (timestamptz) y `resuelta_por`
+  (FK `perfiles`, `SET NULL`). Nuevo trigger `al_cambiar_estado_incidencia`
+  → `registrar_resolucion_incidencia()`: al pasar `estado` a `resuelta`,
+  fija `resuelta_en = now()` y decide `resuelta_por` con el mismo mecanismo
+  que ya usaba `registrar_cambio_balones()`/`historial_balones.origen`
+  (variable de sesión, aquí `app.origen_incidencia`): `'automatico'` (la
+  fijan las tres RPC de resolución antes de tocar `incidencias`) →
+  `resuelta_por = null`; cualquier otro caso (el botón "Marcar
+  resuelta"/"Reabrir" de `/admin/incidencias`, que no toca esa variable) →
+  `resuelta_por = auth.uid()`. Si se reabre, limpia ambos campos.
+  `admin/incidencias/FilaIncidencia.tsx` ahora muestra "Abierta: [fecha]" y,
+  si está resuelta, "Resuelta: [fecha] · automático" o "Resuelta: [fecha] ·
+  [nombre] (admin)" en líneas separadas. El email de "conflicto resuelto"
+  (`notificarConflictoResuelto()`) muestra la misma información. Archivos:
+  `docs/schema.sql`, `supabase/seguimiento_resolucion_incidencias.sql`
+  (nuevo — hay que ejecutarlo; también actualiza `cancelar_entrenamiento()`
+  y `borrar_horario_recurrente()`, que no son de esta feature pero
+  necesitaban la misma marca para no atribuirse a quien canceló/borró el
+  horario), `supabase/borrar_entrenamiento_puntual.sql` (v4, redundante con
+  el script nuevo si ya se ejecuta ese, no hace falta ejecutar los dos),
+  `app/admin/incidencias/page.tsx`, `app/admin/incidencias/FilaIncidencia.tsx`,
+  `lib/notificarIncidencia.ts`.

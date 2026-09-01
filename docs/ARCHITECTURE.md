@@ -28,11 +28,11 @@ voleibol-app/
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
 │   │   ├── page.tsx             # Resumen (contadores)
-│   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores)
+│   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
 │   │   ├── horarios/            # CRUD horarios recurrentes (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
-│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV
+│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV + borrado de puntuales
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos

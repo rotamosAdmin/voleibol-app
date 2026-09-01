@@ -19,8 +19,9 @@ function escaparHtml(texto: string): string {
 }
 
 const CONSULTA_INCIDENCIA = `
-  tipo, descripcion, foto_url, foto_error, fecha_hora,
+  tipo, descripcion, foto_url, foto_error, fecha_hora, resuelta_en,
   reportado_por:perfiles!incidencias_reportado_por_fkey ( nombre ),
+  resuelta_por:perfiles!incidencias_resuelta_por_fkey ( nombre ),
   sesiones ( equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
   partidos ( rival, equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
   pabellones ( nombre ),
@@ -179,25 +180,47 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     return { ok: true, aviso: 'No hay administradores con email configurado' }
   }
 
-  const fecha = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const fechaAbierta = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const fechaResuelta = inc.resuelta_en
+    ? new Date(inc.resuelta_en).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+    : null
+  const cierre = inc.resuelta_por?.nombre ? `${inc.resuelta_por.nombre} (admin)` : 'automático'
+  const descripcion = inc.descripcion ?? null
 
+  // El motivo genérico es válido para las tres formas en que un conflicto
+  // se resuelve (cancelar_entrenamiento, borrar_horario_recurrente,
+  // borrar_entrenamiento_puntual) — no distingue cuál de las tres fue, pero
+  // `descripcion` (cuando la hay) sí da el detalle concreto: en el caso de
+  // un entrenamiento puntual borrado, incluye el mismo contexto
+  // (equipo/pabellón/cancha) que tenía la incidencia mientras estaba
+  // abierta, ya que tras el borrado ya no queda ninguna sesión de la que
+  // derivarlo.
   const textoPlano = [
     'El conflicto de horario que se había avisado ya no existe.',
     '',
     `Contexto: ${contexto}`,
-    `Detectado originalmente: ${fecha}`,
-    'Motivo: se ha cancelado uno de los entrenamientos que coincidían en esa cancha y horario.',
-  ].join('\n')
+    descripcion ? `Detalle: ${descripcion}` : '',
+    `Abierta: ${fechaAbierta}`,
+    fechaResuelta ? `Resuelta: ${fechaResuelta} — ${cierre}` : '',
+    'Motivo: uno de los entrenamientos que coincidían en esa cancha y horario se ha cancelado, se ha borrado, o su horario recurrente se ha eliminado.',
+  ].filter(Boolean).join('\n')
 
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
       <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">✅ Conflicto de horario resuelto</h2>
       <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
       <p style="margin:0 0 8px; font-size:14px;">
-        El solapamiento que se avisó ya no existe: se ha cancelado uno de los
-        entrenamientos que coincidían en esa cancha y horario.
+        El solapamiento que se avisó ya no existe: uno de los entrenamientos
+        que coincidían en esa cancha y horario se ha cancelado, se ha
+        borrado, o su horario recurrente se ha eliminado.
       </p>
-      <p style="margin:16px 0 0; font-size:13px; color:#666;">Detectado originalmente: ${escaparHtml(fecha)}</p>
+      ${descripcion ? `
+        <p style="margin:8px 0 0; font-size:14px;"><strong>Detalle:</strong> ${escaparHtml(descripcion)}</p>
+      ` : ''}
+      <p style="margin:16px 0 0; font-size:13px; color:#666;">Abierta: ${escaparHtml(fechaAbierta)}</p>
+      ${fechaResuelta ? `
+        <p style="margin:2px 0 0; font-size:13px; color:#666;">Resuelta: ${escaparHtml(fechaResuelta)} — ${escaparHtml(cierre)}</p>
+      ` : ''}
     </div>
   `
 

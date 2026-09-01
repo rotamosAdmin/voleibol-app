@@ -175,7 +175,9 @@ sesión de un mismo horario el mismo día.
 - `Solo quien lleva la sesión ahora mismo puede editarla` (UPDATE):
   `entrenador_real_id = auth.uid() OR es_admin()`, sin restricción de columnas
   (ver Riesgos).
-- `Solo admin borra sesiones` (DELETE): `es_admin()`.
+- `Solo admin borra sesiones` (DELETE): `es_admin()`. En la práctica solo se
+  ejerce vía la RPC `borrar_entrenamiento_puntual()`, no con un `.delete()`
+  directo desde el cliente.
 
 **Triggers:**
 - `al_cambiar_balones` (AFTER UPDATE) → `registrar_cambio_balones()`,
@@ -200,8 +202,10 @@ sesión de un mismo horario el mismo día.
 **Archivos que la usan:** `lib/generarSesiones.ts` (alta),
 `app/entrenador/page.tsx`, `app/entrenador/sesion/[id]/*` (edición de
 balones, reasignación, cancelación, finalización), `app/entrenador/puntual`
-(alta vía RPC), `admin/cuadrante`, `admin/equipos/[id]` (histórico de
-puntuales), `admin/estadisticas` (vía RPC `estadisticas_entrenadores`),
+(alta vía RPC), `admin/cuadrante` (lectura + borrado de puntuales vía RPC
+`borrar_entrenamiento_puntual`, `BotonBorrarPuntual.tsx`), `admin/equipos/[id]`
+(histórico de puntuales + borrado, `FilaEntrenamientoPuntual.tsx`),
+`admin/estadisticas` (vía RPC `estadisticas_entrenadores`),
 `admin/pabellones` (cálculo de disponibles).
 
 ---
@@ -247,9 +251,12 @@ a una sesión, un partido, o de forma independiente a un pabellón/cancha.
 quiso subir una foto y falló, sin perder la incidencia),
 `estado text NOT NULL DEFAULT 'abierta'` (check `abierta`|`resuelta`),
 `reportado_por` (FK `perfiles`, `SET NULL`), `fecha_hora timestamptz`,
-`pabellon_id` (FK `SET NULL`), `cancha_id` (FK `SET NULL`).
-Checks: `incidencia_max_un_origen` (no puede tener sesión Y partido a la
-vez), `incidencia_tiene_ubicacion` (debe tener sesión, partido, o pabellón).
+`pabellon_id` (FK `SET NULL`), `cancha_id` (FK `SET NULL`),
+`resuelta_en timestamptz` (nulo mientras está abierta), `resuelta_por` (FK
+`perfiles`, `SET NULL` — nulo si el cierre fue automático, el admin que la
+marcó resuelta a mano si no). Checks: `incidencia_max_un_origen` (no puede
+tener sesión Y partido a la vez), `incidencia_tiene_ubicacion` (debe tener
+sesión, partido, o pabellón).
 
 **RLS:**
 - `Cualquier autenticado puede reportar una incidencia` (INSERT):
@@ -261,17 +268,40 @@ vez), `incidencia_tiene_ubicacion` (debe tener sesión, partido, o pabellón).
 - No hay policy de DELETE → nadie puede borrar incidencias vía API con RLS
   (solo `service_role` la saltaría).
 
+**Triggers:**
+- `al_cambiar_estado_incidencia` (BEFORE UPDATE, solo si `estado` cambia) →
+  `registrar_resolucion_incidencia()`. Cuando `estado` pasa a `resuelta`,
+  fija `resuelta_en = now()` y decide `resuelta_por` según
+  `app.origen_incidencia` (mismo patrón que `app.origen_cambio` en
+  `historial_balones`): si vale `'automatico'` (lo fijan
+  `cancelar_entrenamiento()`, `borrar_horario_recurrente()` y
+  `borrar_entrenamiento_puntual()` antes de resolver incidencias como
+  efecto colateral), `resuelta_por` queda `null`; en cualquier otro caso
+  (el botón "Marcar resuelta" de `/admin/incidencias`, que no toca esa
+  variable) se atribuye a `auth.uid()`. Si `estado` vuelve a `abierta`
+  (reabrir), limpia ambos campos.
+
 **Archivos que la usan:** `entrenador/incidencia/nueva/FormularioIncidencia.tsx`
 (alta + subida a Storage), `admin/incidencias/*` (listado, filtros,
-resolución manual), `lib/notificarIncidencia.ts` (lectura para el email —
+resolución manual — el botón "Marcar resuelta"/"Reabrir" solo hace
+`.update({ estado })`, `resuelta_en`/`resuelta_por` los rellena el trigger;
+`FilaIncidencia.tsx` muestra ambas fechas y, si está resuelta, "automático"
+o "Nombre (admin)"), `lib/notificarIncidencia.ts` (lectura para el email —
 `notificarIncidencia()` desde `app/api/notificar-incidencia` y
 `lib/generarSesiones.ts`; `notificarConflictoResuelto()` desde
 `app/api/notificar-conflicto-resuelto`), `crear_entrenamiento_puntual()` y
 el trigger `al_generar_sesion_recurrente_comprobar_conflicto` (insertan
-incidencias de tipo `conflicto_horario` al detectar un solapamiento), y
-`cancelar_entrenamiento()` y `borrar_horario_recurrente()` (las resuelven
-automáticamente, `estado = 'resuelta'`, cuando el solapamiento deja de
-existir — vía el helper `sesion_sigue_en_conflicto()`).
+incidencias de tipo `conflicto_horario` al detectar un solapamiento),
+`cancelar_entrenamiento()`, `borrar_horario_recurrente()` y
+`borrar_entrenamiento_puntual()` (las resuelven automáticamente,
+`estado = 'resuelta'`, cuando el solapamiento deja de existir — vía el
+helper `sesion_sigue_en_conflicto()`). Al borrar una sesión puntual, su
+propia incidencia `conflicto_horario` abierta (si la tiene) se resuelve y
+se desvincula (`sesion_id = null`, reasociada a `pabellon_id`/`cancha_id`)
+**antes** de borrar la fila, precisamente para que no caiga en la cascada
+sin resolverse; el resto de incidencias de esa sesión (de otro tipo) sí
+desaparecen en cascada (`ON DELETE CASCADE` desde `sesiones`), sin
+resolverse.
 
 ---
 
@@ -294,7 +324,8 @@ está sujeto al RLS del usuario que disparó el UPDATE en `sesiones`.
 **Archivos que la usan:** ninguna pantalla del admin la consulta
 directamente — No encontrado ningún componente que lea `historial_balones`
 (solo se escribe, vía el trigger). Es una tabla de auditoría "de solo
-escritura" desde la aplicación actual.
+escritura" desde la aplicación actual. Sus filas desaparecen en cascada si
+se borra la sesión a la que pertenecen (`borrar_entrenamiento_puntual()`).
 
 ---
 
@@ -313,7 +344,8 @@ de escritura — se inserta únicamente desde `reasignar_sesion()`
 (`SECURITY DEFINER`).
 
 **Archivos que la usan:** `admin/reasignaciones/page.tsx` (historial +
-ranking de quién cede más).
+ranking de quién cede más). Sus filas desaparecen en cascada si se borra la
+sesión a la que pertenecen (`borrar_entrenamiento_puntual()`).
 
 ---
 
@@ -344,7 +376,10 @@ defecto de Supabase; la seguridad real la da la lógica interna
   Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx` para cancelar
   un entrenamiento. Comprueba permiso (`es_admin()` o ser el
   `entrenador_real_id`), pone `estado = 'cancelada'` y limpia el
-  `conflicto_aviso` propio; resuelve (`estado = 'resuelta'`) sus propias
+  `conflicto_aviso` propio; marca `app.origen_incidencia = 'automatico'`
+  (lo lee el trigger `al_cambiar_estado_incidencia` para no atribuir estas
+  resoluciones al que canceló, como si las hubiera resuelto a mano desde
+  `/admin/incidencias`); resuelve (`estado = 'resuelta'`) sus propias
   incidencias de `conflicto_horario` abiertas; y revisa el resto de
   sesiones activas de la misma cancha con `conflicto_aviso` no nulo,
   resolviéndolas (aviso + incidencias) para las que
@@ -352,12 +387,42 @@ defecto de Supabase; la seguridad real la da la lógica interna
   TABLE`) los `id` de todas las incidencias resueltas, para que el cliente
   dispare un email de "conflicto resuelto" por cada una
   (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`).
+- **`borrar_entrenamiento_puntual(p_sesion_id)`** — `PLPGSQL SECURITY
+  DEFINER`. Sustituye a un `.delete()` directo sobre `sesiones` para el
+  borrado de entrenamientos puntuales por el admin (`admin/equipos/[id]` y
+  `admin/cuadrante`). Comprueba `es_admin()`, rechaza la operación si la
+  sesión no es puntual (`horario_recurrente_id IS NOT NULL`). Marca
+  `app.origen_incidencia = 'automatico'` (mismo mecanismo que en
+  `cancelar_entrenamiento()`) antes de tocar `incidencias`. Si la sesión
+  tiene su propia incidencia `conflicto_horario` abierta, la resuelve
+  primero — `estado = 'resuelta'`, `sesion_id = null`, reasociada a la
+  cancha/pabellón como incidencia general — **antes** de borrar la sesión,
+  para que sobreviva al `ON DELETE CASCADE` de `incidencias.sesion_id` y el
+  cliente pueda leerla y disparar el email de "conflicto resuelto" (si no
+  se hiciera en este orden, la incidencia se borraría físicamente junto con
+  la sesión sin pasar nunca por `resuelta`). Como al desvincularla se
+  pierde el `equipo_id` (solo derivable por join desde `sesiones`, que ya
+  no existirá), captura el equipo/pabellón/cancha ANTES de borrar y los
+  guarda como texto en la propia `descripcion` de la incidencia ya
+  resuelta — mismo contexto que se veía mientras estaba abierta. El resto
+  de `incidencias` de la sesión, `historial_balones` e
+  `historial_reasignaciones` sí caen en cascada sin dejar rastro. Después
+  revisa, igual que
+  `borrar_horario_recurrente()`, el resto de sesiones activas de la misma
+  cancha con `conflicto_aviso` no nulo, resolviendo (vía
+  `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse.
+  Devuelve los `id` de todas las incidencias resueltas (la propia y las de
+  otras sesiones). La UI muestra un aviso de confirmación reforzado si la
+  sesión ya tiene `balones_perdidos > 0` o incidencias abiertas, porque ese
+  historial (salvo el conflicto, ya cubierto) se pierde al borrar (a
+  diferencia de cancelar, que conserva la fila).
 - **`borrar_horario_recurrente(p_horario_id)`** — `PLPGSQL SECURITY
   DEFINER`. Sustituye al `.delete()` directo que hacían
   `FilaHorarioEquipo.tsx` y `FilaHorario.tsx`. Comprueba `es_admin()`, borra
   el horario (las sesiones ya generadas quedan con `horario_recurrente_id =
-  null` por el `ON DELETE SET NULL` de la FK, no se borran), y revisa todas
-  las sesiones activas de esa cancha con `conflicto_aviso` no nulo,
+  null` por el `ON DELETE SET NULL` de la FK, no se borran); marca
+  `app.origen_incidencia = 'automatico'` antes de tocar `incidencias`; y
+  revisa todas las sesiones activas de esa cancha con `conflicto_aviso` no nulo,
   resolviendo (mismo mecanismo que `cancelar_entrenamiento()`, vía
   `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse —
   cubre el caso de una sesión cuyo único conflicto era contra este horario
@@ -427,6 +492,13 @@ defecto de Supabase; la seguridad real la da la lógica interna
   trigger de auditoría lo distinga de un cambio manual del entrenador.
 - **`registrar_cambio_balones()`** — trigger function, inserta en
   `historial_balones` cuando cambian los campos de balones.
+- **`registrar_resolucion_incidencia()`** — trigger function sobre
+  `incidencias` (`al_cambiar_estado_incidencia`, `BEFORE UPDATE`). Cuando
+  `estado` pasa a `resuelta`, fija `resuelta_en` y decide `resuelta_por`
+  igual que `registrar_cambio_balones()` decide `origen` para
+  `historial_balones` — vía una variable de sesión (`app.origen_incidencia`
+  en vez de `app.origen_cambio`, para no mezclar los dos conceptos aunque
+  el mecanismo sea el mismo).
 - **`gestionar_nuevo_usuario()`** — `PLPGSQL SECURITY DEFINER`. Inserta un
   `perfiles` a partir de un nuevo `auth.users`. **El `CREATE TRIGGER` que la
   dispararía sobre `auth.users` no está en `docs/schema.sql`** — no se puede

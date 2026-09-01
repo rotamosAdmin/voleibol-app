@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import BotonBorrarPuntual from './BotonBorrarPuntual'
 
 const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 
@@ -65,9 +66,10 @@ export default async function PaginaCuadrante({
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora,
+        id, fecha_hora, balones_perdidos,
         equipos ( id, nombre, tipo_liga, categoria, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
-        canchas ( id, nombre, pabellones ( id, nombre ) )
+        canchas ( id, nombre, pabellones ( id, nombre ) ),
+        incidencias ( id, estado )
       `)
       .is('horario_recurrente_id', null)
       .neq('estado', 'cancelada')
@@ -82,12 +84,15 @@ export default async function PaginaCuadrante({
   for (const s of puntuales ?? []) {
     const fecha = (s as any).fecha_hora.slice(0, 10)
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
+    const incidenciasAbiertas = ((s as any).incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
       hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
       tipo: 'puntual' as const,
       equipo: (s as any).equipos,
       cancha: (s as any).canchas,
+      balonesPerdidos: (s as any).balones_perdidos ?? 0,
+      incidenciasAbiertas,
     })
   }
 
@@ -253,6 +258,13 @@ export default async function PaginaCuadrante({
                                           Entrenador principal: {e.equipo?.entrenador_principal?.nombre ?? 'Sin asignar'}
                                         </p>
                                       </div>
+                                      {e.tipo === 'puntual' && (
+                                        <BotonBorrarPuntual
+                                          sesionId={e.id}
+                                          balonesPerdidos={e.balonesPerdidos ?? 0}
+                                          incidenciasAbiertas={e.incidenciasAbiertas ?? 0}
+                                        />
+                                      )}
                                     </div>
                                   ))}
                               </div>
