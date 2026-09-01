@@ -103,10 +103,10 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         </div>
       </div>
 
-      <p className="text-sm font-medium mb-2">Horario de entrenamiento recurrente</p>
+      <p className="text-sm font-medium mb-2">Horario de entrenamiento planificado</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y mb-2">
         {(!horarios || horarios.length === 0) && (
-          <p className="p-4 text-sm text-gray-400">Este equipo todavía no tiene horarios recurrentes configurados.</p>
+          <p className="p-4 text-sm text-gray-400">Este equipo todavía no tiene horarios planificados configurados.</p>
         )}
         {horarios?.map((h: any) => (
           <FilaHorarioEquipo

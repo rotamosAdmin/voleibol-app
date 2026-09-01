@@ -179,7 +179,7 @@ export default async function PaginaCuadrante({
           ⬇ Exportar la plantilla semanal completa (CSV)
         </a>
         <Link href="/admin/cuadrante/importar" className="text-xs text-[var(--verde-oscuro)] hover:underline">
-          ⬆ Importar horarios recurrentes desde CSV
+          ⬆ Importar horarios planificados desde CSV
         </Link>
       </div>
 
@@ -251,7 +251,7 @@ export default async function PaginaCuadrante({
                                             {etiquetaDe(CATEGORIAS, e.equipo?.categoria)}
                                           </span>
                                           <span className={`text-xs rounded-md px-1.5 py-0.5 ${e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'}`}>
-                                            {e.tipo === 'recurrente' ? 'Recurrente' : 'Puntual'}
+                                            {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
                                           </span>
                                         </div>
                                         <p className="text-xs text-gray-500 mt-0.5">
@@ -282,7 +282,7 @@ export default async function PaginaCuadrante({
       </div>
 
       <p className="text-xs text-gray-400 mt-8">
-        Los horarios recurrentes se crean y editan desde la ficha de cada equipo, en{' '}
+        Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}
         <Link href="/admin/equipos" className="underline">Equipos</Link>.
       </p>
     </div>

@@ -25,7 +25,7 @@ export default async function PaginaHorarios() {
 
   return (
     <div>
-      <h2 className="text-base font-medium mb-4">Horarios recurrentes</h2>
+      <h2 className="text-base font-medium mb-4">Horarios planificados</h2>
 
       <FormularioHorario
         equipos={equipos ?? []}

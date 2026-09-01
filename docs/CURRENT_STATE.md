@@ -85,12 +85,20 @@ horarios, entrenadores, incidencias y estadísticas.
   ficha — típico en puntuales creados para un equipo ajeno, o en horarios
   recurrentes asignados a un tercero) — sin fondo, solo texto de color. Bajo
   el estado de la sesión (píldora con fondo) se muestra el tipo
-  (Recurrente/Puntual), en gris. El estado "En curso" usa una píldora sólida
+  (Planificado/Puntual), en gris. El estado "En curso" usa una píldora sólida
   en verde oscuro con texto blanco (a diferencia de "Pendiente", que usa
   fondo verde claro) y parpadea (`animate-pulse`, píldora completa) para que
   se note de un vistazo qué entrenamiento está activo ahora mismo. Todo esto
   es adicional a las etiquetas ya existentes de reasignación ("Reasignado
   a...", "Sustituyes a...", "Lleva:...").
+- Terminología "planificado" en vez de "recurrente" en todo el texto visible
+  del front (admin y entrenador): encabezados, botones, confirmaciones de
+  borrado, badges de tipo de entrenamiento (cuadrantes y lista de sesiones del
+  entrenador), nombre del CSV exportado y el email de "conflicto resuelto".
+  Cambio puramente de UI — el modelo de datos sigue usando "recurrente"
+  (tabla `horarios_recurrentes`, columna `sesiones.horario_recurrente_id`,
+  RPC `borrar_horario_recurrente`) — ver nota de divergencia en
+  `docs/DATABASE.md` y la deuda técnica correspondiente en `docs/TODO.md`.
 
 ## Funcionalidades en desarrollo / parciales
 

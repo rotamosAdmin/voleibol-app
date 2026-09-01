@@ -32,3 +32,14 @@ Si existe una contradicción entre la documentación y el código, prevalece sie
   fuente de contexto. Se mantiene en el repositorio pero no se sincroniza
   ni se referencia.
 
+# Normas de Desarrollo para Claude Code
+
+## Pull Requests y Commits
+Siempre que generes una Pull Request (PR) o un commit que resuelva una historia de usuario o un bug, debes asociarlo obligatoriamente usando las palabras clave de GitHub.
+
+- **Para Features / Historias de usuario:** Añade siempre `Closes #<número_issue>` en la descripción de la PR.
+- **Para Bugs:** Añade siempre `Fixes #<número_issue>` en la descripción de la PR.
+
+*Ejemplo de descripción de PR:*
+"Implementa el sistema de autenticación JWT. Closes #45"
+

@@ -118,6 +118,15 @@ indirecta por las RPC `balones_disponibles_cancha` /
 **Propósito:** plantilla semanal ("el equipo X entrena los martes a las
 17:00, 90 min, en la Pista 1") que genera sesiones automáticamente.
 
+**Divergencia de nombre con la UI:** desde la feature #18, el front (admin y
+entrenador) llama a esto "entrenamiento planificado" en todo el texto
+visible — el nombre "recurrente" se consideró demasiado rimbombante para el
+usuario final. El modelo de datos, deliberadamente, no se renombró (tabla
+`horarios_recurrentes`, columna `sesiones.horario_recurrente_id`, RPC
+`borrar_horario_recurrente`): la feature solo pedía el cambio de texto, no de
+esquema. Ver la deuda técnica correspondiente en `docs/TODO.md` para el
+renombrado completo del modelo de datos, si se decide abordarlo más adelante.
+
 **Estructura:** `id uuid PK`, `equipo_id NOT NULL` (FK RESTRICT),
 `cancha_id NOT NULL` (FK RESTRICT), `entrenador_habitual_id` (FK
 `perfiles`, `SET NULL`), `dia_semana integer NOT NULL` (check 0–6),

@@ -150,7 +150,7 @@ export default function FormularioHorarioEquipo({
         onClick={() => setMostrar(true)}
         className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50"
       >
-        + Añadir horario recurrente
+        + Añadir horario planificado
       </button>
     )
   }

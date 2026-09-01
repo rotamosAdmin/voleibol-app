@@ -26,7 +26,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
     .or(`vigente_hasta.is.null,vigente_hasta.gte.${fechaISO}`)
 
   if (errorHorarios) {
-    throw new Error('No se han podido consultar los horarios recurrentes: ' + errorHorarios.message)
+    throw new Error('No se han podido consultar los horarios planificados: ' + errorHorarios.message)
   }
 
   if (horarios && horarios.length > 0) {
