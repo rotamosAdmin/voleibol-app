@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 const RUTAS_PUBLICAS = ['/login', '/recuperar-contrasena', '/restablecer-contrasena']
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(
