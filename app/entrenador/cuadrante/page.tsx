@@ -75,7 +75,7 @@ export default async function PaginaCuadranteEntrenador({
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
-      hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+      hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
       tipo: 'puntual' as const,
       equipo: {
         nombre: (s as any).equipo_nombre,

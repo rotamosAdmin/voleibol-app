@@ -78,7 +78,7 @@ export default async function PaginaEntrenador({
           <span className={`text-xs font-medium shrink-0 ${etiqueta.clase}`}>● {etiqueta.texto}</span>
         </div>
         <p className="text-xs text-gray-500 mt-1">
-          {new Date(sesion.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+          {new Date(sesion.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
           {'  ·  '}
           {sesion.canchas?.pabellones?.nombre} {sesion.canchas?.nombre ? `· ${sesion.canchas.nombre}` : ''}
         </p>

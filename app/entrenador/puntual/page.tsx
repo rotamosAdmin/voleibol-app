@@ -170,6 +170,25 @@ export default function PaginaEntrenamientoPuntual() {
       return
     }
 
+    // Si al crear el entrenamiento se ha detectado un solapamiento, la RPC
+    // ya ha dejado creada una incidencia de tipo conflicto_horario — hay
+    // que avisar al gestor de material por email, igual que con cualquier
+    // otra incidencia. No bloquea la navegación si falla.
+    const { data: incidenciaConflicto } = await supabase
+      .from('incidencias')
+      .select('id')
+      .eq('sesion_id', nuevaSesionId)
+      .eq('tipo', 'conflicto_horario')
+      .maybeSingle()
+
+    if (incidenciaConflicto) {
+      fetch('/api/notificar-incidencia', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incidenciaId: incidenciaConflicto.id }),
+      }).catch(() => {})
+    }
+
     router.push(`/entrenador/sesion/${nuevaSesionId}`)
   }
 

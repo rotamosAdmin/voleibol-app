@@ -145,7 +145,112 @@
 
 ## Bugs
 
-- No se han encontrado bugs funcionales confirmables por inspección estática
-  del código (sin ejecutar la aplicación contra datos reales). Los puntos
-  marcados como "riesgo" en `docs/DATABASE.md` son huecos de RLS, no errores
-  de comportamiento observados.
+- **[Corregido en `bugfix/2-sesiones-superpuestas`] Hora incorrecta en el
+  aviso de conflicto (desfase de 2h).** Reportado por el usuario en
+  pruebas: al detectar un conflicto contra una sesión ya existente de las
+  20:40, el aviso decía "18:40". Causa: `to_char(timestamptz, 'HH24:MI')`
+  en SQL formatea usando el huso horario de la sesión de Postgres (UTC en
+  Supabase), no Europe/Madrid — con el horario de verano activo (UTC+2), el
+  desfase es exactamente de 2h. Corregido con `at time zone
+  'Europe/Madrid'` antes de formatear en `comprobar_conflicto_horario()` y
+  `crear_entrenamiento_puntual()` (`docs/schema.sql` y
+  `supabase/fix_sesiones_puntuales_superpuestas.sql`, v5 — hay que volver a
+  ejecutarlo), y en `lib/notificarIncidencia.ts` (la fecha que aparece en
+  los emails, mismo patrón, código de esta misma rama).
+
+  **Mismo bug, más amplio — también corregido.** El mismo patrón
+  (`new Date(x).toLocaleTimeString('es-ES', {...})` /
+  `.toLocaleString(...)` sin `timeZone: 'Europe/Madrid'` explícito) estaba
+  también en varios Server Components que formatean `fecha_hora` en el
+  servidor (no en el navegador, donde sí era seguro porque el huso del
+  navegador de un usuario en España ya es Madrid): `app/entrenador/page.tsx`,
+  `app/entrenador/cuadrante/page.tsx`, `app/admin/cuadrante/page.tsx`,
+  `app/admin/equipos/[id]/page.tsx`, `app/admin/reasignaciones/page.tsx`.
+  No se notaba en local porque el reloj del sistema de desarrollo ya está
+  en Madrid, pero habría mostrado la hora mal en cuanto se desplegara en un
+  servidor con otro huso (Vercel usa UTC por defecto). Corregido añadiendo
+  `timeZone: 'Europe/Madrid'` en cada sitio. Los usos equivalentes en
+  Client Components (`PantallaSesion.tsx`, `FilaIncidencia.tsx`) no se han
+  tocado — ahí sí es seguro porque corren en el navegador del usuario.
+
+- **[Corregido en `bugfix/2-sesiones-superpuestas`, aplicado en Supabase]
+  Sesiones puntuales superpuestas sin aviso ni notificación.** Causa:
+  `comprobar_conflicto_horario()` y `crear_entrenamiento_puntual()` solo
+  comprobaban conflictos contra `sesiones` ya materializadas, nunca contra
+  `horarios_recurrentes` — si el entrenador habitual del horario recurrente
+  con el que colisionaba no había entrado ese día a `/entrenador`
+  (generación perezosa de sesiones), el solapamiento era invisible.
+  Corregido ampliando ambas funciones para comprobar también
+  `horarios_recurrentes`, marcando además `conflicto_aviso` en la propia
+  sesión recién creada, y añadiendo el trigger
+  `al_generar_sesion_recurrente_comprobar_conflicto` para detectar el caso
+  inverso (una recurrente que se materializa después de un puntual ya
+  creado). Sigue siendo un aviso blando, no bloquea la creación. Además, la
+  incidencia de tipo `conflicto_horario` que se genera en cualquiera de los
+  dos casos ahora también dispara el email al admin (antes solo lo hacía una
+  incidencia reportada a mano desde el formulario) — se extrajo la lógica de
+  envío a `lib/notificarIncidencia.ts`, reutilizada desde
+  `app/api/notificar-incidencia` (camino cliente, vía `fetch`) y desde
+  `lib/generarSesiones.ts` (camino servidor, llamada directa, porque ahí no
+  hay una URL relativa a la que hacer `fetch`). Archivos:
+  `docs/schema.sql`, `lib/notificarIncidencia.ts` (nuevo),
+  `app/api/notificar-incidencia/route.ts`, `lib/generarSesiones.ts`,
+  `app/entrenador/puntual/page.tsx`. El SQL ya se ha ejecutado sobre el
+  proyecto real de Supabase (scripts en `supabase/`).
+
+  **Resolución automática al cancelar.** Ampliado además para el caso
+  contrario: si se cancela uno de los dos entrenamientos en conflicto (única
+  acción real disponible en la UI para "quitar" un entrenamiento — no existe
+  ningún botón de borrado de `sesiones`), el otro debe dejar de mostrar el
+  aviso, su incidencia debe marcarse como resuelta, y debe avisarse por
+  email de que el conflicto ya no existe. Nueva RPC
+  `cancelar_entrenamiento()` (sustituye al `UPDATE` directo que hacía
+  `PantallaSesion.tsx`): cancela, limpia `conflicto_aviso` propio, resuelve
+  incidencias propias y las de cualquier otra sesión de la misma cancha que
+  deje de solaparse, y devuelve qué incidencias se resolvieron. Nueva
+  plantilla de email `notificarConflictoResuelto()` y ruta
+  `/api/notificar-conflicto-resuelto`. Archivos: `docs/schema.sql`,
+  `supabase/fix_sesiones_puntuales_superpuestas.sql` (ampliado, hay que
+  volver a ejecutarlo), `lib/notificarIncidencia.ts`,
+  `app/api/notificar-conflicto-resuelto/route.ts` (nuevo),
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`. La comprobación de "ya no
+  hay conflicto" mira tanto otras `sesiones` activas como
+  `horarios_recurrentes` vigentes sin materializar ese día — misma cobertura
+  que la detección al crear. De camino se corrigió un bug relacionado: la
+  comprobación de "¿este horario ya tiene sesión generada hoy?" (usada en
+  las tres funciones de conflicto) no excluía las sesiones **canceladas**,
+  así que una ocurrencia cancelada tapaba el horario y dejaba pasar
+  solapamientos reales sin avisar.
+
+  **Cubierto también el borrado de horarios recurrentes.** Borrar un
+  `horarios_recurrentes` desde `admin/equipos/[id]` o `admin/horarios`
+  ahora pasa por la RPC nueva `borrar_horario_recurrente()` (en vez de un
+  `.delete()` directo): borra el horario y resuelve cualquier sesión de su
+  misma cancha que tuviera un aviso de conflicto precisamente contra él y
+  ya no tenga con qué solaparse, disparando el mismo email de "conflicto
+  resuelto". Se extrajo la comprobación de "¿esta sesión sigue en
+  conflicto?" a una función compartida, `sesion_sigue_en_conflicto()`, que
+  usan tanto `cancelar_entrenamiento()` como `borrar_horario_recurrente()`
+  (antes esa lógica estaba duplicada e inline dentro de
+  `cancelar_entrenamiento()`). Archivos: `docs/schema.sql`,
+  `supabase/fix_sesiones_puntuales_superpuestas.sql` (v4, hay que volver a
+  ejecutarlo), `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
+  `app/admin/horarios/FilaHorario.tsx`. Con esto queda cerrada la
+  funcionalidad completa de detección + notificación + resolución de
+  conflictos de horario, para las tres formas en que un entrenamiento
+  puede "desaparecer": cancelar una sesión, o borrar el horario recurrente
+  que la generaba.
+
+- **Condición de carrera entre dos creaciones simultáneas de entrenamiento
+  puntual.** Descripción: el chequeo de conflicto sigue siendo "leer y luego
+  escribir" sin ningún candado ni restricción a nivel de base de datos. Dos
+  creaciones casi simultáneas (dos entrenadores, o el mismo desde dos
+  pestañas) para la misma cancha y horario solapado pueden completarse ambas
+  sin que ninguna detecte a la otra. No se ha corregido en este bugfix
+  (fuera de alcance — el aviso sigue siendo deliberadamente blando, esto es
+  sobre la fiabilidad de la detección bajo concurrencia, no sobre si debe
+  bloquear).
+  Archivos afectados: `docs/schema.sql` (tabla `sesiones` — requeriría una
+  restricción `EXCLUDE` con `btree_gist` para cerrarlo de raíz).
+  Dificultad: 3/5. Impacto: bajo (caso límite de concurrencia, no el
+  reportado).

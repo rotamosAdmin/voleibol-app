@@ -94,11 +94,198 @@ $$;
 ALTER FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_cancha_id uuid;
+  v_otra record;
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede borrar horarios recurrentes';
+  end if;
+
+  select cancha_id into v_cancha_id
+    from horarios_recurrentes
+   where id = p_horario_id;
+
+  if not found then
+    raise exception 'Horario recurrente no encontrado';
+  end if;
+
+  delete from horarios_recurrentes where id = p_horario_id;
+
+  -- Las sesiones ya generadas de este horario no se borran (la FK las deja
+  -- con horario_recurrente_id = null, ON DELETE SET NULL), pero cualquier
+  -- OTRA sesión de la misma cancha que tuviera un aviso de conflicto puede
+  -- haberlo tenido precisamente contra este horario (si nunca llegó a
+  -- materializarse una sesión suya ese día, el aviso vivía solo en la otra
+  -- sesión). Se revisan todas y se resuelve la que ya no tenga con qué
+  -- solaparse.
+  for v_otra in
+    select s.id
+    from sesiones s
+    where s.cancha_id = v_cancha_id
+      and s.estado <> 'cancelada'
+      and s.conflicto_aviso is not null
+  loop
+    if not sesion_sigue_en_conflicto(v_otra.id) then
+      update sesiones
+         set conflicto_aviso = null
+       where id = v_otra.id;
+
+      return query
+      update incidencias
+         set estado = 'resuelta'
+       where sesion_id = v_otra.id
+         and tipo = 'conflicto_horario'
+         and estado = 'abierta'
+      returning id;
+    end if;
+  end loop;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_entrenador_real uuid;
+  v_estado_actual text;
+  v_cancha_id uuid;
+  v_otra record;
+begin
+  select entrenador_real_id, estado, cancha_id
+    into v_entrenador_real, v_estado_actual, v_cancha_id
+    from sesiones
+   where id = p_sesion_id;
+
+  if not found then
+    raise exception 'Sesión no encontrada';
+  end if;
+
+  if not (es_admin() or v_entrenador_real = auth.uid()) then
+    raise exception 'No tienes permiso para cancelar esta sesión';
+  end if;
+
+  if v_estado_actual = 'cancelada' then
+    return;
+  end if;
+
+  update sesiones
+     set estado = 'cancelada',
+         conflicto_aviso = null
+   where id = p_sesion_id;
+
+  -- Una sesión cancelada no puede seguir "colisionando" con nada: resuelve
+  -- sus propias incidencias de conflicto abiertas (si las tenía, p. ej. si
+  -- era ella la que se creó solapada con otra).
+  return query
+  update incidencias
+     set estado = 'resuelta'
+   where sesion_id = p_sesion_id
+     and tipo = 'conflicto_horario'
+     and estado = 'abierta'
+  returning id;
+
+  -- Revisa el resto de sesiones activas de la misma cancha que tenían un
+  -- aviso de conflicto: si la que acabamos de cancelar era la única causa,
+  -- sesion_sigue_en_conflicto() ya no encontrará nada (ni otra sesión
+  -- activa, ni un horario recurrente vigente sin materializar) y se
+  -- resuelve.
+  for v_otra in
+    select s.id
+    from sesiones s
+    where s.cancha_id = v_cancha_id
+      and s.id <> p_sesion_id
+      and s.estado <> 'cancelada'
+      and s.conflicto_aviso is not null
+  loop
+    if not sesion_sigue_en_conflicto(v_otra.id) then
+      update sesiones
+         set conflicto_aviso = null
+       where id = v_otra.id;
+
+      return query
+      update incidencias
+         set estado = 'resuelta'
+       where sesion_id = v_otra.id
+         and tipo = 'conflicto_horario'
+         and estado = 'abierta'
+      returning id;
+    end if;
+  end loop;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_conflicto record;
+  v_hay_conflicto boolean := false;
+begin
+  -- Se dispara solo al generarse una sesión recurrente (ver WHEN del
+  -- trigger). Cubre el caso inverso al de crear_entrenamiento_puntual():
+  -- un entrenamiento puntual creado ANTES de que este horario recurrente
+  -- se materializara (se generan de forma perezosa, al entrar el
+  -- entrenador habitual a su cuadrante), que en su momento no pudo
+  -- detectar el conflicto porque esta sesión todavía no existía.
+  for v_conflicto in
+    select s.id
+    from sesiones s
+    where s.cancha_id = new.cancha_id
+      and s.id <> new.id
+      and s.estado <> 'cancelada'
+      and s.fecha_hora < new.fecha_hora + make_interval(mins => coalesce(new.duracion_minutos, 90))
+      and new.fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+  loop
+    v_hay_conflicto := true;
+
+    update sesiones
+       set conflicto_aviso = coalesce(conflicto_aviso, 'Otro entrenamiento coincide en horario y cancha con este.')
+     where id = v_conflicto.id;
+  end loop;
+
+  if v_hay_conflicto then
+    update sesiones
+       set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
+     where id = new.id;
+
+    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
+    values (
+      new.id,
+      'conflicto_horario',
+      'Al generarse este entrenamiento recurrente se ha detectado que coincide con otro ya planificado en la misma cancha.',
+      auth.uid(),
+      'abierta'
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) RETURNS TABLE("sesion_id" "uuid", "equipo_nombre" "text", "hora_texto" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select s.id, eq.nombre, to_char(s.fecha_hora, 'HH24:MI')
+  select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
   from sesiones s
   join equipos eq on eq.id = s.equipo_id
   where s.cancha_id = p_cancha_id
@@ -114,13 +301,47 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select s.id, eq.nombre, to_char(s.fecha_hora, 'HH24:MI')
+  with parametros as (
+    select
+      (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local,
+      extract(dow from (p_fecha_hora at time zone 'Europe/Madrid'))::int as dia_semana_local
+  )
+  select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
   from sesiones s
   join equipos eq on eq.id = s.equipo_id
   where s.cancha_id = p_cancha_id
     and s.estado <> 'cancelada'
     and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90));
+    and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+
+  union all
+
+  -- Horarios recurrentes vigentes ese día que todavía no tienen una sesión
+  -- generada para esta fecha (se generan de forma perezosa) — sin esto,
+  -- ese hueco es invisible para el chequeo de arriba, que solo mira
+  -- "sesiones" ya materializadas.
+  select
+    null::uuid,
+    eq.nombre,
+    left(h.hora_inicio::text, 5)
+  from horarios_recurrentes h
+  join equipos eq on eq.id = h.equipo_id
+  cross join parametros par
+  where h.cancha_id = p_cancha_id
+    and h.dia_semana = par.dia_semana_local
+    and h.vigente_desde <= par.fecha_local
+    and (h.vigente_hasta is null or h.vigente_hasta >= par.fecha_local)
+    and ((par.fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+          < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora
+          < ((par.fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+            + make_interval(mins => coalesce(h.duracion_minutos, 90))
+    and not exists (
+      select 1 from sesiones s2
+      where s2.horario_recurrente_id = h.id
+        and s2.estado <> 'cancelada'
+        and (s2.fecha_hora at time zone 'Europe/Madrid')::date = par.fecha_local
+    );
 $$;
 
 
@@ -159,7 +380,7 @@ begin
 
     update sesiones
        set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
      where id = v_conflicto.id;
   end loop;
 
@@ -215,7 +436,7 @@ begin
 
     update sesiones
        set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
      where id = v_conflicto.id;
   end loop;
 
@@ -246,6 +467,8 @@ declare
   v_nueva_sesion_id uuid;
   v_conflicto record;
   v_hay_conflicto boolean := false;
+  v_fecha_local date;
+  v_dia_semana_local integer;
 begin
   insert into sesiones (
     horario_recurrente_id, equipo_id, cancha_id,
@@ -258,6 +481,7 @@ begin
   )
   returning id into v_nueva_sesion_id;
 
+  -- Conflicto con sesiones ya existentes (recurrentes ya generadas, u otras puntuales)
   for v_conflicto in
     select s.id
     from sesiones s
@@ -271,11 +495,44 @@ begin
 
     update sesiones
        set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora, 'HH24:MI') || ').'
+         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
      where id = v_conflicto.id;
   end loop;
 
+  -- Conflicto con horarios recurrentes vigentes cuya sesión de este día
+  -- todavía no se ha generado (se generan de forma perezosa al entrar el
+  -- entrenador habitual a su cuadrante) — sin esto, ese hueco es invisible
+  -- para el chequeo de arriba, que solo mira "sesiones" ya materializadas.
+  v_fecha_local := (p_fecha_hora at time zone 'Europe/Madrid')::date;
+  v_dia_semana_local := extract(dow from (p_fecha_hora at time zone 'Europe/Madrid'))::int;
+
+  if exists (
+    select 1
+    from horarios_recurrentes h
+    where h.cancha_id = p_cancha_id
+      and h.dia_semana = v_dia_semana_local
+      and h.vigente_desde <= v_fecha_local
+      and (h.vigente_hasta is null or h.vigente_hasta >= v_fecha_local)
+      and ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+            < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+      and p_fecha_hora
+            < ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+              + make_interval(mins => coalesce(h.duracion_minutos, 90))
+      and not exists (
+        select 1 from sesiones s2
+        where s2.horario_recurrente_id = h.id
+          and s2.estado <> 'cancelada'
+          and (s2.fecha_hora at time zone 'Europe/Madrid')::date = v_fecha_local
+      )
+  ) then
+    v_hay_conflicto := true;
+  end if;
+
   if v_hay_conflicto then
+    update sesiones
+       set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
+     where id = v_nueva_sesion_id;
+
     insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
     values (
       v_nueva_sesion_id,
@@ -488,6 +745,62 @@ $$;
 
 
 ALTER FUNCTION "public"."registrar_cambio_balones"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") RETURNS boolean
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_sesion record;
+  v_fecha_local date;
+  v_dia_semana_local integer;
+begin
+  select cancha_id, fecha_hora, duracion_minutos, horario_recurrente_id
+    into v_sesion
+    from sesiones
+   where id = p_sesion_id;
+
+  if not found then
+    return false;
+  end if;
+
+  v_fecha_local := (v_sesion.fecha_hora at time zone 'Europe/Madrid')::date;
+  v_dia_semana_local := extract(dow from (v_sesion.fecha_hora at time zone 'Europe/Madrid'))::int;
+
+  return exists (
+    select 1
+    from sesiones s2
+    where s2.cancha_id = v_sesion.cancha_id
+      and s2.id <> p_sesion_id
+      and s2.estado <> 'cancelada'
+      and s2.fecha_hora < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
+      and v_sesion.fecha_hora < s2.fecha_hora + make_interval(mins => coalesce(s2.duracion_minutos, 90))
+  ) or exists (
+    select 1
+    from horarios_recurrentes h
+    where h.cancha_id = v_sesion.cancha_id
+      and (v_sesion.horario_recurrente_id is null or h.id <> v_sesion.horario_recurrente_id)
+      and h.dia_semana = v_dia_semana_local
+      and h.vigente_desde <= v_fecha_local
+      and (h.vigente_hasta is null or h.vigente_hasta >= v_fecha_local)
+      and ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+            < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
+      and v_sesion.fecha_hora
+            < ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+              + make_interval(mins => coalesce(h.duracion_minutos, 90))
+      and not exists (
+        select 1 from sesiones s3
+        where s3.horario_recurrente_id = h.id
+          and s3.estado <> 'cancelada'
+          and (s3.fecha_hora at time zone 'Europe/Madrid')::date = v_fecha_local
+      )
+  );
+end;
+$$;
+
+
+ALTER FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") OWNER TO "postgres";
 
 SET default_tablespace = '';
 
@@ -737,6 +1050,10 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 CREATE OR REPLACE TRIGGER "al_cambiar_balones" AFTER UPDATE ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."registrar_cambio_balones"();
+
+
+
+CREATE OR REPLACE TRIGGER "al_generar_sesion_recurrente_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_recurrente_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 
 
@@ -1032,6 +1349,24 @@ GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid"
 
 
 
+GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "anon";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "anon";
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "service_role";
@@ -1095,6 +1430,12 @@ GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "anon";
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
 
 
 

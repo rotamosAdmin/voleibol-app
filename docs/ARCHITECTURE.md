@@ -13,7 +13,8 @@ voleibol-app/
 │   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
-│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes
+│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes; si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch)
+│   ├── notificarIncidencia.ts # Envío de emails (nodemailer + Gmail SMTP): notificarIncidencia() (nueva incidencia) y notificarConflictoResuelto() (conflicto ya resuelto)
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── diasSemana.ts          # Catálogo de días de la semana (orden de visualización lunes→domingo)
@@ -46,7 +47,8 @@ voleibol-app/
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
 │   │   ├── importar-horarios/route.ts   # POST — importa horarios recurrentes desde CSV (admin only)
-│   │   └── notificar-incidencia/route.ts# POST — envía email a los admins al crear una incidencia
+│   │   ├── notificar-incidencia/route.ts# POST — envía email a los admins al crear una incidencia
+│   │   └── notificar-conflicto-resuelto/route.ts# POST — envía email a los admins cuando un conflicto de horario avisado deja de existir
 │   ├── globals.css              # Paleta de marca (variables CSS) + restos del scaffold de create-next-app
 │   ├── favicon.ico / icon.png
 ├── public/
@@ -126,7 +128,8 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes que el nombre no esté repetido. |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
-| `/api/notificar-incidencia` | POST | usuario autenticado | Envía un email HTML (con foto incrustada si la hay) a todos los `perfiles` con `rol='admin'`, vía Gmail SMTP + `nodemailer`. |
+| `/api/notificar-incidencia` | POST | usuario autenticado | Delgada: valida auth y delega en `lib/notificarIncidencia.ts`, que envía un email HTML (con foto incrustada si la hay) a todos los `perfiles` con `rol='admin'`, vía Gmail SMTP + `nodemailer`. También se dispara sin pasar por esta ruta, directamente desde `lib/generarSesiones.ts` (server-side), cuando la generación perezosa de una sesión recurrente detecta un conflicto de horario. |
+| `/api/notificar-conflicto-resuelto` | POST | usuario autenticado | Delgada: valida auth y delega en `notificarConflictoResuelto()` (`lib/notificarIncidencia.ts`), que envía un email de "conflicto resuelto" a los admins. Se llama desde `PantallaSesion.tsx` tras `cancelar_entrenamiento()`, una vez por cada incidencia que la RPC devuelve como resuelta. |
 
 **Server Actions:** No encontrado — el proyecto no usa `'use server'` en
 ningún fichero; toda la escritura desde el cliente pasa por el SDK de

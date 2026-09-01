@@ -127,13 +127,16 @@ DEFAULT 90`, `created_at`.
 
 **RLS:** `Lectura para autenticados`; `Solo admin gestiona horarios`.
 
-**Triggers/Functions:** ninguno propio; se lee desde
-`estadisticas_entrenadores()` para calcular "sesiones esperadas", y desde
-`asegurarSesionesDeHoy()` (código de aplicación) para generar `sesiones`.
+**Triggers/Functions:** ninguna a nivel de tabla; se lee desde
+`estadisticas_entrenadores()` para calcular "sesiones esperadas", desde
+`asegurarSesionesDeHoy()` (código de aplicación) para generar `sesiones`, y
+el borrado pasa por la RPC `borrar_horario_recurrente()` (en vez de un
+`DELETE` directo) para poder resolver conflictos huérfanos de camino.
 
 **Archivos que la usan:** `admin/horarios/*`, `admin/equipos/[id]/*`
 (alta/edición desde la ficha del equipo, con comprobación de solapamiento en
-el propio cliente), `admin/cuadrante`, `entrenador/cuadrante`,
+el propio cliente; el borrado usa la RPC `borrar_horario_recurrente()`,
+no un `.delete()` directo), `admin/cuadrante`, `entrenador/cuadrante`,
 `app/api/exportar-horarios`, `app/api/importar-horarios`,
 `lib/generarSesiones.ts`.
 
@@ -174,10 +177,25 @@ sesión de un mismo horario el mismo día.
   (ver Riesgos).
 - `Solo admin borra sesiones` (DELETE): `es_admin()`.
 
-**Triggers:** `al_cambiar_balones` (AFTER UPDATE) → `registrar_cambio_balones()`,
-que inserta en `historial_balones` si cambian `balones_recibidos` o
-`balones_perdidos`, usando `app.origen_cambio` (seteado por
-`actualizar_balones_automatico`) para distinguir manual/automático.
+**Triggers:**
+- `al_cambiar_balones` (AFTER UPDATE) → `registrar_cambio_balones()`,
+  que inserta en `historial_balones` si cambian `balones_recibidos` o
+  `balones_perdidos`, usando `app.origen_cambio` (seteado por
+  `actualizar_balones_automatico`) para distinguir manual/automático.
+- `al_generar_sesion_recurrente_comprobar_conflicto` (AFTER INSERT, solo si
+  `horario_recurrente_id IS NOT NULL`) → `comprobar_conflicto_al_generar_sesion()`.
+  Comprueba, en el momento en que una sesión recurrente se materializa de
+  forma perezosa (`asegurarSesionesDeHoy()`), si ya existe otra sesión
+  (típicamente un entrenamiento puntual creado antes de que este horario se
+  generara) solapada en la misma cancha; si la hay, marca `conflicto_aviso`
+  en ambas y crea una `incidencia` de tipo `conflicto_horario` con
+  `reportado_por = auth.uid()` (necesario para que la política RLS de
+  `incidencias` permita al propio entrenador leerla de vuelta).
+  `asegurarSesionesDeHoy()` detecta esa incidencia justo después y llama a
+  `notificarIncidencia()` (`lib/notificarIncidencia.ts`) para avisar por
+  email al admin, igual que con una incidencia reportada a mano. Cierra el
+  hueco simétrico al de `crear_entrenamiento_puntual()` (bug "sesiones
+  puntuales superpuestas" — ver `docs/TODO.md`).
 
 **Archivos que la usan:** `lib/generarSesiones.ts` (alta),
 `app/entrenador/page.tsx`, `app/entrenador/sesion/[id]/*` (edición de
@@ -245,9 +263,15 @@ vez), `incidencia_tiene_ubicacion` (debe tener sesión, partido, o pabellón).
 
 **Archivos que la usan:** `entrenador/incidencia/nueva/FormularioIncidencia.tsx`
 (alta + subida a Storage), `admin/incidencias/*` (listado, filtros,
-resolución), `app/api/notificar-incidencia` (lectura para el email),
-`crear_entrenamiento_puntual()` (inserta incidencias de tipo
-`conflicto_horario` automáticamente).
+resolución manual), `lib/notificarIncidencia.ts` (lectura para el email —
+`notificarIncidencia()` desde `app/api/notificar-incidencia` y
+`lib/generarSesiones.ts`; `notificarConflictoResuelto()` desde
+`app/api/notificar-conflicto-resuelto`), `crear_entrenamiento_puntual()` y
+el trigger `al_generar_sesion_recurrente_comprobar_conflicto` (insertan
+incidencias de tipo `conflicto_horario` al detectar un solapamiento), y
+`cancelar_entrenamiento()` y `borrar_horario_recurrente()` (las resuelven
+automáticamente, `estado = 'resuelta'`, cuando el solapamiento deja de
+existir — vía el helper `sesion_sigue_en_conflicto()`).
 
 ---
 
@@ -307,16 +331,78 @@ defecto de Supabase; la seguridad real la da la lógica interna
   balones asignados menos perdidos en sesiones/partidos de ese tipo. Existe
   en dos versiones (con y sin `tipo_balon`); la app usa siempre la versión
   con `tipo_balon`.
+- **`sesion_sigue_en_conflicto(p_sesion_id)`** — `PLPGSQL STABLE SECURITY
+  DEFINER`. Helper compartido: responde si una sesión concreta sigue
+  solapándose con **cualquier otra sesión activa O con algún
+  `horarios_recurrentes` vigente sin materializar ese día** (la misma
+  comprobación de dos fuentes que usan `comprobar_conflicto_horario()` /
+  `crear_entrenamiento_puntual()` al detectar un conflicto nuevo, pero
+  aplicada hacia atrás sobre una sesión que ya existe). La usan
+  `cancelar_entrenamiento()` y `borrar_horario_recurrente()` para decidir si
+  un aviso ya se puede resolver.
+- **`cancelar_entrenamiento(p_sesion_id)`** — `PLPGSQL SECURITY DEFINER`.
+  Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx` para cancelar
+  un entrenamiento. Comprueba permiso (`es_admin()` o ser el
+  `entrenador_real_id`), pone `estado = 'cancelada'` y limpia el
+  `conflicto_aviso` propio; resuelve (`estado = 'resuelta'`) sus propias
+  incidencias de `conflicto_horario` abiertas; y revisa el resto de
+  sesiones activas de la misma cancha con `conflicto_aviso` no nulo,
+  resolviéndolas (aviso + incidencias) para las que
+  `sesion_sigue_en_conflicto()` ya devuelve `false`. Devuelve (`RETURNS
+  TABLE`) los `id` de todas las incidencias resueltas, para que el cliente
+  dispare un email de "conflicto resuelto" por cada una
+  (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`).
+- **`borrar_horario_recurrente(p_horario_id)`** — `PLPGSQL SECURITY
+  DEFINER`. Sustituye al `.delete()` directo que hacían
+  `FilaHorarioEquipo.tsx` y `FilaHorario.tsx`. Comprueba `es_admin()`, borra
+  el horario (las sesiones ya generadas quedan con `horario_recurrente_id =
+  null` por el `ON DELETE SET NULL` de la FK, no se borran), y revisa todas
+  las sesiones activas de esa cancha con `conflicto_aviso` no nulo,
+  resolviendo (mismo mecanismo que `cancelar_entrenamiento()`, vía
+  `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse —
+  cubre el caso de una sesión cuyo único conflicto era contra este horario
+  en concreto, sin que llegara a materializarse nunca una sesión suya.
+  También devuelve los `id` de las incidencias resueltas.
 - **`comprobar_conflicto_horario(cancha_id, fecha_hora[, duracion_minutos])`**
-  — devuelve las sesiones que se solapan en esa cancha. Dos versiones (la
-  antigua usaba un margen fijo de 90 min; la app usa la que compara
-  solapamiento real con duración).
+  — devuelve las sesiones y horarios recurrentes que se solapan en esa
+  cancha. Dos versiones (la antigua usaba un margen fijo de 90 min; la app
+  usa la que compara solapamiento real con duración). Desde el fix del bug
+  "sesiones puntuales superpuestas", la versión activa (3 parámetros)
+  consulta tanto `sesiones` como `horarios_recurrentes` — antes solo miraba
+  `sesiones`, así que un horario recurrente vigente cuya sesión de ese día
+  todavía no se había generado (generación perezosa, ver
+  `lib/generarSesiones.ts`) era invisible para este chequeo. De camino se
+  corrigió un bug relacionado: la comprobación de "¿este horario recurrente
+  ya tiene sesión generada para este día?" no excluía las sesiones
+  **canceladas** — una ocurrencia cancelada tapaba el horario frente al
+  chequeo de conflicto, dejando pasar solapamientos reales sin detectar.
+  También se corrigió un bug de zona horaria (detectado por el usuario en
+  producción): el `hora_texto` que devuelve para las sesiones ya existentes
+  usaba `to_char(timestamptz, 'HH24:MI')` sin convertir a Madrid — Postgres
+  formatea con el huso horario de la sesión (UTC en Supabase), así que con
+  el horario de verano activo una sesión de las 20:40 se mostraba como
+  "18:40" en el aviso de conflicto. Corregido con `at time zone
+  'Europe/Madrid'` antes de formatear (también en `crear_entrenamiento_puntual()`,
+  para el texto del `conflicto_aviso`, y en `lib/notificarIncidencia.ts`,
+  para la fecha que aparece en los emails).
+- **`comprobar_conflicto_al_generar_sesion()`** — función de trigger nueva
+  (ver trigger homónimo en `sesiones`), complemento simétrico de lo
+  anterior: comprueba conflictos en el momento en que una sesión recurrente
+  se materializa, no solo al crear un puntual.
 - **`crear_entrenamiento_puntual(...)`** — `PLPGSQL SECURITY DEFINER`. Inserta
   la sesión puntual con `auth.uid()` como entrenador asignado y real, detecta
-  conflictos y, si los hay, marca `conflicto_aviso` en las sesiones afectadas
-  y crea una `incidencia` de tipo `conflicto_horario`. Tres versiones
-  superpuestas (sin duración, con duración, con duración + tipo de balón); la
-  app usa siempre la más completa.
+  conflictos (contra `sesiones` y, desde el fix, también contra
+  `horarios_recurrentes` no materializados) y, si los hay, marca
+  `conflicto_aviso` tanto en las sesiones afectadas como en la propia sesión
+  recién creada (antes solo se marcaban las preexistentes, dejando a quien
+  creaba el puntual sin ningún aviso en su propia pantalla), y crea una
+  `incidencia` de tipo `conflicto_horario`. Tres versiones superpuestas (sin
+  duración, con duración, con duración + tipo de balón); la app usa siempre
+  la más completa. El aviso sigue siendo "blando": nunca bloquea la
+  creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Tras la llamada RPC,
+  `app/entrenador/puntual/page.tsx` comprueba si se creó esa incidencia y,
+  si es así, llama a `/api/notificar-incidencia` para avisar por email al
+  admin — la propia función SQL no envía el correo, solo dispara los datos.
 - **`cuadrante_entrenamientos_puntuales(desde, hasta)`** — `SQL STABLE
   SECURITY DEFINER`. Expone solo los campos no sensibles de las sesiones
   puntuales de todo el club (nombre de equipo, liga, categoría, entrenador

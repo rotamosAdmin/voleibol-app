@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from './zonaHoraria'
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
+import { notificarIncidencia } from './notificarIncidencia'
 
 /**
  * Comprueba los horarios recurrentes de HOY para este entrenador y, si
@@ -52,15 +53,39 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
       })
     )
 
-    const { error: errorInsercion } = await supabase
+    const { data: filasInsertadas, error: errorInsercion } = await supabase
       .from('sesiones')
       .upsert(filasNuevas, {
         onConflict: 'horario_recurrente_id,fecha_hora',
         ignoreDuplicates: true,
       })
+      .select('id')
 
     if (errorInsercion) {
       throw new Error('No se han podido generar las sesiones de hoy: ' + errorInsercion.message)
+    }
+
+    // Si al generarse alguna de estas sesiones el trigger de la base de
+    // datos ha detectado un solapamiento con otra ya existente (p. ej. un
+    // entrenamiento puntual creado antes de que este horario se generara),
+    // avisa al gestor de material por email — igual que al reportar una
+    // incidencia manualmente. No hay URL relativa a la que hacer fetch
+    // porque esto corre en el servidor, así que se llama a la función
+    // directamente en vez de a la ruta API.
+    if (filasInsertadas && filasInsertadas.length > 0) {
+      const { data: incidenciasConflicto } = await supabase
+        .from('incidencias')
+        .select('id')
+        .in('sesion_id', filasInsertadas.map((f) => f.id))
+        .eq('tipo', 'conflicto_horario')
+
+      for (const incidencia of incidenciasConflicto ?? []) {
+        try {
+          await notificarIncidencia(supabase, incidencia.id)
+        } catch {
+          // No bloquea la carga de la pantalla del entrenador si el email falla
+        }
+      }
     }
   }
 

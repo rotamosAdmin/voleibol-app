@@ -139,14 +139,14 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         {puntuales?.map((s: any) => {
           const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-gray-100 text-gray-500' }
           const fechaHora = new Date(s.fecha_hora)
-          const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+          const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
           const horaFinTexto = s.duracion_minutos
             ? minutosAHora(aMinutos(horaInicioTexto) + s.duracion_minutos)
             : null
           return (
             <div key={s.id} className="p-4 flex justify-between items-center text-sm">
               <span>
-                {fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                {fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' })}
                 {' '}{horaInicioTexto}{horaFinTexto ? `–${horaFinTexto}` : ''}
                 {s.duracion_minutos && <span className="text-gray-400"> ({s.duracion_minutos} min)</span>}
               </span>
