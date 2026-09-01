@@ -94,6 +94,109 @@ $$;
 ALTER FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_cancha_id uuid;
+  v_pabellon_id uuid;
+  v_horario_recurrente_id uuid;
+  v_equipo_nombre text;
+  v_cancha_nombre text;
+  v_pabellon_nombre text;
+  v_contexto_origen text;
+  v_otra record;
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede borrar entrenamientos puntuales';
+  end if;
+
+  select s.cancha_id, s.horario_recurrente_id, eq.nombre, c.nombre, p.nombre, p.id
+    into v_cancha_id, v_horario_recurrente_id, v_equipo_nombre, v_cancha_nombre, v_pabellon_nombre, v_pabellon_id
+    from sesiones s
+    join equipos eq on eq.id = s.equipo_id
+    join canchas c on c.id = s.cancha_id
+    join pabellones p on p.id = c.pabellon_id
+   where s.id = p_sesion_id;
+
+  if not found then
+    raise exception 'Sesión no encontrada';
+  end if;
+
+  if v_horario_recurrente_id is not null then
+    raise exception 'Esta función solo borra entrenamientos puntuales, no sesiones generadas por un horario recurrente';
+  end if;
+
+  -- Marca las incidencias que se resuelvan a continuación como cierre
+  -- automático (no manual desde /admin/incidencias): lo lee el trigger
+  -- registrar_resolucion_incidencia() para decidir si atribuye
+  -- resuelta_por a auth.uid() o lo deja en null.
+  perform set_config('app.origen_incidencia', 'automatico', true);
+
+  -- Mismo formato de contexto que usan admin/incidencias y los emails
+  -- (equipo · pabellón cancha (entrenamiento)), capturado ANTES de borrar
+  -- la sesión — es la única forma de conservar el equipo, que solo se
+  -- puede derivar hoy vía join desde sesiones.equipo_id.
+  v_contexto_origen := coalesce(v_equipo_nombre, '—') || ' · ' || coalesce(v_pabellon_nombre, '') || ' ' || coalesce(v_cancha_nombre, '') || ' (entrenamiento)';
+
+  -- Si esta sesión tenía su propia incidencia de conflicto abierta, hay que
+  -- resolverla ANTES de borrar la sesión: el ON DELETE CASCADE de
+  -- incidencias.sesion_id la borraría físicamente en cuanto se borre la
+  -- sesión (sin pasar nunca por 'resuelta' ni quedar disponible para el
+  -- email de "conflicto resuelto"). Se desvincula de la sesión y se
+  -- reasocia a la cancha/pabellón (como una incidencia general) para que
+  -- sobreviva al borrado; la descripción guarda el mismo contexto que tenía
+  -- la incidencia mientras estaba abierta (equipo/pabellón/cancha), ya que
+  -- una vez borrada la sesión no hay forma de recuperarlo por join.
+  return query
+  update incidencias
+     set estado = 'resuelta',
+         sesion_id = null,
+         cancha_id = v_cancha_id,
+         pabellon_id = v_pabellon_id,
+         descripcion = 'Conflicto de horario resuelto: se ha eliminado el entrenamiento puntual que lo causaba — ' || v_contexto_origen || '.'
+   where sesion_id = p_sesion_id
+     and tipo = 'conflicto_horario'
+     and estado = 'abierta'
+  returning id;
+
+  -- El resto de incidencias de esta sesión (no relacionadas con conflicto),
+  -- su historial de balones y su historial de reasignaciones sí se borran
+  -- en cascada (FK ON DELETE CASCADE) junto con la sesión.
+  delete from sesiones where id = p_sesion_id;
+
+  -- Igual que en cancelar_entrenamiento() y borrar_horario_recurrente(): si
+  -- otra sesión de la misma cancha tenía un aviso de conflicto precisamente
+  -- contra esta, ahora puede resolverse.
+  for v_otra in
+    select s.id
+    from sesiones s
+    where s.cancha_id = v_cancha_id
+      and s.estado <> 'cancelada'
+      and s.conflicto_aviso is not null
+  loop
+    if not sesion_sigue_en_conflicto(v_otra.id) then
+      update sesiones
+         set conflicto_aviso = null
+       where id = v_otra.id;
+
+      return query
+      update incidencias
+         set estado = 'resuelta'
+       where sesion_id = v_otra.id
+         and tipo = 'conflicto_horario'
+         and estado = 'abierta'
+      returning id;
+    end if;
+  end loop;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -115,6 +218,10 @@ begin
   end if;
 
   delete from horarios_recurrentes where id = p_horario_id;
+
+  -- Marca las incidencias que se resuelvan a continuación como cierre
+  -- automático — ver registrar_resolucion_incidencia().
+  perform set_config('app.origen_incidencia', 'automatico', true);
 
   -- Las sesiones ya generadas de este horario no se borran (la FK las deja
   -- con horario_recurrente_id = null, ON DELETE SET NULL), pero cualquier
@@ -182,6 +289,10 @@ begin
      set estado = 'cancelada',
          conflicto_aviso = null
    where id = p_sesion_id;
+
+  -- Marca las incidencias que se resuelvan a continuación como cierre
+  -- automático — ver registrar_resolucion_incidencia().
+  perform set_config('app.origen_incidencia', 'automatico', true);
 
   -- Una sesión cancelada no puede seguir "colisionando" con nada: resuelve
   -- sus propias incidencias de conflicto abiertas (si las tenía, p. ej. si
@@ -747,6 +858,29 @@ $$;
 ALTER FUNCTION "public"."registrar_cambio_balones"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."registrar_resolucion_incidencia"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_origen text := coalesce(current_setting('app.origen_incidencia', true), 'manual');
+begin
+  if new.estado = 'resuelta' and old.estado is distinct from 'resuelta' then
+    new.resuelta_en := now();
+    new.resuelta_por := case when v_origen = 'automatico' then null else auth.uid() end;
+  elsif new.estado is distinct from 'resuelta' and old.estado = 'resuelta' then
+    new.resuelta_en := null;
+    new.resuelta_por := null;
+  end if;
+
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."registrar_resolucion_incidencia"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -900,6 +1034,8 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "pabellon_id" "uuid",
     "cancha_id" "uuid",
     "foto_error" "text",
+    "resuelta_en" timestamp with time zone,
+    "resuelta_por" "uuid",
     CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
     CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
     CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
@@ -1053,6 +1189,10 @@ CREATE OR REPLACE TRIGGER "al_cambiar_balones" AFTER UPDATE ON "public"."sesione
 
 
 
+CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "public"."incidencias" FOR EACH ROW WHEN (new.estado IS DISTINCT FROM old.estado) EXECUTE FUNCTION "public"."registrar_resolucion_incidencia"();
+
+
+
 CREATE OR REPLACE TRIGGER "al_generar_sesion_recurrente_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_recurrente_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 
@@ -1139,6 +1279,11 @@ ALTER TABLE ONLY "public"."incidencias"
 
 ALTER TABLE ONLY "public"."incidencias"
     ADD CONSTRAINT "incidencias_reportado_por_fkey" FOREIGN KEY ("reportado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_resuelta_por_fkey" FOREIGN KEY ("resuelta_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
 
 
 
@@ -1349,6 +1494,12 @@ GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid"
 
 
 
+GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "service_role";
@@ -1430,6 +1581,12 @@ GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "anon";
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "anon";
+GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "service_role";
 
 
 

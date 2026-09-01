@@ -12,6 +12,8 @@ type Incidencia = {
   fotoError: string | null
   estado: string
   fechaHora: string
+  resueltaEn: string | null
+  resueltaPorNombre: string | null
   reportadoPor: string
   contexto: string
 }
@@ -45,6 +47,14 @@ export default function FilaIncidencia({ incidencia }: { incidencia: Incidencia 
   const fecha = new Date(incidencia.fechaHora).toLocaleString('es-ES', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   })
+
+  const fechaResuelta = incidencia.resueltaEn
+    ? new Date(incidencia.resueltaEn).toLocaleString('es-ES', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      })
+    : null
+
+  const cierre = incidencia.resueltaPorNombre ? `${incidencia.resueltaPorNombre} (admin)` : 'automático'
 
   return (
     <div className="p-4 flex gap-4">
@@ -88,7 +98,10 @@ export default function FilaIncidencia({ incidencia }: { incidencia: Incidencia 
           </p>
         )}
 
-        <p className="text-xs text-gray-400 mt-1.5">{fecha} · Reportado por {incidencia.reportadoPor}</p>
+        <p className="text-xs text-gray-400 mt-1.5">Abierta: {fecha} · Reportado por {incidencia.reportadoPor}</p>
+        {estado === 'resuelta' && fechaResuelta && (
+          <p className="text-xs text-gray-400 mt-0.5">Resuelta: {fechaResuelta} · {cierre}</p>
+        )}
 
         {error && <p className="text-xs text-[var(--rojo)] mt-1">{error}</p>}
       </div>

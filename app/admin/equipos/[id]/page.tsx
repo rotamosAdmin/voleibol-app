@@ -5,6 +5,7 @@ import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/li
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
 import EditarEntrenadoresEquipo from './EditarEntrenadoresEquipo'
+import FilaEntrenamientoPuntual from './FilaEntrenamientoPuntual'
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -57,9 +58,10 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, duracion_minutos, estado,
+        id, fecha_hora, duracion_minutos, estado, balones_perdidos,
         canchas ( nombre, pabellones ( nombre ) ),
-        entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
+        entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre ),
+        incidencias ( id, estado )
       `)
       .eq('equipo_id', id)
       .is('horario_recurrente_id', null)
@@ -143,19 +145,24 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           const horaFinTexto = s.duracion_minutos
             ? minutosAHora(aMinutos(horaInicioTexto) + s.duracion_minutos)
             : null
+          const fechaHoraTexto =
+            fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' }) +
+            ` ${horaInicioTexto}${horaFinTexto ? `–${horaFinTexto}` : ''}` +
+            (s.duracion_minutos ? ` (${s.duracion_minutos} min)` : '')
+          const nombreUbicacion = `${s.canchas?.pabellones?.nombre ?? ''}${s.canchas?.nombre ? ` · ${s.canchas.nombre}` : ''}`
+          const incidenciasAbiertas = (s.incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
           return (
-            <div key={s.id} className="p-4 flex justify-between items-center text-sm">
-              <span>
-                {fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' })}
-                {' '}{horaInicioTexto}{horaFinTexto ? `–${horaFinTexto}` : ''}
-                {s.duracion_minutos && <span className="text-gray-400"> ({s.duracion_minutos} min)</span>}
-              </span>
-              <span className="text-gray-500">
-                {s.canchas?.pabellones?.nombre}{s.canchas?.nombre ? ` · ${s.canchas.nombre}` : ''}
-              </span>
-              <span className="text-gray-700">{s.entrenador_real?.nombre ?? '—'}</span>
-              <span className={`text-xs rounded-md px-2 py-0.5 ${etiqueta.clase}`}>{etiqueta.texto}</span>
-            </div>
+            <FilaEntrenamientoPuntual
+              key={s.id}
+              sesionId={s.id}
+              fechaHoraTexto={fechaHoraTexto}
+              nombreUbicacion={nombreUbicacion}
+              nombreEntrenador={s.entrenador_real?.nombre ?? '—'}
+              etiquetaTexto={etiqueta.texto}
+              etiquetaClase={etiqueta.clase}
+              balonesPerdidos={s.balones_perdidos ?? 0}
+              incidenciasAbiertas={incidenciasAbiertas}
+            />
           )
         })}
       </div>
