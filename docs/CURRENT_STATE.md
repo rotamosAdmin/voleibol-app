@@ -56,6 +56,28 @@ horarios, entrenadores, incidencias y estadísticas.
   reasignaciones, comparativa Federado/ADS (RPC `estadisticas_entrenadores`).
 - Identidad visual de marca (paleta del escudo, tipografías Oswald/Inter)
   aplicada en todas las pantallas revisadas.
+- Saludo personalizado ("Hola, [nombre]") en la cabecera de `app/entrenador/layout.tsx`,
+  visible de forma persistente en todas las pantallas de la sección de
+  entrenador (inicio, sesión, cuadrante, puntual, incidencia). La cabecera
+  apila marca y navegación en columna por debajo de `sm:` (`flex-col
+  sm:flex-row`) para que el nombre del club y el saludo nunca queden ocultos
+  ni aplastados por los botones en móvil — ver restricción de responsive
+  estricto en vista de entrenador en `docs/PROJECT_HISTORY.md`, sección 7.
+- Cada sesión de la lista de inicio (`app/entrenador/page.tsx`,
+  `tarjetaSesion()`) muestra, bajo el nombre del equipo, el rol del
+  entrenador que la ve — siempre una de tres, con color propio tomado de la
+  paleta de marca: **Entrenador principal** (verde oscuro), **Segundo
+  entrenador** (dorado) o **Entrenador temporal** (tinta, cuando la sesión no
+  corresponde ni al principal ni al segundo oficial del equipo según su
+  ficha — típico en puntuales creados para un equipo ajeno, o en horarios
+  recurrentes asignados a un tercero) — sin fondo, solo texto de color. Bajo
+  el estado de la sesión (píldora con fondo) se muestra el tipo
+  (Recurrente/Puntual), en gris. El estado "En curso" usa una píldora sólida
+  en verde oscuro con texto blanco (a diferencia de "Pendiente", que usa
+  fondo verde claro) y parpadea (`animate-pulse`, píldora completa) para que
+  se note de un vistazo qué entrenamiento está activo ahora mismo. Todo esto
+  es adicional a las etiquetas ya existentes de reasignación ("Reasignado
+  a...", "Sustituyes a...", "Lleva:...").
 
 ## Funcionalidades en desarrollo / parciales
 

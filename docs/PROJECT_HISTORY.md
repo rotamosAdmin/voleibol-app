@@ -515,6 +515,13 @@ explícitas por campo y un botón "Editar" visible.
 - **Sin tocar `tailwind.config`** para la paleta de marca; todo vía
   variables CSS y sintaxis de valor arbitrario, por la incertidumbre sobre
   la versión de Tailwind del proyecto.
+- **Responsive estricto en toda la vista de entrenador (`app/entrenador/*`)**:
+  ningún elemento visual (cabecera, texto, botón, badge) puede solaparse,
+  ocultarse ni volverse ilegible en ancho de móvil — es el uso mayoritario
+  real de esta sección. Cualquier cambio ahí debe probarse en anchos de
+  móvil reales (320–414px), no solo en escritorio. Este criterio **no** es
+  tan crítico en el panel de administración (`app/admin/*`), de uso
+  mayoritariamente en escritorio.
 
 ---
 
