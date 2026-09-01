@@ -93,8 +93,11 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
     .from('sesiones')
     .select(`
       id, fecha_hora, balones_recibidos, balones_perdidos, estado,
-      equipos ( nombre ),
-      canchas ( nombre, pabellones ( nombre ) )
+      horario_recurrente_id, entrenador_asignado_id, entrenador_real_id,
+      equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
+      canchas ( nombre, pabellones ( nombre ) ),
+      entrenador_asignado:perfiles!sesiones_entrenador_asignado_id_fkey ( nombre ),
+      entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
     `)
     .or(`entrenador_asignado_id.eq.${usuarioId},entrenador_real_id.eq.${usuarioId}`)
     .neq('estado', 'cancelada')

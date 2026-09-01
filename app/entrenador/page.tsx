@@ -5,9 +5,15 @@ import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
-  pendiente: { texto: 'Pendiente', clase: 'text-[var(--verde-oscuro)]' },
-  en_curso: { texto: 'En curso', clase: 'text-[var(--verde-oscuro)]' },
-  finalizada: { texto: 'Finalizado', clase: 'text-gray-500' },
+  pendiente: { texto: 'Pendiente', clase: 'bg-[var(--verde-claro)] text-[var(--verde-oscuro)]' },
+  en_curso: { texto: 'En curso', clase: 'bg-[var(--verde-oscuro)] text-white' },
+  finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-gray-500' },
+}
+
+const COLOR_ROL: Record<string, string> = {
+  'Entrenador principal': 'text-[var(--verde-oscuro)]',
+  'Segundo entrenador': 'text-[var(--dorado-texto)]',
+  'Entrenador temporal': 'text-[var(--tinta)]',
 }
 
 export default async function PaginaEntrenador({
@@ -23,8 +29,9 @@ export default async function PaginaEntrenador({
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
+  const usuarioId = user.id
 
-  const sesiones = await asegurarSesionesDeHoy(supabase, user.id)
+  const sesiones = await asegurarSesionesDeHoy(supabase, usuarioId)
 
   const pendientesOEnCurso = sesiones.filter((s: any) => s.estado === 'pendiente' || s.estado === 'en_curso')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > pendientesOEnCurso.length
@@ -33,7 +40,7 @@ export default async function PaginaEntrenador({
   const { data: equiposComoSegundo } = await supabase
     .from('equipos')
     .select('id')
-    .eq('entrenador_secundario_id', user.id)
+    .eq('entrenador_secundario_id', usuarioId)
 
   let sesionesComoSegundo: any[] = []
   if (equiposComoSegundo && equiposComoSegundo.length > 0) {
@@ -43,7 +50,7 @@ export default async function PaginaEntrenador({
     const { data } = await supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, estado,
+        id, fecha_hora, estado, horario_recurrente_id,
         equipos ( nombre ),
         canchas ( nombre, pabellones ( nombre ) ),
         entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
@@ -62,8 +69,25 @@ export default async function PaginaEntrenador({
 
   function tarjetaSesion(sesion: any, esComoSegundo = false) {
     const etiqueta = ETIQUETA_ESTADO[sesion.estado] ?? { texto: sesion.estado, clase: 'text-gray-500' }
-    const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === user.id && sesion.entrenador_real_id !== user.id
-    const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === user.id && sesion.entrenador_asignado_id !== user.id
+    const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === usuarioId && sesion.entrenador_real_id !== usuarioId
+    const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === usuarioId && sesion.entrenador_asignado_id !== usuarioId
+
+    const etiquetaTipo = sesion.horario_recurrente_id ? 'Recurrente' : 'Puntual'
+
+    let etiquetaRol: string
+    if (esComoSegundo) {
+      etiquetaRol = 'Segundo entrenador'
+    } else if (sesion.equipos?.entrenador_principal_id === usuarioId) {
+      etiquetaRol = 'Entrenador principal'
+    } else if (sesion.equipos?.entrenador_secundario_id === usuarioId) {
+      etiquetaRol = 'Segundo entrenador'
+    } else {
+      // No es ni principal ni segundo del equipo según su ficha, pero la
+      // sesión está a su nombre (por horario recurrente asignado a un
+      // tercero, un puntual creado para un equipo que no es suyo, o una
+      // reasignación) — es un entrenador temporal para esta sesión.
+      etiquetaRol = 'Entrenador temporal'
+    }
 
     return (
       <Link
@@ -72,12 +96,25 @@ export default async function PaginaEntrenador({
         className="block bg-white rounded-xl p-4 border border-[#DCEAD1] shadow-sm hover:shadow-md hover:border-[var(--verde)] transition-all"
       >
         <div className="flex justify-between items-start gap-2">
-          <p className="font-display font-semibold uppercase tracking-wide text-[15px] text-[var(--tinta)]">
-            {sesion.equipos?.nombre ?? '—'}
-          </p>
-          <span className={`text-xs font-medium shrink-0 ${etiqueta.clase}`}>● {etiqueta.texto}</span>
+          <div className="min-w-0">
+            <p className="font-display font-semibold uppercase tracking-wide text-[15px] text-[var(--tinta)]">
+              {sesion.equipos?.nombre ?? '—'}
+            </p>
+            <p className={`text-[11px] font-medium mt-0.5 ${COLOR_ROL[etiquetaRol]}`}>
+              {etiquetaRol}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-0.5 ${etiqueta.clase} ${sesion.estado === 'en_curso' ? 'animate-pulse' : ''}`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              {etiqueta.texto}
+            </span>
+            <p className="text-[11px] text-gray-400 mt-1">{etiquetaTipo}</p>
+          </div>
         </div>
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-xs text-gray-500 mt-2">
           {new Date(sesion.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
           {'  ·  '}
           {sesion.canchas?.pabellones?.nombre} {sesion.canchas?.nombre ? `· ${sesion.canchas.nombre}` : ''}

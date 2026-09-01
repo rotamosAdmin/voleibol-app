@@ -1,7 +1,21 @@
 import Link from 'next/link'
 import BotonCerrarSesion from './BotonCerrarSesion'
+import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 
-export default function LayoutEntrenador({ children }: { children: React.ReactNode }) {
+export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
+  const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  let nombre: string | null = null
+  if (user) {
+    const { data: perfil } = await supabase
+      .from('perfiles')
+      .select('nombre')
+      .eq('id', user.id)
+      .single()
+    nombre = perfil?.nombre ?? user.email ?? null
+  }
+
   return (
     <div className="min-h-screen flex flex-col" style={{ backgroundColor: 'var(--verde-claro)' }}>
       <header
@@ -20,7 +34,7 @@ export default function LayoutEntrenador({ children }: { children: React.ReactNo
           }}
         />
 
-        <div className="relative px-4 py-3 md:px-8 md:py-4 flex justify-between items-center gap-3">
+        <div className="relative px-4 py-3 md:px-8 md:py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link href="/entrenador" className="flex items-center gap-3 min-w-0">
             <span className="shrink-0 w-11 h-11 rounded-full bg-white flex items-center justify-center shadow-sm overflow-hidden">
               <img src="/escudo.png" alt="Escudo del club" width={40} height={40} className="object-contain" />
@@ -32,10 +46,15 @@ export default function LayoutEntrenador({ children }: { children: React.ReactNo
               <span className="block font-display uppercase text-base md:text-lg font-semibold tracking-wide truncate">
                 Collado Villalba
               </span>
+              {nombre && (
+                <span className="block text-sm font-medium text-white truncate">
+                  Hola, {nombre}
+                </span>
+              )}
             </span>
           </Link>
 
-          <div className="flex gap-2 shrink-0 flex-wrap justify-end">
+          <div className="flex gap-2 flex-wrap sm:justify-end">
             <Link
               href="/entrenador/cuadrante"
               className="text-xs md:text-sm font-medium text-white border border-white/40 bg-white/10 rounded-full px-3 py-1.5 hover:bg-white/20 transition-colors flex items-center gap-1.5"
