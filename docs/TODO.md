@@ -281,3 +281,19 @@
   restricción `EXCLUDE` con `btree_gist` para cerrarlo de raíz).
   Dificultad: 3/5. Impacto: bajo (caso límite de concurrencia, no el
   reportado).
+
+- **[Corregido en `bugfix/9-arranque-entreno-puntual`] Entrenamiento puntual
+  arranca al crearse.** Reportado por el usuario. Causa: tras crear un
+  entrenamiento puntual, `app/entrenador/puntual/page.tsx` redirigía a
+  `router.push('/entrenador/sesion/${nuevaSesionId}')`. La pantalla de
+  sesión (`app/entrenador/sesion/[id]/page.tsx`) marca `estado = 'en_curso'`
+  en cuanto la abre quien es `entrenador_real_id` de una sesión `pendiente`,
+  sin comprobar si `fecha_hora` ya ha llegado — pensado para el caso normal
+  de abrir una sesión recurrente el día que toca, pero al encadenarse con la
+  redirección automática tras crear un puntual, este pasaba a "En curso" en
+  el mismo instante de crearse, aunque fuera para una fecha/hora futura.
+  Corregido quitando esa redirección automática: tras crear el entrenamiento
+  puntual, se vuelve a `/entrenador` (lista de entrenamientos de hoy) en vez
+  de a la pantalla de la sesión, para que el paso a "En curso" solo ocurra
+  cuando el entrenador entra de forma explícita a llevarlo. Archivos:
+  `app/entrenador/puntual/page.tsx`.

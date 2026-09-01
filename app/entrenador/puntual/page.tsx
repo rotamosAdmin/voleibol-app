@@ -189,7 +189,11 @@ export default function PaginaEntrenamientoPuntual() {
       }).catch(() => {})
     }
 
-    router.push(`/entrenador/sesion/${nuevaSesionId}`)
+    // No se navega a la pantalla de la sesión: hacerlo la marcaría "en_curso"
+    // de inmediato (ver app/entrenador/sesion/[id]/page.tsx), como si el
+    // entrenamiento arrancara solo al crearse. El entrenador debe entrar de
+    // forma explícita desde la lista para que pase a estar "En curso".
+    router.push('/entrenador')
   }
 
   if (cargando) {
