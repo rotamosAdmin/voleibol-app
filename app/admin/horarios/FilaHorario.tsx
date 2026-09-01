@@ -70,7 +70,7 @@ export default function FilaHorario({
   }
 
   async function borrar() {
-    if (!confirm('¿Borrar este horario recurrente? Las sesiones ya registradas no se verán afectadas.')) return
+    if (!confirm('¿Borrar este horario planificado? Las sesiones ya registradas no se verán afectadas.')) return
     setProcesando(true)
     setError(null)
 

@@ -72,7 +72,7 @@ export default async function PaginaEntrenador({
     const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === usuarioId && sesion.entrenador_real_id !== usuarioId
     const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === usuarioId && sesion.entrenador_asignado_id !== usuarioId
 
-    const etiquetaTipo = sesion.horario_recurrente_id ? 'Recurrente' : 'Puntual'
+    const etiquetaTipo = sesion.horario_recurrente_id ? 'Planificado' : 'Puntual'
 
     let etiquetaRol: string
     if (esComoSegundo) {

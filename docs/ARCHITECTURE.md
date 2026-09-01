@@ -38,7 +38,7 @@ voleibol-app/
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
 │   ├── entrenador/              # Sección de entrenador (protegida solo por middleware — ver riesgos)
 │   │   ├── layout.tsx           # Cabecera con saludo persistente ("Hola, [nombre]") + accesos a cuadrante/puntual/incidencia
-│   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Recurrente/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión
+│   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión
 │   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar, finalizar
 │   │   ├── puntual/              # Crear entrenamiento puntual
 │   │   ├── incidencia/nueva/     # Reportar incidencia (de sesión, de partido, o general)

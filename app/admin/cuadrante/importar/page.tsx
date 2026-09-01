@@ -61,7 +61,7 @@ export default function PaginaImportarHorarios() {
       <Link href="/admin/cuadrante" className="text-xs text-gray-500 hover:underline">← Volver al cuadrante</Link>
 
       <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-1 mt-2">
-        Importar horarios recurrentes
+        Importar horarios planificados
       </h2>
       <p className="text-sm text-gray-500 mb-6">
         Sube un CSV con la plantilla semanal. Los equipos, pabellones/canchas y entrenadores

@@ -202,7 +202,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     descripcion ? `Detalle: ${descripcion}` : '',
     `Abierta: ${fechaAbierta}`,
     fechaResuelta ? `Resuelta: ${fechaResuelta} — ${cierre}` : '',
-    'Motivo: uno de los entrenamientos que coincidían en esa cancha y horario se ha cancelado, se ha borrado, o su horario recurrente se ha eliminado.',
+    'Motivo: uno de los entrenamientos que coincidían en esa cancha y horario se ha cancelado, se ha borrado, o su horario planificado se ha eliminado.',
   ].filter(Boolean).join('\n')
 
   const htmlContenido = `
@@ -212,7 +212,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
       <p style="margin:0 0 8px; font-size:14px;">
         El solapamiento que se avisó ya no existe: uno de los entrenamientos
         que coincidían en esa cancha y horario se ha cancelado, se ha
-        borrado, o su horario recurrente se ha eliminado.
+        borrado, o su horario planificado se ha eliminado.
       </p>
       ${descripcion ? `
         <p style="margin:8px 0 0; font-size:14px;"><strong>Detalle:</strong> ${escaparHtml(descripcion)}</p>

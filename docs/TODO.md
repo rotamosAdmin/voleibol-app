@@ -110,6 +110,61 @@
 
 ## Deuda técnica
 
+- **Renombrar `horarios_recurrentes` / `horario_recurrente_id` a "planificado"
+  en el modelo de datos.**
+  Descripción: la feature #18 cambió la terminología visible en el front de
+  "recurrente" a "planificado" (admin y entrenador), pero deliberadamente no
+  tocó el modelo de datos — así lo pedía el propio criterio de aceptación de
+  esa feature. Queda una divergencia consciente entre lo que ve el usuario
+  ("planificado") y el nombre real en base de datos (`recurrente`), que debe
+  cerrarse en una tarea propia para no confundir a quien lea el esquema en el
+  futuro.
+  Por qué se pospuso: el radio de impacto es mucho mayor que un cambio de
+  texto — toca prácticamente todas las funciones SQL del esquema (no una
+  tabla aislada), y el despliegue en Supabase es manual (pegar script en el
+  SQL Editor, sin rollback automático). Conviene aislarlo en su propia
+  rama/PR, probarlo a fondo, y poder revertirlo sin arrastrar cambios de UI
+  no relacionados.
+  Objetos a renombrar: tabla `horarios_recurrentes` → `horarios_planificados`;
+  columna `sesiones.horario_recurrente_id` → `horario_planificado_id`; función
+  `borrar_horario_recurrente()` → `borrar_horario_planificado()`; revisar tras
+  el rename si la restricción única `(horario_recurrente_id, fecha_hora)` de
+  `sesiones` conserva un nombre autogenerado con el nombre antiguo.
+  Funciones SQL que referencian el nombre actual y deben recrearse en el
+  mismo script (el `ALTER TABLE/COLUMN RENAME` de Postgres actualiza las
+  políticas RLS y triggers automáticamente, pero no el texto SQL dentro de
+  los cuerpos de función, que hay que tocar a mano):
+  `crear_entrenamiento_puntual` (todas las versiones activas),
+  `comprobar_conflicto_horario`, `comprobar_conflicto_al_generar_sesion()`
+  (función de trigger, incluida su condición `WHEN`),
+  `sesion_sigue_en_conflicto`, `borrar_horario_recurrente` (además de
+  renombrarla), `estadisticas_entrenadores` (lee `horarios_recurrentes` para
+  calcular "sesiones esperadas").
+  Archivos de frontend que referencian el nombre literal de tabla/columna/RPC
+  y deben actualizarse en la misma tarea: `lib/generarSesiones.ts`,
+  `app/admin/horarios/page.tsx`, `app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/horarios/FormularioHorario.tsx`, `app/admin/equipos/[id]/page.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
+  `app/admin/cuadrante/page.tsx`, `app/entrenador/cuadrante/page.tsx`,
+  `app/entrenador/page.tsx`, `app/entrenador/puntual/page.tsx`,
+  `app/api/importar-horarios/route.ts`, `app/api/exportar-horarios/route.ts`.
+  Enfoque recomendado: un único script SQL idempotente con
+  `ALTER TABLE horarios_recurrentes RENAME TO horarios_planificados`,
+  `ALTER TABLE sesiones RENAME COLUMN horario_recurrente_id TO
+  horario_planificado_id`, y `ALTER FUNCTION ... RENAME TO ...` para la RPC,
+  seguido de `CREATE OR REPLACE FUNCTION` de cada función listada arriba con
+  el nuevo nombre de tabla/columna en su cuerpo, y por último una pasada de
+  frontend que actualice cada `.from('horarios_recurrentes')`,
+  `.select('horario_recurrente_id')`/`.eq('horario_recurrente_id', ...)` y
+  `supabase.rpc('borrar_horario_recurrente', ...)` de los archivos listados.
+  Archivos afectados: `docs/schema.sql`, nuevo script en `supabase/`, y todos
+  los ficheros de frontend listados arriba.
+  Dificultad: 4/5 (muchos puntos de contacto, aunque cada uno es mecánico).
+  Impacto: bajo/nulo a nivel funcional (cambio de nombre interno, no de
+  comportamiento) — el valor es solo consistencia y mantenibilidad del
+  esquema.
+
 - **Eliminar el `page.tsx` duplicado en la raíz del repositorio.** Es
   idéntico a `app/page.tsx` y, al estar fuera de `app/`, Next.js no lo sirve
   — es código muerto que puede confundir a quien navegue el repo.

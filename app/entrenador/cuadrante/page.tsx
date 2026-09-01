@@ -238,7 +238,7 @@ export default async function PaginaCuadranteEntrenador({
                                                 e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'
                                               }`}
                                             >
-                                              {e.tipo === 'recurrente' ? 'Recurrente' : 'Puntual'}
+                                              {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
                                             </span>
                                           </div>
                                           <p className="text-xs text-gray-500 mt-0.5">
