@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Supabase CLI
 supabase/.temp/
+
+#Prompt Monstruoso
+docs/HANDOFF_PROMPT.md
