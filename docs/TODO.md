@@ -203,6 +203,39 @@
 
 ## Bugs
 
+- **[Implementado en `techdebt/48-politica-rls-invalida`] Política RLS de
+  `INSERT` en `incidencias` no valida pertenencia del origen.** La policy
+  `Cualquier autenticado puede reportar una incidencia` solo exigía
+  `auth.role() = 'authenticated'`, sin comprobar que `sesion_id`/`partido_id`
+  perteneciera a quien reporta ni que `reportado_por` fuera quien de verdad
+  hacía el INSERT — confirmado explotable desde `FormularioIncidencia.tsx`,
+  que toma `sesionId`/`partidoId` de un query param de la URL sin validación
+  de servidor. Corregido con una nueva función
+  `puede_reportar_incidencia(p_sesion_id, p_partido_id)` (mismo criterio de
+  pertenencia que ya usan `cancelar_entrenamiento()` y funciones similares:
+  admin, entrenador asignado/real de la sesión, entrenador del partido, o
+  principal/secundario del equipo correspondiente; `true` sin restricción
+  si ambos parámetros son `NULL`, caso de una incidencia general de
+  pabellón/cancha sin sesión ni partido), y añadiendo a la `WITH CHECK` de
+  la policy tanto esa función como `reportado_por = auth.uid()` (esto
+  último no estaba en los criterios de aceptación originales de la issue
+  #48, incluido a petición del usuario para no dejar la misma clase de
+  problema abierta en otra historia). No afecta a las incidencias que se
+  crean automáticamente desde `comprobar_conflicto_al_generar_sesion()` ni
+  `crear_entrenamiento_puntual()`: ambas son `SECURITY DEFINER` propiedad de
+  `postgres`, que en Supabase tiene `BYPASSRLS`, así que nunca pasan por
+  esta policy — confirmado además con una prueba real (entrenamiento
+  puntual con conflicto deliberado), no solo por la teoría del `BYPASSRLS`:
+  ambas funciones insertan siempre con `sesion_id`/`reportado_por`
+  apuntando al propio usuario que dispara la acción, así que pasarían la
+  nueva policy igualmente aunque no la saltaran. Verificado también con
+  Playwright contra el proyecto real de Supabase (usuario de prueba
+  `oruizmo+pendiente@gmail.com`): incidencia general y sobre sesión propia
+  permitidas; incidencia sobre una sesión ajena rechazada con "new row
+  violates row-level security policy for table incidencias". Archivos:
+  `docs/schema.sql`, `supabase/validar_pertenencia_incidencias.sql`
+  (nuevo). El SQL ya se ha ejecutado sobre el proyecto real de Supabase.
+
 - **[Implementado en `techdebt/47-funcion-sin-searchpath`] `es_admin()` sin
   `search_path` fijado.** `es_admin()` era la única función `SECURITY
   DEFINER` del esquema sin `SET "search_path" TO 'public'`, a pesar de ser
