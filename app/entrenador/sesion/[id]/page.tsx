@@ -22,12 +22,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       `)
       .eq('id', id)
       .single(),
-    supabase
-      .from('perfiles')
-      .select('id, nombre')
-      .eq('rol', 'entrenador')
-      .eq('activo', true)
-      .order('nombre'),
+    supabase.rpc('entrenadores_activos'),
   ])
 
   if (error || !sesion) notFound()

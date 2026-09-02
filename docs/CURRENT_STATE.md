@@ -180,6 +180,11 @@ horarios, entrenadores, incidencias y estadísticas.
   quien reporta~~ — corregido (issue #48): la policy exige ahora
   `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,
   partido_id)`.
+- ~~La policy `Ver entrenadores activos para poder reasignar` exponía
+  `nombre` y `email` de todos los entrenadores activos a cualquier
+  autenticado~~ — corregido (issue #49): policy retirada; el selector de
+  reasignación (`app/entrenador/sesion/[id]/page.tsx`) usa ahora la
+  función `entrenadores_activos()`, que solo expone `id` y `nombre`.
 - "¿Está cancelada esta ocurrencia?" tiene dos fuentes de verdad según si ya
   se materializó una sesión: `sesiones.estado` una vez existe la fila, o
   `horarios_ocurrencias_canceladas` mientras no exista. Solo

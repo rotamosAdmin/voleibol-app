@@ -27,12 +27,15 @@ con nombre, email, rol y estado activo/inactivo.
 
 **RLS / Policies:**
 - `Ver el propio perfil o todos si admin` (SELECT): `id = auth.uid() OR es_admin()`.
-- `Ver entrenadores activos para poder reasignar` (SELECT): cualquiera puede
-  ver `rol='entrenador' AND activo=true` — necesario para los selectores de
-  reasignación/horario, pero expone nombre y email de todos los entrenadores
-  activos a cualquier usuario autenticado (ver Riesgos).
 - `Solo el admin gestiona perfiles`: sin cláusula `FOR`, aplica a
   INSERT/UPDATE/DELETE (y también SELECT) — `es_admin()` en `USING`/`WITH CHECK`.
+- ~~`Ver entrenadores activos para poder reasignar`~~ — retirada (deuda
+  técnica #49): daba a cualquier autenticado SELECT sobre `nombre` y
+  `email` de todos los entrenadores activos (RLS no puede restringir
+  columnas). La necesidad real — listar entrenadores activos para los
+  selectores de reasignación/horario desde una sesión no admin — la cubre
+  ahora la función `entrenadores_activos()`, que solo expone `id` y
+  `nombre`.
 
 **Triggers/Functions:** ninguno declarado directamente sobre esta tabla en
 `schema.sql`. El alta de fila la dispara `al_crear_usuario`, un `AFTER INSERT`
@@ -42,7 +45,10 @@ sobre `auth.users` (no sobre `perfiles`) que ejecuta `gestionar_nuevo_usuario()`
 **Archivos que la usan:** prácticamente toda la app resuelve `rol` desde aquí
 (`proxy.ts` no, pero sí `app/page.tsx`, `admin/layout.tsx`,
 `app/api/*/route.ts`); `admin/entrenadores/*`, `admin/equipos/*` (selects de
-entrenador principal/secundario), `PantallaSesion.tsx` (lista para reasignar).
+entrenador principal/secundario, ya en contexto admin); la lista de
+entrenadores para reasignar en `app/entrenador/sesion/[id]/page.tsx`
+(prop de `PantallaSesion.tsx`) ya no consulta esta tabla directamente —
+usa `entrenadores_activos()`.
 
 ---
 
@@ -452,6 +458,15 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `SECURITY DEFINER` del esquema sin esa cláusula). Comprueba si
   `auth.uid()` tiene `rol='admin'` en `perfiles`. Es la base de casi todas
   las policies.
+- **`entrenadores_activos()`** — `SQL STABLE SECURITY DEFINER`, `SET
+  "search_path" TO 'public'`. Devuelve solo `id` y `nombre` de los
+  `perfiles` con `rol='entrenador' AND activo=true`, ordenados por
+  nombre. Añadida en la deuda técnica #49 para sustituir el acceso
+  directo a `perfiles` desde sesiones no admin (p. ej.
+  `app/entrenador/sesion/[id]/page.tsx`, selector de reasignación), que
+  hasta entonces dependía de una policy de fila que no podía impedir
+  pedir también la columna `email` — mismo patrón que
+  `cuadrante_entrenamientos_puntuales()`.
 - **`balones_disponibles_cancha(cancha_id, tipo_balon)`** — calcula
   balones asignados menos perdidos en sesiones/partidos de ese tipo. Única
   versión vigente desde la deuda técnica #43 (antes coexistía con una
@@ -692,12 +707,13 @@ defecto de Supabase; la seguridad real la da la lógica interna
    `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,
    partido_id)`, que valida que quien reporta tenga relación real con la
    sesión o el partido indicado (o sea admin).
-4. **Exposición de email de entrenadores.** La policy
-   `Ver entrenadores activos para poder reasignar` da a cualquier
-   autenticado SELECT sobre `nombre` y `email` de todos los entrenadores
-   activos del club — necesario para los selectores de reasignación, pero
-   sin ninguna restricción de columnas (RLS no las tiene) más allá de lo que
-   el cliente decida pedir con `.select()`.
+4. ~~**Exposición de email de entrenadores.**~~ — corregido (deuda técnica
+   #49): la policy `Ver entrenadores activos para poder reasignar` daba a
+   cualquier autenticado SELECT sobre `nombre` y `email` de todos los
+   entrenadores activos del club, sin ninguna restricción de columnas (RLS
+   no las tiene) más allá de lo que el cliente decidiera pedir con
+   `.select()`. Retirada; el selector de reasignación pasa a usar la
+   función `entrenadores_activos()`, que solo expone `id` y `nombre`.
 
 ## Inconsistencias detectadas entre código/esquema y `PROJECT_HISTORY.md`
 
