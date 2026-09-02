@@ -164,16 +164,15 @@ horarios, entrenadores, incidencias y estadísticas.
   `al_crear_usuario` (`AFTER INSERT ON auth.users`), vive en el esquema
   `auth` (no en `public`, por eso no salía en el volcado) y ya está añadido
   a `docs/schema.sql`.
-- Existe un `page.tsx` duplicado en la raíz del repo, idéntico a
-  `app/page.tsx`. Fuera de `app/`, Next.js no lo sirve, pero es código muerto
-  que puede confundir a quien navegue el repo.
-- `app/globals.css` conserva variables de color del scaffold de
-  `create-next-app` (`--background`, `--foreground`) sin usar, y un
-  comentario residual de copia/pegado (`AÑADE ESTO AL FINAL DE TU...`).
-- `app/entrenador/layout.tsx` no comprueba el rol del usuario (solo lo hace
-  `proxy.ts` a nivel de autenticación). Un usuario con rol `admin` puede
-  navegar directamente a `/entrenador/*` sin ser redirigido — riesgo bajo,
-  pero asimétrico respecto a `admin/layout.tsx`, que sí bloquea a los no-admin.
+- ~~Existe un `page.tsx` duplicado en la raíz del repo~~ — corregido (deuda
+  técnica #51): eliminado.
+- ~~`app/globals.css` conserva variables de color del scaffold de
+  `create-next-app`~~ — corregido (deuda técnica #51): eliminadas las
+  variables `--background`/`--foreground`, el bloque `@theme inline` de
+  Geist y el comentario residual de copia/pegado.
+- ~~`app/entrenador/layout.tsx` no comprueba el rol del usuario~~ — corregido
+  (deuda técnica #51): ahora redirige a `/admin` si `perfil.rol === 'admin'`,
+  igual que `admin/layout.tsx` hace con los no-admin.
 - ~~UPDATE de `sesiones` sin restricción de columnas~~ — corregido (deuda
   técnica #50): el `GRANT UPDATE` de la tabla para `anon`/`authenticated`
   está acotado a nivel de columna a las que la aplicación escribe por

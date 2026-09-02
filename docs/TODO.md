@@ -184,30 +184,33 @@
   comportamiento) — el valor es solo consistencia y mantenibilidad del
   esquema.
 
-- **Eliminar el `page.tsx` duplicado en la raíz del repositorio.** Es
-  idéntico a `app/page.tsx` y, al estar fuera de `app/`, Next.js no lo sirve
-  — es código muerto que puede confundir a quien navegue el repo.
-  Archivos afectados: `page.tsx` (raíz). Dificultad: 1/5. Impacto: bajo.
-
-- **Limpiar `app/globals.css`.** Conserva las variables `--background` /
-  `--foreground` del scaffold de `create-next-app` (sin uso real, sobrescritas
-  por la paleta del club) y un comentario residual de copiar/pegar
-  (`AÑADE ESTO AL FINAL DE TU app/globals.css EXISTENTE`).
-  Archivos afectados: `app/globals.css`. Dificultad: 1/5. Impacto: bajo.
-
-- **Actualizar `README.md`.** Sigue siendo el scaffold por defecto de
-  `create-next-app`, sin ninguna referencia al dominio real de la aplicación.
-  Archivos afectados: `README.md`. Dificultad: 1/5. Impacto: bajo.
-
-- **Comprobación de rol en `app/entrenador/layout.tsx`.** A diferencia de
-  `admin/layout.tsx`, la sección de entrenador no vuelve a comprobar el rol
-  del usuario (confía solo en el middleware de autenticación). Un usuario
-  `admin` puede navegar a `/entrenador/*` sin ser redirigido.
-  Archivos afectados: `app/entrenador/layout.tsx`. Dificultad: 1/5.
-  Impacto: bajo (riesgo de confusión, no de seguridad — un admin ya tiene
-  acceso a todo).
-
 ## Bugs
+
+- **[Implementado en `techdebt/51-puntos-menores-pendientes`] Puntos menores
+  de limpieza y consistencia agrupados (issue #51).** Cuatro puntos de bajo
+  esfuerzo resueltos en un único lote: (1) `app/entrenador/layout.tsx` ahora
+  comprueba `rol` igual que `admin/layout.tsx` y redirige a `/admin` si el
+  usuario es admin (antes solo confiaba en `proxy.ts` a nivel de
+  autenticación, sin comprobar rol — riesgo de confusión de navegación, no
+  de seguridad, ya que un admin ya tenía acceso a todo vía RLS); (2)
+  eliminado el `page.tsx` duplicado de la raíz del repositorio (idéntico a
+  `app/page.tsx`, código muerto fuera de `app/`); (3) limpiado
+  `app/globals.css`: retiradas las variables `--background`/`--foreground`
+  y el bloque `@theme inline` de fuentes Geist del scaffold de
+  `create-next-app` (sin ningún uso confirmado por grep en `app/`/`lib/`,
+  y sin generar utilidades Tailwind `bg-background`/`text-foreground` en
+  ningún sitio del código), y el comentario residual de copiar/pegar; (4)
+  `README.md` reescrito para describir el dominio real de la aplicación
+  (gestión de material del Club de Voleibol Collado Villalba) con enlaces a
+  `docs/`, en vez del scaffold genérico de `create-next-app`. Además,
+  `CLAUDE.md` gana una sección con enlaces a `docs/ARCHITECTURE.md` y
+  `docs/DATABASE.md`, y `AGENTS.md` gana el mismo enlace fuera del bloque
+  autogenerado por `next dev` (confirmado con `npm run build` que el
+  contenido añadido sobrevive a la regeneración). Verificado con
+  `npx tsc --noEmit`, `npm run build` y `npm run lint` (los errores de lint
+  preexistentes no tocan ninguno de los archivos de esta tarea). Archivos:
+  `app/entrenador/layout.tsx`, `app/globals.css`, `README.md`, `CLAUDE.md`,
+  `AGENTS.md`; `page.tsx` (raíz) eliminado.
 
 - **[Implementado en `techdebt/48-politica-rls-invalida`] Política RLS de
   `INSERT` en `incidencias` no valida pertenencia del origen.** La policy
