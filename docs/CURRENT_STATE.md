@@ -158,11 +158,11 @@ horarios, entrenadores, incidencias y estadísticas.
 - `es_admin()` es la única función `SECURITY DEFINER` del esquema **sin**
   `SET "search_path" TO 'public'` — inconsistente con el resto y una práctica
   de seguridad recomendada en Postgres para funciones `SECURITY DEFINER`.
-- El trigger que debería enlazar `gestionar_nuevo_usuario()` a
-  `auth.users` (alta automática de `perfiles` al crear un usuario) **no
-  aparece en `docs/schema.sql`** — probablemente vive fuera del volcado de
-  `public` incluido aquí. No se puede confirmar su existencia solo con este
-  archivo.
+- ~~El trigger que debería enlazar `gestionar_nuevo_usuario()` a `auth.users`
+  no aparece en `docs/schema.sql`~~ — verificado (issue #46): existe como
+  `al_crear_usuario` (`AFTER INSERT ON auth.users`), vive en el esquema
+  `auth` (no en `public`, por eso no salía en el volcado) y ya está añadido
+  a `docs/schema.sql`.
 - Existe un `page.tsx` duplicado en la raíz del repo, idéntico a
   `app/page.tsx`. Fuera de `app/`, Next.js no lo sirve, pero es código muerto
   que puede confundir a quien navegue el repo.

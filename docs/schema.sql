@@ -1323,6 +1323,12 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
+-- Vive en el esquema "auth", no en "public" — por eso no salía en un volcado
+-- limitado a "public". Confirmado por consulta directa a pg_trigger (issue #46).
+CREATE OR REPLACE TRIGGER "al_crear_usuario" AFTER INSERT ON "auth"."users" FOR EACH ROW EXECUTE FUNCTION "public"."gestionar_nuevo_usuario"();
+
+
+
 CREATE OR REPLACE TRIGGER "al_generar_sesion_recurrente_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_recurrente_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 

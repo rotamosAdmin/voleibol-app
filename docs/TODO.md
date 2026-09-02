@@ -46,15 +46,6 @@
   Dificultad: 1/5. Impacto: medio (endurecimiento de seguridad de bajo
   esfuerzo).
 
-- **Confirmar y documentar el trigger de alta de perfil en `auth.users`.**
-  Descripción: `gestionar_nuevo_usuario()` existe pero el `CREATE TRIGGER`
-  que la conecta a `auth.users` no aparece en `docs/schema.sql`. Verificar en
-  Supabase Studio si existe y, si es así, incluirlo en el próximo volcado del
-  esquema para que quede documentado.
-  Archivos afectados: `docs/schema.sql`.
-  Dificultad: 1/5. Impacto: medio (afecta a la fiabilidad de la
-  documentación de base de datos, no a una funcionalidad rota conocida).
-
 - **Separar "gestor de material" de "gestor de entrenamientos".**
   Descripción: hoy el rol `admin` concentra todo el control. Si estas
   responsabilidades acaban en manos distintas, hará falta un segundo rol con

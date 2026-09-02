@@ -35,8 +35,9 @@ con nombre, email, rol y estado activo/inactivo.
   INSERT/UPDATE/DELETE (y también SELECT) — `es_admin()` en `USING`/`WITH CHECK`.
 
 **Triggers/Functions:** ninguno declarado directamente sobre esta tabla en
-`schema.sql` (ver `gestionar_nuevo_usuario()` más abajo — no se encuentra el
-`CREATE TRIGGER` que la conecte a `auth.users`).
+`schema.sql`. El alta de fila la dispara `al_crear_usuario`, un `AFTER INSERT`
+sobre `auth.users` (no sobre `perfiles`) que ejecuta `gestionar_nuevo_usuario()`
+— ver más abajo.
 
 **Archivos que la usan:** prácticamente toda la app resuelve `rol` desde aquí
 (`proxy.ts` no, pero sí `app/page.tsx`, `admin/layout.tsx`,
@@ -647,9 +648,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   en vez de `app.origen_cambio`, para no mezclar los dos conceptos aunque
   el mecanismo sea el mismo).
 - **`gestionar_nuevo_usuario()`** — `PLPGSQL SECURITY DEFINER`. Inserta un
-  `perfiles` a partir de un nuevo `auth.users`. **El `CREATE TRIGGER` que la
-  dispararía sobre `auth.users` no está en `docs/schema.sql`** — no se puede
-  confirmar desde aquí que esté activa.
+  `perfiles` a partir de un nuevo `auth.users`. Disparada por el trigger
+  `al_crear_usuario` (`AFTER INSERT ON auth.users FOR EACH ROW`), confirmado
+  por consulta directa a `pg_trigger` (issue #46) y añadido a `schema.sql`.
+  El trigger vive en el esquema `auth`, no en `public`, por lo que no
+  aparecía en un volcado limitado a `public`.
 
 ---
 
