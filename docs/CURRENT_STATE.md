@@ -174,8 +174,13 @@ horarios, entrenadores, incidencias y estadísticas.
   `proxy.ts` a nivel de autenticación). Un usuario con rol `admin` puede
   navegar directamente a `/entrenador/*` sin ser redirigido — riesgo bajo,
   pero asimétrico respecto a `admin/layout.tsx`, que sí bloquea a los no-admin.
-- Ver `docs/DATABASE.md` para el detalle de riesgos en las políticas RLS
-  (en particular: UPDATE de `sesiones` sin restricción de columnas).
+- ~~UPDATE de `sesiones` sin restricción de columnas~~ — corregido (deuda
+  técnica #50): el `GRANT UPDATE` de la tabla para `anon`/`authenticated`
+  está acotado a nivel de columna a las que la aplicación escribe por
+  `.update()` directo. Ver `docs/DATABASE.md` para el detalle (incluyendo el
+  riesgo residual menor, deliberadamente fuera de alcance, de que `estado`
+  sigue entre las columnas permitidas por no existir todavía una RPC para
+  las transiciones pendiente→en_curso/→finalizada).
 - ~~INSERT de `incidencias` sin comprobar que la sesión/partido pertenece a
   quien reporta~~ — corregido (issue #48): la policy exige ahora
   `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,

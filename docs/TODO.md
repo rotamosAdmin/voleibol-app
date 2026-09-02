@@ -26,16 +26,22 @@
 
 ## Prioridad media
 
-- **Restringir el UPDATE de `sesiones` a las columnas que corresponde editar
-  a cada rol.**
-  Descripción: la policy actual permite a quien lleva la sesión modificar
-  cualquier columna (no solo balones), saltándose potencialmente el flujo de
-  `reasignar_sesion()`. Ver `docs/DATABASE.md`, sección de riesgos.
-  Archivos afectados: `docs/schema.sql` (nueva policy o columnas
-  restringidas), sin cambios de UI necesarios (la app ya usa los caminos
-  correctos).
-  Dificultad: 3/5. Impacto: medio (refuerzo defensivo, no hay explotación
-  conocida desde la UI actual).
+- **Crear RPC para las transiciones de `estado` pendiente→en_curso y
+  →finalizada, y retirar `estado` del `GRANT UPDATE` de columnas de `sesiones`.**
+  Descripción: la deuda técnica #50 acotó el `UPDATE` directo de `sesiones`
+  (para `anon`/`authenticated`) a nivel de columna, pero dejó `estado` dentro
+  de las columnas permitidas porque esas dos transiciones (abrir sesión,
+  finalizar entrenamiento) no tenían RPC propia — a diferencia de
+  cancelar/deshacer/reasignar, que sí la tienen. Riesgo residual menor: un
+  `entrenador_real_id` podría en teoría poner `estado` en un valor inesperado
+  sin pasar por `cancelar_entrenamiento()` (sin motivo ni histórico). Cerrarlo
+  del todo requiere dos RPC `SECURITY DEFINER` nuevas (mismo patrón que las
+  existentes) y migrar los 3 puntos que hoy hacen `.update({estado})` directo.
+  Archivos afectados: `docs/schema.sql` (nuevas RPC + `GRANT UPDATE` sin
+  `estado`), `app/entrenador/sesion/[id]/page.tsx`,
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`.
+  Dificultad: 3/5. Impacto: bajo (refuerzo defensivo adicional, no hay
+  explotación conocida desde la UI actual).
 
 - **Separar "gestor de material" de "gestor de entrenamientos".**
   Descripción: hoy el rol `admin` concentra todo el control. Si estas

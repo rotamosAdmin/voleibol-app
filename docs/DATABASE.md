@@ -194,8 +194,16 @@ sesión de un mismo horario el mismo día.
 - `Admin inserta cualquier sesión, entrenador solo las suyas` (INSERT):
   `es_admin() OR entrenador_asignado_id = auth.uid()`.
 - `Solo quien lleva la sesión ahora mismo puede editarla` (UPDATE):
-  `entrenador_real_id = auth.uid() OR es_admin()`, sin restricción de columnas
-  (ver Riesgos).
+  `entrenador_real_id = auth.uid() OR es_admin()`. La policy en sí no
+  restringe columnas (RLS no puede comparar OLD/NEW), pero desde la deuda
+  técnica #50 el `GRANT UPDATE` de la tabla para `anon`/`authenticated` está
+  acotado a nivel de columna a `balones_recibidos`, `balones_perdidos`,
+  `balones_recibidos_confirmado`, `nota_horario_real` y `estado` — las
+  únicas que la aplicación escribe con `.update()` directo desde el cliente.
+  El resto de columnas (`equipo_id`, `cancha_id`, `fecha_hora`,
+  `entrenador_asignado_id`, `motivo_cancelacion`, etc.) solo son
+  alcanzables vía las RPC `SECURITY DEFINER` correspondientes (no sujetas a
+  este `GRANT`, corren con los privilegios del owner).
 - `Solo admin borra sesiones` (DELETE): `es_admin()`. En la práctica solo se
   ejerce vía la RPC `borrar_entrenamiento_puntual()`, no con un `.delete()`
   directo desde el cliente.
@@ -689,14 +697,20 @@ defecto de Supabase; la seguridad real la da la lógica interna
 
 ## Riesgos de seguridad detectados en las Policies
 
-1. **UPDATE de `sesiones` sin restricción de columnas.** La policy
-   `Solo quien lleva la sesión ahora mismo puede editarla` permite a
-   `entrenador_real_id` actualizar **cualquier columna** de su fila, no solo
-   los balones — incluyendo `equipo_id`, `cancha_id`, `fecha_hora` o
-   `entrenador_asignado_id`, saltándose así la lógica de `reasignar_sesion()`
-   (que sí registra histórico) si se llama directamente a `.update()` desde
-   el cliente de Supabase en vez de a la RPC. La UI actual siempre pasa por
-   los caminos correctos, pero el RLS por sí solo no lo impide.
+1. ~~**UPDATE de `sesiones` sin restricción de columnas.**~~ — corregido
+   (deuda técnica #50): la policy `Solo quien lleva la sesión ahora mismo
+   puede editarla` seguía sin poder restringir columnas por sí sola (RLS no
+   compara OLD/NEW), pero el `GRANT UPDATE` de la tabla para
+   `anon`/`authenticated` está acotado ahora a nivel de columna a las que la
+   aplicación realmente escribe por `.update()` directo (balones, nota de
+   horario, estado). El resto de columnas (`equipo_id`, `cancha_id`,
+   `fecha_hora`, `entrenador_asignado_id`, `motivo_cancelacion`, etc.) ya no
+   son alcanzables por `.update()` directo del cliente, solo vía las RPC
+   `SECURITY DEFINER` correspondientes. Alcance mínimo deliberado: `estado`
+   queda dentro de las columnas permitidas porque las transiciones
+   `pendiente→en_curso` y `→finalizada` no tienen hoy una RPC propia (a
+   diferencia de cancelar/deshacer/reasignar, que sí la tienen y no se ven
+   afectadas por este cambio); riesgo residual menor, ver `docs/TODO.md`.
 2. **INSERT de `sesiones` no valida `entrenador_real_id`.** La policy de
    INSERT solo exige `entrenador_asignado_id = auth.uid()`; un entrenador
    podría, en teoría, insertar una fila con `entrenador_real_id` apuntando a
