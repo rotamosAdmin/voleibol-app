@@ -770,6 +770,20 @@ $$;
 ALTER FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."entrenadores_activos"() RETURNS TABLE("id" "uuid", "nombre" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select id, nombre
+  from perfiles
+  where rol = 'entrenador' and activo = true
+  order by nombre;
+$$;
+
+
+ALTER FUNCTION "public"."entrenadores_activos"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1680,10 +1694,6 @@ CREATE POLICY "Ver el propio perfil o todos si admin" ON "public"."perfiles" FOR
 
 
 
-CREATE POLICY "Ver entrenadores activos para poder reasignar" ON "public"."perfiles" FOR SELECT USING ((("rol" = 'entrenador'::"text") AND ("activo" = true)));
-
-
-
 CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "auth"."uid"()) OR "public"."es_admin"()));
 
 
@@ -1776,6 +1786,11 @@ GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
+
+
+GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "anon";
+GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "service_role";
 
 
 
