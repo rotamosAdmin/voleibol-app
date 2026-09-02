@@ -6,7 +6,7 @@
 > `FormularioIncidencia.tsx`) **no están incluidos en el volcado** — no se
 > pueden documentar sus políticas desde aquí. No encontrado en `schema.sql`.
 
-RLS está activo en las 10 tablas de `public`, sin excepción.
+RLS está activo en las 12 tablas de `public`, sin excepción.
 
 ---
 
@@ -22,7 +22,8 @@ con nombre, email, rol y estado activo/inactivo.
 
 **Relaciones:** referenciado por `equipos` (entrenador principal/secundario),
 `horarios_recurrentes`, `sesiones`, `partidos`, `incidencias`,
-`historial_balones`, `historial_reasignaciones`.
+`historial_balones`, `historial_reasignaciones`, `historial_cancelaciones`,
+`horarios_ocurrencias_canceladas`.
 
 **RLS / Policies:**
 - `Ver el propio perfil o todos si admin` (SELECT): `id = auth.uid() OR es_admin()`.
@@ -170,7 +171,11 @@ entrenador confirma manualmente, deja de recalcularse en automático),
 `pendiente`|`en_curso`|`finalizada`|`cancelada`), `nota_horario_real text`,
 `conflicto_aviso text`, `duracion_minutos integer`,
 `tipo_balon text NOT NULL DEFAULT 'v4000'` (check `v4000`|`v5000`,
-fijado en el momento de crear la sesión), `created_at`, `updated_at`.
+fijado en el momento de crear la sesión), `motivo_cancelacion text`
+(check: 6 valores fijos — `ausencia_entrenador`, `faltan_jugadores`,
+`problema_pabellon`, `climatologia_adversa`, `material_insuficiente`,
+`otros` —, nulo salvo mientras `estado = 'cancelada'`), `created_at`,
+`updated_at`.
 Restricción única: `(horario_recurrente_id, fecha_hora)` — evita duplicar la
 sesión de un mismo horario el mismo día.
 
@@ -216,6 +221,75 @@ balones, reasignación, cancelación, finalización), `app/entrenador/puntual`
 (histórico de puntuales + borrado, `FilaEntrenamientoPuntual.tsx`),
 `admin/estadisticas` (vía RPC `estadisticas_entrenadores`),
 `admin/pabellones` (cálculo de disponibles).
+
+---
+
+## `horarios_ocurrencias_canceladas`
+
+**Propósito:** cancela una ocurrencia FUTURA de un horario planificado que
+todavía no tiene sesión generada (las sesiones recurrentes se materializan
+de forma perezosa, solo la de "hoy"), sin crear ninguna fila de `sesiones`
+para ello — evita una sesión vacía que solo existiría para poder cancelarla.
+Mientras exista la fila, esa fecha se ignora en la detección de conflictos
+(`comprobar_conflicto_horario()`, `crear_entrenamiento_puntual()`) y no
+cuenta como hueco ocupado: quien cree un puntual en ese hueco no ve ningún
+aviso de solapamiento.
+
+**Estructura:** `horario_recurrente_id uuid NOT NULL` (FK `CASCADE`),
+`fecha date NOT NULL`, `motivo text NOT NULL` (check: mismos 6 valores que
+`sesiones.motivo_cancelacion`), `cancelado_por` (FK `perfiles`, `SET NULL`),
+`fecha_hora timestamptz NOT NULL DEFAULT now()`. Clave primaria compuesta
+`(horario_recurrente_id, fecha)` — como mucho una cancelación activa por
+ocurrencia.
+
+**RLS:** `Lectura para autenticados` (mismo patrón que `horarios_recurrentes`
+— el contenido no es más sensible). Sin policy de escritura: solo se
+inserta/borra desde `cancelar_ocurrencia_horario()` /
+`deshacer_cancelacion_ocurrencia()` (`SECURITY DEFINER`).
+
+**Ciclo de vida:** cuando llega el día y `asegurarSesionesDeHoy()`
+materializa la sesión de esa ocurrencia, la crea directamente con
+`estado = 'cancelada'` y el mismo motivo, y borra la fila de esta tabla — a
+partir de ahí `sesiones.estado` es la única fuente de verdad para esa
+ocurrencia (ver `docs/CURRENT_STATE.md`, riesgos técnicos).
+
+**Archivos que la usan:** `lib/generarSesiones.ts` (lectura + borrado al
+materializar), `app/entrenador/cuadrante/*` (oculta del todo las ocurrencias
+con una fila aquí; botón "Cancelar" → RPC `cancelar_ocurrencia_horario`),
+`app/admin/cuadrante/page.tsx` (muestra la ocurrencia con etiqueta
+"Cancelado" en vez de ocultarla).
+
+---
+
+## `historial_cancelaciones`
+
+**Propósito:** evento independiente por cada cancelación o "deshacer" de un
+entrenamiento (ya materializado como sesión, o una ocurrencia futura de un
+horario planificado sin sesión todavía), con motivo, quién y cuándo — mismo
+patrón que `historial_reasignaciones` (tabla de eventos, no se infiere del
+estado actual).
+
+**Estructura:** `id uuid PK`, `sesion_id` (FK `sesiones`, `CASCADE`, nulo si
+la cancelación fue de una ocurrencia sin materializar), `horario_recurrente_id`
+(FK `SET NULL`), `fecha_ocurrencia date` (nulo salvo para el caso sin
+sesión), `equipo_id` / `cancha_id` (FK `SET NULL`), `accion text NOT NULL`
+(check: `cancelada`|`deshecha`), `motivo text` (check condicionado: si
+`accion = 'cancelada'`, uno de los 6 motivos de cancelación; si
+`accion = 'deshecha'`, uno de los 2 motivos de deshacer —
+`ya_no_aplica_motivo` | `cancelado_por_error`, obligatorio desde la
+ampliación de issue #4; antes de esa ampliación quedaba nulo en las filas
+`deshecha`), `actor_id` (FK `perfiles`, `SET NULL`), `fecha_hora timestamptz
+NOT NULL DEFAULT now()`.
+
+**RLS:** `Solo admin ve el historial de cancelaciones` (SELECT,
+`es_admin()`). Sin policy de escritura — se inserta únicamente desde
+`cancelar_entrenamiento()`, `deshacer_cancelacion_entrenamiento()`,
+`cancelar_ocurrencia_horario()` y `deshacer_cancelacion_ocurrencia()`
+(todas `SECURITY DEFINER`).
+
+**Archivos que la usan:** ninguna pantalla del admin la consulta todavía
+(igual que `historial_balones`, es de solo escritura desde la aplicación
+actual — pendiente una pantalla de auditoría si se necesita en el futuro).
 
 ---
 
@@ -381,11 +455,16 @@ defecto de Supabase; la seguridad real la da la lógica interna
   aplicada hacia atrás sobre una sesión que ya existe). La usan
   `cancelar_entrenamiento()` y `borrar_horario_recurrente()` para decidir si
   un aviso ya se puede resolver.
-- **`cancelar_entrenamiento(p_sesion_id)`** — `PLPGSQL SECURITY DEFINER`.
-  Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx` para cancelar
-  un entrenamiento. Comprueba permiso (`es_admin()` o ser el
-  `entrenador_real_id`), pone `estado = 'cancelada'` y limpia el
-  `conflicto_aviso` propio; marca `app.origen_incidencia = 'automatico'`
+- **`cancelar_entrenamiento(p_sesion_id, p_motivo)`** — `PLPGSQL SECURITY
+  DEFINER`. Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx`
+  para cancelar un entrenamiento (issue #4 amplió esta función, que ya
+  existía con un solo parámetro). Comprueba permiso — `es_admin()`, ser
+  `entrenador_real_id`/`entrenador_asignado_id`, o ser el entrenador
+  principal/secundario del equipo de la sesión (aunque ahora mismo no la
+  lleve) —, rechaza cancelar una sesión `finalizada`, pone `estado =
+  'cancelada'`, guarda `p_motivo` en `motivo_cancelacion` y limpia el
+  `conflicto_aviso` propio; inserta el evento en `historial_cancelaciones`
+  (`accion = 'cancelada'`); marca `app.origen_incidencia = 'automatico'`
   (lo lee el trigger `al_cambiar_estado_incidencia` para no atribuir estas
   resoluciones al que canceló, como si las hubiera resuelto a mano desde
   `/admin/incidencias`); resuelve (`estado = 'resuelta'`) sus propias
@@ -395,7 +474,43 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `sesion_sigue_en_conflicto()` ya devuelve `false`. Devuelve (`RETURNS
   TABLE`) los `id` de todas las incidencias resueltas, para que el cliente
   dispare un email de "conflicto resuelto" por cada una
-  (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`).
+  (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`) — y,
+  aparte, el cliente siempre dispara `notificarHuecoLiberado()` (a todos
+  los entrenadores activos salvo quien cancela).
+- **`deshacer_cancelacion_entrenamiento(p_sesion_id, p_motivo)`** —
+  `PLPGSQL SECURITY DEFINER` (nueva en issue #4; amplió a un segundo
+  parámetro obligatorio, `p_motivo`, en una ampliación posterior de la misma
+  historia). Mismo permiso que `cancelar_entrenamiento()`. Exige `estado =
+  'cancelada'` y que `sesion_sigue_en_conflicto()` devuelva `false` (nadie ha
+  ocupado ya el hueco); si no, rechaza la operación. Revierte `estado =
+  'pendiente'`, limpia `motivo_cancelacion` e inserta el evento en
+  `historial_cancelaciones` (`accion = 'deshecha'`, con `p_motivo` — uno de
+  `ya_no_aplica_motivo` | `cancelado_por_error`). El cliente, tras deshacer
+  con éxito, dispara `notificarHuecoOcupado()` (a todos los entrenadores
+  activos salvo quien deshace) — contrapartida de `notificarHuecoLiberado()`.
+- **`cancelar_ocurrencia_horario(p_horario_id, p_fecha, p_motivo)`** /
+  **`deshacer_cancelacion_ocurrencia(p_horario_id, p_fecha, p_motivo)`** —
+  `PLPGSQL SECURITY DEFINER` (nuevas, issue #4; ampliadas en dos rondas
+  posteriores de la misma historia). Cancelan/deshacen una ocurrencia
+  FUTURA de un horario planificado que todavía no tiene sesión generada,
+  sin crear ninguna fila de `sesiones` — insertan/borran en
+  `horarios_ocurrencias_canceladas` (ver esa tabla) y registran el evento en
+  `historial_cancelaciones`. Permiso: `es_admin()` o entrenador
+  principal/secundario del equipo del horario. `cancelar_ocurrencia_horario`
+  rechaza la llamada si ya existe una sesión generada para esa fecha (hay
+  que cancelarla con `cancelar_entrenamiento()` en su lugar).
+  `deshacer_cancelacion_ocurrencia` exige `p_motivo` (igual que
+  `deshacer_cancelacion_entrenamiento`) y, desde la última ampliación,
+  también comprueba que nadie haya ocupado ya el hueco antes de borrar el
+  override: reutiliza `comprobar_conflicto_horario(cancha_id, fecha_hora,
+  duracion)` con la fecha/hora que tendría la ocurrencia si se reactivara
+  (como el propio override sigue existiendo en ese momento,
+  `comprobar_conflicto_horario()` ya se excluye a sí mismo — ver esa
+  función); si devuelve algún solapamiento, rechaza la operación con el
+  mismo mensaje que la versión de sesión materializada. El cliente, tras
+  deshacer con éxito, dispara `notificarHuecoOcupado()` igual que
+  `deshacer_cancelacion_entrenamiento()`. Expuesta desde
+  `app/entrenador/cuadrante` vía `BotonDeshacerCuadrante.tsx`.
 - **`borrar_entrenamiento_puntual(p_sesion_id)`** — `PLPGSQL SECURITY
   DEFINER`. Sustituye a un `.delete()` directo sobre `sesiones` para el
   borrado de entrenamientos puntuales por el admin (`admin/equipos/[id]` y
@@ -458,31 +573,47 @@ defecto de Supabase; la seguridad real la da la lógica interna
   "18:40" en el aviso de conflicto. Corregido con `at time zone
   'Europe/Madrid'` antes de formatear (también en `crear_entrenamiento_puntual()`,
   para el texto del `conflicto_aviso`, y en `lib/notificarIncidencia.ts`,
-  para la fecha que aparece en los emails).
+  para la fecha que aparece en los emails). Desde issue #4, también excluye
+  del cálculo cualquier ocurrencia de `horarios_recurrentes` con una fila en
+  `horarios_ocurrencias_canceladas` para esa fecha — un hueco cancelado no
+  puede generar un aviso de conflicto.
 - **`comprobar_conflicto_al_generar_sesion()`** — función de trigger nueva
   (ver trigger homónimo en `sesiones`), complemento simétrico de lo
   anterior: comprueba conflictos en el momento en que una sesión recurrente
-  se materializa, no solo al crear un puntual.
+  se materializa, no solo al crear un puntual. Desde issue #4, no hace nada
+  si la sesión nace ya `cancelada` (ocurrencia de hoy con una cancelación
+  previa vía `horarios_ocurrencias_canceladas`) — no tiene sentido avisar de
+  un conflicto contra un entrenamiento que no va a darse.
 - **`crear_entrenamiento_puntual(...)`** — `PLPGSQL SECURITY DEFINER`. Inserta
   la sesión puntual con `auth.uid()` como entrenador asignado y real, detecta
   conflictos (contra `sesiones` y, desde el fix, también contra
-  `horarios_recurrentes` no materializados) y, si los hay, marca
-  `conflicto_aviso` tanto en las sesiones afectadas como en la propia sesión
-  recién creada (antes solo se marcaban las preexistentes, dejando a quien
-  creaba el puntual sin ningún aviso en su propia pantalla), y crea una
-  `incidencia` de tipo `conflicto_horario`. Tres versiones superpuestas (sin
-  duración, con duración, con duración + tipo de balón); la app usa siempre
-  la más completa. El aviso sigue siendo "blando": nunca bloquea la
-  creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Tras la llamada RPC,
-  `app/entrenador/puntual/page.tsx` comprueba si se creó esa incidencia y,
-  si es así, llama a `/api/notificar-incidencia` para avisar por email al
-  admin — la propia función SQL no envía el correo, solo dispara los datos.
+  `horarios_recurrentes` no materializados, excluyendo desde issue #4 las
+  ocurrencias con una cancelación en `horarios_ocurrencias_canceladas`) y,
+  si los hay, marca `conflicto_aviso` tanto en las sesiones afectadas como en
+  la propia sesión recién creada (antes solo se marcaban las preexistentes,
+  dejando a quien creaba el puntual sin ningún aviso en su propia pantalla),
+  y crea una `incidencia` de tipo `conflicto_horario`. Tres versiones
+  superpuestas (sin duración, con duración, con duración + tipo de balón); la
+  app usa siempre la más completa. El aviso sigue siendo "blando": nunca
+  bloquea la creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Tras la
+  llamada RPC, `app/entrenador/puntual/page.tsx` comprueba si se creó esa
+  incidencia y, si es así, llama a `/api/notificar-incidencia` para avisar
+  por email al admin — la propia función SQL no envía el correo, solo
+  dispara los datos.
 - **`cuadrante_entrenamientos_puntuales(desde, hasta)`** — `SQL STABLE
   SECURITY DEFINER`. Expone solo los campos no sensibles de las sesiones
   puntuales de todo el club (nombre de equipo, liga, categoría, entrenador
   principal, pabellón/cancha), para que cualquier entrenador vea el cuadrante
   completo sin acceso directo a `sesiones` (que sí tiene balones e
-  incidencias).
+  incidencias). Desde issue #4 también expone `estado`,
+  `motivo_cancelacion`, `equipo_entrenador_principal_id` y
+  `equipo_entrenador_secundario_id` — necesarios para que
+  `app/entrenador/cuadrante` sepa a quién mostrarle el botón "Cancelar"
+  (desactivado si la sesión ya está `finalizada`) y para mostrar, en vez de
+  ocultarlas, las sesiones puntuales ya `cancelada` con su motivo y botón
+  "Deshacer" — el filtro `estado <> 'cancelada'` que tenía al principio se
+  retiró en la misma ampliación que dejó de ocultar las ocurrencias
+  canceladas de horarios planificados (ver `docs/CURRENT_STATE.md`).
 - **`estadisticas_entrenadores(desde, hasta[, tipo_liga])`** — `PLPGSQL
   SECURITY DEFINER`, exige `es_admin()` internamente. Calcula sesiones
   esperadas (desde `horarios_recurrentes`, sin filtrar `sesiones`),
@@ -490,11 +621,14 @@ defecto de Supabase; la seguridad real la da la lógica interna
   canceladas** — ver Inconsistencias), balones perdidos y reasignaciones,
   todo por entrenador.
 - **`reasignar_sesion(sesion_id, nuevo_entrenador_id)`** — `PLPGSQL SECURITY
-  DEFINER`. Comprueba que quien llama es admin, el asignado, el real, o el
-  segundo entrenador del equipo; actualiza `entrenador_real_id` y, si la
-  sesión no está finalizada/cancelada, la vuelve a `pendiente` y resetea
-  `balones_recibidos_confirmado`; registra el evento en
-  `historial_reasignaciones`.
+  DEFINER`. Rechaza explícitamente reasignar una sesión `cancelada` (issue
+  #4 — antes lo permitía en silencio, sin cambiar el estado; "tomar el
+  hueco" pasa a ser siempre crear un entrenamiento puntual nuevo, nunca
+  reasignar la sesión cancelada). Comprueba que quien llama es admin, el
+  asignado, el real, o el segundo entrenador del equipo; actualiza
+  `entrenador_real_id` y, si la sesión no está finalizada, la vuelve a
+  `pendiente` y resetea `balones_recibidos_confirmado`; registra el evento
+  en `historial_reasignaciones`.
 - **`actualizar_balones_automatico(sesion_id, valor)`** — `PLPGSQL SECURITY
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el

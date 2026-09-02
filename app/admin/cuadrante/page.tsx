@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
 
 const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -66,16 +67,43 @@ export default async function PaginaCuadrante({
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, balones_perdidos,
+        id, fecha_hora, balones_perdidos, estado, motivo_cancelacion,
         equipos ( id, nombre, tipo_liga, categoria, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
         canchas ( id, nombre, pabellones ( id, nombre ) ),
         incidencias ( id, estado )
       `)
       .is('horario_recurrente_id', null)
-      .neq('estado', 'cancelada')
       .gte('fecha_hora', `${inicioSemana}T00:00:00`)
       .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`),
   ])
+
+  const horarioIds = (horarios ?? []).map((h: any) => h.id)
+
+  const [{ data: ocurrenciasCanceladas }, { data: sesionesMaterializadas }] = await Promise.all([
+    horarioIds.length > 0
+      ? supabase
+          .from('horarios_ocurrencias_canceladas')
+          .select('horario_recurrente_id, fecha, motivo')
+          .in('horario_recurrente_id', horarioIds)
+          .gte('fecha', inicioSemana)
+          .lte('fecha', finSemana)
+      : Promise.resolve({ data: [] as any[] }),
+    horarioIds.length > 0
+      ? supabase
+          .from('sesiones')
+          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora')
+          .in('horario_recurrente_id', horarioIds)
+          .gte('fecha_hora', `${inicioSemana}T00:00:00`)
+          .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`)
+      : Promise.resolve({ data: [] as any[] }),
+  ])
+
+  const ocurrenciasCanceladasPorClave = new Map(
+    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_recurrente_id}_${o.fecha}`, o.motivo])
+  )
+  const sesionesPorOcurrencia = new Map(
+    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_recurrente_id}_${s.fecha_hora.slice(0, 10)}`, s])
+  )
 
   const error = errorHorarios || errorPuntuales
 
@@ -93,6 +121,8 @@ export default async function PaginaCuadrante({
       cancha: (s as any).canchas,
       balonesPerdidos: (s as any).balones_perdidos ?? 0,
       incidenciasAbiertas,
+      cancelada: (s as any).estado === 'cancelada',
+      motivoCancelacion: (s as any).motivo_cancelacion,
     })
   }
 
@@ -106,6 +136,14 @@ export default async function PaginaCuadrante({
         const inicio = h.hora_inicio.slice(0, 5)
         const duracionMin = h.duracion_minutos ?? 90
         const fin = minutosAHora(aMinutos(inicio) + duracionMin)
+        const clave = `${h.id}_${fecha}`
+        const sesionMaterializada = sesionesPorOcurrencia.get(clave)
+        const cancelada = sesionMaterializada
+          ? sesionMaterializada.estado === 'cancelada'
+          : ocurrenciasCanceladasPorClave.has(clave)
+        const motivoCancelacion = sesionMaterializada
+          ? sesionMaterializada.motivo_cancelacion
+          : ocurrenciasCanceladasPorClave.get(clave)
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
@@ -113,6 +151,8 @@ export default async function PaginaCuadrante({
           tipo: 'recurrente' as const,
           equipo: h.equipos,
           cancha: h.canchas,
+          cancelada,
+          motivoCancelacion,
         }
       })
 
@@ -253,10 +293,20 @@ export default async function PaginaCuadrante({
                                           <span className={`text-xs rounded-md px-1.5 py-0.5 ${e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'}`}>
                                             {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
                                           </span>
+                                          {e.cancelada && (
+                                            <span className="text-xs rounded-md px-1.5 py-0.5 bg-red-50 text-[var(--rojo)]">
+                                              Cancelado
+                                            </span>
+                                          )}
                                         </div>
                                         <p className="text-xs text-gray-500 mt-0.5">
                                           Entrenador principal: {e.equipo?.entrenador_principal?.nombre ?? 'Sin asignar'}
                                         </p>
+                                        {e.cancelada && (
+                                          <p className="text-xs text-gray-500 mt-0.5">
+                                            Motivo: {etiquetaMotivoCancelacion(e.motivoCancelacion)}
+                                          </p>
+                                        )}
                                       </div>
                                       {e.tipo === 'puntual' && (
                                         <BotonBorrarPuntual

@@ -258,18 +258,22 @@ $$;
 ALTER FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
+CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") RETURNS TABLE("incidencia_id" "uuid")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
 declare
   v_entrenador_real uuid;
+  v_entrenador_asignado uuid;
   v_estado_actual text;
+  v_equipo_id uuid;
   v_cancha_id uuid;
+  v_horario_recurrente_id uuid;
+  v_puede_cancelar boolean;
   v_otra record;
 begin
-  select entrenador_real_id, estado, cancha_id
-    into v_entrenador_real, v_estado_actual, v_cancha_id
+  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_recurrente_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_recurrente_id
     from sesiones
    where id = p_sesion_id;
 
@@ -277,8 +281,21 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
-  if not (es_admin() or v_entrenador_real = auth.uid()) then
+  -- Puede cancelar quien lleva la sesión ahora mismo, a quien estaba
+  -- asignada por horario, o el entrenador principal/secundario del equipo
+  -- (aunque ahora mismo no sea quien la lleva) — ver issue #4.
+  select exists (
+    select 1 from equipos
+    where id = v_equipo_id
+      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+  ) into v_puede_cancelar;
+
+  if not (es_admin() or v_entrenador_real = auth.uid() or v_entrenador_asignado = auth.uid() or v_puede_cancelar) then
     raise exception 'No tienes permiso para cancelar esta sesión';
+  end if;
+
+  if v_estado_actual = 'finalizada' then
+    raise exception 'No se puede cancelar un entrenamiento ya finalizado';
   end if;
 
   if v_estado_actual = 'cancelada' then
@@ -287,8 +304,12 @@ begin
 
   update sesiones
      set estado = 'cancelada',
-         conflicto_aviso = null
+         conflicto_aviso = null,
+         motivo_cancelacion = p_motivo
    where id = p_sesion_id;
+
+  insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, auth.uid());
 
   -- Marca las incidencias que se resuelvan a continuación como cierre
   -- automático — ver registrar_resolucion_incidencia().
@@ -336,7 +357,62 @@ end;
 $$;
 
 
-ALTER FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") OWNER TO "postgres";
+ALTER FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_equipo_id uuid;
+  v_cancha_id uuid;
+  v_puede_cancelar boolean;
+  v_ya_existe boolean;
+begin
+  select equipo_id, cancha_id into v_equipo_id, v_cancha_id
+    from horarios_recurrentes
+   where id = p_horario_id;
+
+  if not found then
+    raise exception 'Horario planificado no encontrado';
+  end if;
+
+  select exists (
+    select 1 from equipos
+    where id = v_equipo_id
+      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+  ) into v_puede_cancelar;
+
+  if not (es_admin() or v_puede_cancelar) then
+    raise exception 'No tienes permiso para cancelar este entrenamiento';
+  end if;
+
+  -- Si ya se materializó una sesión de este horario para esta fecha (p. ej.
+  -- es hoy y el entrenador ya entró a /entrenador), no se cancela por aquí
+  -- — esta función es solo para ocurrencias futuras sin sesión generada.
+  select exists (
+    select 1 from sesiones
+    where horario_recurrente_id = p_horario_id
+      and (fecha_hora at time zone 'Europe/Madrid')::date = p_fecha
+  ) into v_ya_existe;
+
+  if v_ya_existe then
+    raise exception 'Ya existe una sesión generada para esta fecha; cancélala desde su propia pantalla';
+  end if;
+
+  insert into horarios_ocurrencias_canceladas (horario_recurrente_id, fecha, motivo, cancelado_por)
+  values (p_horario_id, p_fecha, p_motivo, auth.uid())
+  on conflict (horario_recurrente_id, fecha)
+  do update set motivo = excluded.motivo, cancelado_por = excluded.cancelado_por, fecha_hora = now();
+
+  insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, auth.uid());
+end;
+$$;
+
+
+ALTER FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() RETURNS "trigger"
@@ -347,6 +423,14 @@ declare
   v_conflicto record;
   v_hay_conflicto boolean := false;
 begin
+  -- Una sesión que nace ya cancelada (ocurrencia de hoy que tenía un
+  -- override en horarios_ocurrencias_canceladas) no puede "colisionar" con
+  -- nada: no tiene sentido avisar de un conflicto contra un entrenamiento
+  -- que no va a darse.
+  if new.estado = 'cancelada' then
+    return new;
+  end if;
+
   -- Se dispara solo al generarse una sesión recurrente (ver WHEN del
   -- trigger). Cubre el caso inverso al de crear_entrenamiento_puntual():
   -- un entrenamiento puntual creado ANTES de que este horario recurrente
@@ -452,6 +536,11 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
       where s2.horario_recurrente_id = h.id
         and s2.estado <> 'cancelada'
         and (s2.fecha_hora at time zone 'Europe/Madrid')::date = par.fecha_local
+    )
+    and not exists (
+      select 1 from horarios_ocurrencias_canceladas hoc
+      where hoc.horario_recurrente_id = h.id
+        and hoc.fecha = par.fecha_local
     );
 $$;
 
@@ -635,6 +724,11 @@ begin
           and s2.estado <> 'cancelada'
           and (s2.fecha_hora at time zone 'Europe/Madrid')::date = v_fecha_local
       )
+      and not exists (
+        select 1 from horarios_ocurrencias_canceladas hoc
+        where hoc.horario_recurrente_id = h.id
+          and hoc.fecha = v_fecha_local
+      )
   ) then
     v_hay_conflicto := true;
   end if;
@@ -662,16 +756,20 @@ $$;
 ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "entrenador_principal_nombre" "text", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text")
+CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
   select
     s.id,
     s.fecha_hora,
+    s.estado,
+    s.motivo_cancelacion,
     eq.nombre,
     eq.tipo_liga,
     eq.categoria,
+    eq.entrenador_principal_id,
+    eq.entrenador_secundario_id,
     ep.nombre,
     p.id,
     p.nombre,
@@ -683,13 +781,136 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
   join pabellones p on p.id = c.pabellon_id
   left join perfiles ep on ep.id = eq.entrenador_principal_id
   where s.horario_recurrente_id is null
-    and s.estado <> 'cancelada'
     and s.fecha_hora >= p_desde::timestamptz
     and s.fecha_hora < (p_hasta + 1)::timestamptz;
 $$;
 
 
 ALTER FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_entrenador_real uuid;
+  v_entrenador_asignado uuid;
+  v_estado_actual text;
+  v_equipo_id uuid;
+  v_cancha_id uuid;
+  v_horario_recurrente_id uuid;
+  v_puede_cancelar boolean;
+begin
+  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_recurrente_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_recurrente_id
+    from sesiones
+   where id = p_sesion_id;
+
+  if not found then
+    raise exception 'Sesión no encontrada';
+  end if;
+
+  select exists (
+    select 1 from equipos
+    where id = v_equipo_id
+      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+  ) into v_puede_cancelar;
+
+  if not (es_admin() or v_entrenador_real = auth.uid() or v_entrenador_asignado = auth.uid() or v_puede_cancelar) then
+    raise exception 'No tienes permiso para deshacer la cancelación de esta sesión';
+  end if;
+
+  if v_estado_actual <> 'cancelada' then
+    raise exception 'Esta sesión no está cancelada';
+  end if;
+
+  -- "Deshacer" solo es posible mientras nadie más haya ocupado el hueco: se
+  -- reutiliza el mismo chequeo de solapamiento que usa cancelar_entrenamiento()
+  -- para resolver conflictos huérfanos — ver issue #4.
+  if sesion_sigue_en_conflicto(p_sesion_id) then
+    raise exception 'Ya no se puede deshacer: otro entrenamiento ocupa ya ese hueco';
+  end if;
+
+  update sesiones
+     set estado = 'pendiente',
+         motivo_cancelacion = null
+   where id = p_sesion_id;
+
+  insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, auth.uid());
+end;
+$$;
+
+
+ALTER FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_equipo_id uuid;
+  v_cancha_id uuid;
+  v_hora_inicio time;
+  v_duracion integer;
+  v_puede_cancelar boolean;
+  v_borradas integer;
+  v_fecha_hora timestamptz;
+  v_hay_conflicto boolean;
+begin
+  select equipo_id, cancha_id, hora_inicio, duracion_minutos
+    into v_equipo_id, v_cancha_id, v_hora_inicio, v_duracion
+    from horarios_recurrentes
+   where id = p_horario_id;
+
+  if not found then
+    raise exception 'Horario planificado no encontrado';
+  end if;
+
+  select exists (
+    select 1 from equipos
+    where id = v_equipo_id
+      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+  ) into v_puede_cancelar;
+
+  if not (es_admin() or v_puede_cancelar) then
+    raise exception 'No tienes permiso para deshacer la cancelación de este entrenamiento';
+  end if;
+
+  -- "Deshacer" solo es posible mientras nadie más haya ocupado el hueco:
+  -- reutiliza comprobar_conflicto_horario() con la fecha/hora que tendría
+  -- esta ocurrencia si se reactivara. Como el override de esta misma
+  -- ocurrencia todavía existe en este punto, comprobar_conflicto_horario()
+  -- ya lo excluye de sus propios resultados — no puede aparecer como
+  -- conflicto contra sí misma.
+  v_fecha_hora := (p_fecha + v_hora_inicio) at time zone 'Europe/Madrid';
+
+  select exists (
+    select 1 from comprobar_conflicto_horario(v_cancha_id, v_fecha_hora, coalesce(v_duracion, 90))
+  ) into v_hay_conflicto;
+
+  if v_hay_conflicto then
+    raise exception 'Ya no se puede deshacer: otro entrenamiento ocupa ya ese hueco';
+  end if;
+
+  delete from horarios_ocurrencias_canceladas
+   where horario_recurrente_id = p_horario_id
+     and fecha = p_fecha;
+  get diagnostics v_borradas = row_count;
+
+  if v_borradas = 0 then
+    raise exception 'Esta fecha no estaba cancelada';
+  end if;
+
+  insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, auth.uid());
+end;
+$$;
+
+
+ALTER FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
@@ -807,6 +1028,14 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
+  -- Una sesión cancelada no se reasigna: "tomar el hueco" es siempre crear
+  -- un entrenamiento puntual nuevo, nunca reasignar la sesión cancelada
+  -- (ver issue #4). Antes de esto, la función lo permitía en silencio sin
+  -- cambiar el estado.
+  if v_estado = 'cancelada' then
+    raise exception 'No se puede reasignar un entrenamiento cancelado';
+  end if;
+
   select exists (
     select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = auth.uid()
   ) into v_es_segundo;
@@ -817,8 +1046,8 @@ begin
 
   update sesiones
      set entrenador_real_id = p_nuevo_entrenador_id,
-         estado = case when v_estado in ('finalizada', 'cancelada') then v_estado else 'pendiente' end,
-         balones_recibidos_confirmado = case when v_estado in ('finalizada', 'cancelada') then balones_recibidos_confirmado else false end
+         estado = case when v_estado = 'finalizada' then v_estado else 'pendiente' end,
+         balones_recibidos_confirmado = case when v_estado = 'finalizada' then balones_recibidos_confirmado else false end
    where id = p_sesion_id;
 
   if v_real is distinct from p_nuevo_entrenador_id then
@@ -989,6 +1218,25 @@ CREATE TABLE IF NOT EXISTS "public"."historial_balones" (
 ALTER TABLE "public"."historial_balones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."historial_cancelaciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "sesion_id" "uuid",
+    "horario_recurrente_id" "uuid",
+    "fecha_ocurrencia" "date",
+    "equipo_id" "uuid",
+    "cancha_id" "uuid",
+    "accion" "text" NOT NULL,
+    "motivo" "text",
+    "actor_id" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "historial_cancelaciones_accion_check" CHECK (("accion" = ANY (ARRAY['cancelada'::"text", 'deshecha'::"text"]))),
+    CONSTRAINT "historial_cancelaciones_motivo_check" CHECK (((("accion" = 'cancelada'::"text") AND ("motivo" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text']))) OR (("accion" = 'deshecha'::"text") AND ("motivo" = ANY (ARRAY['ya_no_aplica_motivo'::"text", 'cancelado_por_error'::"text"])))))
+);
+
+
+ALTER TABLE "public"."historial_cancelaciones" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "sesion_id" "uuid",
@@ -1019,6 +1267,19 @@ CREATE TABLE IF NOT EXISTS "public"."horarios_recurrentes" (
 
 
 ALTER TABLE "public"."horarios_recurrentes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."horarios_ocurrencias_canceladas" (
+    "horario_recurrente_id" "uuid" NOT NULL,
+    "fecha" "date" NOT NULL,
+    "motivo" "text" NOT NULL,
+    "cancelado_por" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "horarios_ocurrencias_canceladas_motivo_check" CHECK (("motivo" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))
+);
+
+
+ALTER TABLE "public"."horarios_ocurrencias_canceladas" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."incidencias" (
@@ -1112,7 +1373,9 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones" (
     "conflicto_aviso" "text",
     "duracion_minutos" integer,
     "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
+    "motivo_cancelacion" "text",
     CONSTRAINT "sesiones_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizada'::"text", 'cancelada'::"text"]))),
+    CONSTRAINT "sesiones_motivo_cancelacion_check" CHECK (("motivo_cancelacion" IS NULL OR "motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text']))),
     CONSTRAINT "sesiones_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -1137,6 +1400,16 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."historial_balones"
     ADD CONSTRAINT "historial_balones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_pkey" PRIMARY KEY ("horario_recurrente_id", "fecha");
 
 
 
@@ -1244,6 +1517,41 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 ALTER TABLE ONLY "public"."historial_reasignaciones"
     ADD CONSTRAINT "historial_reasignaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_cancelaciones"
+    ADD CONSTRAINT "historial_cancelaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_cancelado_por_fkey" FOREIGN KEY ("cancelado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE CASCADE;
 
 
 
@@ -1365,6 +1673,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."horarios_ocurrencias_canceladas" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."horarios_recurrentes" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
 
 
@@ -1415,6 +1727,10 @@ CREATE POLICY "Solo admin ve el historial de balones" ON "public"."historial_bal
 
 
 
+CREATE POLICY "Solo admin ve el historial de cancelaciones" ON "public"."historial_cancelaciones" FOR SELECT USING ("public"."es_admin"());
+
+
+
 CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."historial_reasignaciones" FOR SELECT USING ("public"."es_admin"());
 
 
@@ -1448,7 +1764,13 @@ ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."historial_balones" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."historial_cancelaciones" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."horarios_ocurrencias_canceladas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."horarios_recurrentes" ENABLE ROW LEVEL SECURITY;
@@ -1506,9 +1828,27 @@ GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid"
 
 
 
-GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
 
 
 
@@ -1549,8 +1889,6 @@ GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid
 
 
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "anon";
-GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
 
 
 
@@ -1614,9 +1952,21 @@ GRANT ALL ON TABLE "public"."historial_balones" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "anon";
+GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "anon";
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "anon";
+GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "authenticated";
+GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "service_role";
 
 
 

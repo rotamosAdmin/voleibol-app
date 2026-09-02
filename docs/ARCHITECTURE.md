@@ -13,10 +13,12 @@ voleibol-app/
 │   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
-│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes; si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch)
-│   ├── notificarIncidencia.ts # Envío de emails (nodemailer + Gmail SMTP): notificarIncidencia() (nueva incidencia) y notificarConflictoResuelto() (conflicto ya resuelto)
+│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
+│   ├── notificarIncidencia.ts # Envío de emails (nodemailer + Gmail SMTP): notificarIncidencia() (nueva incidencia), notificarConflictoResuelto() (conflicto ya resuelto), notificarHuecoLiberado() (aviso a los demás entrenadores al cancelar un entrenamiento) y notificarHuecoOcupado() (aviso simétrico al deshacer una cancelación)
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
+│   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
+│   ├── motivosDeshacerCancelacion.ts # Catálogo de motivos al deshacer una cancelación (lista fija de 2: ya no aplica el motivo / se canceló por error)
 │   ├── diasSemana.ts          # Catálogo de días de la semana (orden de visualización lunes→domingo)
 │   └── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 ├── app/
@@ -32,23 +34,28 @@ voleibol-app/
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
 │   │   ├── horarios/            # CRUD horarios recurrentes (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
-│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV + borrado de puntuales
+│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV + borrado de puntuales; muestra las ocurrencias canceladas con etiqueta "Cancelado" (no las oculta, a diferencia del cuadrante del entrenador)
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
 │   ├── entrenador/              # Sección de entrenador (protegida solo por middleware — ver riesgos)
 │   │   ├── layout.tsx           # Cabecera con saludo persistente ("Hola, [nombre]") + accesos a cuadrante/puntual/incidencia
-│   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión
-│   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar, finalizar
+│   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión; cada tarjeta no cancelada/finalizada tiene su propio botón "Cancelar" (sin necesidad de entrar en la sesión); las canceladas de hoy se siguen mostrando (con motivo y botón Deshacer) mientras el hueco no lo haya ocupado otro entrenamiento
+│   │   ├── BotonDeshacerCancelacion.tsx # Cliente: deshace la cancelación de una sesión ya materializada (RPC deshacer_cancelacion_entrenamiento, con motivo obligatorio), usado desde page.tsx; PantallaSesion.tsx tiene su propio flujo equivalente inline. Ambos disparan notificarHuecoOcupado() tras deshacer.
+│   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar (con motivo obligatorio, permiso ampliado a principal/secundario del equipo), deshacer cancelación, finalizar
 │   │   ├── puntual/              # Crear entrenamiento puntual
 │   │   ├── incidencia/nueva/     # Reportar incidencia (de sesión, de partido, o general)
-│   │   └── cuadrante/            # Cuadrante semanal de solo lectura
+│   │   └── cuadrante/            # Cuadrante semanal de solo lectura, con botón "Cancelar" (solo entrenador principal/secundario del equipo) por sesión, incluidas ocurrencias futuras de un horario planificado aún sin sesión generada (RPC cancelar_ocurrencia_horario, vía horarios_ocurrencias_canceladas — no crea ninguna sesión). Las ocurrencias ya canceladas NO se ocultan (a diferencia del diseño original de issue #4): se muestran con etiqueta "Cancelado" + motivo, y con botón "Deshacer" mientras el hueco siga libre ("Hueco ocupado" si no)
+│   │       ├── BotonCancelarCuadrante.tsx # Cliente: selector de motivo + llamada a cancelar_entrenamiento o cancelar_ocurrencia_horario según si la ocurrencia ya tiene sesión generada; tras cancelar, dispara los emails de "conflicto resuelto" (si aplica) y "hueco liberado" — se reutiliza también desde app/entrenador/page.tsx (import fuera de su carpeta) para el botón de la lista de hoy
+│   │       └── BotonDeshacerCuadrante.tsx # Cliente: selector de motivo (2 valores) + llamada a deshacer_cancelacion_entrenamiento o deshacer_cancelacion_ocurrencia; tras deshacer, dispara el email de "hueco ocupado"
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
 │   │   ├── importar-horarios/route.ts   # POST — importa horarios recurrentes desde CSV (admin only)
 │   │   ├── notificar-incidencia/route.ts# POST — envía email a los admins al crear una incidencia
-│   │   └── notificar-conflicto-resuelto/route.ts# POST — envía email a los admins cuando un conflicto de horario avisado deja de existir
+│   │   ├── notificar-conflicto-resuelto/route.ts# POST — envía email a los admins cuando un conflicto de horario avisado deja de existir
+│   │   ├── notificar-hueco-liberado/route.ts# POST — envía email a los demás entrenadores activos cuando se cancela un entrenamiento
+│   │   └── notificar-hueco-ocupado/route.ts# POST — envía email a los demás entrenadores activos cuando se deshace una cancelación
 │   ├── globals.css              # Paleta de marca (variables CSS) + restos del scaffold de create-next-app
 │   ├── favicon.ico / icon.png
 ├── public/

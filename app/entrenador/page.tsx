@@ -3,11 +3,15 @@ import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
+import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
+import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
 
 const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
   pendiente: { texto: 'Pendiente', clase: 'bg-[var(--verde-claro)] text-[var(--verde-oscuro)]' },
   en_curso: { texto: 'En curso', clase: 'bg-[var(--verde-oscuro)] text-white' },
   finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-gray-500' },
+  cancelada: { texto: 'Cancelado', clase: 'bg-red-50 text-[var(--rojo)]' },
 }
 
 const COLOR_ROL: Record<string, string> = {
@@ -33,9 +37,9 @@ export default async function PaginaEntrenador({
 
   const sesiones = await asegurarSesionesDeHoy(supabase, usuarioId)
 
-  const pendientesOEnCurso = sesiones.filter((s: any) => s.estado === 'pendiente' || s.estado === 'en_curso')
-  const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > pendientesOEnCurso.length
-  const listaAMostrar = mostrarTodas ? sesiones : pendientesOEnCurso
+  const visiblesPorDefecto = sesiones.filter((s: any) => s.estado !== 'finalizada')
+  const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
+  const listaAMostrar = mostrarTodas ? sesiones : visiblesPorDefecto
 
   const { data: equiposComoSegundo } = await supabase
     .from('equipos')
@@ -50,20 +54,33 @@ export default async function PaginaEntrenador({
     const { data } = await supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, estado, horario_recurrente_id,
+        id, fecha_hora, estado, motivo_cancelacion, horario_recurrente_id,
         equipos ( nombre ),
         canchas ( nombre, pabellones ( nombre ) ),
         entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
       `)
       .in('equipo_id', equiposComoSegundo.map((e) => e.id))
-      .neq('estado', 'cancelada')
       .gte('fecha_hora', `${fechaISO}T00:00:00`)
       .lt('fecha_hora', `${fechaISO}T23:59:59`)
       .order('fecha_hora')
 
-    sesionesComoSegundo = (data ?? []).filter((s: any) => !idsYaVistos.has(s.id))
+    const candidatas = (data ?? []).filter((s: any) => !idsYaVistos.has(s.id))
+
+    // Igual que en asegurarSesionesDeHoy(): una cancelada solo se sigue
+    // mostrando (con opción de deshacer) mientras nadie más haya ocupado ya
+    // el hueco.
+    const canceladas = candidatas.filter((s: any) => s.estado === 'cancelada')
+    const huecoLibrePorSesion = new Map<string, boolean>()
+    await Promise.all(
+      canceladas.map(async (s: any) => {
+        const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: s.id })
+        huecoLibrePorSesion.set(s.id, !sigueEnConflicto)
+      })
+    )
+
+    sesionesComoSegundo = candidatas.filter((s: any) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
     if (!mostrarTodas) {
-      sesionesComoSegundo = sesionesComoSegundo.filter((s: any) => s.estado === 'pendiente' || s.estado === 'en_curso')
+      sesionesComoSegundo = sesionesComoSegundo.filter((s: any) => s.estado !== 'finalizada')
     }
   }
 
@@ -89,12 +106,11 @@ export default async function PaginaEntrenador({
       etiquetaRol = 'Entrenador temporal'
     }
 
-    return (
-      <Link
-        key={sesion.id}
-        href={`/entrenador/sesion/${sesion.id}`}
-        className="block bg-white rounded-xl p-4 border border-[#DCEAD1] shadow-sm hover:shadow-md hover:border-[var(--verde)] transition-all"
-      >
+    const cancelada = sesion.estado === 'cancelada'
+    const finalizada = sesion.estado === 'finalizada'
+
+    const contenido = (
+      <>
         <div className="flex justify-between items-start gap-2">
           <div className="min-w-0">
             <p className="font-display font-semibold uppercase tracking-wide text-[15px] text-[var(--tinta)]">
@@ -120,6 +136,12 @@ export default async function PaginaEntrenador({
           {sesion.canchas?.pabellones?.nombre} {sesion.canchas?.nombre ? `· ${sesion.canchas.nombre}` : ''}
         </p>
 
+        {cancelada && (
+          <p className="text-xs text-gray-500 mt-2">
+            Motivo: {etiquetaMotivoCancelacion(sesion.motivo_cancelacion)}
+          </p>
+        )}
+
         {esComoSegundo && (
           <p
             className="text-xs rounded-full px-2.5 py-0.5 mt-2 inline-block"
@@ -144,7 +166,53 @@ export default async function PaginaEntrenador({
             Sustituyes a {sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}
           </p>
         )}
-      </Link>
+      </>
+    )
+
+    if (cancelada) {
+      return (
+        <div
+          key={sesion.id}
+          className="bg-white rounded-xl p-4 border border-[#DCEAD1] shadow-sm"
+        >
+          {contenido}
+          <div className="border-t border-[#EFF5EA] mt-3 pt-3">
+            <BotonDeshacerCancelacion
+              sesionId={sesion.id}
+              contexto={{
+                equipoNombre: sesion.equipos?.nombre ?? '—',
+                pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+                canchaNombre: sesion.canchas?.nombre ?? null,
+                fechaHora: sesion.fecha_hora,
+              }}
+            />
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div
+        key={sesion.id}
+        className="bg-white rounded-xl p-4 border border-[#DCEAD1] shadow-sm hover:shadow-md hover:border-[var(--verde)] transition-all"
+      >
+        <Link href={`/entrenador/sesion/${sesion.id}`} className="block">
+          {contenido}
+        </Link>
+        {!finalizada && (
+          <div className="border-t border-[#EFF5EA] mt-3 pt-3 flex justify-end">
+            <BotonCancelarCuadrante
+              objetivo={{ modo: 'sesion', sesionId: sesion.id }}
+              contexto={{
+                equipoNombre: sesion.equipos?.nombre ?? '—',
+                pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+                canchaNombre: sesion.canchas?.nombre ?? null,
+                fechaHora: sesion.fecha_hora,
+              }}
+            />
+          </div>
+        )}
+      </div>
     )
   }
 
