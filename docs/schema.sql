@@ -56,22 +56,6 @@ $$;
 ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") RETURNS integer
-    LANGUAGE "sql" STABLE SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-  select
-    c.balones_asignados
-    - coalesce((select sum(balones_perdidos) from sesiones where cancha_id = p_cancha_id), 0)
-    - coalesce((select sum(balones_no_devueltos) from partidos where cancha_id = p_cancha_id), 0)
-  from canchas c
-  where c.id = p_cancha_id;
-$$;
-
-
-ALTER FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS integer
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -476,22 +460,6 @@ $$;
 ALTER FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) RETURNS TABLE("sesion_id" "uuid", "equipo_nombre" "text", "hora_texto" "text")
-    LANGUAGE "sql" STABLE SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-  select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
-  from sesiones s
-  join equipos eq on eq.id = s.equipo_id
-  where s.cancha_id = p_cancha_id
-    and s.estado <> 'cancelada'
-    and abs(extract(epoch from (s.fecha_hora - p_fecha_hora))) < 90 * 60;
-$$;
-
-
-ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer DEFAULT 90) RETURNS TABLE("sesion_id" "uuid", "equipo_nombre" "text", "hora_texto" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -546,117 +514,6 @@ $$;
 
 
 ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) RETURNS "uuid"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-declare
-  v_nueva_sesion_id uuid;
-  v_conflicto record;
-  v_hay_conflicto boolean := false;
-begin
-  insert into sesiones (
-    horario_recurrente_id, equipo_id, cancha_id,
-    entrenador_asignado_id, entrenador_real_id,
-    fecha_hora, balones_recibidos, estado
-  ) values (
-    null, p_equipo_id, p_cancha_id,
-    auth.uid(), auth.uid(),
-    p_fecha_hora, p_balones_recibidos, 'pendiente'
-  )
-  returning id into v_nueva_sesion_id;
-
-  for v_conflicto in
-    select s.id
-    from sesiones s
-    where s.cancha_id = p_cancha_id
-      and s.id <> v_nueva_sesion_id
-      and s.estado <> 'cancelada'
-      and abs(extract(epoch from (s.fecha_hora - p_fecha_hora))) < 90 * 60
-  loop
-    v_hay_conflicto := true;
-
-    update sesiones
-       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
-     where id = v_conflicto.id;
-  end loop;
-
-  if v_hay_conflicto then
-    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
-    values (
-      v_nueva_sesion_id,
-      'conflicto_horario',
-      'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
-      auth.uid(),
-      'abierta'
-    );
-  end if;
-
-  return v_nueva_sesion_id;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90) RETURNS "uuid"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-declare
-  v_nueva_sesion_id uuid;
-  v_conflicto record;
-  v_hay_conflicto boolean := false;
-begin
-  insert into sesiones (
-    horario_recurrente_id, equipo_id, cancha_id,
-    entrenador_asignado_id, entrenador_real_id,
-    fecha_hora, duracion_minutos, balones_recibidos, estado
-  ) values (
-    null, p_equipo_id, p_cancha_id,
-    auth.uid(), auth.uid(),
-    p_fecha_hora, p_duracion_minutos, p_balones_recibidos, 'pendiente'
-  )
-  returning id into v_nueva_sesion_id;
-
-  for v_conflicto in
-    select s.id
-    from sesiones s
-    where s.cancha_id = p_cancha_id
-      and s.id <> v_nueva_sesion_id
-      and s.estado <> 'cancelada'
-      and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
-  loop
-    v_hay_conflicto := true;
-
-    update sesiones
-       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
-     where id = v_conflicto.id;
-  end loop;
-
-  if v_hay_conflicto then
-    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
-    values (
-      v_nueva_sesion_id,
-      'conflicto_horario',
-      'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
-      auth.uid(),
-      'abierta'
-    );
-  end if;
-
-  return v_nueva_sesion_id;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90, "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS "uuid"
@@ -1804,12 +1661,6 @@ GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uu
 
 
 
-GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid") TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
@@ -1858,27 +1709,9 @@ GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "ser
 
 
 
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "anon";
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone) TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "anon";
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer) TO "service_role";
 
 
 

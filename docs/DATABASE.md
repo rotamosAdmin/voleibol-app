@@ -442,10 +442,10 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `auth.uid()` tiene `rol='admin'` en `perfiles`. Es la base de casi todas
   las policies. **Es la única función `SECURITY DEFINER` del esquema sin
   `SET "search_path" TO 'public'`** (ver Riesgos).
-- **`balones_disponibles_cancha(cancha_id[, tipo_balon])`** — calcula
-  balones asignados menos perdidos en sesiones/partidos de ese tipo. Existe
-  en dos versiones (con y sin `tipo_balon`); la app usa siempre la versión
-  con `tipo_balon`.
+- **`balones_disponibles_cancha(cancha_id, tipo_balon)`** — calcula
+  balones asignados menos perdidos en sesiones/partidos de ese tipo. Única
+  versión vigente desde la deuda técnica #43 (antes coexistía con una
+  versión sin `tipo_balon`, retirada por no usarse — ver `docs/TODO.md`).
 - **`sesion_sigue_en_conflicto(p_sesion_id)`** — `PLPGSQL STABLE SECURITY
   DEFINER`. Helper compartido: responde si una sesión concreta sigue
   solapándose con **cualquier otra sesión activa O con algún
@@ -552,10 +552,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   cubre el caso de una sesión cuyo único conflicto era contra este horario
   en concreto, sin que llegara a materializarse nunca una sesión suya.
   También devuelve los `id` de las incidencias resueltas.
-- **`comprobar_conflicto_horario(cancha_id, fecha_hora[, duracion_minutos])`**
+- **`comprobar_conflicto_horario(cancha_id, fecha_hora, duracion_minutos)`**
   — devuelve las sesiones y horarios recurrentes que se solapan en esa
-  cancha. Dos versiones (la antigua usaba un margen fijo de 90 min; la app
-  usa la que compara solapamiento real con duración). Desde el fix del bug
+  cancha. Única versión vigente desde la deuda técnica #43 (antes coexistía
+  con una versión con margen fijo de 90 min, retirada por no usarse — ver
+  `docs/TODO.md`). Desde el fix del bug
   "sesiones puntuales superpuestas", la versión activa (3 parámetros)
   consulta tanto `sesiones` como `horarios_recurrentes` — antes solo miraba
   `sesiones`, así que un horario recurrente vigente cuya sesión de ese día
@@ -584,7 +585,8 @@ defecto de Supabase; la seguridad real la da la lógica interna
   si la sesión nace ya `cancelada` (ocurrencia de hoy con una cancelación
   previa vía `horarios_ocurrencias_canceladas`) — no tiene sentido avisar de
   un conflicto contra un entrenamiento que no va a darse.
-- **`crear_entrenamiento_puntual(...)`** — `PLPGSQL SECURITY DEFINER`. Inserta
+- **`crear_entrenamiento_puntual(equipo_id, cancha_id, fecha_hora, balones_recibidos, duracion_minutos, tipo_balon)`**
+  — `PLPGSQL SECURITY DEFINER`. Inserta
   la sesión puntual con `auth.uid()` como entrenador asignado y real, detecta
   conflictos (contra `sesiones` y, desde el fix, también contra
   `horarios_recurrentes` no materializados, excluyendo desde issue #4 las
@@ -592,9 +594,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   si los hay, marca `conflicto_aviso` tanto en las sesiones afectadas como en
   la propia sesión recién creada (antes solo se marcaban las preexistentes,
   dejando a quien creaba el puntual sin ningún aviso en su propia pantalla),
-  y crea una `incidencia` de tipo `conflicto_horario`. Tres versiones
-  superpuestas (sin duración, con duración, con duración + tipo de balón); la
-  app usa siempre la más completa. El aviso sigue siendo "blando": nunca
+  y crea una `incidencia` de tipo `conflicto_horario`. Única versión vigente
+  desde la deuda técnica #43 (antes coexistía con dos versiones más cortas —
+  sin duración, y con duración pero sin tipo de balón —, retiradas por no
+  usarse; la app siempre llamó a la más completa). El aviso sigue siendo
+  "blando": nunca
   bloquea la creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Tras la
   llamada RPC, `app/entrenador/puntual/page.tsx` comprueba si se creó esa
   incidencia y, si es así, llama a `/api/notificar-incidencia` para avisar
