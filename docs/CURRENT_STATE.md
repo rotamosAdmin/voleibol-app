@@ -46,7 +46,50 @@ horarios, entrenadores, incidencias y estadísticas.
   automático (efecto colateral de cancelar/borrar un entrenamiento u
   horario) de cierre manual desde el propio panel (con el nombre del
   admin).
-- Cancelación de entrenamiento y nota de hora real distinta a la habitual.
+- Cancelación de entrenamientos (planificados o puntuales) por el entrenador
+  principal o secundario del equipo, con motivo obligatorio (lista fija de 6
+  valores) y opción de deshacer mientras nadie más haya ocupado el hueco.
+  Disponible desde tres sitios: la propia lista de "Tus entrenamientos de
+  hoy" en `app/entrenador/page.tsx` (sin necesidad de entrar en la sesión),
+  `app/entrenador/sesion/[id]` (sesión ya materializada) y
+  `app/entrenador/cuadrante` (incluidas ocurrencias futuras de un horario
+  planificado que aún no tienen sesión generada, vía
+  `horarios_ocurrencias_canceladas` — no se crea ninguna sesión vacía solo
+  para poder cancelarla). El botón de la lista de hoy y el del cuadrante
+  comparten el mismo componente cliente
+  (`app/entrenador/cuadrante/BotonCancelarCuadrante.tsx`, reutilizado desde
+  fuera de su carpeta), que tras cancelar dispara tanto el email de
+  "conflicto resuelto" (si aplica) como el de "hueco liberado" — antes solo
+  lo hacía el flujo de `PantallaSesion.tsx`. "Tomar el hueco" es siempre manual: quien quiera
+  aprovecharlo tiene que crear su propio entrenamiento puntual desde la app;
+  no hay ningún enlace ni acción automática en el email de aviso (se
+  descartó a propósito por el riesgo de que dos entrenadores lo reclamaran a
+  la vez — ver `docs/TODO.md`). Una sesión cancelada deja de poder
+  reasignarse (antes `reasignar_sesion()` lo permitía en silencio sin
+  cambiar el estado). Auditoría completa (quién, cuándo, motivo, cancelar o
+  deshacer) en la tabla `historial_cancelaciones`, siguiendo el mismo patrón
+  que `historial_reasignaciones`. Tanto el cuadrante del entrenador como el
+  del admin muestran las ocurrencias canceladas con la etiqueta "Cancelado"
+  y el motivo (desviación deliberada de la historia de usuario original,
+  que pedía ocultarlas del cuadrante del entrenador — se corrigió porque
+  ocultarlas hacía imposible deshacer una cancelación por error de una
+  ocurrencia futura hasta que llegaba el propio día del entrenamiento; ver
+  `docs/TODO.md`). El cuadrante del entrenador añade, además, un botón
+  "Deshacer" sobre esas ocurrencias canceladas (con el mismo selector de
+  motivo de 2 valores) mientras el hueco siga libre — si ya lo ha ocupado
+  otro entrenamiento, muestra "Hueco ocupado" en su lugar y no permite
+  deshacer. Email a todos los
+  entrenadores activos (excepto quien cancela) avisando de que el hueco ha
+  quedado libre (`lib/notificarIncidencia.ts` →
+  `notificarHuecoLiberado()`, ruta `/api/notificar-hueco-liberado`). Al
+  deshacer (`BotonDeshacerCancelacion.tsx` y el flujo equivalente de
+  `PantallaSesion.tsx`) también hace falta indicar un motivo, de una lista
+  de 2 valores (`ya_no_aplica_motivo` | `cancelado_por_error`,
+  `lib/motivosDeshacerCancelacion.ts`), y se envía el email simétrico a
+  todos los entrenadores activos avisando de que el hueco ya no está
+  disponible porque el entrenamiento finalmente sí se va a realizar
+  (`notificarHuecoOcupado()`, ruta `/api/notificar-hueco-ocupado`). Se
+  conserva la nota de hora real distinta a la habitual, sin cambios.
 - Segundo entrenador por equipo, con visibilidad propia de sesiones.
 - Reasignación de sesiones entre entrenadores, con histórico
   (`historial_reasignaciones`) y ranking en `/admin/reasignaciones`.
@@ -138,6 +181,13 @@ horarios, entrenadores, incidencias y estadísticas.
   (en particular: UPDATE de `sesiones` sin restricción de columnas, e
   INSERT de `incidencias` sin comprobar que la sesión pertenece a quien
   reporta).
+- "¿Está cancelada esta ocurrencia?" tiene dos fuentes de verdad según si ya
+  se materializó una sesión: `sesiones.estado` una vez existe la fila, o
+  `horarios_ocurrencias_canceladas` mientras no exista. Solo
+  `asegurarSesionesDeHoy()` (`lib/generarSesiones.ts`) materializa sesiones
+  recurrentes hoy en día, y es el único punto que transfiere el override a
+  la sesión real y lo retira — cualquier futuro segundo generador tendría
+  que respetar el mismo contrato.
 
 ## Próxima prioridad
 

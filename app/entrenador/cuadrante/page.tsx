@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
+import BotonCancelarCuadrante from './BotonCancelarCuadrante'
+import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
 
 const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 
@@ -39,6 +42,7 @@ export default async function PaginaCuadranteEntrenador({
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
+  const usuarioId = user.id
 
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
@@ -61,11 +65,70 @@ export default async function PaginaCuadranteEntrenador({
       .from('horarios_recurrentes')
       .select(`
         id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta,
-        equipos ( nombre, tipo_liga, categoria, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
+        equipos ( nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
         canchas ( id, nombre, pabellones ( id, nombre ) )
       `),
     supabase.rpc('cuadrante_entrenamientos_puntuales', { p_desde: inicioSemana, p_hasta: finSemana }),
   ])
+
+  const horarioIds = (horarios ?? []).map((h: any) => h.id)
+
+  const [{ data: ocurrenciasCanceladas }, { data: sesionesMaterializadas }] = await Promise.all([
+    horarioIds.length > 0
+      ? supabase
+          .from('horarios_ocurrencias_canceladas')
+          .select('horario_recurrente_id, fecha, motivo')
+          .in('horario_recurrente_id', horarioIds)
+          .gte('fecha', inicioSemana)
+          .lte('fecha', finSemana)
+      : Promise.resolve({ data: [] as any[] }),
+    horarioIds.length > 0
+      ? supabase
+          .from('sesiones')
+          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora')
+          .in('horario_recurrente_id', horarioIds)
+          .gte('fecha_hora', `${inicioSemana}T00:00:00`)
+          .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`)
+      : Promise.resolve({ data: [] as any[] }),
+  ])
+
+  const motivoOcurrenciaPorClave = new Map(
+    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_recurrente_id}_${o.fecha}`, o.motivo])
+  )
+  const sesionesPorOcurrencia = new Map(
+    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_recurrente_id}_${s.fecha_hora.slice(0, 10)}`, s])
+  )
+
+  // "Deshacer" solo se ofrece mientras nadie más haya ocupado el hueco —
+  // mismo criterio que en la lista de hoy y en la pantalla de sesión (ver
+  // issue #4). Se calcula aquí, de una vez, para no lanzar una consulta por
+  // fila al renderizar.
+  const idsCanceladosMaterializados = [
+    ...(sesionesMaterializadas ?? []).filter((s: any) => s.estado === 'cancelada').map((s: any) => s.id),
+    ...(puntuales ?? []).filter((p: any) => p.estado === 'cancelada').map((p: any) => p.id),
+  ]
+  const huecoLibrePorSesion = new Map<string, boolean>()
+  await Promise.all(
+    idsCanceladosMaterializados.map(async (id: string) => {
+      const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: id })
+      huecoLibrePorSesion.set(id, !sigueEnConflicto)
+    })
+  )
+
+  const huecoLibrePorOcurrencia = new Map<string, boolean>()
+  await Promise.all(
+    (ocurrenciasCanceladas ?? []).map(async (o: any) => {
+      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_recurrente_id)
+      if (!horario) return
+      const fechaHoraISO = construirFechaHora(o.fecha, horario.hora_inicio.slice(0, 5))
+      const { data: conflictos } = await supabase.rpc('comprobar_conflicto_horario', {
+        p_cancha_id: (horario.canchas as any)?.id,
+        p_fecha_hora: fechaHoraISO,
+        p_duracion_minutos: horario.duracion_minutos ?? 90,
+      })
+      huecoLibrePorOcurrencia.set(`${o.horario_recurrente_id}_${o.fecha}`, !(conflictos && conflictos.length > 0))
+    })
+  )
 
   const error = errorHorarios || errorPuntuales
 
@@ -73,14 +136,23 @@ export default async function PaginaCuadranteEntrenador({
   for (const s of puntuales ?? []) {
     const fecha = (s as any).fecha_hora.slice(0, 10)
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
+    const cancelada = (s as any).estado === 'cancelada'
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
+      sesionId: s.id,
+      estadoSesion: (s as any).estado,
       hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+      fechaHoraISO: (s as any).fecha_hora,
       tipo: 'puntual' as const,
+      cancelada,
+      motivoCancelacion: (s as any).motivo_cancelacion,
+      huecoLibre: cancelada ? huecoLibrePorSesion.get(s.id) : undefined,
       equipo: {
         nombre: (s as any).equipo_nombre,
         tipo_liga: (s as any).equipo_tipo_liga,
         categoria: (s as any).equipo_categoria,
+        entrenador_principal_id: (s as any).equipo_entrenador_principal_id,
+        entrenador_secundario_id: (s as any).equipo_entrenador_secundario_id,
         entrenador_principal: { nombre: (s as any).entrenador_principal_nombre },
       },
       cancha: { id: (s as any).cancha_id, nombre: (s as any).cancha_nombre, pabellones: { id: (s as any).pabellon_id, nombre: (s as any).pabellon_nombre } },
@@ -96,12 +168,33 @@ export default async function PaginaCuadranteEntrenador({
       .map((h: any) => {
         const inicio = h.hora_inicio.slice(0, 5)
         const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? 90))
+        const clave = `${h.id}_${fecha}`
+        const sesionMaterializada = sesionesPorOcurrencia.get(clave)
+        const cancelada = sesionMaterializada
+          ? sesionMaterializada.estado === 'cancelada'
+          : motivoOcurrenciaPorClave.has(clave)
+        const motivoCancelacion = sesionMaterializada
+          ? sesionMaterializada.motivo_cancelacion
+          : motivoOcurrenciaPorClave.get(clave)
+        const huecoLibre = !cancelada
+          ? undefined
+          : sesionMaterializada
+          ? huecoLibrePorSesion.get(sesionMaterializada.id)
+          : huecoLibrePorOcurrencia.get(clave)
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
+          fechaHoraISO: construirFechaHora(fecha, inicio),
           tipo: 'recurrente' as const,
           equipo: h.equipos,
           cancha: h.canchas,
+          cancelada,
+          motivoCancelacion,
+          huecoLibre,
+          sesionId: sesionMaterializada?.id ?? null,
+          estadoSesion: sesionMaterializada?.estado ?? null,
+          horarioId: h.id,
+          fecha,
         }
       })
 
@@ -219,34 +312,71 @@ export default async function PaginaCuadranteEntrenador({
                                 <div className="space-y-2">
                                   {entradasCancha
                                     .sort((a, b) => a.hora.localeCompare(b.hora))
-                                    .map((e) => (
-                                      <div key={`${e.tipo}-${e.id}`} className="flex items-start gap-3 text-sm">
-                                        <span className="text-gray-500 w-24 shrink-0">{e.hora}</span>
-                                        <div className="flex-1 min-w-0">
-                                          <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="font-medium">{e.equipo?.nombre ?? '—'}</span>
-                                            <span
-                                              className={`text-xs rounded-md px-1.5 py-0.5 ${claseTipoLiga(e.equipo?.tipo_liga)}`}
-                                            >
-                                              {etiquetaDe(TIPOS_LIGA, e.equipo?.tipo_liga)}
-                                            </span>
-                                            <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-1.5 py-0.5">
-                                              {etiquetaDe(CATEGORIAS, e.equipo?.categoria)}
-                                            </span>
-                                            <span
-                                              className={`text-xs rounded-md px-1.5 py-0.5 ${
-                                                e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'
-                                              }`}
-                                            >
-                                              {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
-                                            </span>
+                                    .map((e) => {
+                                      const puedeActuar = usuarioId === e.equipo?.entrenador_principal_id || usuarioId === e.equipo?.entrenador_secundario_id
+                                      const contexto = {
+                                        equipoNombre: e.equipo?.nombre ?? '—',
+                                        pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
+                                        canchaNombre: e.cancha?.nombre ?? null,
+                                        fechaHora: e.fechaHoraISO,
+                                      }
+                                      const objetivo =
+                                        e.tipo === 'puntual' || e.sesionId
+                                          ? ({ modo: 'sesion' as const, sesionId: e.sesionId })
+                                          : ({ modo: 'ocurrencia' as const, horarioId: e.horarioId, fecha: e.fecha })
+
+                                      return (
+                                        <div key={`${e.tipo}-${e.id}`} className="flex items-start gap-3 text-sm">
+                                          <span className="text-gray-500 w-24 shrink-0">{e.hora}</span>
+                                          <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                              <span className="font-medium">{e.equipo?.nombre ?? '—'}</span>
+                                              <span
+                                                className={`text-xs rounded-md px-1.5 py-0.5 ${claseTipoLiga(e.equipo?.tipo_liga)}`}
+                                              >
+                                                {etiquetaDe(TIPOS_LIGA, e.equipo?.tipo_liga)}
+                                              </span>
+                                              <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-1.5 py-0.5">
+                                                {etiquetaDe(CATEGORIAS, e.equipo?.categoria)}
+                                              </span>
+                                              <span
+                                                className={`text-xs rounded-md px-1.5 py-0.5 ${
+                                                  e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'
+                                                }`}
+                                              >
+                                                {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
+                                              </span>
+                                              {e.cancelada && (
+                                                <span className="text-xs rounded-md px-1.5 py-0.5 bg-red-50 text-[var(--rojo)]">
+                                                  Cancelado
+                                                </span>
+                                              )}
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-0.5">
+                                              Entrenador principal: {e.equipo?.entrenador_principal?.nombre ?? 'Sin asignar'}
+                                            </p>
+                                            {e.cancelada && (
+                                              <p className="text-xs text-gray-500 mt-0.5">
+                                                Motivo: {etiquetaMotivoCancelacion(e.motivoCancelacion)}
+                                              </p>
+                                            )}
                                           </div>
-                                          <p className="text-xs text-gray-500 mt-0.5">
-                                            Entrenador principal: {e.equipo?.entrenador_principal?.nombre ?? 'Sin asignar'}
-                                          </p>
+                                          {puedeActuar && (
+                                            e.cancelada ? (
+                                              e.huecoLibre ? (
+                                                <BotonDeshacerCuadrante objetivo={objetivo} contexto={contexto} />
+                                              ) : (
+                                                <span className="text-[10px] text-gray-400 shrink-0 mt-1">Hueco ocupado</span>
+                                              )
+                                            ) : (
+                                              e.estadoSesion !== 'finalizada' && (
+                                                <BotonCancelarCuadrante objetivo={objetivo} contexto={contexto} />
+                                              )
+                                            )
+                                          )}
                                         </div>
-                                      </div>
-                                    ))}
+                                      )
+                                    })}
                                 </div>
                               </div>
                             ))}

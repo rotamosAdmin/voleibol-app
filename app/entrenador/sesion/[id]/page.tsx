@@ -14,9 +14,9 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       .from('sesiones')
       .select(`
         id, fecha_hora, balones_recibidos, balones_recibidos_confirmado, balones_perdidos, estado, cancha_id, tipo_balon,
-        nota_horario_real, conflicto_aviso,
+        nota_horario_real, conflicto_aviso, motivo_cancelacion,
         entrenador_asignado_id, entrenador_real_id,
-        equipos ( nombre, entrenador_secundario_id ),
+        equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
         canchas ( nombre, pabellones ( nombre ) ),
         entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
       `)
@@ -32,8 +32,11 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
 
   if (error || !sesion) notFound()
 
+  const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === user.id
   const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === user.id
-  const esSuya = sesion.entrenador_asignado_id === user.id || sesion.entrenador_real_id === user.id || esSegundoDelEquipo
+  const puedeCancelar = esPrincipalDelEquipo || esSegundoDelEquipo
+    || sesion.entrenador_asignado_id === user.id || sesion.entrenador_real_id === user.id
+  const esSuya = sesion.entrenador_asignado_id === user.id || sesion.entrenador_real_id === user.id || esSegundoDelEquipo || esPrincipalDelEquipo
   if (!esSuya) redirect('/entrenador')
 
   // Solo pasa a "en_curso" cuando la abre quien realmente la va a llevar
@@ -60,5 +63,19 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     }
   }
 
-  return <PantallaSesion sesion={sesion as any} entrenadores={entrenadores ?? []} usuarioId={user.id} />
+  let huecoLibre = false
+  if (sesion.estado === 'cancelada') {
+    const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: sesion.id })
+    huecoLibre = !sigueEnConflicto
+  }
+
+  return (
+    <PantallaSesion
+      sesion={sesion as any}
+      entrenadores={entrenadores ?? []}
+      usuarioId={user.id}
+      puedeCancelar={puedeCancelar}
+      huecoLibre={huecoLibre}
+    />
+  )
 }

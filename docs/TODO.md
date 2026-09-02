@@ -88,6 +88,37 @@
 
 ## Prioridad baja
 
+- **Que una ocurrencia cancelada solo se vea, en el cuadrante del
+  entrenador, para quien la canceló (no para todos).**
+  Descripción: desde la corrección de "deshacer desde el propio cuadrante",
+  cualquier entrenador con permiso sobre el equipo (principal o secundario)
+  ve la etiqueta "Cancelado" y el botón "Deshacer"/"Hueco ocupado" de una
+  ocurrencia cancelada, no solo quien la canceló. El usuario pidió
+  explícitamente dejarlo así por ahora y anotar como mejora futura que solo
+  la vea (o pueda deshacerla) quien la canceló.
+  Archivos afectados: `app/entrenador/cuadrante/page.tsx` (tendría que
+  filtrar por `actor_id` de la última fila `cancelada` en
+  `historial_cancelaciones` para esa sesión/ocurrencia, o guardar
+  `cancelado_por` directamente en `sesiones`/`horarios_ocurrencias_canceladas`
+  para no depender de una consulta extra al histórico).
+  Dificultad: 2/5. Impacto: bajo (cosmético/de alcance, no hay ningún fallo
+  de seguridad: el permiso para deshacer lo sigue exigiendo la RPC).
+
+- **Automatizar "tomar el hueco" desde un enlace en el email de cancelación.**
+  Descripción: hoy `notificarHuecoLiberado()` es puramente informativo — quien
+  quiera aprovechar un hueco liberado tiene que crear su propio entrenamiento
+  puntual a mano desde la app. Se planteó (feature #4) un enlace en el propio
+  email que creara el puntual automáticamente, y se descartó explícitamente
+  por el usuario para esta primera versión: con dos entrenadores pulsando el
+  enlace casi a la vez, ambos podrían "reclamar" el mismo hueco sin que
+  ninguno lo detectara — el flujo completamente manual evita esa condición de
+  carrera sin necesitar ningún candado nuevo en `sesiones`.
+  Archivos afectados: `lib/notificarIncidencia.ts` (`notificarHuecoLiberado`),
+  `app/api/notificar-hueco-liberado/route.ts`, probablemente una nueva ruta
+  que reutilice `crear_entrenamiento_puntual()` tras verificar el hueco.
+  Dificultad: 3/5 (la lógica de creación ya existe; lo difícil es la
+  concurrencia). Impacto: bajo (mejora de comodidad, no bloqueante).
+
 - **Franja horaria total cedida por pabellón, con aviso si un horario se
   sale de ella.**
   Descripción: no existe ningún campo de franja horaria en `pabellones`; hoy
@@ -199,6 +230,146 @@
   acceso a todo).
 
 ## Bugs
+
+- **[Implementado en `feature/4-cancelar-entrenos`] Cancelación de sesiones
+  de entrenamiento por el entrenador.** Hasta ahora `cancelar_entrenamiento()`
+  solo la podía llamar quien llevaba la sesión en ese momento
+  (`entrenador_real_id`), sin motivo, sin auditoría propia, sin forma de
+  deshacerlo, y solo desde `PantallaSesion.tsx` — nunca desde el cuadrante, y
+  nunca para una ocurrencia futura de un horario planificado (no tiene
+  sesión generada hasta el día). Ampliado según la historia de usuario
+  (issue #4): permiso extendido a entrenador principal o secundario del
+  equipo; motivo obligatorio de una lista fija de 6 valores
+  (`lib/motivosCancelacion.ts`); nueva tabla de auditoría
+  `historial_cancelaciones` (evento independiente, mismo patrón que
+  `historial_reasignaciones`); nueva RPC
+  `deshacer_cancelacion_entrenamiento()` que revierte a `pendiente` solo si
+  nadie ha ocupado ya el hueco (`sesion_sigue_en_conflicto()`); nuevas RPC
+  `cancelar_ocurrencia_horario()` / `deshacer_cancelacion_ocurrencia()` para
+  cancelar una ocurrencia futura de un horario planificado sin crear ninguna
+  sesión vacía, vía la tabla `horarios_ocurrencias_canceladas`; email a
+  todos los entrenadores activos avisando de que el hueco ha quedado libre
+  (`notificarHuecoLiberado()`, puramente informativo — ver la idea
+  descartada de automatizarlo más abajo); `reasignar_sesion()` pasa a
+  rechazar reasignar una sesión cancelada (antes lo permitía en silencio).
+  El cuadrante del entrenador deja de mostrar del todo las ocurrencias
+  canceladas; el del admin las sigue mostrando, con etiqueta "Cancelado". Se
+  desvió de la historia de usuario original en un punto, por decisión
+  explícita del usuario: cancelar sigue estando permitido en cualquier
+  estado **excepto** `finalizada` (la historia original pedía permitirlo
+  también sobre finalizados; se consideró un error una vez planteado el
+  plan). Archivos: `docs/schema.sql`,
+  `supabase/cancelacion_entrenamientos.sql` (nuevo — hay que ejecutarlo),
+  `lib/motivosCancelacion.ts` (nuevo), `lib/notificarIncidencia.ts`,
+  `lib/generarSesiones.ts`, `app/api/notificar-hueco-liberado/route.ts`
+  (nuevo), `app/entrenador/page.tsx`,
+  `app/entrenador/BotonDeshacerCancelacion.tsx` (nuevo),
+  `app/entrenador/sesion/[id]/page.tsx`,
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`,
+  `app/entrenador/cuadrante/page.tsx`,
+  `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx` (nuevo),
+  `app/admin/cuadrante/page.tsx`.
+
+  **Ampliación pedida por el usuario tras probar: cancelar directamente
+  desde la lista de "Tus entrenamientos de hoy", sin entrar en la sesión.**
+  Cada tarjeta no cancelada/finalizada de `app/entrenador/page.tsx` incorpora
+  ahora su propio botón "Cancelar" (con el mismo selector de motivo),
+  reutilizando `BotonCancelarCuadrante.tsx` (renombrado en la práctica a un
+  componente compartido, aunque el archivo se mantiene en
+  `app/entrenador/cuadrante/` por no mover ficheros innecesariamente). De
+  camino se detectó y corrigió un descuido: el flujo de cancelar desde el
+  cuadrante no disparaba ni el email de "conflicto resuelto" ni el de
+  "hueco liberado" (solo lo hacía `PantallaSesion.tsx`) — ahora
+  `BotonCancelarCuadrante` recibe un `contexto` (equipo, pabellón, cancha,
+  fecha/hora) y dispara ambos emails igual que la pantalla de sesión.
+  Archivos: `app/entrenador/page.tsx`,
+  `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx`,
+  `app/entrenador/cuadrante/page.tsx` (pasa el nuevo prop `contexto`).
+
+  **Corrección pedida por el usuario tras probar: las ocurrencias
+  canceladas dejan de ocultarse en el cuadrante del entrenador.** La
+  historia de usuario original pedía que una ocurrencia cancelada
+  desapareciera del cuadrante del entrenador. Probándolo, el usuario
+  detectó que eso hacía imposible deshacer una cancelación por error de una
+  ocurrencia **futura** hasta que llegaba el propio día del entrenamiento —
+  momento en el que ya podía ser tarde (otro entrenador podía haber ocupado
+  el hueco). Corregido: ya no se ocultan; se muestran con etiqueta
+  "Cancelado" + motivo (igual que ya hacía el cuadrante del admin) y con un
+  nuevo botón "Deshacer" (`BotonDeshacerCuadrante.tsx`, mismo selector de 2
+  motivos que en la lista de hoy y en la sesión) mientras el hueco siga
+  libre — si ya lo ha ocupado otro entrenamiento, se muestra "Hueco
+  ocupado" y no se puede deshacer. Esto exigió dos cambios de fondo:
+  `deshacer_cancelacion_ocurrencia()` (hasta ahora sin usar desde ninguna
+  UI) no comprobaba si el hueco seguía libre — se añadió reutilizando
+  `comprobar_conflicto_horario()`; y `cuadrante_entrenamientos_puntuales()`
+  dejó de excluir las sesiones puntuales `cancelada` (mismo problema
+  aplicaba a un puntual futuro cancelado, no solo a un planificado) y ahora
+  expone también `motivo_cancelacion`. Queda anotado como mejora futura
+  (prioridad baja, más arriba en este documento) que la ocurrencia cancelada
+  solo la vea quien la canceló, no cualquier principal/secundario del
+  equipo. Archivos: `docs/schema.sql`,
+  `supabase/deshacer_desde_cuadrante.sql` (nuevo — hay que ejecutarlo, tras
+  los dos scripts anteriores de esta feature),
+  `app/entrenador/cuadrante/BotonDeshacerCuadrante.tsx` (nuevo),
+  `app/entrenador/cuadrante/page.tsx`.
+
+  **Ampliación pedida por el usuario: motivo obligatorio y aviso simétrico
+  al deshacer una cancelación.** Hasta ahora "Deshacer cancelación" no pedía
+  motivo ni avisaba a nadie. Añadido un segundo catálogo de motivos, de solo
+  2 valores (`lib/motivosDeshacerCancelacion.ts`: "Ya no se cumple el motivo
+  de la cancelación" | "Se canceló por error"), obligatorio al deshacer
+  tanto desde `BotonDeshacerCancelacion.tsx` (lista de hoy) como desde el
+  flujo equivalente de `PantallaSesion.tsx`; se guarda en
+  `historial_cancelaciones.motivo` (antes quedaba nulo en las filas
+  `deshecha`), con una nueva restricción que valida el motivo según la
+  columna `accion` (6 valores si `cancelada`, 2 si `deshecha`). Nuevo email
+  `notificarHuecoOcupado()` — contrapartida de `notificarHuecoLiberado()` —
+  a todos los entrenadores activos, avisando de que el hueco que se había
+  dado por libre ya no lo está porque el entrenamiento finalmente sí se va a
+  realizar. `deshacer_cancelacion_ocurrencia()` (ocurrencias futuras sin
+  sesión) se amplió igual por consistencia, aunque hoy no tiene ningún botón
+  que la llame en la UI. Archivos: `docs/schema.sql`,
+  `supabase/deshacer_cancelacion_motivo.sql` (nuevo — hay que ejecutarlo,
+  después de `cancelacion_entrenamientos.sql`),
+  `lib/motivosDeshacerCancelacion.ts` (nuevo), `lib/notificarIncidencia.ts`,
+  `app/api/notificar-hueco-ocupado/route.ts` (nuevo),
+  `app/entrenador/BotonDeshacerCancelacion.tsx`,
+  `app/entrenador/page.tsx` (pasa el nuevo prop `contexto`),
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`.
+
+  **Bug reportado por el usuario: "Deshacer cancelación" no aparecía en
+  `PantallaSesion.tsx` hasta volver a la lista de entrenador.** Causa:
+  `huecoLibre` llega como *prop* calculada por el servidor solo en la carga
+  inicial de la página; como en ese momento la sesión aún no estaba
+  cancelada, quedaba en `false` y nunca se recalculaba tras cancelar en el
+  cliente, así que el bloque de "Deshacer" (que exige `huecoLibre`) no se
+  mostraba hasta una recarga completa. Corregido convirtiéndola en estado
+  local (`useState(huecoLibreInicial)`) y activándola a `true` justo al
+  cancelar con éxito — en ese instante nadie más ha podido ocupar el hueco
+  todavía. Archivos: `app/entrenador/sesion/[id]/PantallaSesion.tsx`.
+
+  **Bug detectado en pruebas manuales en vivo (Playwright, cuenta de
+  prueba) y corregido de camino: el motivo de la cancelación se mostraba en
+  blanco ("—") justo después de cancelar desde `PantallaSesion.tsx`.**
+  Misma causa que el bug anterior: el texto leía directamente
+  `sesion.motivo_cancelacion` (prop de la carga inicial, nula antes de
+  cancelar) en vez de un estado actualizado. Corregido con un nuevo estado
+  `motivoCancelacionGuardado`, inicializado desde la prop y actualizado al
+  cancelar/limpiado al deshacer. Archivos:
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`.
+
+  **Bug reportado por el usuario (con captura): el selector de motivo de
+  "Deshacer" desbordaba la tarjeta, dejando el botón "Confirmar" fuera del
+  marco blanco.** Causa: patrón clásico de flexbox — el `<select>` iba en
+  una fila `flex` sin `min-w-0`, así que el navegador no lo dejaba encoger
+  por debajo del ancho necesario para mostrar el texto largo de la opción
+  ("Ya no se cumple el motivo de la cancelación"), empujando el botón
+  siguiente fuera de la tarjeta. Corregido añadiendo `flex-1 min-w-0` al
+  `<select>` en los cuatro sitios que comparten este patrón (motivo de
+  cancelar y de deshacer). Archivos:
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx` (los dos selectores),
+  `app/entrenador/BotonDeshacerCancelacion.tsx`,
+  `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx`.
 
 - **[Corregido en `bugfix/7-no-se-ve-escudo`] No se ve el escudo en la
   pantalla de login.** Reportado por el usuario. Causa: el `matcher` de

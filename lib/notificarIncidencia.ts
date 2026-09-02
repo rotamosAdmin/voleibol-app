@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
+import { etiquetaMotivoCancelacion } from './motivosCancelacion'
+import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
 
 const TIPOS: Record<string, string> = {
   red: 'Red',
@@ -229,6 +231,140 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
       from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
       to: destinatarios.join(','),
       subject: `Conflicto de horario resuelto — ${contexto}`,
+      text: textoPlano,
+      html: htmlContenido,
+    })
+  } catch (e: any) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  }
+
+  return { ok: true }
+}
+
+async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<string[]> {
+  const supabaseAdmin = crearClienteSupabaseAdmin()
+  const { data: entrenadores } = await supabaseAdmin
+    .from('perfiles')
+    .select('id, email')
+    .eq('rol', 'entrenador')
+    .eq('activo', true)
+  return (entrenadores ?? [])
+    .filter((e) => e.id !== excluirId)
+    .map((e) => e.email)
+    .filter(Boolean) as string[]
+}
+
+/**
+ * Envía a todos los entrenadores activos (salvo quien cancela) el aviso de
+ * que un hueco de entrenamiento ha quedado libre. Puramente informativo: si
+ * alguien quiere aprovecharlo, tiene que crear un entrenamiento puntual a
+ * mano — no hay ningún enlace ni acción automática en el email, a propósito
+ * (evita que dos entrenadores "reclamen" el mismo hueco a la vez).
+ */
+export async function notificarHuecoLiberado(datos: {
+  equipoNombre: string
+  pabellonNombre: string | null
+  canchaNombre: string | null
+  fechaHora: string
+  motivo: string | null
+  canceladoPorId: string
+}): Promise<ResultadoNotificacion> {
+  const destinatarios = await obtenerDestinatariosEntrenadores(datos.canceladoPorId)
+
+  if (destinatarios.length === 0) {
+    return { ok: true, aviso: 'No hay otros entrenadores activos a los que avisar' }
+  }
+
+  const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
+  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const motivoLegible = etiquetaMotivoCancelacion(datos.motivo)
+
+  const textoPlano = [
+    'Se ha cancelado un entrenamiento y ha quedado libre un hueco de cancha.',
+    '',
+    `Entrenamiento cancelado: ${contexto}`,
+    `Fecha y hora: ${fecha}`,
+    `Motivo: ${motivoLegible}`,
+    '',
+    'Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.',
+  ].join('\n')
+
+  const htmlContenido = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
+      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">📅 Hueco de entrenamiento libre</h2>
+      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+      <p style="margin:0 0 8px; font-size:14px;"><strong>Fecha y hora:</strong> ${escaparHtml(fecha)}</p>
+      <p style="margin:0 0 16px; font-size:14px;"><strong>Motivo de la cancelación:</strong> ${escaparHtml(motivoLegible)}</p>
+      <p style="margin:0; font-size:13px; color:#666;">
+        Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.
+      </p>
+    </div>
+  `
+
+  try {
+    await crearTransportador().sendMail({
+      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      to: destinatarios.join(','),
+      subject: `Hueco de entrenamiento libre — ${contexto}`,
+      text: textoPlano,
+      html: htmlContenido,
+    })
+  } catch (e: any) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  }
+
+  return { ok: true }
+}
+
+/**
+ * Envía a todos los entrenadores activos (salvo quien deshace) el aviso de
+ * que un hueco que se había dado por libre ya no lo está — el entrenamiento
+ * finalmente sí se va a realizar. Contrapartida de notificarHuecoLiberado(),
+ * se dispara al deshacer una cancelación mientras el hueco seguía libre.
+ */
+export async function notificarHuecoOcupado(datos: {
+  equipoNombre: string
+  pabellonNombre: string | null
+  canchaNombre: string | null
+  fechaHora: string
+  motivo: string | null
+  deshechoPorId: string
+}): Promise<ResultadoNotificacion> {
+  const destinatarios = await obtenerDestinatariosEntrenadores(datos.deshechoPorId)
+
+  if (destinatarios.length === 0) {
+    return { ok: true, aviso: 'No hay otros entrenadores activos a los que avisar' }
+  }
+
+  const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
+  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const motivoLegible = etiquetaMotivoDeshacerCancelacion(datos.motivo)
+
+  const textoPlano = [
+    'Un hueco de cancha que se había dado por libre ya no está disponible: el entrenamiento finalmente sí se va a realizar.',
+    '',
+    `Entrenamiento: ${contexto}`,
+    `Fecha y hora: ${fecha}`,
+    `Motivo: ${motivoLegible}`,
+  ].join('\n')
+
+  const htmlContenido = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
+      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">🔒 Hueco de entrenamiento ya no disponible</h2>
+      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        El hueco que se había avisado como libre ya no lo está: el entrenamiento finalmente sí se va a realizar.
+      </p>
+      <p style="margin:8px 0 0; font-size:14px;"><strong>Fecha y hora:</strong> ${escaparHtml(fecha)}</p>
+      <p style="margin:2px 0 0; font-size:14px;"><strong>Motivo:</strong> ${escaparHtml(motivoLegible)}</p>
+    </div>
+  `
+
+  try {
+    await crearTransportador().sendMail({
+      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      to: destinatarios.join(','),
+      subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
     })

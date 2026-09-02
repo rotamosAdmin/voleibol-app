@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { MOTIVOS_CANCELACION, etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
+import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -13,6 +15,7 @@ type Sesion = {
   balones_perdidos: number
   estado: string
   tipo_balon: string
+  motivo_cancelacion: string | null
   entrenador_asignado_id: string | null
   entrenador_real_id: string | null
   nota_horario_real: string | null
@@ -23,11 +26,22 @@ type Sesion = {
 }
 
 export default function PantallaSesion({
-  sesion, entrenadores, usuarioId,
-}: { sesion: Sesion; entrenadores: Entrenador[]; usuarioId: string }) {
+  sesion, entrenadores, usuarioId, puedeCancelar, huecoLibre: huecoLibreInicial,
+}: {
+  sesion: Sesion
+  entrenadores: Entrenador[]
+  usuarioId: string
+  puedeCancelar: boolean
+  huecoLibre: boolean
+}) {
   const [balonesRecibidos, setBalonesRecibidos] = useState(sesion.balones_recibidos ?? 0)
   const [balonesPerdidos, setBalonesPerdidos] = useState(sesion.balones_perdidos)
   const [estado, setEstado] = useState(sesion.estado)
+  // Prop calculada por el servidor solo en la carga inicial de la página:
+  // si se cancela desde aquí mismo, hay que reflejarlo en el momento (en
+  // ese instante nadie más ha podido ocupar el hueco todavía) sin esperar a
+  // una recarga completa.
+  const [huecoLibre, setHuecoLibre] = useState(huecoLibreInicial)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -48,6 +62,16 @@ export default function PantallaSesion({
   // --- Cancelar ---
   const [cancelando, setCancelando] = useState(false)
   const [conflictoAviso, setConflictoAviso] = useState(sesion.conflicto_aviso)
+  const [mostrarCancelar, setMostrarCancelar] = useState(false)
+  const [motivoCancelacion, setMotivoCancelacion] = useState('')
+  const [deshaciendo, setDeshaciendo] = useState(false)
+  const [mostrarDeshacer, setMostrarDeshacer] = useState(false)
+  const [motivoDeshacer, setMotivoDeshacer] = useState('')
+  // Motivo YA GUARDADO a mostrar mientras la sesión está cancelada — viene
+  // de la prop en la carga inicial, pero hay que reflejar el que se acaba
+  // de elegir al cancelar desde esta misma pantalla sin esperar a un
+  // router.refresh() (mismo problema que huecoLibre, ver issue #4).
+  const [motivoCancelacionGuardado, setMotivoCancelacionGuardado] = useState(sesion.motivo_cancelacion)
 
   const finalizada = estado === 'finalizada'
   const cancelada = estado === 'cancelada'
@@ -179,12 +203,13 @@ export default function PantallaSesion({
   }
 
   async function cancelarEntrenamiento() {
-    if (!confirm('¿Cancelar este entrenamiento? No podrás seguir editándolo después.')) return
+    if (!motivoCancelacion) return
     setCancelando(true)
     setError(null)
 
     const { data: incidenciasResueltas, error } = await supabase.rpc('cancelar_entrenamiento', {
       p_sesion_id: sesion.id,
+      p_motivo: motivoCancelacion,
     })
 
     setCancelando(false)
@@ -195,6 +220,9 @@ export default function PantallaSesion({
     }
     setEstado('cancelada')
     setConflictoAviso(null)
+    setMostrarCancelar(false)
+    setHuecoLibre(true)
+    setMotivoCancelacionGuardado(motivoCancelacion)
 
     // Si al cancelar se ha resuelto algún conflicto de horario (el propio o
     // el de otra sesión que colisionaba con esta), avisa al gestor de
@@ -206,6 +234,58 @@ export default function PantallaSesion({
         body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
       }).catch(() => {})
     }
+
+    // Avisa al resto de entrenadores de que ha quedado libre un hueco de
+    // cancha — puramente informativo, quien quiera aprovecharlo tiene que
+    // crear su propio entrenamiento puntual a mano (ver issue #4).
+    fetch('/api/notificar-hueco-liberado', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        equipoNombre: sesion.equipos?.nombre ?? '—',
+        pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+        canchaNombre: sesion.canchas?.nombre ?? null,
+        fechaHora: sesion.fecha_hora,
+        motivo: motivoCancelacion,
+      }),
+    }).catch(() => {})
+  }
+
+  async function deshacerCancelacion() {
+    if (!motivoDeshacer) return
+    setDeshaciendo(true)
+    setError(null)
+
+    const { error } = await supabase.rpc('deshacer_cancelacion_entrenamiento', {
+      p_sesion_id: sesion.id,
+      p_motivo: motivoDeshacer,
+    })
+
+    setDeshaciendo(false)
+
+    if (error) {
+      setError('No se ha podido deshacer: ' + error.message)
+      return
+    }
+
+    // Avisa al resto de entrenadores de que el hueco que se había dado por
+    // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
+    fetch('/api/notificar-hueco-ocupado', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        equipoNombre: sesion.equipos?.nombre ?? '—',
+        pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+        canchaNombre: sesion.canchas?.nombre ?? null,
+        fechaHora: sesion.fecha_hora,
+        motivo: motivoDeshacer,
+      }),
+    }).catch(() => {})
+
+    setEstado('pendiente')
+    setMostrarDeshacer(false)
+    setMotivoCancelacionGuardado(null)
+    router.refresh()
   }
 
   async function finalizar() {
@@ -261,6 +341,13 @@ export default function PantallaSesion({
         {conflictoAviso && (
           <p className="text-xs text-[var(--rojo)] bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-2">
             ⚠️ {conflictoAviso}
+          </p>
+        )}
+
+        {cancelada && (
+          <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 mb-2">
+            Motivo de la cancelación: {etiquetaMotivoCancelacion(motivoCancelacionGuardado)}
+            {!huecoLibre && ' · Otro entrenador ya ha ocupado este hueco.'}
           </p>
         )}
 
@@ -432,14 +519,84 @@ export default function PantallaSesion({
           {cancelada ? 'Entrenamiento cancelado' : finalizada ? 'Entrenamiento finalizado' : guardando ? 'Guardando…' : 'Finalizar entrenamiento'}
         </button>
 
-        {puedeEditar && !bloqueada && (
-          <button
-            onClick={cancelarEntrenamiento}
-            disabled={cancelando}
-            className="w-full text-sm text-[var(--rojo)] py-1.5 hover:underline disabled:opacity-50"
-          >
-            {cancelando ? 'Cancelando…' : 'Cancelar este entrenamiento'}
-          </button>
+        {cancelada && puedeCancelar && huecoLibre && (
+          mostrarDeshacer ? (
+            <div className="border-t border-[#EFF5EA] pt-4 mt-2">
+              <p className="text-xs text-gray-500 mb-2">¿Por qué se deshace la cancelación?</p>
+              <div className="flex gap-2">
+                <select
+                  value={motivoDeshacer}
+                  onChange={(e) => setMotivoDeshacer(e.target.value)}
+                  className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                >
+                  <option value="">Selecciona un motivo…</option>
+                  {MOTIVOS_DESHACER_CANCELACION.map((m) => (
+                    <option key={m.valor} value={m.valor}>{m.etiqueta}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={deshacerCancelacion}
+                  disabled={!motivoDeshacer || deshaciendo}
+                  className="text-sm bg-[var(--verde-oscuro)] text-white rounded-lg px-4 py-2 hover:bg-[var(--verde)] transition-colors disabled:opacity-50"
+                >
+                  {deshaciendo ? 'Deshaciendo…' : 'Confirmar'}
+                </button>
+              </div>
+              <button
+                onClick={() => { setMostrarDeshacer(false); setMotivoDeshacer('') }}
+                className="text-xs text-gray-500 mt-2"
+              >
+                Volver
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setMostrarDeshacer(true)}
+              className="w-full text-sm text-[var(--verde-oscuro)] py-1.5 hover:underline"
+            >
+              Deshacer cancelación
+            </button>
+          )
+        )}
+
+        {puedeCancelar && !finalizada && !cancelada && (
+          mostrarCancelar ? (
+            <div className="border-t border-[#EFF5EA] pt-4 mt-2">
+              <p className="text-xs text-gray-500 mb-2">¿Por qué se cancela este entrenamiento?</p>
+              <div className="flex gap-2">
+                <select
+                  value={motivoCancelacion}
+                  onChange={(e) => setMotivoCancelacion(e.target.value)}
+                  className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                >
+                  <option value="">Selecciona un motivo…</option>
+                  {MOTIVOS_CANCELACION.map((m) => (
+                    <option key={m.valor} value={m.valor}>{m.etiqueta}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={cancelarEntrenamiento}
+                  disabled={!motivoCancelacion || cancelando}
+                  className="text-sm bg-[var(--rojo)] text-white rounded-lg px-4 py-2 hover:opacity-90 transition-opacity disabled:opacity-50"
+                >
+                  {cancelando ? 'Cancelando…' : 'Confirmar'}
+                </button>
+              </div>
+              <button
+                onClick={() => { setMostrarCancelar(false); setMotivoCancelacion('') }}
+                className="text-xs text-gray-500 mt-2"
+              >
+                Volver
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setMostrarCancelar(true)}
+              className="w-full text-sm text-[var(--rojo)] py-1.5 hover:underline"
+            >
+              Cancelar este entrenamiento
+            </button>
+          )
         )}
       </div>
     </div>
