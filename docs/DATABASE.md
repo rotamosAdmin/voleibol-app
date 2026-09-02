@@ -344,8 +344,16 @@ sesión, partido, o pabellón).
 
 **RLS:**
 - `Cualquier autenticado puede reportar una incidencia` (INSERT):
-  `auth.role() = 'authenticated'` — sin comprobar que `sesion_id`/`partido_id`
-  pertenezcan a quien reporta (ver Riesgos).
+  `auth.role() = 'authenticated' AND reportado_por = auth.uid() AND
+  puede_reportar_incidencia(sesion_id, partido_id)` — corregido en la deuda
+  técnica #48 (antes solo exigía autenticación, sin comprobar pertenencia
+  de `sesion_id`/`partido_id` ni que `reportado_por` fuera quien reporta de
+  verdad). `puede_reportar_incidencia()` reutiliza el mismo criterio que
+  `cancelar_entrenamiento()` y funciones similares (admin, entrenador
+  asignado/real de la sesión, o principal/secundario del equipo de la
+  sesión/partido); si no hay `sesion_id` ni `partido_id` (incidencia
+  general de pabellón/cancha), no hay propietario natural que restringir y
+  permite a cualquier autenticado.
 - `Ver incidencias propias o todas si admin` (SELECT):
   `reportado_por = auth.uid() OR es_admin()`.
 - `Solo admin actualiza o resuelve incidencias` (UPDATE): `es_admin()`.
@@ -648,6 +656,13 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `historial_balones` — vía una variable de sesión (`app.origen_incidencia`
   en vez de `app.origen_cambio`, para no mezclar los dos conceptos aunque
   el mecanismo sea el mismo).
+- **`puede_reportar_incidencia(p_sesion_id, p_partido_id)`** — `PLPGSQL
+  STABLE SECURITY DEFINER`. Nueva en la deuda técnica #48. Comprueba si
+  quien llama tiene relación con la sesión o el partido indicado (admin,
+  entrenador asignado/real de la sesión, entrenador del partido, o
+  principal/secundario del equipo correspondiente); si ambos parámetros son
+  `NULL` (incidencia general de pabellón/cancha), devuelve `true` siempre.
+  Usada en la `WITH CHECK` de la policy de INSERT de `incidencias`.
 - **`gestionar_nuevo_usuario()`** — `PLPGSQL SECURITY DEFINER`. Inserta un
   `perfiles` a partir de un nuevo `auth.users`. Disparada por el trigger
   `al_crear_usuario` (`AFTER INSERT ON auth.users FOR EACH ROW`), confirmado
@@ -672,11 +687,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
    podría, en teoría, insertar una fila con `entrenador_real_id` apuntando a
    otra persona. La aplicación nunca hace esto (usa siempre `auth.uid()` en
    ambos campos), pero no está impedido por RLS.
-3. **INSERT de `incidencias` no comprueba pertenencia.** Cualquier
-   autenticado puede insertar una incidencia con cualquier `sesion_id` o
-   `partido_id` (no solo los propios) siempre que respete los checks de
-   estructura. Impacto limitado (solo permite "reportar de más", no leer ni
-   modificar), pero es una superficie de spam/ruido no restringida.
+3. ~~**INSERT de `incidencias` no comprueba pertenencia.**~~ — corregido
+   (deuda técnica #48): la policy de INSERT ahora exige
+   `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,
+   partido_id)`, que valida que quien reporta tenga relación real con la
+   sesión o el partido indicado (o sea admin).
 4. **Exposición de email de entrenadores.** La policy
    `Ver entrenadores activos para poder reasignar` da a cualquier
    autenticado SELECT sobre `nombre` y `email` de todos los entrenadores

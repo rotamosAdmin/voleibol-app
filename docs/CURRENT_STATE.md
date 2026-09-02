@@ -175,9 +175,11 @@ horarios, entrenadores, incidencias y estadísticas.
   navegar directamente a `/entrenador/*` sin ser redirigido — riesgo bajo,
   pero asimétrico respecto a `admin/layout.tsx`, que sí bloquea a los no-admin.
 - Ver `docs/DATABASE.md` para el detalle de riesgos en las políticas RLS
-  (en particular: UPDATE de `sesiones` sin restricción de columnas, e
-  INSERT de `incidencias` sin comprobar que la sesión pertenece a quien
-  reporta).
+  (en particular: UPDATE de `sesiones` sin restricción de columnas).
+- ~~INSERT de `incidencias` sin comprobar que la sesión/partido pertenece a
+  quien reporta~~ — corregido (issue #48): la policy exige ahora
+  `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,
+  partido_id)`.
 - "¿Está cancelada esta ocurrencia?" tiene dos fuentes de verdad según si ya
   se materializó una sesión: `sesiones.estado` una vez existe la fila, o
   `horarios_ocurrencias_canceladas` mientras no exista. Solo

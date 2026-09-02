@@ -866,6 +866,75 @@ $$;
 ALTER FUNCTION "public"."gestionar_nuevo_usuario"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") RETURNS boolean
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_equipo_id uuid;
+  v_asignado uuid;
+  v_real uuid;
+  v_entrenador_partido uuid;
+  v_pertenece_equipo boolean;
+begin
+  if es_admin() then
+    return true;
+  end if;
+
+  -- Incidencia asociada a una sesión: mismo criterio de pertenencia que ya
+  -- usan cancelar_entrenamiento() y funciones similares (asignado, real, o
+  -- entrenador principal/secundario del equipo de la sesión).
+  if p_sesion_id is not null then
+    select equipo_id, entrenador_asignado_id, entrenador_real_id
+      into v_equipo_id, v_asignado, v_real
+      from sesiones
+     where id = p_sesion_id;
+
+    if not found then
+      return false;
+    end if;
+
+    select exists (
+      select 1 from equipos
+      where id = v_equipo_id
+        and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+    ) into v_pertenece_equipo;
+
+    return v_asignado = auth.uid() or v_real = auth.uid() or v_pertenece_equipo;
+  end if;
+
+  -- Incidencia asociada a un partido: mismo criterio, sobre
+  -- partidos.entrenador_id y el equipo del propio partido.
+  if p_partido_id is not null then
+    select equipo_id, entrenador_id
+      into v_equipo_id, v_entrenador_partido
+      from partidos
+     where id = p_partido_id;
+
+    if not found then
+      return false;
+    end if;
+
+    select exists (
+      select 1 from equipos
+      where id = v_equipo_id
+        and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+    ) into v_pertenece_equipo;
+
+    return v_entrenador_partido = auth.uid() or v_pertenece_equipo;
+  end if;
+
+  -- Incidencia general (pabellón/cancha, sin sesión ni partido): no tiene
+  -- un "propietario" natural que restringir — cualquier autenticado puede
+  -- reportarla (ver issue #48).
+  return true;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1513,7 +1582,7 @@ CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "p
 
 
 
-CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK ((("auth"."role"() = 'authenticated'::"text") AND ("reportado_por" = "auth"."uid"()) AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
 
 
 
@@ -1747,6 +1816,12 @@ GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "anon";
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "service_role";
 
 
 
