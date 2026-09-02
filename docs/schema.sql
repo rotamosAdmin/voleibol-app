@@ -1934,6 +1934,21 @@ GRANT ALL ON TABLE "public"."sesiones" TO "anon";
 GRANT ALL ON TABLE "public"."sesiones" TO "authenticated";
 GRANT ALL ON TABLE "public"."sesiones" TO "service_role";
 
+-- Deuda técnica #50: la policy de UPDATE ("Solo quien lleva la sesión ahora
+-- mismo puede editarla", más arriba) no puede restringir columnas por sí
+-- sola (RLS no compara OLD/NEW). El GRANT ALL de arriba ya cubre UPDATE sin
+-- restricción; se estrecha aquí a nivel de columna a las que la aplicación
+-- realmente escribe por UPDATE directo desde el cliente (balones, nota de
+-- horario, y las dos transiciones de estado sin RPC propia: pendiente→en_curso
+-- y →finalizada). El resto de cambios de estado (cancelar/deshacer/reasignar)
+-- ya pasaban exclusivamente por RPC SECURITY DEFINER, no afectadas por este
+-- GRANT (corren con los privilegios del owner).
+REVOKE UPDATE ON TABLE "public"."sesiones" FROM "anon";
+REVOKE UPDATE ON TABLE "public"."sesiones" FROM "authenticated";
+
+GRANT UPDATE("balones_recibidos", "balones_perdidos", "balones_recibidos_confirmado", "nota_horario_real", "estado") ON TABLE "public"."sesiones" TO "anon";
+GRANT UPDATE("balones_recibidos", "balones_perdidos", "balones_recibidos_confirmado", "nota_horario_real", "estado") ON TABLE "public"."sesiones" TO "authenticated";
+
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
