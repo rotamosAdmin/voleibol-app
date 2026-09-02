@@ -13,6 +13,12 @@
 2. docs/schema.sql.
 3. docs/PROJECT_HISTORY.md.
 
+## Documentación de dominio
+
+* docs/ARCHITECTURE.md — estructura del código, rutas, componentes.
+* docs/DATABASE.md — esquema de base de datos, RLS, triggers y funciones.
+* docs/PROJECT_HISTORY.md — historia del proyecto, visión y alcance.
+
 ## Documentación obligatoria
 
 Al finalizar cualquier tarea deben mantenerse sincronizados:

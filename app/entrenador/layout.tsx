@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
@@ -10,9 +11,12 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   if (user) {
     const { data: perfil } = await supabase
       .from('perfiles')
-      .select('nombre')
+      .select('nombre, rol')
       .eq('id', user.id)
       .single()
+
+    if (perfil?.rol === 'admin') redirect('/admin')
+
     nombre = perfil?.nombre ?? user.email ?? null
   }
 

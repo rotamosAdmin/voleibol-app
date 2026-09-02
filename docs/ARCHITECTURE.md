@@ -8,7 +8,6 @@
 ```
 voleibol-app/
 ├── proxy.ts                   # Guarda de sesión + rutas públicas (convención "proxy", antes "middleware")
-├── page.tsx                   # ⚠ Duplicado de app/page.tsx, fuera de app/ (no lo sirve Next.js — código muerto)
 ├── lib/
 │   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
@@ -38,8 +37,8 @@ voleibol-app/
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
-│   ├── entrenador/              # Sección de entrenador (protegida solo por middleware — ver riesgos)
-│   │   ├── layout.tsx           # Cabecera con saludo persistente ("Hola, [nombre]") + accesos a cuadrante/puntual/incidencia
+│   ├── entrenador/              # Sección de entrenador (protegida: rol !== 'admin')
+│   │   ├── layout.tsx           # Comprueba rol (redirige a /admin si es admin); cabecera con saludo persistente ("Hola, [nombre]") + accesos a cuadrante/puntual/incidencia
 │   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión; cada tarjeta no cancelada/finalizada tiene su propio botón "Cancelar" (sin necesidad de entrar en la sesión); las canceladas de hoy se siguen mostrando (con motivo y botón Deshacer) mientras el hueco no lo haya ocupado otro entrenamiento
 │   │   ├── BotonDeshacerCancelacion.tsx # Cliente: deshace la cancelación de una sesión ya materializada (RPC deshacer_cancelacion_entrenamiento, con motivo obligatorio), usado desde page.tsx; PantallaSesion.tsx tiene su propio flujo equivalente inline. Ambos disparan notificarHuecoOcupado() tras deshacer.
 │   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar (con motivo obligatorio, permiso ampliado a principal/secundario del equipo), deshacer cancelación, finalizar
@@ -96,7 +95,7 @@ No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
                     rol='admin'  │  rol≠'admin'
               ┌──────────────────┴──────────────────┐
               ▼                                      ▼
-     /admin (layout re-comprueba rol)        /entrenador (sin comprobación de rol)
+     /admin (layout re-comprueba rol)        /entrenador (layout re-comprueba rol)
        ├─ /admin                              ├─ /entrenador            (sesiones de hoy)
        ├─ /admin/equipos[/:id]                ├─ /entrenador/sesion/:id (contadores de balones)
        ├─ /admin/pabellones                   ├─ /entrenador/puntual    (crear entrenamiento suelto)
@@ -158,8 +157,9 @@ Supabase en cada petición y aplica dos reglas:
   `/restablecer-contrasena`) → redirige a `/login`.
 - Autenticado intentando entrar en `/login` → redirige a `/`.
 
-No comprueba **rol** — eso lo hace cada layout/página por su cuenta
-(`admin/layout.tsx` sí lo hace; `entrenador/layout.tsx` no).
+No comprueba **rol** — eso lo hace cada layout por su cuenta
+(`admin/layout.tsx` redirige a `/` si no es admin; `entrenador/layout.tsx`
+redirige a `/admin` si sí lo es).
 
 ## Autenticación
 
