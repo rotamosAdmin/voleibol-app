@@ -207,16 +207,6 @@
   (`AÑADE ESTO AL FINAL DE TU app/globals.css EXISTENTE`).
   Archivos afectados: `app/globals.css`. Dificultad: 1/5. Impacto: bajo.
 
-- **Retirar las versiones antiguas (overloads) de las funciones SQL.**
-  `crear_entrenamiento_puntual` (3 versiones), `balones_disponibles_cancha`
-  (2) y `comprobar_conflicto_horario` (2) coexisten en el esquema aunque el
-  código de aplicación solo llama a la versión más completa de cada una.
-  Archivos afectados: `docs/schema.sql` (requiere `DROP FUNCTION` explícito
-  de las firmas antiguas, siguiendo el propio patrón ya usado en el
-  proyecto para este tipo de cambios — ver Fase 8 de
-  `docs/PROJECT_HISTORY.md`). Dificultad: 2/5. Impacto: bajo (orden, no
-  correctitud).
-
 - **Actualizar `README.md`.** Sigue siendo el scaffold por defecto de
   `create-next-app`, sin ninguna referencia al dominio real de la aplicación.
   Archivos afectados: `README.md`. Dificultad: 1/5. Impacto: bajo.
@@ -230,6 +220,28 @@
   acceso a todo).
 
 ## Bugs
+
+- **[Implementado en `techdebt/43-versiones-obsoletas-supabase`] Versiones
+  obsoletas (overloads) de funciones SQL sin retirar.** `docs/schema.sql`
+  coexistía con tres versiones de `crear_entrenamiento_puntual` (sin
+  duración; con duración; con duración + tipo de balón), dos de
+  `balones_disponibles_cancha` (con y sin tipo de balón) y dos de
+  `comprobar_conflicto_horario` (margen fijo de 90 min; solapamiento real),
+  aunque el código de aplicación solo llamaba siempre a la versión más
+  completa de cada una — confirmado por grep sobre `app/` y `lib/` antes de
+  retirarlas. Las firmas antiguas seguían con `GRANT` a `anon` y
+  `authenticated`, invocables directamente sin pasar por las correcciones ya
+  aplicadas a las vigentes (chequeo contra `horarios_recurrentes` no
+  materializados, exclusión de `horarios_ocurrencias_canceladas`, zona
+  horaria Europe/Madrid). Retiradas con `DROP FUNCTION IF EXISTS` sobre la
+  firma exacta de cada versión antigua, dejando el `CREATE OR REPLACE
+  FUNCTION` original comentado en el propio script por si hiciera falta un
+  rollback rápido, seguido de `NOTIFY pgrst, 'reload schema'` para forzar la
+  recarga de caché de PostgREST. Archivos: `docs/schema.sql`,
+  `supabase/retirar_versiones_obsoletas.sql` (nuevo — hay que ejecutarlo).
+  Pendiente confirmar, antes de ejecutar en el proyecto real de Supabase,
+  que las firmas antiguas no han recibido tráfico reciente (criterio de
+  aceptación de la issue #43 no verificable desde este repositorio).
 
 - **[Implementado en `feature/4-cancelar-entrenos`] Cancelación de sesiones
   de entrenamiento por el entrenador.** Hasta ahora `cancelar_entrenamiento()`

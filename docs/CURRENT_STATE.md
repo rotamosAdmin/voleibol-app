@@ -155,10 +155,6 @@ horarios, entrenadores, incidencias y estadísticas.
 
 ## Bugs conocidos / riesgos técnicos
 
-- `docs/schema.sql` contiene **3 versiones superpuestas** (overloads) de
-  `crear_entrenamiento_puntual`, 2 de `balones_disponibles_cancha` y 2 de
-  `comprobar_conflicto_horario`. El código activo usa siempre la versión más
-  completa, pero las versiones antiguas siguen existiendo en la base de datos.
 - `es_admin()` es la única función `SECURITY DEFINER` del esquema **sin**
   `SET "search_path" TO 'public'` — inconsistente con el resto y una práctica
   de seguridad recomendada en Postgres para funciones `SECURITY DEFINER`.
