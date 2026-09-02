@@ -155,9 +155,10 @@ horarios, entrenadores, incidencias y estadísticas.
 
 ## Bugs conocidos / riesgos técnicos
 
-- `es_admin()` es la única función `SECURITY DEFINER` del esquema **sin**
-  `SET "search_path" TO 'public'` — inconsistente con el resto y una práctica
-  de seguridad recomendada en Postgres para funciones `SECURITY DEFINER`.
+- ~~`es_admin()` es la única función `SECURITY DEFINER` del esquema sin
+  `SET "search_path" TO 'public'`~~ — corregido (issue #47): la función ya
+  fija `SET "search_path" TO 'public'`, igual que el resto de funciones
+  `SECURITY DEFINER` del esquema.
 - ~~El trigger que debería enlazar `gestionar_nuevo_usuario()` a `auth.users`
   no aparece en `docs/schema.sql`~~ — verificado (issue #46): existe como
   `al_crear_usuario` (`AFTER INSERT ON auth.users`), vive en el esquema

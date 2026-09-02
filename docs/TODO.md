@@ -37,15 +37,6 @@
   Dificultad: 3/5. Impacto: medio (refuerzo defensivo, no hay explotación
   conocida desde la UI actual).
 
-- **Fijar `search_path` en `es_admin()`.**
-  Descripción: es la única función `SECURITY DEFINER` del esquema sin
-  `SET "search_path" TO 'public'`, a pesar de ser la base de 15 políticas
-  RLS. Añadir la cláusula, igual que en el resto de funciones.
-  Archivos afectados: `docs/schema.sql` (`CREATE OR REPLACE FUNCTION
-  es_admin`).
-  Dificultad: 1/5. Impacto: medio (endurecimiento de seguridad de bajo
-  esfuerzo).
-
 - **Separar "gestor de material" de "gestor de entrenamientos".**
   Descripción: hoy el rol `admin` concentra todo el control. Si estas
   responsabilidades acaban en manos distintas, hará falta un segundo rol con
@@ -211,6 +202,22 @@
   acceso a todo).
 
 ## Bugs
+
+- **[Implementado en `techdebt/47-funcion-sin-searchpath`] `es_admin()` sin
+  `search_path` fijado.** `es_admin()` era la única función `SECURITY
+  DEFINER` del esquema sin `SET "search_path" TO 'public'`, a pesar de ser
+  la base de 9 funciones `SECURITY DEFINER` y 16 policies de RLS —
+  inconsistente con el resto y una práctica de seguridad recomendada en
+  Postgres para funciones `SECURITY DEFINER` (evita que el `search_path`
+  de quien invoca la función decida a qué objeto resuelve `perfiles`).
+  Corregido añadiendo la cláusula, igual que en el resto de funciones;
+  `CREATE OR REPLACE` no cambia el OID ni los `GRANT`, así que las 9
+  funciones y 16 policies que la llaman siguen funcionando sin cambios.
+  Confirmado por grep sobre `app/` y `lib/` que `es_admin()` no se llama
+  nunca desde el código de aplicación (solo desde SQL), así que el cambio
+  queda contenido en base de datos. Archivos: `docs/schema.sql`,
+  `supabase/fijar_search_path_es_admin.sql` (nuevo). El SQL ya se ha
+  ejecutado sobre el proyecto real de Supabase.
 
 - **[Implementado en `techdebt/43-versiones-obsoletas-supabase`] Versiones
   obsoletas (overloads) de funciones SQL sin retirar.** `docs/schema.sql`
