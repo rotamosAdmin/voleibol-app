@@ -772,6 +772,7 @@ ALTER FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid",
 
 CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
     AS $$
   select exists (
     select 1 from perfiles

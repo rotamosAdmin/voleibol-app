@@ -439,10 +439,11 @@ Todas concedidas (`GRANT`) a `anon`, `authenticated` y `service_role` por
 defecto de Supabase; la seguridad real la da la lógica interna
 (`auth.uid()`, `es_admin()`), no el `GRANT`.
 
-- **`es_admin()`** — `SQL STABLE SECURITY DEFINER`. Comprueba si
+- **`es_admin()`** — `SQL STABLE SECURITY DEFINER`, `SET "search_path" TO
+  'public'` (fijado en la deuda técnica #47 — antes era la única función
+  `SECURITY DEFINER` del esquema sin esa cláusula). Comprueba si
   `auth.uid()` tiene `rol='admin'` en `perfiles`. Es la base de casi todas
-  las policies. **Es la única función `SECURITY DEFINER` del esquema sin
-  `SET "search_path" TO 'public'`** (ver Riesgos).
+  las policies.
 - **`balones_disponibles_cancha(cancha_id, tipo_balon)`** — calcula
   balones asignados menos perdidos en sesiones/partidos de ese tipo. Única
   versión vigente desde la deuda técnica #43 (antes coexistía con una
@@ -682,12 +683,6 @@ defecto de Supabase; la seguridad real la da la lógica interna
    activos del club — necesario para los selectores de reasignación, pero
    sin ninguna restricción de columnas (RLS no las tiene) más allá de lo que
    el cliente decida pedir con `.select()`.
-5. **`es_admin()` sin `search_path` fijado.** A diferencia de todas las
-   demás funciones `SECURITY DEFINER` del esquema, `es_admin()` no fija
-   `SET "search_path" TO 'public'`. Es la función de la que depende casi
-   toda la seguridad del esquema (se usa en 15 policies), por lo que
-   endurecerla es la corrección de mayor impacto por esfuerzo de todo el
-   esquema.
 
 ## Inconsistencias detectadas entre código/esquema y `PROJECT_HISTORY.md`
 
