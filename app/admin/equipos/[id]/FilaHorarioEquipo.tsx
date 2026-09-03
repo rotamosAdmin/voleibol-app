@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -70,6 +71,7 @@ export default function FilaHorarioEquipo({
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
   const supabase = crearClienteSupabase()
+  const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -131,6 +133,19 @@ export default function FilaHorarioEquipo({
 
     const entrenadorCambio = entrenadorId !== (horario.entrenador_habitual_id ?? '')
 
+    let deshacerReasignacion = false
+    if (entrenadorCambio) {
+      const decision = await pedirDecision(supabase, horario.id, entrenadorId)
+      if (!decision.aplicar) {
+        // El admin ha cancelado el cambio del todo: no se guarda nada y se
+        // vuelve a la vista normal de la fila, no se queda en edición.
+        setProcesando(false)
+        setEditando(false)
+        return
+      }
+      deshacerReasignacion = decision.deshacerReasignacion
+    }
+
     const { error } = await supabase
       .from('horarios_recurrentes')
       .update({
@@ -149,7 +164,7 @@ export default function FilaHorarioEquipo({
     }
 
     if (entrenadorCambio) {
-      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id)
+      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id, deshacerReasignacion)
     }
 
     setProcesando(false)
@@ -223,6 +238,9 @@ export default function FilaHorarioEquipo({
           <button onClick={() => setEditando(false)} className="text-xs text-gray-500">Cancelar</button>
         </div>
         {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+        {conflicto && (
+          <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
+        )}
       </div>
     )
   }

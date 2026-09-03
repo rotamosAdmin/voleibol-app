@@ -96,14 +96,44 @@ horarios, entrenadores, incidencias y estadísticas.
 - Al editar el entrenador de un horario planificado desde el admin
   (`app/admin/horarios/FilaHorario.tsx`,
   `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`), si la sesión de HOY de
-  ese horario ya se había materializado con el entrenador anterior, se
-  reconcilia automáticamente con el nuevo (RPC
-  `sincronizar_entrenador_sesion_planificada_hoy`) — antes se quedaba
+  ese horario ya se había materializado con el entrenador anterior y no ha
+  arrancado todavía (`pendiente` o `en_curso`, mientras no se haya
+  alcanzado su `fecha_hora`), se reconcilia automáticamente con el nuevo
+  (RPC `sincronizar_entrenador_sesion_planificada_hoy`) — antes se quedaba
   para siempre con el entrenador antiguo, y el nuevo entrenador no la veía
-  en su lista de hoy (bug #71). Si esa sesión ya había sido reasignada
-  manualmente a otra persona (`reasignar_sesion()`), el admin recibe un
-  aviso (`confirm()`) preguntando si quiere deshacer la reasignación o
-  dejarla como está — nunca se decide en silencio.
+  en su lista de hoy (bug #71). Una sesión ya iniciada o `cancelada` se deja
+  tal cual, sin ningún aviso ni cambio.
+  Si esa sesión ya había sido reasignada manualmente a otra persona
+  (`reasignar_sesion()`), el comportamiento depende de a quién se asigna
+  como nuevo entrenador habitual (issue #79): si coincide con quien ya
+  lleva la sesión de hoy, el cambio se aplica sin preguntar (ya hay
+  coherencia); si es un tercero distinto, el admin ve **antes de guardar
+  nada** un modal propio (`ModalConflictoEntrenadorHabitual.tsx`, en
+  `app/admin/horarios/`, reutilizado desde la ficha de equipo) con tres
+  botones claros: "Cambiar también esta sesión" (la sesión de hoy pasa
+  también al nuevo entrenador), "Solo futuros entrenamientos" (la sesión de
+  hoy no se toca, el cambio solo afecta a partir de las siguientes
+  ocurrencias), o "Cancelar" (no se guarda nada de la edición en curso, se
+  vuelve a la vista normal de la fila) — para que el admin pueda pensárselo
+  con calma. Dos versiones anteriores de este aviso se descartaron tras
+  probarlas: la primera guardaba el horario antes de preguntar (así que
+  "cancelar" no podía deshacer ese guardado — corregido moviendo la
+  comprobación a antes de guardar); la segunda encadenaba dos `confirm()`
+  nativos del navegador para simular tres opciones, que el usuario
+  consideró demasiado trabajo y texto — sustituido por el modal actual, con
+  tres botones visibles a la vez. Ninguno de los tres casos registra nada en
+  `historial_reasignaciones` (no es una reasignación voluntaria del
+  entrenador). Cuando el admin elige "cambiar también esta sesión", se
+  envía un email al entrenador saliente avisando de que ha dejado de llevar
+  el entrenamiento de hoy (`lib/notificarIncidencia.ts` →
+  `notificarCambioEntrenadorSesion()`, ruta
+  `/api/notificar-cambio-entrenador-sesion`) — en el resto de casos no se
+  notifica a nadie. Verificado con datos reales antes de implementar
+  (criterio de verificación previa de la issue #79) que la versión anterior
+  del mecanismo, restringida a sesiones `pendiente`, era ciega a una sesión
+  ya reasignada y puesta `en_curso`: ni preguntaba ni sincronizaba,
+  dejándola con el entrenador reasignado sin ningún aviso — reproducía
+  exactamente el síntoma que había reportado el usuario.
 - Al generar la sesión de hoy de un horario planificado
   (`asegurarSesionesDeHoy()`), se copia su `duracion_minutos` real — antes
   se quedaba en `NULL` y toda comprobación de conflicto la trataba como si

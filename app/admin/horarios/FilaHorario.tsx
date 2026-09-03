@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { nombreDia } from '@/lib/diasSemana'
-import { sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import ModalConflictoEntrenadorHabitual from './ModalConflictoEntrenadorHabitual'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 
 type Cancha = { id: string; nombre: string }
@@ -39,6 +40,7 @@ export default function FilaHorario({
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
   const supabase = crearClienteSupabase()
+  const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
 
   async function guardar() {
     const { equipoId, canchaId, diaSemana, horaInicio, entrenadorId } = valores
@@ -50,6 +52,19 @@ export default function FilaHorario({
     setError(null)
 
     const entrenadorCambio = entrenadorId !== (horario.entrenador_habitual_id ?? '')
+
+    let deshacerReasignacion = false
+    if (entrenadorCambio) {
+      const decision = await pedirDecision(supabase, horario.id, entrenadorId)
+      if (!decision.aplicar) {
+        // El admin ha cancelado el cambio del todo: no se guarda nada y se
+        // vuelve a la vista normal de la fila, no se queda en edición.
+        setProcesando(false)
+        setEditando(false)
+        return
+      }
+      deshacerReasignacion = decision.deshacerReasignacion
+    }
 
     const { error } = await supabase
       .from('horarios_recurrentes')
@@ -69,7 +84,7 @@ export default function FilaHorario({
     }
 
     if (entrenadorCambio) {
-      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id)
+      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id, deshacerReasignacion)
     }
 
     setProcesando(false)
@@ -126,6 +141,9 @@ export default function FilaHorario({
           </button>
           {error && <p className="text-xs text-red-600">{error}</p>}
         </div>
+        {conflicto && (
+          <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
+        )}
       </div>
     )
   }

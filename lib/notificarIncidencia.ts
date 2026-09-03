@@ -241,6 +241,74 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   return { ok: true }
 }
 
+async function obtenerEmailPerfil(id: string): Promise<string | null> {
+  const supabaseAdmin = crearClienteSupabaseAdmin()
+  const { data } = await supabaseAdmin.from('perfiles').select('email').eq('id', id).single()
+  return data?.email ?? null
+}
+
+/**
+ * Avisa al entrenador que pierde la sesión de hoy porque el admin ha
+ * cambiado el entrenador habitual del horario planificado y ha elegido
+ * aplicarlo también a la sesión de hoy (issue #79, caso B — "cambiar
+ * también esta sesión"), sustituyendo una reasignación manual previa. A
+ * diferencia de notificarHuecoLiberado()/notificarHuecoOcupado(), no hay
+ * cancelación ni hueco libre: es el mismo entrenamiento, con otro
+ * entrenador. Se dirige solo al entrenador saliente, resolviendo su email
+ * con el cliente de service role (nunca expuesto al llamador).
+ */
+export async function notificarCambioEntrenadorSesion(datos: {
+  entrenadorAnteriorId: string
+  entrenadorNuevoNombre: string
+  equipoNombre: string
+  pabellonNombre: string | null
+  canchaNombre: string | null
+  fechaHora: string
+}): Promise<ResultadoNotificacion> {
+  const destinatario = await obtenerEmailPerfil(datos.entrenadorAnteriorId)
+
+  if (!destinatario) {
+    return { ok: true, aviso: 'El entrenador saliente no tiene email configurado' }
+  }
+
+  const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
+  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+
+  const textoPlano = [
+    'Un administrador ha cambiado el entrenador de una planificación y esto afecta al entrenamiento de hoy.',
+    '',
+    `Entrenamiento: ${contexto}`,
+    `Fecha y hora: ${fecha}`,
+    `Ya no lo llevas tú: a partir de ahora lo lleva ${datos.entrenadorNuevoNombre}.`,
+  ].join('\n')
+
+  const htmlContenido = `
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
+      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">🔄 Cambio de entrenador para hoy</h2>
+      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        Un administrador ha cambiado el entrenador habitual de esta planificación y ha decidido que también afecte al entrenamiento de hoy.
+      </p>
+      <p style="margin:8px 0 0; font-size:14px;"><strong>Fecha y hora:</strong> ${escaparHtml(fecha)}</p>
+      <p style="margin:2px 0 0; font-size:14px;"><strong>Ya no lo llevas tú:</strong> a partir de ahora lo lleva ${escaparHtml(datos.entrenadorNuevoNombre)}.</p>
+    </div>
+  `
+
+  try {
+    await crearTransportador().sendMail({
+      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      to: destinatario,
+      subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
+      text: textoPlano,
+      html: htmlContenido,
+    })
+  } catch (e: any) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  }
+
+  return { ok: true }
+}
+
 async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<string[]> {
   const supabaseAdmin = crearClienteSupabaseAdmin()
   const { data: entrenadores } = await supabaseAdmin

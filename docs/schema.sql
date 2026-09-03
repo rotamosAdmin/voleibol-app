@@ -517,7 +517,7 @@ ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_f
 
 
 
-CREATE OR REPLACE FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") RETURNS TABLE("sesion_id" "uuid", "entrenador_real_nombre" "text")
+CREATE OR REPLACE FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") RETURNS TABLE("sesion_id" "uuid", "entrenador_real_nombre" "text")
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -526,24 +526,42 @@ begin
     raise exception 'Solo un administrador puede consultar esto';
   end if;
 
-  -- Devuelve una fila solo si la sesión de HOY de este horario sigue
-  -- 'pendiente' y ya fue reasignada manualmente (entrenador_real_id
-  -- distinto de entrenador_asignado_id) — el cliente la usa para decidir
-  -- si hace falta preguntar al admin antes de llamar a
-  -- sincronizar_entrenador_sesion_planificada_hoy().
+  if not exists (select 1 from horarios_recurrentes where id = p_horario_id) then
+    raise exception 'Horario planificado no encontrado';
+  end if;
+
+  -- Se llama ANTES de guardar el cambio de entrenador habitual (issue #79):
+  -- por eso el candidato a nuevo entrenador se pasa como parámetro
+  -- (p_nuevo_entrenador_habitual_id) en vez de leerse de
+  -- horarios_recurrentes, que en este momento todavía tiene el valor
+  -- antiguo — así el cliente puede ofrecer una opción real de "cancelar,
+  -- no guardar nada" sin haber tocado ya la planificación.
+  --
+  -- Devuelve una fila solo si la sesión de HOY de este horario ('pendiente'
+  -- o 'en_curso', mientras su fecha_hora no se haya alcanzado todavía —
+  -- antes solo miraba 'pendiente', así que una sesión ya abierta por el
+  -- entrenador antes de su hora real quedaba invisible para este chequeo)
+  -- ya fue reasignada manualmente (entrenador_real_id distinto de
+  -- entrenador_asignado_id) a alguien que además es distinto del candidato
+  -- a nuevo entrenador habitual — si coincide con él (caso A), no hace
+  -- falta preguntar nada. El cliente usa el resultado de esta función para
+  -- decidir si hace falta preguntar al admin (caso B) antes de guardar el
+  -- horario y llamar a sincronizar_entrenador_sesion_planificada_hoy().
   return query
   select s.id, p.nombre
   from sesiones s
   join perfiles p on p.id = s.entrenador_real_id
   where s.horario_recurrente_id = p_horario_id
-    and s.estado = 'pendiente'
+    and s.estado in ('pendiente', 'en_curso')
+    and now() < s.fecha_hora
     and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
-    and s.entrenador_real_id is distinct from s.entrenador_asignado_id;
+    and s.entrenador_real_id is distinct from s.entrenador_asignado_id
+    and s.entrenador_real_id is distinct from p_nuevo_entrenador_habitual_id;
 end;
 $$;
 
 
-ALTER FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") OWNER TO "postgres";
+ALTER FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90, "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS "uuid"
@@ -1153,12 +1171,13 @@ ALTER FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") OWNER 
 
 
 
-CREATE OR REPLACE FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean DEFAULT false) RETURNS "void"
+CREATE OR REPLACE FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean DEFAULT false) RETURNS TABLE("sesion_id" "uuid", "entrenador_anterior_id" "uuid", "entrenador_nuevo_nombre" "text", "equipo_nombre" "text", "pabellon_nombre" "text", "cancha_nombre" "text", "fecha_hora" timestamp with time zone)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
 declare
   v_entrenador_habitual uuid;
+  v_sesion record;
 begin
   if not es_admin() then
     raise exception 'Solo un administrador puede sincronizar el entrenador de una sesión planificada';
@@ -1172,26 +1191,70 @@ begin
     raise exception 'Horario planificado no encontrado';
   end if;
 
-  -- Solo afecta a la sesión de HOY de este horario, y solo mientras siga
-  -- 'pendiente' (una sesión ya en curso, finalizada o cancelada no se toca).
-  -- Si nadie la había reasignado manualmente (entrenador_real_id sigue
-  -- igual que entrenador_asignado_id), se sincroniza siempre con el nuevo
-  -- entrenador habitual, sin preguntar. Si ya hubo una reasignación manual
-  -- (ver reasignar_sesion()), la sesión se deja completamente intacta salvo
-  -- que el admin haya confirmado explícitamente deshacerla
+  -- Localiza la sesión de HOY de este horario mientras no haya arrancado
+  -- todavía: 'pendiente' o 'en_curso' (issue #79 amplía desde solo
+  -- 'pendiente' — un entrenador puede haber abierto la pantalla de sesión
+  -- antes de la hora real), y solo si su fecha_hora de inicio aún no se ha
+  -- alcanzado. Una sesión ya iniciada (independientemente de su estado) o
+  -- cancelada se deja tal cual — no es un descuido, es el criterio de
+  -- aceptación de la issue.
+  select s.id, s.entrenador_asignado_id, s.entrenador_real_id,
+         s.equipo_id, s.cancha_id, s.fecha_hora
+    into v_sesion
+    from sesiones s
+   where s.horario_recurrente_id = p_horario_id
+     and s.estado in ('pendiente', 'en_curso')
+     and now() < s.fecha_hora
+     and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date;
+
+  if not found then
+    return;
+  end if;
+
+  -- Caso A (el nuevo entrenador habitual ya lleva la sesión de hoy) y el
+  -- caso sin reasignación previa se sincronizan siempre, sin preguntar. El
+  -- caso B (reasignada a un tercero distinto del nuevo habitual) solo se
+  -- sincroniza si el admin ha confirmado explícitamente
   -- (p_deshacer_reasignacion = true) — ver
   -- comprobar_reasignacion_sesion_planificada_hoy(), que se llama antes
-  -- desde el cliente para saber si hace falta preguntar.
-  update sesiones
-     set entrenador_asignado_id = v_entrenador_habitual,
-         entrenador_real_id = v_entrenador_habitual
-   where horario_recurrente_id = p_horario_id
-     and estado = 'pendiente'
-     and (fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
-     and (
-       p_deshacer_reasignacion
-       or entrenador_real_id is not distinct from entrenador_asignado_id
-     );
+  -- desde el cliente para saber si hace falta preguntar. Ningún caso
+  -- registra nada en historial_reasignaciones: es una decisión
+  -- administrativa sobre la planificación, no una reasignación voluntaria
+  -- del entrenador.
+  if v_sesion.entrenador_real_id = v_entrenador_habitual
+     or v_sesion.entrenador_real_id is not distinct from v_sesion.entrenador_asignado_id
+     or p_deshacer_reasignacion
+  then
+    update sesiones
+       set entrenador_asignado_id = v_entrenador_habitual,
+           entrenador_real_id = v_entrenador_habitual
+     where id = v_sesion.id;
+  end if;
+
+  -- Solo se notifica al entrenador saliente cuando de verdad se sustituye
+  -- una reasignación manual previa a un tercero distinto (caso B, "cambiar
+  -- también esta sesión") — nunca en el caso A ni cuando no había
+  -- reasignación previa, ni cuando el admin elige "solo para las
+  -- siguientes" (p_deshacer_reasignacion = false).
+  if v_sesion.entrenador_real_id is distinct from v_sesion.entrenador_asignado_id
+     and v_sesion.entrenador_real_id is distinct from v_entrenador_habitual
+     and p_deshacer_reasignacion
+  then
+    return query
+    select
+      v_sesion.id,
+      v_sesion.entrenador_real_id,
+      p.nombre,
+      eq.nombre,
+      pab.nombre,
+      c.nombre,
+      v_sesion.fecha_hora
+    from perfiles p
+    join equipos eq on eq.id = v_sesion.equipo_id
+    join canchas c on c.id = v_sesion.cancha_id
+    left join pabellones pab on pab.id = c.pabellon_id
+    where p.id = v_entrenador_habitual;
+  end if;
 end;
 $$;
 
@@ -1899,9 +1962,9 @@ GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid
 
 
 
-GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "service_role";
 
 
 

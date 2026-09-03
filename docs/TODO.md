@@ -186,6 +186,119 @@
 
 ## Bugs
 
+- **[Implementado en `feature/79-cambio-entrenador-habitual`] Cambiar el
+  entrenador habitual de una planificación respetando una reasignación ya
+  hecha para la sesión de hoy (issue #79).** Amplía el mecanismo del bug
+  #71 (`comprobar_reasignacion_sesion_planificada_hoy()` /
+  `sincronizar_entrenador_sesion_planificada_hoy()`). **Verificación previa
+  (criterio bloqueante de la issue), hecha con datos reales contra el
+  proyecto de Supabase antes de tocar código:** se confirmó que la versión
+  anterior de ambas funciones, restringida a `estado = 'pendiente'`, era
+  ciega a una sesión de hoy ya reasignada manualmente y puesta `en_curso`
+  (el entrenador abre la pantalla de sesión antes de su hora real) — ni
+  preguntaba (`comprobar_reasignacion_sesion_planificada_hoy()` devolvía
+  vacío) ni sincronizaba (`sincronizar_entrenador_sesion_planificada_hoy()`
+  no tocaba la sesión ni con `p_deshacer_reasignacion = true`), dejándola
+  con el entrenador reasignado sin ningún aviso — reproducía exactamente el
+  síntoma que había reportado el usuario en una prueba manual. Corregido
+  ampliando ambas funciones a `estado IN ('pendiente', 'en_curso')` **y**
+  `now() < fecha_hora` (una sesión ya iniciada en cualquier estado, o
+  `cancelada`, se deja tal cual, sin aviso ni cambio — criterio explícito de
+  la issue, no un descuido). Además, `comprobar_reasignacion_sesion_planificada_hoy()`
+  ahora compara también contra el NUEVO `entrenador_habitual_id` que se va a
+  guardar: si coincide con quien ya lleva la sesión de hoy (caso A), no
+  devuelve fila y el cliente no pregunta — el cambio se aplica sin más. Si
+  es un tercero distinto (caso B), sí devuelve fila y el cliente muestra un
+  aviso de dos opciones ("solo para las siguientes" / "cambiar también esta
+  sesión"). Ninguno de los dos casos escribe en `historial_reasignaciones`
+  (decisión administrativa sobre la planificación, no una reasignación
+  voluntaria). `sincronizar_entrenador_sesion_planificada_hoy()` cambió su
+  tipo de retorno (de `void` a `TABLE`, recreada con `DROP FUNCTION` +
+  `CREATE OR REPLACE`): cuando de verdad sustituye a un entrenador ya
+  reasignado (caso B, "cambiar también esta sesión"), devuelve el contexto
+  necesario para que el cliente dispare un email nuevo al entrenador
+  saliente (`lib/notificarIncidencia.ts` → `notificarCambioEntrenadorSesion()`,
+  ruta `/api/notificar-cambio-entrenador-sesion`, admin only) — en el caso A
+  y en "solo para las siguientes" no se notifica a nadie. Verificado con
+  `npx tsc --noEmit` y `npm run lint` (mismos 138 errores preexistentes que
+  sin estos cambios, ninguno nuevo en los archivos tocados). Archivos:
+  `docs/schema.sql`, `supabase/cambio_entrenador_habitual_sesion_hoy.sql`
+  (nuevo — hay que ejecutarlo en el SQL Editor de Supabase),
+  `lib/sincronizarEntrenadorHorario.ts`, `lib/notificarIncidencia.ts`,
+  `app/api/notificar-cambio-entrenador-sesion/route.ts` (nuevo). Sin cambios
+  en `app/admin/horarios/FilaHorario.tsx` ni
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`: ambos ya delegaban en
+  `sincronizarEntrenadorSesionDeHoy()`, y el contexto para el email viaja
+  entero en la respuesta de la RPC.
+
+  **Corrección tras probar en producción: el aviso de conflicto solo daba
+  dos opciones, sin una forma real de cancelar toda la operación.** El
+  usuario probó el aviso de caso B (sesión de hoy ya reasignada a un
+  tercero) y detectó que el `confirm()` nativo solo ofrecía "Aceptar"
+  (cambiar también hoy) / "Cancelar" (solo futuros entrenamientos), sin dar
+  opción a cancelar el cambio entero y pensárselo — porque la primera
+  versión guardaba `horarios_recurrentes` con el nuevo entrenador **antes**
+  de preguntar, así que no había ningún "cancelar" real posible en ese
+  punto. Corregido moviendo la comprobación a **antes** de guardar: `comprobar_reasignacion_sesion_planificada_hoy()`
+  cambia de firma (añade `p_nuevo_entrenador_habitual_id`, recreada con
+  `DROP FUNCTION` + `CREATE OR REPLACE` al ser un cambio de parámetros, no
+  solo de cuerpo) para recibir el candidato a nuevo entrenador como
+  parámetro explícito en vez de leerlo de la tabla (que en ese momento
+  todavía tendría el valor antiguo). En el cliente
+  (`lib/sincronizarEntrenadorHorario.ts`), como el navegador no ofrece un
+  `confirm()` de tres botones, se encadenan dos: el primero decide si la
+  sesión de hoy cambia también; si se cancela, el segundo ofrece "solo
+  futuros entrenamientos" o cancelar todo sin guardar nada. Los dos
+  componentes que llaman a este flujo
+  (`app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`) ahora llaman primero a la
+  nueva función `decidirCambioEntrenadorHorario()` y solo guardan el
+  horario si la decisión es aplicar el cambio. Verificado con `npx tsc
+  --noEmit` (sin errores) y `npm run lint` (mismos errores preexistentes,
+  ninguno nuevo introducido en los archivos tocados — confirmado
+  comparando contra el estado del branch antes de esta corrección).
+  Archivos: `docs/schema.sql`,
+  `supabase/cambio_entrenador_habitual_tres_opciones.sql` (nuevo — hay que
+  ejecutarlo en el SQL Editor de Supabase, después del script anterior de
+  esta misma feature), `lib/sincronizarEntrenadorHorario.ts`,
+  `app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+
+  **Corrección de UX tras probarlo en el navegador: sustituidos los dos
+  `confirm()` encadenados por un modal propio de tres opciones, y "Cancelar"
+  ahora vuelve a la vista normal en vez de dejar la fila en edición.** El
+  usuario probó el aviso de caso B y encontró dos problemas: (1) encadenar
+  dos `confirm()` nativos del navegador para simular tres opciones era
+  "demasiado trabajo y texto" para decidir algo simple; (2) al elegir
+  "cancelar" del todo, la fila se quedaba en modo edición (formulario
+  abierto) en vez de volver a la vista normal de la ficha del equipo/lista
+  de horarios. Corregido con un modal propio,
+  `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx` (reutilizado
+  desde `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`, mismo patrón de
+  reutilización cruzada de carpetas que ya usa `BotonCancelarCuadrante.tsx`):
+  tres botones visibles a la vez ("Cambiar también esta sesión" / "Solo
+  futuros entrenamientos" / "Cancelar"), diseño responsive (columna única,
+  `max-w-sm`, funciona igual en móvil que en escritorio). `lib/sincronizarEntrenadorHorario.ts`
+  cambia de una función async con `confirm()` embebido a un hook de React,
+  `useDecisionCambioEntrenador()`, que expone `conflicto` (para renderizar
+  el modal) y resuelve una promesa pendiente cuando el admin pulsa un botón
+  — la comprobación (`comprobar_reasignacion_sesion_planificada_hoy`) sigue
+  llamándose antes de guardar nada, sin cambios en el backend. Cuando la
+  decisión es cancelar, ambos componentes llaman a `setEditando(false)`
+  además de `setProcesando(false)`, para volver a la vista normal. Sin
+  cambios en `docs/schema.sql` ni en ningún script de `supabase/` — es un
+  cambio puramente de interfaz. Verificado con `npx tsc --noEmit` (sin
+  errores) y `npm run lint` (mismo error preexistente de
+  `react-hooks/set-state-in-effect` en `FilaHorarioEquipo.tsx`, ya presente
+  antes de esta feature, no relacionado con estos cambios). Archivos:
+  `lib/sincronizarEntrenadorHorario.ts`,
+  `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx` (nuevo),
+  `app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+
+  Pendiente de volver a probar en la UI real (navegador) antes de dar la
+  feature por cerrada del todo.
+
 - **[Corregido en `bugfix/71-cambio-entren-planif`] Cierre completo del
   issue #71: los cuadrantes (admin y entrenador) mostraban siempre el
   entrenador principal DEL EQUIPO, nunca el entrenador real del
