@@ -3,6 +3,7 @@ import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
+import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
 
 const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -60,15 +61,15 @@ export default async function PaginaCuadrante({
     supabase
       .from('horarios_recurrentes')
       .select(`
-        id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta,
-        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
+        id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, entrenador_habitual_id,
+        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id ),
         canchas ( id, nombre, pabellones ( id, nombre ) )
       `),
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, balones_perdidos, estado, motivo_cancelacion,
-        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ) ),
+        id, fecha_hora, balones_perdidos, estado, motivo_cancelacion, entrenador_real_id,
+        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id ),
         canchas ( id, nombre, pabellones ( id, nombre ) ),
         incidencias ( id, estado )
       `)
@@ -91,7 +92,7 @@ export default async function PaginaCuadrante({
     horarioIds.length > 0
       ? supabase
           .from('sesiones')
-          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora')
+          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id')
           .in('horario_recurrente_id', horarioIds)
           .gte('fecha_hora', `${inicioSemana}T00:00:00`)
           .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`)
@@ -105,6 +106,37 @@ export default async function PaginaCuadrante({
     (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_recurrente_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
 
+  // El nombre de cada entrenador implicado (principal/secundario del
+  // equipo, habitual del horario, o real de la sesión/puntual ya
+  // materializada) se resuelve con nombres_perfiles() en vez de un join
+  // embebido a "perfiles" — mismo criterio que app/entrenador/cuadrante
+  // (aquí no haría falta por RLS, admin ya tiene acceso completo, pero se
+  // mantiene la misma lógica de cálculo de rol en ambas pantallas, issue
+  // #71: antes se mostraba siempre el entrenador principal DEL EQUIPO,
+  // nunca el entrenador real del horario o de la sesión en concreto).
+  const idsEntrenadores = [
+    ...new Set(
+      [
+        ...(horarios ?? []).flatMap((h: any) => [
+          h.equipos?.entrenador_principal_id,
+          h.equipos?.entrenador_secundario_id,
+          h.entrenador_habitual_id,
+        ]),
+        ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+        ...(puntuales ?? []).flatMap((p: any) => [
+          (p as any).equipos?.entrenador_principal_id,
+          (p as any).equipos?.entrenador_secundario_id,
+          (p as any).entrenador_real_id,
+        ]),
+      ].filter(Boolean)
+    ),
+  ]
+  const { data: nombresEntrenadores } =
+    idsEntrenadores.length > 0
+      ? await supabase.rpc('nombres_perfiles', { p_ids: idsEntrenadores })
+      : { data: [] as { id: string; nombre: string }[] }
+  const nombrePorEntrenadorId = new Map((nombresEntrenadores ?? []).map((p: any) => [p.id, p.nombre]))
+
   const error = errorHorarios || errorPuntuales
 
   // Entradas puntuales agrupadas por fecha (YYYY-MM-DD)
@@ -113,11 +145,17 @@ export default async function PaginaCuadrante({
     const fecha = (s as any).fecha_hora.slice(0, 10)
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const incidenciasAbiertas = ((s as any).incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
+    const entrenadorId = (s as any).entrenador_real_id ?? null
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
       hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
       tipo: 'puntual' as const,
       equipo: (s as any).equipos,
+      entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
+      entrenadorRol: rolEntrenadorEquipo(entrenadorId, {
+        entrenador_principal_id: (s as any).equipos?.entrenador_principal_id ?? null,
+        entrenador_secundario_id: (s as any).equipos?.entrenador_secundario_id ?? null,
+      }),
       cancha: (s as any).canchas,
       balonesPerdidos: (s as any).balones_perdidos ?? 0,
       incidenciasAbiertas,
@@ -144,12 +182,24 @@ export default async function PaginaCuadrante({
         const motivoCancelacion = sesionMaterializada
           ? sesionMaterializada.motivo_cancelacion
           : ocurrenciasCanceladasPorClave.get(clave)
+        // El entrenador a mostrar es el de la sesión ya materializada
+        // (entrenador_real_id, "quien la lleva de hecho") si existe, o si
+        // no el entrenador habitual vigente del horario — nunca el
+        // principal del equipo a secas (issue #71).
+        const entrenadorId = sesionMaterializada
+          ? sesionMaterializada.entrenador_real_id ?? null
+          : h.entrenador_habitual_id ?? null
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
           duracionMin,
           tipo: 'recurrente' as const,
           equipo: h.equipos,
+          entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
+          entrenadorRol: rolEntrenadorEquipo(entrenadorId, {
+            entrenador_principal_id: h.equipos?.entrenador_principal_id ?? null,
+            entrenador_secundario_id: h.equipos?.entrenador_secundario_id ?? null,
+          }),
           cancha: h.canchas,
           cancelada,
           motivoCancelacion,
@@ -300,7 +350,8 @@ export default async function PaginaCuadrante({
                                           )}
                                         </div>
                                         <p className="text-xs text-gray-500 mt-0.5">
-                                          Entrenador principal: {e.equipo?.entrenador_principal?.nombre ?? 'Sin asignar'}
+                                          {e.entrenadorRol}
+                                          {e.entrenadorRol !== 'Sin asignar' && `: ${e.entrenadorNombre ?? '—'}`}
                                         </p>
                                         {e.cancelada && (
                                           <p className="text-xs text-gray-500 mt-0.5">

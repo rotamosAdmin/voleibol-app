@@ -186,6 +186,147 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/71-cambio-entren-planif`] Cierre completo del
+  issue #71: los cuadrantes (admin y entrenador) mostraban siempre el
+  entrenador principal DEL EQUIPO, nunca el entrenador real del
+  horario/sesión en concreto.** Detectado al repasar el texto completo del
+  issue #71 tras dar por cerradas las correcciones anteriores — el propio
+  issue ya pedía este comportamiento en su "Comportamiento esperado"
+  ("Debe mostrarse con el rol que le corresponda: Entrenador principal si
+  coincide con `equipos.entrenador_principal_id`, Entrenador secundario si
+  coincide con `equipos.entrenador_secundario_id`, o Entrenador temporal
+  en cualquier otro caso"), pero no se había verificado a fondo: la
+  corrección anterior de "Entrenador principal: Sin asignar"
+  (`nombres_perfiles()`, ver entrada de más abajo) solo arreglaba el
+  síntoma visible en la reproducción concreta del reporte, donde el nuevo
+  entrenador coincidía además con el entrenador principal del equipo.
+  Revisando el código de `app/admin/cuadrante/page.tsx` y
+  `app/entrenador/cuadrante/page.tsx` se confirmó que ninguno de los dos
+  llegaba a leer nunca `horarios_recurrentes.entrenador_habitual_id` (para
+  ocurrencias futuras sin sesión) ni `sesiones.entrenador_real_id` (para
+  ocurrencias ya materializadas, incluidos los puntuales) — ambos mostraban
+  siempre `equipos.entrenador_principal_id` bajo una etiqueta fija
+  "Entrenador principal", sin contemplar "Segundo entrenador" ni
+  "Entrenador temporal". Corregido con `lib/rolEntrenador.ts`
+  (`rolEntrenadorEquipo()`, mismo criterio de tres roles que ya usa
+  `app/entrenador/page.tsx` para "Tus entrenamientos de hoy"): cada
+  entrada del cuadrante calcula ahora su entrenador real
+  (`sesiones.entrenador_real_id` si ya hay sesión materializada,
+  `horarios_recurrentes.entrenador_habitual_id` si no) y su rol frente al
+  equipo, en vez de mostrar siempre al principal. La RPC
+  `cuadrante_entrenamientos_puntuales()` no exponía `entrenador_real_id`
+  de la sesión puntual — imprescindible para poder calcular su rol igual
+  que el resto de entradas — así que se añadió esa columna (recreada con
+  `DROP FUNCTION` + `CREATE OR REPLACE` porque cambia el conjunto de
+  columnas devuelto). Verificado con `npx tsc --noEmit` y `npm run lint`
+  (sin errores nuevos en los archivos tocados). Archivos: `docs/schema.sql`,
+  `supabase/rol_entrenador_cuadrantes.sql` (nuevo — hay que ejecutarlo),
+  `lib/rolEntrenador.ts` (nuevo), `app/admin/cuadrante/page.tsx`,
+  `app/entrenador/cuadrante/page.tsx`.
+
+- **[Corregido en `bugfix/71-cambio-entren-planif`] Falsos conflictos de
+  horario entre entrenamientos planificados consecutivos, por perder la
+  duración real al generar la sesión.** Detectado indirectamente al
+  revisar el diagnóstico de coherencia de entrenamientos: dos horarios
+  planificados consecutivos y sin solape real (INFA ADS A, martes
+  17:00–18:15 · 75 min, y CADETE ADS A, martes 18:15–19:15) aparecían como
+  conflictivos. Causa: `asegurarSesionesDeHoy()`
+  (`lib/generarSesiones.ts`) nunca seleccionaba ni copiaba
+  `duracion_minutos` del horario planificado al crear la fila de
+  `sesiones` — la columna se quedaba en `NULL`. Todas las comprobaciones
+  de solapamiento de la app (`comprobar_conflicto_horario()`,
+  `sesion_sigue_en_conflicto()`, el trigger
+  `comprobar_conflicto_al_generar_sesion()`) usan
+  `coalesce(duracion_minutos, 90)` como red de seguridad, así que
+  cualquier sesión planificada con duración distinta de 90 minutos se
+  trataba como si durara 90 en toda comprobación de conflicto — un
+  horario de 75 min invadía "de mentira" los 15 minutos siguientes,
+  suficiente para chocar con el siguiente horario de la misma cancha
+  aunque en la agenda real no hubiera solape. Afecta a cualquier horario
+  planificado con duración distinta de 90 minutos, no solo al caso
+  detectado. Corregido seleccionando `duracion_minutos` en la consulta de
+  `horarios_recurrentes` y copiándolo a ambas ramas del `insert` (sesión
+  nacida cancelada por override, y sesión normal). Verificado con
+  `npx tsc --noEmit` (sin errores). Archivos:
+  `lib/generarSesiones.ts`,
+  `supabase/backfill_duracion_sesiones_planificadas.sql` (nuevo — hay que
+  ejecutarlo para corregir las sesiones ya materializadas antes de este
+  fix, que se quedaron con `duracion_minutos` en `NULL`).
+
+- **[Corregido en `bugfix/71-cambio-entren-planif`] En el cuadrante del
+  entrenador, "Entrenador principal" aparece como "Sin asignar" para
+  cualquiera que no sea ese propio entrenador.** Detectado por el usuario
+  al probar la corrección del bug #71: al reasignar el entrenador de un
+  equipo, el entrenador ANTIGUO veía "Entrenador principal: Sin asignar"
+  en `/entrenador/cuadrante` (ocurrencias de hoy y futuras), mientras que
+  el NUEVO sí veía su propio nombre correctamente, con opción de cancelar.
+  Causa (no relacionada con `horarios_recurrentes.entrenador_habitual_id`
+  ni con la corrección del #71 en sí): `app/entrenador/cuadrante/page.tsx`
+  resolvía el nombre del entrenador principal de cada equipo con un
+  `join` embebido de PostgREST directo a `perfiles`
+  (`perfiles!equipos_entrenador_principal_id_fkey`), ejecutado con la
+  sesión del propio entrenador que mira la pantalla. La policy de SELECT
+  de `perfiles` ("Ver el propio perfil o todos si admin":
+  `id = auth.uid() OR es_admin()`) solo deja ver la fila propia (o todas
+  si es admin), así que ese `join` devolvía `null` — "Sin asignar" — para
+  cualquier entrenador que no fuera precisamente el principal del equipo
+  consultado. No es exclusivo de la reasignación: le pasaba a cualquier
+  entrenador mirando el equipo de otra persona, para cualquier equipo; el
+  caso de la reasignación solo lo hizo visible porque quien antes SÍ era
+  principal (y veía su propio nombre bien) dejó de serlo. Las páginas de
+  admin con el mismo `join` (`app/admin/equipos/*`,
+  `app/admin/cuadrante/page.tsx`) no lo sufren porque `es_admin()` ya da
+  acceso a toda la tabla en esa policy; el cuadrante de puntuales tampoco,
+  porque `cuadrante_entrenamientos_puntuales()` ya es `SECURITY DEFINER`
+  y expone el nombre directamente. Corregido con una función nueva,
+  `nombres_perfiles(p_ids)` (mismo patrón que `entrenadores_activos()`:
+  solo expone `id`+`nombre`, nunca `email`, pero por lista explícita de
+  ids — necesaria para poder resolver el nombre aunque el entrenador esté
+  desactivado). `app/entrenador/cuadrante/page.tsx` deja de embeber
+  `perfiles` en la consulta de `horarios_recurrentes` y resuelve los
+  nombres de los entrenadores principales con una única llamada a esta
+  función. Verificado con `npx tsc --noEmit` y `npm run lint` (sin
+  errores nuevos en el archivo tocado). Archivos: `docs/schema.sql`,
+  `supabase/nombres_entrenador_principal_cuadrante.sql` (nuevo — hay que
+  ejecutarlo), `app/entrenador/cuadrante/page.tsx`.
+
+- **[Corregido en `bugfix/71-cambio-entren-planif`] Cambiar el entrenador
+  de un horario planificado no se reflejaba en la vista de entrenador.**
+  Reportado por el usuario. Causa: `asegurarSesionesDeHoy()`
+  (`lib/generarSesiones.ts`) materializa la sesión de HOY de un horario
+  planificado con un `upsert` `ON CONFLICT (horario_recurrente_id,
+  fecha_hora) DO NOTHING` (`ignoreDuplicates: true`). Si esa sesión ya
+  existía — porque el entrenador anterior ya había entrado a
+  `/entrenador` ese mismo día, antes de que el admin cambiara
+  `horarios_recurrentes.entrenador_habitual_id` — el `DO NOTHING` dejaba
+  `entrenador_asignado_id`/`entrenador_real_id` congelados con el
+  entrenador antiguo para siempre: el nuevo entrenador no veía el
+  entrenamiento en "Tus entrenamientos de hoy", y el antiguo lo seguía
+  viendo pese a que el admin ya lo había reasignado. Sin este escenario
+  (cambio de entrenador antes de que nadie entre ese día) el bug no se
+  reproduce, porque la sesión se genera ya con el entrenador correcto.
+  Corregido con dos RPC nuevas, restringidas a `es_admin()` (ninguna toca
+  el flujo de generación perezosa en sí, que sigue igual):
+  `comprobar_reasignacion_sesion_planificada_hoy(p_horario_id)`
+  (solo lectura: hay fila si la sesión de hoy sigue `pendiente` y ya fue
+  reasignada manualmente vía `reasignar_sesion()`) y
+  `sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
+  p_deshacer_reasignacion)` (aplica el cambio: sincroniza siempre si no
+  había reasignación manual; si la había, deja la sesión intacta salvo
+  que `p_deshacer_reasignacion = true`). Decisión explícita del usuario
+  tras plantear el plan: si la sesión de hoy ya había sido reasignada a
+  mano, nunca se decide en silencio — el admin recibe un `confirm()`
+  (`lib/sincronizarEntrenadorHorario.ts`,
+  `sincronizarEntrenadorSesionDeHoy()`) preguntando si quiere deshacer esa
+  reasignación o dejarla como está. Solo afecta a sesiones `pendiente` de
+  HOY — una ya `en_curso`, `finalizada` o `cancelada` no se toca.
+  Verificado con `npx tsc --noEmit` y `npm run lint` (sin errores nuevos
+  en los archivos de esta tarea). Archivos: `docs/schema.sql`,
+  `supabase/sincronizar_entrenador_horario_planificado.sql` (nuevo — hay
+  que ejecutarlo), `lib/sincronizarEntrenadorHorario.ts` (nuevo),
+  `app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+
 - **[Implementado en `techdebt/51-puntos-menores-pendientes`] Puntos menores
   de limpieza y consistencia agrupados (issue #51).** Cuatro puntos de bajo
   esfuerzo resueltos en un único lote: (1) `app/entrenador/layout.tsx` ahora
