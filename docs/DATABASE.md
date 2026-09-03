@@ -709,33 +709,72 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `entrenador_real_id` y, si la sesión no está finalizada, la vuelve a
   `pendiente` y resetea `balones_recibidos_confirmado`; registra el evento
   en `historial_reasignaciones`.
-- **`comprobar_reasignacion_sesion_planificada_hoy(p_horario_id)`** /
-  **`sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
+- **`comprobar_reasignacion_sesion_planificada_hoy(p_horario_id,
+  p_nuevo_entrenador_habitual_id)`** / **`sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
   p_deshacer_reasignacion)`** — `PLPGSQL SECURITY DEFINER`, ambas
-  restringidas a `es_admin()` (nuevas, corrección del bug #71: cambiar el
-  entrenador de un horario planificado no se reflejaba en la vista de
-  entrenador). Causa original: `asegurarSesionesDeHoy()` materializa la
-  sesión de hoy con un `upsert` `ON CONFLICT ... DO NOTHING`; si esa sesión
-  ya existía (el entrenador anterior ya había entrado a `/entrenador` antes
-  de que el admin cambiara `entrenador_habitual_id`), el cambio nunca la
-  alcanzaba — el entrenador nuevo no la veía, el antiguo la seguía viendo.
-  `comprobar_reasignacion_sesion_planificada_hoy()` es de solo lectura:
-  devuelve una fila (con el nombre de quien la lleva) si la sesión de hoy
-  de ese horario sigue `pendiente` y ya fue reasignada manualmente (vía
-  `reasignar_sesion()`) a alguien distinto del entrenador habitual
-  original — el cliente la llama antes de guardar el cambio de entrenador,
-  para saber si hace falta preguntar. `sincronizar_entrenador_sesion_planificada_hoy()`
-  aplica el cambio: si no había reasignación manual, sincroniza siempre
-  `entrenador_asignado_id` y `entrenador_real_id` con el nuevo
-  `entrenador_habitual_id`, sin preguntar; si sí la había, deja la sesión
-  completamente intacta salvo que `p_deshacer_reasignacion = true`
-  (decisión explícita del admin en un `confirm()`, nunca automática). En
-  ambos casos, solo toca la sesión de HOY mientras siga `pendiente` — una
-  ya `en_curso`, `finalizada` o `cancelada` no se modifica. Llamadas desde
+  restringidas a `es_admin()` (bug #71, ampliadas en la feature #79). Causa
+  original del bug #71: `asegurarSesionesDeHoy()` materializa la sesión de
+  hoy con un `upsert` `ON CONFLICT ... DO NOTHING`; si esa sesión ya existía
+  (el entrenador anterior ya había entrado a `/entrenador` antes de que el
+  admin cambiara `entrenador_habitual_id`), el cambio nunca la alcanzaba —
+  el entrenador nuevo no la veía, el antiguo la seguía viendo.
+  `comprobar_reasignacion_sesion_planificada_hoy()` es de solo lectura y se
+  llama **antes** de guardar el cambio de entrenador habitual — por eso
+  recibe `p_nuevo_entrenador_habitual_id` como parámetro explícito en vez de
+  leerlo de `horarios_recurrentes` (que en ese momento todavía tiene el
+  valor antiguo): así el cliente puede ofrecer una opción real de
+  "cancelar, no guardar nada" sin haber tocado ya la planificación
+  (corrección tras probar en producción: la primera versión de esta feature
+  llamaba a la RPC leyendo el valor de la tabla, lo que obligaba a guardar
+  el horario antes de preguntar, y "cancelar" no podía deshacer ese guardado).
+  Devuelve una fila (con el nombre de quien la lleva) si la sesión de hoy de
+  ese horario ya fue reasignada manualmente (vía `reasignar_sesion()`) a
+  alguien distinto tanto del entrenador asignado original como del
+  candidato a nuevo entrenador habitual — el cliente usa el resultado para
+  saber si hace falta preguntar. Si el candidato coincide con quien ya lleva
+  la sesión de hoy (issue #79, caso A: no hay nada que decidir), la función
+  no devuelve fila y el cliente guarda directamente sin preguntar.
+  `sincronizar_entrenador_sesion_planificada_hoy()` se llama después de
+  guardar `horarios_recurrentes`, y aplica el cambio: si no había
+  reasignación manual, o si el nuevo entrenador habitual ya coincide con
+  quien lleva la sesión (caso A), sincroniza siempre `entrenador_asignado_id`
+  y `entrenador_real_id` con el nuevo `entrenador_habitual_id`, sin
+  preguntar y sin tocar `historial_reasignaciones` (es una decisión
+  administrativa sobre la planificación, no una reasignación voluntaria); si
+  la sesión ya estaba reasignada a un tercero distinto (caso B), deja la
+  sesión completamente intacta salvo que `p_deshacer_reasignacion = true`.
+  Ambas funciones consideran la sesión de HOY solo mientras esté `pendiente`
+  o `en_curso` y su `fecha_hora` de inicio no se haya alcanzado todavía —
+  una sesión ya iniciada (en cualquier estado) o `cancelada` se deja tal
+  cual, sin aviso ni cambio. Verificado con datos reales en el proyecto de
+  Supabase (issue #79, criterio de verificación previa) que la versión
+  original de ambas, restringida a `estado = 'pendiente'`, era ciega a una
+  sesión ya reasignada y puesta `en_curso` — reproducía exactamente el
+  síntoma reportado.
+  `sincronizar_entrenador_sesion_planificada_hoy()` cambió además su tipo de
+  retorno (de `void` a `TABLE`, recreada con `DROP FUNCTION` + `CREATE OR
+  REPLACE`): cuando de verdad sustituye a un entrenador ya reasignado (caso
+  B con "cambiar también esta sesión"), devuelve el contexto (equipo,
+  pabellón, cancha, fecha/hora, id del entrenador saliente, nombre del
+  nuevo) para que el cliente dispare el email a quien pierde la sesión de
+  hoy (`lib/notificarIncidencia.ts` → `notificarCambioEntrenadorSesion()`,
+  ruta `/api/notificar-cambio-entrenador-sesion`); en el caso A y en "solo
+  futuros entrenamientos" no devuelve fila, y no se envía ningún email.
+  En el cliente, el aviso al admin cuando hay conflicto (caso B) es un modal
+  propio con tres botones visibles a la vez —
+  `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx`, reutilizado
+  desde la ficha de equipo—: "Cambiar también esta sesión", "Solo futuros
+  entrenamientos" y "Cancelar" (no guarda nada, vuelve a la vista normal).
+  El estado que decide cuándo mostrarlo vive en el hook
+  `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`):
+  `pedirDecision()` llama a la RPC y, si hay conflicto, deja pendiente una
+  promesa que `decidir()` resuelve con el botón que pulse el admin. Una
+  versión intermedia usó dos `confirm()` nativos encadenados en vez del
+  modal — descartada tras probarla por ser demasiado trabajo y texto para
+  una decisión tan simple. Llamadas desde
   `app/admin/horarios/FilaHorario.tsx` y
-  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx` (vía el helper compartido
-  `lib/sincronizarEntrenadorHorario.ts`) tras guardar un cambio de
-  `entrenador_habitual_id`.
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx` alrededor de guardar un
+  cambio de `entrenador_habitual_id`.
 - **`actualizar_balones_automatico(sesion_id, valor)`** — `PLPGSQL SECURITY
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el
