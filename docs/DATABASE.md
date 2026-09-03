@@ -48,7 +48,9 @@ sobre `auth.users` (no sobre `perfiles`) que ejecuta `gestionar_nuevo_usuario()`
 entrenador principal/secundario, ya en contexto admin); la lista de
 entrenadores para reasignar en `app/entrenador/sesion/[id]/page.tsx`
 (prop de `PantallaSesion.tsx`) ya no consulta esta tabla directamente —
-usa `entrenadores_activos()`.
+usa `entrenadores_activos()`; `app/entrenador/cuadrante/page.tsx` tampoco
+la consulta directamente para el nombre del entrenador principal — usa
+`nombres_perfiles()`.
 
 ---
 
@@ -148,7 +150,12 @@ DEFAULT 90`, `created_at`.
 `estadisticas_entrenadores()` para calcular "sesiones esperadas", desde
 `asegurarSesionesDeHoy()` (código de aplicación) para generar `sesiones`, y
 el borrado pasa por la RPC `borrar_horario_recurrente()` (en vez de un
-`DELETE` directo) para poder resolver conflictos huérfanos de camino.
+`DELETE` directo) para poder resolver conflictos huérfanos de camino. Desde
+la corrección del bug #71, editar `entrenador_habitual_id` desde el admin
+también dispara `comprobar_reasignacion_sesion_planificada_hoy()` +
+`sincronizar_entrenador_sesion_planificada_hoy()`, para reconciliar la
+sesión de HOY de ese horario si ya se había materializado con el
+entrenador anterior.
 
 **Archivos que la usan:** `admin/horarios/*`, `admin/equipos/[id]/*`
 (alta/edición desde la ficha del equipo, con comprobación de solapamiento en
@@ -227,6 +234,14 @@ sesión de un mismo horario el mismo día.
   email al admin, igual que con una incidencia reportada a mano. Cierra el
   hueco simétrico al de `crear_entrenamiento_puntual()` (bug "sesiones
   puntuales superpuestas" — ver `docs/TODO.md`).
+
+**Nota:** `duracion_minutos` se copia del horario planificado al generar
+la sesión (`asegurarSesionesDeHoy()`) — bug corregido: antes se dejaba en
+`NULL`, y como toda comprobación de conflicto usa
+`coalesce(duracion_minutos, 90)`, un horario con duración distinta de 90
+minutos se trataba como si durara 90 exactamente en cualquier chequeo de
+solapamiento, dando falsos conflictos con el siguiente horario de la
+misma cancha aunque no hubiera solape real.
 
 **Archivos que la usan:** `lib/generarSesiones.ts` (alta),
 `app/entrenador/page.tsx`, `app/entrenador/sesion/[id]/*` (edición de
@@ -475,6 +490,26 @@ defecto de Supabase; la seguridad real la da la lógica interna
   hasta entonces dependía de una policy de fila que no podía impedir
   pedir también la columna `email` — mismo patrón que
   `cuadrante_entrenamientos_puntuales()`.
+- **`nombres_perfiles(p_ids)`** — `SQL STABLE SECURITY DEFINER`, `SET
+  "search_path" TO 'public'`. Mismo patrón que `entrenadores_activos()`
+  (expone solo `id` y `nombre`, nunca `email`) pero por lista explícita de
+  ids en vez de "todos los entrenadores activos" — necesaria para poder
+  resolver el nombre de un entrenador aunque esté desactivado. Corrige un
+  bug detectado por el usuario al probar la corrección del #71: en
+  `app/entrenador/cuadrante`, el nombre del entrenador principal de cada
+  equipo se pedía con un `join` embebido directo a `perfiles`
+  (`perfiles!equipos_entrenador_principal_id_fkey`), sujeto a la policy de
+  SELECT de esa tabla (`id = auth.uid() OR es_admin()`) — así que
+  devolvía `null` ("Sin asignar") para cualquier entrenador que no fuera
+  precisamente el principal del equipo que estaba mirando (no solo tras
+  una reasignación: le pasaba a cualquiera con cualquier equipo ajeno).
+  Ampliado su uso, ya en la misma revisión del issue #71, a resolver de una
+  sola llamada todos los nombres de entrenador que puedan hacer falta en un
+  cuadrante (principal y secundario del equipo, habitual del horario, real
+  de la sesión o del puntual) — usada desde
+  `app/entrenador/cuadrante/page.tsx` y, por consistencia de cálculo de rol
+  con la vista de entrenador (aunque ahí no haría falta por RLS, admin ya
+  tiene acceso completo), también desde `app/admin/cuadrante/page.tsx`.
 - **`balones_disponibles_cancha(cancha_id, tipo_balon)`** — calcula
   balones asignados menos perdidos en sesiones/partidos de ese tipo. Única
   versión vigente desde la deuda técnica #43 (antes coexistía con una
@@ -650,7 +685,15 @@ defecto de Supabase; la seguridad real la da la lógica interna
   ocultarlas, las sesiones puntuales ya `cancelada` con su motivo y botón
   "Deshacer" — el filtro `estado <> 'cancelada'` que tenía al principio se
   retiró en la misma ampliación que dejó de ocultar las ocurrencias
-  canceladas de horarios planificados (ver `docs/CURRENT_STATE.md`).
+  canceladas de horarios planificados (ver `docs/CURRENT_STATE.md`). Desde
+  la corrección del issue #71 también expone `entrenador_real_id` —
+  necesario para que los cuadrantes (admin y entrenador) calculen el rol
+  del entrenador que de verdad lleva ese puntual (principal/segundo/
+  temporal, vía `lib/rolEntrenador.ts`) en vez de mostrar siempre al
+  entrenador principal del equipo; `entrenador_principal_nombre` se
+  mantiene por compatibilidad pero ninguna pantalla lo consume ya (ambos
+  cuadrantes resuelven todos los nombres de una vez con
+  `nombres_perfiles()`).
 - **`estadisticas_entrenadores(desde, hasta[, tipo_liga])`** — `PLPGSQL
   SECURITY DEFINER`, exige `es_admin()` internamente. Calcula sesiones
   esperadas (desde `horarios_recurrentes`, sin filtrar `sesiones`),
@@ -666,6 +709,33 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `entrenador_real_id` y, si la sesión no está finalizada, la vuelve a
   `pendiente` y resetea `balones_recibidos_confirmado`; registra el evento
   en `historial_reasignaciones`.
+- **`comprobar_reasignacion_sesion_planificada_hoy(p_horario_id)`** /
+  **`sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
+  p_deshacer_reasignacion)`** — `PLPGSQL SECURITY DEFINER`, ambas
+  restringidas a `es_admin()` (nuevas, corrección del bug #71: cambiar el
+  entrenador de un horario planificado no se reflejaba en la vista de
+  entrenador). Causa original: `asegurarSesionesDeHoy()` materializa la
+  sesión de hoy con un `upsert` `ON CONFLICT ... DO NOTHING`; si esa sesión
+  ya existía (el entrenador anterior ya había entrado a `/entrenador` antes
+  de que el admin cambiara `entrenador_habitual_id`), el cambio nunca la
+  alcanzaba — el entrenador nuevo no la veía, el antiguo la seguía viendo.
+  `comprobar_reasignacion_sesion_planificada_hoy()` es de solo lectura:
+  devuelve una fila (con el nombre de quien la lleva) si la sesión de hoy
+  de ese horario sigue `pendiente` y ya fue reasignada manualmente (vía
+  `reasignar_sesion()`) a alguien distinto del entrenador habitual
+  original — el cliente la llama antes de guardar el cambio de entrenador,
+  para saber si hace falta preguntar. `sincronizar_entrenador_sesion_planificada_hoy()`
+  aplica el cambio: si no había reasignación manual, sincroniza siempre
+  `entrenador_asignado_id` y `entrenador_real_id` con el nuevo
+  `entrenador_habitual_id`, sin preguntar; si sí la había, deja la sesión
+  completamente intacta salvo que `p_deshacer_reasignacion = true`
+  (decisión explícita del admin en un `confirm()`, nunca automática). En
+  ambos casos, solo toca la sesión de HOY mientras siga `pendiente` — una
+  ya `en_curso`, `finalizada` o `cancelada` no se modifica. Llamadas desde
+  `app/admin/horarios/FilaHorario.tsx` y
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx` (vía el helper compartido
+  `lib/sincronizarEntrenadorHorario.ts`) tras guardar un cambio de
+  `entrenador_habitual_id`.
 - **`actualizar_balones_automatico(sesion_id, valor)`** — `PLPGSQL SECURITY
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el

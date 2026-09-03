@@ -93,6 +93,42 @@ horarios, entrenadores, incidencias y estadísticas.
 - Segundo entrenador por equipo, con visibilidad propia de sesiones.
 - Reasignación de sesiones entre entrenadores, con histórico
   (`historial_reasignaciones`) y ranking en `/admin/reasignaciones`.
+- Al editar el entrenador de un horario planificado desde el admin
+  (`app/admin/horarios/FilaHorario.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`), si la sesión de HOY de
+  ese horario ya se había materializado con el entrenador anterior, se
+  reconcilia automáticamente con el nuevo (RPC
+  `sincronizar_entrenador_sesion_planificada_hoy`) — antes se quedaba
+  para siempre con el entrenador antiguo, y el nuevo entrenador no la veía
+  en su lista de hoy (bug #71). Si esa sesión ya había sido reasignada
+  manualmente a otra persona (`reasignar_sesion()`), el admin recibe un
+  aviso (`confirm()`) preguntando si quiere deshacer la reasignación o
+  dejarla como está — nunca se decide en silencio.
+- Al generar la sesión de hoy de un horario planificado
+  (`asegurarSesionesDeHoy()`), se copia su `duracion_minutos` real — antes
+  se quedaba en `NULL` y toda comprobación de conflicto la trataba como si
+  durara 90 minutos exactamente, dando falsos conflictos entre horarios
+  consecutivos con duración distinta de 90 min (detectado al revisar el
+  diagnóstico de coherencia de entrenamientos).
+- Tanto `/admin/cuadrante` como `/entrenador/cuadrante` muestran, para
+  cada entrada, el entrenador que de verdad la lleva — `entrenador_real_id`
+  de la sesión ya materializada (planificada o puntual), o
+  `entrenador_habitual_id` del horario si la ocurrencia todavía no tiene
+  sesión generada — con su rol correcto (**Entrenador principal**,
+  **Segundo entrenador**, **Entrenador temporal**, o **Sin asignar**),
+  vía `lib/rolEntrenador.ts`. Antes ambos cuadrantes mostraban siempre el
+  entrenador principal DEL EQUIPO bajo una etiqueta fija "Entrenador
+  principal", sin contemplar los otros dos roles ni distinguir el
+  entrenador real de una sesión/horario en concreto — parte del bug #71
+  que quedó sin cerrar del todo en la corrección original (el issue
+  original ya pedía este comportamiento en su "Comportamiento esperado",
+  detectado al repasarlo de nuevo después de cerrar la corrección inicial).
+  Los nombres se resuelven de una sola vez con la RPC `nombres_perfiles()`
+  (que en `/entrenador/cuadrante` además evita el bloqueo del RLS de
+  `perfiles` que sufre un `join` embebido directo hecho desde la sesión de
+  un entrenador cualquiera). La RPC `cuadrante_entrenamientos_puntuales()`
+  expone ahora también `entrenador_real_id` para poder calcular el rol de
+  los puntuales igual que el resto.
 - Incidencias con foto (Red/Poste/Material/Otra), subida a Storage
   (bucket `incidencias`) y notificación por email HTML a los admins
   (`app/api/notificar-incidencia`).

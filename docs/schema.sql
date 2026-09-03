@@ -516,6 +516,36 @@ $$;
 ALTER FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer) OWNER TO "postgres";
 
 
+
+CREATE OR REPLACE FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") RETURNS TABLE("sesion_id" "uuid", "entrenador_real_nombre" "text")
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede consultar esto';
+  end if;
+
+  -- Devuelve una fila solo si la sesión de HOY de este horario sigue
+  -- 'pendiente' y ya fue reasignada manualmente (entrenador_real_id
+  -- distinto de entrenador_asignado_id) — el cliente la usa para decidir
+  -- si hace falta preguntar al admin antes de llamar a
+  -- sincronizar_entrenador_sesion_planificada_hoy().
+  return query
+  select s.id, p.nombre
+  from sesiones s
+  join perfiles p on p.id = s.entrenador_real_id
+  where s.horario_recurrente_id = p_horario_id
+    and s.estado = 'pendiente'
+    and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
+    and s.entrenador_real_id is distinct from s.entrenador_asignado_id;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90, "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -613,7 +643,7 @@ $$;
 ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text")
+CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -628,6 +658,7 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
     eq.entrenador_principal_id,
     eq.entrenador_secundario_id,
     ep.nombre,
+    s.entrenador_real_id,
     p.id,
     p.nombre,
     c.id,
@@ -880,6 +911,20 @@ $$;
 ALTER FUNCTION "public"."gestionar_nuevo_usuario"() OWNER TO "postgres";
 
 
+
+CREATE OR REPLACE FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select id, nombre
+  from perfiles
+  where id = any(p_ids);
+$$;
+
+
+ALTER FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1105,6 +1150,54 @@ $$;
 
 
 ALTER FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") OWNER TO "postgres";
+
+
+
+CREATE OR REPLACE FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean DEFAULT false) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_entrenador_habitual uuid;
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede sincronizar el entrenador de una sesión planificada';
+  end if;
+
+  select entrenador_habitual_id into v_entrenador_habitual
+    from horarios_recurrentes
+   where id = p_horario_id;
+
+  if not found then
+    raise exception 'Horario planificado no encontrado';
+  end if;
+
+  -- Solo afecta a la sesión de HOY de este horario, y solo mientras siga
+  -- 'pendiente' (una sesión ya en curso, finalizada o cancelada no se toca).
+  -- Si nadie la había reasignado manualmente (entrenador_real_id sigue
+  -- igual que entrenador_asignado_id), se sincroniza siempre con el nuevo
+  -- entrenador habitual, sin preguntar. Si ya hubo una reasignación manual
+  -- (ver reasignar_sesion()), la sesión se deja completamente intacta salvo
+  -- que el admin haya confirmado explícitamente deshacerla
+  -- (p_deshacer_reasignacion = true) — ver
+  -- comprobar_reasignacion_sesion_planificada_hoy(), que se llama antes
+  -- desde el cliente para saber si hace falta preguntar.
+  update sesiones
+     set entrenador_asignado_id = v_entrenador_habitual,
+         entrenador_real_id = v_entrenador_habitual
+   where horario_recurrente_id = p_horario_id
+     and estado = 'pendiente'
+     and (fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
+     and (
+       p_deshacer_reasignacion
+       or entrenador_real_id is not distinct from entrenador_asignado_id
+     );
+end;
+$$;
+
+
+ALTER FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) OWNER TO "postgres";
+
 
 SET default_tablespace = '';
 
@@ -1806,6 +1899,12 @@ GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid
 
 
 
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
@@ -1813,6 +1912,8 @@ GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid
 
 
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "anon";
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
 
 
 
@@ -1831,6 +1932,12 @@ GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "anon";
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "anon";
+GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "service_role";
 
 
 
@@ -1861,6 +1968,12 @@ GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "service_r
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "anon";
+GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "service_role";
 
 
 

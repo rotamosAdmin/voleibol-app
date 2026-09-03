@@ -25,7 +25,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
 
   const { data: horarios, error: errorHorarios } = await supabase
     .from('horarios_recurrentes')
-    .select('id, equipo_id, cancha_id, hora_inicio, entrenador_habitual_id, equipos(tipo_liga)')
+    .select('id, equipo_id, cancha_id, hora_inicio, duracion_minutos, entrenador_habitual_id, equipos(tipo_liga)')
     .eq('entrenador_habitual_id', usuarioId)
     .eq('dia_semana', diaSemana)
     .lte('vigente_desde', fechaISO)
@@ -59,6 +59,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
             entrenador_asignado_id: horario.entrenador_habitual_id,
             entrenador_real_id: horario.entrenador_habitual_id,
             fecha_hora: construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5)),
+            duracion_minutos: horario.duracion_minutos,
             tipo_balon: tipoBalon,
             balones_recibidos: 0,
             estado: 'cancelada' as const,
@@ -78,6 +79,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
           entrenador_asignado_id: horario.entrenador_habitual_id,
           entrenador_real_id: horario.entrenador_habitual_id,
           fecha_hora: construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5)),
+          duracion_minutos: horario.duracion_minutos,
           tipo_balon: tipoBalon,
           balones_recibidos: disponibles ?? 0,
           estado: 'pendiente' as const,

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { nombreDia } from '@/lib/diasSemana'
+import { sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 
 type Cancha = { id: string; nombre: string }
@@ -48,6 +49,8 @@ export default function FilaHorario({
     setProcesando(true)
     setError(null)
 
+    const entrenadorCambio = entrenadorId !== (horario.entrenador_habitual_id ?? '')
+
     const { error } = await supabase
       .from('horarios_recurrentes')
       .update({
@@ -59,12 +62,17 @@ export default function FilaHorario({
       })
       .eq('id', horario.id)
 
-    setProcesando(false)
-
     if (error) {
+      setProcesando(false)
       setError('No se ha podido guardar: ' + error.message)
       return
     }
+
+    if (entrenadorCambio) {
+      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id)
+    }
+
+    setProcesando(false)
     setEditando(false)
     router.refresh()
   }
