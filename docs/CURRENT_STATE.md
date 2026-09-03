@@ -32,7 +32,21 @@ horarios, entrenadores, incidencias y estadísticas.
   (`app/entrenador/sesion/[id]`).
 - Entrenamiento puntual, con detección de conflicto de horario por
   solapamiento real (`app/entrenador/puntual`, RPC `crear_entrenamiento_puntual`
-  + `comprobar_conflicto_horario`).
+  + `comprobar_conflicto_horario`). Tanto el entrenamiento puntual como el
+  horario planificado (creación y edición, `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`
+  y `FilaHorarioEquipo.tsx`) admiten una hora de fin numéricamente menor que
+  la de inicio, entendiéndola como que el entrenamiento cruza la medianoche
+  (p. ej. 23:30 a 00:30 = 60 minutos) en vez de rechazarla — antes el
+  cálculo de duración restaba las horas en bruto y dejaba el guardado
+  bloqueado con "la hora de fin debe ser posterior a la de inicio" (bug
+  #10). La duración de un entrenamiento (puntual o planificado) está
+  limitada a 3 horas; los partidos, sin interfaz construida todavía, no
+  comparten este límite. La detección de conflictos de horario (RPC
+  `comprobar_conflicto_horario`, `crear_entrenamiento_puntual`,
+  `sesion_sigue_en_conflicto`, y las comprobaciones de solape en el cliente
+  al crear/editar un horario planificado o importar CSV) contempla también
+  el solapamiento entre horarios de días de la semana consecutivos cuando
+  uno de ellos cruza la medianoche.
 - Borrado de entrenamientos puntuales por el admin, desde la ficha del
   equipo (`app/admin/equipos/[id]`) y desde el cuadrante semanal
   (`app/admin/cuadrante`), vía RPC `borrar_entrenamiento_puntual` — con

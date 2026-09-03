@@ -24,6 +24,20 @@ function minutosAHora(totalMinutos: number): string {
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
 
+// Límite de duración para un entrenamiento (los partidos, sin implementar
+// todavía, no tienen por qué compartir este tope).
+const DURACION_MAXIMA_MINUTOS = 180
+
+// Duración real entre dos horas del día, contemplando que el entrenamiento
+// cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
+// negativo). Aritmética pura sobre las horas introducidas por el usuario —
+// no depende de la hora ni la zona horaria del servidor.
+function duracionEnMinutos(horaInicio: string, horaFin: string): number {
+  if (horaInicio === horaFin) return 0
+  const diferencia = aMinutos(horaFin) - aMinutos(horaInicio)
+  return diferencia > 0 ? diferencia : diferencia + 1440
+}
+
 export default function PaginaEntrenamientoPuntual() {
   const router = useRouter()
   const supabase = crearClienteSupabase()
@@ -105,10 +119,15 @@ export default function PaginaEntrenamientoPuntual() {
       return
     }
 
-    const duracionMinutos = aMinutos(horaFin) - aMinutos(hora)
+    const duracionMinutos = duracionEnMinutos(hora, horaFin)
 
     if (duracionMinutos <= 0) {
-      setError('La hora de fin debe ser posterior a la hora de inicio.')
+      setError('La hora de fin debe ser distinta de la hora de inicio.')
+      return
+    }
+
+    if (duracionMinutos > DURACION_MAXIMA_MINUTOS) {
+      setError('Un entrenamiento no puede durar más de 3 horas.')
       return
     }
 

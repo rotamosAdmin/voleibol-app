@@ -465,9 +465,17 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
     SET "search_path" TO 'public'
     AS $$
   with parametros as (
-    select
-      (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local,
-      extract(dow from (p_fecha_hora at time zone 'Europe/Madrid'))::int as dia_semana_local
+    select (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local
+  ),
+  -- Ocurrencias candidatas de ayer, hoy y mañana (relativas a fecha_local):
+  -- un horario recurrente que cruza la medianoche puede solaparse con la
+  -- franja comprobada aunque su día de la semana no coincida con el de
+  -- p_fecha_hora (bug #10).
+  dias_candidatos as (
+    select (par.fecha_local + d.desplazamiento)::date as fecha_ocurrencia,
+           extract(dow from par.fecha_local + d.desplazamiento)::int as dia_semana_ocurrencia
+    from parametros par
+    cross join (values (-1), (0), (1)) as d(desplazamiento)
   )
   select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
   from sesiones s
@@ -479,36 +487,35 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
 
   union all
 
-  -- Horarios recurrentes vigentes ese día que todavía no tienen una sesión
-  -- generada para esta fecha (se generan de forma perezosa) — sin esto,
-  -- ese hueco es invisible para el chequeo de arriba, que solo mira
-  -- "sesiones" ya materializadas.
+  -- Horarios recurrentes vigentes cuya ocurrencia (de ayer, hoy o mañana)
+  -- todavía no tiene una sesión generada para esa fecha (se generan de
+  -- forma perezosa) — sin esto, ese hueco es invisible para el chequeo de
+  -- arriba, que solo mira "sesiones" ya materializadas.
   select
     null::uuid,
     eq.nombre,
     left(h.hora_inicio::text, 5)
   from horarios_recurrentes h
   join equipos eq on eq.id = h.equipo_id
-  cross join parametros par
+  join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
   where h.cancha_id = p_cancha_id
-    and h.dia_semana = par.dia_semana_local
-    and h.vigente_desde <= par.fecha_local
-    and (h.vigente_hasta is null or h.vigente_hasta >= par.fecha_local)
-    and ((par.fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+    and h.vigente_desde <= dc.fecha_ocurrencia
+    and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
+    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
           < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora
-          < ((par.fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
       where s2.horario_recurrente_id = h.id
         and s2.estado <> 'cancelada'
-        and (s2.fecha_hora at time zone 'Europe/Madrid')::date = par.fecha_local
+        and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
       where hoc.horario_recurrente_id = h.id
-        and hoc.fecha = par.fecha_local
+        and hoc.fecha = dc.fecha_ocurrencia
     );
 $$;
 
@@ -573,7 +580,6 @@ declare
   v_conflicto record;
   v_hay_conflicto boolean := false;
   v_fecha_local date;
-  v_dia_semana_local integer;
 begin
   insert into sesiones (
     horario_recurrente_id, equipo_id, cancha_id,
@@ -605,34 +611,38 @@ begin
   end loop;
 
   -- Conflicto con horarios recurrentes vigentes cuya sesión de este día
-  -- todavía no se ha generado (se generan de forma perezosa al entrar el
-  -- entrenador habitual a su cuadrante) — sin esto, ese hueco es invisible
-  -- para el chequeo de arriba, que solo mira "sesiones" ya materializadas.
+  -- todavía no se ha generado. Se comprueban las ocurrencias de ayer, hoy y
+  -- mañana (relativas a la fecha local): un horario que cruza la
+  -- medianoche puede solaparse aunque su día de la semana no coincida con
+  -- el de p_fecha_hora (bug #10).
   v_fecha_local := (p_fecha_hora at time zone 'Europe/Madrid')::date;
-  v_dia_semana_local := extract(dow from (p_fecha_hora at time zone 'Europe/Madrid'))::int;
 
   if exists (
     select 1
     from horarios_recurrentes h
+    join (
+      select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
+             extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
+      from generate_series(-1, 1) as gs(desplazamiento)
+    ) dc on dc.dia_semana_ocurrencia = h.dia_semana
     where h.cancha_id = p_cancha_id
-      and h.dia_semana = v_dia_semana_local
-      and h.vigente_desde <= v_fecha_local
-      and (h.vigente_hasta is null or h.vigente_hasta >= v_fecha_local)
-      and ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+      and h.vigente_desde <= dc.fecha_ocurrencia
+      and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
+      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
             < p_fecha_hora + make_interval(mins => p_duracion_minutos)
       and p_fecha_hora
-            < ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s2
         where s2.horario_recurrente_id = h.id
           and s2.estado <> 'cancelada'
-          and (s2.fecha_hora at time zone 'Europe/Madrid')::date = v_fecha_local
+          and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
       and not exists (
         select 1 from horarios_ocurrencias_canceladas hoc
         where hoc.horario_recurrente_id = h.id
-          and hoc.fecha = v_fecha_local
+          and hoc.fecha = dc.fecha_ocurrencia
       )
   ) then
     v_hay_conflicto := true;
@@ -1121,7 +1131,6 @@ CREATE OR REPLACE FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "u
 declare
   v_sesion record;
   v_fecha_local date;
-  v_dia_semana_local integer;
 begin
   select cancha_id, fecha_hora, duracion_minutos, horario_recurrente_id
     into v_sesion
@@ -1133,7 +1142,6 @@ begin
   end if;
 
   v_fecha_local := (v_sesion.fecha_hora at time zone 'Europe/Madrid')::date;
-  v_dia_semana_local := extract(dow from (v_sesion.fecha_hora at time zone 'Europe/Madrid'))::int;
 
   return exists (
     select 1
@@ -1144,23 +1152,31 @@ begin
       and s2.fecha_hora < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
       and v_sesion.fecha_hora < s2.fecha_hora + make_interval(mins => coalesce(s2.duracion_minutos, 90))
   ) or exists (
+    -- Se comprueban las ocurrencias de ayer, hoy y mañana (relativas a la
+    -- fecha local de la sesión): un horario que cruza la medianoche puede
+    -- solaparse aunque su día de la semana no coincida con el de la sesión
+    -- comprobada (bug #10).
     select 1
     from horarios_recurrentes h
+    join (
+      select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
+             extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
+      from generate_series(-1, 1) as gs(desplazamiento)
+    ) dc on dc.dia_semana_ocurrencia = h.dia_semana
     where h.cancha_id = v_sesion.cancha_id
       and (v_sesion.horario_recurrente_id is null or h.id <> v_sesion.horario_recurrente_id)
-      and h.dia_semana = v_dia_semana_local
-      and h.vigente_desde <= v_fecha_local
-      and (h.vigente_hasta is null or h.vigente_hasta >= v_fecha_local)
-      and ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+      and h.vigente_desde <= dc.fecha_ocurrencia
+      and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
+      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
             < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
       and v_sesion.fecha_hora
-            < ((v_fecha_local + h.hora_inicio) at time zone 'Europe/Madrid')
+            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s3
         where s3.horario_recurrente_id = h.id
           and s3.estado <> 'cancelada'
-          and (s3.fecha_hora at time zone 'Europe/Madrid')::date = v_fecha_local
+          and (s3.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
   );
 end;
