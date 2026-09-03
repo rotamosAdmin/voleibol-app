@@ -186,6 +186,67 @@
 
 ## Bugs
 
+- **[Implementado en `bugfix/10-midnight-trainings`] Entrenamientos que
+  cruzan la medianoche no se podían registrar (issue #10).** Reportado por
+  el usuario: el club tiene entrenamientos, tanto planificados como
+  puntuales, que empiezan tarde y terminan pasada la medianoche (p. ej.
+  23:30–00:30), y la aplicación rechazaba el guardado con "la hora de fin
+  debe ser posterior a la de inicio". Causa: en los cuatro sitios donde se
+  introducen hora de inicio y hora de fin de un entrenamiento
+  (`app/entrenador/puntual/page.tsx`,
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
+  `app/api/importar-horarios/route.ts`), la duración se calculaba restando
+  minutos-del-día en bruto (`aMinutos(horaFin) - aMinutos(horaInicio)`); si
+  el entrenamiento cruza la medianoche esa resta sale negativa y se
+  rechazaba como rango inválido. Corregido con `duracionEnMinutos()` (misma
+  función duplicada en los cuatro archivos, mismo patrón que ya seguían
+  `aMinutos`/`minutosAHora`): cuando la resta sale ≤ 0 se suman 24h en vez
+  de rechazar, aritmética pura sobre las horas `HH:MM` introducidas por el
+  usuario/CSV, sin depender en ningún momento de la hora ni la zona horaria
+  del servidor. De paso, y por indicación explícita del usuario, se añadió
+  un límite de duración de **3 horas** para un entrenamiento (con mensaje
+  de error propio, distinto del de "hora de fin igual a la de inicio", que
+  se sigue rechazando) — los partidos, sin interfaz construida todavía, no
+  comparten este límite si en el futuro se implementan.
+
+  **Criterio de aceptación de la propia issue, no solo permitir guardar:
+  corregir también la detección de conflictos de horario en la misma
+  cancha para que no deje pasar solapamientos reales una vez se permiten
+  estos entrenamientos.** Revisando `docs/schema.sql` se confirmó que tres
+  funciones `SECURITY DEFINER` (`comprobar_conflicto_horario()`,
+  `crear_entrenamiento_puntual()`, `sesion_sigue_en_conflicto()`)
+  contrastaban un horario recurrente contra una fecha comprobada exigiendo
+  que su `dia_semana` coincidiera exactamente con el de esa fecha — un
+  horario "lunes 23:30–00:30" era invisible para el chequeo de un
+  entrenamiento puntual del martes a las 00:15, porque el chequeo solo
+  miraba horarios con `dia_semana` = martes (falso negativo real, no
+  hipotético). El chequeo contra `sesiones` ya materializadas no tenía este
+  problema (usa aritmética de `timestamptz` real, que cruza la medianoche
+  sin más), así que solo hacía falta corregir el contraste contra
+  `horarios_recurrentes` no materializados. Corregido generalizando las tres
+  funciones para comparar contra las ocurrencias de ayer, hoy y mañana
+  (relativas a la fecha local comprobada) en vez de solo "hoy" — cubre tanto
+  un horario tardío del día anterior que todavía no ha terminado como uno
+  tempranero del día siguiente que empieza antes de que termine un horario
+  tardío de hoy, en ambas direcciones (el que cruza la medianoche puede ser
+  el que ya existía o el que se está creando/editando). Mismo problema y
+  misma corrección en las comprobaciones de solape del lado cliente/API
+  (`FormularioHorarioEquipo.tsx`, `FilaHorarioEquipo.tsx`,
+  `importar-horarios/route.ts`, que comparan un horario recurrente nuevo o
+  editado contra los ya existentes): se amplió la consulta para traer
+  también los horarios del día anterior y del siguiente, y se sustituyó la
+  comparación de minutos-del-mismo-día por `seSolapanHorarios()` (misma
+  función duplicada en los tres archivos), que desplaza ±24h el horario del
+  día adyacente antes de comparar. Verificado con `npx tsc --noEmit` (sin
+  errores) y `npm run lint` (mismos 138 errores preexistentes, ninguno
+  nuevo en los archivos tocados). Archivos: `docs/schema.sql`,
+  `supabase/conflicto_horario_medianoche.sql` (nuevo — hay que ejecutarlo en
+  el SQL Editor de Supabase), `app/entrenador/puntual/page.tsx`,
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
+  `app/api/importar-horarios/route.ts`.
+
 - **[Implementado en `feature/79-cambio-entrenador-habitual`] Cambiar el
   entrenador habitual de una planificación respetando una reasignación ya
   hecha para la sesión de hoy (issue #79).** Amplía el mecanismo del bug

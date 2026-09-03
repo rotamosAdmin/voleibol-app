@@ -522,7 +522,12 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `crear_entrenamiento_puntual()` al detectar un conflicto nuevo, pero
   aplicada hacia atrás sobre una sesión que ya existe). La usan
   `cancelar_entrenamiento()` y `borrar_horario_recurrente()` para decidir si
-  un aviso ya se puede resolver.
+  un aviso ya se puede resolver. Desde el fix del bug #10, el contraste
+  contra `horarios_recurrentes` no se limita al `dia_semana` de la sesión:
+  también comprueba las ocurrencias de ayer y de mañana (relativas a la
+  fecha local de la sesión), para no dejar pasar sin detectar el
+  solapamiento de un horario que cruza la medianoche (ver
+  `comprobar_conflicto_horario()` más abajo para el detalle del mecanismo).
 - **`cancelar_entrenamiento(p_sesion_id, p_motivo)`** — `PLPGSQL SECURITY
   DEFINER`. Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx`
   para cancelar un entrenamiento (issue #4 amplió esta función, que ya
@@ -645,7 +650,18 @@ defecto de Supabase; la seguridad real la da la lógica interna
   para la fecha que aparece en los emails). Desde issue #4, también excluye
   del cálculo cualquier ocurrencia de `horarios_recurrentes` con una fila en
   `horarios_ocurrencias_canceladas` para esa fecha — un hueco cancelado no
-  puede generar un aviso de conflicto.
+  puede generar un aviso de conflicto. Desde el fix del bug #10 (entrenamientos
+  que cruzan la medianoche), el contraste contra `horarios_recurrentes` ya no
+  se limita al `dia_semana` de `p_fecha_hora`: antes, un horario "lunes
+  23:30–00:30" era invisible para el chequeo de un entrenamiento del martes
+  de madrugada, porque solo se comparaba contra horarios con
+  `dia_semana` = martes (falso negativo). Ahora se comprueban las
+  ocurrencias de ayer, hoy y mañana (relativas a la fecha local de
+  `p_fecha_hora`) — cubre tanto un horario tardío del día anterior que
+  todavía no ha terminado como uno tempranero del día siguiente que empieza
+  antes de que termine un horario tardío de hoy. Mismo mecanismo aplicado en
+  `crear_entrenamiento_puntual()` y `sesion_sigue_en_conflicto()`. Script:
+  `supabase/conflicto_horario_medianoche.sql`.
 - **`comprobar_conflicto_al_generar_sesion()`** — función de trigger nueva
   (ver trigger homónimo en `sesiones`), complemento simétrico de lo
   anterior: comprueba conflictos en el momento en que una sesión recurrente
@@ -667,7 +683,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   sin duración, y con duración pero sin tipo de balón —, retiradas por no
   usarse; la app siempre llamó a la más completa). El aviso sigue siendo
   "blando": nunca
-  bloquea la creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Tras la
+  bloquea la creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Desde el
+  fix del bug #10, el contraste contra `horarios_recurrentes` no
+  materializados usa el mismo mecanismo de ocurrencias de ayer/hoy/mañana
+  que `comprobar_conflicto_horario()`, en vez de comparar solo contra el
+  `dia_semana` de `p_fecha_hora`. Tras la
   llamada RPC, `app/entrenador/puntual/page.tsx` comprueba si se creó esa
   incidencia y, si es así, llama a `/api/notificar-incidencia` para avisar
   por email al admin — la propia función SQL no envía el correo, solo

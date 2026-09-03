@@ -12,6 +12,37 @@ function aMinutos(horaHHMM: string): number {
   return h * 60 + m
 }
 
+// Límite de duración para un entrenamiento (los partidos, sin implementar
+// todavía, no tienen por qué compartir este tope).
+const DURACION_MAXIMA_MINUTOS = 180
+
+// Duración real entre dos horas del día, contemplando que el entrenamiento
+// cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
+// negativo). Aritmética pura sobre las horas del CSV — no depende de la
+// hora ni la zona horaria del servidor.
+function duracionEnMinutos(horaInicio: string, horaFin: string): number {
+  if (horaInicio === horaFin) return 0
+  const diferencia = aMinutos(horaFin) - aMinutos(horaInicio)
+  return diferencia > 0 ? diferencia : diferencia + 1440
+}
+
+// Dos horarios semanales se solapan aunque tengan días de la semana
+// distintos, si uno de ellos cruza la medianoche: un horario del lunes que
+// termina el martes de madrugada puede coincidir con uno del propio martes.
+// inicio/fin son minutos "en bruto" (fin puede superar 1440 si cruza la
+// medianoche). Solo hace falta comparar días iguales o consecutivos — con
+// más de 24h de diferencia no pueden solaparse.
+function seSolapanHorarios(
+  diaA: number, inicioA: number, finA: number,
+  diaB: number, inicioB: number, finB: number
+): boolean {
+  const diasPorDelante = ((diaB - diaA) % 7 + 7) % 7 // cuántos días después de A cae B
+  if (diasPorDelante === 0) return inicioA < finB && inicioB < finA
+  if (diasPorDelante === 1) return inicioA < finB + 1440 && inicioB + 1440 < finA
+  if (diasPorDelante === 6) return inicioA < finB - 1440 && inicioB - 1440 < finA
+  return false
+}
+
 function horaValida(hora: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(hora)
 }
@@ -152,11 +183,19 @@ export async function POST(peticion: Request) {
     }
 
     const inicioMin = aMinutos(horaInicio)
-    const finMin = aMinutos(horaFin)
-    if (finMin <= inicioMin) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'La hora de fin debe ser posterior a la hora de inicio.' })
+    const duracionMin = duracionEnMinutos(horaInicio, horaFin)
+
+    if (duracionMin <= 0) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'La hora de fin debe ser distinta de la hora de inicio.' })
       continue
     }
+
+    if (duracionMin > DURACION_MAXIMA_MINUTOS) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Un entrenamiento no puede durar más de 3 horas.' })
+      continue
+    }
+
+    const finMin = inicioMin + duracionMin
 
     const pabellon = buscarPabellon(nombrePabellon)
     if (!pabellon) {
@@ -176,24 +215,26 @@ export async function POST(peticion: Request) {
       continue
     }
 
-    // Comprobar solapamiento con horarios YA existentes en esa cancha/día
+    // Comprobar solapamiento con horarios YA existentes en esa cancha — un
+    // horario que cruza la medianoche puede solaparse con uno del día
+    // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
     const conflictoExistente = (horariosExistentes ?? []).find((h: any) => {
-      if (h.cancha_id !== cancha.id || h.dia_semana !== diaSemana) return false
+      if (h.cancha_id !== cancha.id) return false
       const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
       if (!activo) return false
       const hInicio = aMinutos(h.hora_inicio.slice(0, 5))
       const hFin = hInicio + (h.duracion_minutos ?? 90)
-      return inicioMin < hFin && hInicio < finMin
+      return seSolapanHorarios(diaSemana, inicioMin, finMin, h.dia_semana, hInicio, hFin)
     })
     if (conflictoExistente) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Se solapa con un horario ya existente en esa cancha y día.' })
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Se solapa con un horario ya existente en esa cancha.' })
       continue
     }
 
     // Comprobar solapamiento con otras filas de este mismo CSV
     const conflictoEnLote = nuevosParaConflicto.find((n) =>
-      n.cancha_id === cancha.id && n.dia_semana === diaSemana &&
-      inicioMin < n.fin && n.inicio < finMin
+      n.cancha_id === cancha.id &&
+      seSolapanHorarios(diaSemana, inicioMin, finMin, n.dia_semana, n.inicio, n.fin)
     )
     if (conflictoEnLote) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: `Se solapa con la fila ${conflictoEnLote.fila} de este mismo archivo.` })
@@ -205,7 +246,7 @@ export async function POST(peticion: Request) {
       cancha_id: cancha.id,
       dia_semana: diaSemana,
       hora_inicio: horaInicio,
-      duracion_minutos: finMin - inicioMin,
+      duracion_minutos: duracionMin,
       entrenador_habitual_id: entrenador.id,
     })
 

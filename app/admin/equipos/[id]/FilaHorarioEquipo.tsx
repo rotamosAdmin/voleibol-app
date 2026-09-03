@@ -24,6 +24,37 @@ function minutosAHora(totalMinutos: number): string {
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
 
+// Límite de duración para un entrenamiento (los partidos, sin implementar
+// todavía, no tienen por qué compartir este tope).
+const DURACION_MAXIMA_MINUTOS = 180
+
+// Duración real entre dos horas del día, contemplando que el entrenamiento
+// cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
+// negativo). Aritmética pura sobre las horas introducidas por el usuario —
+// no depende de la hora ni la zona horaria del servidor.
+function duracionEnMinutos(horaInicio: string, horaFin: string): number {
+  if (horaInicio === horaFin) return 0
+  const diferencia = aMinutos(horaFin) - aMinutos(horaInicio)
+  return diferencia > 0 ? diferencia : diferencia + 1440
+}
+
+// Dos horarios semanales se solapan aunque tengan días de la semana
+// distintos, si uno de ellos cruza la medianoche: un horario del lunes que
+// termina el martes de madrugada puede coincidir con uno del propio martes.
+// inicio/fin son minutos "en bruto" (fin puede superar 1440 si cruza la
+// medianoche, ver duracionEnMinutos). Solo hace falta comparar días
+// iguales o consecutivos — con más de 24h de diferencia no pueden solaparse.
+function seSolapanHorarios(
+  diaA: number, inicioA: number, finA: number,
+  diaB: number, inicioB: number, finB: number
+): boolean {
+  const diasPorDelante = ((diaB - diaA) % 7 + 7) % 7 // cuántos días después de A cae B
+  if (diasPorDelante === 0) return inicioA < finB && inicioB < finA
+  if (diasPorDelante === 1) return inicioA < finB + 1440 && inicioB + 1440 < finA
+  if (diasPorDelante === 6) return inicioA < finB - 1440 && inicioB - 1440 < finA
+  return false
+}
+
 type Horario = {
   id: string
   dia_semana: number
@@ -88,10 +119,15 @@ export default function FilaHorarioEquipo({
       return
     }
 
-    const duracionNum = aMinutos(horaFin) - aMinutos(hora)
+    const duracionNum = duracionEnMinutos(hora, horaFin)
 
     if (duracionNum <= 0) {
-      setError('La hora de fin debe ser posterior a la hora de inicio.')
+      setError('La hora de fin debe ser distinta de la hora de inicio.')
+      return
+    }
+
+    if (duracionNum > DURACION_MAXIMA_MINUTOS) {
+      setError('Un entrenamiento no puede durar más de 3 horas.')
       return
     }
 
@@ -99,12 +135,15 @@ export default function FilaHorarioEquipo({
     setProcesando(true)
 
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const diaSemanaNum = Number(diaSemana)
 
+    // Un horario que cruza la medianoche puede solaparse con otro del día
+    // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
     const { data: existentes, error: errorConsulta } = await supabase
       .from('horarios_recurrentes')
-      .select('id, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
+      .select('id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
       .eq('cancha_id', canchaId)
-      .eq('dia_semana', Number(diaSemana))
+      .in('dia_semana', [(diaSemanaNum + 6) % 7, diaSemanaNum, (diaSemanaNum + 1) % 7])
       .neq('id', horario.id)
 
     if (errorConsulta) {
@@ -121,13 +160,13 @@ export default function FilaHorarioEquipo({
       if (!activo) return false
       const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
       const finExistente = inicioExistente + (h.duracion_minutos ?? 90)
-      return inicioNuevo < finExistente && inicioExistente < finNuevo
+      return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
     if (conflictos.length > 0) {
       setProcesando(false)
-      const lista = conflictos.map((c: any) => `${c.equipos?.nombre ?? '—'} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
-      setError(`No se puede guardar: se solapa con ${lista} en esa misma cancha y día.`)
+      const lista = conflictos.map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+      setError(`No se puede guardar: se solapa con ${lista} en esa misma cancha.`)
       return
     }
 
