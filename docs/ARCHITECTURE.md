@@ -26,9 +26,9 @@ voleibol-app/
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
-│   ├── login/page.tsx
-│   ├── recuperar-contrasena/page.tsx
-│   ├── restablecer-contrasena/page.tsx
+│   ├── login/page.tsx           # Tras signInWithPassword, comprueba perfiles.activo del propio perfil; si es false, cierra sesión y muestra el mismo error que unas credenciales incorrectas (issue #8)
+│   ├── recuperar-contrasena/page.tsx # Antes de resetPasswordForEmail, llama a /api/auth/comprobar-acceso; si el email pertenece a un perfil inactivo, no se envía el correo pero el mensaje de éxito en pantalla no cambia (issue #8)
+│   ├── restablecer-contrasena/page.tsx # Antes de updateUser, comprueba activo del propio perfil (sesión temporal del enlace); si es false, no permite fijar la contraseña (issue #8)
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
 │   │   ├── page.tsx             # Resumen (contadores)
@@ -51,6 +51,8 @@ voleibol-app/
 │   │       ├── BotonCancelarCuadrante.tsx # Cliente: selector de motivo + llamada a cancelar_entrenamiento o cancelar_ocurrencia_horario según si la ocurrencia ya tiene sesión generada; tras cancelar, dispara los emails de "conflicto resuelto" (si aplica) y "hueco liberado" — se reutiliza también desde app/entrenador/page.tsx (import fuera de su carpeta) para el botón de la lista de hoy
 │   │       └── BotonDeshacerCuadrante.tsx # Cliente: selector de motivo (2 valores) + llamada a deshacer_cancelacion_entrenamiento o deshacer_cancelacion_ocurrencia; tras deshacer, dispara el email de "hueco ocupado"
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
+│   │   ├── auth/comprobar-acceso/route.ts # POST — sin autenticación; consulta perfiles por email con service role y decide si /recuperar-contrasena debe llamar a resetPasswordForEmail; registra el intento en historial_intentos_acceso_bloqueado si el perfil existe e inactivo (issue #8)
+│   │   ├── auth/registrar-intento-login-bloqueado/route.ts # POST — usuario ya autenticado (aunque inactivo); registra en historial_intentos_acceso_bloqueado el intento de login, llamada desde app/login/page.tsx antes de cerrar la sesión (issue #8)
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
 │   │   ├── importar-horarios/route.ts   # POST — importa horarios recurrentes desde CSV (admin only)
@@ -135,6 +137,8 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
+| `/api/auth/comprobar-acceso` | POST | ninguna (pública) | Consulta `perfiles` por email con `SUPABASE_SERVICE_ROLE_KEY` y decide si `/recuperar-contrasena` debe llamar a `resetPasswordForEmail`; registra el intento en `historial_intentos_acceso_bloqueado` si el perfil existe pero está inactivo (issue #8). |
+| `/api/auth/registrar-intento-login-bloqueado` | POST | usuario autenticado (aunque inactivo) | Registra en `historial_intentos_acceso_bloqueado` un intento de login sobre un perfil inactivo. Llamada desde `app/login/page.tsx` justo tras autenticarse y detectar `activo = false`, antes de cerrar la sesión (issue #8). |
 | `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes que el nombre no esté repetido. |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
@@ -166,6 +170,28 @@ No comprueba **rol** — eso lo hace cada layout por su cuenta
 (`admin/layout.tsx` redirige a `/` si no es admin; `entrenador/layout.tsx`
 redirige a `/admin` si sí lo es).
 
+Desde el issue #8, además comprueba `perfiles.activo` en cada petición a una
+ruta protegida (no en las públicas — cada una de `/login`,
+`/recuperar-contrasena` y `/restablecer-contrasena` hace su propia
+comprobación con su propio mensaje, y cerrar la sesión ya desde `proxy.ts`
+les rompería ese flujo, en particular la sesión temporal de
+`/restablecer-contrasena`): si el usuario autenticado tiene `activo = false`,
+cierra su sesión y redirige a `/login` exactamente igual que a un no
+autenticado, sin ningún indicio del motivo.
+
+**`proxy.ts` intercepta también las rutas API** (el `matcher` solo excluye
+estáticos), no solo las páginas — esto rompió en la práctica al probar el
+issue #8 en producción (ver `docs/TODO.md`): `/api/auth/comprobar-acceso` se
+llama sin sesión y por eso está en `RUTAS_PUBLICAS` (si no lo estuviera, el
+proxy la redirigiría a `/login` antes de ejecutarse, devolviendo HTML donde
+el cliente espera JSON); `/api/auth/registrar-intento-login-bloqueado`
+necesita la sesión todavía viva de un perfil ya inactivo para poder
+auditar su propio bloqueo, así que está en una lista aparte,
+`RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO` (sigue exigiendo sesión — solo se salta
+el cierre automático de `activo`, para no cortar la petición antes de que
+la ruta inserte el registro). Cualquier ruta API nueva bajo `/api/auth/`
+debe revisar si necesita entrar en una de las dos listas.
+
 ## Autenticación
 
 Supabase Auth con email + contraseña. Alta de entrenadores por invitación
@@ -174,6 +200,15 @@ Supabase Auth con email + contraseña. Alta de entrenadores por invitación
 temporal que el propio enlace de Supabase concede. El perfil de aplicación
 (`perfiles`, con `rol` y `activo`) es una tabla separada de `auth.users`,
 enlazada 1:1 por `id` (FK con `ON DELETE CASCADE`).
+
+**Bloqueo de perfiles inactivos (issue #8):** un perfil con `activo = false`
+no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
+recuperación ni restablecimiento de contraseña —, y el bloqueo es
+indistinguible desde fuera de una cuenta inexistente (mismo mensaje que
+credenciales incorrectas en login; mismo mensaje de éxito genérico en
+recuperación, sin enviar el correo). Cada intento bloqueado en login o
+recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
+`docs/DATABASE.md`.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

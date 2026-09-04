@@ -186,6 +186,118 @@
 
 ## Bugs
 
+- **[Implementado en `feature/8-bloqueo-entrenador-inactivo`] Bloquear el
+  acceso de un entrenador inactivo — login y restablecimiento de contraseña
+  indistinguibles de una cuenta inexistente (issue #8).** Petición de Oiane: hasta esta historia,
+  `perfiles.activo` no afectaba en nada al acceso — un entrenador dado de
+  baja (`activo = false`) conservaba todos sus permisos mientras tuviera
+  sesión abierta, y podía volver a entrar con su contraseña sin ninguna
+  restricción; su único efecto real era quedar fuera de
+  `entrenadores_activos()` y de dos de los emails automáticos. Corregido
+  bloqueando el acceso por los cuatro caminos posibles, de forma
+  indistinguible desde fuera de un email que nunca ha existido (para que
+  nadie pueda usar la dirección de un entrenador desactivado para atacarle o
+  para deducir que ya no trabaja en el club):
+  - **Login** (`app/login/page.tsx`): tras `signInWithPassword` correcto, se
+    comprueba `activo` del propio perfil (permitido por la policy RLS
+    `id = auth.uid()`); si es `false`, se cierra la sesión y se muestra
+    exactamente el mismo mensaje que ante una contraseña incorrecta
+    ("Email o contraseña incorrectos.").
+  - **`proxy.ts`**: además de refrescar la sesión, comprueba `activo` en
+    cada petición a una ruta **protegida** (deliberadamente no en las
+    públicas — `/login`, `/recuperar-contrasena` y `/restablecer-contrasena`
+    ya hacen su propia comprobación con su propio mensaje; cerrar la sesión
+    ya desde el proxy les rompería el flujo, en particular la sesión
+    temporal que usa `/restablecer-contrasena`); si el usuario autenticado
+    está inactivo, cierra sesión y redirige a `/login` exactamente igual que
+    a un no autenticado.
+  - **Recuperar contraseña** (`app/recuperar-contrasena/page.tsx`): antes de
+    llamar a `resetPasswordForEmail`, se llama a la nueva ruta
+    `/api/auth/comprobar-acceso`; si el email pertenece a un perfil inactivo
+    no se envía el correo, pero la pantalla muestra el mismo mensaje de
+    éxito genérico que para cualquier otro email (incluido uno que no existe
+    — ese caso no cambia).
+  - **Restablecer contraseña** (`app/restablecer-contrasena/page.tsx`): antes
+    de `updateUser`, se comprueba `activo` del propio perfil con la sesión
+    temporal que concede el enlace (igual mecanismo que login); si está
+    inactivo, se cierra la sesión y se reutiliza el mismo mensaje de error ya
+    existente ("el enlace puede haber caducado…"), sin permitir fijar la
+    contraseña.
+
+  **Auditoría:** cada intento bloqueado en login o en recuperación de
+  contraseña queda registrado en la tabla nueva
+  `historial_intentos_acceso_bloqueado` (email, `perfil_id`, `tipo` —
+  `login`|`recuperacion_contrasena` —, fecha/hora). Fuera de alcance
+  explícito de la propia issue: no hay pantalla de admin para consultarla
+  (tabla de solo escritura desde la app, igual que `historial_balones` — se
+  consulta directamente en Supabase), no hay límite de intentos ni bloqueo
+  temporal por IP (rate limiting), y no cambia el toggle activar/desactivar
+  ya existente en `admin/entrenadores`.
+
+  **Decisión de mecanismo, explícita en el issue y confirmada con Oiane
+  antes de implementar:** la comprobación por email sin sesión (necesaria en
+  recuperación, donde la RLS de `perfiles` no deja consultar el perfil de
+  otra persona) se resuelve con una ruta API propia usando
+  `SUPABASE_SERVICE_ROLE_KEY` (`app/api/auth/comprobar-acceso`, mismo patrón
+  que ya usa `app/api/entrenadores` para invitar), **no** con una función SQL
+  `SECURITY DEFINER` nueva — de cara a la intención de Oiane de reducir a
+  futuro el acoplamiento a RLS/Postgres. Por coherencia, el insert de
+  auditoría del intento de login (que si necesita sesión ya abierta, aunque
+  sea de un perfil inactivo, para saber quién es) se resolvió con el mismo
+  mecanismo — una segunda ruta API con service role
+  (`app/api/auth/registrar-intento-login-bloqueado`) — en vez de mezclarlo
+  con una función `SECURITY DEFINER` sueltas para ese único caso; así toda
+  la tabla nueva se escribe por un único mecanismo (rutas API), sin policy
+  de INSERT para el cliente.
+
+  Script `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado por
+  Oiane en el proyecto real de Supabase.
+
+  **Corrección tras probar en producción: el botón de "Resetear contraseña"
+  se quedaba colgado en "Enviando…" para cualquier email (no solo el
+  inactivo), y el intento de login bloqueado no llegaba a auditarse.**
+  Oiane probó con un usuario real desactivado: el login se bloqueó bien
+  (mismo mensaje genérico), pero pedir un enlace de recuperación dejaba el
+  botón colgado indefinidamente. Causa: `proxy.ts` intercepta toda petición
+  sin sesión que no esté en `RUTAS_PUBLICAS`, **incluidas las rutas API** —
+  y `/api/auth/comprobar-acceso` no estaba en esa lista. Como quien pide
+  recuperar contraseña nunca tiene sesión, el `fetch()` de
+  `recuperar-contrasena/page.tsx` a esa ruta era redirigido a `/login` antes
+  de ejecutarse, devolviendo HTML donde el cliente esperaba JSON;
+  `await respuesta.json()` lanzaba una excepción sin capturar y el código
+  nunca llegaba a `setEnviando(false)`. Afectaba a cualquier email (activo,
+  inactivo o inexistente), no solo al desactivado — probablemente
+  invisible hasta esta prueba porque solo se había probado con la cuenta
+  inactiva. Además, precisamente por tratarse de un perfil inactivo, el
+  propio chequeo de `activo` del proxy interceptaba también la petición a
+  `/api/auth/registrar-intento-login-bloqueado` (con sesión todavía viva en
+  ese instante) y la redirigía a `/login` con `signOut()` antes de que la
+  ruta llegara a insertar el registro — el login se bloqueaba
+  correctamente, pero el intento nunca quedaba auditado en
+  `historial_intentos_acceso_bloqueado`, incumpliendo ese criterio de
+  aceptación sin que se notara en la UI. Corregido añadiendo
+  `/api/auth/comprobar-acceso` a `RUTAS_PUBLICAS` (necesita responder sin
+  sesión) y eximiendo `/api/auth/registrar-intento-login-bloqueado` del
+  chequeo de `activo` del proxy con una lista nueva,
+  `RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO` (sigue exigiendo sesión — solo se salta
+  el cierre automático — para que la ruta pueda insertar el registro antes
+  de que el propio cliente cierre sesión). De camino, se envolvió el
+  `fetch` de `recuperar-contrasena/page.tsx` en `try/catch/finally`: si la
+  comprobación falla por cualquier motivo (red, futuro cambio en la ruta),
+  se trata como "no bloqueado" y se sigue con el envío normal, sin colgar
+  nunca el botón ni cambiar el mensaje — la propia `/restablecer-contrasena`
+  vuelve a comprobar `activo` antes de fijar la contraseña, así que la
+  indistinguibilidad no depende solo de este paso. Verificado con
+  `npx tsc --noEmit` (sin errores) y `npm run lint` (mismos 150 problemas
+  preexistentes, ninguno nuevo), y por Oiane en el navegador contra el
+  proyecto real con el usuario ya desactivado (login, recuperación y
+  restablecimiento) — confirmado correcto. Archivos: `docs/schema.sql`,
+  `supabase/historial_intentos_acceso_bloqueado.sql` (nuevo, ya ejecutado),
+  `app/login/page.tsx`, `app/recuperar-contrasena/page.tsx`,
+  `app/restablecer-contrasena/page.tsx`, `proxy.ts`,
+  `app/api/auth/comprobar-acceso/route.ts` (nuevo),
+  `app/api/auth/registrar-intento-login-bloqueado/route.ts` (nuevo).
+
 - **[Implementado en `feature/92-direcciones-cco`] Enviar en copia oculta
   (CCO) los correos con más de un destinatario (issue #92).** Petición de
   Oiane: cuando un correo automático del club se envía a varias personas a

@@ -27,6 +27,24 @@ export default function PaginaRestablecerContrasena() {
     setError(null)
     setGuardando(true)
 
+    // Un perfil desactivado no debe poder completar el restablecimiento
+    // aunque conserve un enlace sin usar (issue #8) — se comprueba el propio
+    // perfil con la sesión temporal que concede el enlace, igual que en
+    // login.
+    const { data: { user } } = await supabase.auth.getUser()
+    const { data: perfil } = user
+      ? await supabase.from('perfiles').select('activo').eq('id', user.id).single()
+      : { data: null }
+
+    if (perfil && !perfil.activo) {
+      await supabase.auth.signOut()
+      setGuardando(false)
+      setError(
+        'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
+      )
+      return
+    }
+
     const { error } = await supabase.auth.updateUser({ password: contrasena })
 
     setGuardando(false)

@@ -24,6 +24,29 @@ horarios, entrenadores, incidencias y estadísticas.
 - Autenticación completa: login, cierre de sesión, recuperación y
   restablecimiento de contraseña (`app/login`, `app/recuperar-contrasena`,
   `app/restablecer-contrasena`, `proxy.ts`).
+- Bloqueo de acceso para un perfil inactivo (`perfiles.activo = false`),
+  indistinguible desde fuera de una cuenta inexistente (issue #8): login,
+  `proxy.ts` (cierra la sesión en la siguiente petición a una ruta
+  protegida si el admin desactiva a alguien con la app ya abierta),
+  recuperación de contraseña (no se envía el correo, pero el mensaje de
+  éxito no cambia) y restablecimiento de contraseña (un enlace sin usar de
+  un perfil ya desactivado no permite fijar contraseña nueva) quedan
+  cubiertos. Cada intento bloqueado en login o recuperación se audita en la
+  tabla nueva `historial_intentos_acceso_bloqueado` (sin pantalla de
+  admin para consultarla, a propósito — se mira directamente en Supabase).
+  La comprobación por email sin sesión usa una ruta API con
+  `SUPABASE_SERVICE_ROLE_KEY` (`app/api/auth/comprobar-acceso`) en vez de
+  una función SQL nueva, por decisión explícita de Oiane. Script
+  `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado en el
+  proyecto real de Supabase. `proxy.ts` intercepta toda petición sin sesión
+  salvo las rutas listadas en `RUTAS_PUBLICAS` — incluidas las API, por eso
+  `/api/auth/comprobar-acceso` está en esa lista (se llama sin sesión) y
+  `/api/auth/registrar-intento-login-bloqueado` está exenta solo del
+  chequeo de `activo` (`RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO`, sigue exigiendo
+  sesión) — omitir una ruta nueva bajo `/api/auth/` de estas listas, según
+  corresponda, rompe su llamada. Ver `docs/TODO.md` para el detalle
+  completo, incluida la corrección de un cuelgue detectado al probar con un
+  usuario real.
 - Generación automática de sesiones diarias a partir de horarios recurrentes,
   con cálculo de balones disponibles y tipo de balón al vuelo
   (`lib/generarSesiones.ts`).
