@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -71,7 +72,7 @@ export default function PaginaEntrenamientoPuntual() {
       ])
 
       setTodosLosEquipos(eq ?? [])
-      setPabellones((pab as any) ?? [])
+      setPabellones(ordenarPabellonesConCanchas((pab as any) ?? []))
 
       const vistos = new Set<string>()
       const propios: Equipo[] = []

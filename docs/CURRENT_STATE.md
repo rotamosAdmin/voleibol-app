@@ -192,6 +192,14 @@ horarios, entrenadores, incidencias y estadísticas.
   muestra igual (badge bajo el horario, no entre paréntesis) tanto para los
   puntuales (`FilaEntrenamientoPuntual.tsx`) como, por coherencia visual
   pedida por el usuario, para los planificados (`FilaHorarioEquipo.tsx`).
+- En todos los selectores de pabellón/cancha de la app (ficha de equipo,
+  horarios en vista plana, cuadrante admin y entrenador, entrenamiento
+  puntual, incidencia general de pabellón/cancha) y en el listado de pistas
+  de Gestión de pabellones, las canchas de un mismo pabellón se muestran en
+  orden natural numérico por nombre ("Pista 1", "Pista 2", ... "Pista 10")
+  vía `lib/ordenarCanchas.ts` — antes se mostraban en el orden de creación
+  en base de datos, sin ningún criterio, porque `canchas` no tiene columna
+  de orden ni ninguna consulta la ordenaba (issue #86).
 - Exportación (`/api/exportar-horarios`) e importación masiva
   (`/api/importar-horarios`) de la plantilla semanal en CSV español.
 - Dos tipos de balón (V4000/V5000) con inventario independiente por cancha,

@@ -6,6 +6,7 @@ import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
 import EditarEntrenadoresEquipo from './EditarEntrenadoresEquipo'
 import FilaEntrenamientoPuntual from './FilaEntrenamientoPuntual'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -73,6 +74,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
   if (error || !equipo) notFound()
 
+  const pabellonesOrdenados = ordenarPabellonesConCanchas(pabellones ?? [])
+
   return (
     <div>
       <Link href="/admin/equipos" className="text-xs text-gray-500 hover:underline">← Volver a equipos</Link>
@@ -112,7 +115,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           <FilaHorarioEquipo
             key={h.id}
             horario={h}
-            pabellones={(pabellones as any) ?? []}
+            pabellones={pabellonesOrdenados as any}
             entrenadores={entrenadores ?? []}
             nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}
             nombreCancha={h.canchas?.nombre ?? ''}
@@ -124,7 +127,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <div className="mb-8">
         <FormularioHorarioEquipo
           equipoId={equipo.id}
-          pabellones={(pabellones as any) ?? []}
+          pabellones={pabellonesOrdenados as any}
           entrenadores={entrenadores ?? []}
           entrenadorPrincipalId={equipo.entrenador_principal_id}
         />

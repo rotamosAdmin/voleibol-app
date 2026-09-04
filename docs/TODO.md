@@ -186,6 +186,43 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/86-orden-nombres-pista`] El selector de cancha no
+  respetaba el orden alfabético/numérico de los nombres (issue #86).**
+  Reportado por el usuario: en el pabellón "Benlliure", "Pista 2" aparecía
+  antes que "Pista 1" en el selector "Cancha" al crear un horario
+  planificado desde la ficha de equipo. Causa: la tabla `canchas`
+  (`docs/schema.sql`) no tiene ninguna columna de orden explícito, y ninguna
+  consulta ni función la ordena — todas las pantallas que embeben
+  `canchas(id, nombre)` dentro de `pabellones` los devuelven en orden de
+  creación en base de datos. El mismo patrón se repetía en todos los
+  selectores de pabellón/cancha de la app, más dos agrupaciones visuales de
+  cuadrante que ya ordenaban en cliente pero con `localeCompare` sin
+  `numeric: true` (comparación de texto carácter a carácter, que pondría
+  "Pista 10" antes que "Pista 2"). Corregido con un helper nuevo,
+  `lib/ordenarCanchas.ts` (`ordenarCanchas()` / `ordenarPabellonesConCanchas()`,
+  orden natural numérico vía `localeCompare('es', { numeric: true,
+  sensitivity: 'base' })`), aplicado sin tocar `docs/schema.sql` ni RLS —
+  varias pantallas hacen `.select()` directo del cliente, así que el
+  criterio se aplica de forma consistente en cada punto de fetch en vez de
+  en el esquema. Cubre los siete puntos de la checklist original de la
+  issue (`app/admin/equipos/[id]/page.tsx`, `app/admin/horarios/page.tsx`,
+  `app/admin/cuadrante/page.tsx` — selector/filtro y agrupación visual —,
+  `app/entrenador/puntual/page.tsx`,
+  `app/entrenador/incidencia/nueva/FormularioIncidencia.tsx`,
+  `app/admin/pabellones/page.tsx`) más, a petición explícita del usuario
+  fuera del alcance original de la issue, el mismo patrón en
+  `app/entrenador/cuadrante/page.tsx` (selector/filtro y agrupación
+  visual), que comparte exactamente la misma causa aunque no estaba en la
+  checklist. Verificado con `npx tsc --noEmit` (sin errores) y `npm run
+  lint` (mismos 150 problemas preexistentes — 140 errores, 10 warnings —,
+  ninguno nuevo en los archivos tocados). Archivos: `lib/ordenarCanchas.ts`
+  (nuevo), `app/admin/equipos/[id]/page.tsx`, `app/admin/horarios/page.tsx`,
+  `app/admin/cuadrante/page.tsx`, `app/entrenador/cuadrante/page.tsx`,
+  `app/entrenador/puntual/page.tsx`,
+  `app/entrenador/incidencia/nueva/FormularioIncidencia.tsx`,
+  `app/admin/pabellones/page.tsx`. Sin cambios en `docs/schema.sql` ni en
+  ningún script de `supabase/`.
+
 - **[Corregido en `bugfix/84-selector-cancha`] El selector de cancha no se
   rellenaba si se reseleccionaba el mismo pabellón (issue #84).** En los
   formularios de alta y edición de horario planificado de la ficha de

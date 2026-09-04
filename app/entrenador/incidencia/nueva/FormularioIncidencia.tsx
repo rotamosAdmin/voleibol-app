@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 const TIPOS = [
   { valor: 'red', etiqueta: 'Red' },
@@ -73,7 +74,7 @@ export default function FormularioIncidencia() {
           .from('pabellones')
           .select('id, nombre, canchas(id, nombre)')
           .order('nombre')
-        setPabellones((data as any) ?? [])
+        setPabellones(ordenarPabellonesConCanchas((data as any) ?? []))
       }
       setCargando(false)
     }
