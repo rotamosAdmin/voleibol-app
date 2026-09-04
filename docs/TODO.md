@@ -186,6 +186,35 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/84-selector-cancha`] El selector de cancha no se
+  rellenaba si se reseleccionaba el mismo pabellón (issue #84).** En los
+  formularios de alta y edición de horario planificado de la ficha de
+  equipo (`FormularioHorarioEquipo.tsx`, `FilaHorarioEquipo.tsx`), cuando el
+  pabellón elegido tiene una sola cancha, esta se asigna automáticamente y
+  el desplegable de cancha se oculta. Causa: el `onChange` del pabellón
+  vaciaba `canchaId` incondicionalmente (`setCanchaId('')`), y el relleno
+  automático dependía de un `useEffect` que solo se dispara cuando
+  `pabellonId` cambia de valor — si el usuario reseleccionaba
+  explícitamente el mismo pabellón ya elegido, React no detectaba cambio en
+  la dependencia, el efecto no se re-ejecutaba, y `canchaId` quedaba vacío
+  de forma invisible (el selector de cancha seguía oculto). Al intentar
+  guardar, el formulario rechazaba el envío con el mensaje genérico
+  "Completa día, hora de inicio, hora de fin, pabellón/cancha y
+  entrenador."/"Completa todos los campos.", sin indicar que el problema
+  era la cancha. Corregido resolviendo la cancha directamente en el
+  `onChange` del pabellón (a partir de la lista de canchas del pabellón
+  recién seleccionado) en vez de vaciar y depender del efecto — deja
+  `canchaId` correcto en el mismo tick tanto si se reselecciona el mismo
+  pabellón como si se cambia a otro. El `useEffect` se mantiene como red de
+  seguridad adicional. Verificado con un arnés de test temporal (Vitest +
+  React Testing Library, ver commit) que renderiza ambos componentes reales
+  con Supabase mockeado: 3/3 tests en verde con el fix, y confirmado que
+  fallan exactamente con el síntoma del issue si se revierte el fix
+  (regresión real, no vacía). Sin cambios en `docs/schema.sql` ni en ningún
+  script de `supabase/` — cambio puramente de estado en cliente. Archivos:
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+
 - **[Implementado en `feature/12-igualar-formato-horas`] Igualar la
   información de hora de fin y duración entre entrenamientos puntuales y
   planificados en los cuadrantes (issue #12).** Un entrenamiento puntual no
