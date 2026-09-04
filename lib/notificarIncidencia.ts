@@ -64,6 +64,17 @@ type ResultadoNotificacion =
   | { ok: true; aviso?: string }
   | { ok: false; status: number; error: string }
 
+// Issue #92: con 2+ destinatarios ninguna dirección debe quedar visible para
+// los demás — todas van en CCO y "Para" queda vacío (correo válido, mismo
+// comportamiento que permite Gmail al enviar solo con copia oculta). Con 1
+// solo destinatario se mantiene el comportamiento anterior (va en "Para").
+function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: string } {
+  if (direcciones.length <= 1) {
+    return { to: direcciones[0] }
+  }
+  return { bcc: direcciones.join(',') }
+}
+
 /**
  * Envía a todos los admins el email de aviso de una incidencia recién
  * creada. Se usa tanto desde la ruta API (cuando la reporta un entrenador
@@ -138,7 +149,7 @@ export async function notificarIncidencia(
   try {
     await crearTransportador().sendMail({
       from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
-      to: destinatarios.join(','),
+      ...destinatariosParaEnvio(destinatarios),
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
@@ -229,7 +240,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   try {
     await crearTransportador().sendMail({
       from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
-      to: destinatarios.join(','),
+      ...destinatariosParaEnvio(destinatarios),
       subject: `Conflicto de horario resuelto — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
@@ -297,7 +308,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
   try {
     await crearTransportador().sendMail({
       from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
-      to: destinatario,
+      ...destinatariosParaEnvio([destinatario]),
       subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
@@ -372,7 +383,7 @@ export async function notificarHuecoLiberado(datos: {
   try {
     await crearTransportador().sendMail({
       from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
-      to: destinatarios.join(','),
+      ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento libre — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
@@ -431,7 +442,7 @@ export async function notificarHuecoOcupado(datos: {
   try {
     await crearTransportador().sendMail({
       from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
-      to: destinatarios.join(','),
+      ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,

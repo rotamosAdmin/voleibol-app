@@ -268,6 +268,17 @@ horarios, entrenadores, incidencias y estadísticas.
   nuevo a esa cabecera; queda como desviación consciente del criterio de
   aceptación original de la issue #82, anotada en `docs/TODO.md` como
   posible mejora futura.
+- Los 5 correos automáticos que envía la aplicación (nueva incidencia,
+  conflicto de horario resuelto, cambio de entrenador habitual, hueco
+  liberado, hueco ocupado — las 5 funciones de `lib/notificarIncidencia.ts`)
+  se envían en copia oculta (CCO/Bcc) en vez de en "Para" cuando tienen 2 o
+  más destinatarios, de forma que ningún destinatario ve el email de los
+  demás — el campo "Para" queda vacío en ese caso (correo válido, mismo
+  comportamiento que permite Gmail al enviar solo con copia oculta). Con
+  exactamente 1 destinatario se mantiene el comportamiento anterior (va en
+  "Para", visible). Implementado con un helper nuevo,
+  `destinatariosParaEnvio()`, usado en las 5 llamadas a `sendMail()` — no
+  toca contenido, asunto ni remitente de ningún correo (issue #92).
 
 ## Funcionalidades en desarrollo / parciales
 
