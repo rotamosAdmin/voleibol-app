@@ -186,6 +186,50 @@
 
 ## Bugs
 
+- **[Implementado en `feature/82-renombrar-app`] Renombrar la aplicación de
+  "Gestión de balones" a "Gestión Club" en todo el texto visible (issue
+  #82).** Motivo (Oiane): la app ya no gestiona solo balones, sino el club
+  en su conjunto, y el nombre anterior transmitía un alcance más reducido
+  del real. Búsqueda case-insensitive de "gestión de balones" y variantes
+  en todo el repositorio (código + documentación) para localizar cada
+  aparición, siguiendo el mismo criterio ya usado en el cambio de
+  terminología "recurrente"→"planificado" (deuda técnica de más abajo en
+  este mismo documento): cambio exclusivamente de texto, sin tocar
+  `schema.sql`, `package.json`, nombre de repositorio, rutas de archivo ni
+  nombres de componente. Cambiado en: cabecera de administrador
+  (`app/admin/layout.tsx`), título de pestaña/metadata (`app/layout.tsx`), y
+  los títulos de `README.md`, `docs/PROJECT_HISTORY.md` y
+  `docs/CURRENT_STATE.md`. El remitente de los 5 emails automáticos
+  (`lib/notificarIncidencia.ts`) usa en cambio "**Gestión CV Collado
+  Villalba**" en vez de "Gestión Club" — a petición explícita de Oiane, tras
+  probar el primer cambio, para que coincida con el nombre de remitente que
+  ya muestra la interfaz web de Gmail al enviar desde esa cuenta. En la
+  pantalla de login (`app/login/page.tsx`) el subtítulo con el nombre de la
+  app ("Gestión Club — accede con tu email y contraseña") se **retiró
+  directamente** en vez de renombrarse, también a petición explícita de
+  Oiane tras probar el primer cambio: quien llega al login ya sabe para qué
+  es la aplicación, y sobra ese texto. No se tocó ningún
+  texto relativo al inventario de balones como funcionalidad ("balones
+  perdidos/recibidos", "V4000"/"V5000", "Gestión de pabellones"), ni el
+  nombre del CSV exportado desde `/admin/horarios`
+  (`horarios_planificados_<fecha>.csv`), que ya no contenía "Gestión de
+  balones". **Desviación consciente de un criterio de aceptación de la
+  propia issue**, decidida explícitamente por Oiane: la cabecera de
+  `/entrenador` (`app/entrenador/layout.tsx`) no muestra ni ha mostrado
+  nunca el nombre de la aplicación (solo "Club Voleibol · Collado
+  Villalba"), a diferencia de la de admin ("Gestión Club · Admin") — la
+  issue, redactada sin acceso al repositorio, asumía que ya aparecía ahí
+  para poder sustituirlo. Se dejó tal cual en vez de añadir un elemento
+  nuevo a una cabecera sujeta a la norma de responsive estricto de
+  `app/entrenador/*` (ver `docs/PROJECT_HISTORY.md`, sección 7). Queda
+  anotado aquí como posible mejora futura si se quiere igualar visualmente
+  con la cabecera de admin. Verificado con `npx tsc --noEmit` (sin errores)
+  y `npm run lint` (mismos 150 problemas preexistentes — 140 errores, 10
+  warnings —, ninguno nuevo en los archivos tocados). Archivos:
+  `app/login/page.tsx`, `app/admin/layout.tsx`, `app/layout.tsx`,
+  `lib/notificarIncidencia.ts`, `README.md`, `docs/PROJECT_HISTORY.md`,
+  `docs/CURRENT_STATE.md`.
+
 - **[Corregido en `bugfix/80-cancelar-entreno-cuadrante`] El entrenador
   temporal no veía el botón "Cancelar"/"Deshacer" de su propia entrada en
   `/entrenador/cuadrante` (issue #80).** Reportado por el usuario: un

@@ -13,8 +13,8 @@ sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-
 
 ## Objetivo
 
-Gestión de balones, entrenamientos e incidencias del Club de Voleibol Collado
-Villalba: dar trazabilidad a los balones repartidos por cancha, permitir a los
+Gestión Club, la aplicación del Club de Voleibol Collado Villalba para dar
+trazabilidad a los balones repartidos por cancha, permitir a los
 entrenadores registrar balones recibidos/perdidos con fricción mínima, y dar
 al administrador (gestor de material) control sobre equipos, pabellones,
 horarios, entrenadores, incidencias y estadísticas.
@@ -243,6 +243,31 @@ horarios, entrenadores, incidencias y estadísticas.
   (tabla `horarios_recurrentes`, columna `sesiones.horario_recurrente_id`,
   RPC `borrar_horario_recurrente`) — ver nota de divergencia en
   `docs/DATABASE.md` y la deuda técnica correspondiente en `docs/TODO.md`.
+- Nombre visible de la aplicación: "**Gestión Club**" en vez de "Gestión de
+  balones" (issue #82), en la cabecera de administrador
+  (`app/admin/layout.tsx`) y en el título de la pestaña del navegador y
+  metadatos de página (`app/layout.tsx`). En la pantalla de login
+  (`app/login/page.tsx`) el subtítulo con el nombre de la app
+  ("Gestión Club — accede con tu email y contraseña") se retiró
+  directamente en vez de renombrarse, a petición explícita de Oiane: quien
+  llega al login ya sabe para qué es la aplicación, y basta con el escudo,
+  "Club Voleibol · Collado Villalba" y el formulario. El
+  remitente de los 5 emails automáticos (`lib/notificarIncidencia.ts`:
+  incidencia, conflicto resuelto, cambio de entrenador, hueco liberado,
+  hueco ocupado) usa en cambio "**Gestión CV Collado Villalba**" — a
+  petición explícita de Oiane, para que coincida con el nombre de
+  remitente que ya muestra la interfaz web de Gmail al enviar desde esa
+  cuenta, y quede coherente de extremo a extremo. Igual que el cambio
+  "recurrente"→"planificado", es
+  puramente de texto — no toca `schema.sql` ni ningún identificador técnico
+  interno (`package.json`, nombre de repositorio, rutas, componentes). La
+  cabecera de `/entrenador` (`app/entrenador/layout.tsx`) no muestra ni ha
+  mostrado nunca el nombre de la aplicación (solo "Club Voleibol · Collado
+  Villalba"), a diferencia de la de admin — se dejó **deliberadamente sin
+  tocar**, por decisión explícita de Oiane, en vez de añadir un elemento
+  nuevo a esa cabecera; queda como desviación consciente del criterio de
+  aceptación original de la issue #82, anotada en `docs/TODO.md` como
+  posible mejora futura.
 
 ## Funcionalidades en desarrollo / parciales
 

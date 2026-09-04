@@ -55,7 +55,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
                 Club Voleibol · Collado Villalba
               </span>
               <span className="block font-display uppercase text-base font-semibold tracking-wide truncate">
-                Gestión de balones · Admin
+                Gestión Club · Admin
               </span>
             </span>
           </Link>
