@@ -68,7 +68,7 @@ export default async function PaginaCuadrante({
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, balones_perdidos, estado, motivo_cancelacion, entrenador_real_id,
+        id, fecha_hora, duracion_minutos, balones_perdidos, estado, motivo_cancelacion, entrenador_real_id,
         equipos ( id, nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id ),
         canchas ( id, nombre, pabellones ( id, nombre ) ),
         incidencias ( id, estado )
@@ -146,9 +146,13 @@ export default async function PaginaCuadrante({
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const incidenciasAbiertas = ((s as any).incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
     const entrenadorId = (s as any).entrenador_real_id ?? null
+    const inicio = new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = (s as any).duracion_minutos ?? 90
+    const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
-      hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+      hora: `${inicio}–${fin}`,
+      duracionMin,
       tipo: 'puntual' as const,
       equipo: (s as any).equipos,
       entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,

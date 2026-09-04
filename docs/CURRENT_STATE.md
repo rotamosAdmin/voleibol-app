@@ -183,7 +183,15 @@ horarios, entrenadores, incidencias y estadísticas.
 - Clasificación de equipos (tipo de liga, categoría, género) con filtros.
 - Cuadrante semanal para admin (editable en origen) y para entrenador
   (solo lectura, vía RPC `cuadrante_entrenamientos_puntuales`), con filtro
-  por pabellón/cancha y navegación entre semanas.
+  por pabellón/cancha y navegación entre semanas. Un entrenamiento puntual
+  muestra la misma información de horario que uno planificado en ambos
+  cuadrantes: rango "hora inicio–hora fin" y badge de duración ("X min")
+  bajo la hora — antes el puntual solo mostraba la hora de inicio, y
+  `/entrenador/cuadrante` no mostraba duración para ningún tipo (issue
+  #12). En la ficha de equipo (`app/admin/equipos/[id]`), la duración se
+  muestra igual (badge bajo el horario, no entre paréntesis) tanto para los
+  puntuales (`FilaEntrenamientoPuntual.tsx`) como, por coherencia visual
+  pedida por el usuario, para los planificados (`FilaHorarioEquipo.tsx`).
 - Exportación (`/api/exportar-horarios`) e importación masiva
   (`/api/importar-horarios`) de la plantilla semanal en CSV español.
 - Dos tipos de balón (V4000/V5000) con inventario independiente por cancha,

@@ -147,8 +147,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
             : null
           const fechaHoraTexto =
             fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' }) +
-            ` ${horaInicioTexto}${horaFinTexto ? `–${horaFinTexto}` : ''}` +
-            (s.duracion_minutos ? ` (${s.duracion_minutos} min)` : '')
+            ` ${horaInicioTexto}${horaFinTexto ? `–${horaFinTexto}` : ''}`
           const nombreUbicacion = `${s.canchas?.pabellones?.nombre ?? ''}${s.canchas?.nombre ? ` · ${s.canchas.nombre}` : ''}`
           const incidenciasAbiertas = (s.incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
           return (
@@ -156,6 +155,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
               key={s.id}
               sesionId={s.id}
               fechaHoraTexto={fechaHoraTexto}
+              duracionMin={s.duracion_minutos ?? null}
               nombreUbicacion={nombreUbicacion}
               nombreEntrenador={s.entrenador_real?.nombre ?? '—'}
               etiquetaTexto={etiqueta.texto}

@@ -290,10 +290,12 @@ export default function FilaHorarioEquipo({
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">
-      <span className="w-44 shrink-0">
-        {nombreDia(horario.dia_semana)} {horaInicio}–{horaFinTexto}
-        <span className="text-gray-400"> ({duracionMin} min)</span>
-      </span>
+      <div className="w-44 shrink-0">
+        <span className="block">{nombreDia(horario.dia_semana)} {horaInicio}–{horaFinTexto}</span>
+        <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+          {duracionMin} min
+        </span>
+      </div>
       <span className="text-gray-500 flex-1">{nombrePabellon}{nombreCancha ? ` · ${nombreCancha}` : ''}</span>
       <span className="text-gray-700">{nombreEntrenador}</span>
       <div className="flex gap-2 shrink-0 ml-3">
