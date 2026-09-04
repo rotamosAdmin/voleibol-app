@@ -221,9 +221,22 @@
   ajeno no necesitó cambio de RPC: `crear_entrenamiento_puntual()` ya pone
   `entrenador_real_id = auth.uid()` al crearlo, así que
   `cancelar_entrenamiento()` ya lo aceptaba — solo le faltaba el botón.
-  Archivos: `app/entrenador/cuadrante/page.tsx`, `docs/schema.sql`,
-  `supabase/permiso_entrenador_temporal_ocurrencia.sql` (nuevo — pendiente
-  de ejecutar en el SQL Editor de Supabase).
+  Verificado con `npx tsc --noEmit` (sin errores), `npm run lint` (mismo
+  baseline preexistente de 150 problemas, ninguno nuevo) y una sesión de
+  Playwright contra el proyecto real de Supabase (usuario de prueba
+  `oruizmo+entrendani@gmail.com`): el botón "Deshacer" aparece
+  correctamente sobre un puntual ajeno cancelado por ese entrenador, y no
+  aparece sobre entradas que lleva un "Entrenador temporal" distinto — el
+  permiso queda bien acotado, sin sobre-conceder acceso. No se encontró en
+  los datos de prueba actuales una ocurrencia futura de horario planificado
+  con `entrenador_habitual_id` de un tercero para ejercitar en vivo esa
+  rama concreta de `cancelar_ocurrencia_horario()`/
+  `deshacer_cancelacion_ocurrencia()`; esa parte se validó por revisión de
+  código contra el mismo patrón ya probado en `cancelar_entrenamiento()`,
+  y el usuario la probó manualmente antes de pedir el commit. Archivos:
+  `app/entrenador/cuadrante/page.tsx`, `docs/schema.sql`,
+  `supabase/permiso_entrenador_temporal_ocurrencia.sql` (nuevo — ya
+  ejecutado en el proyecto real de Supabase).
 
 - **[Corregido en `bugfix/86-orden-nombres-pista`] El selector de cancha no
   respetaba el orden alfabético/numérico de los nombres (issue #86).**
