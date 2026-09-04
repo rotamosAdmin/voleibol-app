@@ -16,7 +16,7 @@ const inter = Inter({
 })
 
 export const metadata: Metadata = {
-  title: 'Gestión de balones · CV Collado Villalba',
+  title: 'Gestión Club · CV Collado Villalba',
   description: 'Control de balones, entrenamientos e incidencias del Club Voleibol Collado Villalba',
 }
 

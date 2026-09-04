@@ -1,4 +1,4 @@
-# Gestión de balones · Club de Voleibol Collado Villalba
+# Gestión Club · Club de Voleibol Collado Villalba
 
 Aplicación web para el **Club de Voleibol Collado Villalba**: gestiona el
 material (balones) compartido entre los equipos del club, que entrenan

@@ -137,7 +137,7 @@ export async function notificarIncidencia(
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
       to: destinatarios.join(','),
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
       text: textoPlano,
@@ -228,7 +228,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
       to: destinatarios.join(','),
       subject: `Conflicto de horario resuelto — ${contexto}`,
       text: textoPlano,
@@ -296,7 +296,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
       to: destinatario,
       subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
       text: textoPlano,
@@ -371,7 +371,7 @@ export async function notificarHuecoLiberado(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
       to: destinatarios.join(','),
       subject: `Hueco de entrenamiento libre — ${contexto}`,
       text: textoPlano,
@@ -430,7 +430,7 @@ export async function notificarHuecoOcupado(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión de balones" <${process.env.SMTP_USER}>`,
+      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
       to: destinatarios.join(','),
       subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
       text: textoPlano,

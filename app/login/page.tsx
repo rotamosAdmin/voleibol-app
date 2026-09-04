@@ -55,10 +55,6 @@ export default function PaginaLogin() {
           onSubmit={iniciarSesion}
           className="bg-white rounded-2xl shadow-sm border border-[#DCEAD1] p-6"
         >
-          <p className="text-sm text-gray-500 mb-5 text-center">
-            Gestión material — accede con tu email y contraseña
-          </p>
-
           <label className="block text-sm text-gray-600 mb-1">Email</label>
           <input
             type="email"

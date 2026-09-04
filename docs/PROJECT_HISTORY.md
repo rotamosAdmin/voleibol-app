@@ -1,4 +1,4 @@
-# Historia del proyecto — Gestión de Balones, Club de Voleibol Collado Villalba
+# Historia del proyecto — Gestión Club, Club de Voleibol Collado Villalba
 
 > Documento de cierre de conocimiento de producto. Reconstruido a partir del
 > historial completo de la conversación de desarrollo. No es un resumen de
