@@ -186,6 +186,45 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/80-cancelar-entreno-cuadrante`] El entrenador
+  temporal no veía el botón "Cancelar"/"Deshacer" de su propia entrada en
+  `/entrenador/cuadrante` (issue #80).** Reportado por el usuario: un
+  entrenador que aparece en el cuadrante como "Entrenador temporal" de una
+  entrada — `sesiones.entrenador_real_id` (sesión ya materializada, incluido
+  un puntual que él mismo creó para un equipo ajeno) o
+  `horarios_recurrentes.entrenador_habitual_id` (ocurrencia futura sin
+  sesión aún) distinto del principal/secundario oficial del equipo — veía su
+  etiqueta de rol correcta pero ningún botón de acción sobre esa entrada, a
+  diferencia de si entraba a la misma sesión desde "Tus entrenamientos de
+  hoy" o `/entrenador/sesion/[id]`. Causa con dos caras: (1)
+  `app/entrenador/cuadrante/page.tsx` calculaba `puedeActuar` comparando
+  `usuarioId` solo contra `equipo.entrenador_principal_id`/
+  `entrenador_secundario_id`, nunca contra el entrenador real de la entrada
+  (el mismo id ya usado para calcular `entrenadorRol` vía
+  `lib/rolEntrenador.ts`) — puramente de frontend para una sesión ya
+  materializada, cuyas RPC (`cancelar_entrenamiento()`,
+  `deshacer_cancelacion_entrenamiento()`) ya incluían
+  `entrenador_real_id`/`entrenador_asignado_id = auth.uid()` desde la
+  feature #4; (2) para una ocurrencia futura de un horario planificado sin
+  sesión generada todavía, el fallo era más profundo — `cancelar_ocurrencia_horario()`
+  y `deshacer_cancelacion_ocurrencia()` solo comprobaban `es_admin()` o
+  principal/secundario del equipo, sin contemplar
+  `horarios_recurrentes.entrenador_habitual_id`, así que ni ampliando el
+  frontend se habría resuelto ese caso. Corregido añadiendo `entrenadorId`
+  (el mismo valor que resuelve `entrenadorRol`) a cada entrada del
+  cuadrante y comparándolo también en `puedeActuar`, y ampliando ambas RPC
+  para aceptar también `entrenador_habitual_id = auth.uid()` — mismo
+  criterio combinado que ya usan `cancelar_entrenamiento()`/
+  `deshacer_cancelacion_entrenamiento()` para sesión materializada. El
+  principal y el secundario del equipo conservan exactamente el mismo
+  permiso que ya tenían. Un puntual creado por un tercero para un equipo
+  ajeno no necesitó cambio de RPC: `crear_entrenamiento_puntual()` ya pone
+  `entrenador_real_id = auth.uid()` al crearlo, así que
+  `cancelar_entrenamiento()` ya lo aceptaba — solo le faltaba el botón.
+  Archivos: `app/entrenador/cuadrante/page.tsx`, `docs/schema.sql`,
+  `supabase/permiso_entrenador_temporal_ocurrencia.sql` (nuevo — pendiente
+  de ejecutar en el SQL Editor de Supabase).
+
 - **[Corregido en `bugfix/86-orden-nombres-pista`] El selector de cancha no
   respetaba el orden alfabético/numérico de los nombres (issue #86).**
   Reportado por el usuario: en el pabellón "Benlliure", "Pista 2" aparecía

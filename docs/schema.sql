@@ -351,10 +351,12 @@ CREATE OR REPLACE FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id"
 declare
   v_equipo_id uuid;
   v_cancha_id uuid;
+  v_entrenador_habitual_id uuid;
   v_puede_cancelar boolean;
   v_ya_existe boolean;
 begin
-  select equipo_id, cancha_id into v_equipo_id, v_cancha_id
+  select equipo_id, cancha_id, entrenador_habitual_id
+    into v_equipo_id, v_cancha_id, v_entrenador_habitual_id
     from horarios_recurrentes
    where id = p_horario_id;
 
@@ -368,7 +370,13 @@ begin
       and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or v_puede_cancelar) then
+  -- Además de admin y principal/secundario del equipo, puede cancelar quien
+  -- lleve esta ocurrencia por asignación aunque sea un tercero
+  -- ("Entrenador temporal", lib/rolEntrenador.ts) — bug #80: ya podía
+  -- cancelar la misma sesión una vez materializada
+  -- (cancelar_entrenamiento() ya incluye entrenador_real_id/
+  -- entrenador_asignado_id), pero no una ocurrencia futura sin sesión aún.
+  if not (es_admin() or v_puede_cancelar or v_entrenador_habitual_id = auth.uid()) then
     raise exception 'No tienes permiso para cancelar este entrenamiento';
   end if;
 
@@ -772,13 +780,14 @@ declare
   v_cancha_id uuid;
   v_hora_inicio time;
   v_duracion integer;
+  v_entrenador_habitual_id uuid;
   v_puede_cancelar boolean;
   v_borradas integer;
   v_fecha_hora timestamptz;
   v_hay_conflicto boolean;
 begin
-  select equipo_id, cancha_id, hora_inicio, duracion_minutos
-    into v_equipo_id, v_cancha_id, v_hora_inicio, v_duracion
+  select equipo_id, cancha_id, hora_inicio, duracion_minutos, entrenador_habitual_id
+    into v_equipo_id, v_cancha_id, v_hora_inicio, v_duracion, v_entrenador_habitual_id
     from horarios_recurrentes
    where id = p_horario_id;
 
@@ -792,7 +801,8 @@ begin
       and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or v_puede_cancelar) then
+  -- Mismo criterio ampliado que cancelar_ocurrencia_horario() (bug #80).
+  if not (es_admin() or v_puede_cancelar or v_entrenador_habitual_id = auth.uid()) then
     raise exception 'No tienes permiso para deshacer la cancelación de este entrenamiento';
   end if;
 

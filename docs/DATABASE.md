@@ -579,8 +579,15 @@ defecto de Supabase; la seguridad real la da la lógica interna
   FUTURA de un horario planificado que todavía no tiene sesión generada,
   sin crear ninguna fila de `sesiones` — insertan/borran en
   `horarios_ocurrencias_canceladas` (ver esa tabla) y registran el evento en
-  `historial_cancelaciones`. Permiso: `es_admin()` o entrenador
-  principal/secundario del equipo del horario. `cancelar_ocurrencia_horario`
+  `historial_cancelaciones`. Permiso: `es_admin()`, entrenador
+  principal/secundario del equipo del horario, o
+  `horarios_recurrentes.entrenador_habitual_id = auth.uid()` (issue #80 —
+  antes no contemplaban que la ocurrencia puede llevarla un tercero
+  distinto del principal/secundario oficial del equipo, "Entrenador
+  temporal" según `lib/rolEntrenador.ts`; mismo criterio combinado que ya
+  usan `cancelar_entrenamiento()`/`deshacer_cancelacion_entrenamiento()`
+  para `entrenador_real_id`/`entrenador_asignado_id` de una sesión ya
+  materializada). `cancelar_ocurrencia_horario`
   rechaza la llamada si ya existe una sesión generada para esa fecha (hay
   que cancelarla con `cancelar_entrenamiento()` en su lugar).
   `deshacer_cancelacion_ocurrencia` exige `p_motivo` (igual que

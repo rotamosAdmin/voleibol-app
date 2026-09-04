@@ -202,6 +202,7 @@ export default async function PaginaCuadranteEntrenador({
         categoria: (s as any).equipo_categoria,
         ...equipoParaRol,
       },
+      entrenadorId,
       entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
       entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
       cancha: { id: (s as any).cancha_id, nombre: (s as any).cancha_nombre, pabellones: { id: (s as any).pabellon_id, nombre: (s as any).pabellon_nombre } },
@@ -249,6 +250,7 @@ export default async function PaginaCuadranteEntrenador({
           fechaHoraISO: construirFechaHora(fecha, inicio),
           tipo: 'recurrente' as const,
           equipo: h.equipos,
+          entrenadorId,
           entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
           entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
           cancha: h.canchas,
@@ -377,7 +379,10 @@ export default async function PaginaCuadranteEntrenador({
                                   {entradasCancha
                                     .sort((a, b) => a.hora.localeCompare(b.hora))
                                     .map((e) => {
-                                      const puedeActuar = usuarioId === e.equipo?.entrenador_principal_id || usuarioId === e.equipo?.entrenador_secundario_id
+                                      const puedeActuar =
+                                        usuarioId === e.equipo?.entrenador_principal_id ||
+                                        usuarioId === e.equipo?.entrenador_secundario_id ||
+                                        usuarioId === e.entrenadorId
                                       const contexto = {
                                         equipoNombre: e.equipo?.nombre ?? '—',
                                         pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
