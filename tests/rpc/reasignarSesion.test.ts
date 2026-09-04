@@ -153,6 +153,33 @@ describe('reasignar_sesion', () => {
     expect(error).not.toBeNull()
   })
 
+  // Regresión del bug #105: el test anterior no lo detectaba porque la
+  // sesión ya tenía entrenador_asignado_id/entrenador_real_id rellenos. Si
+  // ambos son NULL (sesión aún sin tomar, el caso más común) y el llamante
+  // tampoco es principal/secundario del equipo, la comparación "columna =
+  // auth.uid()" daba NULL y el guard se saltaba.
+  it('un entrenador sin relación con el equipo NO puede reasignar una sesión sin entrenador asignado ni real', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const secundarioId = await idDe('entrenadorSecundario')
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
+
+    const cliente = await clienteComo('entrenadorAjeno')
+    const { error } = await cliente.rpc('reasignar_sesion', {
+      p_sesion_id: sesionId,
+      p_nuevo_entrenador_id: secundarioId,
+    })
+
+    expect(error).not.toBeNull()
+
+    const { data: sesion } = await admin
+      .from('sesiones')
+      .select('entrenador_real_id')
+      .eq('id', sesionId)
+      .single()
+    expect(sesion?.entrenador_real_id).toBeNull()
+  })
+
   it('reasignar una sesión cancelada se rechaza explícitamente', async () => {
     const equipoId = await crearEquipoDePrueba()
     const secundarioId = await idDe('entrenadorSecundario')

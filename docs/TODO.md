@@ -228,6 +228,28 @@
   `supabase/coalesce_permisos_null_auth_uid.sql` (nuevo — pendiente de
   ejecutar en el SQL Editor del proyecto real de Supabase).
 
+  **Ampliación de cobertura de regresión, tras revisar `tests/rpc`:** de las
+  7 funciones corregidas, solo `cancelar_entrenamiento()` tenía un test que
+  de verdad ejercitaba el caso `NULL` (fue el que detectó el bug); el test
+  "sin relación" ya existente de `reasignar_sesion()` usaba una sesión con
+  `entrenador_asignado_id`/`entrenador_real_id` ya rellenos, así que nunca
+  lo habría detectado, y las otras 5 funciones no tenían ningún test.
+  Añadidos `tests/rpc/actualizarBalonesAutomatico.test.ts`,
+  `tests/rpc/cancelarOcurrenciaHorario.test.ts`,
+  `tests/rpc/deshacerCancelacionEntrenamiento.test.ts`,
+  `tests/rpc/deshacerCancelacionOcurrencia.test.ts` y
+  `tests/rpc/puedeReportarIncidencia.test.ts` (cada uno con su propio caso
+  de regresión NULL, además de los caminos de permiso ya concedido y las
+  reglas de negocio propias de cada función), y un caso de regresión NULL
+  nuevo en `tests/rpc/reasignarSesion.test.ts`. Suite completa verificada
+  en verde 4 veces seguidas (43/43, 11 ficheros) para descartar
+  inestabilidad por solapamiento de horario entre ficheros que comparten la
+  cancha fija de `supabase/seed.sql` — los tests que ejercitan
+  `sesion_sigue_en_conflicto()`/`comprobar_conflicto_horario()` usan cancha
+  y fecha/hora propias en vez de la cancha fija con "ahora mismo", siguiendo
+  el mismo criterio que ya usaban `crearEntrenamientoPuntual.test.ts` y
+  `comprobarConflictoHorario.test.ts`.
+
 - **[Implementado en `feature/99-info-emails`] Completar la información de
   horario en los emails de "hueco liberado" y "hueco ocupado" (issue #99).**
   Petición de Oiane: los emails automáticos que avisan de un hueco de
