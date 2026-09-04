@@ -44,4 +44,4 @@ next-env.d.ts
 supabase/.temp/
 
 # user scripts files
-.arranque_proyecto.bat
+arranque_proyecto.bat
