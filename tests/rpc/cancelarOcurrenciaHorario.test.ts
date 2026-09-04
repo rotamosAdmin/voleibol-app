@@ -1,0 +1,186 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { clienteComo } from '../setup/clienteComo'
+
+// --- Ayudas locales a este fichero -----------------------------------
+// (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
+// a propósito: cada fichero es autocontenido, como pide la historia.)
+
+/** Pabellón + cancha nuevos, con IDs aleatorios, para no chocar con
+ *  sesiones/horarios de otros tests de esta misma ejecución. */
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+
+  const { error: errorPabellon } = await admin
+    .from('pabellones')
+    .insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  if (errorPabellon) throw errorPabellon
+
+  const { error: errorCancha } = await admin
+    .from('canchas')
+    .insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  if (errorCancha) throw errorCancha
+
+  return canchaId
+}
+
+/** Id de perfil (= id de auth.users) de un usuario de prueba, buscado por
+ *  su email con el cliente admin (salta RLS). */
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { email } = USUARIOS_PRUEBA[usuario]
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) {
+    throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
+  }
+  return data.id as string
+}
+
+/** Equipo de prueba con nombre único (la tabla tiene UNIQUE(nombre)). */
+async function crearEquipoDePrueba(
+  opciones: { entrenadorPrincipalId?: string | null; entrenadorSecundarioId?: string | null } = {}
+): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('equipos').insert({
+    id,
+    nombre: `Equipo de prueba ${id}`,
+    entrenador_principal_id: opciones.entrenadorPrincipalId ?? null,
+    entrenador_secundario_id: opciones.entrenadorSecundarioId ?? null,
+  })
+  if (error) throw error
+  return id
+}
+
+/** Horario planificado (recurrente) de prueba, lunes 10:00, vigente desde 2020. */
+async function crearHorarioDePrueba(datos: {
+  equipoId: string
+  canchaId: string
+  entrenadorHabitualId?: string | null
+}): Promise<string> {
+  const { data, error } = await admin
+    .from('horarios_recurrentes')
+    .insert({
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      entrenador_habitual_id: datos.entrenadorHabitualId ?? null,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+// 2026-06-15 es lunes — coincide con dia_semana=1 del horario de prueba,
+// aunque cancelar_ocurrencia_horario() no exige esa coincidencia.
+const FECHA_OCURRENCIA = '2026-06-15'
+
+// --- Tests -------------------------------------------------------------
+
+describe('cancelar_ocurrencia_horario', () => {
+  it('el entrenador principal cancela una ocurrencia futura sin sesión generada', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
+
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
+      p_horario_id: horarioId,
+      p_fecha: FECHA_OCURRENCIA,
+      p_motivo: 'faltan_jugadores',
+    })
+    expect(error).toBeNull()
+
+    const { data: override } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('motivo, cancelado_por')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha', FECHA_OCURRENCIA)
+      .single()
+
+    expect(override?.motivo).toBe('faltan_jugadores')
+    expect(override?.cancelado_por).toBe(principalId)
+
+    const { data: historial } = await admin
+      .from('historial_cancelaciones')
+      .select('accion')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha_ocurrencia', FECHA_OCURRENCIA)
+      .single()
+    expect(historial?.accion).toBe('cancelada')
+  })
+
+  it('el entrenador habitual ("temporal") puede cancelar aunque no sea principal/secundario del equipo', async () => {
+    const temporalId = await idDe('entrenadorSecundario')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: temporalId })
+
+    const cliente = await clienteComo('entrenadorSecundario')
+    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
+      p_horario_id: horarioId,
+      p_fecha: FECHA_OCURRENCIA,
+      p_motivo: 'faltan_jugadores',
+    })
+    expect(error).toBeNull()
+  })
+
+  // Regresión del bug #105: si el horario no tiene entrenador_habitual_id
+  // asignado (NULL) y el llamante tampoco es principal/secundario del
+  // equipo, la comparación "entrenador_habitual_id = auth.uid()" daba NULL
+  // y el guard se saltaba.
+  it('un entrenador sin relación con el equipo NI con el horario NO puede cancelar', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
+
+    const cliente = await clienteComo('entrenadorAjeno')
+    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
+      p_horario_id: horarioId,
+      p_fecha: FECHA_OCURRENCIA,
+      p_motivo: 'faltan_jugadores',
+    })
+
+    expect(error).not.toBeNull()
+
+    const { data: override } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('horario_recurrente_id')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha', FECHA_OCURRENCIA)
+      .maybeSingle()
+    expect(override).toBeNull()
+  })
+
+  it('rechaza cancelar si ya existe una sesión generada para esa fecha', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
+
+    await admin.from('sesiones').insert({
+      horario_recurrente_id: horarioId,
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      fecha_hora: `${FECHA_OCURRENCIA}T08:00:00.000Z`,
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
+      p_horario_id: horarioId,
+      p_fecha: FECHA_OCURRENCIA,
+      p_motivo: 'faltan_jugadores',
+    })
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/ya existe una sesión generada/i)
+  })
+})
