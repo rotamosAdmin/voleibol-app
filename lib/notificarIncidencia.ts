@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
+import { fechaHoyEnZonaClub } from './zonaHoraria'
+import { nombreDia } from './diasSemana'
 
 const TIPOS: Record<string, string> = {
   red: 'Red',
@@ -252,6 +254,42 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   return { ok: true }
 }
 
+/**
+ * A partir de la fecha/hora de inicio de un entrenamiento y su duración
+ * (issue #99), calcula el día de la semana, el rango "hora inicio–hora fin"
+ * y el texto de duración para los emails de hueco liberado/ocupado.
+ * Suma minutos reales sobre el Date (no aritmética de strings "HH:MM"),
+ * así que un entrenamiento que cruza la medianoche calcula bien la hora de
+ * fin sin necesitar la función duracionEnMinutos() ya duplicada en el resto
+ * de la app (issue #10). El día de la semana usa fechaHoyEnZonaClub(), que
+ * ya corrige el desfase de zona horaria del servidor frente a Europe/Madrid.
+ */
+function formatearFechaHoraCompleta(
+  fechaHoraISO: string,
+  duracionMinutos: number | null
+): { fechaConDia: string; rangoHoras: string; duracionTexto: string | null } {
+  const inicio = new Date(fechaHoraISO)
+  const duracion = duracionMinutos ?? 90
+
+  const { diaSemana } = fechaHoyEnZonaClub(inicio)
+  const fechaCorta = inicio.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' })
+  const horaInicio = inicio.toLocaleTimeString('es-ES', {
+    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid',
+  })
+  const fechaConDia = `${nombreDia(diaSemana).toLowerCase()}, ${fechaCorta}`
+
+  const fin = new Date(inicio.getTime() + duracion * 60000)
+  const horaFin = fin.toLocaleTimeString('es-ES', {
+    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid',
+  })
+
+  return {
+    fechaConDia,
+    rangoHoras: `${horaInicio}–${horaFin}`,
+    duracionTexto: `${duracion} min`,
+  }
+}
+
 async function obtenerEmailPerfil(id: string): Promise<string | null> {
   const supabaseAdmin = crearClienteSupabaseAdmin()
   const { data } = await supabaseAdmin.from('perfiles').select('email').eq('id', id).single()
@@ -345,6 +383,7 @@ export async function notificarHuecoLiberado(datos: {
   pabellonNombre: string | null
   canchaNombre: string | null
   fechaHora: string
+  duracionMinutos: number | null
   motivo: string | null
   canceladoPorId: string
 }): Promise<ResultadoNotificacion> {
@@ -355,14 +394,14 @@ export async function notificarHuecoLiberado(datos: {
   }
 
   const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
-  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos)
   const motivoLegible = etiquetaMotivoCancelacion(datos.motivo)
 
   const textoPlano = [
     'Se ha cancelado un entrenamiento y ha quedado libre un hueco de cancha.',
     '',
     `Entrenamiento cancelado: ${contexto}`,
-    `Fecha y hora: ${fecha}`,
+    `Fecha y hora: ${fechaConDia}, ${rangoHoras}${duracionTexto ? ` (${duracionTexto})` : ''}`,
     `Motivo: ${motivoLegible}`,
     '',
     'Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.',
@@ -372,7 +411,10 @@ export async function notificarHuecoLiberado(datos: {
     <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
       <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">📅 Hueco de entrenamiento libre</h2>
       <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
-      <p style="margin:0 0 8px; font-size:14px;"><strong>Fecha y hora:</strong> ${escaparHtml(fecha)}</p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Fecha y hora:</strong> ${escaparHtml(fechaConDia)}, ${escaparHtml(rangoHoras)}
+        ${duracionTexto ? `<span style="font-size:11px; color:#666; background:#F3F3F3; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
+      </p>
       <p style="margin:0 0 16px; font-size:14px;"><strong>Motivo de la cancelación:</strong> ${escaparHtml(motivoLegible)}</p>
       <p style="margin:0; font-size:13px; color:#666;">
         Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.
@@ -406,6 +448,7 @@ export async function notificarHuecoOcupado(datos: {
   pabellonNombre: string | null
   canchaNombre: string | null
   fechaHora: string
+  duracionMinutos: number | null
   motivo: string | null
   deshechoPorId: string
 }): Promise<ResultadoNotificacion> {
@@ -416,14 +459,14 @@ export async function notificarHuecoOcupado(datos: {
   }
 
   const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
-  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos)
   const motivoLegible = etiquetaMotivoDeshacerCancelacion(datos.motivo)
 
   const textoPlano = [
     'Un hueco de cancha que se había dado por libre ya no está disponible: el entrenamiento finalmente sí se va a realizar.',
     '',
     `Entrenamiento: ${contexto}`,
-    `Fecha y hora: ${fecha}`,
+    `Fecha y hora: ${fechaConDia}, ${rangoHoras}${duracionTexto ? ` (${duracionTexto})` : ''}`,
     `Motivo: ${motivoLegible}`,
   ].join('\n')
 
@@ -434,7 +477,10 @@ export async function notificarHuecoOcupado(datos: {
       <p style="margin:0 0 8px; font-size:14px;">
         El hueco que se había avisado como libre ya no lo está: el entrenamiento finalmente sí se va a realizar.
       </p>
-      <p style="margin:8px 0 0; font-size:14px;"><strong>Fecha y hora:</strong> ${escaparHtml(fecha)}</p>
+      <p style="margin:8px 0 0; font-size:14px;">
+        <strong>Fecha y hora:</strong> ${escaparHtml(fechaConDia)}, ${escaparHtml(rangoHoras)}
+        ${duracionTexto ? `<span style="font-size:11px; color:#666; background:#F3F3F3; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
+      </p>
       <p style="margin:2px 0 0; font-size:14px;"><strong>Motivo:</strong> ${escaparHtml(motivoLegible)}</p>
     </div>
   `

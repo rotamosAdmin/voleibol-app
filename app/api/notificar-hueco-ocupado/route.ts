@@ -10,7 +10,7 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { equipoNombre, pabellonNombre, canchaNombre, fechaHora, motivo } = await peticion.json()
+  const { equipoNombre, pabellonNombre, canchaNombre, fechaHora, duracionMinutos, motivo } = await peticion.json()
 
   if (!equipoNombre || !fechaHora) {
     return NextResponse.json({ error: 'Faltan datos del entrenamiento' }, { status: 400 })
@@ -21,6 +21,7 @@ export async function POST(peticion: Request) {
     pabellonNombre: pabellonNombre ?? null,
     canchaNombre: canchaNombre ?? null,
     fechaHora,
+    duracionMinutos: duracionMinutos ?? null,
     motivo: motivo ?? null,
     deshechoPorId: user.id,
   })

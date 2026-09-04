@@ -88,7 +88,7 @@ export default async function PaginaCuadranteEntrenador({
     horarioIds.length > 0
       ? supabase
           .from('sesiones')
-          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id')
+          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id, duracion_minutos')
           .in('horario_recurrente_id', horarioIds)
           .gte('fecha_hora', `${inicioSemana}T00:00:00`)
           .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`)
@@ -191,6 +191,7 @@ export default async function PaginaCuadranteEntrenador({
       estadoSesion: (s as any).estado,
       hora: `${inicio}–${fin}`,
       duracionMin,
+      duracionMinutosEmail: duracionMin,
       fechaHoraISO: (s as any).fecha_hora,
       tipo: 'puntual' as const,
       cancelada,
@@ -243,10 +244,19 @@ export default async function PaginaCuadranteEntrenador({
         const entrenadorId = sesionMaterializada
           ? sesionMaterializada.entrenador_real_id ?? null
           : h.entrenador_habitual_id ?? null
+        // Para el email de hueco liberado/ocupado (issue #99), la duración
+        // debe reflejar sesiones.duracion_minutos cuando ya hay sesión
+        // materializada (puede diferir de la del horario si esta se editó
+        // después — patrón de snapshot ya usado en el resto de la app), y
+        // horarios_recurrentes.duracion_minutos si aún no la hay.
+        const duracionMinutosEmail = sesionMaterializada
+          ? sesionMaterializada.duracion_minutos ?? duracionMin
+          : duracionMin
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
           duracionMin,
+          duracionMinutosEmail,
           fechaHoraISO: construirFechaHora(fecha, inicio),
           tipo: 'recurrente' as const,
           equipo: h.equipos,
@@ -388,6 +398,7 @@ export default async function PaginaCuadranteEntrenador({
                                         pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
                                         canchaNombre: e.cancha?.nombre ?? null,
                                         fechaHora: e.fechaHoraISO,
+                                        duracionMinutos: e.duracionMinutosEmail ?? null,
                                       }
                                       const objetivo =
                                         e.tipo === 'puntual' || e.sesionId

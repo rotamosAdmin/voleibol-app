@@ -54,7 +54,7 @@ export default async function PaginaEntrenador({
     const { data } = await supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, estado, motivo_cancelacion, horario_recurrente_id,
+        id, fecha_hora, duracion_minutos, estado, motivo_cancelacion, horario_recurrente_id,
         equipos ( nombre ),
         canchas ( nombre, pabellones ( nombre ) ),
         entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
@@ -184,6 +184,7 @@ export default async function PaginaEntrenador({
                 pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
                 canchaNombre: sesion.canchas?.nombre ?? null,
                 fechaHora: sesion.fecha_hora,
+                duracionMinutos: sesion.duracion_minutos ?? null,
               }}
             />
           </div>
@@ -208,6 +209,7 @@ export default async function PaginaEntrenador({
                 pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
                 canchaNombre: sesion.canchas?.nombre ?? null,
                 fechaHora: sesion.fecha_hora,
+                duracionMinutos: sesion.duracion_minutos ?? null,
               }}
             />
           </div>
