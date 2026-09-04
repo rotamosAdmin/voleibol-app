@@ -1,4 +1,5 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
 
@@ -35,7 +36,7 @@ export default async function PaginaPabellones() {
 
   const pabellonesConDisponibles = (pabellones ?? []).map((pabellon) => ({
     ...pabellon,
-    canchas: pabellon.canchas.map((cancha) => ({
+    canchas: ordenarCanchas(pabellon.canchas).map((cancha) => ({
       ...cancha,
       disponiblesV4000: cancha.balones_v4000 - (perdidosV4000.get(cancha.id) ?? 0),
       disponiblesV5000: cancha.balones_v5000 - (perdidosV5000.get(cancha.id) ?? 0),

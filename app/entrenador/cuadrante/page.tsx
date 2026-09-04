@@ -4,6 +4,7 @@ import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
 
@@ -56,10 +57,11 @@ export default async function PaginaCuadranteEntrenador({
     (pabellonFiltro ? `&pabellon=${pabellonFiltro}` : '') +
     (canchaFiltro ? `&cancha=${canchaFiltro}` : '')
 
-  const { data: pabellonesFiltro } = await supabase
+  const { data: pabellonesFiltroSinOrdenar } = await supabase
     .from('pabellones')
     .select('id, nombre, canchas(id, nombre)')
     .order('nombre')
+  const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar ?? [])
 
   const [{ data: horarios, error: errorHorarios }, { data: puntuales, error: errorPuntuales }] = await Promise.all([
     supabase
@@ -363,7 +365,7 @@ export default async function PaginaCuadranteEntrenador({
                 ) : (
                   <div className="space-y-3">
                     {pabellonesOrdenados.map(([pabellonId, pabellon]) => {
-                      const canchasOrdenadas = [...pabellon.canchas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'))
+                      const canchasOrdenadas = [...pabellon.canchas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true, sensitivity: 'base' }))
                       return (
                         <div key={pabellonId} className="bg-white border border-[#DCEAD1] rounded-xl">
                           <p className="text-xs font-medium text-gray-600 px-4 pt-3">{pabellon.nombre}</p>

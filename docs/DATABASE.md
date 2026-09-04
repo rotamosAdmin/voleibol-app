@@ -121,6 +121,17 @@ entrenamientos u horarios asociados), `incidencias.cancha_id`
 indirecta por las RPC `balones_disponibles_cancha` /
 `comprobar_conflicto_horario`.
 
+**Nota de orden (issue #86):** la tabla no tiene ninguna columna de orden
+explícito, y ninguna consulta (ni una función `security definer` equivalente
+a `entrenadores_activos()`) aplica `ORDER BY` sobre `canchas` — Postgres/
+PostgREST las devolvía en orden de creación, así que en un pabellón con
+varias pistas "Pista 2" podía aparecer antes que "Pista 1" en cualquier
+selector. Corregido en cliente con `lib/ordenarCanchas.ts`
+(`ordenarPabellonesConCanchas()`, orden natural numérico vía
+`localeCompare('es', { numeric: true })`), aplicado tras cada consulta que
+trae `canchas` embebidas dentro de `pabellones` — sin tocar el esquema ni
+las policies, ya que varias pantallas hacen `.select()` directo del cliente.
+
 ---
 
 ## `horarios_recurrentes`

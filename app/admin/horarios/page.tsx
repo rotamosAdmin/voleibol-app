@@ -1,6 +1,7 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import FormularioHorario from './FormularioHorario'
 import FilaHorario from './FilaHorario'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 export default async function PaginaHorarios() {
   const supabase = await crearClienteSupabaseServidor()
@@ -23,13 +24,15 @@ export default async function PaginaHorarios() {
         .order('hora_inicio'),
     ])
 
+  const pabellonesOrdenados = ordenarPabellonesConCanchas(pabellones ?? [])
+
   return (
     <div>
       <h2 className="text-base font-medium mb-4">Horarios planificados</h2>
 
       <FormularioHorario
         equipos={equipos ?? []}
-        pabellones={pabellones ?? []}
+        pabellones={pabellonesOrdenados}
         entrenadores={entrenadores ?? []}
       />
 
@@ -51,7 +54,7 @@ export default async function PaginaHorarios() {
             key={horario.id}
             horario={horario as any}
             equipos={equipos ?? []}
-            pabellones={pabellones ?? []}
+            pabellones={pabellonesOrdenados}
             entrenadores={entrenadores ?? []}
           />
         ))}
