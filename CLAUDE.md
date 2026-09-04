@@ -105,6 +105,14 @@ Esta comprobación final se hace una única vez por petición de commit: tras
 completarla (y aplicar los ajustes necesarios si los hubiera), procede a hacer
 el commit sin repetir la comprobación de nuevo, para evitar un bucle.
 
+**Nunca hagas `git commit` sin una orden explícita del usuario en el turno
+correspondiente.** Que el usuario apruebe o dé por implementada/verificada una
+tarea ("hazlo", "verificado", "perfecto") no es lo mismo que pedir el commit:
+son dos órdenes distintas. Tras terminar una implementación, sí puedes (y
+debes) hacer sin preguntar la comprobación final de este apartado y sincronizar
+la documentación — pero deja los cambios sin commitear hasta que el usuario
+pida explícitamente el commit en ese turno.
+
 ## Pull Requests y Commits
 Siempre que generes una Pull Request (PR) o un commit que resuelva una historia de usuario o un bug, debes asociarlo obligatoriamente usando las palabras clave de GitHub.
 
