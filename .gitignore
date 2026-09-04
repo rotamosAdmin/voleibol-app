@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Supabase CLI
 supabase/.temp/
+
+# user scripts files
+.arranque_proyecto.bat
