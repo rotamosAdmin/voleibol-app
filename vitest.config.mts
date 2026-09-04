@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    testTimeout: 15000, // los tests hablan por red con Supabase local; 5s por defecto se queda corto
+    testTimeout: 15000, // los tests hablan por red con Supabase local; 5s por defecto se queda corto,
+	globalSetup: ['tests/setup/globalSetup.ts']
   },
 })

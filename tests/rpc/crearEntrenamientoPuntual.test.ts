@@ -1,0 +1,216 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { clienteComo } from '../setup/clienteComo'
+
+// --- Ayudas locales a este fichero -----------------------------------
+// (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
+// a propósito: cada fichero es autocontenido, como pide la historia.)
+
+/** Id de perfil (= id de auth.users) de un usuario de prueba, buscado por
+ *  su email con el cliente admin (salta RLS). */
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { email } = USUARIOS_PRUEBA[usuario]
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) {
+    throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
+  }
+  return data.id as string
+}
+
+/** Pabellón + cancha nuevos, con IDs aleatorios. Este fichero prueba
+ *  solapamientos de horario, así que cada test necesita su propia cancha
+ *  "limpia" para no chocar con sesiones de otros tests de esta misma
+ *  ejecución (que comparten la cancha fija de seed.sql si la usaran). */
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+
+  const { error: errorPabellon } = await admin
+    .from('pabellones')
+    .insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  if (errorPabellon) throw errorPabellon
+
+  const { error: errorCancha } = await admin
+    .from('canchas')
+    .insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  if (errorCancha) throw errorCancha
+
+  return canchaId
+}
+
+/** Equipo de prueba con nombre único (la tabla tiene UNIQUE(nombre)). */
+async function crearEquipoDePrueba(): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  if (error) throw error
+  return id
+}
+
+// --- Tests -------------------------------------------------------------
+
+describe('crear_entrenamiento_puntual', () => {
+  it('un entrenador autenticado crea un puntual válido, quedando asignado a sí mismo', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const principalId = await idDe('entrenadorPrincipal')
+
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
+      p_equipo_id: equipoId,
+      p_cancha_id: canchaId,
+      p_fecha_hora: '2026-06-15T10:00:00.000Z',
+      p_balones_recibidos: 5,
+    })
+
+    expect(error).toBeNull()
+    expect(typeof sesionId).toBe('string')
+
+    const { data: sesion } = await admin
+      .from('sesiones')
+      .select('entrenador_asignado_id, entrenador_real_id, equipo_id, cancha_id, estado')
+      .eq('id', sesionId as string)
+      .single()
+
+    expect(sesion?.entrenador_asignado_id).toBe(principalId)
+    expect(sesion?.entrenador_real_id).toBe(principalId)
+    expect(sesion?.equipo_id).toBe(equipoId)
+    expect(sesion?.cancha_id).toBe(canchaId)
+    expect(sesion?.estado).toBe('pendiente')
+  })
+
+  it('si hay solapamiento con otra sesión en la misma cancha, marca conflicto_aviso en ambas y crea una incidencia — sin bloquear la creación', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoExistente = await crearEquipoDePrueba()
+    const equipoNuevo = await crearEquipoDePrueba()
+
+    // Sesión ya existente: 10:00–11:30 (90 min por defecto).
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({
+        equipo_id: equipoExistente,
+        cancha_id: canchaId,
+        fecha_hora: '2026-06-15T10:00:00.000Z',
+        duracion_minutos: 90,
+        estado: 'pendiente',
+      })
+      .select('id')
+      .single()
+
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { data: sesionNuevaId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
+      p_equipo_id: equipoNuevo,
+      p_cancha_id: canchaId,
+      p_fecha_hora: '2026-06-15T10:30:00.000Z', // se solapa con la anterior
+      p_balones_recibidos: 5,
+    })
+
+    // El aviso es "blando": la creación nunca se bloquea, aunque haya conflicto.
+    expect(error).toBeNull()
+    expect(typeof sesionNuevaId).toBe('string')
+
+    const { data: existente } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionExistente!.id)
+      .single()
+    const { data: nueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionNuevaId as string)
+      .single()
+
+    expect(existente?.conflicto_aviso).not.toBeNull()
+    expect(nueva?.conflicto_aviso).not.toBeNull()
+
+    const { data: incidencias } = await admin
+      .from('incidencias')
+      .select('tipo, estado')
+      .eq('sesion_id', sesionNuevaId as string)
+
+    expect(
+      incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
+    ).toBe(true)
+  })
+
+  it('detecta conflicto contra un horario recurrente vigente aunque su sesión de ese día no se haya generado todavía', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoHorario = await crearEquipoDePrueba()
+    const equipoNuevo = await crearEquipoDePrueba()
+
+    // Horario recurrente vigente los lunes (dia_semana=1), 10:00–11:30 hora
+    // de Madrid — en junio (verano, UTC+2) eso es 08:00–09:30 UTC. Ninguna
+    // sesión generada todavía para esta ocurrencia.
+    await admin.from('horarios_recurrentes').insert({
+      equipo_id: equipoHorario,
+      cancha_id: canchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+
+    // 2026-06-15 es lunes. 08:30 UTC cae dentro de la franja del horario (08:00–09:30 UTC).
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
+      p_equipo_id: equipoNuevo,
+      p_cancha_id: canchaId,
+      p_fecha_hora: '2026-06-15T08:30:00.000Z',
+      p_balones_recibidos: 5,
+    })
+
+    expect(error).toBeNull()
+
+    const { data: nueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionId as string)
+      .single()
+
+    expect(nueva?.conflicto_aviso).not.toBeNull()
+  })
+
+  it('no genera aviso si esa ocurrencia del horario recurrente ya estaba cancelada de antemano', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoHorario = await crearEquipoDePrueba()
+    const equipoNuevo = await crearEquipoDePrueba()
+
+    const { data: horario } = await admin
+      .from('horarios_recurrentes')
+      .insert({
+        equipo_id: equipoHorario,
+        cancha_id: canchaId,
+        dia_semana: 1,
+        hora_inicio: '10:00:00',
+        duracion_minutos: 90,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+
+    // Se cancela de antemano la ocurrencia del lunes 2026-06-15.
+    await admin.from('horarios_ocurrencias_canceladas').insert({
+      horario_recurrente_id: horario!.id,
+      fecha: '2026-06-15',
+      motivo: 'ausencia_entrenador',
+    })
+
+    const cliente = await clienteComo('entrenadorPrincipal')
+    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
+      p_equipo_id: equipoNuevo,
+      p_cancha_id: canchaId,
+      p_fecha_hora: '2026-06-15T08:30:00.000Z',
+      p_balones_recibidos: 5,
+    })
+
+    expect(error).toBeNull()
+
+    const { data: nueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionId as string)
+      .single()
+
+    expect(nueva?.conflicto_aviso).toBeNull()
+  })
+})
