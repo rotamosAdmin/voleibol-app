@@ -227,10 +227,9 @@
   que antes no la pedía. Sin cambios en `docs/schema.sql` ni en ningún
   script de `supabase/` — ambas columnas ya existían. Verificado con `npx
   tsc --noEmit` (sin errores) y `npm run lint` (mismos 150 problemas
-  preexistentes — 140 errores, 10 warnings —, ninguno nuevo). Pendiente de
-  prueba manual de Oiane en el navegador (cancelar/deshacer un entrenamiento
-  real, incluido un caso que cruce la medianoche) antes de dar la feature
-  por cerrada del todo. Archivos: `lib/notificarIncidencia.ts`,
+  preexistentes — 140 errores, 10 warnings —, ninguno nuevo), y por Oiane en
+  el navegador con un entrenamiento real que cruza la medianoche — confirmado
+  correcto. Archivos: `lib/notificarIncidencia.ts`,
   `app/api/notificar-hueco-liberado/route.ts`,
   `app/api/notificar-hueco-ocupado/route.ts`,
   `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx`,
