@@ -212,15 +212,13 @@
   ya se mostraba pero entre paréntesis junto a la hora, pasa a mostrarse
   debajo del horario con el mismo estilo de badge — cambio puramente de
   presentación, el dato ya estaba disponible ahí. Verificado con `npx tsc
-  --noEmit` (sin errores). Archivos: `docs/schema.sql`,
-  `supabase/duracion_puntuales_cuadrante_entrenador.sql` (nuevo — hay que
-  ejecutarlo en el SQL Editor de Supabase), `app/admin/cuadrante/page.tsx`,
+  --noEmit` (sin errores) y verificación visual del propio usuario en el
+  navegador (incluida la vista móvil de `/entrenador/cuadrante`, sujeta a la
+  norma de responsive estricto). Archivos: `docs/schema.sql`,
+  `supabase/duracion_puntuales_cuadrante_entrenador.sql` (nuevo — ya
+  ejecutado en el proyecto real de Supabase), `app/admin/cuadrante/page.tsx`,
   `app/entrenador/cuadrante/page.tsx`, `app/admin/equipos/[id]/page.tsx`,
   `app/admin/equipos/[id]/FilaEntrenamientoPuntual.tsx`.
-
-  Pendiente de probar en el navegador (incluida la vista móvil de
-  `/entrenador/cuadrante`, sujeta a la norma de responsive estricto) antes
-  de dar la feature por cerrada del todo — lo verifica el propio usuario.
 
   **Ampliación pedida por el usuario, fuera de los criterios de aceptación
   originales de la issue: coherencia visual también para los entrenamientos
