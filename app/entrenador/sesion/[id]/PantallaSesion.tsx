@@ -11,6 +11,7 @@ type Entrenador = { id: string; nombre: string }
 type Sesion = {
   id: string
   fecha_hora: string
+  duracion_minutos: number | null
   balones_recibidos: number | null
   balones_perdidos: number
   estado: string
@@ -246,6 +247,7 @@ export default function PantallaSesion({
         pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
         canchaNombre: sesion.canchas?.nombre ?? null,
         fechaHora: sesion.fecha_hora,
+        duracionMinutos: sesion.duracion_minutos ?? null,
         motivo: motivoCancelacion,
       }),
     }).catch(() => {})
@@ -278,6 +280,7 @@ export default function PantallaSesion({
         pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
         canchaNombre: sesion.canchas?.nombre ?? null,
         fechaHora: sesion.fecha_hora,
+        duracionMinutos: sesion.duracion_minutos ?? null,
         motivo: motivoDeshacer,
       }),
     }).catch(() => {})

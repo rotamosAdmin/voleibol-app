@@ -14,6 +14,7 @@ type ContextoEmail = {
   pabellonNombre: string | null
   canchaNombre: string | null
   fechaHora: string
+  duracionMinutos: number | null
 }
 
 export default function BotonCancelarCuadrante({

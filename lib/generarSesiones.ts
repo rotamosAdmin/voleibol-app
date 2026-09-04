@@ -137,7 +137,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
   const { data: sesionesDeHoy, error: errorLectura } = await supabase
     .from('sesiones')
     .select(`
-      id, fecha_hora, balones_recibidos, balones_perdidos, estado, motivo_cancelacion,
+      id, fecha_hora, duracion_minutos, balones_recibidos, balones_perdidos, estado, motivo_cancelacion,
       horario_recurrente_id, entrenador_asignado_id, entrenador_real_id,
       equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
       canchas ( nombre, pabellones ( nombre ) ),

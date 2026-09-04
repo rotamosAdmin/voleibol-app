@@ -132,6 +132,27 @@ horarios, entrenadores, incidencias y estadísticas.
   disponible porque el entrenamiento finalmente sí se va a realizar
   (`notificarHuecoOcupado()`, ruta `/api/notificar-hueco-ocupado`). Se
   conserva la nota de hora real distinta a la habitual, sin cambios.
+- Los emails de "hueco de entrenamiento libre" y "hueco de entrenamiento ya
+  no disponible" (`notificarHuecoLiberado()` / `notificarHuecoOcupado()`,
+  issue #99) muestran, en la línea "Fecha y hora", el día de la semana junto
+  a la fecha ("viernes, 4/9/2026") y el rango "hora inicio–hora fin" con un
+  badge de duración total ("90 min"), calculado sumando minutos reales sobre
+  la fecha/hora de inicio (`fechaHora`) — cruza la medianoche correctamente
+  sin necesitar la función `duracionEnMinutos()` basada en strings ya
+  duplicada en el resto de la app (issue #10). El día de la semana se
+  resuelve con `fechaHoyEnZonaClub()` (`lib/zonaHoraria.ts`) para no
+  depender de la zona horaria del servidor. La duración que viaja hasta el
+  email ("contexto") se calcula en el origen de cada cancelación/deshacer
+  (`app/entrenador/page.tsx`, `PantallaSesion.tsx`,
+  `app/entrenador/cuadrante/page.tsx` y sus botones
+  `BotonCancelarCuadrante.tsx`/`BotonDeshacerCuadrante.tsx`/
+  `BotonDeshacerCancelacion.tsx`) a partir de `sesiones.duracion_minutos`
+  cuando ya hay sesión materializada (refleja la duración real de ese día,
+  que puede diferir de la habitual del horario), o de
+  `horarios_recurrentes.duracion_minutos` si la ocurrencia futura aún no
+  tiene sesión generada. El resto del contenido de ambos emails (equipo,
+  pabellón/cancha, motivo, texto de aprovechamiento del hueco) no cambia; los
+  otros 3 emails automáticos de la app no se ven afectados.
 - Segundo entrenador por equipo, con visibilidad propia de sesiones.
 - Reasignación de sesiones entre entrenadores, con histórico
   (`historial_reasignaciones`) y ranking en `/admin/reasignaciones`.

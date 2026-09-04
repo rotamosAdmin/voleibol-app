@@ -186,6 +186,59 @@
 
 ## Bugs
 
+- **[Implementado en `feature/99-info-emails`] Completar la información de
+  horario en los emails de "hueco liberado" y "hueco ocupado" (issue #99).**
+  Petición de Oiane: los emails automáticos que avisan de un hueco de
+  entrenamiento libre (`notificarHuecoLiberado()`) o de que ya no lo está
+  (`notificarHuecoOcupado()`, ambas en `lib/notificarIncidencia.ts`) solo
+  mostraban equipo/categoría, pabellón · cancha, fecha y hora de inicio y
+  motivo — sin día de la semana, hora de fin ni duración, obligando a abrir
+  la app para valorar si interesaba aprovechar el hueco. Corregido con un
+  helper nuevo, `formatearFechaHoraCompleta()`
+  (`lib/notificarIncidencia.ts`), que a partir de `fechaHora` y una nueva
+  `duracionMinutos` calcula el día de la semana (reutilizando
+  `fechaHoyEnZonaClub()` de `lib/zonaHoraria.ts`, para no depender de la
+  zona horaria del servidor), el rango "hora inicio–hora fin" y el texto de
+  duración, sumando minutos reales sobre el `Date` de inicio en vez de
+  aritmética de strings "HH:MM" — cruza la medianoche bien sin necesitar la
+  función `duracionEnMinutos()` ya duplicada en otros 4 archivos por el bug
+  #10. La nueva información sustituye la línea "Fecha y hora" existente en
+  texto plano y HTML de ambos emails (con un badge de duración en HTML), sin
+  tocar el resto del contenido (equipo, pabellón/cancha, motivo, texto de
+  aprovechamiento del hueco) ni los otros 3 emails automáticos de la app.
+  La duración (`duracionMinutos`) se enhebra como un campo nuevo del
+  "contexto" que cada punto de cancelación/deshacer ya construía antes de
+  llamar a `/api/notificar-hueco-liberado` / `/api/notificar-hueco-ocupado`
+  (`app/entrenador/page.tsx`, `PantallaSesion.tsx`,
+  `app/entrenador/cuadrante/page.tsx` y los botones
+  `BotonCancelarCuadrante.tsx`/`BotonDeshacerCuadrante.tsx`/
+  `BotonDeshacerCancelacion.tsx`), añadiendo `duracion_minutos` a las
+  consultas de `sesiones` que aún no lo pedían
+  (`lib/generarSesiones.ts`, `app/entrenador/sesion/[id]/page.tsx`,
+  la consulta de "sesiones como segundo entrenador" en
+  `app/entrenador/page.tsx`). En `app/entrenador/cuadrante/page.tsx`, cuando
+  la ocurrencia ya tiene sesión materializada, la duración para el email usa
+  `sesiones.duracion_minutos` (criterio de aceptación explícito — refleja la
+  duración real de ese día, que puede diferir de la habitual del horario si
+  este se editó después, patrón de snapshot ya usado en el resto de la
+  app); si aún no hay sesión generada, usa
+  `horarios_recurrentes.duracion_minutos` — para esto se añadió
+  `duracion_minutos` a la consulta de sesiones materializadas de esa página,
+  que antes no la pedía. Sin cambios en `docs/schema.sql` ni en ningún
+  script de `supabase/` — ambas columnas ya existían. Verificado con `npx
+  tsc --noEmit` (sin errores) y `npm run lint` (mismos 150 problemas
+  preexistentes — 140 errores, 10 warnings —, ninguno nuevo), y por Oiane en
+  el navegador con un entrenamiento real que cruza la medianoche — confirmado
+  correcto. Archivos: `lib/notificarIncidencia.ts`,
+  `app/api/notificar-hueco-liberado/route.ts`,
+  `app/api/notificar-hueco-ocupado/route.ts`,
+  `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx`,
+  `app/entrenador/cuadrante/BotonDeshacerCuadrante.tsx`,
+  `app/entrenador/BotonDeshacerCancelacion.tsx`,
+  `app/entrenador/cuadrante/page.tsx`, `app/entrenador/page.tsx`,
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`,
+  `app/entrenador/sesion/[id]/page.tsx`, `lib/generarSesiones.ts`.
+
 - **[Implementado en `feature/8-bloqueo-entrenador-inactivo`] Bloquear el
   acceso de un entrenador inactivo — login y restablecimiento de contraseña
   indistinguibles de una cuenta inexistente (issue #8).** Petición de Oiane: hasta esta historia,

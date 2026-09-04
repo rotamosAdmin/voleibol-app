@@ -13,7 +13,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     supabase
       .from('sesiones')
       .select(`
-        id, fecha_hora, balones_recibidos, balones_recibidos_confirmado, balones_perdidos, estado, cancha_id, tipo_balon,
+        id, fecha_hora, duracion_minutos, balones_recibidos, balones_recibidos_confirmado, balones_perdidos, estado, cancha_id, tipo_balon,
         nota_horario_real, conflicto_aviso, motivo_cancelacion,
         entrenador_asignado_id, entrenador_real_id,
         equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
