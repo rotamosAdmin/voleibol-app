@@ -22,13 +22,30 @@ export default function PaginaLogin() {
       password: contrasena,
     })
 
-    setCargando(false)
-
     if (error) {
+      setCargando(false)
       setError('Email o contraseña incorrectos.')
       return
     }
 
+    // Un perfil desactivado no debe poder entrar aunque la contraseña sea
+    // correcta, y el mensaje debe ser indistinguible del de credenciales
+    // incorrectas (issue #8) — se comprueba el propio perfil (permitido por
+    // RLS, id = auth.uid()) justo después de autenticarse.
+    const { data: { user } } = await supabase.auth.getUser()
+    const { data: perfil } = user
+      ? await supabase.from('perfiles').select('activo').eq('id', user.id).single()
+      : { data: null }
+
+    if (perfil && !perfil.activo) {
+      await fetch('/api/auth/registrar-intento-login-bloqueado', { method: 'POST' })
+      await supabase.auth.signOut()
+      setCargando(false)
+      setError('Email o contraseña incorrectos.')
+      return
+    }
+
+    setCargando(false)
     router.push('/')
     router.refresh()
   }

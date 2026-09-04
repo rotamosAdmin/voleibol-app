@@ -1361,6 +1361,19 @@ CREATE TABLE IF NOT EXISTS "public"."historial_cancelaciones" (
 ALTER TABLE "public"."historial_cancelaciones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."historial_intentos_acceso_bloqueado" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "email" "text" NOT NULL,
+    "perfil_id" "uuid",
+    "tipo" "text" NOT NULL,
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "historial_intentos_acceso_bloqueado_tipo_check" CHECK (("tipo" = ANY (ARRAY['login'::"text", 'recuperacion_contrasena'::"text"])))
+);
+
+
+ALTER TABLE "public"."historial_intentos_acceso_bloqueado" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "sesion_id" "uuid",
@@ -1532,6 +1545,11 @@ ALTER TABLE ONLY "public"."historial_cancelaciones"
 
 
 
+ALTER TABLE ONLY "public"."historial_intentos_acceso_bloqueado"
+    ADD CONSTRAINT "historial_intentos_acceso_bloqueado_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
     ADD CONSTRAINT "horarios_ocurrencias_canceladas_pkey" PRIMARY KEY ("horario_recurrente_id", "fecha");
 
@@ -1672,6 +1690,11 @@ ALTER TABLE ONLY "public"."historial_cancelaciones"
 
 ALTER TABLE ONLY "public"."historial_cancelaciones"
     ADD CONSTRAINT "historial_cancelaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_intentos_acceso_bloqueado"
+    ADD CONSTRAINT "historial_intentos_acceso_bloqueado_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
 
 
 
@@ -1861,6 +1884,10 @@ CREATE POLICY "Solo admin ve el historial de cancelaciones" ON "public"."histori
 
 
 
+CREATE POLICY "Solo admin ve el historial de intentos de acceso bloqueado" ON "public"."historial_intentos_acceso_bloqueado" FOR SELECT USING ("public"."es_admin"());
+
+
+
 CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."historial_reasignaciones" FOR SELECT USING ("public"."es_admin"());
 
 
@@ -1891,6 +1918,9 @@ ALTER TABLE "public"."historial_balones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."historial_cancelaciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."historial_intentos_acceso_bloqueado" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
@@ -2088,6 +2118,12 @@ GRANT ALL ON TABLE "public"."historial_balones" TO "service_role";
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "anon";
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "anon";
+GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "service_role";
 
 
 

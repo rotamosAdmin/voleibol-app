@@ -15,12 +15,37 @@ export default function PaginaRecuperarContrasena() {
 
     setEnviando(true)
 
-    await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/restablecer-contrasena`,
-    })
+    // Un perfil desactivado no debe recibir el correo de restablecimiento,
+    // pero la pantalla debe mostrar el mismo mensaje de éxito genérico que
+    // para cualquier otro email (issue #8) — la comprobación por email, sin
+    // sesión todavía, se resuelve en una ruta API con service role. Si esa
+    // comprobación falla por cualquier motivo (red, ruta caída...), no debe
+    // dejar el botón colgado ni cambiar el mensaje: se trata como "no
+    // bloqueado" y se sigue con el envío normal — la propia
+    // /restablecer-contrasena vuelve a comprobar `activo` antes de permitir
+    // fijar la contraseña, así que no depende solo de este paso.
+    let bloqueado = false
+    try {
+      const respuesta = await fetch('/api/auth/comprobar-acceso', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      ;({ bloqueado } = await respuesta.json())
+    } catch {
+      bloqueado = false
+    }
 
-    setEnviando(false)
-    setEnviado(true)
+    try {
+      if (!bloqueado) {
+        await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/restablecer-contrasena`,
+        })
+      }
+    } finally {
+      setEnviando(false)
+      setEnviado(true)
+    }
   }
 
   return (

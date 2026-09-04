@@ -6,7 +6,7 @@
 > `FormularioIncidencia.tsx`) **no están incluidos en el volcado** — no se
 > pueden documentar sus políticas desde aquí. No encontrado en `schema.sql`.
 
-RLS está activo en las 12 tablas de `public`, sin excepción.
+RLS está activo en las 13 tablas de `public`, sin excepción.
 
 ---
 
@@ -23,7 +23,22 @@ con nombre, email, rol y estado activo/inactivo.
 **Relaciones:** referenciado por `equipos` (entrenador principal/secundario),
 `horarios_recurrentes`, `sesiones`, `partidos`, `incidencias`,
 `historial_balones`, `historial_reasignaciones`, `historial_cancelaciones`,
-`horarios_ocurrencias_canceladas`.
+`horarios_ocurrencias_canceladas`, `historial_intentos_acceso_bloqueado`.
+
+**`activo` y el acceso (issue #8):** hasta esta historia, `activo` no
+formaba parte de ninguna policy RLS ni de ninguna comprobación de acceso —
+un entrenador desactivado conservaba todos sus permisos mientras tuviera
+sesión abierta. Desde el issue #8, `activo = false` bloquea por completo el
+acceso (login, `proxy.ts` en cada petición de una ruta protegida,
+recuperación y restablecimiento de contraseña), de forma indistinguible
+desde fuera de una cuenta inexistente — ver `historial_intentos_acceso_bloqueado`
+más abajo y la sección "Rutas API" de `docs/ARCHITECTURE.md`. La
+comprobación no vive en RLS ni en una función `SECURITY DEFINER` nueva
+(decisión explícita de Oiane, issue #8): el propio perfil se lee con el SDK
+de Supabase donde ya hay sesión (login, `proxy.ts`, restablecer-contraseña,
+permitido por la policy `Ver el propio perfil o todos si admin`), y la
+comprobación por email sin sesión (recuperar-contraseña) usa una ruta API
+con `SUPABASE_SERVICE_ROLE_KEY`.
 
 **RLS / Policies:**
 - `Ver el propio perfil o todos si admin` (SELECT): `id = auth.uid() OR es_admin()`.
@@ -478,6 +493,42 @@ de escritura — se inserta únicamente desde `reasignar_sesion()`
 **Archivos que la usan:** `admin/reasignaciones/page.tsx` (historial +
 ranking de quién cede más). Sus filas desaparecen en cascada si se borra la
 sesión a la que pertenecen (`borrar_entrenamiento_puntual()`).
+
+---
+
+## `historial_intentos_acceso_bloqueado`
+
+**Propósito:** auditoría de cada intento de acceso bloqueado por tratarse de
+un perfil `activo = false` (issue #8) — login con contraseña correcta, o
+solicitud de recuperación de contraseña. No cubre el email que no
+corresponde a ningún perfil (ese caso no cambia de comportamiento ni se
+registra) ni el corte de sesión a mitad de uso que hace `proxy.ts` (no
+pedido por los criterios de aceptación de la historia).
+
+**Estructura:** `id uuid PK`, `email text NOT NULL`, `perfil_id` (FK
+`perfiles`, `ON DELETE SET NULL` — mismo criterio que `historial_reasignaciones`),
+`tipo text NOT NULL` (check: `login`|`recuperacion_contrasena`),
+`fecha_hora timestamptz NOT NULL DEFAULT now()`.
+
+**RLS:** `Solo admin ve el historial de intentos de acceso bloqueado`
+(SELECT, `es_admin()`). Sin policy de escritura para el cliente — a
+diferencia del resto de tablas de histórico del esquema (que se escriben
+desde una función `SECURITY DEFINER`), esta se escribe únicamente desde dos
+rutas API de servidor con `SUPABASE_SERVICE_ROLE_KEY`
+(`app/api/auth/comprobar-acceso`, `app/api/auth/registrar-intento-login-bloqueado`)
+— decisión explícita de Oiane en el issue #8, para no acoplar esta
+comprobación a una función SQL nueva de cara a una futura reducción de la
+dependencia de RLS/Postgres.
+
+**Archivos que la usan:** ninguna pantalla del admin la consulta todavía
+(mismo patrón "de solo escritura desde la aplicación" que `historial_balones`
+— se consulta directamente en Supabase, fuera de alcance de esta historia).
+Se escribe desde `app/api/auth/comprobar-acceso/route.ts` (tipo
+`recuperacion_contrasena`, llamado por `app/recuperar-contrasena/page.tsx`
+antes de disparar `resetPasswordForEmail`) y desde
+`app/api/auth/registrar-intento-login-bloqueado/route.ts` (tipo `login`,
+llamado por `app/login/page.tsx` justo tras detectar `activo = false` en el
+propio perfil, antes de cerrar la sesión).
 
 ---
 
