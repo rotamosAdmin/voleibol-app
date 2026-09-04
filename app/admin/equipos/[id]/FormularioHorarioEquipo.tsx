@@ -222,7 +222,16 @@ export default function FormularioHorarioEquipo({
 
         <div>
           <label className="block text-xs text-gray-500 mb-1">Pabellón</label>
-          <select value={pabellonId} onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+          <select
+            value={pabellonId}
+            onChange={(e) => {
+              const nuevoPabellonId = e.target.value
+              setPabellonId(nuevoPabellonId)
+              const canchas = pabellones.find((p) => p.id === nuevoPabellonId)?.canchas ?? []
+              setCanchaId(canchas.length === 1 ? canchas[0].id : '')
+            }}
+            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+          >
             <option value="">Selecciona…</option>
             {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select>
