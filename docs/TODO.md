@@ -225,8 +225,8 @@
   `supabase/migrations/20260904183437_remote_schema.sql` y ejecutar
   `supabase db reset`. Archivos: `docs/schema.sql`,
   `supabase/migrations/20260904183437_remote_schema.sql`,
-  `supabase/coalesce_permisos_null_auth_uid.sql` (nuevo — pendiente de
-  ejecutar en el SQL Editor del proyecto real de Supabase).
+  `supabase/coalesce_permisos_null_auth_uid.sql` (ejecutado en el SQL Editor
+  del proyecto real de Supabase).
 
   **Ampliación de cobertura de regresión, tras revisar `tests/rpc`:** de las
   7 funciones corregidas, solo `cancelar_entrenamiento()` tenía un test que
