@@ -51,7 +51,7 @@ implementar ninguna solución.
 
 Vamos a trabajar en el Bug #<número>.
 
-1. Lee la documentación del proyecto.
+1. Lee la documentación del proyecto relevante, pero accede a docs/PROJECT_HISTORY.md solo si es relevante para resolver el bug.
 2. No propongas todavía una solución.
 3. Primero:
    - Localiza la causa probable.
@@ -63,7 +63,7 @@ Vamos a trabajar en el Bug #<número>.
 
 Vamos a trabajar en la Feature #<número>.
 
-1. Lee CLAUDE.md, docs/PROJECT_HISTORY.md, docs/schema.sql y la documentación existente.
+1. Lee CLAUDE.md, docs/schema.sql y la documentación existente, accede a docs/PROJECT_HISTORY.md solo si es relevante para analizar la feature.
 2. No implementes todavía.
 3. Haz un plan indicando:
    - Archivos que modificarás.

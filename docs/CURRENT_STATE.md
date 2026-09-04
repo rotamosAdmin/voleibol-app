@@ -377,6 +377,22 @@ horarios, entrenadores, incidencias y estadísticas.
   recurrentes hoy en día, y es el único punto que transfiere el override a
   la sesión real y lo retira — cualquier futuro segundo generador tendría
   que respetar el mismo contrato.
+- ~~El guard de permisos de varias RPC `SECURITY DEFINER` se saltaba cuando
+  `entrenador_real_id`/`entrenador_asignado_id`/`entrenador_habitual_id`
+  eran `NULL`~~ — corregido (issue #105): `cancelar_entrenamiento()`,
+  `deshacer_cancelacion_entrenamiento()`, `cancelar_ocurrencia_horario()`,
+  `deshacer_cancelacion_ocurrencia()`, `actualizar_balones_automatico()`,
+  `reasignar_sesion()` y `puede_reportar_incidencia()` comprobaban el
+  permiso con `... or v_columna = auth.uid() or ...`; si `v_columna` era
+  `NULL` (sesión/ocurrencia sin entrenador real, asignado o habitual
+  todavía — el caso más común), la comparación daba `NULL` en vez de
+  `false`, el `OR` completo quedaba en `NULL`, y PL/pgSQL trata una
+  condición `NULL` en un `IF` igual que `false`: el `raise exception` que
+  debía bloquear la operación no se ejecutaba. Cualquier entrenador
+  autenticado sin relación con el equipo podía cancelar/reasignar/modificar
+  esas sesiones u ocurrencias. Corregido envolviendo cada comparación
+  potencialmente `NULL` en `coalesce(..., false)`. Ver
+  `docs/DATABASE.md` para el detalle de cada función.
 
 ## Próxima prioridad
 

@@ -40,7 +40,7 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
-  if not (es_admin() or v_asignado = auth.uid() or v_real = auth.uid()) then
+  if not (es_admin() or coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false)) then
     raise exception 'No tienes permiso sobre esta sesión';
   end if;
 
@@ -274,7 +274,7 @@ begin
       and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or v_entrenador_real = auth.uid() or v_entrenador_asignado = auth.uid() or v_puede_cancelar) then
+  if not (es_admin() or coalesce(v_entrenador_real = auth.uid(), false) or coalesce(v_entrenador_asignado = auth.uid(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para cancelar esta sesión';
   end if;
 
@@ -376,7 +376,7 @@ begin
   -- cancelar la misma sesión una vez materializada
   -- (cancelar_entrenamiento() ya incluye entrenador_real_id/
   -- entrenador_asignado_id), pero no una ocurrencia futura sin sesión aún.
-  if not (es_admin() or v_puede_cancelar or v_entrenador_habitual_id = auth.uid()) then
+  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = auth.uid(), false)) then
     raise exception 'No tienes permiso para cancelar este entrenamiento';
   end if;
 
@@ -742,7 +742,7 @@ begin
       and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or v_entrenador_real = auth.uid() or v_entrenador_asignado = auth.uid() or v_puede_cancelar) then
+  if not (es_admin() or coalesce(v_entrenador_real = auth.uid(), false) or coalesce(v_entrenador_asignado = auth.uid(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para deshacer la cancelación de esta sesión';
   end if;
 
@@ -802,7 +802,7 @@ begin
   ) into v_puede_cancelar;
 
   -- Mismo criterio ampliado que cancelar_ocurrencia_horario() (bug #80).
-  if not (es_admin() or v_puede_cancelar or v_entrenador_habitual_id = auth.uid()) then
+  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = auth.uid(), false)) then
     raise exception 'No tienes permiso para deshacer la cancelación de este entrenamiento';
   end if;
 
@@ -998,7 +998,7 @@ begin
         and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
     ) into v_pertenece_equipo;
 
-    return v_asignado = auth.uid() or v_real = auth.uid() or v_pertenece_equipo;
+    return coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false) or v_pertenece_equipo;
   end if;
 
   -- Incidencia asociada a un partido: mismo criterio, sobre
@@ -1019,7 +1019,7 @@ begin
         and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
     ) into v_pertenece_equipo;
 
-    return v_entrenador_partido = auth.uid() or v_pertenece_equipo;
+    return coalesce(v_entrenador_partido = auth.uid(), false) or v_pertenece_equipo;
   end if;
 
   -- Incidencia general (pabellón/cancha, sin sesión ni partido): no tiene
@@ -1065,7 +1065,7 @@ begin
     select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = auth.uid()
   ) into v_es_segundo;
 
-  if not (es_admin() or v_asignado = auth.uid() or v_real = auth.uid() or v_es_segundo) then
+  if not (es_admin() or coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false) or v_es_segundo) then
     raise exception 'No tienes permiso para reasignar esta sesión';
   end if;
 
