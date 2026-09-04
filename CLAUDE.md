@@ -89,13 +89,23 @@ Vamos a trabajar en la Historia de Deuda Técnica #<número>.
 ## Comprobación final antes de commitear
 
 Cuando el usuario indique que el desarrollo ha terminado y pida hacer el commit,
-antes de ejecutarlo realiza siempre una última comprobación (aunque creas haberla
-hecho ya durante la tarea):
+antes de ejecutarlo realiza siempre una última comprobación — en ese mismo turno,
+después de la petición de commit, no antes. Da igual que ya la hayas hecho durante
+la tarea, que haya pasado más trabajo desde entonces (pruebas, ejecución de SQL,
+ajustes) o que ya hicieras un commit anterior en esta misma conversación: se repite
+igualmente, porque cualquier paso posterior puede haber dejado obsoleto lo que se
+escribió antes.
 
-1. Repasa los criterios de aceptación de la historia de usuario / bug y confirma
-   que están todos cubiertos por el código.
-2. Repasa docs/CURRENT_STATE.md, docs/ARCHITECTURE.md, docs/DATABASE.md y
-   docs/TODO.md y confirma que reflejan el estado real tras los cambios.
+1. Repasa los criterios de aceptación de la historia de usuario / bug y confirma,
+   uno por uno, que están todos cubiertos por el código tal y como queda ahora
+   mismo — no basta con recordar que se cubrieron al implementar.
+2. Vuelve a LEER el contenido actual de docs/CURRENT_STATE.md,
+   docs/ARCHITECTURE.md, docs/DATABASE.md y docs/TODO.md — no te limites a mirar
+   el `git diff` del código, ni des por buenas ediciones de documentación que
+   hiciste antes en la misma tarea sin releerlas. Comprueba en particular que no
+   quede ninguna frase desactualizada por algo que solo se supo después de
+   escribirla (p. ej. "pendiente de ejecutar" un script que entretanto ya se
+   lanzó, o un resultado de prueba que llegó más tarde).
 
 Si detectas que falta cobertura de algún criterio de aceptación o que la
 documentación no está actualizada, corrígelo antes de commitear y explica al
