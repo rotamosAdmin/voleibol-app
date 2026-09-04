@@ -38,7 +38,72 @@ Si existe una contradicción entre la documentación y el código, prevalece sie
   fuente de contexto. Se mantiene en el repositorio pero no se sincroniza
   ni se referencia.
 
+# Flujo de trabajo por tipo de rama
+
+Las ramas siguen la convención `tipo/numero-descripcion` (ej. `bugfix/12-fix-duracion`,
+`feature/45-nueva-vista`, `techdebt/7-refactor-x`).
+
+Al empezar a trabajar en una rama nueva (distinta de `main`), identifica el tipo por el
+prefijo antes de la barra y sigue el protocolo correspondiente antes de proponer o
+implementar ninguna solución.
+
+## bugfix/<número>-...
+
+Vamos a trabajar en el Bug #<número>.
+
+1. Lee la documentación del proyecto.
+2. No propongas todavía una solución.
+3. Primero:
+   - Localiza la causa probable.
+   - Indica los archivos afectados.
+   - Explica cómo reproducir el error.
+   - Propón la corrección.
+
+## feature/<número>-...
+
+Vamos a trabajar en la Feature #<número>.
+
+1. Lee CLAUDE.md, docs/PROJECT_HISTORY.md, docs/schema.sql y la documentación existente.
+2. No implementes todavía.
+3. Haz un plan indicando:
+   - Archivos que modificarás.
+   - Tablas implicadas.
+   - Riesgos.
+   - Documentación que actualizarás.
+
+## techdebt/<número>-...
+
+Vamos a trabajar en la Historia de Deuda Técnica #<número>.
+
+1. Lee CLAUDE.md, docs/ARCHITECTURE.md, docs/schema.sql, otra documentación relevante y el código.
+2. No implementes todavía.
+3. Haz una auditoría indicando:
+   - Qué problema técnico existe realmente.
+   - Dónde está el código afectado.
+   - Qué duplicaciones o malas prácticas has encontrado.
+   - Qué estrategia de refactor propones.
+   - Qué riesgos tiene el cambio.
+
 # Normas de Desarrollo para Claude Code
+
+## Comprobación final antes de commitear
+
+Cuando el usuario indique que el desarrollo ha terminado y pida hacer el commit,
+antes de ejecutarlo realiza siempre una última comprobación (aunque creas haberla
+hecho ya durante la tarea):
+
+1. Repasa los criterios de aceptación de la historia de usuario / bug y confirma
+   que están todos cubiertos por el código.
+2. Repasa docs/CURRENT_STATE.md, docs/ARCHITECTURE.md, docs/DATABASE.md y
+   docs/TODO.md y confirma que reflejan el estado real tras los cambios.
+
+Si detectas que falta cobertura de algún criterio de aceptación o que la
+documentación no está actualizada, corrígelo antes de commitear y explica al
+usuario qué has ajustado.
+
+Esta comprobación final se hace una única vez por petición de commit: tras
+completarla (y aplicar los ajustes necesarios si los hubiera), procede a hacer
+el commit sin repetir la comprobación de nuevo, para evitar un bucle.
 
 ## Pull Requests y Commits
 Siempre que generes una Pull Request (PR) o un commit que resuelva una historia de usuario o un bug, debes asociarlo obligatoriamente usando las palabras clave de GitHub.
