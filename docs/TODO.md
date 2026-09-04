@@ -186,6 +186,34 @@
 
 ## Bugs
 
+- **[Implementado en `feature/92-direcciones-cco`] Enviar en copia oculta
+  (CCO) los correos con más de un destinatario (issue #92).** Petición de
+  Oiane: cuando un correo automático del club se envía a varias personas a
+  la vez, ninguna dirección debe quedar visible para el resto — protege la
+  privacidad del email de entrenadores y admins. Verificado contra el código
+  real de `lib/notificarIncidencia.ts` (la issue se redactó sin acceso al
+  repositorio): las 5 funciones de envío (`notificarIncidencia()`,
+  `notificarConflictoResuelto()`, `notificarCambioEntrenadorSesion()`,
+  `notificarHuecoLiberado()`, `notificarHuecoOcupado()`) construían el campo
+  `to` de `sendMail()` siempre con `destinatarios.join(',')` (o una única
+  dirección), sin usar nunca `cc` ni `bcc`. Corregido con un helper nuevo,
+  `destinatariosParaEnvio(direcciones)`: con 1 destinatario devuelve `{ to:
+  direccion }` (igual que antes); con 2 o más, `{ bcc: direcciones.join(',')
+  }` y el campo `to` queda vacío — decisión confirmada por Oiane, un correo
+  con "Para" vacío y solo CCO es válido (mismo comportamiento que permite
+  Gmail). Aplicado sin excepción a las 5 funciones, incluida
+  `notificarCambioEntrenadorSesion()` aunque hoy nunca tenga más de un
+  destinatario (alcance explícito de la issue, por si su lógica de
+  destinatarios cambia en el futuro). Ninguna función que ya cortaba antes
+  de enviar por no tener destinatarios ("no hay administradores/entrenadores
+  a los que avisar") cambia ese comportamiento. Sin cambios de contenido,
+  asunto ni remitente de ningún correo, ni en `docs/schema.sql` ni en ningún
+  script de `supabase/` — cambio acotado a `lib/notificarIncidencia.ts`, las
+  rutas API (`app/api/notificar-*/route.ts`) siguen delegando todo en ese
+  módulo sin tocarlo. Verificado con `npx tsc --noEmit` (sin errores) y
+  `npm run lint` (mismos 150 problemas preexistentes — 140 errores, 10
+  warnings —, ninguno nuevo). Archivos: `lib/notificarIncidencia.ts`.
+
 - **[Implementado en `feature/82-renombrar-app`] Renombrar la aplicación de
   "Gestión de balones" a "Gestión Club" en todo el texto visible (issue
   #82).** Motivo (Oiane): la app ya no gestiona solo balones, sino el club
