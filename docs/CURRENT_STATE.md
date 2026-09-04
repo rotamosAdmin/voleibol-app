@@ -61,8 +61,13 @@ horarios, entrenadores, incidencias y estadísticas.
   horario) de cierre manual desde el propio panel (con el nombre del
   admin).
 - Cancelación de entrenamientos (planificados o puntuales) por el entrenador
-  principal o secundario del equipo, con motivo obligatorio (lista fija de 6
-  valores) y opción de deshacer mientras nadie más haya ocupado el hueco.
+  principal o secundario del equipo, o por quien de verdad lleve esa entrada
+  aunque sea un tercero ("Entrenador temporal", `entrenador_real_id` de la
+  sesión o `entrenador_habitual_id` del horario si aún no hay sesión
+  generada — antes solo funcionaba desde "Tus entrenamientos de hoy" o
+  `/entrenador/sesion/[id]`, no desde `/entrenador/cuadrante`; issue #80),
+  con motivo obligatorio (lista fija de 6 valores) y opción de deshacer
+  mientras nadie más haya ocupado el hueco.
   Disponible desde tres sitios: la propia lista de "Tus entrenamientos de
   hoy" en `app/entrenador/page.tsx` (sin necesidad de entrar en la sesión),
   `app/entrenador/sesion/[id]` (sesión ya materializada) y
