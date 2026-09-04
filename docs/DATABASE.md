@@ -713,7 +713,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   entrenador principal del equipo; `entrenador_principal_nombre` se
   mantiene por compatibilidad pero ninguna pantalla lo consume ya (ambos
   cuadrantes resuelven todos los nombres de una vez con
-  `nombres_perfiles()`).
+  `nombres_perfiles()`). Desde la corrección del issue #12 también expone
+  `duracion_minutos` (de `sesiones`) — hasta entonces `/entrenador/cuadrante`
+  no podía calcular ni la hora de fin ni la duración de un entrenamiento
+  puntual, a diferencia de `/admin/cuadrante`, que lee `sesiones`
+  directamente y ya tenía la columna disponible.
 - **`estadisticas_entrenadores(desde, hasta[, tipo_liga])`** — `PLPGSQL
   SECURITY DEFINER`, exige `es_admin()` internamente. Calcula sesiones
   esperadas (desde `horarios_recurrentes`, sin filtrar `sesiones`),

@@ -180,11 +180,15 @@ export default async function PaginaCuadranteEntrenador({
       entrenador_secundario_id: (s as any).equipo_entrenador_secundario_id ?? null,
     }
     const entrenadorId = (s as any).entrenador_real_id ?? null
+    const inicio = new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = (s as any).duracion_minutos ?? 90
+    const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
       sesionId: s.id,
       estadoSesion: (s as any).estado,
-      hora: new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+      hora: `${inicio}–${fin}`,
+      duracionMin,
       fechaHoraISO: (s as any).fecha_hora,
       tipo: 'puntual' as const,
       cancelada,
@@ -210,7 +214,8 @@ export default async function PaginaCuadranteEntrenador({
       .filter((h: any) => h.vigente_desde <= fecha && (!h.vigente_hasta || h.vigente_hasta >= fecha))
       .map((h: any) => {
         const inicio = h.hora_inicio.slice(0, 5)
-        const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? 90))
+        const duracionMin = h.duracion_minutos ?? 90
+        const fin = minutosAHora(aMinutos(inicio) + duracionMin)
         const clave = `${h.id}_${fecha}`
         const sesionMaterializada = sesionesPorOcurrencia.get(clave)
         const cancelada = sesionMaterializada
@@ -238,6 +243,7 @@ export default async function PaginaCuadranteEntrenador({
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
+          duracionMin,
           fechaHoraISO: construirFechaHora(fecha, inicio),
           tipo: 'recurrente' as const,
           equipo: h.equipos,
@@ -383,7 +389,14 @@ export default async function PaginaCuadranteEntrenador({
 
                                       return (
                                         <div key={`${e.tipo}-${e.id}`} className="flex items-start gap-3 text-sm">
-                                          <span className="text-gray-500 w-24 shrink-0">{e.hora}</span>
+                                          <div className="w-24 shrink-0">
+                                            <span className="text-gray-500 block">{e.hora}</span>
+                                            {e.duracionMin && (
+                                              <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+                                                {e.duracionMin} min
+                                              </span>
+                                            )}
+                                          </div>
                                           <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                               <span className="font-medium">{e.equipo?.nombre ?? '—'}</span>

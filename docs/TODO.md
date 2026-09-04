@@ -186,6 +186,56 @@
 
 ## Bugs
 
+- **[Implementado en `feature/12-igualar-formato-horas`] Igualar la
+  información de hora de fin y duración entre entrenamientos puntuales y
+  planificados en los cuadrantes (issue #12).** Un entrenamiento puntual no
+  mostraba la misma información de horario que uno planificado: en
+  `/admin/cuadrante` y `/entrenador/cuadrante`, el planificado mostraba el
+  rango completo "hora inicio–hora fin" mientras que el puntual solo
+  mostraba la hora de inicio; además la duración en minutos ("X min") solo
+  se mostraba en `/admin/cuadrante`, y únicamente para los planificados —
+  `/entrenador/cuadrante` no la mostraba para ningún tipo. Causa en
+  `/entrenador/cuadrante`: los puntuales se leen de la RPC
+  `cuadrante_entrenamientos_puntuales()`, que no exponía
+  `sesiones.duracion_minutos` — imprescindible para poder calcular tanto la
+  hora de fin como la duración (recreada con `DROP FUNCTION` + `CREATE OR
+  REPLACE` al cambiar el conjunto de columnas devuelto, mismo patrón que la
+  ampliación de `entrenador_real_id` en el bug #71). En `/admin/cuadrante`
+  los puntuales se leen directamente de `sesiones`, que sí tiene la columna,
+  pero la consulta no la pedía. Corregido calculando `hora` (rango
+  inicio–fin) y `duracionMin` para los puntuales exactamente igual que para
+  los planificados en ambos cuadrantes, y añadiendo en
+  `/entrenador/cuadrante` el badge "X min" bajo la hora (con el mismo estilo
+  que ya usaba `/admin/cuadrante`) para ambos tipos, ya que no existía ahí
+  para ninguno. De forma relacionada, en `FilaEntrenamientoPuntual.tsx`
+  (ficha de equipo, `app/admin/equipos/[id]`) la duración de un puntual, que
+  ya se mostraba pero entre paréntesis junto a la hora, pasa a mostrarse
+  debajo del horario con el mismo estilo de badge — cambio puramente de
+  presentación, el dato ya estaba disponible ahí. Verificado con `npx tsc
+  --noEmit` (sin errores). Archivos: `docs/schema.sql`,
+  `supabase/duracion_puntuales_cuadrante_entrenador.sql` (nuevo — hay que
+  ejecutarlo en el SQL Editor de Supabase), `app/admin/cuadrante/page.tsx`,
+  `app/entrenador/cuadrante/page.tsx`, `app/admin/equipos/[id]/page.tsx`,
+  `app/admin/equipos/[id]/FilaEntrenamientoPuntual.tsx`.
+
+  Pendiente de probar en el navegador (incluida la vista móvil de
+  `/entrenador/cuadrante`, sujeta a la norma de responsive estricto) antes
+  de dar la feature por cerrada del todo — lo verifica el propio usuario.
+
+  **Ampliación pedida por el usuario, fuera de los criterios de aceptación
+  originales de la issue: coherencia visual también para los entrenamientos
+  planificados en la ficha de equipo.** La duración de un horario
+  planificado en `FilaHorarioEquipo.tsx`
+  (`app/admin/equipos/[id]`) se mostraba, igual que le pasaba al puntual
+  antes de esta feature, entre paréntesis junto a la hora
+  (`{duracionMin} min`). Corregido con el mismo tratamiento ya aplicado a
+  `FilaEntrenamientoPuntual.tsx`: la duración pasa a mostrarse en un badge
+  debajo del horario, idéntico visualmente al que ya usan tanto los
+  puntuales de la ficha de equipo como ambos cuadrantes. Cambio puramente de
+  presentación, sin tocar `docs/schema.sql` ni ningún script de `supabase/`.
+  Verificado con `npx tsc --noEmit` (sin errores). Archivos:
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+
 - **[Implementado en `bugfix/10-midnight-trainings`] Entrenamientos que
   cruzan la medianoche no se podían registrar (issue #10).** Reportado por
   el usuario: el club tiene entrenamientos, tanto planificados como

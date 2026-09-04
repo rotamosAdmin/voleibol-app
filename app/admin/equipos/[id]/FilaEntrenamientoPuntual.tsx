@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
 
 export default function FilaEntrenamientoPuntual({
-  sesionId, fechaHoraTexto, nombreUbicacion, nombreEntrenador, etiquetaTexto, etiquetaClase,
+  sesionId, fechaHoraTexto, duracionMin, nombreUbicacion, nombreEntrenador, etiquetaTexto, etiquetaClase,
   balonesPerdidos, incidenciasAbiertas,
 }: {
   sesionId: string
   fechaHoraTexto: string
+  duracionMin: number | null
   nombreUbicacion: string
   nombreEntrenador: string
   etiquetaTexto: string
@@ -62,7 +63,14 @@ export default function FilaEntrenamientoPuntual({
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">
-      <span>{fechaHoraTexto}</span>
+      <div>
+        <span className="block">{fechaHoraTexto}</span>
+        {duracionMin && (
+          <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+            {duracionMin} min
+          </span>
+        )}
+      </div>
       <span className="text-gray-500">{nombreUbicacion}</span>
       <span className="text-gray-700">{nombreEntrenador}</span>
       <span className={`text-xs rounded-md px-2 py-0.5 ${etiquetaClase}`}>{etiquetaTexto}</span>
