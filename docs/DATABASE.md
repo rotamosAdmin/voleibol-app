@@ -611,7 +611,13 @@ defecto de Supabase; la seguridad real la da la lógica interna
   dispare un email de "conflicto resuelto" por cada una
   (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`) — y,
   aparte, el cliente siempre dispara `notificarHuecoLiberado()` (a todos
-  los entrenadores activos salvo quien cancela).
+  los entrenadores activos salvo quien cancela). Desde el bug #105, la
+  comprobación de permiso envuelve `entrenador_real_id = auth.uid()` y
+  `entrenador_asignado_id = auth.uid()` en `coalesce(..., false)`: antes,
+  con una sesión sin tomar todavía (ambas columnas `NULL`) y un llamante que
+  tampoco era principal/secundario del equipo, el `OR` completo evaluaba
+  `NULL` en vez de `false` y el `IF NOT (...)` no bloqueaba — dejaba
+  cancelar a cualquier entrenador autenticado sin relación con el equipo.
 - **`deshacer_cancelacion_entrenamiento(p_sesion_id, p_motivo)`** —
   `PLPGSQL SECURITY DEFINER` (nueva en issue #4; amplió a un segundo
   parámetro obligatorio, `p_motivo`, en una ampliación posterior de la misma
@@ -623,6 +629,9 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `ya_no_aplica_motivo` | `cancelado_por_error`). El cliente, tras deshacer
   con éxito, dispara `notificarHuecoOcupado()` (a todos los entrenadores
   activos salvo quien deshace) — contrapartida de `notificarHuecoLiberado()`.
+  Mismo fix del bug #105 que `cancelar_entrenamiento()`: las comparaciones
+  de `entrenador_real_id`/`entrenador_asignado_id` con `auth.uid()` van
+  envueltas en `coalesce(..., false)`.
 - **`cancelar_ocurrencia_horario(p_horario_id, p_fecha, p_motivo)`** /
   **`deshacer_cancelacion_ocurrencia(p_horario_id, p_fecha, p_motivo)`** —
   `PLPGSQL SECURITY DEFINER` (nuevas, issue #4; ampliadas en dos rondas
@@ -652,7 +661,12 @@ defecto de Supabase; la seguridad real la da la lógica interna
   mismo mensaje que la versión de sesión materializada. El cliente, tras
   deshacer con éxito, dispara `notificarHuecoOcupado()` igual que
   `deshacer_cancelacion_entrenamiento()`. Expuesta desde
-  `app/entrenador/cuadrante` vía `BotonDeshacerCuadrante.tsx`.
+  `app/entrenador/cuadrante` vía `BotonDeshacerCuadrante.tsx`. Mismo fix del
+  bug #105: `entrenador_habitual_id = auth.uid()` va envuelto en
+  `coalesce(..., false)` en ambas funciones — antes, una ocurrencia sin
+  `entrenador_habitual_id` asignado y un llamante que no era
+  principal/secundario del equipo colaba la operación igual, por el mismo
+  motivo que en `cancelar_entrenamiento()`.
 - **`borrar_entrenamiento_puntual(p_sesion_id)`** — `PLPGSQL SECURITY
   DEFINER`. Sustituye a un `.delete()` directo sobre `sesiones` para el
   borrado de entrenamientos puntuales por el admin (`admin/equipos/[id]` y
@@ -801,7 +815,11 @@ defecto de Supabase; la seguridad real la da la lógica interna
   asignado, el real, o el segundo entrenador del equipo; actualiza
   `entrenador_real_id` y, si la sesión no está finalizada, la vuelve a
   `pendiente` y resetea `balones_recibidos_confirmado`; registra el evento
-  en `historial_reasignaciones`.
+  en `historial_reasignaciones`. Fix del bug #105: las comparaciones de
+  `entrenador_asignado_id`/`entrenador_real_id` con `auth.uid()` van
+  envueltas en `coalesce(..., false)` — antes, con ambas `NULL` y un
+  llamante que tampoco era el segundo entrenador del equipo, el guard no
+  bloqueaba.
 - **`comprobar_reasignacion_sesion_planificada_hoy(p_horario_id,
   p_nuevo_entrenador_habitual_id)`** / **`sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
   p_deshacer_reasignacion)`** — `PLPGSQL SECURITY DEFINER`, ambas
@@ -872,6 +890,10 @@ defecto de Supabase; la seguridad real la da la lógica interna
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el
   trigger de auditoría lo distinga de un cambio manual del entrenador.
+  Comprueba `es_admin()`, o `entrenador_asignado_id`/`entrenador_real_id =
+  auth.uid()`; desde el bug #105, ambas comparaciones van envueltas en
+  `coalesce(..., false)` para que una sesión sin ninguna de las dos
+  columnas asignada no deje pasar a cualquier entrenador autenticado.
 - **`registrar_cambio_balones()`** — trigger function, inserta en
   `historial_balones` cuando cambian los campos de balones.
 - **`registrar_resolucion_incidencia()`** — trigger function sobre
@@ -887,7 +909,13 @@ defecto de Supabase; la seguridad real la da la lógica interna
   entrenador asignado/real de la sesión, entrenador del partido, o
   principal/secundario del equipo correspondiente); si ambos parámetros son
   `NULL` (incidencia general de pabellón/cancha), devuelve `true` siempre.
-  Usada en la `WITH CHECK` de la policy de INSERT de `incidencias`.
+  Usada en la `WITH CHECK` de la policy de INSERT de `incidencias`. Fix del
+  bug #105: las comparaciones de entrenador asignado/real/del partido con
+  `auth.uid()` van envueltas en `coalesce(..., false)` — antes, si esas
+  columnas eran `NULL`, la función podía devolver `NULL` en vez de `false`
+  (efecto contrario al resto de funciones de este bug: aquí `if not
+  puede_reportar_incidencia(...)` trataba el `NULL` como `false` y denegaba
+  de más, en vez de conceder de más).
 - **`gestionar_nuevo_usuario()`** — `PLPGSQL SECURITY DEFINER`. Inserta un
   `perfiles` a partir de un nuevo `auth.users`. Disparada por el trigger
   `al_crear_usuario` (`AFTER INSERT ON auth.users FOR EACH ROW`), confirmado

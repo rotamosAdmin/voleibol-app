@@ -186,6 +186,48 @@
 
 ## Bugs
 
+- **[Corregido en `bugfix/105-guard-permisos-null-auth-uid`] El guard de
+  permisos de varias RPC `SECURITY DEFINER` se saltaba cuando
+  `entrenador_real_id`/`entrenador_asignado_id`/`entrenador_habitual_id`
+  eran `NULL` (issue #105).** Detectado depurando por qué fallaba el test
+  `tests/rpc/cancelarEntrenamiento.test.ts` ("un entrenador sin relación con
+  el equipo NO puede cancelarla"). Causa: `cancelar_entrenamiento()`,
+  `deshacer_cancelacion_entrenamiento()`, `cancelar_ocurrencia_horario()`,
+  `deshacer_cancelacion_ocurrencia()`, `actualizar_balones_automatico()` y
+  `reasignar_sesion()` comprobaban el permiso con una condición del tipo
+  `es_admin() or v_columna = auth.uid() or ... or v_puede_cancelar` dentro
+  de un `IF NOT (...) THEN RAISE EXCEPTION`. Cuando `v_columna`
+  (`entrenador_real_id`, `entrenador_asignado_id` o
+  `entrenador_habitual_id`) era `NULL` — caso habitual de una sesión
+  "pendiente" recién creada o de una ocurrencia sin asignación explícita,
+  no un caso excepcional — la comparación `NULL = auth.uid()` daba `NULL`
+  en vez de `false` (lógica de tres valores de SQL); el `OR` de varios
+  términos donde alguno es `NULL` y ninguno es `true` da `NULL`, no `false`,
+  y `NOT NULL` sigue siendo `NULL`. PL/pgSQL trata una condición `NULL` en
+  un `IF` igual que `false`: el `raise exception` que debía bloquear la
+  operación nunca se ejecutaba. Cualquier entrenador autenticado sin
+  relación real con el equipo podía cancelar, deshacer la cancelación,
+  reasignar o actualizar balones de una sesión/ocurrencia ajena, siempre que
+  esta no tuviera aún entrenador real/asignado/habitual — sin quedar
+  reflejado ningún intento fallido. `puede_reportar_incidencia()` tenía el
+  mismo patrón pero con el efecto contrario (devolvía `NULL` en vez de
+  `true`/`false`, lo que el `WITH CHECK` que la usa trata como `false`:
+  denegaba de más en vez de conceder de más — no era una brecha de
+  seguridad, pero sí el mismo bug de fondo). Corregido envolviendo cada
+  comparación potencialmente `NULL` con `auth.uid()` en `coalesce(...,
+  false)`, en las 7 funciones — sin cambiar ningún criterio de permiso ya
+  concedido (admin, principal/secundario del equipo, entrenador real,
+  asignado o habitual, o entrenador del partido siguen teniendo exactamente
+  el mismo acceso que antes; solo se corrige el caso en que esas columnas
+  son `NULL`). Verificado con la suite completa de tests contra Supabase
+  local (`npx vitest run`, 19/19 en verde, incluido el test que reproducía
+  el fallo) tras aplicar el fix también a
+  `supabase/migrations/20260904183437_remote_schema.sql` y ejecutar
+  `supabase db reset`. Archivos: `docs/schema.sql`,
+  `supabase/migrations/20260904183437_remote_schema.sql`,
+  `supabase/coalesce_permisos_null_auth_uid.sql` (nuevo — pendiente de
+  ejecutar en el SQL Editor del proyecto real de Supabase).
+
 - **[Implementado en `feature/99-info-emails`] Completar la información de
   horario en los emails de "hueco liberado" y "hueco ocupado" (issue #99).**
   Petición de Oiane: los emails automáticos que avisan de un hueco de
