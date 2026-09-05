@@ -130,6 +130,29 @@
 
 ## Deuda técnica
 
+- **[Implementado en `techdebt/67-revisar-documentado`] Documentar el flujo de
+  tests como paso obligatorio antes de desplegar ([Tech Debt] 8, issue #67).**
+  Cierra el 4º y último criterio de aceptación de la issue #59 (los otros
+  tres ya cumplidos por las subtareas #60-#65, sin entrada propia en este
+  documento, y por la entrada de la issue #66 justo debajo): la ejecución de
+  tests ya era
+  obligatoria en la práctica (histórico de bugs #105, #80, #86, #8...), pero
+  el procedimiento solo estaba escrito en `CLAUDE.md` (instrucciones para
+  Claude Code), no en la documentación de dominio del proyecto. Añadida la
+  sección "Antes de desplegar un cambio de esquema" al principio de
+  `docs/DATABASE.md`, con el procedimiento **real** ya seguido (sincronizar
+  con `npm run db:sync`, escribir el SQL como script suelto en `supabase/`,
+  probar en local con `npx vitest run`, PR con CI, aplicar a mano en el SQL
+  Editor de Producción tras fusionar, actualizar `docs/schema.sql` a mano) —
+  no el texto que proponía el propio issue #67 (`supabase migration new` +
+  `supabase db push`), que no coincide con cómo se despliega realmente en
+  este repositorio (una única migración `remote_schema` en
+  `supabase/migrations/`, nunca una migración por cambio). Sin
+  `CONTRIBUTING.md` en el repositorio — el issue no pedía crearlo solo para
+  esto. **La issue #59 queda con sus 4 criterios de aceptación cumplidos.**
+  Sin cambios en base de datos ni en el código de la aplicación. Archivos:
+  `docs/DATABASE.md`.
+
 - **[Implementado en `techdebt/66-ci-github-actions`] Integración continua con
   GitHub Actions ([Tech Debt] 7, issue #66).** El repositorio no tenía ningún
   workflow de CI: la suite de tests (`npx vitest run`) solo se ejecutaba a
