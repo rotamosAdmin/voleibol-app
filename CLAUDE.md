@@ -92,11 +92,15 @@ Vamos a trabajar en el Bug #<número>.
    - Indica los archivos afectados.
    - Explica cómo reproducir el error.
    - Propón la corrección.
-   - Si la causa es un patrón que se repite en más de una función o archivo
-     (no solo en el caso reportado — p. ej. varias funciones `SECURITY
-     DEFINER` con la misma forma de comprobar permisos), revisa el resto de
-     sitios con ese mismo patrón y añade un test de regresión propio a cada
-     uno que lo tenga, no solo al caso original (precedente: issue #105).
+   - Tests de regresión: si la causa está en base de datos (funciones,
+     triggers, RLS, columnas, tablas), añade un test de regresión propio
+     (mismo patrón que `tests/rpc/*`) que reproduzca el bug corregido — no
+     basta con la verificación manual. Si además la causa es un patrón que se
+     repite en más de una función o archivo (no solo en el caso reportado —
+     p. ej. varias funciones `SECURITY DEFINER` con la misma forma de
+     comprobar permisos), revisa el resto de sitios con ese mismo patrón y
+     añade también su propio test de regresión a cada uno que lo tenga, no
+     solo al caso original (precedente: issue #105).
 
 ## feature/<número>-...
 
@@ -112,17 +116,18 @@ Vamos a trabajar en la Feature #<número>.
    - Tablas implicadas.
    - Riesgos.
    - Documentación que actualizarás.
-   - Tests de regresión: si la feature toca RPC `SECURITY DEFINER`, lógica de
-     permisos, o estados con condiciones de carrera (cancelaciones,
-     reasignaciones, huecos), el plan debe incluir una suite de tests de
-     regresión (mismo patrón que `tests/rpc/*`). En el resto de casos basta
-     con la verificación manual habitual.
+   - Tests de regresión: si la feature toca base de datos (funciones,
+     triggers, RLS, columnas, tablas), el plan debe incluir una suite de
+     tests de regresión (mismo patrón que `tests/rpc/*`). En el resto de
+     casos basta con la verificación manual habitual.
 
 ## techdebt/<número>-...
 
 Vamos a trabajar en la Historia de Deuda Técnica #<número>.
 
-1. Lee CLAUDE.md, docs/ARCHITECTURE.md, docs/schema.sql, otra documentación relevante y el código.
+1. Sincroniza la base de datos local (ver sección "Sincronización de la base de
+   datos local con Producción") si la historia puede tocar SQL. Lee CLAUDE.md,
+   docs/ARCHITECTURE.md, docs/schema.sql, otra documentación relevante y el código.
 2. No implementes todavía.
 3. Haz una auditoría indicando:
    - Qué problema técnico existe realmente.
@@ -130,6 +135,11 @@ Vamos a trabajar en la Historia de Deuda Técnica #<número>.
    - Qué duplicaciones o malas prácticas has encontrado.
    - Qué estrategia de refactor propones.
    - Qué riesgos tiene el cambio.
+   - Tests de regresión: si el refactor toca base de datos (funciones,
+     triggers, RLS, columnas, tablas), qué tests de regresión (mismo patrón
+     que `tests/rpc/*`) hacen falta para cubrir el comportamiento antes y
+     después del cambio. En el resto de casos basta con la verificación
+     manual habitual.
 
 # Normas de Desarrollo para Claude Code
 
