@@ -149,6 +149,21 @@
   `docs/schema.sql` ni con las migraciones. Sin cambios en base de datos ni
   en el código de la aplicación.
 
+  **Corrección tras la PR de verificación (`techdebt/66-verificar-workflow-automatico`):
+  el workflow se disparaba solo, pero el job terminaba en rojo siempre,
+  para cualquier PR.** Causa: `node-version: '20'` en `tests.yml` (tal cual
+  la plantilla original de la issue #66) no cumple el mínimo que exige la
+  versión instalada de `@supabase/supabase-js`/`@supabase/realtime-js` —
+  cualquier `createClient()` (usado por `tests/setup/seedUsuarios.ts`, entre
+  otros) inicializa un `RealtimeClient` que necesita el `WebSocket` nativo
+  de Node, disponible solo desde **Node 22+**; en Node 20 lanza `Error:
+  Node.js detected but native WebSocket not found`, sin llegar a ejecutar
+  ningún test (en local no se detectaba porque la máquina de Oiane ya usa
+  Node v24). Corregido subiendo `node-version` a `'24'` (misma versión que
+  el entorno de desarrollo local, para minimizar cualquier otra diferencia
+  de entorno además de esta). Archivos:
+  `.github/workflows/tests.yml`.
+
   **Pendiente, fuera de esta rama:** la issue #66 pedía además activar la
   protección de la rama `main` en GitHub ("Require status checks to pass
   before merging") para que un test en rojo bloquee la fusión de verdad —

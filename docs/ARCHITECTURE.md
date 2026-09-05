@@ -93,10 +93,14 @@ No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 ## Integración continua (CI)
 
 `.github/workflows/tests.yml` (issue #66) ejecuta en GitHub Actions, en cada
-`push` y `pull_request` contra `main`: instala dependencias (`npm ci`),
-instala la CLI de Supabase (`supabase/setup-cli@v1`), levanta Supabase local
-(`npx supabase start`) y corre la suite completa (`npm run test`, alias de
-`vitest run`). Necesita los secrets de repositorio
+`push` y `pull_request` contra `main`: instala **Node 24** (`actions/setup-node@v4`
+— imprescindible: con Node 20 o inferior, `createClient()` de
+`@supabase/supabase-js` falla con "Node.js detected but native WebSocket not
+found" al inicializar el `RealtimeClient`, que exige el `WebSocket` nativo
+de Node 22+; ningún test llega a ejecutarse), instala dependencias
+(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v1`), levanta
+Supabase local (`npx supabase start`) y corre la suite completa
+(`npm run test`, alias de `vitest run`). Necesita los secrets de repositorio
 `SUPABASE_LOCAL_ANON_KEY` y `SUPABASE_LOCAL_SERVICE_ROLE_KEY`, que
 `tests/setup/config.ts` exige por variable de entorno (mismas variables que
 se usan en local al ejecutar `npx vitest run` a mano). Es el primer y único
