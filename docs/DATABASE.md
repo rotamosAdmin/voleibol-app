@@ -10,6 +10,39 @@ RLS está activo en las 13 tablas de `public`, sin excepción.
 
 ---
 
+## Antes de desplegar un cambio de esquema
+
+Ningún cambio de esquema (tabla, política RLS, trigger, función
+`SECURITY DEFINER`) se aplica nunca directamente desde el SQL Editor de
+Supabase sin pasar antes por el entorno local. El procedimiento es siempre:
+
+1. Sincronizar primero el Supabase local con el estado real de Producción:
+   `npm run db:sync` (equivale a `supabase db pull && supabase db reset`) —
+   evita el desfase que causó el bug #105, un fix aplicado a mano en
+   Producción que no se reflejó en la migración local.
+2. Escribir el SQL del cambio en un script suelto dentro de `supabase/`
+   (p. ej. `supabase/coalesce_permisos_null_auth_uid.sql`) — el proyecto no
+   usa `supabase migration new` por cambio; las migraciones versionadas de
+   `supabase/migrations/` se generan solas en el siguiente `db pull`.
+3. Aplicar ese script sobre el Supabase local ya sincronizado y ejecutar
+   `npx vitest run` (o `npm run test`). Si el cambio toca alguna de las
+   funciones críticas (`cancelar_entrenamiento`, `crear_entrenamiento_puntual`,
+   `comprobar_conflicto_horario`, `reasignar_sesion`, u otra `SECURITY
+   DEFINER` con el mismo patrón de comprobación de permisos), añadir o
+   actualizar sus tests en `tests/rpc/` antes de continuar — no basta con la
+   verificación manual.
+4. Con la suite en verde, abrir un Pull Request: `.github/workflows/tests.yml`
+   corre automáticamente toda la suite contra un Supabase efímero.
+5. Solo cuando el PR está en verde y fusionado, aplicar el mismo SQL a mano
+   en el SQL Editor del proyecto real de Supabase.
+6. Actualizar `docs/schema.sql` a mano para reflejar el cambio — a
+   diferencia de la migración, no se actualiza solo con `db pull`.
+
+Procedimiento completo, con más contexto, en la sección "Sincronización de
+la base de datos local con Producción" de `CLAUDE.md`.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),
