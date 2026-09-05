@@ -69,6 +69,9 @@ voleibol-app/
 │   ├── schema.sql                 # Volcado del esquema de Supabase — fuente de verdad de la base de datos
 │   ├── PROJECT_HISTORY.md         # Contexto funcional e histórico (no técnico)
 │   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría
+├── .github/
+│   └── workflows/
+│       └── tests.yml               # CI: en cada push/PR a main, levanta Supabase local y corre `npm run test` (issue #66)
 └── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
 ```
 
@@ -86,6 +89,26 @@ voleibol-app/
 
 No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 `next/image` en todas las imágenes (escudo, fotos de incidencias).
+
+## Integración continua (CI)
+
+`.github/workflows/tests.yml` (issue #66) ejecuta en GitHub Actions, en cada
+`push` y `pull_request` contra `main`: instala dependencias (`npm ci`),
+instala la CLI de Supabase (`supabase/setup-cli@v1`), levanta Supabase local
+(`npx supabase start`) y corre la suite completa (`npm run test`, alias de
+`vitest run`). Necesita los secrets de repositorio
+`SUPABASE_LOCAL_ANON_KEY` y `SUPABASE_LOCAL_SERVICE_ROLE_KEY`, que
+`tests/setup/config.ts` exige por variable de entorno (mismas variables que
+se usan en local al ejecutar `npx vitest run` a mano). Es el primer y único
+workflow de CI/CD del repositorio — el despliegue en Vercel no está
+automatizado desde aquí (ver `docs/TODO.md`).
+
+El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
+todavía no bloquea la fusión: eso requiere activar "Require status checks
+to pass before merging" en la protección de la rama `main`, y GitHub exige
+plan Pro/Team para configurar branch protection en un repositorio privado
+(confirmado contra la API: `GET /repos/.../branches/main/protection` → 403).
+Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
 
 ## Flujo de navegación
 

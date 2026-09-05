@@ -398,6 +398,17 @@ horarios, entrenadores, incidencias y estadísticas.
 
 Según el propio backlog heredado (`docs/PROJECT_HISTORY.md`) y lo confirmado
 en código: la interfaz de **partidos** es la pieza de mayor alcance que falta
-del MVP original, y el **despliegue en Vercel** no es verificable desde este
-repositorio (no hay `vercel.json` ni workflows de CI/CD). Ver
-`docs/TODO.md` para el backlog completo con dificultad e impacto.
+del MVP original, y el **despliegue en Vercel** sigue sin ser verificable
+desde este repositorio (no hay `vercel.json`). Ver `docs/TODO.md` para el
+backlog completo con dificultad e impacto.
+
+## Integración continua
+
+Desde la issue #66, `.github/workflows/tests.yml` ejecuta la suite de tests
+(`npm run test`) contra Supabase local en cada `push`/`pull_request` a
+`main` (ver `docs/ARCHITECTURE.md`, sección "Integración continua (CI)").
+Es CI de tests, no de despliegue — no publica la app en ningún entorno.
+**El check no bloquea todavía la fusión**: falta activar la protección de
+la rama `main` en GitHub, y el repositorio (privado) necesitaría plan
+Pro/Team para poder hacerlo — ver detalle en `docs/TODO.md`, sección "Deuda
+técnica".
