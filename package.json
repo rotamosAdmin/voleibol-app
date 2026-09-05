@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:sync": "supabase db pull && supabase db reset"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
