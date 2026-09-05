@@ -16,7 +16,7 @@ jobs:
       - name: Instalar Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Instalar dependencias
         run: npm ci
@@ -24,7 +24,12 @@ jobs:
       - name: Instalar la CLI de Supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Fijada a propósito (evita depender de "latest", que resuelve
+          # contra la API de GitHub y puede toparse con su límite de
+          # peticiones sin autenticar). Debe coincidir con "supabase" en
+          # devDependencies de package.json — si actualizas una, actualiza
+          # también la otra.
+          version: '2.116.0'
 
       - name: Levantar Supabase local
         run: npx supabase start
