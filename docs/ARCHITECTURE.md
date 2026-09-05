@@ -71,8 +71,13 @@ voleibol-app/
 │   └── setup/                     # globalSetup/mockNextHeaders (solo "integracion") y seedUsuarios/clienteComo
 ├── docs/
 │   ├── schema.sql                 # Volcado del esquema de Supabase — fuente de verdad de la base de datos
+│   ├── ARCHITECTURE.md            # Este documento
+│   ├── DATABASE.md                # Esquema de base de datos, RLS, triggers y funciones
+│   ├── CURRENT_STATE.md           # Estado actual del desarrollo
+│   ├── TODO.md                    # Backlog pendiente
 │   ├── PROJECT_HISTORY.md         # Contexto funcional e histórico (no técnico)
-│   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría
+│   ├── historico/                 # Versiones completas anteriores de docs reestructurados (ignorado por git, techdebt #129)
+│   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría (excluido de la documentación del proyecto, ver CLAUDE.md)
 ├── .github/
 │   └── workflows/
 │       └── tests.yml               # CI: en cada push/PR a main, levanta Supabase local y corre `npm run test` (issue #66)

@@ -4,8 +4,14 @@
 > No reutiliza documentación anterior. Fuente: inspección directa del código el
 > día indicado abajo.
 
-**Fecha de la auditoría:** 2026-08-31
-**Versión:** `package.json` → `0.1.0` · último commit: `5def603` (2026-08-31)
+**Última sincronización:** 2026-09-05 · `package.json` → `0.1.0` ·
+último commit revisado: `a0a5b61` (2026-09-05). Auditoría inicial
+completa el 2026-08-31 (commit `5def603`); a partir de ahí este
+documento se ha ido ampliando historia a historia (ver secciones
+"Integración continua" y "Tests de componentes (techdebt #68)" más
+abajo) — mantener esta línea al día en cada tarea que toque
+funcionalidad, para no repetir la incoherencia detectada en la
+techdebt #129 (cabecera desfasada 48 commits respecto al cuerpo).
 **Stack confirmado en código:** Next.js 16.3.3 (App Router) · React 19.2.8 ·
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
@@ -432,3 +438,24 @@ toda la suite (ambos proyectos) sin cambios de comando. Los 23 Client
 Components restantes quedan sin test funcional propio, repartidos en 7
 sub-historias ya creadas (issues #121-#127, columna "Ready") — ver
 `docs/TODO.md`, deuda técnica, para el detalle de la fase 2.
+
+## Documentación reestructurada (techdebt #129)
+
+Auditoría de coherencia de toda la documentación de `docs/` (y
+`README.md`/`AGENTS.md`), tras acumular ya un número alto de historias sin
+una revisión de conjunto. Corregidas tres incoherencias puntuales: el árbol
+de `docs/` en `docs/ARCHITECTURE.md` no se citaba a sí mismo ni a la mitad
+de sus hermanos; la cabecera de este documento quedaba 48 commits desfasada
+respecto a su propio cuerpo; `docs/DocumentoParaProbarFlujo.md` (fichero
+vacío, resto de la verificación manual del CI de la issue #66) quedó
+abandonado dentro de `docs/` y se ha borrado. `docs/TODO.md` (1619 → 221
+líneas) y `docs/DATABASE.md` (1003 → 783 líneas) se han reestructurado:
+el primero mezclaba backlog pendiente con la crónica completa de 29 tareas
+ya implementadas/corregidas, pese a declararse a sí mismo "solo tareas
+pendientes"; el segundo repetía la narrativa completa de cada bug ya
+cerrado (verificación, versiones descartadas) en la documentación de cada
+función, en vez de una referencia corta de issue. La versión completa
+anterior de ambos queda conservada en `docs/historico/` (carpeta nueva,
+añadida a `.gitignore` — solo local, no se sube al repositorio).
+`docs/schema.sql` no se ha tocado por ser un volcado técnico, no prosa de
+documentación.
