@@ -79,6 +79,23 @@ tarea (paso 1) recogerá igualmente el cambio de esquema en la migración; lo qu
 se autocorrige solo es `docs/schema.sql`, así que revísalo explícitamente en la
 comprobación final antes de commitear si la tarea tocó SQL.
 
+## Versión de la CLI de Supabase en CI
+
+`.github/workflows/tests.yml` fija la versión de la CLI de Supabase
+(`supabase/setup-cli@v1`, campo `version:`) en vez de usar `latest` — evita
+que el workflow dependa de resolver la última versión contra la API de
+GitHub, sujeta a un límite de peticiones sin autenticar que puede saltar
+sin relación con el uso propio del repositorio (visto en la práctica al
+verificar la issue #66, ver `docs/TODO.md`).
+
+Si actualizas la dependencia `supabase` en `devDependencies` de
+`package.json` (por ejemplo con `npm install supabase@latest`), actualiza
+también a mano ese mismo número de versión en `version:` dentro de
+`.github/workflows/tests.yml`, para que CI siga usando la misma versión de
+CLI que el entorno local. No se sincroniza solo — revísalo explícitamente
+en la comprobación final antes de commitear si la tarea tocó esa
+dependencia.
+
 ## bugfix/<número>-...
 
 Vamos a trabajar en el Bug #<número>.
@@ -164,7 +181,10 @@ escribió antes.
    escribirla (p. ej. "pendiente de ejecutar" un script que entretanto ya se
    lanzó, o un resultado de prueba que llegó más tarde). Si la tarea tocó SQL,
    comprueba también que docs/schema.sql refleja el cambio: no se actualiza solo
-   con `supabase db pull`, hay que editarlo a mano.
+   con `supabase db pull`, hay que editarlo a mano. Si la tarea tocó la
+   dependencia `supabase` de `package.json`, comprueba también que
+   `version:` en `.github/workflows/tests.yml` sigue coincidiendo (ver
+   sección "Versión de la CLI de Supabase en CI").
 3. Ejecuta la suite de tests (`npx vitest run`) y confirma que está en verde.
    Si algo falla, corrígelo antes de commitear.
 
