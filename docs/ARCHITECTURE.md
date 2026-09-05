@@ -98,7 +98,12 @@ No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 `@supabase/supabase-js` falla con "Node.js detected but native WebSocket not
 found" al inicializar el `RealtimeClient`, que exige el `WebSocket` nativo
 de Node 22+; ningún test llega a ejecutarse), instala dependencias
-(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v1`), levanta
+(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v1`, versión
+fijada a `2.116.0` — la misma que `devDependencies` en `package.json` —
+en vez de `latest`, para no depender de que la action resuelva la última
+versión contra la API de GitHub, sujeta al límite de 60 peticiones/hora sin
+autenticar que comparten todos los runners de GitHub Actions; ver
+`docs/TODO.md` para el incidente que lo motivó), levanta
 Supabase local (`npx supabase start`) y corre la suite completa
 (`npm run test`, alias de `vitest run`). Necesita los secrets de repositorio
 `SUPABASE_LOCAL_ANON_KEY` y `SUPABASE_LOCAL_SERVICE_ROLE_KEY`, que

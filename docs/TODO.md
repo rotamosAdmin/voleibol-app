@@ -164,6 +164,25 @@
   de entorno además de esta). Archivos:
   `.github/workflows/tests.yml`.
 
+  **Segundo fallo intermitente detectado al probar el flujo manualmente
+  (a petición de Oiane, antes de fusionar): "Failed to resolve latest
+  Supabase CLI release: rate limit exceeded" en el paso "Instalar la CLI de
+  Supabase".** `supabase/setup-cli@v1` con `version: latest` resuelve la
+  última versión contra la API de GitHub, sujeta al límite de 60
+  peticiones/hora sin autenticar — límite que en runners de GitHub Actions
+  se comparte por IP entre jobs de muchos repositorios ajenos, así que puede
+  saltar sin que este repositorio haya hecho un uso excesivo. (Revisando el
+  código fuente de la action: la rama `main` de `supabase/setup-cli` ya
+  resuelve la versión contra el registro de **npm** en vez de la API de
+  GitHub, precisamente para evitar este problema, pero ese cambio todavía no
+  se ha publicado bajo el tag `v1` que usamos.) Un reintento del mismo run
+  (`gh run rerun`) pasó en verde sin tocar nada, confirmando que era
+  puntual. Corregido de raíz fijando `version: '2.116.0'` (la misma que
+  `devDependencies` de `package.json`) en vez de `latest`: con una versión
+  concreta la action no necesita resolver "la última", evitando el punto de
+  fallo por completo y dejando además CI y local con la misma versión de
+  CLI. Archivos: `.github/workflows/tests.yml`.
+
   **Pendiente, fuera de esta rama:** la issue #66 pedía además activar la
   protección de la rama `main` en GitHub ("Require status checks to pass
   before merging") para que un test en rojo bloquee la fusión de verdad —

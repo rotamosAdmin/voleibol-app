@@ -24,7 +24,7 @@ jobs:
       - name: Instalar la CLI de Supabase
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: '2.116.0'
 
       - name: Levantar Supabase local
         run: npx supabase start
