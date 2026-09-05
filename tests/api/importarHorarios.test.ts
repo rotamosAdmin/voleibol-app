@@ -1,0 +1,139 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { POST } from '@/app/api/importar-horarios/route'
+import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+
+// CSV mínimo, con cabecera válida y una fila que no puede llegar a
+// insertarse (equipo inexistente) — suficiente para comprobar el control de
+// acceso sin depender de datos reales.
+const CSV_DE_PRUEBA =
+  'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador\n' +
+  'Equipo que no existe;Lunes;10:00;11:00;Pabellón que no existe;Pista 1;Nadie'
+
+const CABECERA_CSV = 'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador'
+
+/** Equipo, pabellón/cancha y entrenador reales, para poder importar una fila
+ *  que de verdad llegue a insertarse en horarios_recurrentes. */
+async function crearDatosDeImportacion() {
+  const sufijo = randomUUID()
+  const nombreEquipo = `Equipo CSV ${sufijo}`
+  const nombrePabellon = `Pabellón CSV ${sufijo}`
+  const nombreCancha = 'Pista 1'
+  const nombreEntrenador = `Entrenador CSV ${sufijo}`
+
+  const { data: equipo, error: errorEquipo } = await admin
+    .from('equipos').insert({ nombre: nombreEquipo }).select('id').single()
+  if (errorEquipo || !equipo) throw new Error(`No se pudo crear el equipo de prueba: ${errorEquipo?.message}`)
+
+  const { data: pabellon, error: errorPabellon } = await admin
+    .from('pabellones').insert({ nombre: nombrePabellon }).select('id').single()
+  if (errorPabellon || !pabellon) throw new Error(`No se pudo crear el pabellón de prueba: ${errorPabellon?.message}`)
+
+  const { error: errorCancha } = await admin
+    .from('canchas').insert({ pabellon_id: pabellon.id, nombre: nombreCancha })
+  if (errorCancha) throw new Error(`No se pudo crear la cancha de prueba: ${errorCancha.message}`)
+
+  const { data: entrenador, error: errorEntrenador } = await admin.auth.admin.createUser({
+    email: `entrenador-csv-${sufijo}@test.local`,
+    password: 'Test1234!',
+    email_confirm: true,
+    user_metadata: { nombre: nombreEntrenador },
+  })
+  if (errorEntrenador || !entrenador.user) throw new Error(`No se pudo crear el entrenador de prueba: ${errorEntrenador?.message}`)
+
+  return {
+    equipoId: equipo.id as string,
+    pabellonId: pabellon.id as string,
+    entrenadorUserId: entrenador.user.id,
+    nombreEquipo,
+    nombrePabellon,
+    nombreCancha,
+    nombreEntrenador,
+  }
+}
+
+type DatosImportacion = Awaited<ReturnType<typeof crearDatosDeImportacion>>
+
+// Orden importante: horarios_recurrentes.equipo_id y .cancha_id son ON DELETE
+// RESTRICT, así que hay que borrar los horarios antes que equipo/pabellón.
+async function limpiarDatosDeImportacion(datos: DatosImportacion) {
+  await admin.from('horarios_recurrentes').delete().eq('equipo_id', datos.equipoId)
+  await admin.from('equipos').delete().eq('id', datos.equipoId)
+  await admin.from('pabellones').delete().eq('id', datos.pabellonId) // cascada: borra también la cancha
+  await admin.auth.admin.deleteUser(datos.entrenadorUserId)
+}
+
+describe('POST /api/importar-horarios', () => {
+  it('un admin puede importar un CSV válido — la fila se inserta de verdad', async () => {
+    const datos = await crearDatosDeImportacion()
+    try {
+      const csv =
+        CABECERA_CSV + '\n' +
+        `${datos.nombreEquipo};Lunes;10:00;11:00;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}`
+
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { contenidoCSV: csv } })
+
+      expect(response.status).toBe(200)
+      const cuerpo = await response.json()
+      expect(cuerpo).toMatchObject({ total: 1, ok: 1, errores: 0 })
+
+      const { data: horarios } = await admin
+        .from('horarios_recurrentes').select('id').eq('equipo_id', datos.equipoId)
+      expect(horarios).toHaveLength(1)
+    } finally {
+      await limpiarDatosDeImportacion(datos)
+    }
+  })
+
+  it('un entrenador (no admin) NO puede importar', async () => {
+    const response = await peticionComo('entrenadorPrincipal', POST, {
+      method: 'POST',
+      body: { contenidoCSV: CSV_DE_PRUEBA },
+    })
+
+    expect(response.status).toBe(403)
+  })
+
+  it('sin sesión no se puede importar', async () => {
+    const response = await peticionSinSesion(POST, {
+      method: 'POST',
+      body: { contenidoCSV: CSV_DE_PRUEBA },
+    })
+
+    expect(response.status).toBe(401)
+  })
+
+  it('una fila con conflicto de horario se rechaza solo esa fila, no todo el CSV', async () => {
+    // Comportamiento real comprobado en el código (app/api/importar-horarios/route.ts):
+    // el bucle procesa cada fila de forma independiente y sigue con `continue`
+    // al encontrar un conflicto — no aborta el resto del archivo. La ruta
+    // siempre responde 200 con un resultado por fila (ok/error), nunca
+    // rechaza el CSV entero.
+    const datos = await crearDatosDeImportacion()
+    try {
+      const csv =
+        CABECERA_CSV + '\n' +
+        `${datos.nombreEquipo};Lunes;10:00;11:00;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}\n` +
+        // se solapa con la fila anterior en la misma cancha (10:00-11:00 vs 10:30-11:30)
+        `${datos.nombreEquipo};Lunes;10:30;11:30;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}`
+
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { contenidoCSV: csv } })
+
+      // La respuesta sigue siendo 200: el CSV en conjunto no se rechaza.
+      expect(response.status).toBe(200)
+      const cuerpo = await response.json()
+      expect(cuerpo).toMatchObject({ total: 2, ok: 1, errores: 1 })
+      expect(cuerpo.resultados[0].estado).toBe('ok')
+      expect(cuerpo.resultados[1].estado).toBe('error')
+      expect(cuerpo.resultados[1].mensaje).toMatch(/se solapa/i)
+
+      // Solo la fila válida ha llegado a insertarse.
+      const { data: horarios } = await admin
+        .from('horarios_recurrentes').select('id').eq('equipo_id', datos.equipoId)
+      expect(horarios).toHaveLength(1)
+    } finally {
+      await limpiarDatosDeImportacion(datos)
+    }
+  })
+})
