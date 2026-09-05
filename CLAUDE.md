@@ -47,45 +47,87 @@ Al empezar a trabajar en una rama nueva (distinta de `main`), identifica el tipo
 prefijo antes de la barra y sigue el protocolo correspondiente antes de proponer o
 implementar ninguna solución.
 
+## Sincronización de la base de datos local con Producción
+
+Si la tarea puede tocar SQL (funciones, triggers, RLS, columnas), sincroniza primero
+la base de datos local con el estado real de Producción, antes de desarrollar nada.
+Esto evita el desfase que causó el bug #105: un fix se aplicó a mano en el SQL Editor
+de Producción pero no se reflejó en la migración local, dejando el entorno de test
+desactualizado sin que nadie se diera cuenta hasta más tarde.
+
+1. `supabase db pull` — trae a `supabase/migrations/` el esquema real de Producción,
+   incluidos los cambios aplicados a mano en el SQL Editor desde la última
+   sincronización.
+2. `supabase start` — levanta Docker + Supabase local si no está ya arrancado.
+3. `supabase db reset` — reconstruye la base de datos local desde las migraciones ya
+   sincronizadas + `supabase/seed.sql`. Es obligatorio tras el `db pull`: `supabase
+   start` por sí solo no vuelve a aplicar migraciones si el volumen local ya existía
+   de una sesión anterior.
+
+   Atajo: `npm run db:sync` ejecuta los pasos 1 y 3 (pull + reset) de una vez.
+4. Desarrollo normal de la tarea.
+5. Si la tarea requiere ejecutar SQL nuevo (función, migración, fix):
+   - Aplícalo primero sobre el Supabase local levantado en el paso 2 y ejecuta
+     `npx vitest run` contra él.
+   - Si todo pasa, aplica el mismo SQL a mano en el SQL Editor de Producción.
+   - Actualiza `docs/schema.sql` (fuente de verdad documental) para reflejar el
+     cambio — a diferencia de la migración, `docs/schema.sql` no se actualiza solo
+     con `db pull` y hay que editarlo a mano.
+
+Si más adelante se olvida el último punto, el `db pull` del siguiente arranque de
+tarea (paso 1) recogerá igualmente el cambio de esquema en la migración; lo que no
+se autocorrige solo es `docs/schema.sql`, así que revísalo explícitamente en la
+comprobación final antes de commitear si la tarea tocó SQL.
+
 ## bugfix/<número>-...
 
 Vamos a trabajar en el Bug #<número>.
 
-1. Lee la documentación del proyecto relevante, pero accede a docs/PROJECT_HISTORY.md solo si es relevante para resolver el bug.
+1. Sincroniza la base de datos local (ver sección anterior) si el bug puede estar
+   relacionado con SQL. Lee la documentación del proyecto relevante, pero accede a
+   docs/PROJECT_HISTORY.md solo si es relevante para resolver el bug.
 2. No propongas todavía una solución.
 3. Primero:
    - Localiza la causa probable.
    - Indica los archivos afectados.
    - Explica cómo reproducir el error.
    - Propón la corrección.
-   - Si la causa es un patrón que se repite en más de una función o archivo
-     (no solo en el caso reportado — p. ej. varias funciones `SECURITY
-     DEFINER` con la misma forma de comprobar permisos), revisa el resto de
-     sitios con ese mismo patrón y añade un test de regresión propio a cada
-     uno que lo tenga, no solo al caso original (precedente: issue #105).
+   - Tests de regresión: si la causa está en base de datos (funciones,
+     triggers, RLS, columnas, tablas), añade un test de regresión propio
+     (mismo patrón que `tests/rpc/*`) que reproduzca el bug corregido — no
+     basta con la verificación manual. Si además la causa es un patrón que se
+     repite en más de una función o archivo (no solo en el caso reportado —
+     p. ej. varias funciones `SECURITY DEFINER` con la misma forma de
+     comprobar permisos), revisa el resto de sitios con ese mismo patrón y
+     añade también su propio test de regresión a cada uno que lo tenga, no
+     solo al caso original (precedente: issue #105).
 
 ## feature/<número>-...
 
 Vamos a trabajar en la Feature #<número>.
 
-1. Lee CLAUDE.md, docs/schema.sql y la documentación existente, accede a docs/PROJECT_HISTORY.md solo si es relevante para analizar la feature.
+1. Sincroniza la base de datos local (ver sección "Sincronización de la base de
+   datos local con Producción") si la feature puede tocar SQL. Lee CLAUDE.md,
+   docs/schema.sql y la documentación existente, accede a docs/PROJECT_HISTORY.md
+   solo si es relevante para analizar la feature.
 2. No implementes todavía.
 3. Haz un plan indicando:
    - Archivos que modificarás.
    - Tablas implicadas.
    - Riesgos.
    - Documentación que actualizarás.
-   - Tests de regresión: si la feature toca RPC `SECURITY DEFINER`, lógica de
-     permisos, o estados con condiciones de carrera (cancelaciones,
-     reasignaciones, huecos), el plan debe incluir una suite de tests de
-     regresión (mismo patrón que `tests/rpc/*`). En el resto de casos basta
-     con la verificación manual habitual.
+   - Tests de regresión: si la feature toca base de datos (funciones,
+     triggers, RLS, columnas, tablas), el plan debe incluir una suite de
+     tests de regresión (mismo patrón que `tests/rpc/*`). En el resto de
+     casos basta con la verificación manual habitual.
 
 ## techdebt/<número>-...
 
 Vamos a trabajar en la Historia de Deuda Técnica #<número>.
 
-1. Lee CLAUDE.md, docs/ARCHITECTURE.md, docs/schema.sql, otra documentación relevante y el código.
+1. Sincroniza la base de datos local (ver sección "Sincronización de la base de
+   datos local con Producción") si la historia puede tocar SQL. Lee CLAUDE.md,
+   docs/ARCHITECTURE.md, docs/schema.sql, otra documentación relevante y el código.
 2. No implementes todavía.
 3. Haz una auditoría indicando:
    - Qué problema técnico existe realmente.
@@ -93,6 +135,11 @@ Vamos a trabajar en la Historia de Deuda Técnica #<número>.
    - Qué duplicaciones o malas prácticas has encontrado.
    - Qué estrategia de refactor propones.
    - Qué riesgos tiene el cambio.
+   - Tests de regresión: si el refactor toca base de datos (funciones,
+     triggers, RLS, columnas, tablas), qué tests de regresión (mismo patrón
+     que `tests/rpc/*`) hacen falta para cubrir el comportamiento antes y
+     después del cambio. En el resto de casos basta con la verificación
+     manual habitual.
 
 # Normas de Desarrollo para Claude Code
 
@@ -115,7 +162,9 @@ escribió antes.
    hiciste antes en la misma tarea sin releerlas. Comprueba en particular que no
    quede ninguna frase desactualizada por algo que solo se supo después de
    escribirla (p. ej. "pendiente de ejecutar" un script que entretanto ya se
-   lanzó, o un resultado de prueba que llegó más tarde).
+   lanzó, o un resultado de prueba que llegó más tarde). Si la tarea tocó SQL,
+   comprueba también que docs/schema.sql refleja el cambio: no se actualiza solo
+   con `supabase db pull`, hay que editarlo a mano.
 3. Ejecuta la suite de tests (`npx vitest run`) y confirma que está en verde.
    Si algo falla, corrígelo antes de commitear.
 
