@@ -160,6 +160,34 @@ Vamos a trabajar en la Historia de Deuda Técnica #<número>.
 
 # Normas de Desarrollo para Claude Code
 
+## Ejecutar tests durante el desarrollo
+
+La suite de Vitest tiene dos proyectos independientes (`vitest.config.mts`,
+detalle en `docs/ARCHITECTURE.md` sección "Tests"): `integracion`
+(`tests/rpc`, `tests/api`, contra Supabase local real) y `componentes`
+(`tests/components`, jsdom, con el cliente de Supabase mockeado). Mientras
+se está desarrollando una tarea —no en la comprobación final antes de
+commitear, ver la siguiente sección—, ejecuta solo el proyecto relevante
+según lo que se esté tocando, para no esperar a la suite completa en cada
+iteración:
+
+- Toca solo componentes/páginas React (`app/**/*.tsx`), sin SQL ni rutas
+  API: `npm run test:ui` (alias de `vitest run --project componentes`).
+- Toca solo SQL (funciones, triggers, RLS, columnas) o rutas API:
+  `npm run test:db` (alias de `vitest run --project integracion`).
+- Toca ambas cosas a la vez, o el alcance no está claro todavía: `npm run
+  test` (suite completa, ambos proyectos).
+
+Esto es solo para agilizar la iteración — no sustituye la comprobación
+final antes de commitear, que siempre ejecuta la suite completa sin
+excepción. No se acota automáticamente qué proyecto correr a partir del
+diff: el historial del proyecto tiene precedentes de bugs con efecto
+cruzado entre funciones/componentes que no parecían relacionados a simple
+vista (p. ej. issue #105, que afectó a 7 funciones `SECURITY DEFINER` con
+el mismo patrón, no solo a la que se estaba revisando) — la comprobación
+final es la red de seguridad y debe cubrir siempre todo, no solo lo
+aparentemente tocado.
+
 ## Comprobación final antes de commitear
 
 Cuando el usuario indique que el desarrollo ha terminado y pida hacer el commit,
@@ -185,8 +213,10 @@ escribió antes.
    dependencia `supabase` de `package.json`, comprueba también que
    `version:` en `.github/workflows/tests.yml` sigue coincidiendo (ver
    sección "Versión de la CLI de Supabase en CI").
-3. Ejecuta la suite de tests (`npx vitest run`) y confirma que está en verde.
-   Si algo falla, corrígelo antes de commitear.
+3. Ejecuta la suite de tests **completa** (`npm run test` / `npx vitest
+   run`, ambos proyectos — nunca `test:db`/`test:ui` por separado, ver
+   sección "Ejecutar tests durante el desarrollo") y confirma que está en
+   verde. Si algo falla, corrígelo antes de commitear.
 
 Si detectas que falta cobertura de algún criterio de aceptación, que la
 documentación no está actualizada o que algún test falla, corrígelo antes de

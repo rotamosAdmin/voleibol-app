@@ -9,6 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:db": "vitest run --project integracion",
+    "test:ui": "vitest run --project componentes",
     "db:sync": "supabase db pull && supabase db reset"
   },
   "dependencies": {
@@ -21,6 +23,9 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
     "@types/node": "^26.4.1",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19",
@@ -28,6 +33,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
+    "jsdom": "^30.0.1",
     "supabase": "^2.116.0",
     "tailwindcss": "^4",
     "typescript": "^5",
