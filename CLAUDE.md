@@ -82,11 +82,13 @@ comprobación final antes de commitear si la tarea tocó SQL.
 ## Versión de la CLI de Supabase en CI
 
 `.github/workflows/tests.yml` fija la versión de la CLI de Supabase
-(`supabase/setup-cli@v1`, campo `version:`) en vez de usar `latest` — evita
-que el workflow dependa de resolver la última versión contra la API de
-GitHub, sujeta a un límite de peticiones sin autenticar que puede saltar
-sin relación con el uso propio del repositorio (visto en la práctica al
-verificar la issue #66, ver `docs/TODO.md`).
+(`supabase/setup-cli@v3`, campo `version:`) en vez de dejar que la action la
+resuelva sola — evita depender de su comportamiento por defecto ("latest" o
+detectada del lockfile). Se fijó originalmente (issue #66) porque la
+versión de la action entonces vigente (`v1`) sí dependía para eso de la API
+de GitHub, sujeta a un límite de peticiones sin autenticar que puede saltar
+sin relación con el uso propio del repositorio; la acción se actualizó
+después en la deuda técnica #132.
 
 Si actualizas la dependencia `supabase` en `devDependencies` de
 `package.json` (por ejemplo con `npm install supabase@latest`), actualiza

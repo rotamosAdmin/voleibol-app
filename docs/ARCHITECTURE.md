@@ -166,17 +166,19 @@ criterio de cuándo usar cada uno.
 ## Integración continua (CI)
 
 `.github/workflows/tests.yml` (issue #66) ejecuta en GitHub Actions, en cada
-`push` y `pull_request` contra `main`: instala **Node 24** (`actions/setup-node@v4`
+`push` y `pull_request` contra `main`: descarga el código
+(`actions/checkout@v7`), instala **Node 24** (`actions/setup-node@v7`
 — imprescindible: con Node 20 o inferior, `createClient()` de
 `@supabase/supabase-js` falla con "Node.js detected but native WebSocket not
 found" al inicializar el `RealtimeClient`, que exige el `WebSocket` nativo
 de Node 22+; ningún test llega a ejecutarse), instala dependencias
-(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v1`, versión
+(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v3`, versión
 fijada a `2.116.0` — la misma que `devDependencies` en `package.json` —
-en vez de `latest`, para no depender de que la action resuelva la última
-versión contra la API de GitHub, sujeta al límite de 60 peticiones/hora sin
-autenticar que comparten todos los runners de GitHub Actions; ver
-`docs/TODO.md` para el incidente que lo motivó), levanta
+en vez de dejar que la action la resuelva sola (por defecto usa "latest" o
+la detecta del lockfile; se fijó originalmente porque la versión de la
+action entonces vigente, `v1`, sí dependía para eso de la API de GitHub,
+sujeta a un límite de peticiones sin autenticar — issue #66, crónica
+completa en `docs/historico/TODO.md`, no versionado), levanta
 Supabase local (`npx supabase start`) y corre la suite completa
 (`npm run test`, alias de `vitest run`). Necesita los secrets de repositorio
 `SUPABASE_LOCAL_ANON_KEY` y `SUPABASE_LOCAL_SERVICE_ROLE_KEY`, que
@@ -184,6 +186,15 @@ Supabase local (`npx supabase start`) y corre la suite completa
 se usan en local al ejecutar `npx vitest run` a mano). Es el primer y único
 workflow de CI/CD del repositorio — el despliegue en Vercel no está
 automatizado desde aquí (ver `docs/TODO.md`).
+
+Versiones de las 3 acciones actualizadas en la deuda técnica #132: GitHub
+dejó de soportar Node 20 en los runners y forzaba `actions/checkout@v4`/
+`actions/setup-node@v4`/`supabase/setup-cli@v1` (que declaraban ese runtime
+en su `action.yml`) a ejecutarse igualmente sobre Node 24, con un aviso de
+que esas versiones estaban anticuadas — sin ningún test en rojo, era solo
+cuestión de tiempo antes de que dejaran de forzarse. Las tres versiones
+nuevas ya declaran `node24` (`supabase/setup-cli@v3` pasó además a
+`using: composite`, sin runtime Node propio para la propia acción).
 
 El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
 todavía no bloquea la fusión: eso requiere activar "Require status checks

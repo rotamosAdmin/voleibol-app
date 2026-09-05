@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
 
@@ -22,13 +22,12 @@ jobs:
         run: npm ci
 
       - name: Instalar la CLI de Supabase
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
-          # Fijada a propósito (evita depender de "latest", que resuelve
-          # contra la API de GitHub y puede toparse con su límite de
-          # peticiones sin autenticar). Debe coincidir con "supabase" en
-          # devDependencies de package.json — si actualizas una, actualiza
-          # también la otra.
+          # Fijada a propósito (si se omite, la acción resuelve "latest" o
+          # la detecta del lockfile — no queremos depender de eso). Debe
+          # coincidir con "supabase" en devDependencies de package.json — si
+          # actualizas una, actualiza también la otra.
           version: '2.116.0'
 
       - name: Levantar Supabase local
