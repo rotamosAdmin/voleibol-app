@@ -15,10 +15,11 @@
   Dificultad: 4/5. Impacto: alto (cierra el alcance original del MVP).
 
 - **Confirmar el despliegue en producción.**
-  Descripción: no se encuentra `vercel.json`, workflow de CI/CD, ni ninguna
-  referencia de despliegue en el repositorio. No se puede verificar desde
-  aquí si la app está publicada. Si no lo está, es el único paso que falta
-  para que sea usable fuera de desarrollo local.
+  Descripción: no se encuentra `vercel.json` ni ninguna referencia de
+  despliegue en el repositorio (la issue #66 añadió CI de tests,
+  `.github/workflows/tests.yml`, pero no despliega nada). No se puede
+  verificar desde aquí si la app está publicada. Si no lo está, es el único
+  paso que falta para que sea usable fuera de desarrollo local.
   Archivos afectados: ninguno en el repo — configuración externa (variables
   de entorno en el proveedor de hosting, apuntando al mismo proyecto de
   Supabase que `.env.local`).
@@ -128,6 +129,40 @@
   exista de verdad).
 
 ## Deuda técnica
+
+- **[Implementado en `techdebt/66-ci-github-actions`] Integración continua con
+  GitHub Actions ([Tech Debt] 7, issue #66).** El repositorio no tenía ningún
+  workflow de CI: la suite de tests (`npx vitest run`) solo se ejecutaba a
+  mano en local contra Supabase local, sin ninguna comprobación automática al
+  hacer push o abrir una PR contra `main` — el cuarto criterio de aceptación
+  de la issue #59 dependía de que alguien se acordara de correr los tests.
+  Añadido `.github/workflows/tests.yml`: en cada `push`/`pull_request` a
+  `main`, instala dependencias (`npm ci`), instala la CLI de Supabase
+  (`supabase/setup-cli@v1`), levanta Supabase local (`npx supabase start`,
+  que aplica migraciones y seed automáticamente sobre un volumen Docker
+  nuevo) y corre `npm run test`, usando los secrets de repositorio
+  `SUPABASE_LOCAL_ANON_KEY`/`SUPABASE_LOCAL_SERVICE_ROLE_KEY` que
+  `tests/setup/config.ts` ya exigía por variable de entorno. De paso, se
+  añadió `snippets` a `supabase/.gitignore`: Supabase Studio guarda ahí de
+  forma automática cada consulta suelta ejecutada en su SQL Editor
+  ("Untitled query ...sql"), sin relación con el esquema versionado en
+  `docs/schema.sql` ni con las migraciones. Sin cambios en base de datos ni
+  en el código de la aplicación.
+
+  **Pendiente, fuera de esta rama:** la issue #66 pedía además activar la
+  protección de la rama `main` en GitHub ("Require status checks to pass
+  before merging") para que un test en rojo bloquee la fusión de verdad —
+  hoy el check solo se ve en rojo/verde en la pestaña Actions/PR, pero nada
+  impide fusionar igualmente desde la interfaz. Comprobado directamente
+  contra la API de GitHub: `oianer/voleibol-app` es un repositorio
+  **privado**, y GitHub exige plan **Pro/Team** para poder configurar
+  branch protection en un repo privado (`GET
+  /repos/.../branches/main/protection` devuelve 403 "Upgrade to GitHub Pro
+  or make this repository public"). La única vía gratuita sería pasar el
+  repositorio a público, lo cual no encaja con el requisito del proyecto de
+  usar solo recursos gratuitos sin exponer datos/lógica del club — queda
+  pendiente de decisión de Oiane, no es un olvido de esta historia. Archivos:
+  `.github/workflows/tests.yml` (nuevo), `supabase/.gitignore`.
 
 - **Renombrar `horarios_recurrentes` / `horario_recurrente_id` a "planificado"
   en el modelo de datos.**
