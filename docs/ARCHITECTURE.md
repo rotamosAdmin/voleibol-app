@@ -120,28 +120,39 @@ tienen necesidades de entorno incompatibles entre sí:
   techdebt #68): tests funcionales de Client Components con React Testing
   Library. Aquí el cliente de Supabase se **mockea** siempre
   (`tests/components/mocks/crearSupabaseMock.ts`, cola de respuestas por
-  orden de llamada a `.from()`/`.rpc()`) — el objetivo es la lógica de
-  estado/UI del componente (qué payload arma, qué RPC llama, cómo reacciona
-  a un error o a una decisión del usuario), no la base de datos, que ya
-  cubre el proyecto `integracion`. `tests/components/setup/setupTests.ts`
-  añade `@testing-library/jest-dom`, limpia el DOM entre tests
-  (`cleanup()`, necesario en Vitest sin `globals: true`) y stubea `fetch`
-  global (varios componentes disparan notificaciones "sin bloquear",
-  `fetch(...).catch(() => {})`). `tests/components/helpers/porEtiqueta.ts`
-  resuelve un `<select>`/`<input>` por el texto de su `<label>` vecino — los
-  formularios de esta app no asocian `<label>` con `<select>`/`<input>` vía
+  orden de llamada a `.from()`/`.rpc()`; también expone
+  `auth.signInWithPassword`/`signOut`/`resetPasswordForEmail`/`updateUser`
+  como `vi.fn()` con valor de éxito por defecto, sobreescribibles por test,
+  añadidos en la issue #121 para las pantallas de autenticación) — el
+  objetivo es la lógica de estado/UI del componente (qué payload arma, qué
+  RPC llama, cómo reacciona a un error o a una decisión del usuario), no la
+  base de datos, que ya cubre el proyecto `integracion`.
+  `tests/components/setup/setupTests.ts` añade `@testing-library/jest-dom`,
+  limpia el DOM entre tests (`cleanup()`, necesario en Vitest sin
+  `globals: true`) y stubea `fetch` global (varios componentes disparan
+  notificaciones "sin bloquear", `fetch(...).catch(() => {})`).
+  `tests/components/helpers/porEtiqueta.ts` resuelve un
+  `<select>`/`<input>` por el texto de su `<label>` vecino — los formularios
+  de esta app no asocian `<label>` con `<select>`/`<input>` vía
   `htmlFor`/`id`, así que `getByLabelText` de Testing Library no sirve aquí.
   Cubre, de los 30 Client Components existentes (de 48 ficheros `.tsx` en
   total; los otros 18 son Server Components sin `'use client'`, fuera de
   alcance de esta capa de tests), los 7 de mayor historial de
-  bugs/complejidad de estado: `FormularioHorarioEquipo`/`FilaHorarioEquipo`
-  (regresión #84), `ModalConflictoEntrenadorHabitual` +
-  `lib/sincronizarEntrenadorHorario.ts` (issues #71/#79 — sin `confirm()`
-  dobles), `BotonCancelarCuadrante`/`BotonDeshacerCuadrante` (issue #80),
-  `FormularioIncidencia` y `BotonDeshacerCancelacion`. Los 23 Client
-  Components restantes quedan sin test funcional propio, repartidos en 7
-  sub-historias de la #68 ya creadas (issues #121-#127) — ver
-  `docs/TODO.md`, deuda técnica, para el alcance pendiente (fase 2).
+  bugs/complejidad de estado (fase 1, issue #68):
+  `FormularioHorarioEquipo`/`FilaHorarioEquipo` (regresión #84),
+  `ModalConflictoEntrenadorHabitual` + `lib/sincronizarEntrenadorHorario.ts`
+  (issues #71/#79 — sin `confirm()` dobles), `BotonCancelarCuadrante`/
+  `BotonDeshacerCuadrante` (issue #80), `FormularioIncidencia` y
+  `BotonDeshacerCancelacion`; y, de la fase 2, las 3 pantallas de
+  autenticación (issue #121): `PaginaLogin` (`app/login/page.tsx`),
+  `PaginaRecuperarContrasena` (`app/recuperar-contrasena/page.tsx`) y
+  `PaginaRestablecerContrasena` (`app/restablecer-contrasena/page.tsx`) —
+  centradas en el bloqueo de perfiles inactivos (issue #8): el mensaje debe
+  ser indistinguible del de una cuenta inexistente/credenciales incorrectas
+  en las tres pantallas. Los 20 Client Components restantes quedan sin test
+  funcional propio, repartidos en 6 sub-historias de la #68 ya creadas
+  (issues #122-#127) — ver `docs/TODO.md`, deuda técnica, para el alcance
+  pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la
