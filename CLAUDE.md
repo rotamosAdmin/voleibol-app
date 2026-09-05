@@ -58,6 +58,11 @@ Vamos a trabajar en el Bug #<número>.
    - Indica los archivos afectados.
    - Explica cómo reproducir el error.
    - Propón la corrección.
+   - Si la causa es un patrón que se repite en más de una función o archivo
+     (no solo en el caso reportado — p. ej. varias funciones `SECURITY
+     DEFINER` con la misma forma de comprobar permisos), revisa el resto de
+     sitios con ese mismo patrón y añade un test de regresión propio a cada
+     uno que lo tenga, no solo al caso original (precedente: issue #105).
 
 ## feature/<número>-...
 
@@ -70,6 +75,11 @@ Vamos a trabajar en la Feature #<número>.
    - Tablas implicadas.
    - Riesgos.
    - Documentación que actualizarás.
+   - Tests de regresión: si la feature toca RPC `SECURITY DEFINER`, lógica de
+     permisos, o estados con condiciones de carrera (cancelaciones,
+     reasignaciones, huecos), el plan debe incluir una suite de tests de
+     regresión (mismo patrón que `tests/rpc/*`). En el resto de casos basta
+     con la verificación manual habitual.
 
 ## techdebt/<número>-...
 
@@ -106,10 +116,12 @@ escribió antes.
    quede ninguna frase desactualizada por algo que solo se supo después de
    escribirla (p. ej. "pendiente de ejecutar" un script que entretanto ya se
    lanzó, o un resultado de prueba que llegó más tarde).
+3. Ejecuta la suite de tests (`npx vitest run`) y confirma que está en verde.
+   Si algo falla, corrígelo antes de commitear.
 
-Si detectas que falta cobertura de algún criterio de aceptación o que la
-documentación no está actualizada, corrígelo antes de commitear y explica al
-usuario qué has ajustado.
+Si detectas que falta cobertura de algún criterio de aceptación, que la
+documentación no está actualizada o que algún test falla, corrígelo antes de
+commitear y explica al usuario qué has ajustado.
 
 Esta comprobación final se hace una única vez por petición de commit: tras
 completarla (y aplicar los ajustes necesarios si los hubiera), procede a hacer
