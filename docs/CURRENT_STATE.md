@@ -421,22 +421,28 @@ técnica".
 
 ## Tests de componentes (techdebt #68)
 
-Hasta esta historia, `vitest.config.mts` solo tenía tests de integración
+Hasta la historia #68, `vitest.config.mts` solo tenía tests de integración
 contra Supabase local real (`tests/rpc`, `tests/api`) — ningún Client
 Component tenía test funcional propio, pese a haber lógica de estado no
 trivial en varios de ellos (bug #84, issues #71/#79/#80, todos detectados
-manualmente). Añadido un segundo proyecto de Vitest (`environment: 'jsdom'`,
+manualmente). Se añadió un segundo proyecto de Vitest (`environment: 'jsdom'`,
 React Testing Library, cliente de Supabase mockeado) bajo
-`tests/components/`, cubriendo los componentes de mayor historial de bugs:
-`FormularioHorarioEquipo`/`FilaHorarioEquipo`, `ModalConflictoEntrenadorHabitual`
-+ `lib/sincronizarEntrenadorHorario.ts`, `BotonCancelarCuadrante`/
-`BotonDeshacerCuadrante`, `FormularioIncidencia` y `BotonDeshacerCancelacion`
-(7 de los 30 Client Components del repositorio). Detalle técnico completo
-(por qué dos proyectos, qué mockea el nuevo, qué queda sin cubrir) en
+`tests/components/`, cubriendo primero (fase 1) los componentes de mayor
+historial de bugs: `FormularioHorarioEquipo`/`FilaHorarioEquipo`,
+`ModalConflictoEntrenadorHabitual` + `lib/sincronizarEntrenadorHorario.ts`,
+`BotonCancelarCuadrante`/`BotonDeshacerCuadrante`, `FormularioIncidencia` y
+`BotonDeshacerCancelacion`. La fase 2 (sub-historias #121-#127) va cubriendo
+el resto; la #121 (rama `techdebt/121-test-autenticacion`) añadió las 3
+pantallas de autenticación (`PaginaLogin`, `PaginaRecuperarContrasena`,
+`PaginaRestablecerContrasena`), centradas en que el bloqueo de un perfil
+inactivo (issue #8) sea indistinguible de credenciales incorrectas/cuenta
+inexistente en las tres. En total, 10 de los 30 Client Components del
+repositorio tienen ya test funcional propio. Detalle técnico completo (por
+qué dos proyectos, qué mockea el nuevo, qué queda sin cubrir) en
 `docs/ARCHITECTURE.md`, sección "Tests". `npm run test` sigue ejecutando
-toda la suite (ambos proyectos) sin cambios de comando. Los 23 Client
-Components restantes quedan sin test funcional propio, repartidos en 7
-sub-historias ya creadas (issues #121-#127, columna "Ready") — ver
+toda la suite (ambos proyectos) sin cambios de comando. Los 20 Client
+Components restantes quedan sin test funcional propio, repartidos en 6
+sub-historias ya creadas (issues #122-#127, columna "Ready") — ver
 `docs/TODO.md`, deuda técnica, para el detalle de la fase 2.
 
 ## Documentación reestructurada (techdebt #129)

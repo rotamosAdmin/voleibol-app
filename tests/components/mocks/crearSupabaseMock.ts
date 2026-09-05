@@ -59,6 +59,10 @@ export function crearSupabaseMock() {
     rpc,
     auth: {
       getUser: vi.fn(() => Promise.resolve({ data: { user: { id: 'usuario-test' } }, error: null })),
+      signInWithPassword: vi.fn(() => Promise.resolve({ data: {}, error: null })),
+      signOut: vi.fn(() => Promise.resolve({ error: null })),
+      resetPasswordForEmail: vi.fn(() => Promise.resolve({ data: {}, error: null })),
+      updateUser: vi.fn(() => Promise.resolve({ data: {}, error: null })),
     },
     storage: {
       from: vi.fn(() => ({ upload: storageUpload, getPublicUrl: storageGetPublicUrl })),
