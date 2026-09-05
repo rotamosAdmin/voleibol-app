@@ -4,14 +4,15 @@
 > No reutiliza documentación anterior. Fuente: inspección directa del código el
 > día indicado abajo.
 
-**Última sincronización:** 2026-09-05 · `package.json` → `0.1.0` ·
-último commit revisado: `a0a5b61` (2026-09-05). Auditoría inicial
-completa el 2026-08-31 (commit `5def603`); a partir de ahí este
-documento se ha ido ampliando historia a historia (ver secciones
-"Integración continua" y "Tests de componentes (techdebt #68)" más
-abajo) — mantener esta línea al día en cada tarea que toque
-funcionalidad, para no repetir la incoherencia detectada en la
-techdebt #129 (cabecera desfasada 48 commits respecto al cuerpo).
+**Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
+última tarea revisada: `techdebt/122-test-pantalla-sesion-entrenador`.
+Auditoría inicial completa el 2026-08-31
+(commit `5def603`); a partir de ahí este documento se ha ido ampliando
+historia a historia (ver secciones "Integración continua" y "Tests de
+componentes (techdebt #68)" más abajo) — mantener esta línea al día en
+cada tarea que toque funcionalidad, para no repetir la incoherencia
+detectada en la techdebt #129 (cabecera desfasada 48 commits respecto
+al cuerpo).
 **Stack confirmado en código:** Next.js 16.3.3 (App Router) · React 19.2.8 ·
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
@@ -436,14 +437,18 @@ el resto; la #121 (rama `techdebt/121-test-autenticacion`) añadió las 3
 pantallas de autenticación (`PaginaLogin`, `PaginaRecuperarContrasena`,
 `PaginaRestablecerContrasena`), centradas en que el bloqueo de un perfil
 inactivo (issue #8) sea indistinguible de credenciales incorrectas/cuenta
-inexistente en las tres. En total, 10 de los 30 Client Components del
-repositorio tienen ya test funcional propio. Detalle técnico completo (por
-qué dos proyectos, qué mockea el nuevo, qué queda sin cubrir) en
-`docs/ARCHITECTURE.md`, sección "Tests". `npm run test` sigue ejecutando
-toda la suite (ambos proyectos) sin cambios de comando. Los 20 Client
-Components restantes quedan sin test funcional propio, repartidos en 6
-sub-historias ya creadas (issues #122-#127, columna "Ready") — ver
-`docs/TODO.md`, deuda técnica, para el detalle de la fase 2.
+inexistente en las tres; la #122 (rama
+`techdebt/122-test-pantalla-sesion-entrenador`) añadió `PantallaSesion.tsx`
+(contadores de balones, reasignación y su caso de pérdida de acceso, nota de
+hora real, cancelar/deshacer cancelación con motivo y sus avisos, y
+finalizar). En total, 11 de los 30 Client Components del repositorio tienen
+ya test funcional propio. Detalle técnico completo (por qué dos proyectos,
+qué mockea el nuevo, qué queda sin cubrir) en `docs/ARCHITECTURE.md`,
+sección "Tests". `npm run test` sigue ejecutando toda la suite (ambos
+proyectos) sin cambios de comando. Los 19 Client Components restantes
+quedan sin test funcional propio, repartidos en 5 sub-historias ya creadas
+(issues #123-#127, columna "Ready") — ver `docs/TODO.md`, deuda técnica,
+para el detalle de la fase 2.
 
 ## Documentación reestructurada (techdebt #129)
 

@@ -149,10 +149,16 @@ tienen necesidades de entorno incompatibles entre sí:
   `PaginaRestablecerContrasena` (`app/restablecer-contrasena/page.tsx`) —
   centradas en el bloqueo de perfiles inactivos (issue #8): el mensaje debe
   ser indistinguible del de una cuenta inexistente/credenciales incorrectas
-  en las tres pantallas. Los 20 Client Components restantes quedan sin test
-  funcional propio, repartidos en 6 sub-historias de la #68 ya creadas
-  (issues #122-#127) — ver `docs/TODO.md`, deuda técnica, para el alcance
-  pendiente (fase 2).
+  en las tres pantallas; y `PantallaSesion.tsx` (issue #122,
+  `app/entrenador/sesion/[id]/PantallaSesion.tsx`) — contadores de balones
+  recibidos/perdidos (con la transición automática `pendiente` → `en_curso`
+  al primer cambio), reasignación (incluido el caso en que quien reasigna
+  deja de tener acceso a la sesión y se le redirige a `/entrenador`),
+  deshacer reasignación, nota de hora real, cancelar/deshacer cancelación
+  con motivo obligatorio y sus avisos por email, y finalizar. Los 19 Client
+  Components restantes quedan sin test funcional propio, repartidos en 5
+  sub-historias de la #68 ya creadas (issues #123-#127) — ver
+  `docs/TODO.md`, deuda técnica, para el alcance pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la
