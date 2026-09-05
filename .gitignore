@@ -45,3 +45,6 @@ supabase/.temp/
 
 # user scripts files
 arranque_proyecto.bat
+
+# documentación historificada (versiones completas previas a reestructurar, techdebt #129)
+docs/historico/

@@ -5,6 +5,13 @@
 > Los buckets de Storage (p. ej. `incidencias`, usado desde
 > `FormularioIncidencia.tsx`) **no están incluidos en el volcado** — no se
 > pueden documentar sus políticas desde aquí. No encontrado en `schema.sql`.
+>
+> Este documento describe el comportamiento **vigente** de cada tabla y
+> función; la crónica completa de cómo se llegó a cada corrección (bugs ya
+> cerrados, versiones descartadas, verificación paso a paso) se ha
+> condensado a una referencia corta de issue — la versión íntegra anterior
+> a esta reestructuración (techdebt #129) queda conservada en
+> `docs/historico/DATABASE.md` (ignorado por git, solo local).
 
 RLS está activo en las 13 tablas de `public`, sin excepción.
 
@@ -58,32 +65,26 @@ con nombre, email, rol y estado activo/inactivo.
 `historial_balones`, `historial_reasignaciones`, `historial_cancelaciones`,
 `horarios_ocurrencias_canceladas`, `historial_intentos_acceso_bloqueado`.
 
-**`activo` y el acceso (issue #8):** hasta esta historia, `activo` no
-formaba parte de ninguna policy RLS ni de ninguna comprobación de acceso —
-un entrenador desactivado conservaba todos sus permisos mientras tuviera
-sesión abierta. Desde el issue #8, `activo = false` bloquea por completo el
-acceso (login, `proxy.ts` en cada petición de una ruta protegida,
-recuperación y restablecimiento de contraseña), de forma indistinguible
-desde fuera de una cuenta inexistente — ver `historial_intentos_acceso_bloqueado`
-más abajo y la sección "Rutas API" de `docs/ARCHITECTURE.md`. La
-comprobación no vive en RLS ni en una función `SECURITY DEFINER` nueva
-(decisión explícita de Oiane, issue #8): el propio perfil se lee con el SDK
-de Supabase donde ya hay sesión (login, `proxy.ts`, restablecer-contraseña,
-permitido por la policy `Ver el propio perfil o todos si admin`), y la
-comprobación por email sin sesión (recuperar-contraseña) usa una ruta API
-con `SUPABASE_SERVICE_ROLE_KEY`.
+**`activo` y el acceso (issue #8):** `activo = false` bloquea por completo el
+acceso — login, `proxy.ts` en cada petición a una ruta protegida,
+recuperación y restablecimiento de contraseña —, de forma indistinguible
+desde fuera de una cuenta inexistente. La comprobación no vive en RLS ni en
+una función `SECURITY DEFINER` nueva (decisión explícita de Oiane): el
+propio perfil se lee con el SDK de Supabase donde ya hay sesión (login,
+`proxy.ts`, restablecer-contraseña, permitido por la policy `Ver el propio
+perfil o todos si admin`), y la comprobación por email sin sesión
+(recuperar-contraseña) usa una ruta API con `SUPABASE_SERVICE_ROLE_KEY`. Ver
+`docs/ARCHITECTURE.md`, sección "Autenticación", y
+`historial_intentos_acceso_bloqueado` más abajo.
 
 **RLS / Policies:**
 - `Ver el propio perfil o todos si admin` (SELECT): `id = auth.uid() OR es_admin()`.
 - `Solo el admin gestiona perfiles`: sin cláusula `FOR`, aplica a
   INSERT/UPDATE/DELETE (y también SELECT) — `es_admin()` en `USING`/`WITH CHECK`.
 - ~~`Ver entrenadores activos para poder reasignar`~~ — retirada (deuda
-  técnica #49): daba a cualquier autenticado SELECT sobre `nombre` y
-  `email` de todos los entrenadores activos (RLS no puede restringir
-  columnas). La necesidad real — listar entrenadores activos para los
-  selectores de reasignación/horario desde una sesión no admin — la cubre
-  ahora la función `entrenadores_activos()`, que solo expone `id` y
-  `nombre`.
+  técnica #49): exponía `nombre`/`email` de todos los entrenadores activos a
+  cualquier autenticado (RLS no restringe columnas). Sustituida por
+  `entrenadores_activos()`, que solo expone `id` y `nombre`.
 
 **Triggers/Functions:** ninguno declarado directamente sobre esta tabla en
 `schema.sql`. El alta de fila la dispara `al_crear_usuario`, un `AFTER INSERT`
@@ -169,16 +170,12 @@ entrenamientos u horarios asociados), `incidencias.cancha_id`
 indirecta por las RPC `balones_disponibles_cancha` /
 `comprobar_conflicto_horario`.
 
-**Nota de orden (issue #86):** la tabla no tiene ninguna columna de orden
-explícito, y ninguna consulta (ni una función `security definer` equivalente
-a `entrenadores_activos()`) aplica `ORDER BY` sobre `canchas` — Postgres/
-PostgREST las devolvía en orden de creación, así que en un pabellón con
-varias pistas "Pista 2" podía aparecer antes que "Pista 1" en cualquier
-selector. Corregido en cliente con `lib/ordenarCanchas.ts`
-(`ordenarPabellonesConCanchas()`, orden natural numérico vía
-`localeCompare('es', { numeric: true })`), aplicado tras cada consulta que
-trae `canchas` embebidas dentro de `pabellones` — sin tocar el esquema ni
-las policies, ya que varias pantallas hacen `.select()` directo del cliente.
+**Nota de orden (issue #86):** `canchas` no tiene columna de orden
+explícito ni ninguna consulta aplica `ORDER BY` sobre ella. Corregido en
+cliente con `lib/ordenarCanchas.ts` (`ordenarPabellonesConCanchas()`, orden
+natural numérico vía `localeCompare('es', { numeric: true })`), aplicado
+tras cada consulta que trae `canchas` embebidas dentro de `pabellones` —
+sin tocar esquema ni policies.
 
 ---
 
@@ -189,12 +186,10 @@ las policies, ya que varias pantallas hacen `.select()` directo del cliente.
 
 **Divergencia de nombre con la UI:** desde la feature #18, el front (admin y
 entrenador) llama a esto "entrenamiento planificado" en todo el texto
-visible — el nombre "recurrente" se consideró demasiado rimbombante para el
-usuario final. El modelo de datos, deliberadamente, no se renombró (tabla
+visible; el modelo de datos, deliberadamente, no se renombró (tabla
 `horarios_recurrentes`, columna `sesiones.horario_recurrente_id`, RPC
-`borrar_horario_recurrente`): la feature solo pedía el cambio de texto, no de
-esquema. Ver la deuda técnica correspondiente en `docs/TODO.md` para el
-renombrado completo del modelo de datos, si se decide abordarlo más adelante.
+`borrar_horario_recurrente`). Renombrado completo pendiente — ver
+`docs/TODO.md`, deuda técnica.
 
 **Estructura:** `id uuid PK`, `equipo_id NOT NULL` (FK RESTRICT),
 `cancha_id NOT NULL` (FK RESTRICT), `entrenador_habitual_id` (FK
@@ -209,12 +204,12 @@ DEFAULT 90`, `created_at`.
 `estadisticas_entrenadores()` para calcular "sesiones esperadas", desde
 `asegurarSesionesDeHoy()` (código de aplicación) para generar `sesiones`, y
 el borrado pasa por la RPC `borrar_horario_recurrente()` (en vez de un
-`DELETE` directo) para poder resolver conflictos huérfanos de camino. Desde
-la corrección del bug #71, editar `entrenador_habitual_id` desde el admin
-también dispara `comprobar_reasignacion_sesion_planificada_hoy()` +
-`sincronizar_entrenador_sesion_planificada_hoy()`, para reconciliar la
-sesión de HOY de ese horario si ya se había materializado con el
-entrenador anterior.
+`DELETE` directo) para poder resolver conflictos huérfanos de camino. Editar
+`entrenador_habitual_id` desde el admin también dispara
+`comprobar_reasignacion_sesion_planificada_hoy()` +
+`sincronizar_entrenador_sesion_planificada_hoy()` (bug #71 / issue #79 —
+detalle en la sección de funciones), para reconciliar la sesión de HOY de
+ese horario si ya se había materializado con el entrenador anterior.
 
 **Archivos que la usan:** `admin/horarios/*`, `admin/equipos/[id]/*`
 (alta/edición desde la ficha del equipo, con comprobación de solapamiento en
@@ -260,16 +255,15 @@ sesión de un mismo horario el mismo día.
 - `Admin inserta cualquier sesión, entrenador solo las suyas` (INSERT):
   `es_admin() OR entrenador_asignado_id = auth.uid()`.
 - `Solo quien lleva la sesión ahora mismo puede editarla` (UPDATE):
-  `entrenador_real_id = auth.uid() OR es_admin()`. La policy en sí no
-  restringe columnas (RLS no puede comparar OLD/NEW), pero desde la deuda
-  técnica #50 el `GRANT UPDATE` de la tabla para `anon`/`authenticated` está
+  `entrenador_real_id = auth.uid() OR es_admin()`. Desde la deuda técnica
+  #50, el `GRANT UPDATE` de la tabla para `anon`/`authenticated` está
   acotado a nivel de columna a `balones_recibidos`, `balones_perdidos`,
   `balones_recibidos_confirmado`, `nota_horario_real` y `estado` — las
   únicas que la aplicación escribe con `.update()` directo desde el cliente.
-  El resto de columnas (`equipo_id`, `cancha_id`, `fecha_hora`,
-  `entrenador_asignado_id`, `motivo_cancelacion`, etc.) solo son
-  alcanzables vía las RPC `SECURITY DEFINER` correspondientes (no sujetas a
-  este `GRANT`, corren con los privilegios del owner).
+  El resto de columnas solo son alcanzables vía las RPC `SECURITY DEFINER`
+  correspondientes (no sujetas a este `GRANT`, corren con los privilegios
+  del owner). Riesgo residual (`estado` sigue en la lista, sin RPC propia
+  para pendiente→en_curso/→finalizada) anotado en `docs/TODO.md`.
 - `Solo admin borra sesiones` (DELETE): `es_admin()`. En la práctica solo se
   ejerce vía la RPC `borrar_entrenamiento_puntual()`, no con un `.delete()`
   directo desde el cliente.
@@ -281,26 +275,18 @@ sesión de un mismo horario el mismo día.
   `actualizar_balones_automatico`) para distinguir manual/automático.
 - `al_generar_sesion_recurrente_comprobar_conflicto` (AFTER INSERT, solo si
   `horario_recurrente_id IS NOT NULL`) → `comprobar_conflicto_al_generar_sesion()`.
-  Comprueba, en el momento en que una sesión recurrente se materializa de
-  forma perezosa (`asegurarSesionesDeHoy()`), si ya existe otra sesión
-  (típicamente un entrenamiento puntual creado antes de que este horario se
-  generara) solapada en la misma cancha; si la hay, marca `conflicto_aviso`
-  en ambas y crea una `incidencia` de tipo `conflicto_horario` con
-  `reportado_por = auth.uid()` (necesario para que la política RLS de
-  `incidencias` permita al propio entrenador leerla de vuelta).
-  `asegurarSesionesDeHoy()` detecta esa incidencia justo después y llama a
-  `notificarIncidencia()` (`lib/notificarIncidencia.ts`) para avisar por
-  email al admin, igual que con una incidencia reportada a mano. Cierra el
-  hueco simétrico al de `crear_entrenamiento_puntual()` (bug "sesiones
-  puntuales superpuestas" — ver `docs/TODO.md`).
+  Comprueba, al materializarse perezosamente una sesión recurrente
+  (`asegurarSesionesDeHoy()`), si ya existe otra sesión solapada en la misma
+  cancha (típicamente un puntual creado antes de generarse este horario); si
+  la hay, marca `conflicto_aviso` en ambas y crea una `incidencia` de tipo
+  `conflicto_horario`, que dispara el email al admin. Cierra el hueco
+  simétrico al de `crear_entrenamiento_puntual()`.
 
-**Nota:** `duracion_minutos` se copia del horario planificado al generar
-la sesión (`asegurarSesionesDeHoy()`) — bug corregido: antes se dejaba en
-`NULL`, y como toda comprobación de conflicto usa
-`coalesce(duracion_minutos, 90)`, un horario con duración distinta de 90
-minutos se trataba como si durara 90 exactamente en cualquier chequeo de
-solapamiento, dando falsos conflictos con el siguiente horario de la
-misma cancha aunque no hubiera solape real.
+**Nota:** `duracion_minutos` se copia del horario planificado al generar la
+sesión (`asegurarSesionesDeHoy()`) — antes se dejaba en `NULL`, y toda
+comprobación de conflicto (`coalesce(duracion_minutos, 90)`) trataba
+cualquier horario como si durara 90 minutos exactamente, dando falsos
+conflictos con el siguiente horario de la misma cancha.
 
 **Archivos que la usan:** `lib/generarSesiones.ts` (alta),
 `app/entrenador/page.tsx`, `app/entrenador/sesion/[id]/*` (edición de
@@ -366,9 +352,8 @@ sesión), `equipo_id` / `cancha_id` (FK `SET NULL`), `accion text NOT NULL`
 `accion = 'cancelada'`, uno de los 6 motivos de cancelación; si
 `accion = 'deshecha'`, uno de los 2 motivos de deshacer —
 `ya_no_aplica_motivo` | `cancelado_por_error`, obligatorio desde la
-ampliación de issue #4; antes de esa ampliación quedaba nulo en las filas
-`deshecha`), `actor_id` (FK `perfiles`, `SET NULL`), `fecha_hora timestamptz
-NOT NULL DEFAULT now()`.
+ampliación de issue #4), `actor_id` (FK `perfiles`, `SET NULL`), `fecha_hora
+timestamptz NOT NULL DEFAULT now()`.
 
 **RLS:** `Solo admin ve el historial de cancelaciones` (SELECT,
 `es_admin()`). Sin policy de escritura — se inserta únicamente desde
@@ -433,15 +418,12 @@ sesión, partido, o pabellón).
 **RLS:**
 - `Cualquier autenticado puede reportar una incidencia` (INSERT):
   `auth.role() = 'authenticated' AND reportado_por = auth.uid() AND
-  puede_reportar_incidencia(sesion_id, partido_id)` — corregido en la deuda
-  técnica #48 (antes solo exigía autenticación, sin comprobar pertenencia
-  de `sesion_id`/`partido_id` ni que `reportado_por` fuera quien reporta de
-  verdad). `puede_reportar_incidencia()` reutiliza el mismo criterio que
+  puede_reportar_incidencia(sesion_id, partido_id)` — desde la deuda técnica
+  #48. `puede_reportar_incidencia()` reutiliza el mismo criterio que
   `cancelar_entrenamiento()` y funciones similares (admin, entrenador
   asignado/real de la sesión, o principal/secundario del equipo de la
   sesión/partido); si no hay `sesion_id` ni `partido_id` (incidencia
-  general de pabellón/cancha), no hay propietario natural que restringir y
-  permite a cualquier autenticado.
+  general de pabellón/cancha), permite a cualquier autenticado.
 - `Ver incidencias propias o todas si admin` (SELECT):
   `reportado_por = auth.uid() OR es_admin()`.
 - `Solo admin actualiza o resuelve incidencias` (UPDATE): `es_admin()`.
@@ -457,31 +439,25 @@ sesión, partido, o pabellón).
   `cancelar_entrenamiento()`, `borrar_horario_recurrente()` y
   `borrar_entrenamiento_puntual()` antes de resolver incidencias como
   efecto colateral), `resuelta_por` queda `null`; en cualquier otro caso
-  (el botón "Marcar resuelta" de `/admin/incidencias`, que no toca esa
-  variable) se atribuye a `auth.uid()`. Si `estado` vuelve a `abierta`
-  (reabrir), limpia ambos campos.
+  (el botón "Marcar resuelta" de `/admin/incidencias`) se atribuye a
+  `auth.uid()`. Si `estado` vuelve a `abierta` (reabrir), limpia ambos
+  campos.
 
 **Archivos que la usan:** `entrenador/incidencia/nueva/FormularioIncidencia.tsx`
 (alta + subida a Storage), `admin/incidencias/*` (listado, filtros,
-resolución manual — el botón "Marcar resuelta"/"Reabrir" solo hace
-`.update({ estado })`, `resuelta_en`/`resuelta_por` los rellena el trigger;
+resolución manual — `resuelta_en`/`resuelta_por` los rellena el trigger;
 `FilaIncidencia.tsx` muestra ambas fechas y, si está resuelta, "automático"
-o "Nombre (admin)"), `lib/notificarIncidencia.ts` (lectura para el email —
-`notificarIncidencia()` desde `app/api/notificar-incidencia` y
-`lib/generarSesiones.ts`; `notificarConflictoResuelto()` desde
-`app/api/notificar-conflicto-resuelto`), `crear_entrenamiento_puntual()` y
-el trigger `al_generar_sesion_recurrente_comprobar_conflicto` (insertan
-incidencias de tipo `conflicto_horario` al detectar un solapamiento),
-`cancelar_entrenamiento()`, `borrar_horario_recurrente()` y
-`borrar_entrenamiento_puntual()` (las resuelven automáticamente,
-`estado = 'resuelta'`, cuando el solapamiento deja de existir — vía el
-helper `sesion_sigue_en_conflicto()`). Al borrar una sesión puntual, su
-propia incidencia `conflicto_horario` abierta (si la tiene) se resuelve y
-se desvincula (`sesion_id = null`, reasociada a `pabellon_id`/`cancha_id`)
-**antes** de borrar la fila, precisamente para que no caiga en la cascada
-sin resolverse; el resto de incidencias de esa sesión (de otro tipo) sí
-desaparecen en cascada (`ON DELETE CASCADE` desde `sesiones`), sin
-resolverse.
+o "Nombre (admin)"), `lib/notificarIncidencia.ts` (lectura para el email),
+`crear_entrenamiento_puntual()` y el trigger
+`al_generar_sesion_recurrente_comprobar_conflicto` (insertan incidencias de
+tipo `conflicto_horario` al detectar un solapamiento), `cancelar_entrenamiento()`,
+`borrar_horario_recurrente()` y `borrar_entrenamiento_puntual()` (las
+resuelven automáticamente cuando el solapamiento deja de existir, vía
+`sesion_sigue_en_conflicto()`). Al borrar una sesión puntual, su propia
+incidencia `conflicto_horario` abierta (si la tiene) se resuelve y se
+desvincula (`sesion_id = null`, reasociada a `pabellon_id`/`cancha_id`)
+**antes** de borrar la fila, para que sobreviva a la cascada sin resolverse;
+el resto de incidencias de esa sesión sí desaparecen en cascada.
 
 ---
 
@@ -549,16 +525,16 @@ diferencia del resto de tablas de histórico del esquema (que se escriben
 desde una función `SECURITY DEFINER`), esta se escribe únicamente desde dos
 rutas API de servidor con `SUPABASE_SERVICE_ROLE_KEY`
 (`app/api/auth/comprobar-acceso`, `app/api/auth/registrar-intento-login-bloqueado`)
-— decisión explícita de Oiane en el issue #8, para no acoplar esta
-comprobación a una función SQL nueva de cara a una futura reducción de la
-dependencia de RLS/Postgres.
+— decisión explícita de Oiane (issue #8), para no acoplar esta comprobación
+a una función SQL nueva de cara a una futura reducción de la dependencia de
+RLS/Postgres.
 
 **Archivos que la usan:** ninguna pantalla del admin la consulta todavía
 (mismo patrón "de solo escritura desde la aplicación" que `historial_balones`
-— se consulta directamente en Supabase, fuera de alcance de esta historia).
-Se escribe desde `app/api/auth/comprobar-acceso/route.ts` (tipo
-`recuperacion_contrasena`, llamado por `app/recuperar-contrasena/page.tsx`
-antes de disparar `resetPasswordForEmail`) y desde
+— se consulta directamente en Supabase). Se escribe desde
+`app/api/auth/comprobar-acceso/route.ts` (tipo `recuperacion_contrasena`,
+llamado por `app/recuperar-contrasena/page.tsx` antes de disparar
+`resetPasswordForEmail`) y desde
 `app/api/auth/registrar-intento-login-bloqueado/route.ts` (tipo `login`,
 llamado por `app/login/page.tsx` justo tras detectar `activo = false` en el
 propio perfil, antes de cerrar la sesión).
@@ -572,425 +548,229 @@ defecto de Supabase; la seguridad real la da la lógica interna
 (`auth.uid()`, `es_admin()`), no el `GRANT`.
 
 - **`es_admin()`** — `SQL STABLE SECURITY DEFINER`, `SET "search_path" TO
-  'public'` (fijado en la deuda técnica #47 — antes era la única función
-  `SECURITY DEFINER` del esquema sin esa cláusula). Comprueba si
-  `auth.uid()` tiene `rol='admin'` en `perfiles`. Es la base de casi todas
-  las policies.
+  'public'` (fijado en la deuda técnica #47). Comprueba si `auth.uid()`
+  tiene `rol='admin'` en `perfiles`. Es la base de casi todas las policies.
 - **`entrenadores_activos()`** — `SQL STABLE SECURITY DEFINER`, `SET
   "search_path" TO 'public'`. Devuelve solo `id` y `nombre` de los
-  `perfiles` con `rol='entrenador' AND activo=true`, ordenados por
-  nombre. Añadida en la deuda técnica #49 para sustituir el acceso
-  directo a `perfiles` desde sesiones no admin (p. ej.
-  `app/entrenador/sesion/[id]/page.tsx`, selector de reasignación), que
-  hasta entonces dependía de una policy de fila que no podía impedir
-  pedir también la columna `email` — mismo patrón que
-  `cuadrante_entrenamientos_puntuales()`.
+  `perfiles` con `rol='entrenador' AND activo=true`, ordenados por nombre.
+  Sustituye el acceso directo a `perfiles` desde sesiones no admin
+  (deuda técnica #49), que exponía también `email` sin poder restringirlo
+  por RLS.
 - **`nombres_perfiles(p_ids)`** — `SQL STABLE SECURITY DEFINER`, `SET
   "search_path" TO 'public'`. Mismo patrón que `entrenadores_activos()`
-  (expone solo `id` y `nombre`, nunca `email`) pero por lista explícita de
-  ids en vez de "todos los entrenadores activos" — necesaria para poder
-  resolver el nombre de un entrenador aunque esté desactivado. Corrige un
-  bug detectado por el usuario al probar la corrección del #71: en
-  `app/entrenador/cuadrante`, el nombre del entrenador principal de cada
-  equipo se pedía con un `join` embebido directo a `perfiles`
-  (`perfiles!equipos_entrenador_principal_id_fkey`), sujeto a la policy de
-  SELECT de esa tabla (`id = auth.uid() OR es_admin()`) — así que
-  devolvía `null` ("Sin asignar") para cualquier entrenador que no fuera
-  precisamente el principal del equipo que estaba mirando (no solo tras
-  una reasignación: le pasaba a cualquiera con cualquier equipo ajeno).
-  Ampliado su uso, ya en la misma revisión del issue #71, a resolver de una
-  sola llamada todos los nombres de entrenador que puedan hacer falta en un
-  cuadrante (principal y secundario del equipo, habitual del horario, real
-  de la sesión o del puntual) — usada desde
-  `app/entrenador/cuadrante/page.tsx` y, por consistencia de cálculo de rol
-  con la vista de entrenador (aunque ahí no haría falta por RLS, admin ya
-  tiene acceso completo), también desde `app/admin/cuadrante/page.tsx`.
+  (expone solo `id` y `nombre`) pero por lista explícita de ids — necesaria
+  para resolver el nombre de un entrenador aunque esté desactivado, y para
+  evitar el bloqueo del RLS de `perfiles` que sufre un `join` embebido
+  directo hecho desde la sesión de un entrenador cualquiera (issue #71).
+  Resuelve de una sola llamada todos los nombres de entrenador que puedan
+  hacer falta en un cuadrante (principal y secundario del equipo, habitual
+  del horario, real de la sesión o del puntual) — usada desde
+  `app/entrenador/cuadrante/page.tsx` y `app/admin/cuadrante/page.tsx`.
 - **`balones_disponibles_cancha(cancha_id, tipo_balon)`** — calcula
   balones asignados menos perdidos en sesiones/partidos de ese tipo. Única
-  versión vigente desde la deuda técnica #43 (antes coexistía con una
-  versión sin `tipo_balon`, retirada por no usarse — ver `docs/TODO.md`).
+  versión vigente desde la deuda técnica #43.
 - **`sesion_sigue_en_conflicto(p_sesion_id)`** — `PLPGSQL STABLE SECURITY
   DEFINER`. Helper compartido: responde si una sesión concreta sigue
-  solapándose con **cualquier otra sesión activa O con algún
-  `horarios_recurrentes` vigente sin materializar ese día** (la misma
-  comprobación de dos fuentes que usan `comprobar_conflicto_horario()` /
-  `crear_entrenamiento_puntual()` al detectar un conflicto nuevo, pero
-  aplicada hacia atrás sobre una sesión que ya existe). La usan
-  `cancelar_entrenamiento()` y `borrar_horario_recurrente()` para decidir si
-  un aviso ya se puede resolver. Desde el fix del bug #10, el contraste
-  contra `horarios_recurrentes` no se limita al `dia_semana` de la sesión:
-  también comprueba las ocurrencias de ayer y de mañana (relativas a la
-  fecha local de la sesión), para no dejar pasar sin detectar el
-  solapamiento de un horario que cruza la medianoche (ver
-  `comprobar_conflicto_horario()` más abajo para el detalle del mecanismo).
+  solapándose con cualquier otra sesión activa o con algún
+  `horarios_recurrentes` vigente sin materializar ese día (mismo criterio de
+  dos fuentes que usan `comprobar_conflicto_horario()` /
+  `crear_entrenamiento_puntual()`, incluido el contraste contra ocurrencias
+  de ayer/hoy/mañana para horarios que cruzan la medianoche, bug #10). La
+  usan `cancelar_entrenamiento()` y `borrar_horario_recurrente()` para
+  decidir si un aviso ya se puede resolver.
 - **`cancelar_entrenamiento(p_sesion_id, p_motivo)`** — `PLPGSQL SECURITY
-  DEFINER`. Sustituye al `UPDATE` directo que hacía `PantallaSesion.tsx`
-  para cancelar un entrenamiento (issue #4 amplió esta función, que ya
-  existía con un solo parámetro). Comprueba permiso — `es_admin()`, ser
-  `entrenador_real_id`/`entrenador_asignado_id`, o ser el entrenador
-  principal/secundario del equipo de la sesión (aunque ahora mismo no la
-  lleve) —, rechaza cancelar una sesión `finalizada`, pone `estado =
-  'cancelada'`, guarda `p_motivo` en `motivo_cancelacion` y limpia el
-  `conflicto_aviso` propio; inserta el evento en `historial_cancelaciones`
-  (`accion = 'cancelada'`); marca `app.origen_incidencia = 'automatico'`
-  (lo lee el trigger `al_cambiar_estado_incidencia` para no atribuir estas
-  resoluciones al que canceló, como si las hubiera resuelto a mano desde
-  `/admin/incidencias`); resuelve (`estado = 'resuelta'`) sus propias
-  incidencias de `conflicto_horario` abiertas; y revisa el resto de
-  sesiones activas de la misma cancha con `conflicto_aviso` no nulo,
-  resolviéndolas (aviso + incidencias) para las que
-  `sesion_sigue_en_conflicto()` ya devuelve `false`. Devuelve (`RETURNS
-  TABLE`) los `id` de todas las incidencias resueltas, para que el cliente
-  dispare un email de "conflicto resuelto" por cada una
-  (`lib/notificarIncidencia.ts` → `notificarConflictoResuelto`) — y,
-  aparte, el cliente siempre dispara `notificarHuecoLiberado()` (a todos
-  los entrenadores activos salvo quien cancela). Desde el bug #105, la
-  comprobación de permiso envuelve `entrenador_real_id = auth.uid()` y
-  `entrenador_asignado_id = auth.uid()` en `coalesce(..., false)`: antes,
-  con una sesión sin tomar todavía (ambas columnas `NULL`) y un llamante que
-  tampoco era principal/secundario del equipo, el `OR` completo evaluaba
-  `NULL` en vez de `false` y el `IF NOT (...)` no bloqueaba — dejaba
-  cancelar a cualquier entrenador autenticado sin relación con el equipo.
+  DEFINER`. Sustituye al `UPDATE` directo para cancelar un entrenamiento
+  (issue #4). Comprueba permiso — `es_admin()`, ser
+  `entrenador_real_id`/`entrenador_asignado_id`, o principal/secundario del
+  equipo (comparaciones con `auth.uid()` envueltas en `coalesce(...,
+  false)` desde el bug #105) —, rechaza cancelar una sesión `finalizada`,
+  pone `estado = 'cancelada'`, guarda `p_motivo`, limpia `conflicto_aviso`
+  propio, inserta el evento en `historial_cancelaciones`
+  (`accion = 'cancelada'`), marca `app.origen_incidencia = 'automatico'`, y
+  resuelve (vía `sesion_sigue_en_conflicto()`) sus propias incidencias de
+  `conflicto_horario` y las de otras sesiones de la misma cancha que ya no
+  tengan con qué solaparse. Devuelve los `id` de las incidencias resueltas,
+  para que el cliente dispare un email de "conflicto resuelto" por cada una
+  y, aparte, `notificarHuecoLiberado()`.
 - **`deshacer_cancelacion_entrenamiento(p_sesion_id, p_motivo)`** —
-  `PLPGSQL SECURITY DEFINER` (nueva en issue #4; amplió a un segundo
-  parámetro obligatorio, `p_motivo`, en una ampliación posterior de la misma
-  historia). Mismo permiso que `cancelar_entrenamiento()`. Exige `estado =
-  'cancelada'` y que `sesion_sigue_en_conflicto()` devuelva `false` (nadie ha
-  ocupado ya el hueco); si no, rechaza la operación. Revierte `estado =
-  'pendiente'`, limpia `motivo_cancelacion` e inserta el evento en
+  `PLPGSQL SECURITY DEFINER` (issue #4). Mismo permiso que
+  `cancelar_entrenamiento()` (mismo fix de `coalesce` del bug #105). Exige
+  `estado = 'cancelada'` y que `sesion_sigue_en_conflicto()` devuelva
+  `false` (nadie ha ocupado ya el hueco); revierte `estado = 'pendiente'`,
+  limpia `motivo_cancelacion` e inserta el evento en
   `historial_cancelaciones` (`accion = 'deshecha'`, con `p_motivo` — uno de
-  `ya_no_aplica_motivo` | `cancelado_por_error`). El cliente, tras deshacer
-  con éxito, dispara `notificarHuecoOcupado()` (a todos los entrenadores
-  activos salvo quien deshace) — contrapartida de `notificarHuecoLiberado()`.
-  Mismo fix del bug #105 que `cancelar_entrenamiento()`: las comparaciones
-  de `entrenador_real_id`/`entrenador_asignado_id` con `auth.uid()` van
-  envueltas en `coalesce(..., false)`.
+  `ya_no_aplica_motivo` | `cancelado_por_error`). El cliente, tras deshacer,
+  dispara `notificarHuecoOcupado()`.
 - **`cancelar_ocurrencia_horario(p_horario_id, p_fecha, p_motivo)`** /
   **`deshacer_cancelacion_ocurrencia(p_horario_id, p_fecha, p_motivo)`** —
-  `PLPGSQL SECURITY DEFINER` (nuevas, issue #4; ampliadas en dos rondas
-  posteriores de la misma historia). Cancelan/deshacen una ocurrencia
+  `PLPGSQL SECURITY DEFINER` (issue #4). Cancelan/deshacen una ocurrencia
   FUTURA de un horario planificado que todavía no tiene sesión generada,
   sin crear ninguna fila de `sesiones` — insertan/borran en
-  `horarios_ocurrencias_canceladas` (ver esa tabla) y registran el evento en
+  `horarios_ocurrencias_canceladas` y registran el evento en
   `historial_cancelaciones`. Permiso: `es_admin()`, entrenador
   principal/secundario del equipo del horario, o
-  `horarios_recurrentes.entrenador_habitual_id = auth.uid()` (issue #80 —
-  antes no contemplaban que la ocurrencia puede llevarla un tercero
-  distinto del principal/secundario oficial del equipo, "Entrenador
-  temporal" según `lib/rolEntrenador.ts`; mismo criterio combinado que ya
-  usan `cancelar_entrenamiento()`/`deshacer_cancelacion_entrenamiento()`
-  para `entrenador_real_id`/`entrenador_asignado_id` de una sesión ya
-  materializada). `cancelar_ocurrencia_horario`
-  rechaza la llamada si ya existe una sesión generada para esa fecha (hay
-  que cancelarla con `cancelar_entrenamiento()` en su lugar).
-  `deshacer_cancelacion_ocurrencia` exige `p_motivo` (igual que
-  `deshacer_cancelacion_entrenamiento`) y, desde la última ampliación,
-  también comprueba que nadie haya ocupado ya el hueco antes de borrar el
-  override: reutiliza `comprobar_conflicto_horario(cancha_id, fecha_hora,
-  duracion)` con la fecha/hora que tendría la ocurrencia si se reactivara
-  (como el propio override sigue existiendo en ese momento,
-  `comprobar_conflicto_horario()` ya se excluye a sí mismo — ver esa
-  función); si devuelve algún solapamiento, rechaza la operación con el
-  mismo mensaje que la versión de sesión materializada. El cliente, tras
-  deshacer con éxito, dispara `notificarHuecoOcupado()` igual que
-  `deshacer_cancelacion_entrenamiento()`. Expuesta desde
-  `app/entrenador/cuadrante` vía `BotonDeshacerCuadrante.tsx`. Mismo fix del
-  bug #105: `entrenador_habitual_id = auth.uid()` va envuelto en
-  `coalesce(..., false)` en ambas funciones — antes, una ocurrencia sin
-  `entrenador_habitual_id` asignado y un llamante que no era
-  principal/secundario del equipo colaba la operación igual, por el mismo
-  motivo que en `cancelar_entrenamiento()`.
+  `horarios_recurrentes.entrenador_habitual_id = auth.uid()` (issue #80,
+  mismo criterio combinado que `cancelar_entrenamiento()`, mismo fix
+  `coalesce` del bug #105). `cancelar_ocurrencia_horario` rechaza la
+  llamada si ya existe una sesión generada para esa fecha.
+  `deshacer_cancelacion_ocurrencia` exige `p_motivo` y comprueba (vía
+  `comprobar_conflicto_horario()`) que nadie haya ocupado ya el hueco antes
+  de borrar el override. Expuesta desde `app/entrenador/cuadrante` vía
+  `BotonDeshacerCuadrante.tsx`.
 - **`borrar_entrenamiento_puntual(p_sesion_id)`** — `PLPGSQL SECURITY
-  DEFINER`. Sustituye a un `.delete()` directo sobre `sesiones` para el
-  borrado de entrenamientos puntuales por el admin (`admin/equipos/[id]` y
-  `admin/cuadrante`). Comprueba `es_admin()`, rechaza la operación si la
-  sesión no es puntual (`horario_recurrente_id IS NOT NULL`). Marca
-  `app.origen_incidencia = 'automatico'` (mismo mecanismo que en
-  `cancelar_entrenamiento()`) antes de tocar `incidencias`. Si la sesión
-  tiene su propia incidencia `conflicto_horario` abierta, la resuelve
-  primero — `estado = 'resuelta'`, `sesion_id = null`, reasociada a la
-  cancha/pabellón como incidencia general — **antes** de borrar la sesión,
-  para que sobreviva al `ON DELETE CASCADE` de `incidencias.sesion_id` y el
-  cliente pueda leerla y disparar el email de "conflicto resuelto" (si no
-  se hiciera en este orden, la incidencia se borraría físicamente junto con
-  la sesión sin pasar nunca por `resuelta`). Como al desvincularla se
-  pierde el `equipo_id` (solo derivable por join desde `sesiones`, que ya
-  no existirá), captura el equipo/pabellón/cancha ANTES de borrar y los
-  guarda como texto en la propia `descripcion` de la incidencia ya
-  resuelta — mismo contexto que se veía mientras estaba abierta. El resto
-  de `incidencias` de la sesión, `historial_balones` e
-  `historial_reasignaciones` sí caen en cascada sin dejar rastro. Después
-  revisa, igual que
-  `borrar_horario_recurrente()`, el resto de sesiones activas de la misma
-  cancha con `conflicto_aviso` no nulo, resolviendo (vía
-  `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse.
-  Devuelve los `id` de todas las incidencias resueltas (la propia y las de
-  otras sesiones). La UI muestra un aviso de confirmación reforzado si la
-  sesión ya tiene `balones_perdidos > 0` o incidencias abiertas, porque ese
-  historial (salvo el conflicto, ya cubierto) se pierde al borrar (a
-  diferencia de cancelar, que conserva la fila).
+  DEFINER`. Sustituye a un `.delete()` directo para el borrado de
+  entrenamientos puntuales por el admin. Comprueba `es_admin()`, rechaza la
+  operación si la sesión no es puntual. Marca
+  `app.origen_incidencia = 'automatico'`; si la sesión tiene su propia
+  incidencia `conflicto_horario` abierta, la resuelve y desvincula
+  (`sesion_id = null`, reasociada a cancha/pabellón, con el equipo
+  capturado antes de borrar como texto en la propia `descripcion`) **antes**
+  de borrar la sesión, para que sobreviva al `ON DELETE CASCADE`. El resto
+  de `incidencias`, `historial_balones` e `historial_reasignaciones` de la
+  sesión sí caen en cascada. Después resuelve, igual que
+  `borrar_horario_recurrente()`, los avisos huérfanos de otras sesiones de
+  la misma cancha. Devuelve los `id` de todas las incidencias resueltas. La
+  UI muestra un aviso de confirmación reforzado si la sesión ya tiene
+  `balones_perdidos > 0` o incidencias abiertas (se pierden al borrar, a
+  diferencia de cancelar).
 - **`borrar_horario_recurrente(p_horario_id)`** — `PLPGSQL SECURITY
-  DEFINER`. Sustituye al `.delete()` directo que hacían
-  `FilaHorarioEquipo.tsx` y `FilaHorario.tsx`. Comprueba `es_admin()`, borra
-  el horario (las sesiones ya generadas quedan con `horario_recurrente_id =
-  null` por el `ON DELETE SET NULL` de la FK, no se borran); marca
-  `app.origen_incidencia = 'automatico'` antes de tocar `incidencias`; y
-  revisa todas las sesiones activas de esa cancha con `conflicto_aviso` no nulo,
-  resolviendo (mismo mecanismo que `cancelar_entrenamiento()`, vía
-  `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse —
-  cubre el caso de una sesión cuyo único conflicto era contra este horario
-  en concreto, sin que llegara a materializarse nunca una sesión suya.
-  También devuelve los `id` de las incidencias resueltas.
+  DEFINER`. Sustituye al `.delete()` directo. Comprueba `es_admin()`, borra
+  el horario (las sesiones ya generadas quedan con
+  `horario_recurrente_id = null` por `ON DELETE SET NULL`); marca
+  `app.origen_incidencia = 'automatico'`; revisa todas las sesiones activas
+  de esa cancha con `conflicto_aviso` no nulo, resolviendo (vía
+  `sesion_sigue_en_conflicto()`) las que ya no tengan con qué solaparse.
+  Devuelve los `id` de las incidencias resueltas.
 - **`comprobar_conflicto_horario(cancha_id, fecha_hora, duracion_minutos)`**
   — devuelve las sesiones y horarios recurrentes que se solapan en esa
-  cancha. Única versión vigente desde la deuda técnica #43 (antes coexistía
-  con una versión con margen fijo de 90 min, retirada por no usarse — ver
-  `docs/TODO.md`). Desde el fix del bug
-  "sesiones puntuales superpuestas", la versión activa (3 parámetros)
-  consulta tanto `sesiones` como `horarios_recurrentes` — antes solo miraba
-  `sesiones`, así que un horario recurrente vigente cuya sesión de ese día
-  todavía no se había generado (generación perezosa, ver
-  `lib/generarSesiones.ts`) era invisible para este chequeo. De camino se
-  corrigió un bug relacionado: la comprobación de "¿este horario recurrente
-  ya tiene sesión generada para este día?" no excluía las sesiones
-  **canceladas** — una ocurrencia cancelada tapaba el horario frente al
-  chequeo de conflicto, dejando pasar solapamientos reales sin detectar.
-  También se corrigió un bug de zona horaria (detectado por el usuario en
-  producción): el `hora_texto` que devuelve para las sesiones ya existentes
-  usaba `to_char(timestamptz, 'HH24:MI')` sin convertir a Madrid — Postgres
-  formatea con el huso horario de la sesión (UTC en Supabase), así que con
-  el horario de verano activo una sesión de las 20:40 se mostraba como
-  "18:40" en el aviso de conflicto. Corregido con `at time zone
-  'Europe/Madrid'` antes de formatear (también en `crear_entrenamiento_puntual()`,
-  para el texto del `conflicto_aviso`, y en `lib/notificarIncidencia.ts`,
-  para la fecha que aparece en los emails). Desde issue #4, también excluye
-  del cálculo cualquier ocurrencia de `horarios_recurrentes` con una fila en
-  `horarios_ocurrencias_canceladas` para esa fecha — un hueco cancelado no
-  puede generar un aviso de conflicto. Desde el fix del bug #10 (entrenamientos
-  que cruzan la medianoche), el contraste contra `horarios_recurrentes` ya no
-  se limita al `dia_semana` de `p_fecha_hora`: antes, un horario "lunes
-  23:30–00:30" era invisible para el chequeo de un entrenamiento del martes
-  de madrugada, porque solo se comparaba contra horarios con
-  `dia_semana` = martes (falso negativo). Ahora se comprueban las
-  ocurrencias de ayer, hoy y mañana (relativas a la fecha local de
-  `p_fecha_hora`) — cubre tanto un horario tardío del día anterior que
-  todavía no ha terminado como uno tempranero del día siguiente que empieza
-  antes de que termine un horario tardío de hoy. Mismo mecanismo aplicado en
-  `crear_entrenamiento_puntual()` y `sesion_sigue_en_conflicto()`. Script:
-  `supabase/conflicto_horario_medianoche.sql`.
-- **`comprobar_conflicto_al_generar_sesion()`** — función de trigger nueva
-  (ver trigger homónimo en `sesiones`), complemento simétrico de lo
-  anterior: comprueba conflictos en el momento en que una sesión recurrente
-  se materializa, no solo al crear un puntual. Desde issue #4, no hace nada
-  si la sesión nace ya `cancelada` (ocurrencia de hoy con una cancelación
-  previa vía `horarios_ocurrencias_canceladas`) — no tiene sentido avisar de
-  un conflicto contra un entrenamiento que no va a darse.
+  cancha. Única versión vigente desde la deuda técnica #43; consulta tanto
+  `sesiones` como `horarios_recurrentes` (una ocurrencia sin sesión
+  generada todavía es visible para el chequeo), excluyendo las sesiones
+  **canceladas** y cualquier ocurrencia con fila en
+  `horarios_ocurrencias_canceladas` para esa fecha (issue #4). El contraste
+  contra `horarios_recurrentes` comprueba las ocurrencias de ayer, hoy y
+  mañana (relativas a la fecha local de `p_fecha_hora`), no solo el
+  `dia_semana` exacto — cubre horarios que cruzan la medianoche (bug #10).
+  El texto de hora que devuelve usa `at time zone 'Europe/Madrid'` (bug de
+  zona horaria corregido, ver también `crear_entrenamiento_puntual()` y
+  `lib/notificarIncidencia.ts`). Script: `supabase/conflicto_horario_medianoche.sql`.
+- **`comprobar_conflicto_al_generar_sesion()`** — función de trigger (ver
+  trigger homónimo en `sesiones`), complemento simétrico de lo anterior:
+  comprueba conflictos al materializarse una sesión recurrente. No hace
+  nada si la sesión nace ya `cancelada` (issue #4).
 - **`crear_entrenamiento_puntual(equipo_id, cancha_id, fecha_hora, balones_recibidos, duracion_minutos, tipo_balon)`**
-  — `PLPGSQL SECURITY DEFINER`. Inserta
-  la sesión puntual con `auth.uid()` como entrenador asignado y real, detecta
-  conflictos (contra `sesiones` y, desde el fix, también contra
-  `horarios_recurrentes` no materializados, excluyendo desde issue #4 las
-  ocurrencias con una cancelación en `horarios_ocurrencias_canceladas`) y,
-  si los hay, marca `conflicto_aviso` tanto en las sesiones afectadas como en
-  la propia sesión recién creada (antes solo se marcaban las preexistentes,
-  dejando a quien creaba el puntual sin ningún aviso en su propia pantalla),
-  y crea una `incidencia` de tipo `conflicto_horario`. Única versión vigente
-  desde la deuda técnica #43 (antes coexistía con dos versiones más cortas —
-  sin duración, y con duración pero sin tipo de balón —, retiradas por no
-  usarse; la app siempre llamó a la más completa). El aviso sigue siendo
-  "blando": nunca
-  bloquea la creación, por diseño (ver `docs/PROJECT_HISTORY.md`). Desde el
-  fix del bug #10, el contraste contra `horarios_recurrentes` no
-  materializados usa el mismo mecanismo de ocurrencias de ayer/hoy/mañana
-  que `comprobar_conflicto_horario()`, en vez de comparar solo contra el
-  `dia_semana` de `p_fecha_hora`. Tras la
-  llamada RPC, `app/entrenador/puntual/page.tsx` comprueba si se creó esa
-  incidencia y, si es así, llama a `/api/notificar-incidencia` para avisar
-  por email al admin — la propia función SQL no envía el correo, solo
-  dispara los datos.
+  — `PLPGSQL SECURITY DEFINER`. Inserta la sesión puntual con `auth.uid()`
+  como entrenador asignado y real, detecta conflictos (contra `sesiones` y
+  `horarios_recurrentes` no materializados, con el mismo mecanismo de
+  ocurrencias de ayer/hoy/mañana del bug #10) y, si los hay, marca
+  `conflicto_aviso` tanto en las sesiones afectadas como en la propia sesión
+  recién creada, y crea una `incidencia` de tipo `conflicto_horario`. Única
+  versión vigente desde la deuda técnica #43. El aviso sigue siendo
+  "blando": nunca bloquea la creación, por diseño (ver
+  `docs/PROJECT_HISTORY.md`). Tras la llamada RPC,
+  `app/entrenador/puntual/page.tsx` comprueba si se creó esa incidencia y,
+  si es así, llama a `/api/notificar-incidencia` — la propia función SQL no
+  envía el correo.
 - **`cuadrante_entrenamientos_puntuales(desde, hasta)`** — `SQL STABLE
   SECURITY DEFINER`. Expone solo los campos no sensibles de las sesiones
   puntuales de todo el club (nombre de equipo, liga, categoría, entrenador
-  principal, pabellón/cancha), para que cualquier entrenador vea el cuadrante
-  completo sin acceso directo a `sesiones` (que sí tiene balones e
-  incidencias). Desde issue #4 también expone `estado`,
-  `motivo_cancelacion`, `equipo_entrenador_principal_id` y
-  `equipo_entrenador_secundario_id` — necesarios para que
-  `app/entrenador/cuadrante` sepa a quién mostrarle el botón "Cancelar"
-  (desactivado si la sesión ya está `finalizada`) y para mostrar, en vez de
-  ocultarlas, las sesiones puntuales ya `cancelada` con su motivo y botón
-  "Deshacer" — el filtro `estado <> 'cancelada'` que tenía al principio se
-  retiró en la misma ampliación que dejó de ocultar las ocurrencias
-  canceladas de horarios planificados (ver `docs/CURRENT_STATE.md`). Desde
-  la corrección del issue #71 también expone `entrenador_real_id` —
-  necesario para que los cuadrantes (admin y entrenador) calculen el rol
-  del entrenador que de verdad lleva ese puntual (principal/segundo/
-  temporal, vía `lib/rolEntrenador.ts`) en vez de mostrar siempre al
-  entrenador principal del equipo; `entrenador_principal_nombre` se
-  mantiene por compatibilidad pero ninguna pantalla lo consume ya (ambos
-  cuadrantes resuelven todos los nombres de una vez con
-  `nombres_perfiles()`). Desde la corrección del issue #12 también expone
-  `duracion_minutos` (de `sesiones`) — hasta entonces `/entrenador/cuadrante`
-  no podía calcular ni la hora de fin ni la duración de un entrenamiento
-  puntual, a diferencia de `/admin/cuadrante`, que lee `sesiones`
-  directamente y ya tenía la columna disponible.
+  principal, pabellón/cancha, `estado`, `motivo_cancelacion`,
+  `entrenador_real_id`, `duracion_minutos`), para que cualquier entrenador
+  vea el cuadrante completo sin acceso directo a `sesiones` (issue #4:
+  ya no filtra `estado <> 'cancelada'`, para mostrar en vez de ocultar las
+  canceladas con su motivo; issue #71: expone `entrenador_real_id` para
+  calcular el rol correcto en vez de mostrar siempre al principal del
+  equipo; issue #12: expone `duracion_minutos`).
+  `entrenador_principal_nombre` se mantiene por compatibilidad pero ninguna
+  pantalla lo consume ya (ambos cuadrantes resuelven los nombres con
+  `nombres_perfiles()`).
 - **`estadisticas_entrenadores(desde, hasta[, tipo_liga])`** — `PLPGSQL
   SECURITY DEFINER`, exige `es_admin()` internamente. Calcula sesiones
   esperadas (desde `horarios_recurrentes`, sin filtrar `sesiones`),
   registradas (cualquier sesión existente en el rango, **incluidas las
-  canceladas** — ver Inconsistencias), balones perdidos y reasignaciones,
-  todo por entrenador.
+  canceladas** — ver "Inconsistencias" más abajo), balones perdidos y
+  reasignaciones, todo por entrenador.
 - **`reasignar_sesion(sesion_id, nuevo_entrenador_id)`** — `PLPGSQL SECURITY
   DEFINER`. Rechaza explícitamente reasignar una sesión `cancelada` (issue
-  #4 — antes lo permitía en silencio, sin cambiar el estado; "tomar el
-  hueco" pasa a ser siempre crear un entrenamiento puntual nuevo, nunca
-  reasignar la sesión cancelada). Comprueba que quien llama es admin, el
-  asignado, el real, o el segundo entrenador del equipo; actualiza
-  `entrenador_real_id` y, si la sesión no está finalizada, la vuelve a
-  `pendiente` y resetea `balones_recibidos_confirmado`; registra el evento
-  en `historial_reasignaciones`. Fix del bug #105: las comparaciones de
-  `entrenador_asignado_id`/`entrenador_real_id` con `auth.uid()` van
-  envueltas en `coalesce(..., false)` — antes, con ambas `NULL` y un
-  llamante que tampoco era el segundo entrenador del equipo, el guard no
-  bloqueaba.
+  #4 — "tomar el hueco" pasa a ser siempre crear un entrenamiento puntual
+  nuevo). Comprueba que quien llama es admin, el asignado, el real, o el
+  segundo entrenador del equipo (mismo fix `coalesce` del bug #105);
+  actualiza `entrenador_real_id` y, si la sesión no está finalizada, la
+  vuelve a `pendiente` y resetea `balones_recibidos_confirmado`; registra el
+  evento en `historial_reasignaciones`.
 - **`comprobar_reasignacion_sesion_planificada_hoy(p_horario_id,
   p_nuevo_entrenador_habitual_id)`** / **`sincronizar_entrenador_sesion_planificada_hoy(p_horario_id,
   p_deshacer_reasignacion)`** — `PLPGSQL SECURITY DEFINER`, ambas
-  restringidas a `es_admin()` (bug #71, ampliadas en la feature #79). Causa
-  original del bug #71: `asegurarSesionesDeHoy()` materializa la sesión de
-  hoy con un `upsert` `ON CONFLICT ... DO NOTHING`; si esa sesión ya existía
-  (el entrenador anterior ya había entrado a `/entrenador` antes de que el
-  admin cambiara `entrenador_habitual_id`), el cambio nunca la alcanzaba —
-  el entrenador nuevo no la veía, el antiguo la seguía viendo.
-  `comprobar_reasignacion_sesion_planificada_hoy()` es de solo lectura y se
-  llama **antes** de guardar el cambio de entrenador habitual — por eso
-  recibe `p_nuevo_entrenador_habitual_id` como parámetro explícito en vez de
-  leerlo de `horarios_recurrentes` (que en ese momento todavía tiene el
-  valor antiguo): así el cliente puede ofrecer una opción real de
-  "cancelar, no guardar nada" sin haber tocado ya la planificación
-  (corrección tras probar en producción: la primera versión de esta feature
-  llamaba a la RPC leyendo el valor de la tabla, lo que obligaba a guardar
-  el horario antes de preguntar, y "cancelar" no podía deshacer ese guardado).
-  Devuelve una fila (con el nombre de quien la lleva) si la sesión de hoy de
-  ese horario ya fue reasignada manualmente (vía `reasignar_sesion()`) a
-  alguien distinto tanto del entrenador asignado original como del
-  candidato a nuevo entrenador habitual — el cliente usa el resultado para
-  saber si hace falta preguntar. Si el candidato coincide con quien ya lleva
-  la sesión de hoy (issue #79, caso A: no hay nada que decidir), la función
-  no devuelve fila y el cliente guarda directamente sin preguntar.
-  `sincronizar_entrenador_sesion_planificada_hoy()` se llama después de
-  guardar `horarios_recurrentes`, y aplica el cambio: si no había
-  reasignación manual, o si el nuevo entrenador habitual ya coincide con
-  quien lleva la sesión (caso A), sincroniza siempre `entrenador_asignado_id`
-  y `entrenador_real_id` con el nuevo `entrenador_habitual_id`, sin
-  preguntar y sin tocar `historial_reasignaciones` (es una decisión
-  administrativa sobre la planificación, no una reasignación voluntaria); si
-  la sesión ya estaba reasignada a un tercero distinto (caso B), deja la
-  sesión completamente intacta salvo que `p_deshacer_reasignacion = true`.
-  Ambas funciones consideran la sesión de HOY solo mientras esté `pendiente`
-  o `en_curso` y su `fecha_hora` de inicio no se haya alcanzado todavía —
-  una sesión ya iniciada (en cualquier estado) o `cancelada` se deja tal
-  cual, sin aviso ni cambio. Verificado con datos reales en el proyecto de
-  Supabase (issue #79, criterio de verificación previa) que la versión
-  original de ambas, restringida a `estado = 'pendiente'`, era ciega a una
-  sesión ya reasignada y puesta `en_curso` — reproducía exactamente el
-  síntoma reportado.
-  `sincronizar_entrenador_sesion_planificada_hoy()` cambió además su tipo de
-  retorno (de `void` a `TABLE`, recreada con `DROP FUNCTION` + `CREATE OR
-  REPLACE`): cuando de verdad sustituye a un entrenador ya reasignado (caso
-  B con "cambiar también esta sesión"), devuelve el contexto (equipo,
-  pabellón, cancha, fecha/hora, id del entrenador saliente, nombre del
-  nuevo) para que el cliente dispare el email a quien pierde la sesión de
-  hoy (`lib/notificarIncidencia.ts` → `notificarCambioEntrenadorSesion()`,
-  ruta `/api/notificar-cambio-entrenador-sesion`); en el caso A y en "solo
-  futuros entrenamientos" no devuelve fila, y no se envía ningún email.
-  En el cliente, el aviso al admin cuando hay conflicto (caso B) es un modal
-  propio con tres botones visibles a la vez —
-  `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx`, reutilizado
-  desde la ficha de equipo—: "Cambiar también esta sesión", "Solo futuros
-  entrenamientos" y "Cancelar" (no guarda nada, vuelve a la vista normal).
-  El estado que decide cuándo mostrarlo vive en el hook
-  `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`):
-  `pedirDecision()` llama a la RPC y, si hay conflicto, deja pendiente una
-  promesa que `decidir()` resuelve con el botón que pulse el admin. Una
-  versión intermedia usó dos `confirm()` nativos encadenados en vez del
-  modal — descartada tras probarla por ser demasiado trabajo y texto para
-  una decisión tan simple. Llamadas desde
+  restringidas a `es_admin()` (bug #71, ampliadas en la feature #79). Antes
+  de guardar un cambio de `entrenador_habitual_id`, la primera comprueba (de
+  solo lectura, recibiendo el candidato como parámetro para no depender de
+  guardar antes de preguntar) si la sesión de HOY de ese horario ya fue
+  reasignada manualmente a un tercero distinto tanto del entrenador
+  asignado original como del candidato — el cliente usa el resultado para
+  decidir si hace falta preguntar. Si coincide con el candidato (caso A), no
+  hace falta preguntar. La segunda, llamada después de guardar, sincroniza
+  siempre `entrenador_asignado_id`/`entrenador_real_id` con el nuevo
+  habitual si no había reasignación en conflicto (o si coincidía, caso A),
+  sin tocar `historial_reasignaciones`; si había un tercero distinto
+  (caso B), deja la sesión intacta salvo que `p_deshacer_reasignacion =
+  true`. Ambas consideran la sesión de HOY solo mientras esté `pendiente` o
+  `en_curso` y no haya arrancado todavía. Cuando de verdad sustituye a un
+  entrenador ya reasignado (caso B, "cambiar también esta sesión"), devuelve
+  el contexto para que el cliente dispare el email al saliente
+  (`notificarCambioEntrenadorSesion()`). En el cliente, el aviso al admin es
+  un modal propio con tres botones ("Cambiar también esta sesión", "Solo
+  futuros entrenamientos", "Cancelar") —
+  `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx` — cuyo estado
+  vive en el hook `useDecisionCambioEntrenador()`
+  (`lib/sincronizarEntrenadorHorario.ts`). Llamadas desde
   `app/admin/horarios/FilaHorario.tsx` y
-  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx` alrededor de guardar un
-  cambio de `entrenador_habitual_id`.
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
 - **`actualizar_balones_automatico(sesion_id, valor)`** — `PLPGSQL SECURITY
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el
-  trigger de auditoría lo distinga de un cambio manual del entrenador.
-  Comprueba `es_admin()`, o `entrenador_asignado_id`/`entrenador_real_id =
-  auth.uid()`; desde el bug #105, ambas comparaciones van envueltas en
-  `coalesce(..., false)` para que una sesión sin ninguna de las dos
-  columnas asignada no deje pasar a cualquier entrenador autenticado.
+  trigger de auditoría lo distinga de un cambio manual. Comprueba
+  `es_admin()`, o `entrenador_asignado_id`/`entrenador_real_id = auth.uid()`
+  (mismo fix `coalesce` del bug #105).
 - **`registrar_cambio_balones()`** — trigger function, inserta en
   `historial_balones` cuando cambian los campos de balones.
 - **`registrar_resolucion_incidencia()`** — trigger function sobre
   `incidencias` (`al_cambiar_estado_incidencia`, `BEFORE UPDATE`). Cuando
   `estado` pasa a `resuelta`, fija `resuelta_en` y decide `resuelta_por`
   igual que `registrar_cambio_balones()` decide `origen` para
-  `historial_balones` — vía una variable de sesión (`app.origen_incidencia`
-  en vez de `app.origen_cambio`, para no mezclar los dos conceptos aunque
-  el mecanismo sea el mismo).
+  `historial_balones` — vía `app.origen_incidencia`.
 - **`puede_reportar_incidencia(p_sesion_id, p_partido_id)`** — `PLPGSQL
-  STABLE SECURITY DEFINER`. Nueva en la deuda técnica #48. Comprueba si
-  quien llama tiene relación con la sesión o el partido indicado (admin,
-  entrenador asignado/real de la sesión, entrenador del partido, o
-  principal/secundario del equipo correspondiente); si ambos parámetros son
-  `NULL` (incidencia general de pabellón/cancha), devuelve `true` siempre.
-  Usada en la `WITH CHECK` de la policy de INSERT de `incidencias`. Fix del
-  bug #105: las comparaciones de entrenador asignado/real/del partido con
-  `auth.uid()` van envueltas en `coalesce(..., false)` — antes, si esas
-  columnas eran `NULL`, la función podía devolver `NULL` en vez de `false`
-  (efecto contrario al resto de funciones de este bug: aquí `if not
-  puede_reportar_incidencia(...)` trataba el `NULL` como `false` y denegaba
-  de más, en vez de conceder de más).
+  STABLE SECURITY DEFINER` (deuda técnica #48). Comprueba si quien llama
+  tiene relación con la sesión o el partido indicado (admin, entrenador
+  asignado/real de la sesión, entrenador del partido, o
+  principal/secundario del equipo correspondiente; mismo fix `coalesce` del
+  bug #105); si ambos parámetros son `NULL` (incidencia general), devuelve
+  `true` siempre. Usada en la `WITH CHECK` de la policy de INSERT de
+  `incidencias`.
 - **`gestionar_nuevo_usuario()`** — `PLPGSQL SECURITY DEFINER`. Inserta un
   `perfiles` a partir de un nuevo `auth.users`. Disparada por el trigger
-  `al_crear_usuario` (`AFTER INSERT ON auth.users FOR EACH ROW`), confirmado
-  por consulta directa a `pg_trigger` (issue #46) y añadido a `schema.sql`.
-  El trigger vive en el esquema `auth`, no en `public`, por lo que no
-  aparecía en un volcado limitado a `public`.
+  `al_crear_usuario` (`AFTER INSERT ON auth.users FOR EACH ROW`), que vive
+  en el esquema `auth` (no en `public`, issue #46).
 
 ---
 
 ## Riesgos de seguridad detectados en las Policies
 
 1. ~~**UPDATE de `sesiones` sin restricción de columnas.**~~ — corregido
-   (deuda técnica #50): la policy `Solo quien lleva la sesión ahora mismo
-   puede editarla` seguía sin poder restringir columnas por sí sola (RLS no
-   compara OLD/NEW), pero el `GRANT UPDATE` de la tabla para
-   `anon`/`authenticated` está acotado ahora a nivel de columna a las que la
-   aplicación realmente escribe por `.update()` directo (balones, nota de
-   horario, estado). El resto de columnas (`equipo_id`, `cancha_id`,
-   `fecha_hora`, `entrenador_asignado_id`, `motivo_cancelacion`, etc.) ya no
-   son alcanzables por `.update()` directo del cliente, solo vía las RPC
-   `SECURITY DEFINER` correspondientes. Alcance mínimo deliberado: `estado`
-   queda dentro de las columnas permitidas porque las transiciones
-   `pendiente→en_curso` y `→finalizada` no tienen hoy una RPC propia (a
-   diferencia de cancelar/deshacer/reasignar, que sí la tienen y no se ven
-   afectadas por este cambio); riesgo residual menor, ver `docs/TODO.md`.
+   (deuda técnica #50): el `GRANT UPDATE` para `anon`/`authenticated` está
+   acotado a nivel de columna a las que la aplicación escribe por
+   `.update()` directo. Riesgo residual menor de `estado` sin RPC propia,
+   ver `docs/TODO.md`.
 2. **INSERT de `sesiones` no valida `entrenador_real_id`.** La policy de
    INSERT solo exige `entrenador_asignado_id = auth.uid()`; un entrenador
    podría, en teoría, insertar una fila con `entrenador_real_id` apuntando a
    otra persona. La aplicación nunca hace esto (usa siempre `auth.uid()` en
    ambos campos), pero no está impedido por RLS.
 3. ~~**INSERT de `incidencias` no comprueba pertenencia.**~~ — corregido
-   (deuda técnica #48): la policy de INSERT ahora exige
-   `reportado_por = auth.uid()` y `puede_reportar_incidencia(sesion_id,
-   partido_id)`, que valida que quien reporta tenga relación real con la
-   sesión o el partido indicado (o sea admin).
+   (deuda técnica #48): exige ahora `reportado_por = auth.uid()` y
+   `puede_reportar_incidencia(sesion_id, partido_id)`.
 4. ~~**Exposición de email de entrenadores.**~~ — corregido (deuda técnica
-   #49): la policy `Ver entrenadores activos para poder reasignar` daba a
-   cualquier autenticado SELECT sobre `nombre` y `email` de todos los
-   entrenadores activos del club, sin ninguna restricción de columnas (RLS
-   no las tiene) más allá de lo que el cliente decidiera pedir con
-   `.select()`. Retirada; el selector de reasignación pasa a usar la
-   función `entrenadores_activos()`, que solo expone `id` y `nombre`.
+   #49): la policy que exponía `nombre`/`email` de todos los entrenadores
+   activos fue retirada; sustituida por `entrenadores_activos()`.
 
 ## Inconsistencias detectadas entre código/esquema y `PROJECT_HISTORY.md`
 
