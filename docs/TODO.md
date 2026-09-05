@@ -130,6 +130,84 @@
 
 ## Deuda técnica
 
+- **[Implementado en `techdebt/68-test-funcionales-componentes-ui`] Tests
+  funcionales de componentes UI ([Tech Debt], issue #68).** Hasta esta
+  historia, `vitest.config.mts` solo cubría tests de integración
+  (`tests/rpc`, `tests/api`) contra Supabase local real, con
+  `environment: 'node'` — ninguno de los 30 Client Components de `app/`
+  (de 48 ficheros `.tsx` en total; los otros 18 son Server Components —
+  `page.tsx`/`layout.tsx` de solo carga de datos — fuera del alcance de esta
+  capa de tests) tenía test funcional propio, pese a que varios concentran
+  lógica de estado no trivial ya responsable de bugs reales detectados solo
+  a mano:
+  bug #84 (reselección de pabellón sin refrescar la cancha), issues #71/#79
+  (sincronización del entrenador de la sesión de hoy, con un modal de tres
+  decisiones que sustituyó a dos `confirm()` encadenados) e issue #80
+  (permiso de cancelar/deshacer para un "entrenador temporal" en el
+  cuadrante). El propio bug #84 ya se había verificado en su día con "un
+  arnés de test temporal (Vitest + React Testing Library)" que detectó el
+  fallo y confirmó el fix, pero se descartó tras el commit — quedó fuera del
+  repositorio, sin infraestructura reutilizable. Añadido un segundo
+  **proyecto** de Vitest 5 (`test.projects`, un config raíz que declara
+  `projects` se convierte en contenedor — no ejecuta tests por sí mismo),
+  `componentes` (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`),
+  junto al ya existente `integracion` (`environment: 'node'`,
+  `tests/**/*.test.ts`, sin cambios) — no se pudo usar una única
+  configuración porque necesitan entornos incompatibles (DOM simulado vs.
+  red real a Supabase local). Nuevas devDependencies:
+  `@testing-library/react`, `@testing-library/user-event`,
+  `@testing-library/jest-dom`, `jsdom`. El cliente de Supabase se mockea
+  siempre en este proyecto nuevo (`tests/components/mocks/crearSupabaseMock.ts`,
+  cola de respuestas consumida en el orden de llamada a `.from()`/`.rpc()`,
+  sin importar tabla ni método intermedio) — el objetivo es la lógica de
+  UI/estado, no RLS/triggers/funciones SQL, que ya cubre `tests/rpc`.
+  `tests/components/helpers/porEtiqueta.ts` resuelve un campo por el texto
+  de su `<label>` vecino porque los formularios de la app no asocian
+  `<label>` con `<select>`/`<input>` vía `htmlFor`/`id` (`getByLabelText` no
+  sirve aquí) — deuda de accesibilidad menor detectada de rebote al escribir
+  estos tests, sin corregir en esta rama por quedar fuera de su alcance.
+  Cubiertos, de los 30 Client Components existentes, los 7 de mayor
+  historial de bugs/complejidad de estado (31 tests):
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx` y
+  `FilaHorarioEquipo.tsx` (incluida una regresión explícita del bug #84 y
+  del guardado-antes-de-preguntar de la primera versión del mecanismo de
+  #71/#79 — verificado que el test falla si se rompe la comprobación,
+  restaurada después), `app/admin/horarios/ModalConflictoEntrenadorHabitual.tsx`,
+  `app/entrenador/cuadrante/BotonCancelarCuadrante.tsx` y
+  `BotonDeshacerCuadrante.tsx`, `app/entrenador/incidencia/nueva/FormularioIncidencia.tsx`
+  y `app/entrenador/BotonDeshacerCancelacion.tsx` — este último añadido tras
+  la comprobación final de la propia historia, al detectar que era uno de
+  los criterios de aceptación literales de la issue #68 (que la fase 1
+  inicial había cubierto solo con su componente hermano
+  `BotonDeshacerCuadrante.tsx`, sin llegar a este). Nota sobre ese criterio:
+  la issue #68, redactada sin acceso al repositorio, describía un
+  comportamiento de "hueco libre"/"hueco ocupado" dentro del propio botón —
+  esa decisión la toma en realidad el Server Component padre
+  (`app/entrenador/page.tsx`, fuera del alcance de esta capa de tests), así
+  que el test cubre el comportamiento real del componente (motivo
+  obligatorio, RPC, notificación) en vez del descrito literalmente.
+  Verificado con `npx tsc --noEmit` (sin errores) y `npm run lint` (mismos
+  153 problemas preexistentes en esta rama — 142 errores, 11 warnings —,
+  ninguno nuevo) y con la suite completa (`npx vitest run`, ambos proyectos)
+  en verde. Sin cambios en `docs/schema.sql` ni en ningún script de
+  `supabase/` — historia puramente de infraestructura de tests, no toca
+  base de datos. Archivos: `vitest.config.mts`, `package.json`,
+  `tests/components/*` (nuevo), `docs/ARCHITECTURE.md`,
+  `docs/CURRENT_STATE.md`.
+
+  **Fase 2, fuera de esta rama (alcance decidido explícitamente por Oiane al
+  no ser viable cubrir los 30 componentes de una sola vez):** los 23
+  Client Components restantes, repartidos en 7 sub-historias ya creadas
+  como sub-issues de la #68 y en la columna "Ready" del proyecto "Voleibol
+  App" — issues #121 (autenticación: login/recuperación/restablecimiento),
+  #122 (`PantallaSesion.tsx`, 607 líneas, sola por su tamaño), #123
+  (entrenamiento puntual: crear y borrar), #124 (CRUD de equipos), #125
+  (CRUD de pabellones y canchas), #126 (horarios en vista plana +
+  importación CSV) y #127 (entrenadores, incidencias y botones de cierre de
+  sesión). Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos
+  23 componentes, el valor es reducir la dependencia de la verificación
+  manual en navegador para la próxima vez que se toque uno de ellos.
+
 - **[Implementado en `techdebt/67-revisar-documentado`] Documentar el flujo de
   tests como paso obligatorio antes de desplegar ([Tech Debt] 8, issue #67).**
   Cierra el 4º y último criterio de aceptación de la issue #59 (los otros

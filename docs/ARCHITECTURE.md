@@ -65,6 +65,10 @@ voleibol-app/
 │   ├── favicon.ico / icon.png
 ├── public/
 │   └── escudo.png                # Escudo real del club (el resto son SVG de ejemplo de create-next-app)
+├── tests/
+│   ├── rpc/, api/, seed.test.ts   # Proyecto "integracion" (Supabase local real) — ver sección "Tests"
+│   ├── components/                # Proyecto "componentes" (jsdom + Supabase mockeado, techdebt #68)
+│   └── setup/                     # globalSetup/mockNextHeaders (solo "integracion") y seedUsuarios/clienteComo
 ├── docs/
 │   ├── schema.sql                 # Volcado del esquema de Supabase — fuente de verdad de la base de datos
 │   ├── PROJECT_HISTORY.md         # Contexto funcional e histórico (no técnico)
@@ -86,9 +90,62 @@ voleibol-app/
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
+| `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
+| `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | ^16 / ^14 / ^7 / — | Tests funcionales de componentes (techdebt #68) |
 
 No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 `next/image` en todas las imágenes (escudo, fotos de incidencias).
+
+## Tests
+
+`vitest.config.mts` declara dos **proyectos** (`test.projects`, forma nativa
+de Vitest 5 — un config raíz que declara `projects` se convierte en un
+contenedor: no ejecuta tests por sí mismo, cada entrada es autónoma con su
+propio `plugins`/`environment`), en vez de una única configuración, porque
+tienen necesidades de entorno incompatibles entre sí:
+
+- **`integracion`** (`environment: 'node'`, `tests/**/*.test.ts`): los tests
+  ya existentes antes de la techdebt #68 — `tests/rpc/*` (funciones
+  `SECURITY DEFINER`), `tests/api/*` (Route Handlers) y `tests/seed.test.ts`
+  — hablan por red con un Supabase **local real** (Docker), nunca mockeado;
+  verifican RLS, triggers y lógica SQL tal cual corre en Producción.
+  `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` siguen aplicando solo a
+  este proyecto.
+- **`componentes`** (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`,
+  techdebt #68): tests funcionales de Client Components con React Testing
+  Library. Aquí el cliente de Supabase se **mockea** siempre
+  (`tests/components/mocks/crearSupabaseMock.ts`, cola de respuestas por
+  orden de llamada a `.from()`/`.rpc()`) — el objetivo es la lógica de
+  estado/UI del componente (qué payload arma, qué RPC llama, cómo reacciona
+  a un error o a una decisión del usuario), no la base de datos, que ya
+  cubre el proyecto `integracion`. `tests/components/setup/setupTests.ts`
+  añade `@testing-library/jest-dom`, limpia el DOM entre tests
+  (`cleanup()`, necesario en Vitest sin `globals: true`) y stubea `fetch`
+  global (varios componentes disparan notificaciones "sin bloquear",
+  `fetch(...).catch(() => {})`). `tests/components/helpers/porEtiqueta.ts`
+  resuelve un `<select>`/`<input>` por el texto de su `<label>` vecino — los
+  formularios de esta app no asocian `<label>` con `<select>`/`<input>` vía
+  `htmlFor`/`id`, así que `getByLabelText` de Testing Library no sirve aquí.
+  Cubre, de los 30 Client Components existentes (de 48 ficheros `.tsx` en
+  total; los otros 18 son Server Components sin `'use client'`, fuera de
+  alcance de esta capa de tests), los 7 de mayor historial de
+  bugs/complejidad de estado: `FormularioHorarioEquipo`/`FilaHorarioEquipo`
+  (regresión #84), `ModalConflictoEntrenadorHabitual` +
+  `lib/sincronizarEntrenadorHorario.ts` (issues #71/#79 — sin `confirm()`
+  dobles), `BotonCancelarCuadrante`/`BotonDeshacerCuadrante` (issue #80),
+  `FormularioIncidencia` y `BotonDeshacerCancelacion`. Los 23 Client
+  Components restantes quedan sin test funcional propio, repartidos en 7
+  sub-historias de la #68 ya creadas (issues #121-#127) — ver
+  `docs/TODO.md`, deuda técnica, para el alcance pendiente (fase 2).
+
+`npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
+misma pasada — así lo corre también `.github/workflows/tests.yml` y la
+comprobación final antes de cada commit (`CLAUDE.md`), siempre completa, sin
+excepción. Para ejecutar uno solo durante el desarrollo — más rápido, pero
+no sustituye la comprobación final — `npm run test:db` (alias de `vitest
+run --project integracion`) o `npm run test:ui` (`--project componentes`);
+ver `CLAUDE.md`, sección "Ejecutar tests durante el desarrollo", para el
+criterio de cuándo usar cada uno.
 
 ## Integración continua (CI)
 
