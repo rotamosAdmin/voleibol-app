@@ -57,9 +57,11 @@ driver Postgres estándar y desacoplar `auth.uid()` de RLS"). Deja preparado
 el andamiaje; `lib/supabaseServer.ts`/`lib/supabaseAdmin.ts` (PostgREST)
 sigue siendo el camino real para el resto de módulos hasta que las
 sub-issues 119.4 en adelante los migren uno a uno — la 119.3 (techdebt
-#151) ya migró el primero (`perfiles`/`historial_intentos_acceso_bloqueado`
+#151) migró el primero (`perfiles`/`historial_intentos_acceso_bloqueado`
 desde auth y gestión de entrenadores, ver sección "Auth y gestión de
-entrenadores" más abajo). La sub-issue 119.2 (techdebt #150) ya desacopló
+entrenadores" más abajo) y la 119.4 (techdebt #152) el segundo (`equipos`/
+`horarios_recurrentes` desde la ficha de equipo, ver sección "Equipos y
+horarios" más abajo). La sub-issue 119.2 (techdebt #150) ya desacopló
 RLS/funciones de `auth.uid()` mediante el shim `app_current_user_id()` (ver
 sección "Funciones" más abajo).
 
@@ -158,6 +160,43 @@ RLS no cambia a quién pueden afectar.
 
 ---
 
+## Equipos y horarios (techdebt #152)
+
+Sub-issue 119.4 de la épica #119. `app/admin/equipos/actions.ts`
+(`crearEquipo`, `actualizarEquipo`, `borrarEquipo`) y
+`app/admin/equipos/[id]/actions.ts` (`actualizarEntrenadoresEquipo`,
+`comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`,
+`borrarHorarioEquipo`, `borrarEntrenamientoPuntual`) leen/escriben
+`equipos`/`horarios_recurrentes` vía `lib/db/conTransaccion()` en vez de
+PostgREST. `admin/horarios/actions.ts` (vista plana de horarios, fuera de
+alcance) sigue en Supabase, así que las policies `Solo admin gestiona
+horarios`/`Lectura para autenticados` siguen siendo la única protección real
+para esos llamadores.
+
+Por el hallazgo de RLS-bypass ("Driver Postgres directo" más arriba), las 6
+funciones de escritura comprueban `select es_admin()` explícitamente antes
+de escribir, igual que `actualizarNombreEntrenador`/`alternarActivoEntrenador`
+(techdebt #151) — sustituyendo la protección que antes daban `Solo admin
+gestiona equipos`/`Solo admin gestiona horarios`. `comprobarSolapamientoHorarios`
+(solo lectura) no necesita ese chequeo: replica `Lectura para autenticados`
+exigiendo solo que haya sesión, igual que antes.
+
+`borrarEntrenamientoPuntual`/`borrarHorarioEquipo` no comprueban `es_admin()`
+en JS: siguen invocando las RPC `SECURITY DEFINER` `borrar_entrenamiento_puntual()`/
+`borrar_horario_recurrente()` (que ya lanzan excepción si quien llama no es
+admin) con `select * from ...($1)` dentro de la misma `conTransaccion(fn,
+usuarioId)`, sin duplicar esa comprobación en dos sitios. A diferencia de
+`.rpc()` de supabase-js (nunca lanzaba, solo devolvía `{error}`), invocar la
+función por SQL directo sí lanza — cada Server Action captura la excepción en
+un `try/catch` y la traduce a `{ok:false, error}`.
+
+Test de regresión `tests/lib/equiposActions.test.ts` (mismo patrón que
+`tests/lib/entrenadoresActions.test.ts`, vía `accionComo()`): cubre las 8
+funciones de alcance, confirmando que un admin completa cada operación y que
+un entrenador no-admin recibe `{ok:false}` sin llegar a escribir nada.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),
@@ -228,7 +267,9 @@ valores, de `alevin` a `superliga2`), `genero text` (check:
 `historial_reasignaciones` cuelgan de `equipo_id`.
 
 **RLS:** `Lectura para autenticados` (SELECT, cualquier autenticado);
-`Solo admin gestiona equipos` (todas las escrituras, `es_admin()`).
+`Solo admin gestiona equipos` (todas las escrituras, `es_admin()`) — desde la
+techdebt #152, `admin/equipos/*` ya no pasa por esta policy (RLS-bypass del
+driver pg, ver sección "Equipos y horarios" más abajo).
 
 **Archivos que la usan:** `admin/equipos/*` (CRUD, clasificación,
 entrenadores), `admin/horarios/*`, `admin/cuadrante`, `entrenador/cuadrante`,
@@ -307,7 +348,10 @@ visible; el modelo de datos, deliberadamente, no se renombró (tabla
 `vigente_hasta date` (nullable = sin fin), `duracion_minutos integer NOT NULL
 DEFAULT 90`, `created_at`.
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona horarios`.
+**RLS:** `Lectura para autenticados`; `Solo admin gestiona horarios` — sigue
+siendo la protección real para `admin/horarios/*` (aún en PostgREST);
+`admin/equipos/[id]/*` la sustituye por un chequeo explícito desde la
+techdebt #152 (ver sección "Equipos y horarios" más arriba).
 
 **Triggers/Functions:** ninguna a nivel de tabla; se lee desde
 `estadisticas_entrenadores()` para calcular "sesiones esperadas", desde

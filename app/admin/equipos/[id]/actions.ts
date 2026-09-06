@@ -1,12 +1,23 @@
 'use server'
 
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 
 export type ResultadoEquipoFicha = { ok: true } | { ok: false; error: string }
 
-async function avisarIncidenciasResueltas(incidenciasResueltas: { incidencia_id: string }[] | null) {
-  for (const fila of incidenciasResueltas ?? []) {
+const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+async function usuarioActual(): Promise<string | null> {
+  const supabase = await crearClienteSupabaseServidor()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return user?.id ?? null
+}
+
+async function avisarIncidenciasResueltas(incidenciasResueltas: { incidencia_id: string }[]) {
+  for (const fila of incidenciasResueltas) {
     notificarConflictoResuelto(fila.incidencia_id).catch(() => {})
   }
 }
@@ -16,36 +27,55 @@ export async function actualizarEntrenadoresEquipo(
   principal: string,
   segundo: string
 ): Promise<ResultadoEquipoFicha> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase
-    .from('equipos')
-    .update({
-      entrenador_principal_id: principal || null,
-      entrenador_secundario_id: segundo || null,
-    })
-    .eq('id', equipoId)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'No se ha podido guardar: ' + error.message }
-  return { ok: true }
+      await client.query(
+        'update equipos set entrenador_principal_id = $1, entrenador_secundario_id = $2 where id = $3',
+        [principal || null, segundo || null, equipoId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
 }
 
 export async function borrarEntrenamientoPuntual(sesionId: string): Promise<ResultadoEquipoFicha> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_entrenamiento_puntual', {
-    p_sesion_id: sesionId,
-  })
+  try {
+    // borrar_entrenamiento_puntual() es SECURITY DEFINER y ya comprueba
+    // es_admin() internamente (raise exception si no) — basta con
+    // invocarla dentro de la misma transacción que fija app.current_user_id,
+    // sin duplicar el chequeo aquí (techdebt #152).
+    const incidenciasResueltas = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ incidencia_id: string }>(
+        'select * from borrar_entrenamiento_puntual($1)',
+        [sesionId]
+      )
+      return rows
+    }, usuarioId)
 
-  if (error) return { ok: false, error: 'No se ha podido borrar: ' + error.message }
-
-  // Si alguna otra sesión de la misma cancha tenía un aviso de conflicto
-  // precisamente contra esta, la RPC ya lo ha resuelto — avisa por email de
-  // que ya no hay conflicto, igual que al cancelar o borrar un horario. Ya
-  // en el servidor, se llama directamente a notificarConflictoResuelto() en
-  // vez de hacer fetch a /api/notificar-conflicto-resuelto.
-  await avisarIncidenciasResueltas(incidenciasResueltas)
-  return { ok: true }
+    // Si alguna otra sesión de la misma cancha tenía un aviso de conflicto
+    // precisamente contra esta, la RPC ya lo ha resuelto — avisa por email de
+    // que ya no hay conflicto, igual que al cancelar o borrar un horario. Ya
+    // en el servidor, se llama directamente a notificarConflictoResuelto() en
+    // vez de hacer fetch a /api/notificar-conflicto-resuelto.
+    await avisarIncidenciasResueltas(incidenciasResueltas)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }
+  }
 }
 
 export type HorarioExistente = {
@@ -63,22 +93,53 @@ export async function comprobarSolapamientoHorarios(
   diaSemana: number,
   horarioIdExcluir?: string
 ): Promise<{ ok: true; existentes: HorarioExistente[] } | { ok: false; error: string }> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  let consulta = supabase
-    .from('horarios_recurrentes')
-    .select('id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
-    .eq('cancha_id', canchaId)
-    .in('dia_semana', [(diaSemana + 6) % 7, diaSemana, (diaSemana + 1) % 7])
+  try {
+    const existentes = await conTransaccion(async (client) => {
+      const dias = [(diaSemana + 6) % 7, diaSemana, (diaSemana + 1) % 7]
+      const parametros: unknown[] = [canchaId, dias]
+      let filtroExcluir = ''
+      if (horarioIdExcluir) {
+        parametros.push(horarioIdExcluir)
+        filtroExcluir = 'and hr.id <> $3'
+      }
 
-  if (horarioIdExcluir) {
-    consulta = consulta.neq('id', horarioIdExcluir)
+      const { rows } = await client.query<{
+        id: string
+        dia_semana: number
+        hora_inicio: string
+        duracion_minutos: number | null
+        vigente_desde: string
+        vigente_hasta: string | null
+        equipo_nombre: string | null
+      }>(
+        `select hr.id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
+                eq.nombre as equipo_nombre
+           from horarios_recurrentes hr
+           left join equipos eq on eq.id = hr.equipo_id
+          where hr.cancha_id = $1
+            and hr.dia_semana = any($2::int[])
+            ${filtroExcluir}`,
+        parametros
+      )
+
+      return rows.map((fila) => ({
+        id: fila.id,
+        dia_semana: fila.dia_semana,
+        hora_inicio: fila.hora_inicio,
+        duracion_minutos: fila.duracion_minutos,
+        vigente_desde: fila.vigente_desde,
+        vigente_hasta: fila.vigente_hasta,
+        equipos: fila.equipo_nombre !== null ? { nombre: fila.equipo_nombre } : null,
+      }))
+    }, usuarioId)
+
+    return { ok: true, existentes }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
   }
-
-  const { data, error } = await consulta
-
-  if (error) return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + error.message }
-  return { ok: true, existentes: (data ?? []) as unknown as HorarioExistente[] }
 }
 
 export async function crearHorarioEquipo(datos: {
@@ -89,19 +150,27 @@ export async function crearHorarioEquipo(datos: {
   duracionMinutos: number
   entrenadorId: string
 }): Promise<ResultadoEquipoFicha> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('horarios_recurrentes').insert({
-    equipo_id: datos.equipoId,
-    cancha_id: datos.canchaId,
-    dia_semana: datos.diaSemana,
-    hora_inicio: datos.horaInicio,
-    duracion_minutos: datos.duracionMinutos,
-    entrenador_habitual_id: datos.entrenadorId,
-  })
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'No se ha podido crear: ' + error.message }
-  return { ok: true }
+      await client.query(
+        `insert into horarios_recurrentes (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.entrenadorId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido crear: ' + (error as Error).message }
+  }
 }
 
 export async function guardarHorarioEquipo(
@@ -114,32 +183,48 @@ export async function guardarHorarioEquipo(
     entrenadorId: string
   }
 ): Promise<ResultadoEquipoFicha> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase
-    .from('horarios_recurrentes')
-    .update({
-      dia_semana: datos.diaSemana,
-      hora_inicio: datos.horaInicio,
-      duracion_minutos: datos.duracionMinutos,
-      cancha_id: datos.canchaId,
-      entrenador_habitual_id: datos.entrenadorId,
-    })
-    .eq('id', horarioId)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'No se ha podido guardar: ' + error.message }
-  return { ok: true }
+      await client.query(
+        `update horarios_recurrentes
+            set dia_semana = $1, hora_inicio = $2, duracion_minutos = $3, cancha_id = $4, entrenador_habitual_id = $5
+          where id = $6`,
+        [datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.canchaId, datos.entrenadorId, horarioId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
 }
 
 export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_horario_recurrente', {
-    p_horario_id: horarioId,
-  })
+  try {
+    // borrar_horario_recurrente() es SECURITY DEFINER y ya comprueba
+    // es_admin() internamente — mismo motivo que borrarEntrenamientoPuntual().
+    const incidenciasResueltas = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ incidencia_id: string }>(
+        'select * from borrar_horario_recurrente($1)',
+        [horarioId]
+      )
+      return rows
+    }, usuarioId)
 
-  if (error) return { ok: false, error: 'No se ha podido borrar: ' + error.message }
-
-  await avisarIncidenciasResueltas(incidenciasResueltas)
-  return { ok: true }
+    await avisarIncidenciasResueltas(incidenciasResueltas)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }
+  }
 }

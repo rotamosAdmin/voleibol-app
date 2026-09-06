@@ -5,11 +5,11 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/151-auth-entrenadores` (sub-issue 119.3
+última tarea revisada: `techdebt/152-migracion-pg-equipos` (sub-issue 119.4
 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
-estándar", fase 2 de la #33 — primer módulo migrado de verdad al driver
-`pg`, ver sección "Migración a pg — Auth y gestión de entrenadores
-(techdebt #151)" más abajo).
+estándar", fase 2 de la #33 — segundo módulo migrado de verdad al driver
+`pg`, ver sección "Migración a pg — Equipos y horarios (techdebt #152)"
+más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -21,7 +21,7 @@ al cuerpo).
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
 2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura; con
-llamadores reales desde la techdebt #151) · `nodemailer` 9.0.6 para email.
+llamadores reales desde la techdebt #151 y la #152) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -511,6 +511,43 @@ migrar (comentario en GitHub, ver también `docs/TODO.md`).
 Test de regresión existente adaptado: `tests/lib/accesoBloqueado.test.ts`
 pasa ahora `userId`/`email` en vez de un `SupabaseClient` — la propia función
 resuelve la consulta por `lib/db/`, no necesita ya un cliente autenticado.
+
+## Migración a pg — Equipos y horarios (techdebt #152)
+
+Segundo módulo con llamadores reales del driver Postgres directo (sub-issue
+119.4 de la épica #119). `app/admin/equipos/actions.ts` (`crearEquipo`,
+`actualizarEquipo`, `borrarEquipo`) y `app/admin/equipos/[id]/actions.ts`
+(`actualizarEntrenadoresEquipo`, `comprobarSolapamientoHorarios`,
+`crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo`,
+`borrarEntrenamientoPuntual`) ya leen/escriben `equipos`/`horarios_recurrentes`
+vía `lib/db/conTransaccion()` en vez de `crearClienteSupabaseServidor()`.
+`admin/horarios/actions.ts` (vista plana de horarios, fuera de alcance de esta
+sub-issue) sigue en Supabase.
+
+Mismo hallazgo de RLS-bypass que la #151 (ver sección "Driver Postgres
+directo" más arriba): las 6 funciones de escritura comprueban `select
+es_admin()` explícitamente antes de escribir, sustituyendo la protección que
+antes daban `Solo admin gestiona equipos`/`Solo admin gestiona horarios`.
+`borrarEntrenamientoPuntual`/`borrarHorarioEquipo` no duplican ese chequeo:
+siguen invocando las RPC `SECURITY DEFINER` `borrar_entrenamiento_puntual()`/
+`borrar_horario_recurrente()` (que ya comprueban `es_admin()` internamente),
+ahora por SQL directo (`select * from ...($1)`) dentro de la misma
+`conTransaccion(fn, usuarioId)` en vez de `.rpc()` de supabase-js — como
+`.rpc()` nunca lanzaba y una llamada SQL directa a una función que hace
+`raise exception` sí, cada Server Action captura la excepción en un
+`try/catch` y la traduce a `{ok:false, error}`. `comprobarSolapamientoHorarios`
+(solo lectura) no necesita `es_admin()`: replica `Lectura para autenticados`
+exigiendo solo que haya sesión.
+
+`lib/erroresSupabase.ts` (`mensajeErrorBorrado`) se relajó a un tipo
+estructural `{code?, message}` en vez de `PostgrestError` de supabase-js, para
+poder recibir tanto errores de `pg` (`borrarEquipo`) como los que sigue
+generando `pabellones/actions.ts` (aún en Supabase).
+
+Test de regresión nuevo `tests/lib/equiposActions.test.ts` (mismo patrón que
+`tests/lib/entrenadoresActions.test.ts`): cubre las 8 funciones de alcance,
+confirmando que un admin completa cada operación y que un entrenador no-admin
+recibe `{ok:false}` sin llegar a escribir nada.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 
