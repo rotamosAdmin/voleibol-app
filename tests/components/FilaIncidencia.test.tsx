@@ -3,17 +3,20 @@ import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaIncidencia from '@/app/admin/incidencias/FilaIncidencia'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { actualizarEstadoIncidencia } from '@/app/admin/incidencias/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// actualizarEstadoIncidencia() (app/admin/incidencias/actions.ts) en vez de
+// al SDK de Supabase directamente.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/incidencias/actions', () => ({
+  actualizarEstadoIncidencia: vi.fn(),
 }))
 
 type Incidencia = ComponentProps<typeof FilaIncidencia>['incidencia']
@@ -38,12 +41,13 @@ function renderFila(incidencia = INCIDENCIA_ABIERTA) {
 
 describe('FilaIncidencia — alternar estado', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(actualizarEstadoIncidencia).mockReset()
   })
 
-  it('abierta: "Marcar resuelta" llama a update({ estado: "resuelta" }) y cambia la etiqueta', async () => {
+  it('abierta: "Marcar resuelta" llama a la Server Action con "resuelta" y cambia la etiqueta', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoIncidencia).mockResolvedValue({ ok: true })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Marcar resuelta' }))
@@ -51,25 +55,26 @@ describe('FilaIncidencia — alternar estado', () => {
     await screen.findByRole('button', { name: 'Reabrir' })
     expect(screen.getByText('Resuelta')).toBeInTheDocument()
     expect(routerRefresh).toHaveBeenCalled()
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({ estado: 'resuelta' })
-    expect(builderDelUpdate.eq).toHaveBeenCalledWith('id', 'incidencia-1')
+    expect(actualizarEstadoIncidencia).toHaveBeenCalledWith('incidencia-1', 'resuelta')
   })
 
-  it('resuelta: "Reabrir" llama a update({ estado: "abierta" }) y cambia la etiqueta', async () => {
+  it('resuelta: "Reabrir" llama a la Server Action con "abierta" y cambia la etiqueta', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoIncidencia).mockResolvedValue({ ok: true })
     renderFila({ ...INCIDENCIA_ABIERTA, estado: 'resuelta' })
 
     await usuario.click(screen.getByRole('button', { name: 'Reabrir' }))
 
     await screen.findByRole('button', { name: 'Marcar resuelta' })
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({ estado: 'abierta' })
+    expect(actualizarEstadoIncidencia).toHaveBeenCalledWith('incidencia-1', 'abierta')
   })
 
   it('con error, muestra el mensaje y no cambia la etiqueta', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: { message: 'fallo de red' } })
+    vi.mocked(actualizarEstadoIncidencia).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido actualizar: fallo de red',
+    })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Marcar resuelta' }))
@@ -81,11 +86,6 @@ describe('FilaIncidencia — alternar estado', () => {
 })
 
 describe('FilaIncidencia — foto', () => {
-  beforeEach(() => {
-    supabase = crearSupabaseMock()
-    routerRefresh.mockClear()
-  })
-
   it('con fotoUrl, muestra la miniatura y al hacer clic abre la vista ampliada', async () => {
     const usuario = userEvent.setup()
     renderFila({ ...INCIDENCIA_ABIERTA, fotoUrl: 'https://ejemplo.test/foto.jpg' })

@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -86,7 +86,6 @@ export default function FormularioHorarioEquipo({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -125,17 +124,14 @@ export default function FormularioHorarioEquipo({
 
     // Un horario que cruza la medianoche puede solaparse con otro del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const { data: existentes, error: errorConsulta } = await supabase
-      .from('horarios_recurrentes')
-      .select('id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
-      .eq('cancha_id', canchaId)
-      .in('dia_semana', [(diaSemanaNum + 6) % 7, diaSemanaNum, (diaSemanaNum + 1) % 7])
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum)
 
-    if (errorConsulta) {
+    if (!resultadoConsulta.ok) {
       setGuardando(false)
-      setError('No se ha podido comprobar disponibilidad: ' + errorConsulta.message)
+      setError(resultadoConsulta.error)
       return
     }
+    const existentes = resultadoConsulta.existentes
 
     const inicioNuevo = aMinutos(hora)
     const finNuevo = inicioNuevo + duracionNum
@@ -161,19 +157,19 @@ export default function FormularioHorarioEquipo({
       return
     }
 
-    const { error } = await supabase.from('horarios_recurrentes').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
-      dia_semana: Number(diaSemana),
-      hora_inicio: hora,
-      duracion_minutos: duracionNum,
-      entrenador_habitual_id: entrenadorId,
+    const resultado = await crearHorarioEquipo({
+      equipoId,
+      canchaId,
+      diaSemana: Number(diaSemana),
+      horaInicio: hora,
+      duracionMinutos: duracionNum,
+      entrenadorId,
     })
 
     setGuardando(false)
 
-    if (error) {
-      setError('No se ha podido crear: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

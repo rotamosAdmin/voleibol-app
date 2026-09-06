@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
+import { crearHorario } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -19,7 +19,6 @@ export default function FormularioHorario({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -33,18 +32,18 @@ export default function FormularioHorario({
     setError(null)
     setGuardando(true)
 
-    const { error } = await supabase.from('horarios_recurrentes').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
-      dia_semana: Number(diaSemana),
-      hora_inicio: horaInicio,
-      entrenador_habitual_id: entrenadorId,
+    const resultado = await crearHorario({
+      equipoId,
+      canchaId,
+      diaSemana: Number(diaSemana),
+      horaInicio,
+      entrenadorId,
     })
 
     setGuardando(false)
 
-    if (error) {
-      setError('No se ha podido crear el horario: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

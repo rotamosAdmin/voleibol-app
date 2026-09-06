@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
-import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import { cargarContextoIncidencia, crearIncidencia } from './actions'
 
 const TIPOS = [
   { valor: 'red', etiqueta: 'Red' },
@@ -45,37 +45,9 @@ export default function FormularioIncidencia() {
 
   useEffect(() => {
     async function cargar() {
-      if (sesionId) {
-        const { data } = await supabase
-          .from('sesiones')
-          .select('equipos(nombre), canchas(nombre, pabellones(nombre))')
-          .eq('id', sesionId)
-          .single()
-        if (data) {
-          setContexto({
-            titulo: (data as any).equipos?.nombre ?? 'Entrenamiento',
-            lugar: `${(data as any).canchas?.pabellones?.nombre ?? ''}${(data as any).canchas?.nombre ? ' · ' + (data as any).canchas.nombre : ''}`,
-          })
-        }
-      } else if (partidoId) {
-        const { data } = await supabase
-          .from('partidos')
-          .select('rival, equipos(nombre), canchas(nombre, pabellones(nombre))')
-          .eq('id', partidoId)
-          .single()
-        if (data) {
-          setContexto({
-            titulo: `${(data as any).equipos?.nombre ?? 'Partido'} vs ${(data as any).rival}`,
-            lugar: `${(data as any).canchas?.pabellones?.nombre ?? ''}${(data as any).canchas?.nombre ? ' · ' + (data as any).canchas.nombre : ''}`,
-          })
-        }
-      } else {
-        const { data } = await supabase
-          .from('pabellones')
-          .select('id, nombre, canchas(id, nombre)')
-          .order('nombre')
-        setPabellones(ordenarPabellonesConCanchas((data as any) ?? []))
-      }
+      const { contexto, pabellones } = await cargarContextoIncidencia(sesionId, partidoId)
+      if (contexto) setContexto(contexto)
+      if (pabellones.length > 0) setPabellones(pabellones)
       setCargando(false)
     }
     cargar()
@@ -118,12 +90,13 @@ export default function FormularioIncidencia() {
     setEnviando(true)
     setError(null)
 
-    const { data: { user } } = await supabase.auth.getUser()
-
     let fotoUrl: string | null = null
     let fotoError: string | null = fotoInvalidaMotivo
 
     if (foto && !fotoError) {
+      // Subida a Storage: excepción documentada (issue #70) — el resto de
+      // esta pantalla ya no llama al SDK de Supabase directamente.
+      const { data: { user } } = await supabase.auth.getUser()
       const extension = foto.name.split('.').pop()
       const ruta = `${user?.id}/${crypto.randomUUID()}.${extension}`
 
@@ -138,37 +111,22 @@ export default function FormularioIncidencia() {
       }
     }
 
-    const { data: nuevaIncidencia, error } = await supabase
-      .from('incidencias')
-      .insert({
-        sesion_id: sesionId || null,
-        partido_id: partidoId || null,
-        pabellon_id: esIndependiente ? pabellonId : null,
-        cancha_id: esIndependiente ? (canchaId || null) : null,
-        tipo,
-        descripcion: descripcion.trim() || null,
-        foto_url: fotoUrl,
-        foto_error: fotoError,
-        reportado_por: user?.id,
-      })
-      .select('id')
-      .single()
+    const resultado = await crearIncidencia({
+      sesionId: sesionId || null,
+      partidoId: partidoId || null,
+      pabellonId: esIndependiente ? pabellonId : null,
+      canchaId: esIndependiente ? (canchaId || null) : null,
+      tipo,
+      descripcion: descripcion.trim() || null,
+      fotoUrl,
+      fotoError,
+    })
 
     setEnviando(false)
 
-    if (error) {
-      setError('No se ha podido enviar la incidencia: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
-    }
-
-    // Avisar al admin por email — no bloquea ni afecta a la confirmación
-    // que ve el entrenador, aunque el envío del correo fallara.
-    if (nuevaIncidencia) {
-      fetch('/api/notificar-incidencia', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: nuevaIncidencia.id }),
-      }).catch(() => {})
     }
 
     setResultado({ avisoFoto: fotoError })

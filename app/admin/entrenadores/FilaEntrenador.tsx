@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import {
+  actualizarNombreEntrenador,
+  alternarActivoEntrenador,
+  enviarEnlaceRestablecerContrasena,
+} from './actions'
 
 type Entrenador = { id: string; nombre: string; email: string; activo: boolean }
 
@@ -13,20 +17,15 @@ export default function FilaEntrenador({ entrenador }: { entrenador: Entrenador 
   const [procesando, setProcesando] = useState(false)
   const [enlaceEnviado, setEnlaceEnviado] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function guardarNombre() {
     if (!nombre.trim()) return
     setProcesando(true)
-    const { error } = await supabase.from('perfiles').update({ nombre: nombre.trim() }).eq('id', entrenador.id)
+    const resultado = await actualizarNombreEntrenador(entrenador.id, nombre)
     setProcesando(false)
 
-    if (error) {
-      setError(
-        error.code === '23505'
-          ? 'Ya existe otra persona con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + error.message
-      )
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     setEditando(false)
@@ -35,14 +34,11 @@ export default function FilaEntrenador({ entrenador }: { entrenador: Entrenador 
 
   async function alternarActivo() {
     setProcesando(true)
-    const { error } = await supabase
-      .from('perfiles')
-      .update({ activo: !entrenador.activo })
-      .eq('id', entrenador.id)
+    const resultado = await alternarActivoEntrenador(entrenador.id, !entrenador.activo)
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido actualizar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     router.refresh()
@@ -52,14 +48,12 @@ export default function FilaEntrenador({ entrenador }: { entrenador: Entrenador 
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase.auth.resetPasswordForEmail(entrenador.email, {
-      redirectTo: `${window.location.origin}/restablecer-contrasena`,
-    })
+    const resultado = await enviarEnlaceRestablecerContrasena(entrenador.email)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido enviar el enlace: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     setEnlaceEnviado(true)

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { crearEquipo as crearEquipoAction } from './actions'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 
 export default function FormularioEquipo() {
@@ -13,7 +13,6 @@ export default function FormularioEquipo() {
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function crearEquipo(evento: React.FormEvent) {
     evento.preventDefault()
@@ -26,21 +25,12 @@ export default function FormularioEquipo() {
     setError(null)
     setGuardando(true)
 
-    const { error } = await supabase.from('equipos').insert({
-      nombre: nombre.trim(),
-      tipo_liga: tipoLiga,
-      categoria,
-      genero,
-    })
+    const resultado = await crearEquipoAction(nombre, tipoLiga, categoria, genero)
 
     setGuardando(false)
 
-    if (error) {
-      setError(
-        error.code === '23505'
-          ? 'Ya existe un equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido crear el equipo: ' + error.message
-      )
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

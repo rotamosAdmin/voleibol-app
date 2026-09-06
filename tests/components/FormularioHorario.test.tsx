@@ -2,18 +2,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorario from '@/app/admin/horarios/FormularioHorario'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { crearHorario } from '@/app/admin/horarios/actions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// crearHorario() (app/admin/horarios/actions.ts) en vez de al SDK de
+// Supabase directamente.
+
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/horarios/actions', () => ({
+  crearHorario: vi.fn(),
 }))
 
 const EQUIPOS = [{ id: 'equipo-1', nombre: 'Alevín A' }]
@@ -34,37 +37,35 @@ async function completarCampos(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('FormularioHorario', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(crearHorario).mockReset()
   })
 
-  it('no llama a Supabase si faltan campos obligatorios', async () => {
+  it('no llama a la Server Action si faltan campos obligatorios', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
 
     expect(await screen.findByText('Completa equipo, pabellón/cancha, día, hora y entrenador.')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(crearHorario).not.toHaveBeenCalled()
   })
 
-  it('con todos los campos completos, inserta el horario con el payload correcto y refresca', async () => {
+  it('con todos los campos completos, llama a crearHorario con el payload correcto y refresca', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
     await completarCampos(usuario)
-    supabase.encolarFrom({ error: null })
+    vi.mocked(crearHorario).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(supabase.from).toHaveBeenCalledWith('horarios_recurrentes')
-    const builder = supabase.from.mock.results[0].value
-    expect(builder.insert).toHaveBeenCalledWith({
-      equipo_id: 'equipo-1',
-      cancha_id: 'cancha-1',
-      dia_semana: 2,
-      hora_inicio: '18:00',
-      entrenador_habitual_id: 'ent-1',
+    expect(crearHorario).toHaveBeenCalledWith({
+      equipoId: 'equipo-1',
+      canchaId: 'cancha-1',
+      diaSemana: 2,
+      horaInicio: '18:00',
+      entrenadorId: 'ent-1',
     })
   })
 
@@ -72,7 +73,7 @@ describe('FormularioHorario', () => {
     const usuario = userEvent.setup()
     renderFormulario()
     await completarCampos(usuario)
-    supabase.encolarFrom({ error: null })
+    vi.mocked(crearHorario).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
 
@@ -81,11 +82,14 @@ describe('FormularioHorario', () => {
     expect(inputJuntoAEtiqueta('Hora')).toHaveValue('')
   })
 
-  it('si Supabase devuelve error, lo muestra y no refresca ni vacía el formulario', async () => {
+  it('si la Server Action devuelve error, lo muestra y no refresca ni vacía el formulario', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
     await completarCampos(usuario)
-    supabase.encolarFrom({ error: { message: 'columna no existe' } })
+    vi.mocked(crearHorario).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido crear el horario: columna no existe',
+    })
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
 

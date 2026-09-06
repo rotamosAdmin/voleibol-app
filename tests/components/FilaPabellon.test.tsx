@@ -2,17 +2,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaPabellon from '@/app/admin/pabellones/FilaPabellon'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { actualizarPabellon, borrarPabellon } from '@/app/admin/pabellones/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// actualizarPabellon()/borrarPabellon() (app/admin/pabellones/actions.ts) en
+// vez de al SDK de Supabase directamente. El mensaje de error de FK
+// (mensajeErrorBorrado) ahora lo traduce la propia Server Action — el
+// componente solo muestra lo que le llega en `resultado.error`.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/pabellones/actions', () => ({
+  actualizarPabellon: vi.fn(),
+  borrarPabellon: vi.fn(),
 }))
 
 const CANCHA = {
@@ -36,8 +42,9 @@ function crearPabellon(overrides: Partial<{ id: string; nombre: string; direccio
 
 describe('FilaPabellon', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(actualizarPabellon).mockReset()
+    vi.mocked(borrarPabellon).mockReset()
   })
 
   it('renderiza sus FilaCancha hijas y el FormularioCancha para añadir otra cancha', () => {
@@ -47,7 +54,7 @@ describe('FilaPabellon', () => {
     expect(screen.getByRole('button', { name: '+ Añadir otra cancha' })).toBeInTheDocument()
   })
 
-  it('guardar sin nombre: muestra el error y no llama a update', async () => {
+  it('guardar sin nombre: muestra el error y no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     render(<FilaPabellon pabellon={crearPabellon()} />)
 
@@ -57,12 +64,12 @@ describe('FilaPabellon', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('El nombre no puede quedar vacío.')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(actualizarPabellon).not.toHaveBeenCalled()
   })
 
-  it('guardar correcto: update({ nombre, direccion }), sale de edición y refresca', async () => {
+  it('guardar correcto: llama a actualizarPabellon(id, nombre, direccion), sale de edición y refresca', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
+    vi.mocked(actualizarPabellon).mockResolvedValue({ ok: true })
     render(<FilaPabellon pabellon={crearPabellon()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
@@ -75,42 +82,24 @@ describe('FilaPabellon', () => {
 
     await screen.findByRole('button', { name: 'Editar' })
     expect(routerRefresh).toHaveBeenCalled()
-    const builder = supabase.from.mock.results[0].value
-    expect(builder.update).toHaveBeenCalledWith({ nombre: 'Pabellón Sur', direccion: 'Calle Nueva, 2' })
-    expect(builder.eq).toHaveBeenCalledWith('id', 'pabellon-1')
+    expect(actualizarPabellon).toHaveBeenCalledWith('pabellon-1', '  Pabellón Sur  ', 'Calle Nueva, 2')
   })
 
-  it('guardar con dirección vacía tras recortar: envía direccion: null', async () => {
-    const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
-    render(<FilaPabellon pabellon={crearPabellon()} />)
-
-    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
-    const [, inputDireccion] = screen.getAllByRole('textbox')
-    await usuario.clear(inputDireccion)
-    await usuario.type(inputDireccion, '   ')
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    await screen.findByRole('button', { name: 'Editar' })
-    const builder = supabase.from.mock.results[0].value
-    expect(builder.update).toHaveBeenCalledWith({ nombre: 'Pabellón Norte', direccion: null })
-  })
-
-  it('borrar con confirm() cancelado: no llama a delete', async () => {
+  it('borrar con confirm() cancelado: no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => false))
     render(<FilaPabellon pabellon={crearPabellon()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(borrarPabellon).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('borrar confirmado: borra el pabellón y refresca', async () => {
+  it('borrar confirmado: llama a borrarPabellon(id, nombre) y refresca', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarFrom({ error: null })
+    vi.mocked(borrarPabellon).mockResolvedValue({ ok: true })
     render(<FilaPabellon pabellon={crearPabellon()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
@@ -120,15 +109,17 @@ describe('FilaPabellon', () => {
     )
     await screen.findByRole('button', { name: 'Borrar' })
     expect(routerRefresh).toHaveBeenCalled()
-    const builder = supabase.from.mock.results[0].value
-    expect(builder.delete).toHaveBeenCalled()
-    expect(builder.eq).toHaveBeenCalledWith('id', 'pabellon-1')
+    expect(borrarPabellon).toHaveBeenCalledWith('pabellon-1', 'Pabellón Norte')
   })
 
-  it('borrar con error de FK: usa el mensaje de mensajeErrorBorrado', async () => {
+  it('borrar con error de FK: muestra el mensaje que devuelve la Server Action', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarFrom({ error: { code: '23503', message: 'fk violation' } })
+    vi.mocked(borrarPabellon).mockResolvedValue({
+      ok: false,
+      error:
+        'No se puede borrar "Pabellón Norte" porque todavía tiene entrenamientos, partidos u horarios asociados. Elimina primero esos elementos.',
+    })
     render(<FilaPabellon pabellon={crearPabellon()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))

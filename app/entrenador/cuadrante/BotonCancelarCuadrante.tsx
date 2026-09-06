@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { MOTIVOS_CANCELACION } from '@/lib/motivosCancelacion'
+import { cancelarCuadrante } from './actions'
 
 type Objetivo =
   | { modo: 'sesion'; sesionId: string }
@@ -25,50 +25,20 @@ export default function BotonCancelarCuadrante({
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function confirmar() {
     if (!motivo) return
     setProcesando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } =
-      objetivo.modo === 'sesion'
-        ? await supabase.rpc('cancelar_entrenamiento', { p_sesion_id: objetivo.sesionId, p_motivo: motivo })
-        : await supabase.rpc('cancelar_ocurrencia_horario', {
-            p_horario_id: objetivo.horarioId,
-            p_fecha: objetivo.fecha,
-            p_motivo: motivo,
-          })
+    const resultado = await cancelarCuadrante(objetivo, motivo, contexto)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido cancelar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
-
-    // Si al cancelar se ha resuelto algún conflicto de horario, avisa al
-    // gestor de material de que ya no hace falta que se preocupe por ello
-    // (solo aplica al modo 'sesion' — cancelar_ocurrencia_horario no
-    // devuelve incidencias porque una ocurrencia futura sin materializar no
-    // puede tener ninguna abierta todavía).
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
-    }
-
-    // Avisa al resto de entrenadores de que ha quedado libre un hueco de
-    // cancha — puramente informativo, quien quiera aprovecharlo tiene que
-    // crear su propio entrenamiento puntual a mano (ver issue #4).
-    fetch('/api/notificar-hueco-liberado', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...contexto, motivo }),
-    }).catch(() => {})
 
     setMostrarSelector(false)
     router.refresh()

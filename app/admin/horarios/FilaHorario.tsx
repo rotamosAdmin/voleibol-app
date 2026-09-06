@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { nombreDia } from '@/lib/diasSemana'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import ModalConflictoEntrenadorHabitual from './ModalConflictoEntrenadorHabitual'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
+import { guardarHorario, borrarHorario } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -39,7 +39,6 @@ export default function FilaHorario({
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
 
   async function guardar() {
@@ -55,7 +54,7 @@ export default function FilaHorario({
 
     let deshacerReasignacion = false
     if (entrenadorCambio) {
-      const decision = await pedirDecision(supabase, horario.id, entrenadorId)
+      const decision = await pedirDecision(horario.id, entrenadorId)
       if (!decision.aplicar) {
         // El admin ha cancelado el cambio del todo: no se guarda nada y se
         // vuelve a la vista normal de la fila, no se queda en edición.
@@ -66,25 +65,22 @@ export default function FilaHorario({
       deshacerReasignacion = decision.deshacerReasignacion
     }
 
-    const { error } = await supabase
-      .from('horarios_recurrentes')
-      .update({
-        equipo_id: equipoId,
-        cancha_id: canchaId,
-        dia_semana: Number(diaSemana),
-        hora_inicio: horaInicio,
-        entrenador_habitual_id: entrenadorId,
-      })
-      .eq('id', horario.id)
+    const resultado = await guardarHorario(horario.id, {
+      equipoId,
+      canchaId,
+      diaSemana: Number(diaSemana),
+      horaInicio,
+      entrenadorId,
+    })
 
-    if (error) {
+    if (!resultado.ok) {
       setProcesando(false)
-      setError('No se ha podido guardar: ' + error.message)
+      setError(resultado.error)
       return
     }
 
     if (entrenadorCambio) {
-      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id, deshacerReasignacion)
+      await sincronizarEntrenadorSesionDeHoy(horario.id, deshacerReasignacion)
     }
 
     setProcesando(false)
@@ -97,26 +93,13 @@ export default function FilaHorario({
     setProcesando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_horario_recurrente', {
-      p_horario_id: horario.id,
-    })
+    const resultado = await borrarHorario(horario.id)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido borrar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
-    }
-
-    // Si alguna sesión tenía un aviso de conflicto precisamente contra este
-    // horario, la RPC ya lo ha resuelto — avisa por email de que ya no hay
-    // conflicto, igual que al cancelar un entrenamiento.
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
     }
 
     router.refresh()

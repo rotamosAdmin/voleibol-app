@@ -2,18 +2,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioEquipo from '@/app/admin/equipos/FormularioEquipo'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { crearEquipo } from '@/app/admin/equipos/actions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// crearEquipo() (app/admin/equipos/actions.ts) en vez de al SDK de Supabase
+// directamente.
+
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/actions', () => ({
+  crearEquipo: vi.fn(),
 }))
 
 async function rellenarFormulario(usuario: ReturnType<typeof userEvent.setup>) {
@@ -25,24 +28,24 @@ async function rellenarFormulario(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('FormularioEquipo', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(crearEquipo).mockReset()
   })
 
-  it('con campos incompletos, no llama a insert y muestra el error', async () => {
+  it('con campos incompletos, no llama a la Server Action y muestra el error', async () => {
     const usuario = userEvent.setup()
     render(<FormularioEquipo />)
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir equipo' }))
 
     expect(await screen.findByText('Completa nombre, tipo de liga, categoría y género.')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(crearEquipo).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('camino feliz: crea el equipo, limpia el formulario y refresca', async () => {
+  it('camino feliz: llama a crearEquipo, limpia el formulario y refresca', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
+    vi.mocked(crearEquipo).mockResolvedValue({ ok: true })
     render(<FormularioEquipo />)
 
     await rellenarFormulario(usuario)
@@ -50,20 +53,16 @@ describe('FormularioEquipo', () => {
 
     await screen.findByRole('button', { name: 'Añadir equipo' })
     expect(routerRefresh).toHaveBeenCalled()
-
-    const builderDelInsert = supabase.from.mock.results[0].value
-    expect(builderDelInsert.insert).toHaveBeenCalledWith({
-      nombre: 'Infantil femenino A',
-      tipo_liga: 'federado',
-      categoria: 'infantil',
-      genero: 'femenino',
-    })
+    expect(crearEquipo).toHaveBeenCalledWith('Infantil femenino A', 'federado', 'infantil', 'femenino')
     expect(inputJuntoAEtiqueta('Nombre del equipo')).toHaveValue('')
   })
 
-  it('nombre duplicado (23505): muestra un mensaje específico', async () => {
+  it('nombre duplicado (23505): muestra el mensaje específico que devuelve la Server Action', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: { code: '23505', message: 'duplicate key' } })
+    vi.mocked(crearEquipo).mockResolvedValue({
+      ok: false,
+      error: 'Ya existe un equipo con ese nombre. Elige uno distinto.',
+    })
     render(<FormularioEquipo />)
 
     await rellenarFormulario(usuario)
@@ -73,9 +72,12 @@ describe('FormularioEquipo', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('otro error: muestra el mensaje genérico con el detalle', async () => {
+  it('otro error: muestra el mensaje genérico con el detalle que devuelve la Server Action', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: { code: '500', message: 'fallo de red' } })
+    vi.mocked(crearEquipo).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido crear el equipo: fallo de red',
+    })
     render(<FormularioEquipo />)
 
     await rellenarFormulario(usuario)

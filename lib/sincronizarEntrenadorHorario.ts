@@ -1,5 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import {
+  comprobarReasignacionSesionPlanificadaHoy,
+  sincronizarEntrenadorSesionPlanificadaHoy,
+} from '@/lib/actions/horarios'
 
 export type DecisionCambioEntrenador =
   | { aplicar: true; deshacerReasignacion: boolean }
@@ -23,31 +26,30 @@ export type ConflictoCambioEntrenador = {
  * La comprobación se hace ANTES de guardar `horarios_recurrentes`
  * (`p_nuevo_entrenador_habitual_id` va como parámetro explícito, no se lee
  * de la tabla) precisamente para que "Cancelar" no deje nada guardado.
+ *
+ * Hasta la techdebt #118 este hook recibía el `SupabaseClient` del
+ * navegador como parámetro; ahora invoca los Server Actions de
+ * `lib/actions/horarios.ts`, que corren en el servidor.
  */
 export function useDecisionCambioEntrenador() {
   const [conflicto, setConflicto] = useState<ConflictoCambioEntrenador | null>(null)
   const resolverRef = useRef<((decision: DecisionCambioEntrenador) => void) | null>(null)
 
   const pedirDecision = useCallback(
-    (supabase: SupabaseClient, horarioId: string, nuevoEntrenadorId: string): Promise<DecisionCambioEntrenador> => {
+    (horarioId: string, nuevoEntrenadorId: string): Promise<DecisionCambioEntrenador> => {
       return new Promise((resolve) => {
-        supabase
-          .rpc('comprobar_reasignacion_sesion_planificada_hoy', {
-            p_horario_id: horarioId,
-            p_nuevo_entrenador_habitual_id: nuevoEntrenadorId,
-          })
-          .then(({ data: reasignaciones }) => {
-            if (!reasignaciones || reasignaciones.length === 0) {
-              resolve({ aplicar: true, deshacerReasignacion: false })
-              return
-            }
-            setConflicto({ nombreActual: reasignaciones[0].entrenador_real_nombre })
-            resolverRef.current = (decision) => {
-              setConflicto(null)
-              resolverRef.current = null
-              resolve(decision)
-            }
-          })
+        comprobarReasignacionSesionPlanificadaHoy(horarioId, nuevoEntrenadorId).then((reasignaciones) => {
+          if (!reasignaciones || reasignaciones.length === 0) {
+            resolve({ aplicar: true, deshacerReasignacion: false })
+            return
+          }
+          setConflicto({ nombreActual: reasignaciones[0].entrenador_real_nombre })
+          resolverRef.current = (decision) => {
+            setConflicto(null)
+            resolverRef.current = null
+            resolve(decision)
+          }
+        })
       })
     },
     []
@@ -67,28 +69,6 @@ export function useDecisionCambioEntrenador() {
  * verdad sustituye a un entrenador ya reasignado, avisa por email al que
  * pierde la sesión de hoy.
  */
-export async function sincronizarEntrenadorSesionDeHoy(
-  supabase: SupabaseClient,
-  horarioId: string,
-  deshacerReasignacion: boolean
-) {
-  const { data: cambios } = await supabase.rpc('sincronizar_entrenador_sesion_planificada_hoy', {
-    p_horario_id: horarioId,
-    p_deshacer_reasignacion: deshacerReasignacion,
-  })
-
-  for (const cambio of cambios ?? []) {
-    fetch('/api/notificar-cambio-entrenador-sesion', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        entrenadorAnteriorId: cambio.entrenador_anterior_id,
-        entrenadorNuevoNombre: cambio.entrenador_nuevo_nombre,
-        equipoNombre: cambio.equipo_nombre,
-        pabellonNombre: cambio.pabellon_nombre,
-        canchaNombre: cambio.cancha_nombre,
-        fechaHora: cambio.fecha_hora,
-      }),
-    }).catch(() => {})
-  }
+export async function sincronizarEntrenadorSesionDeHoy(horarioId: string, deshacerReasignacion: boolean) {
+  await sincronizarEntrenadorSesionPlanificadaHoy(horarioId, deshacerReasignacion)
 }

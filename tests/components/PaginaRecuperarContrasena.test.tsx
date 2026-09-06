@@ -2,16 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaRecuperarContrasena from '@/app/recuperar-contrasena/page'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { solicitarRecuperacion } from '@/lib/actions/auth'
 
-// Cubre la issue #121 (fase 2 de la #68). El punto clave (issue #8): el
-// mensaje de éxito en pantalla debe ser idéntico tanto si el email está
-// bloqueado como si no, para no revelar si una cuenta existe/está activa.
+// Cubre la issue #121 (fase 2 de la #68) y su migración a Server Action en
+// la techdebt #118. El punto clave (issue #8) — el mensaje de éxito debe ser
+// idéntico tanto si el email está bloqueado como si no — ya no se decide en
+// este componente: solicitarRecuperacion() (lib/actions/auth.ts) no
+// devuelve nada y el componente muestra el mismo mensaje siempre que la
+// llamada termine (con o sin error); el detalle de si se ha bloqueado o no
+// se prueba en tests/lib/accesoBloqueado.test.ts.
 
-let supabase: SupabaseMock
-
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/lib/actions/auth', () => ({
+  solicitarRecuperacion: vi.fn(),
 }))
 
 const MENSAJE_EXITO = /te hemos enviado un enlace/
@@ -23,42 +25,27 @@ async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaRecuperarContrasena', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
+    vi.mocked(solicitarRecuperacion).mockReset()
   })
 
-  it('email no bloqueado: llama a resetPasswordForEmail y muestra el mensaje de éxito', async () => {
+  it('llama a solicitarRecuperacion con el email y muestra el mensaje de éxito', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ json: async () => ({ bloqueado: false }) } as Response)
+    vi.mocked(solicitarRecuperacion).mockResolvedValue(undefined)
     render(<PaginaRecuperarContrasena />)
 
     await rellenarYEnviar(usuario)
 
     expect(await screen.findByText(MENSAJE_EXITO)).toBeInTheDocument()
-    expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-      'entrenador@club.com',
-      expect.objectContaining({ redirectTo: expect.stringContaining('/restablecer-contrasena') })
-    )
+    expect(solicitarRecuperacion).toHaveBeenCalledWith('entrenador@club.com')
   })
 
-  it('email bloqueado (perfil inactivo): no envía el correo pero muestra el mismo mensaje de éxito (issue #8)', async () => {
+  it('si la Server Action falla (p. ej. error de red), muestra igualmente el mismo mensaje de éxito', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ json: async () => ({ bloqueado: true }) } as Response)
+    vi.mocked(solicitarRecuperacion).mockRejectedValue(new Error('network error'))
     render(<PaginaRecuperarContrasena />)
 
     await rellenarYEnviar(usuario)
 
     expect(await screen.findByText(MENSAJE_EXITO)).toBeInTheDocument()
-    expect(supabase.auth.resetPasswordForEmail).not.toHaveBeenCalled()
-  })
-
-  it('si /api/auth/comprobar-acceso falla (red), se trata como no bloqueado y se envía igualmente', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(fetch).mockRejectedValueOnce(new Error('network error'))
-    render(<PaginaRecuperarContrasena />)
-
-    await rellenarYEnviar(usuario)
-
-    expect(await screen.findByText(MENSAJE_EXITO)).toBeInTheDocument()
-    expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalled()
   })
 })

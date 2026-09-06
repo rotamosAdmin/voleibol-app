@@ -2,22 +2,25 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaLogin from '@/app/login/page'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { iniciarSesion } from '@/lib/actions/auth'
 
-// Cubre la issue #121 (fase 2 de la #68). El comportamiento clave a probar
-// es el bloqueo de perfiles inactivos (issue #8): debe ser indistinguible de
-// unas credenciales incorrectas, sin ninguna pista del motivo real.
+// Cubre la issue #121 (fase 2 de la #68) y su migración a Server Action en
+// la techdebt #118. El comportamiento clave (issue #8) — perfil inactivo
+// indistinguible de credenciales incorrectas — ya no se decide en este
+// componente: iniciarSesion() (lib/actions/auth.ts) resuelve siempre con el
+// mismo mensaje genérico en ambos casos, y es lo único que este test puede
+// observar; el detalle de que además audite el intento y cierre la sesión
+// se prueba en tests/lib/accesoBloqueado.test.ts.
 
 const routerPush = vi.fn()
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/lib/actions/auth', () => ({
+  iniciarSesion: vi.fn(),
 }))
 
 async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>) {
@@ -28,47 +31,41 @@ async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('PaginaLogin', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerPush.mockClear()
     routerRefresh.mockClear()
+    vi.mocked(iniciarSesion).mockReset()
   })
 
   it('credenciales incorrectas: muestra el error y no navega', async () => {
     const usuario = userEvent.setup()
-    supabase.auth.signInWithPassword = vi.fn(() =>
-      Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } })
-    )
+    vi.mocked(iniciarSesion).mockResolvedValue({ ok: false, error: 'Email o contraseña incorrectos.' })
     render(<PaginaLogin />)
 
     await rellenarYEnviar(usuario)
 
     expect(await screen.findByText('Email o contraseña incorrectos.')).toBeInTheDocument()
     expect(routerPush).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('perfil inactivo: audita el intento, cierra la sesión y muestra el mismo mensaje que credenciales incorrectas (issue #8)', async () => {
+  it('perfil inactivo: muestra el mismo mensaje genérico que credenciales incorrectas (issue #8)', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ data: { activo: false }, error: null })
+    vi.mocked(iniciarSesion).mockResolvedValue({ ok: false, error: 'Email o contraseña incorrectos.' })
     render(<PaginaLogin />)
 
     await rellenarYEnviar(usuario)
 
     expect(await screen.findByText('Email o contraseña incorrectos.')).toBeInTheDocument()
-    expect(fetch).toHaveBeenCalledWith('/api/auth/registrar-intento-login-bloqueado', { method: 'POST' })
-    expect(supabase.auth.signOut).toHaveBeenCalled()
     expect(routerPush).not.toHaveBeenCalled()
   })
 
-  it('camino feliz: perfil activo navega a "/"', async () => {
+  it('camino feliz: navega a "/"', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ data: { activo: true }, error: null })
+    vi.mocked(iniciarSesion).mockResolvedValue({ ok: true })
     render(<PaginaLogin />)
 
     await rellenarYEnviar(usuario)
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/'))
     expect(routerRefresh).toHaveBeenCalled()
-    expect(supabase.auth.signOut).not.toHaveBeenCalled()
   })
 })

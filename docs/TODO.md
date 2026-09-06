@@ -60,8 +60,9 @@
 - **Notificación por Telegram al gestor de material.**
   Descripción: alternativa más inmediata que el email. No hay ninguna
   integración de Telegram en el código actual.
-  Archivos afectados: `app/api/notificar-incidencia/route.ts` (añadir envío),
-  nueva variable de entorno para el token del bot y el `chat_id`.
+  Archivos afectados: `lib/notificarIncidencia.ts` (`notificarIncidencia()`,
+  añadir envío), nueva variable de entorno para el token del bot y el
+  `chat_id`.
   Dificultad: 2/5. Impacto: medio.
 
 - **Aviso proactivo de sesiones no registradas.**
@@ -74,10 +75,10 @@
 
 - **Emails con remitente propio del club.**
   Descripción: el envío de incidencias sigue usando Gmail SMTP personal
-  (`smtp.gmail.com` hardcodeado en `app/api/notificar-incidencia/route.ts`),
-  no un dominio propio del club.
-  Archivos afectados: `app/api/notificar-incidencia/route.ts`. Depende de que
-  el club consiga un dominio propio (restricción externa, no técnica).
+  (`smtp.gmail.com` hardcodeado en `lib/notificarIncidencia.ts`), no un
+  dominio propio del club.
+  Archivos afectados: `lib/notificarIncidencia.ts`. Depende de que el club
+  consiga un dominio propio (restricción externa, no técnica).
   Dificultad: 2/5. Impacto: bajo/medio (cosmético, no funcional).
 
 ## Prioridad baja
@@ -108,8 +109,9 @@
   ninguno lo detectara — el flujo completamente manual evita esa condición de
   carrera sin necesitar ningún candado nuevo en `sesiones`.
   Archivos afectados: `lib/notificarIncidencia.ts` (`notificarHuecoLiberado`),
-  `app/api/notificar-hueco-liberado/route.ts`, probablemente una nueva ruta
-  que reutilice `crear_entrenamiento_puntual()` tras verificar el hueco.
+  `app/entrenador/cuadrante/actions.ts` (`cancelarCuadrante`, que la llama),
+  probablemente una nueva ruta que reutilice `crear_entrenamiento_puntual()`
+  tras verificar el hueco.
   Dificultad: 3/5 (la lógica de creación ya existe; lo difícil es la
   concurrencia). Impacto: bajo (mejora de comodidad, no bloqueante).
 

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { crearPabellon as crearPabellonAction } from './actions'
 
 export default function FormularioPabellon() {
   const [nombre, setNombre] = useState('')
@@ -15,7 +15,6 @@ export default function FormularioPabellon() {
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function crearPabellon(evento: React.FormEvent) {
     evento.preventDefault()
@@ -28,44 +27,32 @@ export default function FormularioPabellon() {
     setError(null)
     setGuardando(true)
 
-    const { data: pabellon, error: errorPabellon } = await supabase
-      .from('pabellones')
-      .insert({ nombre: nombre.trim(), direccion: direccion.trim() || null })
-      .select('id')
-      .single()
-
-    if (errorPabellon || !pabellon) {
-      setGuardando(false)
-      setError('No se ha podido crear el pabellón: ' + errorPabellon?.message)
-      return
-    }
-
-    const canchasACrear =
+    const canchas =
       numeroCanchas === 1
         ? [{
-            pabellon_id: pabellon.id, nombre: 'Pista única',
-            balones_v4000: Number(v4000Pista1) || 0,
-            balones_v5000: Number(v5000Pista1) || 0,
+            nombre: 'Pista única',
+            balonesV4000: Number(v4000Pista1) || 0,
+            balonesV5000: Number(v5000Pista1) || 0,
           }]
         : [
             {
-              pabellon_id: pabellon.id, nombre: 'Pista 1',
-              balones_v4000: Number(v4000Pista1) || 0,
-              balones_v5000: Number(v5000Pista1) || 0,
+              nombre: 'Pista 1',
+              balonesV4000: Number(v4000Pista1) || 0,
+              balonesV5000: Number(v5000Pista1) || 0,
             },
             {
-              pabellon_id: pabellon.id, nombre: 'Pista 2',
-              balones_v4000: Number(v4000Pista2) || 0,
-              balones_v5000: Number(v5000Pista2) || 0,
+              nombre: 'Pista 2',
+              balonesV4000: Number(v4000Pista2) || 0,
+              balonesV5000: Number(v5000Pista2) || 0,
             },
           ]
 
-    const { error: errorCanchas } = await supabase.from('canchas').insert(canchasACrear)
+    const resultado = await crearPabellonAction(nombre, direccion, canchas)
 
     setGuardando(false)
 
-    if (errorCanchas) {
-      setError('El pabellón se creó, pero hubo un problema creando las canchas: ' + errorCanchas.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

@@ -2,26 +2,31 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonBorrarPuntual from '@/app/admin/cuadrante/BotonBorrarPuntual'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente reutiliza
+// borrarEntrenamientoPuntual() del módulo equipos (app/admin/equipos/[id]/
+// actions.ts) — es la misma operación (borrar un entrenamiento puntual por
+// sesionId) que ya usa FilaEntrenamientoPuntual.tsx, sin duplicar la Server
+// Action.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  borrarEntrenamientoPuntual: vi.fn(),
 }))
 
 describe('BotonBorrarPuntual', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(borrarEntrenamientoPuntual).mockReset()
   })
 
-  it('sin confirmar, no llama a la RPC', async () => {
+  it('sin confirmar, no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => false))
     render(<BotonBorrarPuntual sesionId="s1" balonesPerdidos={0} incidenciasAbiertas={0} />)
@@ -29,7 +34,7 @@ describe('BotonBorrarPuntual', () => {
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     expect(confirm).toHaveBeenCalledWith('¿Borrar este entrenamiento puntual?')
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(borrarEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
@@ -45,44 +50,25 @@ describe('BotonBorrarPuntual', () => {
     )
   })
 
-  it('confirmado: llama a borrar_entrenamiento_puntual y refresca', async () => {
+  it('confirmado: llama a borrarEntrenamientoPuntual(sesionId) y refresca', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({ data: [], error: null })
+    vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({ ok: true })
     render(<BotonBorrarPuntual sesionId="s1" balonesPerdidos={0} incidenciasAbiertas={0} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(supabase.rpc).toHaveBeenCalledWith('borrar_entrenamiento_puntual', { p_sesion_id: 's1' })
+    expect(borrarEntrenamientoPuntual).toHaveBeenCalledWith('s1')
   })
 
-  it('con incidencias resueltas al borrar, notifica cada una', async () => {
+  it('con error de la Server Action, muestra el mensaje y no refresca', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({
-      data: [{ incidencia_id: 'inc-1' }, { incidencia_id: 'inc-2' }],
-      error: null,
+    vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido borrar: fallo de red',
     })
-    render(<BotonBorrarPuntual sesionId="s1" balonesPerdidos={0} incidenciasAbiertas={2} />)
-
-    await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
-
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-conflicto-resuelto',
-      expect.objectContaining({ body: JSON.stringify({ incidenciaId: 'inc-1' }) })
-    )
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-conflicto-resuelto',
-      expect.objectContaining({ body: JSON.stringify({ incidenciaId: 'inc-2' }) })
-    )
-  })
-
-  it('con error de la RPC, muestra el mensaje y no refresca', async () => {
-    const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({ data: null, error: { message: 'fallo de red' } })
     render(<BotonBorrarPuntual sesionId="s1" balonesPerdidos={0} incidenciasAbiertas={0} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))

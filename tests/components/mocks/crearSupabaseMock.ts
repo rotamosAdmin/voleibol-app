@@ -60,11 +60,14 @@ export function crearSupabaseMock() {
     from,
     rpc,
     auth: {
+      // getUser() la sigue usando FormularioIncidencia.tsx (fuera de alcance
+      // de la techdebt #118, ver issue #70) — el resto de métodos de auth
+      // (signInWithPassword/signOut/updateUser/resetPasswordForEmail) se
+      // retiraron de aquí al migrar a Server Actions las pantallas de
+      // login/recuperación/restablecimiento, los botones de cerrar sesión y
+      // FilaEntrenador.tsx: sus tests mockean los módulos de acciones
+      // correspondientes en vez de este cliente.
       getUser: vi.fn(() => Promise.resolve({ data: { user: { id: 'usuario-test' } }, error: null })),
-      signInWithPassword: vi.fn(() => Promise.resolve({ data: {}, error: null })),
-      signOut: vi.fn(() => Promise.resolve({ error: null })),
-      resetPasswordForEmail: vi.fn(() => Promise.resolve({ data: {}, error: null })),
-      updateUser: vi.fn(() => Promise.resolve({ data: {}, error: null })),
     },
     storage: {
       from: vi.fn(() => ({ upload: storageUpload, getPublicUrl: storageGetPublicUrl })),

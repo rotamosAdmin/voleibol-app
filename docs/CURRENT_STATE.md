@@ -5,7 +5,9 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/127-ultimos-test-funcionales`.
+última tarea revisada: `techdebt/118-mover-acceso-datos-navegador-servidor`
+(fase 1 de la épica #33, cerrada del todo — ver sección "Independencia de
+Supabase" más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -41,19 +43,15 @@ horarios, entrenadores, incidencias y estadísticas.
   cubiertos. Cada intento bloqueado en login o recuperación se audita en la
   tabla nueva `historial_intentos_acceso_bloqueado` (sin pantalla de
   admin para consultarla, a propósito — se mira directamente en Supabase).
-  La comprobación por email sin sesión usa una ruta API con
-  `SUPABASE_SERVICE_ROLE_KEY` (`app/api/auth/comprobar-acceso`) en vez de
-  una función SQL nueva, por decisión explícita de Oiane. Script
-  `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado en el
-  proyecto real de Supabase. `proxy.ts` intercepta toda petición sin sesión
-  salvo las rutas listadas en `RUTAS_PUBLICAS` — incluidas las API, por eso
-  `/api/auth/comprobar-acceso` está en esa lista (se llama sin sesión) y
-  `/api/auth/registrar-intento-login-bloqueado` está exenta solo del
-  chequeo de `activo` (`RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO`, sigue exigiendo
-  sesión) — omitir una ruta nueva bajo `/api/auth/` de estas listas, según
-  corresponda, rompe su llamada. Ver `docs/TODO.md` para el detalle
-  completo, incluida la corrección de un cuelgue detectado al probar con un
-  usuario real.
+  La comprobación por email sin sesión usa `SUPABASE_SERVICE_ROLE_KEY` en
+  vez de una función SQL nueva, por decisión explícita de Oiane — desde la
+  techdebt #118 vive en `lib/auth/accesoBloqueado.ts`, invocada por los
+  Server Actions de `lib/actions/auth.ts` (antes, en dos rutas API bajo
+  `/api/auth/*` llamadas por `fetch()` desde el navegador, ya retiradas).
+  Script `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado en
+  el proyecto real de Supabase. Ver `docs/TODO.md` para el detalle completo,
+  incluida la corrección de un cuelgue detectado al probar con un usuario
+  real.
 - Generación automática de sesiones diarias a partir de horarios recurrentes,
   con cálculo de balones disponibles y tipo de balón al vuelo
   (`lib/generarSesiones.ts`).
@@ -130,14 +128,16 @@ horarios, entrenadores, incidencias y estadísticas.
   deshacer. Email a todos los
   entrenadores activos (excepto quien cancela) avisando de que el hueco ha
   quedado libre (`lib/notificarIncidencia.ts` →
-  `notificarHuecoLiberado()`, ruta `/api/notificar-hueco-liberado`). Al
+  `notificarHuecoLiberado()`, llamada directamente desde la Server Action
+  correspondiente desde la techdebt #118 — ya no hay ruta API de por
+  medio). Al
   deshacer (`BotonDeshacerCancelacion.tsx` y el flujo equivalente de
   `PantallaSesion.tsx`) también hace falta indicar un motivo, de una lista
   de 2 valores (`ya_no_aplica_motivo` | `cancelado_por_error`,
   `lib/motivosDeshacerCancelacion.ts`), y se envía el email simétrico a
   todos los entrenadores activos avisando de que el hueco ya no está
   disponible porque el entrenamiento finalmente sí se va a realizar
-  (`notificarHuecoOcupado()`, ruta `/api/notificar-hueco-ocupado`). Se
+  (`notificarHuecoOcupado()`, misma llamada directa). Se
   conserva la nota de hora real distinta a la habitual, sin cambios.
 - Los emails de "hueco de entrenamiento libre" y "hueco de entrenamiento ya
   no disponible" (`notificarHuecoLiberado()` / `notificarHuecoOcupado()`,
@@ -196,9 +196,10 @@ horarios, entrenadores, incidencias y estadísticas.
   entrenador). Cuando el admin elige "cambiar también esta sesión", se
   envía un email al entrenador saliente avisando de que ha dejado de llevar
   el entrenamiento de hoy (`lib/notificarIncidencia.ts` →
-  `notificarCambioEntrenadorSesion()`, ruta
-  `/api/notificar-cambio-entrenador-sesion`) — en el resto de casos no se
-  notifica a nadie. Verificado con datos reales antes de implementar
+  `notificarCambioEntrenadorSesion()`, llamada directamente desde
+  `lib/actions/horarios.ts` desde la techdebt #118 — ya no hay ruta API de
+  por medio) — en el resto de casos no se notifica a nadie. Verificado con
+  datos reales antes de implementar
   (criterio de verificación previa de la issue #79) que la versión anterior
   del mecanismo, restringida a sesiones `pendiente`, era ciega a una sesión
   ya reasignada y puesta `en_curso`: ni preguntaba ni sincronizaba,
@@ -231,7 +232,9 @@ horarios, entrenadores, incidencias y estadísticas.
   los puntuales igual que el resto.
 - Incidencias con foto (Red/Poste/Material/Otra), subida a Storage
   (bucket `incidencias`) y notificación por email HTML a los admins
-  (`app/api/notificar-incidencia`).
+  (`notificarIncidencia()`, `lib/notificarIncidencia.ts`, llamada
+  directamente desde `app/entrenador/incidencia/nueva/actions.ts` desde la
+  techdebt #118).
 - Panel de administración completo: CRUD de equipos, pabellones, canchas,
   horarios recurrentes; invitación de entrenadores por email
   (`app/api/entrenadores`); activar/desactivar cuenta; envío de enlace de
@@ -422,72 +425,60 @@ técnica".
 
 ## Tests de componentes (techdebt #68)
 
-Hasta la historia #68, `vitest.config.mts` solo tenía tests de integración
-contra Supabase local real (`tests/rpc`, `tests/api`) — ningún Client
-Component tenía test funcional propio, pese a haber lógica de estado no
-trivial en varios de ellos (bug #84, issues #71/#79/#80, todos detectados
-manualmente). Se añadió un segundo proyecto de Vitest (`environment: 'jsdom'`,
-React Testing Library, cliente de Supabase mockeado) bajo
-`tests/components/`, cubriendo primero (fase 1) los componentes de mayor
-historial de bugs: `FormularioHorarioEquipo`/`FilaHorarioEquipo`,
+Segundo proyecto de Vitest (`environment: 'jsdom'`, React Testing Library,
+bajo `tests/components/`) además del de integración contra Supabase local
+real — hasta la #68 ningún Client Component tenía test funcional propio,
+pese a haber lógica de estado no trivial en varios (bug #84, issues
+#71/#79/#80, todos detectados manualmente). Los **30 de 30** Client
+Components del repositorio tienen ya test funcional propio: fase 1 (los de
+mayor historial de bugs — `FormularioHorarioEquipo`/`FilaHorarioEquipo`,
 `ModalConflictoEntrenadorHabitual` + `lib/sincronizarEntrenadorHorario.ts`,
-`BotonCancelarCuadrante`/`BotonDeshacerCuadrante`, `FormularioIncidencia` y
-`BotonDeshacerCancelacion`. La fase 2 (sub-historias #121-#127) va cubriendo
-el resto; la #121 (rama `techdebt/121-test-autenticacion`) añadió las 3
-pantallas de autenticación (`PaginaLogin`, `PaginaRecuperarContrasena`,
-`PaginaRestablecerContrasena`), centradas en que el bloqueo de un perfil
-inactivo (issue #8) sea indistinguible de credenciales incorrectas/cuenta
-inexistente en las tres; la #122 (rama
-`techdebt/122-test-pantalla-sesion-entrenador`) añadió `PantallaSesion.tsx`
-(contadores de balones, reasignación y su caso de pérdida de acceso, nota de
-hora real, cancelar/deshacer cancelación con motivo y sus avisos, y
-finalizar); la #123 (rama `techdebt/123-test-entreno-puntual`) añadió
-`PaginaEntrenamientoPuntual` (`app/entrenador/puntual/page.tsx`): auto-
-selección de cancha con un único resultado, cálculo/ajuste de la hora fin
-por defecto, las cuatro validaciones antes de llamar a ninguna RPC (campos
-incompletos, duración inválida, más de 3 horas, fecha/hora ya pasada), el
-camino feliz con el payload exacto a `crear_entrenamiento_puntual`
-(incluido el tipo de balón según la liga del equipo, también con "Otro
-equipo del club…"), el flujo de conflicto de horario con `confirm()`
-(aceptado y rechazado) y el aviso por email al gestor de material cuando la
-RPC deja creada la incidencia de conflicto, y el manejo de error de ambas
-RPC; y la #124 (rama `techdebt/124-test-crud-equipos`) añadió los 4 Client
-Components del CRUD de equipos: `FormularioEquipo`/`FilaEquipo`
-(`app/admin/equipos/` — alta, edición inline y borrado de un equipo,
-errores `23505`/`23503` incluidos) y `EditarEntrenadoresEquipo`/
-`FilaEntrenamientoPuntual` (`app/admin/equipos/[id]/` — asignación de
-entrenador principal/segundo y borrado de un entrenamiento puntual, con su
-aviso por email de conflicto resuelto); y la #125 (rama
-`techdebt/125-test-crud-pabellones`) añadió los 4 Client Components del
-CRUD de pabellones y canchas (`app/admin/pabellones/`):
-`FormularioPabellon`/`FilaPabellon` (alta con 1 o 2 canchas, edición
-inline y borrado de un pabellón) y `FilaCancha`/`FormularioCancha`
-(edición, borrado y alta de una cancha adicional, con su inventario de
-balones V4000/V5000); y la #126 (rama
-`techdebt/126-test-horarios-planificados`) añadió los 4 Client Components
-de "horarios planificados" en vista plana e importación CSV:
-`SelectoresHorario`/`FormularioHorario`/`FilaHorario`
-(`app/admin/horarios/`) — alta, edición inline con el mismo mecanismo de
-cambio de entrenador habitual que `FilaHorarioEquipo` (issues #71/#79,
-salvo que aquí no hay comprobación de solapamiento en cliente antes de
-guardar) y borrado vía RPC `borrar_horario_recurrente`; y
-`PaginaImportarHorarios` (`app/admin/cuadrante/importar/page.tsx`) —
-estado del botón según haya archivo elegido, payload a
-`/api/importar-horarios`, resumen de resultados, error de la API y
-descarga de la plantilla de ejemplo; y la #127 (rama
-`techdebt/127-ultimos-test-funcionales`) añadió los últimos Client
-Components pendientes: `FilaEntrenador`/`FormularioEntrenador`
-(gestión de entrenadores, admin), `FilaIncidencia` (resolución de
-incidencias, admin), `BotonCerrarSesionAdmin`/`BotonCerrarSesion` y, aunque
-no formaba parte del alcance de la issue #127 en GitHub, también
-`BotonBorrarPuntual` (`app/admin/cuadrante/`) — era el único Client
-Component de los 30 que seguía sin test, así que se cubrió en la misma
-rama para no dejar el 30/30 incompleto. En total, los **30 de 30** Client
-Components del repositorio tienen ya test funcional propio — fase 2 de la
-techdebt #68 cerrada del todo. Detalle técnico completo (por qué dos
-proyectos, qué mockea el nuevo, qué cubre cada issue) en
-`docs/ARCHITECTURE.md`, sección "Tests". `npm run test` sigue ejecutando
+`BotonCancelarCuadrante`/`BotonDeshacerCuadrante`, `FormularioIncidencia`,
+`BotonDeshacerCancelacion`) y fase 2 (sub-historias #121-#127: pantallas de
+autenticación centradas en el bloqueo de perfiles inactivos — issue #8,
+`PantallaSesion`, entrenamiento puntual, CRUD de equipos, CRUD de
+pabellones, horarios planificados + importación CSV, y el resto de
+componentes de administración — entrenadores, incidencias, cierre de
+sesión y borrado de puntual). Detalle técnico completo (por qué dos
+proyectos, qué mockea cada uno, qué cubre cada issue) en
+`docs/ARCHITECTURE.md`, sección "Tests"; crónica issue por issue de la fase
+2 en `docs/historico/CURRENT_STATE.md`. `npm run test` sigue ejecutando
 toda la suite (ambos proyectos) sin cambios de comando.
+
+## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
+
+Primera fase de la épica #33 ("Independencia de Supabase"): mover el
+acceso a datos que hacían los Client Components directamente contra el SDK
+de Supabase (navegador) a Server Actions (servidor), sin tocar Auth ni RLS
+todavía. Los 26 Client Components identificados usan ya Server Actions,
+organizadas una por módulo (auth, pabellones, equipos, horarios,
+entrenadores, incidencias, cuadrante, sesión, puntual) — detalle completo
+(fichero, funciones, componente sustituido) en `docs/ARCHITECTURE.md`,
+sección "Server Actions". Quedan dos excepciones documentadas, cada una
+acotada a una sola llamada directa al SDK: `FormularioIncidencia.tsx`
+(issue #70, solo la subida de foto a Storage) y
+`app/restablecer-contrasena/page.tsx` (inherente al flujo de enlace de
+recuperación de Supabase, no depende de ninguna tarea futura).
+
+Las dos rutas API que hacían de intermediario del módulo auth
+(`/api/auth/comprobar-acceso`, `/api/auth/registrar-intento-login-bloqueado`)
+y las 5 rutas de notificación por email (`/api/notificar-*`) se retiraron
+por quedar sin ningún llamador; su lógica pasó a `lib/auth/accesoBloqueado.ts`
+(ver `docs/DATABASE.md`, tabla `historial_intentos_acceso_bloqueado`) y a
+llamadas directas a `lib/notificarIncidencia.ts` respectivamente. `proxy.ts`
+se simplificó en consecuencia (ver `docs/ARCHITECTURE.md`, sección
+"Proxy"). Brecha de cobertura conocida y deliberada: los tests de
+integración de esas 5 rutas de notificación se borraron junto con ellas; la
+propiedad de seguridad que probaban (control de acceso, que
+`canceladoPorId`/`deshechoPorId` salga de la sesión) la conserva cada Server
+Action resolviendo su propio `user.id`, sin test dedicado — ver
+`docs/ARCHITECTURE.md`, sección "Tests".
+
+Crónica completa módulo a módulo, incluidas las dos correcciones detectadas
+al repasar el árbol completo antes de cerrar la historia
+(`BotonDeshacerCancelacion.tsx` sin migrar, y `FormularioIncidencia.tsx`
+dejado por error sin tocar salvo la excepción de Storage), en
+`docs/historico/CURRENT_STATE.md`.
 
 ## Documentación reestructurada (techdebt #129)
 
@@ -509,3 +500,15 @@ anterior de ambos queda conservada en `docs/historico/` (carpeta nueva,
 añadida a `.gitignore` — solo local, no se sube al repositorio).
 `docs/schema.sql` no se ha tocado por ser un volcado técnico, no prosa de
 documentación.
+
+Segunda pasada de condensación (cierre de la techdebt #118): tras la fase 1
+de "Independencia de Supabase" y el cierre de la fase 2 de la #68 (tests
+funcionales), `docs/ARCHITECTURE.md` y `docs/CURRENT_STATE.md` habían
+vuelto a acumular una narrativa módulo a módulo / issue a issue de ambas
+historias, repetida casi igual entre los dos documentos. Se ha aplicado el
+mismo criterio que la #129: las secciones "Server Actions" y "Tests" de
+`docs/ARCHITECTURE.md`, y "Independencia de Supabase" y "Tests de
+componentes" de este documento, quedan como referencia del estado actual
+(tabla de ficheros/funciones, resumen de cobertura); la crónica completa
+anterior de ambos documentos se conserva en `docs/historico/ARCHITECTURE.md`
+y `docs/historico/CURRENT_STATE.md`.

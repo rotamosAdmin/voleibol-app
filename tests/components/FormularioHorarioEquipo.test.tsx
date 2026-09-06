@@ -2,18 +2,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorarioEquipo from '@/app/admin/equipos/[id]/FormularioHorarioEquipo'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/equipos/[id]/actions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// comprobarSolapamientoHorarios()/crearHorarioEquipo()
+// (app/admin/equipos/[id]/actions.ts) en vez de al SDK de Supabase
+// directamente.
+
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  comprobarSolapamientoHorarios: vi.fn(),
+  crearHorarioEquipo: vi.fn(),
 }))
 
 const PABELLON_UNA_CANCHA = {
@@ -56,8 +61,9 @@ async function elegirPabellonYEntrenador(usuario: ReturnType<typeof userEvent.se
 
 describe('FormularioHorarioEquipo', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset()
+    vi.mocked(crearHorarioEquipo).mockReset()
   })
 
   it('al elegir un pabellón de una sola cancha, la asigna automáticamente y no muestra el selector de cancha (regresión #84)', async () => {
@@ -87,14 +93,15 @@ describe('FormularioHorarioEquipo', () => {
 
     fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
     fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:00' } })
-    supabase.encolarFrom({ data: [], error: null }) // comprobación de solape: sin conflictos
-    supabase.encolarFrom({ data: null, error: null }) // insert
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [] })
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    const payloadInsertado = supabase.from.mock.results[1].value.insert.mock.calls[0][0]
-    expect(payloadInsertado.cancha_id).toBe('cancha-1')
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(
+      expect.objectContaining({ canchaId: 'cancha-1' })
+    )
   })
 
   it('al fijar la hora de inicio sin hora de fin todavía, sugiere +90 minutos', async () => {
@@ -130,7 +137,7 @@ describe('FormularioHorarioEquipo', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
     expect(await screen.findByText('Un entrenamiento no puede durar más de 3 horas.')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(comprobarSolapamientoHorarios).not.toHaveBeenCalled()
   })
 
   it('si hay un horario que se solapa en la misma cancha, muestra el conflicto y no crea el horario', async () => {
@@ -141,8 +148,9 @@ describe('FormularioHorarioEquipo', () => {
     fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
     fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
 
-    supabase.encolarFrom({
-      data: [
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
+      ok: true,
+      existentes: [
         {
           id: 'horario-existente',
           dia_semana: 1,
@@ -153,14 +161,12 @@ describe('FormularioHorarioEquipo', () => {
           equipos: { nombre: 'Alevín A' },
         },
       ],
-      error: null,
     })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
     expect(await screen.findByText(/se solapa con Alevín A/)).toBeInTheDocument()
-    // Solo se ha consultado disponibilidad — nunca se ha llegado al insert.
-    expect(supabase.from).toHaveBeenCalledTimes(1)
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
@@ -172,21 +178,20 @@ describe('FormularioHorarioEquipo', () => {
     fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
     fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
 
-    supabase.encolarFrom({ data: [], error: null }) // sin conflictos
-    supabase.encolarFrom({ data: null, error: null }) // insert
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [] })
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    const segundaLlamadaFrom = supabase.from.mock.results[1].value
-    expect(segundaLlamadaFrom.insert).toHaveBeenCalledWith(
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({
-        equipo_id: 'equipo-1',
-        cancha_id: 'cancha-1',
-        dia_semana: 1,
-        hora_inicio: '18:00',
-        duracion_minutos: 90,
-        entrenador_habitual_id: 'ent-1',
+        equipoId: 'equipo-1',
+        canchaId: 'cancha-1',
+        diaSemana: 1,
+        horaInicio: '18:00',
+        duracionMinutos: 90,
+        entrenadorId: 'ent-1',
       })
     )
   })

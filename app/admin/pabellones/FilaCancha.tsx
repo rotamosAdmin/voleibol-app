@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
-import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
+import { actualizarCancha, borrarCancha } from './actions'
 
 type Cancha = {
   id: string
@@ -22,7 +21,6 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function guardar() {
     if (!nombre.trim()) {
@@ -32,19 +30,12 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
     setGuardando(true)
     setError(null)
 
-    const { error } = await supabase
-      .from('canchas')
-      .update({
-        nombre: nombre.trim(),
-        balones_v4000: Number(v4000) || 0,
-        balones_v5000: Number(v5000) || 0,
-      })
-      .eq('id', cancha.id)
+    const resultado = await actualizarCancha(cancha.id, nombre, Number(v4000) || 0, Number(v5000) || 0)
 
     setGuardando(false)
 
-    if (error) {
-      setError('Error al guardar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     setEditando(false)
@@ -61,9 +52,9 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
 
   async function borrar() {
     if (!confirm(`¿Borrar la cancha "${cancha.nombre}"?`)) return
-    const { error } = await supabase.from('canchas').delete().eq('id', cancha.id)
-    if (error) {
-      setError(mensajeErrorBorrado(error, cancha.nombre))
+    const resultado = await borrarCancha(cancha.id, cancha.nombre)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     router.refresh()
