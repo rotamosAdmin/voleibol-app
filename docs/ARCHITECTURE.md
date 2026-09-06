@@ -201,10 +201,36 @@ tienen necesidades de entorno incompatibles entre sí:
   sobre un pabellón ya existente. `FormularioCancha.tsx` no usa `<label>`
   en sus campos (solo `placeholder`), a diferencia del resto de
   formularios de esta capa — su test localiza los campos por
-  `getByPlaceholderText`, no por `porEtiqueta`. Los 10 Client Components
-  restantes quedan sin test funcional propio, repartidos en 2 sub-historias
-  de la #68 ya creadas (issues #126-#127) — ver `docs/TODO.md`, deuda
-  técnica, para el alcance pendiente (fase 2).
+  `getByPlaceholderText`, no por `porEtiqueta`; y (issue #126, rama
+  `techdebt/126-test-horarios-planificados`) los componentes de "horarios
+  planificados" en vista plana e importación CSV: `SelectoresHorario`
+  (`app/admin/horarios/`) — bloque de selects compartido por
+  `FormularioHorario`/`FilaHorario` (auto-selección de cancha única,
+  ocultar el select de cancha si solo hay una, reset de cancha al cambiar
+  de pabellón, preselección del pabellón correcto al editar un horario ya
+  guardado — reimplementación paralela de la misma lógica que
+  `FormularioHorarioEquipo`/`FilaHorarioEquipo` para la ficha de equipo, sin
+  compartir código entre ambas, anotado como deuda menor en
+  `docs/TODO.md`); `FormularioHorario` — alta de un horario planificado
+  (validación de campos, payload de `.insert()`, reset del formulario y
+  error de Supabase); `FilaHorario` — edición inline y borrado (RPC
+  `borrar_horario_recurrente`, con aviso de "conflicto resuelto" por cada
+  incidencia devuelta), y el mismo mecanismo de cambio de entrenador
+  habitual que `FilaHorarioEquipo` (`useDecisionCambioEntrenador` +
+  `ModalConflictoEntrenadorHabitual`, issues #71/#79) — a diferencia de
+  `FilaHorarioEquipo`, aquí `guardar()` no hace ninguna comprobación de
+  solapamiento de horario en cliente antes del `.update()`, asimetría
+  vigente entre ambas versiones que el test fija tal cual está hoy; y
+  `PaginaImportarHorarios` (`app/admin/cuadrante/importar/page.tsx`) —
+  estado del botón "Importar" según haya o no archivo elegido, payload
+  exacto a `/api/importar-horarios` (el parseo/validación de CSV en sí ya
+  lo cubre `tests/api/importarHorarios.test.ts` contra Supabase local
+  real), render del resumen de resultados, error de la API, y la descarga
+  de la plantilla de ejemplo (Blob + `URL.createObjectURL`, mockeados en el
+  propio test — jsdom no los implementa de forma utilizable). Los 6 Client
+  Components restantes quedan sin test funcional propio, en la sub-historia
+  #127 ya creada — ver `docs/TODO.md`, deuda técnica, para el alcance
+  pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la
