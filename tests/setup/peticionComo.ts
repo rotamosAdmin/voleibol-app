@@ -92,3 +92,21 @@ export async function peticionSinSesion<T>(
   const request = construirRequest(init)
   return almacenCookiePeticion.run('', () => handler(request))
 }
+
+/**
+ * Igual que peticionComo(), pero para invocar directamente una Server Action
+ * ('use server') en vez de un Route Handler — `accion` no recibe ningún
+ * `Request`, así que no hace falta construir uno.
+ */
+export async function accionComo<T>(usuario: keyof typeof USUARIOS_PRUEBA, accion: () => Promise<T>): Promise<T> {
+  const cliente = await clienteComo(usuario)
+  const {
+    data: { session },
+    error,
+  } = await cliente.auth.getSession()
+  if (error || !session) {
+    throw new Error(`No se pudo obtener la sesión de prueba de "${usuario}": ${error?.message}`)
+  }
+
+  return almacenCookiePeticion.run(construirCookieSesion(session), accion)
+}

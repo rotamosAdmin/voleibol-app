@@ -5,10 +5,11 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/150-app-current-user-id` (sub-issue 119.2
+última tarea revisada: `techdebt/151-auth-entrenadores` (sub-issue 119.3
 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
-estándar", fase 2 de la #33 — ver sección "Driver Postgres directo
-(techdebt #149)" más abajo).
+estándar", fase 2 de la #33 — primer módulo migrado de verdad al driver
+`pg`, ver sección "Migración a pg — Auth y gestión de entrenadores
+(techdebt #151)" más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -19,8 +20,8 @@ al cuerpo).
 **Stack confirmado en código:** Next.js 16.3.3 (App Router) · React 19.2.8 ·
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
-2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura sin
-llamadores todavía) · `nodemailer` 9.0.6 para email.
+2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura; con
+llamadores reales desde la techdebt #151) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -465,11 +466,47 @@ fijo en CI). Test de regresión de aislamiento del pool en
 
 La sub-issue 119.2 (techdebt #150) ya desacopló RLS y las 13 funciones
 `SECURITY DEFINER` de `auth.uid()`/`auth.role() = 'authenticated'`
-mediante el shim `app_current_user_id()` — no-op mientras ningún llamador
-fije `app.current_user_id` (que sigue siendo el caso: 0 llamadores reales
-del driver Postgres directo). Detalle completo (función, alcance, tests de
-regresión) en `docs/DATABASE.md`, sección "Funciones". Pendiente aplicar a
-mano en Producción tras fusionar el PR correspondiente.
+mediante el shim `app_current_user_id()`. Detalle completo (función,
+alcance, tests de regresión) en `docs/DATABASE.md`, sección "Funciones".
+
+## Migración a pg — Auth y gestión de entrenadores (techdebt #151)
+
+Primer módulo con llamadores reales del driver Postgres directo (sub-issue
+119.3 de la épica #119). `lib/auth/accesoBloqueado.ts` (`comprobarBloqueoTrasLogin`,
+`perfilEstaBloqueado`, `comprobarAccesoBloqueadoPorEmail`), `app/api/entrenadores/route.ts`
+y `app/admin/entrenadores/actions.ts` (`actualizarNombreEntrenador`,
+`alternarActivoEntrenador`) ya leen/escriben `perfiles` e
+`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` en vez de
+`crearClienteSupabaseServidor()`/`crearClienteSupabaseAdmin()` — las llamadas a
+Supabase Auth (`signInWithPassword`, `signOut`, `resetPasswordForEmail`,
+`updateUser`, `inviteUserByEmail`) siguen intactas (fase 3 de la épica, #120).
+
+**Hallazgo de seguridad de esta auditoría, con consecuencias para el resto de
+la épica**: `docs/schema.sql` solo aplica `ENABLE ROW LEVEL SECURITY` a las
+tablas (nunca `FORCE ROW LEVEL SECURITY`) y todas ellas tienen `OWNER TO
+postgres`; `DATABASE_URL` conecta precisamente como ese rol (`postgres` en
+local, `postgres.<project_ref>` en Producción vía el Session pooler). Postgres
+exime por defecto al dueño de la tabla de RLS, así que **cualquier consulta
+que pase por `lib/db/` se ejecuta ya sin RLS**, a diferencia de PostgREST
+(ejecuta como `anon`/`authenticated`, sí sujetos a RLS). Fijar
+`app.current_user_id` con `conTransaccion(fn, usuarioId)` sigue siendo útil
+(alimenta `app_current_user_id()`/`es_admin()`, invocables explícitamente
+dentro de la propia transacción), pero **no reactiva por sí solo ninguna
+protección de RLS** — cada `.from()` directo que antes dependía solo de una
+policy para bloquear una operación necesita ahora su chequeo explícito en
+código. Aplicado en esta historia a `actualizarNombreEntrenador`/
+`alternarActivoEntrenador` (antes solo protegidas por la policy `Solo el
+admin gestiona perfiles`, sin comprobación de rol propia — añadido `select
+es_admin()` dentro de la transacción antes del `UPDATE`, con test de
+regresión nuevo en `tests/lib/entrenadoresActions.test.ts`, primer test que
+invoca una Server Action directamente vía el helper `accionComo()` de
+`tests/setup/peticionComo.ts`). Dejado anotado en las sub-issues 119.4-119.9
+y en la #120 para que cada una audite sus propios `.from()` de escritura al
+migrar (comentario en GitHub, ver también `docs/TODO.md`).
+
+Test de regresión existente adaptado: `tests/lib/accesoBloqueado.test.ts`
+pasa ahora `userId`/`email` en vez de un `SupabaseClient` — la propia función
+resuelve la consulta por `lib/db/`, no necesita ya un cliente autenticado.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

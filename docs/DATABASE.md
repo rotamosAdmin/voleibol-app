@@ -54,14 +54,38 @@ la base de datos local con Producción" de `CLAUDE.md`.
 
 Primera sub-issue de la épica #119 ("sustituir el SDK de Supabase por un
 driver Postgres estándar y desacoplar `auth.uid()` de RLS"). Deja preparado
-el andamiaje, **sin sustituir todavía ningún llamador** — el único camino
-real hacia la base de datos sigue siendo
-`lib/supabaseServer.ts`/`lib/supabaseAdmin.ts` (PostgREST) hasta que las
-sub-issues 119.3 en adelante migren módulo a módulo. La sub-issue 119.2
-(techdebt #150) ya desacopló RLS/funciones de `auth.uid()` mediante el
-shim `app_current_user_id()` (ver sección "Funciones" más abajo) — hoy es
-un no-op porque ningún llamador fija `app.current_user_id` todavía, pero
-deja el terreno preparado para cuando lo hagan:
+el andamiaje; `lib/supabaseServer.ts`/`lib/supabaseAdmin.ts` (PostgREST)
+sigue siendo el camino real para el resto de módulos hasta que las
+sub-issues 119.4 en adelante los migren uno a uno — la 119.3 (techdebt
+#151) ya migró el primero (`perfiles`/`historial_intentos_acceso_bloqueado`
+desde auth y gestión de entrenadores, ver sección "Auth y gestión de
+entrenadores" más abajo). La sub-issue 119.2 (techdebt #150) ya desacopló
+RLS/funciones de `auth.uid()` mediante el shim `app_current_user_id()` (ver
+sección "Funciones" más abajo).
+
+**RLS-bypass al conectar como `postgres` (hallazgo de la techdebt #151):**
+`docs/schema.sql` aplica `ENABLE ROW LEVEL SECURITY` a las 13 tablas, nunca
+`FORCE ROW LEVEL SECURITY`, y todas ellas (y todas las funciones) tienen
+`OWNER TO postgres`. `DATABASE_URL` conecta precisamente como ese rol
+(`postgres` en local, `postgres.<project_ref>` en Producción vía el Session
+pooler — ver más abajo). Postgres exime por defecto al dueño de una tabla
+de sus propias políticas RLS, así que **cualquier consulta que pase por
+`lib/db/` (`conTransaccion()` o el `pool` directamente) se ejecuta sin RLS
+en absoluto** — a diferencia de PostgREST, que ejecuta como `anon`/
+`authenticated` (sí sujetos a RLS). Fijar `app.current_user_id` con
+`conTransaccion(fn, usuarioId)` sigue siendo necesario para poder invocar
+`app_current_user_id()`/`es_admin()` explícitamente dentro de la propia
+transacción (y para cualquier función `SECURITY DEFINER` que dependa de esa
+variable en su lógica interna, no en RLS), pero **no reactiva por sí solo
+ninguna política RLS**. Consecuencia práctica: cada `.from()` directo que
+hoy depende solo de una policy para bloquear una operación (lectura o
+escritura) necesita, al migrarse a `lib/db/`, un chequeo explícito
+equivalente en código — replicar la policy no es opcional, es la única
+protección que queda. Ver el ejemplo aplicado en `actualizarNombreEntrenador`/
+`alternarActivoEntrenador` (sección "Auth y gestión de entrenadores" más
+abajo). Este riesgo se ha dejado anotado en las sub-issues 119.4-119.9 y en
+la #120 (fase 3 de la épica) para que cada una lo audite en su propio
+alcance al migrar.
 
 - `lib/db/pool.ts`: `Pool` de `pg` contra `DATABASE_URL`.
 - `lib/db/conTransaccion.ts`: `conTransaccion(fn, usuarioId?)` — abre una
@@ -104,6 +128,36 @@ lanza hace `ROLLBACK` y libera la conexión.
 
 ---
 
+## Auth y gestión de entrenadores (techdebt #151)
+
+Sub-issue 119.3 de la épica #119, primer módulo con llamadores reales del
+driver Postgres directo. `lib/auth/accesoBloqueado.ts`,
+`app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
+(`actualizarNombreEntrenador`, `alternarActivoEntrenador`) leen/escriben
+`perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()`
+en vez de PostgREST — las llamadas a Supabase Auth (`signInWithPassword`,
+`signOut`, `resetPasswordForEmail`, `updateUser`, `inviteUserByEmail`,
+incluida `enviarEnlaceRestablecerContrasena()`) no se tocan (fase 3 de la
+épica, #120).
+
+Por el hallazgo de RLS-bypass ("Driver Postgres directo" más arriba),
+`actualizarNombreEntrenador`/`alternarActivoEntrenador` y la invitación de
+`app/api/entrenadores/route.ts` ya no pueden confiar en la policy `Solo el
+admin gestiona perfiles` para bloquear a quien no sea admin: cada una abre
+su propia transacción con `conTransaccion(fn, usuarioId)` y comprueba
+`select es_admin()` explícitamente antes de ejecutar el `UPDATE`/la
+invitación, devolviendo error si no lo es. Test de regresión
+`tests/lib/entrenadoresActions.test.ts` (primero en invocar una Server
+Action directamente contra Supabase local, vía el helper `accionComo()` de
+`tests/setup/peticionComo.ts`).
+
+`lib/auth/accesoBloqueado.ts` no necesitó ese chequeo explícito: sus tres
+funciones ya acotaban la consulta al `userId`/email que les pasa el propio
+llamador (nunca a un conjunto arbitrario de filas), así que la ausencia de
+RLS no cambia a quién pueden afectar.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),
@@ -123,12 +177,13 @@ con nombre, email, rol y estado activo/inactivo.
 acceso — login, `proxy.ts` en cada petición a una ruta protegida,
 recuperación y restablecimiento de contraseña —, de forma indistinguible
 desde fuera de una cuenta inexistente. La comprobación no vive en RLS ni en
-una función `SECURITY DEFINER` nueva (decisión explícita de Oiane): el
-propio perfil se lee con el SDK de Supabase donde ya hay sesión (login,
-`proxy.ts`, restablecer-contraseña, permitido por la policy `Ver el propio
-perfil o todos si admin`), y la comprobación por email sin sesión
-(recuperar-contraseña) usa una ruta API con `SUPABASE_SERVICE_ROLE_KEY`. Ver
-`docs/ARCHITECTURE.md`, sección "Autenticación", y
+una función `SECURITY DEFINER` nueva (decisión explícita de Oiane):
+`proxy.ts` sigue leyendo el propio perfil con el SDK de Supabase (permitido
+por la policy `Ver el propio perfil o todos si admin`); desde la techdebt
+#151, login/recuperación/restablecimiento (`lib/auth/accesoBloqueado.ts`)
+consultan `perfiles` vía `lib/db/` en vez del SDK — ver "Driver Postgres
+directo" más arriba y "Auth y gestión de entrenadores" más abajo. Ver
+también `docs/ARCHITECTURE.md`, sección "Autenticación", y
 `historial_intentos_acceso_bloqueado` más abajo.
 
 **RLS / Policies:**
@@ -577,15 +632,17 @@ pedido por los criterios de aceptación de la historia).
 **RLS:** `Solo admin ve el historial de intentos de acceso bloqueado`
 (SELECT, `es_admin()`). Sin policy de escritura para el cliente — a
 diferencia del resto de tablas de histórico del esquema (que se escriben
-desde una función `SECURITY DEFINER`), esta se escribe únicamente con
-`SUPABASE_SERVICE_ROLE_KEY` desde `lib/auth/accesoBloqueado.ts`
-(`comprobarAccesoBloqueadoPorEmail()`/`comprobarBloqueoTrasLogin()`) — decisión
-explícita de Oiane (issue #8), para no acoplar esta comprobación a una
-función SQL nueva de cara a una futura reducción de la dependencia de
-RLS/Postgres. Hasta la techdebt #118 este código vivía en dos rutas API
-(`app/api/auth/comprobar-acceso`, `app/api/auth/registrar-intento-login-bloqueado`)
-llamadas por `fetch()` desde el navegador; ahora lo invocan directamente los
-Server Actions de `lib/actions/auth.ts`, sin ruta API de por medio.
+desde una función `SECURITY DEFINER`), decisión explícita de Oiane (issue
+#8) para no acoplar esta comprobación a una función SQL nueva de cara a una
+futura reducción de la dependencia de RLS/Postgres. Hasta la techdebt #118
+este código vivía en dos rutas API (`app/api/auth/comprobar-acceso`,
+`app/api/auth/registrar-intento-login-bloqueado`) llamadas por `fetch()`
+desde el navegador, con el insert hecho con `SUPABASE_SERVICE_ROLE_KEY` para
+saltarse el RLS (que no tiene policy de INSERT); desde la techdebt #151 el
+insert va vía `lib/db/` (conexión como `postgres`, RLS no aplica en
+absoluto — ver "Driver Postgres directo" más arriba), invocado directamente
+por los Server Actions de `lib/actions/auth.ts`, sin ruta API de por medio
+ni service role key.
 
 **Archivos que la usan:** ninguna pantalla del admin la consulta todavía
 (mismo patrón "de solo escritura desde la aplicación" que `historial_balones`

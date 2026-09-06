@@ -34,7 +34,7 @@ export async function iniciarSesion(email: string, contrasena: string): Promise<
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const bloqueado = user ? await comprobarBloqueoTrasLogin(supabase, user.id) : false
+  const bloqueado = user ? await comprobarBloqueoTrasLogin(user.id) : false
 
   if (bloqueado) {
     await supabase.auth.signOut()
@@ -75,7 +75,7 @@ export async function restablecerContrasena(nuevaContrasena: string): Promise<Re
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  const bloqueado = user ? await perfilEstaBloqueado(supabase, user.id) : false
+  const bloqueado = user ? await perfilEstaBloqueado(user.id) : false
 
   if (bloqueado) {
     await supabase.auth.signOut()
