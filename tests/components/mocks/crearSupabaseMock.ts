@@ -8,6 +8,7 @@ type MetodoEncadenable = (typeof METODOS_ENCADENABLES)[number]
 
 export type ConsultaMock = Record<MetodoEncadenable, ReturnType<typeof vi.fn>> & {
   single: ReturnType<typeof vi.fn>
+  maybeSingle: ReturnType<typeof vi.fn>
   then: Promise<RespuestaSupabase>['then']
 }
 
@@ -41,6 +42,7 @@ export function crearSupabaseMock() {
       builder[metodo] = vi.fn(() => builder)
     }
     builder.single = vi.fn(() => Promise.resolve(siguiente(cola)))
+    builder.maybeSingle = vi.fn(() => Promise.resolve(siguiente(cola)))
     // Los métodos intermedios devuelven el propio builder (encadenable); al
     // hacer `await` sobre él (sin `.single()`), JS llama a `.then` — el punto
     // donde de verdad se "resuelve" la respuesta encolada.

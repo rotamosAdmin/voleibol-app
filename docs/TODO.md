@@ -209,17 +209,18 @@
   Descripción: la fase 1 (issue #68) cubrió los 7 Client Components de mayor
   historial de bugs/complejidad de estado, la #121 (rama
   `techdebt/121-test-autenticacion`) cubrió las 3 pantallas de autenticación
-  (`PaginaLogin`, `PaginaRecuperarContrasena`, `PaginaRestablecerContrasena`)
-  y la #122 (rama `techdebt/122-test-pantalla-sesion-entrenador`) cubrió
+  (`PaginaLogin`, `PaginaRecuperarContrasena`, `PaginaRestablecerContrasena`),
+  la #122 (rama `techdebt/122-test-pantalla-sesion-entrenador`) cubrió
   `PantallaSesion.tsx` (contadores de balones, reasignación, nota de hora
-  real, cancelar/deshacer con motivo y finalizar) — ver
-  `docs/ARCHITECTURE.md`, sección "Tests". Quedan 19 Client Components sin
-  test funcional propio, repartidos en 5 sub-historias ya creadas como
-  sub-issues de la #68 (issues #123-#127, columna "Ready" del proyecto
-  "Voleibol App" en GitHub): #123 (entrenamiento puntual), #124 (CRUD de
-  equipos), #125 (CRUD de pabellones y canchas), #126 (horarios en vista
-  plana + importación CSV), #127 (entrenadores, incidencias y botones de
-  cierre de sesión).
-  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 19
+  real, cancelar/deshacer con motivo y finalizar) y la #123 (rama
+  `techdebt/123-test-entreno-puntual`) cubrió `PaginaEntrenamientoPuntual`
+  (`app/entrenador/puntual/page.tsx`) — ver `docs/ARCHITECTURE.md`, sección
+  "Tests". Quedan 18 Client Components sin test funcional propio,
+  repartidos en 4 sub-historias ya creadas como sub-issues de la #68
+  (issues #124-#127, columna "Ready" del proyecto "Voleibol App" en
+  GitHub): #124 (CRUD de equipos), #125 (CRUD de pabellones y canchas),
+  #126 (horarios en vista plana + importación CSV), #127 (entrenadores,
+  incidencias y botones de cierre de sesión).
+  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 18
   componentes — el valor es reducir la dependencia de la verificación
   manual en navegador para la próxima vez que se toque uno de ellos.
