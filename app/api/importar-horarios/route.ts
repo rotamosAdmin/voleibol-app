@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 const DIAS_TEXTO: Record<string, number> = {
@@ -86,6 +87,19 @@ function detectarSeparador(texto: string): string {
   return puntosYComa >= comas ? ';' : ','
 }
 
+type EquipoFila = { id: string; nombre: string }
+type PabellonFila = { id: string; nombre: string }
+type CanchaFila = { id: string; nombre: string; pabellon_id: string }
+type EntrenadorFila = { id: string; nombre: string }
+type HorarioExistenteFila = {
+  cancha_id: string
+  dia_semana: number
+  hora_inicio: string
+  duracion_minutos: number | null
+  vigente_desde: string
+  vigente_hasta: string | null
+}
+
 export async function POST(peticion: Request) {
   const supabase = await crearClienteSupabaseServidor()
 
@@ -94,10 +108,32 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { data: perfil } = await supabase.from('perfiles').select('rol').eq('id', user.id).single()
-  if (perfil?.rol !== 'admin') {
+  const datosIniciales = await conTransaccion(async (client) => {
+    const { rows: filasAdmin } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!filasAdmin[0]?.es_admin) return { esAdmin: false as const }
+
+    // Un mismo client de `pg` solo puede tener una consulta en vuelo a la
+    // vez (a diferencia de supabase-js, donde cada llamada usaba su propia
+    // conexión HTTP) — las 5 lecturas van secuenciales, no en Promise.all.
+    const { rows: equipos } = await client.query<EquipoFila>('select id, nombre from equipos')
+    const { rows: pabellones } = await client.query<PabellonFila>('select id, nombre from pabellones')
+    const { rows: canchas } = await client.query<CanchaFila>('select id, nombre, pabellon_id from canchas')
+    const { rows: entrenadores } = await client.query<EntrenadorFila>(
+      "select id, nombre from perfiles where rol = 'entrenador'"
+    )
+    const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
+      `select cancha_id, dia_semana, hora_inicio, duracion_minutos,
+              vigente_desde::text as vigente_desde, vigente_hasta::text as vigente_hasta
+         from horarios_recurrentes`
+    )
+
+    return { esAdmin: true as const, equipos, pabellones, canchas, entrenadores, horariosExistentes }
+  }, user.id)
+
+  if (!datosIniciales.esAdmin) {
     return NextResponse.json({ error: 'Solo un administrador puede importar' }, { status: 403 })
   }
+  const { equipos, pabellones, canchas, entrenadores, horariosExistentes } = datosIniciales
 
   const { contenidoCSV } = await peticion.json()
   if (!contenidoCSV) {
@@ -122,23 +158,14 @@ export async function POST(peticion: Request) {
     }, { status: 400 })
   }
 
-  // Cargamos de una vez todo lo necesario para resolver nombres → id
-  const [{ data: equipos }, { data: pabellones }, { data: entrenadores }, { data: horariosExistentes }] =
-    await Promise.all([
-      supabase.from('equipos').select('id, nombre'),
-      supabase.from('pabellones').select('id, nombre, canchas(id, nombre)'),
-      supabase.from('perfiles').select('id, nombre').eq('rol', 'entrenador'),
-      supabase.from('horarios_recurrentes').select('cancha_id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta'),
-    ])
-
   const buscarEquipo = (nombre: string) =>
-    equipos?.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+    equipos.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
 
   const buscarPabellon = (nombre: string) =>
-    (pabellones as any[])?.find((p) => p.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+    pabellones.find((p) => p.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
 
   const buscarEntrenador = (nombre: string) =>
-    entrenadores?.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
+    entrenadores.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
 
   const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
 
@@ -203,7 +230,9 @@ export async function POST(peticion: Request) {
       continue
     }
 
-    const cancha = (pabellon.canchas as any[])?.find((c) => c.nombre.trim().toLowerCase() === nombreCancha.trim().toLowerCase())
+    const cancha = canchas.find(
+      (c) => c.pabellon_id === pabellon.id && c.nombre.trim().toLowerCase() === nombreCancha.trim().toLowerCase()
+    )
     if (!cancha) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: `El pabellón "${nombrePabellon}" no tiene ninguna cancha llamada "${nombreCancha}".` })
       continue
@@ -218,7 +247,7 @@ export async function POST(peticion: Request) {
     // Comprobar solapamiento con horarios YA existentes en esa cancha — un
     // horario que cruza la medianoche puede solaparse con uno del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const conflictoExistente = (horariosExistentes ?? []).find((h: any) => {
+    const conflictoExistente = horariosExistentes.find((h) => {
       if (h.cancha_id !== cancha.id) return false
       const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
       if (!activo) return false
@@ -241,17 +270,20 @@ export async function POST(peticion: Request) {
       continue
     }
 
-    const { error: errorInsercion } = await supabase.from('horarios_recurrentes').insert({
-      equipo_id: equipo.id,
-      cancha_id: cancha.id,
-      dia_semana: diaSemana,
-      hora_inicio: horaInicio,
-      duracion_minutos: duracionMin,
-      entrenador_habitual_id: entrenador.id,
-    })
-
-    if (errorInsercion) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + errorInsercion.message })
+    // Cada fila válida se inserta en su propia transacción — así un error
+    // inesperado de Postgres en una fila (poco probable: equipo/cancha/
+    // entrenador y conflictos ya se validaron arriba) no aborta ni bloquea
+    // la inserción de las demás filas del mismo archivo.
+    try {
+      await conTransaccion(async (client) => {
+        await client.query(
+          `insert into horarios_recurrentes (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [equipo.id, cancha.id, diaSemana, horaInicio, duracionMin, entrenador.id]
+        )
+      }, user.id)
+    } catch (errorInsercion) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + (errorInsercion as Error).message })
       continue
     }
 

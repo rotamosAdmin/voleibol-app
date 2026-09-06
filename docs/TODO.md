@@ -207,8 +207,14 @@
   `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
   `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
   `app/admin/cuadrante/page.tsx`, `app/entrenador/cuadrante/page.tsx`,
-  `app/entrenador/page.tsx`, `app/entrenador/puntual/page.tsx`,
-  `app/api/importar-horarios/route.ts`, `app/api/exportar-horarios/route.ts`.
+  `app/entrenador/page.tsx`, `app/entrenador/puntual/page.tsx`. Desde las
+  techdebt #152/#154, `app/admin/equipos/[id]/actions.ts`,
+  `app/admin/horarios/actions.ts`, `lib/actions/horarios.ts`,
+  `app/api/importar-horarios/route.ts` y `app/api/exportar-horarios/route.ts`
+  ya no usan `.from()`/`.rpc()` de supabase-js sobre esta tabla: consultan
+  `horarios_recurrentes` con SQL directo vía `lib/db/conTransaccion()` (ver
+  `docs/DATABASE.md`), así que el nombre de tabla/columna/RPC aparece ahí como
+  texto SQL literal, no como argumento de `.from()`/`.rpc()`.
   Enfoque recomendado: un único script SQL idempotente con
   `ALTER TABLE horarios_recurrentes RENAME TO horarios_planificados`,
   `ALTER TABLE sesiones RENAME COLUMN horario_recurrente_id TO
@@ -217,7 +223,9 @@
   el nuevo nombre de tabla/columna en su cuerpo, y por último una pasada de
   frontend que actualice cada `.from('horarios_recurrentes')`,
   `.select('horario_recurrente_id')`/`.eq('horario_recurrente_id', ...)` y
-  `supabase.rpc('borrar_horario_recurrente', ...)` de los archivos listados.
+  `supabase.rpc('borrar_horario_recurrente', ...)` de los archivos aún en
+  Supabase, más el SQL literal (nombres de tabla/columna/función) de los 5
+  ficheros ya migrados a `lib/db/` listados arriba.
   Archivos afectados: `docs/schema.sql`, nuevo script en `supabase/`, y todos
   los ficheros de frontend listados arriba.
   Dificultad: 4/5 (muchos puntos de contacto, aunque cada uno es mecánico).

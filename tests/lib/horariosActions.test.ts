@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { crearHorario, guardarHorario, borrarHorario } from '@/app/admin/horarios/actions'
+import {
+  comprobarReasignacionSesionPlanificadaHoy,
+  sincronizarEntrenadorSesionPlanificadaHoy,
+} from '@/lib/actions/horarios'
+import { accionComo } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+
+// Regresión de la techdebt #154 (119.6, mismo patrón que #151/#152/#153,
+// tests/lib/equiposActions.test.ts): `horarios_recurrentes` solo estaba
+// protegida (para la vista plana) por la policy RLS "Solo admin gestiona
+// horarios". Al migrar admin/horarios/actions.ts a lib/db/ esa protección
+// desaparece del todo (ya era irreal para el resto de escritores desde la
+// #152) — este test cubre el chequeo de rol explícito de las 3 funciones.
+//
+// Además cubre un cambio de comportamiento propio de esta migración:
+// comprobar_reasignacion_sesion_planificada_hoy()/
+// sincronizar_entrenador_sesion_planificada_hoy() son SECURITY DEFINER y ya
+// comprobaban es_admin() internamente, pero con supabase.rpc() esa excepción
+// nunca llegaba a JS (solo `{error}`, ignorado, `data ?? []`). Invocadas por
+// SQL directo sí lanzan — lib/actions/horarios.ts debe seguir devolviendo el
+// mismo no-op silencioso de siempre, no reventar la Server Action.
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+
+  return canchaId
+}
+
+async function crearEquipoDePrueba(): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  if (error) throw error
+  return id
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+async function crearHorarioDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('horarios_recurrentes')
+    .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '10:00', entrenador_habitual_id: entrenadorId })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+describe('crearHorario / guardarHorario / borrarHorario (vista plana)', () => {
+  it('un admin puede crear, editar y borrar un horario planificado', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+
+    const creado = await accionComo('admin', () =>
+      crearHorario({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', entrenadorId: idPrincipal })
+    )
+    expect(creado).toEqual({ ok: true })
+
+    const { data: horario } = await admin
+      .from('horarios_recurrentes')
+      .select('id')
+      .eq('equipo_id', equipoId)
+      .single()
+    expect(horario).toBeTruthy()
+
+    const editado = await accionComo('admin', () =>
+      guardarHorario(horario!.id, { equipoId, canchaId, diaSemana: 3, horaInicio: '19:00', entrenadorId: idSecundario })
+    )
+    expect(editado).toEqual({ ok: true })
+
+    const { data: filaEditada } = await admin
+      .from('horarios_recurrentes')
+      .select('dia_semana, entrenador_habitual_id')
+      .eq('id', horario!.id)
+      .single()
+    expect(filaEditada?.dia_semana).toBe(3)
+    expect(filaEditada?.entrenador_habitual_id).toBe(idSecundario)
+
+    const borrado = await accionComo('admin', () => borrarHorario(horario!.id))
+    expect(borrado).toEqual({ ok: true })
+  })
+
+  it('un entrenador (no admin) NO puede crear, editar ni borrar un horario planificado', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    const creado = await accionComo('entrenadorPrincipal', () =>
+      crearHorario({ equipoId, canchaId, diaSemana: 4, horaInicio: '20:00', entrenadorId: idPrincipal })
+    )
+    expect(creado.ok).toBe(false)
+    if (!creado.ok) expect(creado.error).toMatch(/administrador/i)
+
+    const editado = await accionComo('entrenadorPrincipal', () =>
+      guardarHorario(horarioId, { equipoId, canchaId, diaSemana: 5, horaInicio: '21:00', entrenadorId: idPrincipal })
+    )
+    expect(editado.ok).toBe(false)
+    if (!editado.ok) expect(editado.error).toMatch(/administrador/i)
+
+    const borrado = await accionComo('entrenadorPrincipal', () => borrarHorario(horarioId))
+    expect(borrado.ok).toBe(false)
+    if (!borrado.ok) expect(borrado.error).toMatch(/administrador/i)
+
+    const { data: sigueAhi } = await admin.from('horarios_recurrentes').select('id').eq('id', horarioId).maybeSingle()
+    expect(sigueAhi).toBeTruthy()
+  })
+})
+
+describe('comprobarReasignacionSesionPlanificadaHoy / sincronizarEntrenadorSesionPlanificadaHoy', () => {
+  it('un entrenador (no admin) no revienta: comprobar devuelve [] y sincronizar no hace nada', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    const reasignaciones = await accionComo('entrenadorPrincipal', () =>
+      comprobarReasignacionSesionPlanificadaHoy(horarioId, idSecundario)
+    )
+    expect(reasignaciones).toEqual([])
+
+    // No lanza, y no debe cambiar nada en el horario ni requerir sesión de hoy.
+    await expect(
+      accionComo('entrenadorPrincipal', () => sincronizarEntrenadorSesionPlanificadaHoy(horarioId, true))
+    ).resolves.toBeUndefined()
+  })
+
+  it('un admin puede invocar ambas funciones sin sesión de hoy sin que lancen', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    const reasignaciones = await accionComo('admin', () =>
+      comprobarReasignacionSesionPlanificadaHoy(horarioId, idSecundario)
+    )
+    expect(reasignaciones).toEqual([])
+
+    await expect(
+      accionComo('admin', () => sincronizarEntrenadorSesionPlanificadaHoy(horarioId, false))
+    ).resolves.toBeUndefined()
+  })
+})

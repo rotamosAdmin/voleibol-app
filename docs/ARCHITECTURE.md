@@ -25,7 +25,7 @@ voleibol-app/
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
 │   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios) y la #153 (pabellones y canchas) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas) y la #154 (horarios planificados vista plana + importación/exportación CSV — último escritor de horarios_recurrentes que quedaba en Supabase) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
 ├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
@@ -90,7 +90,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios) y la #153 (pabellones y canchas) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas) y la #154 (horarios planificados vista plana + CSV) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -287,8 +287,8 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
 | `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre no esté repetido. |
-| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
-| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
+| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente (vía `lib/db/`, techdebt #154). |
+| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). |
 
 **Server Actions** (`'use server'`, techdebt #118, cerrada): primera fase
 de la épica #33 ("Independencia de Supabase") — todo Client Component que
@@ -307,8 +307,8 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha` | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha` |
 | Equipos | `app/admin/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
 | Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
-| Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` | `FormularioHorario`, `FilaHorario` |
-| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
+| Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) | `FormularioHorario`, `FilaHorario` |
+| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
 | Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (sigue en Supabase Auth) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` | `FilaIncidencia` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
@@ -454,6 +454,21 @@ y un fallo al insertar las canchas dejaba el pabellón ya creado sin ellas.
 sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
 "Pabellones y canchas (techdebt #153)".
 
+**Horarios planificados e importación/exportación CSV vía `lib/db/` (techdebt
+#154):** `app/admin/horarios/actions.ts` (vista plana, antes fuera de
+alcance de la #152), `lib/actions/horarios.ts` y las rutas
+`app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts`
+consultan `horarios_recurrentes`/`equipos`/`pabellones`/`canchas`/`perfiles`
+vía `lib/db/conTransaccion()` en vez de PostgREST — con esta sub-issue ya no
+queda ningún escritor de `horarios_recurrentes` en Supabase. Mismo patrón de
+`es_admin()` explícito que la #151/#152/#153; `comprobar_reasignacion_sesion_planificada_hoy()`/
+`sincronizar_entrenador_sesion_planificada_hoy()` (RPC `SECURITY DEFINER`)
+pasan de invocarse con `.rpc()` (nunca lanzaba) a SQL directo (sí lanza si
+quien llama no es admin) — `lib/actions/horarios.ts` captura la excepción
+para conservar el mismo no-op silencioso de siempre. Detalle completo en
+`docs/DATABASE.md`, sección "Horarios planificados e importación/exportación
+CSV (techdebt #154)".
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -461,6 +476,6 @@ sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151 y la #152)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153 y la #154)
 
 No existe `.env.example` en el repositorio — No encontrado.
