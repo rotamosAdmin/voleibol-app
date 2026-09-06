@@ -25,7 +25,7 @@ voleibol-app/
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
 │   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Primeros llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) y la #152 (equipos y horarios) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
 ├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
@@ -90,7 +90,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) y la #152 (equipos y horarios) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -429,6 +429,18 @@ invitación de `app/api/entrenadores/route.ts` comprueban ahora `es_admin()`
 explícitamente antes de escribir, sustituyendo la protección que antes daba
 solo la policy `Solo el admin gestiona perfiles`.
 
+**Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/equipos/actions.ts`
+y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_recurrentes`
+con SQL directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón
+que la #151: las 6 funciones de escritura comprueban `es_admin()`
+explícitamente (sustituyendo a `Solo admin gestiona equipos`/`Solo admin
+gestiona horarios`), y `borrarEntrenamientoPuntual`/`borrarHorarioEquipo`
+invocan las RPC `borrar_entrenamiento_puntual()`/`borrar_horario_recurrente()`
+por SQL directo en vez de `.rpc()` de supabase-js (que ya comprueban
+`es_admin()` internamente). `admin/horarios/actions.ts` (vista plana de
+horarios) queda fuera de esta sub-issue, sigue en Supabase. Detalle completo
+en `docs/DATABASE.md`, sección "Equipos y horarios (techdebt #152)".
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -436,6 +448,6 @@ solo la policy `Solo el admin gestiona perfiles`.
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151 y la #152)
 
 No existe `.env.example` en el repositorio — No encontrado.

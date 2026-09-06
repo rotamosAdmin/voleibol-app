@@ -1,9 +1,20 @@
 'use server'
 
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 
 export type ResultadoEquipos = { ok: true } | { ok: false; error: string }
+
+const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+async function usuarioActual(): Promise<string | null> {
+  const supabase = await crearClienteSupabaseServidor()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return user?.id ?? null
+}
 
 export async function crearEquipo(
   nombre: string,
@@ -11,25 +22,35 @@ export async function crearEquipo(
   categoria: string,
   genero: string
 ): Promise<ResultadoEquipos> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('equipos').insert({
-    nombre: nombre.trim(),
-    tipo_liga: tipoLiga,
-    categoria,
-    genero,
-  })
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) {
+      await client.query('insert into equipos (nombre, tipo_liga, categoria, genero) values ($1, $2, $3, $4)', [
+        nombre.trim(),
+        tipoLiga,
+        categoria,
+        genero,
+      ])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
     return {
       ok: false,
       error:
-        error.code === '23505'
+        pgError.code === '23505'
           ? 'Ya existe un equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido crear el equipo: ' + error.message,
+          : 'No se ha podido crear el equipo: ' + pgError.message,
     }
   }
-  return { ok: true }
 }
 
 export async function actualizarEquipo(
@@ -39,30 +60,51 @@ export async function actualizarEquipo(
   categoria: string,
   genero: string
 ): Promise<ResultadoEquipos> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase
-    .from('equipos')
-    .update({ nombre: nombre.trim(), tipo_liga: tipoLiga, categoria, genero })
-    .eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) {
+      await client.query(
+        'update equipos set nombre = $1, tipo_liga = $2, categoria = $3, genero = $4 where id = $5',
+        [nombre.trim(), tipoLiga, categoria, genero, id]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
     return {
       ok: false,
       error:
-        error.code === '23505'
+        pgError.code === '23505'
           ? 'Ya existe otro equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + error.message,
+          : 'No se ha podido guardar: ' + pgError.message,
     }
   }
-  return { ok: true }
 }
 
 export async function borrarEquipo(id: string, nombre: string): Promise<ResultadoEquipos> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('equipos').delete().eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: mensajeErrorBorrado(error, nombre) }
-  return { ok: true }
+      await client.query('delete from equipos where id = $1', [id])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
+  }
 }
