@@ -227,10 +227,28 @@ tienen necesidades de entorno incompatibles entre sí:
   lo cubre `tests/api/importarHorarios.test.ts` contra Supabase local
   real), render del resumen de resultados, error de la API, y la descarga
   de la plantilla de ejemplo (Blob + `URL.createObjectURL`, mockeados en el
-  propio test — jsdom no los implementa de forma utilizable). Los 6 Client
-  Components restantes quedan sin test funcional propio, en la sub-historia
-  #127 ya creada — ver `docs/TODO.md`, deuda técnica, para el alcance
-  pendiente (fase 2).
+  propio test — jsdom no los implementa de forma utilizable); y (issue #127,
+  rama `techdebt/127-ultimos-test-funcionales`) los últimos Client Components
+  pendientes: `FilaEntrenador`/`FormularioEntrenador`
+  (`app/admin/entrenadores/`) — edición inline del nombre (`23505` incluido),
+  "Restablecer contraseña" (`auth.resetPasswordForEmail`) con su aviso
+  temporal, alternar activo/inactivo, y alta de un entrenador vía
+  `POST /api/entrenadores` (campos incompletos, error de la API con y sin
+  mensaje propio, camino feliz); `FilaIncidencia`
+  (`app/admin/incidencias/`) — alternar `abierta`/`resuelta`, miniatura de
+  foto con vista ampliada solo si hay `fotoUrl`, y aviso de foto no llegada
+  (`fotoError`); `BotonCerrarSesionAdmin`/`BotonCerrarSesion`
+  (`app/admin/` y `app/entrenador/`, mismo test adaptado a cada uno) —
+  `auth.signOut()` seguido de `router.push('/login')` y `router.refresh()`;
+  y `BotonBorrarPuntual` (`app/admin/cuadrante/`) — no listado en el alcance
+  original de la issue #127 en GitHub pese a ser el único Client Component
+  sin cubrir de los 30, añadido igualmente en la misma rama para cerrar de
+  verdad el 30/30 (ver `docs/TODO.md`, deuda técnica): mensaje de `confirm()`
+  reforzado si hay balones perdidos o incidencias abiertas, RPC
+  `borrar_entrenamiento_puntual`, aviso por email
+  `/api/notificar-conflicto-resuelto` por cada incidencia resuelta, y error
+  de la RPC. Con esto, los 30 Client Components del repositorio tienen test
+  funcional propio — fase 2 de la techdebt #68 cerrada.
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la

@@ -204,36 +204,6 @@
   comportamiento) — el valor es solo consistencia y mantenibilidad del
   esquema.
 
-- **[En curso: `techdebt/68-test-funcionales-componentes-ui`, fase 2]
-  Tests funcionales para los Client Components restantes.**
-  Descripción: la fase 1 (issue #68) cubrió los 7 Client Components de mayor
-  historial de bugs/complejidad de estado, la #121 (rama
-  `techdebt/121-test-autenticacion`) cubrió las 3 pantallas de autenticación
-  (`PaginaLogin`, `PaginaRecuperarContrasena`, `PaginaRestablecerContrasena`),
-  la #122 (rama `techdebt/122-test-pantalla-sesion-entrenador`) cubrió
-  `PantallaSesion.tsx` (contadores de balones, reasignación, nota de hora
-  real, cancelar/deshacer con motivo y finalizar), la #123 (rama
-  `techdebt/123-test-entreno-puntual`) cubrió `PaginaEntrenamientoPuntual`
-  (`app/entrenador/puntual/page.tsx`), la #124 (rama
-  `techdebt/124-test-crud-equipos`) cubrió el CRUD de equipos
-  (`FormularioEquipo`, `FilaEquipo`, `EditarEntrenadoresEquipo`,
-  `FilaEntrenamientoPuntual`), la #125 (rama
-  `techdebt/125-test-crud-pabellones`) cubrió el CRUD de pabellones y
-  canchas (`FormularioPabellon`, `FilaPabellon`, `FilaCancha`,
-  `FormularioCancha`) y la #126 (rama
-  `techdebt/126-test-horarios-planificados`) cubrió los horarios
-  planificados en vista plana y la importación CSV (`SelectoresHorario`,
-  `FormularioHorario`, `FilaHorario`, `PaginaImportarHorarios`) — ver
-  `docs/ARCHITECTURE.md`, sección "Tests".
-  Queda 1 sub-historia ya creada como sub-issue de la #68 (issue #127,
-  columna "Ready" del proyecto "Voleibol App" en GitHub): entrenadores,
-  incidencias y botones de cierre de sesión (6 Client Components:
-  `FilaEntrenador`, `FormularioEntrenador`, `FilaIncidencia`,
-  `BotonBorrarPuntual`, `BotonCerrarSesionAdmin`, `BotonCerrarSesion`).
-  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 6
-  componentes — el valor es reducir la dependencia de la verificación
-  manual en navegador para la próxima vez que se toque uno de ellos.
-
 - **Unificar `SelectoresHorario` con los selects equivalentes de
   `FormularioHorarioEquipo`/`FilaHorarioEquipo`.**
   Descripción: detectado al escribir los tests de la techdebt #126.
