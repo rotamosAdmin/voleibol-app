@@ -5,7 +5,7 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/126-test-horarios-planificados`.
+última tarea revisada: `techdebt/127-ultimos-test-funcionales`.
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -474,14 +474,20 @@ guardar) y borrado vía RPC `borrar_horario_recurrente`; y
 `PaginaImportarHorarios` (`app/admin/cuadrante/importar/page.tsx`) —
 estado del botón según haya archivo elegido, payload a
 `/api/importar-horarios`, resumen de resultados, error de la API y
-descarga de la plantilla de ejemplo. En total, 24 de los 30 Client
-Components del repositorio tienen ya test funcional propio. Detalle
-técnico completo (por qué dos proyectos, qué mockea el nuevo, qué queda
-sin cubrir) en `docs/ARCHITECTURE.md`, sección "Tests". `npm run test`
-sigue ejecutando toda la suite (ambos proyectos) sin cambios de comando.
-Los 6 Client Components restantes quedan sin test funcional propio, en la
-sub-historia #127 ya creada (columna "Ready") — ver `docs/TODO.md`, deuda
-técnica, para el detalle de la fase 2.
+descarga de la plantilla de ejemplo; y la #127 (rama
+`techdebt/127-ultimos-test-funcionales`) añadió los últimos Client
+Components pendientes: `FilaEntrenador`/`FormularioEntrenador`
+(gestión de entrenadores, admin), `FilaIncidencia` (resolución de
+incidencias, admin), `BotonCerrarSesionAdmin`/`BotonCerrarSesion` y, aunque
+no formaba parte del alcance de la issue #127 en GitHub, también
+`BotonBorrarPuntual` (`app/admin/cuadrante/`) — era el único Client
+Component de los 30 que seguía sin test, así que se cubrió en la misma
+rama para no dejar el 30/30 incompleto. En total, los **30 de 30** Client
+Components del repositorio tienen ya test funcional propio — fase 2 de la
+techdebt #68 cerrada del todo. Detalle técnico completo (por qué dos
+proyectos, qué mockea el nuevo, qué cubre cada issue) en
+`docs/ARCHITECTURE.md`, sección "Tests". `npm run test` sigue ejecutando
+toda la suite (ambos proyectos) sin cambios de comando.
 
 ## Documentación reestructurada (techdebt #129)
 
