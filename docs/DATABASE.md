@@ -50,6 +50,55 @@ la base de datos local con Producción" de `CLAUDE.md`.
 
 ---
 
+## Driver Postgres directo (techdebt #149, infraestructura — en curso)
+
+Primera sub-issue de la épica #119 ("sustituir el SDK de Supabase por un
+driver Postgres estándar y desacoplar `auth.uid()` de RLS"). Deja preparado
+el andamiaje, **sin sustituir todavía ningún llamador ni tocar RLS** — el
+único camino real hacia la base de datos sigue siendo
+`lib/supabaseServer.ts`/`lib/supabaseAdmin.ts` (PostgREST) hasta que las
+sub-issues 119.2 en adelante migren módulo a módulo:
+
+- `lib/db/pool.ts`: `Pool` de `pg` contra `DATABASE_URL`.
+- `lib/db/conTransaccion.ts`: `conTransaccion(fn, usuarioId?)` — abre una
+  conexión del pool, `BEGIN`, fija `app.current_user_id` para esa
+  transacción con `select set_config('app.current_user_id', usuarioId, true)`
+  cuando se pasa `usuarioId` (equivalente a `SET LOCAL`, pero parametrizable —
+  `SET` no admite `$1`), ejecuta `fn(client)`, `COMMIT`/`ROLLBACK` y libera la
+  conexión siempre (`finally`). Pensado para que la RLS futura (sub-issue
+  119.2, `app_current_user_id()`) lea esa variable de sesión; hoy ninguna
+  policy ni función depende de ella todavía.
+- `migrations/` (formato `node-pg-migrate`, vacío por ahora): convive con
+  `supabase/migrations/`, que sigue siendo la fuente real de migraciones
+  hasta que una sub-issue posterior lo retire. Scripts `npm run migrate` /
+  `npm run migrate:down` (`node-pg-migrate --envPath .env.local up/down`).
+- `DATABASE_URL`: cadena de conexión Postgres (no PostgREST). Definida en
+  `.env.local` (Producción — contraseña de la base de datos, distinta de
+  la service role key; se obtiene desde el botón "Connect" del dashboard
+  de Supabase, no siempre bajo Project Settings > Database), `.env.test`
+  (Supabase local, puerto fijo `127.0.0.1:54322`, credenciales
+  `postgres`/`postgres` por defecto de la CLI) y
+  `.github/workflows/tests.yml` (mismo valor fijo que `.env.test`, no un
+  secret — el Postgres del runner es el mismo Docker local que levanta
+  `supabase start`).
+
+  **En Producción usa el "Session pooler" (`aws-0-<región>.pooler.supabase.com:5432`,
+  usuario `postgres.<project_ref>`), no la "Direct connection"**
+  (`db.<project_ref>.supabase.co:5432`, usuario `postgres`): esta última
+  solo tiene registro DNS `AAAA` (IPv6) — falla con `ENOTFOUND` en
+  cualquier red sin salida IPv6, que es como se detectó al verificar la
+  contraseña por primera vez. El "Transaction pooler" (puerto `6543`,
+  pgbouncer en modo transacción) no vale para `node-pg-migrate`, que
+  necesita locks de sesión — de ahí "Session pooler" y no "Transaction
+  pooler".
+
+Test de regresión (`tests/lib/conTransaccion.test.ts`): dos transacciones
+concurrentes con `usuarioId` distinto no se filtran entre sí (aislamiento
+del pool), una tercera sin `usuarioId` no fija la variable, y un callback que
+lanza hace `ROLLBACK` y libera la conexión.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),

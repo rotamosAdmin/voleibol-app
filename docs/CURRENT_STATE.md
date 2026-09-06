@@ -5,9 +5,10 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/118-mover-acceso-datos-navegador-servidor`
-(fase 1 de la épica #33, cerrada del todo — ver sección "Independencia de
-Supabase" más abajo).
+última tarea revisada: `techdebt/149-infra-driver-pg` (sub-issue 1 de la
+épica #119 "sustituir el SDK de Supabase por un driver Postgres estándar",
+fase 2 de la #33 — ver sección "Driver Postgres directo (techdebt #149)"
+más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -18,7 +19,8 @@ al cuerpo).
 **Stack confirmado en código:** Next.js 16.3.3 (App Router) · React 19.2.8 ·
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
-2.112.4) · `nodemailer` 9.0.6 para email.
+2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura sin
+llamadores todavía) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -444,6 +446,22 @@ proyectos, qué mockea cada uno, qué cubre cada issue) en
 `docs/ARCHITECTURE.md`, sección "Tests"; crónica issue por issue de la fase
 2 en `docs/historico/CURRENT_STATE.md`. `npm run test` sigue ejecutando
 toda la suite (ambos proyectos) sin cambios de comando.
+
+## Driver Postgres directo (techdebt #149, infraestructura — en curso)
+
+Primera sub-issue de la épica #119 ("sustituir el SDK de Supabase por un
+driver Postgres estándar y desacoplar `auth.uid()` de RLS", fase 2 de la
+#33). Deja preparado el andamiaje base — `lib/db/pool.ts` (`Pool` de `pg`),
+`lib/db/conTransaccion.ts` (transacción con `BEGIN`/`COMMIT`/`ROLLBACK` y
+`app.current_user_id` fijado vía `set_config` cuando se pasa un
+`usuarioId`) y `migrations/` (`node-pg-migrate`, vacío por ahora) — **sin
+sustituir todavía ningún llamador ni tocar RLS**: `lib/supabaseServer.ts`/
+`lib/supabaseAdmin.ts` siguen siendo el único camino real hasta que las
+sub-issues 119.2 en adelante migren módulo a módulo. Variable de entorno
+nueva `DATABASE_URL` (Producción, Supabase local de test, y el mismo valor
+fijo en CI). Test de regresión de aislamiento del pool en
+`tests/lib/conTransaccion.test.ts`. Detalle completo en
+`docs/ARCHITECTURE.md` y `docs/DATABASE.md`.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

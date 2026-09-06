@@ -24,7 +24,9 @@ voleibol-app/
 │   ├── sincronizarEntrenadorHorario.ts # useDecisionCambioEntrenador(): hook de estado — ANTES de guardar un cambio de entrenador_habitual_id, pedirDecision() comprueba (RPC comprobar_reasignacion_sesion_planificada_hoy) si la sesión de HOY ya materializada y sin arrancar (pendiente/en_curso) está reasignada a un tercero distinto del candidato; si lo está, expone `conflicto` para que el componente muestre ModalConflictoEntrenadorHabitual (tres opciones: cambiar también hoy / solo futuros entrenamientos / cancelar toda la operación sin guardar nada) y decidir() resuelve la promesa pendiente con la elección del admin, en vez de guardar primero y preguntar después (bug #71, ampliada en la feature #79, con un modal propio tras probar que dos confirm() encadenados eran demasiado trabajo). sincronizarEntrenadorSesionDeHoy(): tras guardar, aplica la decisión (RPC sincronizar_entrenador_sesion_planificada_hoy) y, si de verdad sustituye a un entrenador ya reasignado, dispara el email de aviso al saliente (notificarCambioEntrenadorSesion)
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin() y perfilEstaBloqueado() reciben un SupabaseClient ya autenticado (sesión propia); comprobarAccesoBloqueadoPorEmail() usa la service role key (sin sesión todavía). Las tres leen/escriben `historial_intentos_acceso_bloqueado` (ver docs/DATABASE.md)
-│   └── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
+│   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Todavía sin ningún llamador real — convive con lib/supabaseServer.ts/supabaseAdmin.ts hasta que las siguientes sub-issues de la #119 migren módulo a módulo
+├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
@@ -88,6 +90,8 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, sin llamadores todavía |
+| `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
 | `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
@@ -110,8 +114,11 @@ tienen necesidades de entorno incompatibles entre sí:
   reciben el `SupabaseClient` ya autenticado como parámetro en vez de
   leerlo de `cookies()` — p. ej. `lib/auth/accesoBloqueado.ts` — y por eso
   no necesitan el mock de `next/headers` que sí exige invocar un Route
-  Handler) hablan por red con un Supabase **local real** (Docker), nunca
-  mockeado; verifican RLS, triggers y lógica SQL tal cual corre en
+  Handler; excepción propia `tests/lib/conTransaccion.test.ts`, techdebt
+  #149, que habla con Postgres directamente vía `lib/db/pool.ts` en vez de
+  con el `SupabaseClient`) hablan por red con un Supabase **local real**
+  (Docker), nunca mockeado; verifican RLS, triggers y lógica SQL tal cual
+  corre en
   Producción. `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` aplican
   solo a este proyecto.
 - **`componentes`** (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`,
@@ -411,5 +418,6 @@ recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`, sin ningún llamador todavía)
 
 No existe `.env.example` en el repositorio — No encontrado.

@@ -38,6 +38,10 @@ jobs:
         env:
           SUPABASE_LOCAL_ANON_KEY: ${{ secrets.SUPABASE_LOCAL_ANON_KEY }}
           SUPABASE_LOCAL_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
+          # Postgres local que levanta "supabase start" en el propio runner —
+          # puerto y credenciales fijos por defecto de la CLI, no un secreto
+          # (igual que SUPABASE_LOCAL_URL en tests/setup/config.ts).
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
       - name: Parar Supabase
         if: always()
