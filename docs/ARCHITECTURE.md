@@ -174,10 +174,21 @@ tienen necesidades de entorno incompatibles entre sí:
   (a diferencia del resto de formularios de la app), así que su test no usa
   `selectJuntoAEtiqueta` para esos tres campos — localiza el `<select>` a
   partir del texto de una de sus `<option>`, único por campo con los datos
-  de prueba usados. Los 18 Client Components restantes quedan sin test
-  funcional propio, repartidos en 4 sub-historias de la #68 ya creadas
-  (issues #124-#127) — ver `docs/TODO.md`, deuda técnica, para el alcance
-  pendiente (fase 2).
+  de prueba usados; y (issue #124, rama `techdebt/124-test-crud-equipos`)
+  los 4 Client Components del CRUD de equipos: `FormularioEquipo` y
+  `FilaEquipo` (`app/admin/equipos/`) — alta, edición inline (con recorte
+  de espacios en el nombre) y borrado de un equipo, incluidos los errores
+  `23505` (nombre duplicado) y `23503` (FK, vía `lib/erroresSupabase.ts`)
+  —, y `EditarEntrenadoresEquipo` y `FilaEntrenamientoPuntual`
+  (`app/admin/equipos/[id]/`) — asignación de entrenador principal/segundo
+  (guarda `null` al dejar "Sin asignar") y borrado de un entrenamiento
+  puntual del equipo (mensaje de confirmación reforzado si tiene balones
+  perdidos o incidencias abiertas, aviso por email
+  `/api/notificar-conflicto-resuelto` por cada incidencia que la RPC
+  `borrar_entrenamiento_puntual` deja resuelta). Los 14 Client Components
+  restantes quedan sin test funcional propio, repartidos en 3 sub-historias
+  de la #68 ya creadas (issues #125-#127) — ver `docs/TODO.md`, deuda
+  técnica, para el alcance pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la

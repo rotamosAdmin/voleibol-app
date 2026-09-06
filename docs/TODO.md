@@ -212,15 +212,18 @@
   (`PaginaLogin`, `PaginaRecuperarContrasena`, `PaginaRestablecerContrasena`),
   la #122 (rama `techdebt/122-test-pantalla-sesion-entrenador`) cubrió
   `PantallaSesion.tsx` (contadores de balones, reasignación, nota de hora
-  real, cancelar/deshacer con motivo y finalizar) y la #123 (rama
+  real, cancelar/deshacer con motivo y finalizar), la #123 (rama
   `techdebt/123-test-entreno-puntual`) cubrió `PaginaEntrenamientoPuntual`
-  (`app/entrenador/puntual/page.tsx`) — ver `docs/ARCHITECTURE.md`, sección
-  "Tests". Quedan 18 Client Components sin test funcional propio,
-  repartidos en 4 sub-historias ya creadas como sub-issues de la #68
-  (issues #124-#127, columna "Ready" del proyecto "Voleibol App" en
-  GitHub): #124 (CRUD de equipos), #125 (CRUD de pabellones y canchas),
-  #126 (horarios en vista plana + importación CSV), #127 (entrenadores,
-  incidencias y botones de cierre de sesión).
-  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 18
+  (`app/entrenador/puntual/page.tsx`) y la #124 (rama
+  `techdebt/124-test-crud-equipos`) cubrió el CRUD de equipos
+  (`FormularioEquipo`, `FilaEquipo`, `EditarEntrenadoresEquipo`,
+  `FilaEntrenamientoPuntual`) — ver `docs/ARCHITECTURE.md`, sección
+  "Tests". Quedan 14 Client Components sin test funcional propio,
+  repartidos en 3 sub-historias ya creadas como sub-issues de la #68
+  (issues #125-#127, columna "Ready" del proyecto "Voleibol App" en
+  GitHub): #125 (CRUD de pabellones y canchas), #126 (horarios en vista
+  plana + importación CSV), #127 (entrenadores, incidencias y botones de
+  cierre de sesión).
+  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 14
   componentes — el valor es reducir la dependencia de la verificación
   manual en navegador para la próxima vez que se toque uno de ellos.
