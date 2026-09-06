@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { nombreDia } from '@/lib/diasSemana'
 
@@ -20,6 +21,18 @@ function celda(valor: string): string {
   return `"${valor.replace(/"/g, '""')}"`
 }
 
+type FilaExportacion = {
+  dia_semana: number
+  hora_inicio: string
+  duracion_minutos: number | null
+  vigente_desde: string
+  vigente_hasta: string | null
+  equipo_nombre: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  entrenador_nombre: string | null
+}
+
 export async function GET() {
   const supabase = await crearClienteSupabaseServidor()
 
@@ -28,44 +41,49 @@ export async function GET() {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { data: perfil } = await supabase.from('perfiles').select('rol').eq('id', user.id).single()
-  if (perfil?.rol !== 'admin') {
+  const resultado = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!rows[0]?.es_admin) return { esAdmin: false as const }
+
+    const { rows: horarios } = await client.query<FilaExportacion>(
+      `select hr.dia_semana, hr.hora_inicio, hr.duracion_minutos,
+              hr.vigente_desde::text as vigente_desde, hr.vigente_hasta::text as vigente_hasta,
+              eq.nombre as equipo_nombre,
+              c.nombre as cancha_nombre,
+              pab.nombre as pabellon_nombre,
+              p.nombre as entrenador_nombre
+         from horarios_recurrentes hr
+         left join equipos eq on eq.id = hr.equipo_id
+         left join canchas c on c.id = hr.cancha_id
+         left join pabellones pab on pab.id = c.pabellon_id
+         left join perfiles p on p.id = hr.entrenador_habitual_id
+        order by hr.dia_semana, hr.hora_inicio`
+    )
+    return { esAdmin: true as const, horarios }
+  }, user.id)
+
+  if (!resultado.esAdmin) {
     return NextResponse.json({ error: 'Solo un administrador puede exportar' }, { status: 403 })
   }
 
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
 
-  const { data: horarios, error } = await supabase
-    .from('horarios_recurrentes')
-    .select(`
-      dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta,
-      equipos ( nombre ),
-      canchas ( nombre, pabellones ( nombre ) ),
-      perfiles ( nombre )
-    `)
-    .order('dia_semana')
-    .order('hora_inicio')
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
-  }
-
-  const activos = (horarios ?? []).filter(
-    (h: any) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
+  const activos = resultado.horarios.filter(
+    (h) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
   )
 
   const cabecera = ['equipo', 'dia_semana', 'hora_inicio', 'hora_fin', 'pabellon', 'cancha', 'entrenador']
-  const filas = activos.map((h: any) => {
+  const filas = activos.map((h) => {
     const inicio = h.hora_inicio.slice(0, 5)
     const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? 90))
     return [
-      celda(h.equipos?.nombre ?? ''),
+      celda(h.equipo_nombre ?? ''),
       celda(nombreDia(h.dia_semana)),
       celda(inicio),
       celda(fin),
-      celda(h.canchas?.pabellones?.nombre ?? ''),
-      celda(h.canchas?.nombre ?? ''),
-      celda(h.perfiles?.nombre ?? ''),
+      celda(h.pabellon_nombre ?? ''),
+      celda(h.cancha_nombre ?? ''),
+      celda(h.entrenador_nombre ?? ''),
     ].join(';')
   })
 

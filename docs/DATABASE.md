@@ -59,9 +59,14 @@ sigue siendo el camino real para el resto de módulos hasta que las
 sub-issues 119.4 en adelante los migren uno a uno — la 119.3 (techdebt
 #151) migró el primero (`perfiles`/`historial_intentos_acceso_bloqueado`
 desde auth y gestión de entrenadores, ver sección "Auth y gestión de
-entrenadores" más abajo) y la 119.4 (techdebt #152) el segundo (`equipos`/
+entrenadores" más abajo), la 119.4 (techdebt #152) el segundo (`equipos`/
 `horarios_recurrentes` desde la ficha de equipo, ver sección "Equipos y
-horarios" más abajo). La sub-issue 119.2 (techdebt #150) ya desacopló
+horarios" más abajo), la 119.5 (techdebt #153) el tercero (`pabellones`/
+`canchas`, ver sección "Pabellones y canchas" más abajo) y la 119.6
+(techdebt #154) el cuarto (`horarios_recurrentes` desde la vista plana +
+CSV, ver sección "Horarios planificados e importación/exportación CSV" más
+abajo) — con esta última, `horarios_recurrentes` ya no tiene ningún
+escritor en Supabase. La sub-issue 119.2 (techdebt #150) ya desacopló
 RLS/funciones de `auth.uid()` mediante el shim `app_current_user_id()` (ver
 sección "Funciones" más abajo).
 
@@ -88,6 +93,24 @@ protección que queda. Ver el ejemplo aplicado en `actualizarNombreEntrenador`/
 abajo). Este riesgo se ha dejado anotado en las sub-issues 119.4-119.9 y en
 la #120 (fase 3 de la épica) para que cada una lo audite en su propio
 alcance al migrar.
+
+**Columnas `date`/`timestamptz` devueltas como objetos `Date`, no texto
+(hallazgo de la techdebt #154):** a diferencia de PostgREST (que serializa
+`date` como `"YYYY-MM-DD"` y `timestamptz` como ISO string), el driver `pg`
+parsea por defecto ambos tipos a objetos `Date` de JavaScript — no hay
+ningún `types.setTypeParser` propio en `lib/db/`. Cualquier código migrado
+que compare una columna `date` con un string (`col <= '2026-09-06'`, patrón
+habitual para "vigente hoy") deja de funcionar en silencio: la comparación
+`Date <=> string` da siempre `false`, sin lanzar ningún error. Encontrado en
+`app/api/exportar-horarios/route.ts` (el CSV salía vacío: el filtro
+`vigente_desde <= hoy` descartaba todas las filas) y
+`app/api/importar-horarios/route.ts` (el chequeo de solapamiento contra
+horarios ya existentes dejaba de detectar conflictos, sin ningún síntoma
+visible). Solución: castear la columna a texto en el propio `SELECT`
+(`hr.vigente_desde::text as vigente_desde`) cuando el código consumidor la
+vaya a comparar como string — a revisar en cualquier sub-issue futura de la
+#119 que migre una tabla con columnas `date`/`timestamp(tz)` comparadas como
+texto en JS.
 
 - `lib/db/pool.ts`: `Pool` de `pg` contra `DATABASE_URL`.
 - `lib/db/conTransaccion.ts`: `conTransaccion(fn, usuarioId?)` — abre una
@@ -239,6 +262,68 @@ pabellón con una cancha referenciada por un horario devuelve el mensaje de
 
 ---
 
+## Horarios planificados e importación/exportación CSV (techdebt #154)
+
+Sub-issue 119.6 de la épica #119, última migradora de `horarios_recurrentes`.
+`app/admin/horarios/actions.ts` (`crearHorario`, `guardarHorario`,
+`borrarHorario` — vista plana, alternativa a la ficha de equipo),
+`lib/actions/horarios.ts` (`comprobarReasignacionSesionPlanificadaHoy`,
+`sincronizarEntrenadorSesionPlanificadaHoy`) y las rutas
+`app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts`
+leen/escriben `horarios_recurrentes`/`equipos`/`pabellones`/`canchas`/`perfiles`
+vía `lib/db/conTransaccion()` en vez de PostgREST. Con esto, **ya no queda
+ningún escritor de `horarios_recurrentes` en Supabase** — `Solo admin
+gestiona horarios` deja de proteger nada de verdad para cualquier camino de
+escritura (ver sección "`horarios_recurrentes`" más abajo).
+
+Mismo hallazgo de RLS-bypass que la #151/#152/#153: `crearHorario`/
+`guardarHorario` comprueban `select es_admin()` explícitamente, y
+`borrarHorario` sigue invocando la RPC `SECURITY DEFINER`
+`borrar_horario_recurrente()` (que ya comprueba `es_admin()` internamente)
+por SQL directo, sin duplicar el chequeo — mismo patrón que
+`borrarHorarioEquipo` (#152).
+
+`comprobar_reasignacion_sesion_planificada_hoy()`/
+`sincronizar_entrenador_sesion_planificada_hoy()` son también `SECURITY
+DEFINER` con su propio `if not es_admin() then raise exception`, pero con
+`supabase.rpc()` esa excepción nunca llegaba a JS (solo `{data: null,
+error}`, que el código ignoraba devolviendo `[]`/no-op). Invocadas por SQL
+directo sí lanzan: `lib/actions/horarios.ts` envuelve ambas llamadas en
+`try/catch` para conservar el mismo no-op silencioso de siempre en vez de
+reventar la Server Action. El chequeo de `perfiles.rol` que
+`sincronizarEntrenadorSesionPlanificadaHoy()` hacía tras la RPC (antes de
+avisar por email) se retira: era inalcanzable en la práctica (si la RPC
+devuelve cambios sin lanzar, quien llama ya es admin).
+
+`app/api/importar-horarios/route.ts` abre una `conTransaccion` para el
+chequeo de admin + las 4 lecturas iniciales (equipos, pabellones, canchas,
+entrenadores, horarios existentes — secuenciales dentro del mismo `client`,
+nunca `Promise.all`: un `PoolClient` de `pg`, a diferencia de las llamadas
+independientes de supabase-js, no admite dos consultas en vuelo a la vez) y
+una `conTransaccion(fn, usuarioId)` **por fila** para cada `INSERT` — mismo
+aislamiento fila-a-fila que ya tenía con PostgREST (un error inesperado en
+una fila no bloquea las demás del mismo archivo).
+
+Test de regresión nuevo `tests/lib/horariosActions.test.ts`: cubre
+`crearHorario`/`guardarHorario`/`borrarHorario` (admin vs. no-admin, mismo
+patrón que `equiposActions.test.ts`) y confirma que
+`comprobarReasignacionSesionPlanificadaHoy`/
+`sincronizarEntrenadorSesionPlanificadaHoy` no lanzan ni para un no-admin ni
+para un admin sin sesión de hoy que reconciliar.
+
+Bug detectado en la verificación manual (no en la suite automática, que solo
+comprobaba status/Content-Type): la exportación salía vacía — ver
+"Columnas `date`/`timestamptz` devueltas como objetos `Date`, no texto" más
+arriba para la causa (`vigente_desde`/`vigente_hasta` sin castear a texto) y
+la solución aplicada en ambas rutas. `tests/api/exportarHorarios.test.ts`
+gana un caso que exige una fila real en el CSV exportado (no solo
+status/Content-Type) y `tests/api/importarHorarios.test.ts` gana un caso de
+solapamiento contra un horario ya existente en base de datos (el caso de
+"conflicto en el mismo lote" ya existía, pero no cubría la comparación de
+vigencia contra filas ya guardadas) — ambos habrían detectado el bug.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),
@@ -331,11 +416,13 @@ varias canchas.
 **Relaciones:** `canchas.pabellon_id` (`ON DELETE CASCADE` — borrar un
 pabellón borra sus canchas), `incidencias.pabellon_id` (`ON DELETE SET NULL`).
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona pabellones` — sigue
-siendo la protección real para la lectura de `admin/pabellones/page.tsx` (aún
-en PostgREST); `app/admin/pabellones/actions.ts` la sustituye por un chequeo
-explícito desde la techdebt #153 (ver sección "Pabellones y canchas" más
-arriba).
+**RLS:** `Lectura para autenticados` — sigue siendo la protección real para la
+lectura de `admin/pabellones/page.tsx` (aún en PostgREST); `Solo admin
+gestiona pabellones` ya no protege ninguna escritura real, sustituida por un
+chequeo explícito en `app/admin/pabellones/actions.ts` desde la techdebt
+#153 (ver sección "Pabellones y canchas" más arriba) y también leída por
+`app/api/importar-horarios/route.ts` desde la #154 (solo lectura, sin
+chequeo de rol propio: ya viene detrás del `es_admin()` de esa ruta).
 
 **Archivos que la usan:** `admin/pabellones/*`, todos los selectores de
 pabellón/cancha (`admin/equipos/[id]`, `admin/horarios`, `admin/cuadrante`,
@@ -358,10 +445,11 @@ lleva el inventario de balones.
 entrenamientos u horarios asociados), `incidencias.cancha_id`
 (`ON DELETE SET NULL`).
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona canchas` — misma
-situación que `pabellones`: sigue protegiendo la lectura vía PostgREST, pero
-`app/admin/pabellones/actions.ts` la sustituye por un chequeo explícito desde
-la techdebt #153 (ver sección "Pabellones y canchas" más arriba).
+**RLS:** `Lectura para autenticados` — misma situación que `pabellones`: sigue
+protegiendo la lectura vía PostgREST, pero `Solo admin gestiona canchas` ya no
+protege ninguna escritura real, sustituida por un chequeo explícito en
+`app/admin/pabellones/actions.ts` desde la techdebt #153 (ver sección
+"Pabellones y canchas" más arriba).
 
 **Archivos que la usan:** `admin/pabellones/*` (inventario editable),
 `FilaCancha.tsx` (muestra disponibles = asignados − perdidos, calculado en
@@ -397,10 +485,12 @@ visible; el modelo de datos, deliberadamente, no se renombró (tabla
 `vigente_hasta date` (nullable = sin fin), `duracion_minutos integer NOT NULL
 DEFAULT 90`, `created_at`.
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona horarios` — sigue
-siendo la protección real para `admin/horarios/*` (aún en PostgREST);
-`admin/equipos/[id]/*` la sustituye por un chequeo explícito desde la
-techdebt #152 (ver sección "Equipos y horarios" más arriba).
+**RLS:** `Lectura para autenticados`; `Solo admin gestiona horarios` ya no
+protege ninguna escritura real — `admin/equipos/[id]/*` la sustituye por un
+chequeo explícito desde la techdebt #152 (ver sección "Equipos y horarios"
+más arriba) y `admin/horarios/*` (vista plana) desde la techdebt #154 (ver
+sección "Horarios planificados e importación/exportación CSV" más arriba):
+todos los escritores de esta tabla pasan ya por `lib/db/`.
 
 **Triggers/Functions:** ninguna a nivel de tabla; se lee desde
 `estadisticas_entrenadores()` para calcular "sesiones esperadas", desde

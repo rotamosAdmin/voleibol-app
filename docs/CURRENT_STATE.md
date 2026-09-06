@@ -5,10 +5,11 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/153-migracion-pg-pabellones` (sub-issue
-119.5 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
-estándar", fase 2 de la #33 — tercer módulo migrado de verdad al driver
-`pg`, ver sección "Migración a pg — Pabellones y canchas (techdebt #153)"
+última tarea revisada: `techdebt/154-migracion-pg-horarios-planif` (sub-issue
+119.6 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
+estándar", fase 2 de la #33 — cuarto módulo migrado de verdad al driver
+`pg`, y último escritor de `horarios_recurrentes` que quedaba en Supabase,
+ver sección "Migración a pg — Horarios planificados + CSV (techdebt #154)"
 más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
@@ -21,7 +22,7 @@ al cuerpo).
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
 2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura; con
-llamadores reales desde la techdebt #151, la #152 y la #153) · `nodemailer` 9.0.6 para email.
+llamadores reales desde la techdebt #151, la #152, la #153 y la #154) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -583,6 +584,65 @@ incluida la creación atómica de un pabellón con canchas, que un entrenador
 no-admin recibe `{ok:false}` sin llegar a escribir nada, y que borrar un
 pabellón con una cancha referenciada por un horario devuelve el mensaje de
 `mensajeErrorBorrado()`.
+
+## Migración a pg — Horarios planificados + CSV (techdebt #154)
+
+Cuarto módulo con llamadores reales del driver Postgres directo (sub-issue
+119.6 de la épica #119), y último escritor de `horarios_recurrentes` que
+quedaba en Supabase. `app/admin/horarios/actions.ts` (`crearHorario`,
+`guardarHorario`, `borrarHorario` — vista plana, fuera de alcance de la
+#152), `lib/actions/horarios.ts` (`comprobarReasignacionSesionPlanificadaHoy`,
+`sincronizarEntrenadorSesionPlanificadaHoy`) y las rutas
+`app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts` ya
+leen/escriben `horarios_recurrentes`/`equipos`/`pabellones`/`canchas`/`perfiles`
+vía `lib/db/conTransaccion()` en vez de `crearClienteSupabaseServidor()`.
+
+Mismo hallazgo de RLS-bypass que la #151/#152/#153: `crearHorario`/
+`guardarHorario` comprueban `select es_admin()` explícitamente; `borrarHorario`
+no duplica ese chequeo, sigue invocando la RPC `SECURITY DEFINER`
+`borrar_horario_recurrente()` por SQL directo dentro de la misma
+`conTransaccion(fn, usuarioId)`, igual que `borrarHorarioEquipo` (#152).
+
+Hallazgo propio de esta sub-issue: `comprobar_reasignacion_sesion_planificada_hoy()`/
+`sincronizar_entrenador_sesion_planificada_hoy()` son `SECURITY DEFINER` y ya
+comprobaban `es_admin()` internamente, pero con `supabase.rpc()` esa
+excepción nunca llegaba a JS (solo `{data: null, error}`, ignorado por el
+código de siempre, que devolvía `[]`/no-op). Invocadas por SQL directo sí
+lanzan — `lib/actions/horarios.ts` envuelve ambas en `try/catch` para
+conservar el mismo no-op silencioso. El chequeo de `perfiles.rol` que
+`sincronizarEntrenadorSesionPlanificadaHoy()` hacía tras la RPC (antes de
+avisar por email al entrenador saliente) se retira por inalcanzable: si la
+RPC devuelve cambios sin lanzar, quien llama ya es admin.
+
+`app/api/importar-horarios/route.ts` abre una `conTransaccion` para el
+chequeo de admin + las 4 lecturas iniciales (secuenciales, nunca
+`Promise.all`: un `PoolClient` de `pg` no admite dos consultas en vuelo a la
+vez sobre la misma conexión, a diferencia de las llamadas independientes de
+supabase-js) y una `conTransaccion(fn, usuarioId)` por fila para cada
+`INSERT`, preservando el mismo aislamiento fila-a-fila que ya tenía con
+PostgREST.
+
+Test de regresión nuevo `tests/lib/horariosActions.test.ts` (mismo patrón
+que `tests/lib/equiposActions.test.ts`): cubre las 3 funciones de la vista
+plana (admin vs. no-admin) y confirma que ninguna de las dos funciones de
+`lib/actions/horarios.ts` lanza, ni para un no-admin ni para un admin sin
+sesión de hoy que reconciliar.
+
+Bug detectado en la verificación manual: la exportación de CSV salía
+vacía. Causa: `vigente_desde`/`vigente_hasta` son columnas `date`, que `pg`
+(a diferencia de PostgREST) parsea a objetos `Date`, no a texto
+"YYYY-MM-DD" — comparar un `Date` con el string `hoy` mediante `<=`/`>=` da
+siempre `false`, así que el filtro "vigente hoy" descartaba todas las filas
+en la exportación y, por el mismo motivo, el chequeo de solapamiento contra
+horarios ya existentes en la importación dejaba de detectar conflictos sin
+ningún síntoma visible. Solución: castear ambas columnas a texto
+(`::text`) en las dos consultas SQL. Detalle completo y el hallazgo
+generalizable para futuras sub-issues de la #119 en `docs/DATABASE.md`,
+sección "Driver Postgres directo" → "Columnas `date`/`timestamptz`
+devueltas como objetos `Date`, no texto". `tests/api/exportarHorarios.test.ts`/
+`importarHorarios.test.ts` ganan un caso cada uno (fila real en el CSV
+exportado; solapamiento contra un horario ya existente en base de datos, no
+solo en el mismo lote) que habría detectado el bug.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

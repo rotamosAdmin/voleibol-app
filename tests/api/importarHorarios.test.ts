@@ -104,6 +104,40 @@ describe('POST /api/importar-horarios', () => {
     expect(response.status).toBe(401)
   })
 
+  it('una fila que se solapa con un horario YA existente en base de datos se rechaza', async () => {
+    // Regresión: `vigente_desde`/`vigente_hasta` son columnas `date`, que `pg`
+    // (a diferencia de PostgREST) parsea a objetos `Date`, no a texto
+    // "YYYY-MM-DD" — comparar un `Date` con el string `hoyISO` mediante
+    // `<=`/`>=` da siempre `false`, así que todo horario ya existente
+    // parecía "no vigente" y el conflicto nunca se detectaba (bug detectado
+    // en Producción tras la techdebt #154). Este test importa contra un
+    // horario ya guardado en base de datos (no en el mismo CSV, que ya cubre
+    // el siguiente test) para que ese caso no vuelva a colarse.
+    const datos = await crearDatosDeImportacion()
+    try {
+      const { error: errorHorarioExistente } = await admin.from('horarios_recurrentes').insert({
+        equipo_id: datos.equipoId,
+        cancha_id: (await admin.from('canchas').select('id').eq('pabellon_id', datos.pabellonId).single()).data!.id,
+        dia_semana: 1, // Lunes
+        hora_inicio: '10:00',
+      })
+      if (errorHorarioExistente) throw new Error(`No se pudo crear el horario existente: ${errorHorarioExistente.message}`)
+
+      const csv =
+        CABECERA_CSV + '\n' +
+        `${datos.nombreEquipo};Lunes;10:30;11:30;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}`
+
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { contenidoCSV: csv } })
+
+      expect(response.status).toBe(200)
+      const cuerpo = await response.json()
+      expect(cuerpo).toMatchObject({ total: 1, ok: 0, errores: 1 })
+      expect(cuerpo.resultados[0].mensaje).toMatch(/se solapa con un horario ya existente/i)
+    } finally {
+      await limpiarDatosDeImportacion(datos)
+    }
+  })
+
   it('una fila con conflicto de horario se rechaza solo esa fila, no todo el CSV', async () => {
     // Comportamiento real comprobado en el código (app/api/importar-horarios/route.ts):
     // el bucle procesa cada fila de forma independiente y sigue con `continue`
