@@ -5,7 +5,9 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/127-ultimos-test-funcionales`.
+última tarea revisada: `techdebt/118-mover-acceso-datos-navegador-servidor`
+(fase 1 de la épica #33, cerrada del todo — ver sección "Independencia de
+Supabase" más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -41,19 +43,15 @@ horarios, entrenadores, incidencias y estadísticas.
   cubiertos. Cada intento bloqueado en login o recuperación se audita en la
   tabla nueva `historial_intentos_acceso_bloqueado` (sin pantalla de
   admin para consultarla, a propósito — se mira directamente en Supabase).
-  La comprobación por email sin sesión usa una ruta API con
-  `SUPABASE_SERVICE_ROLE_KEY` (`app/api/auth/comprobar-acceso`) en vez de
-  una función SQL nueva, por decisión explícita de Oiane. Script
-  `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado en el
-  proyecto real de Supabase. `proxy.ts` intercepta toda petición sin sesión
-  salvo las rutas listadas en `RUTAS_PUBLICAS` — incluidas las API, por eso
-  `/api/auth/comprobar-acceso` está en esa lista (se llama sin sesión) y
-  `/api/auth/registrar-intento-login-bloqueado` está exenta solo del
-  chequeo de `activo` (`RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO`, sigue exigiendo
-  sesión) — omitir una ruta nueva bajo `/api/auth/` de estas listas, según
-  corresponda, rompe su llamada. Ver `docs/TODO.md` para el detalle
-  completo, incluida la corrección de un cuelgue detectado al probar con un
-  usuario real.
+  La comprobación por email sin sesión usa `SUPABASE_SERVICE_ROLE_KEY` en
+  vez de una función SQL nueva, por decisión explícita de Oiane — desde la
+  techdebt #118 vive en `lib/auth/accesoBloqueado.ts`, invocada por los
+  Server Actions de `lib/actions/auth.ts` (antes, en dos rutas API bajo
+  `/api/auth/*` llamadas por `fetch()` desde el navegador, ya retiradas).
+  Script `supabase/historial_intentos_acceso_bloqueado.sql` ya ejecutado en
+  el proyecto real de Supabase. Ver `docs/TODO.md` para el detalle completo,
+  incluida la corrección de un cuelgue detectado al probar con un usuario
+  real.
 - Generación automática de sesiones diarias a partir de horarios recurrentes,
   con cálculo de balones disponibles y tipo de balón al vuelo
   (`lib/generarSesiones.ts`).
@@ -130,14 +128,16 @@ horarios, entrenadores, incidencias y estadísticas.
   deshacer. Email a todos los
   entrenadores activos (excepto quien cancela) avisando de que el hueco ha
   quedado libre (`lib/notificarIncidencia.ts` →
-  `notificarHuecoLiberado()`, ruta `/api/notificar-hueco-liberado`). Al
+  `notificarHuecoLiberado()`, llamada directamente desde la Server Action
+  correspondiente desde la techdebt #118 — ya no hay ruta API de por
+  medio). Al
   deshacer (`BotonDeshacerCancelacion.tsx` y el flujo equivalente de
   `PantallaSesion.tsx`) también hace falta indicar un motivo, de una lista
   de 2 valores (`ya_no_aplica_motivo` | `cancelado_por_error`,
   `lib/motivosDeshacerCancelacion.ts`), y se envía el email simétrico a
   todos los entrenadores activos avisando de que el hueco ya no está
   disponible porque el entrenamiento finalmente sí se va a realizar
-  (`notificarHuecoOcupado()`, ruta `/api/notificar-hueco-ocupado`). Se
+  (`notificarHuecoOcupado()`, misma llamada directa). Se
   conserva la nota de hora real distinta a la habitual, sin cambios.
 - Los emails de "hueco de entrenamiento libre" y "hueco de entrenamiento ya
   no disponible" (`notificarHuecoLiberado()` / `notificarHuecoOcupado()`,
@@ -196,9 +196,10 @@ horarios, entrenadores, incidencias y estadísticas.
   entrenador). Cuando el admin elige "cambiar también esta sesión", se
   envía un email al entrenador saliente avisando de que ha dejado de llevar
   el entrenamiento de hoy (`lib/notificarIncidencia.ts` →
-  `notificarCambioEntrenadorSesion()`, ruta
-  `/api/notificar-cambio-entrenador-sesion`) — en el resto de casos no se
-  notifica a nadie. Verificado con datos reales antes de implementar
+  `notificarCambioEntrenadorSesion()`, llamada directamente desde
+  `lib/actions/horarios.ts` desde la techdebt #118 — ya no hay ruta API de
+  por medio) — en el resto de casos no se notifica a nadie. Verificado con
+  datos reales antes de implementar
   (criterio de verificación previa de la issue #79) que la versión anterior
   del mecanismo, restringida a sesiones `pendiente`, era ciega a una sesión
   ya reasignada y puesta `en_curso`: ni preguntaba ni sincronizaba,
@@ -231,7 +232,9 @@ horarios, entrenadores, incidencias y estadísticas.
   los puntuales igual que el resto.
 - Incidencias con foto (Red/Poste/Material/Otra), subida a Storage
   (bucket `incidencias`) y notificación por email HTML a los admins
-  (`app/api/notificar-incidencia`).
+  (`notificarIncidencia()`, `lib/notificarIncidencia.ts`, llamada
+  directamente desde `app/entrenador/incidencia/nueva/actions.ts` desde la
+  techdebt #118).
 - Panel de administración completo: CRUD de equipos, pabellones, canchas,
   horarios recurrentes; invitación de entrenadores por email
   (`app/api/entrenadores`); activar/desactivar cuenta; envío de enlace de
@@ -488,6 +491,156 @@ techdebt #68 cerrada del todo. Detalle técnico completo (por qué dos
 proyectos, qué mockea el nuevo, qué cubre cada issue) en
 `docs/ARCHITECTURE.md`, sección "Tests". `npm run test` sigue ejecutando
 toda la suite (ambos proyectos) sin cambios de comando.
+
+## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
+
+Primera fase de la épica #33 ("Independencia de Supabase"): mover el acceso
+a datos que hoy hacen los Client Components directamente contra el SDK de
+Supabase (navegador) a Server Actions (servidor), sin tocar Auth ni RLS
+todavía. Módulo **auth completado** (rama
+`techdebt/118-mover-acceso-datos-navegador-servidor`): `lib/actions/auth.ts`
+(`cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`,
+`restablecerContrasena`) sustituye las llamadas directas al SDK de
+`app/login/page.tsx`, `app/recuperar-contrasena/page.tsx`,
+`app/restablecer-contrasena/page.tsx`, `BotonCerrarSesion.tsx` y
+`BotonCerrarSesionAdmin.tsx` (estos dos, además, unificados en una sola
+Server Action — antes tenían código cliente idéntico). Las dos rutas API
+que hacían de intermediario (`/api/auth/comprobar-acceso`,
+`/api/auth/registrar-intento-login-bloqueado`) se retiraron por quedar sin
+llamador, su lógica pasó a `lib/auth/accesoBloqueado.ts` (ver
+`docs/DATABASE.md`, tabla `historial_intentos_acceso_bloqueado`), y
+`proxy.ts` se simplificó en consecuencia (ver `docs/ARCHITECTURE.md`,
+sección "Proxy").
+
+Dos excepciones documentadas explícitamente en el código y en
+`docs/ARCHITECTURE.md` (ambas dejan algún `'use client'` llamando al SDK
+directamente, a propósito):
+- `FormularioIncidencia.tsx` (comentario en la issue #70): solo para
+  `auth.getUser()` + `supabase.storage` — la subida de fotos es alcance de
+  la #70, no de esta historia; se cierra cuando se aborde esa historia.
+- `app/restablecer-contrasena/page.tsx` (bug detectado probando a mano tras
+  la migración, corregido en la misma rama): sigue instanciando
+  `crearClienteSupabase()` en un `useEffect` sin usarla para ninguna
+  llamada — es quien procesa el token de sesión que el enlace de
+  recuperación lleva en el fragmento de la URL (invisible para el
+  servidor); sin ella no hay sesión que el Server Action pueda ver y
+  `updateUser()` falla siempre. A diferencia de la de incidencias, esta no
+  se cierra con ninguna tarea futura — es inherente al propio flujo de
+  enlace de recuperación de Supabase.
+
+Módulo **pabellones completado** (mismo branch): `app/admin/pabellones/actions.ts`
+(`crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `actualizarCancha`,
+`borrarCancha`, `crearCancha`) sustituye las llamadas directas al SDK de
+`FormularioPabellon.tsx`, `FilaPabellon.tsx`, `FilaCancha.tsx` y
+`FormularioCancha.tsx` — incluida la traducción de errores de FK
+(`mensajeErrorBorrado`), que ahora se resuelve en la propia Server Action, no
+en el componente.
+
+Módulo **equipos completado** (mismo branch): `app/admin/equipos/actions.ts`
+(`crearEquipo`, `actualizarEquipo`, `borrarEquipo`) para `FilaEquipo.tsx`/
+`FormularioEquipo.tsx`, y `app/admin/equipos/[id]/actions.ts`
+(`actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`,
+`comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`,
+`borrarHorarioEquipo`) para los 4 componentes de la ficha de equipo
+(`EditarEntrenadoresEquipo.tsx`, `FilaEntrenamientoPuntual.tsx`,
+`FilaHorarioEquipo.tsx`, `FormularioHorarioEquipo.tsx`). Incluye dos cambios
+compartidos con el módulo horarios (todavía sin migrar del todo):
+- `lib/actions/horarios.ts` (nuevo) — `comprobarReasignacionSesionPlanificadaHoy()`
+  y `sincronizarEntrenadorSesionPlanificadaHoy()`, usadas por el hook
+  `useDecisionCambioEntrenador()`/`sincronizarEntrenadorSesionDeHoy()`
+  (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), que ya no recibe
+  el `SupabaseClient` del navegador como parámetro. `FilaHorario.tsx`
+  (`app/admin/horarios/`, sin migrar) también usa este hook compartido y se
+  ha ajustado a la nueva firma en sus dos puntos de llamada, sin migrar el
+  resto de sus propias llamadas al SDK.
+- Los avisos por email de "conflicto resuelto"
+  (`notificarConflictoResuelto()`) y "cambio de entrenador" para hoy
+  (`notificarCambioEntrenadorSesion()`) ya no se disparan con `fetch()` a
+  `/api/notificar-conflicto-resuelto`/`/api/notificar-cambio-entrenador-sesion`
+  desde estas Server Actions — al correr ya en el servidor, se llama
+  directamente a las funciones de `lib/notificarIncidencia.ts` (mismo
+  patrón que `lib/generarSesiones.ts`). En este punto de la migración esas
+  dos rutas API seguían vivas para los módulos aún sin migrar; al cerrarse
+  la #118 del todo (ver más abajo) se retiraron las 5 rutas de
+  notificación, sin ningún llamador ya.
+
+Módulo **horarios (vista plana) completado** (mismo branch):
+`app/admin/horarios/actions.ts` (`crearHorario`, `guardarHorario`,
+`borrarHorario`) sustituye las llamadas directas al SDK de
+`FormularioHorario.tsx` y `FilaHorario.tsx` — este último ya usaba, desde el
+módulo equipos, el hook compartido `useDecisionCambioEntrenador()` migrado
+a Server Actions; ahora también su propio `.update()`/RPC de borrado están
+migrados, cerrando del todo este componente.
+
+Módulo **entrenadores completado** (mismo branch):
+`app/admin/entrenadores/actions.ts` (`actualizarNombreEntrenador`,
+`alternarActivoEntrenador`, `enviarEnlaceRestablecerContrasena`) sustituye
+las llamadas directas de `FilaEntrenador.tsx` — `FormularioEntrenador.tsx`
+ya estaba fuera de alcance (usa `fetch()` a `/api/entrenadores`, no el SDK).
+Nuevo `lib/origenPeticion.ts` (`origenActual()`, extraído de
+`lib/actions/auth.ts` para reutilizarlo aquí): construye la URL de
+`redirectTo` de `resetPasswordForEmail` a partir de `headers()`, sin
+depender de `window.location.origin` (no existe en el servidor).
+
+Módulo **incidencias completado** (mismo branch):
+`app/admin/incidencias/actions.ts` (`actualizarEstadoIncidencia`) sustituye
+la única llamada directa de `FilaIncidencia.tsx` (alternar abierta/resuelta).
+`app/entrenador/incidencia/nueva/actions.ts` (`cargarContextoIncidencia`,
+`crearIncidencia`) sustituye en `FormularioIncidencia.tsx` la carga de
+contexto y el envío de la incidencia — al repasar el árbol completo antes
+de cerrar la #118 se detectó que este fichero se había dejado por error
+sin tocar del todo al principio; el acuerdo con Oiane (issue #70) solo
+pedía dejar como excepción la subida de foto a Storage, no el resto.
+
+Módulo **cuadrante completado** (mismo branch): nuevo
+`app/entrenador/cuadrante/actions.ts` (`cancelarCuadrante`,
+`deshacerCancelacionCuadrante`) sustituye las llamadas directas de
+`BotonCancelarCuadrante.tsx`/`BotonDeshacerCuadrante.tsx` (compartidos con
+`app/entrenador/page.tsx`); `BotonBorrarPuntual.tsx`
+(`app/admin/cuadrante/`) reutiliza directamente `borrarEntrenamientoPuntual()`
+del módulo equipos (`app/admin/equipos/[id]/actions.ts`) en vez de duplicar
+la misma Server Action. Los avisos de "hueco liberado"/"hueco ocupado"
+(`notificarHuecoLiberado()`/`notificarHuecoOcupado()`) ya no pasan por
+`fetch()` a sus rutas API — se llaman directamente, mismo patrón que el
+resto de módulos.
+
+Módulos **sesión y puntual completados** (mismo branch), y con ellos **la
+#118 queda cerrada del todo — los 26 Client Components identificados usan ya
+Server Actions**: `app/entrenador/sesion/[id]/actions.ts`
+(`actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`,
+`guardarNotaHorario`, `cancelarEntrenamientoSesion`,
+`deshacerCancelacionSesion`, `finalizarSesion`) sustituye las 8 llamadas
+directas de `PantallaSesion.tsx`; `app/entrenador/puntual/actions.ts`
+(`cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`,
+`crearEntrenamientoPuntual`) sustituye las 7 de
+`app/entrenador/puntual/page.tsx`, incluida la carga inicial de datos
+(antes en un `useEffect` con 3 consultas en paralelo). De paso se detectó
+(al hacer el repaso final de todo el árbol de componentes) un componente
+que se había quedado fuera de los módulos anteriores:
+`BotonDeshacerCancelacion.tsx` (usado desde `app/entrenador/page.tsx`, con
+lógica equivalente pero separada de la de `PantallaSesion.tsx`) — reutiliza
+directamente `deshacerCancelacionCuadrante()` del módulo cuadrante
+(`modo: 'sesion'`), sin duplicar la Server Action.
+
+**Excepciones que quedan, documentadas y acotadas a una sola llamada cada
+una** (ver sección "Server Actions" de `docs/ARCHITECTURE.md`):
+`FormularioIncidencia.tsx` (issue #70, solo la subida de foto a Storage) y
+`app/restablecer-contrasena/page.tsx` (inherente al flujo de enlace de
+recuperación, no depende de ninguna tarea futura).
+
+**Rutas API de notificación retiradas**: al completarse todos los módulos,
+`/api/notificar-incidencia`, `/api/notificar-conflicto-resuelto`,
+`/api/notificar-cambio-entrenador-sesion`, `/api/notificar-hueco-liberado` y
+`/api/notificar-hueco-ocupado` se quedaron sin ningún llamador (todo el
+código que les hacía `fetch()` ahora llama directamente a la función
+correspondiente de `lib/notificarIncidencia.ts`) y se borraron, junto con
+sus tests de integración (`tests/api/notificar*.test.ts`, que probaban el
+control de acceso de cada ruta). Esa propiedad de seguridad — quién puede
+disparar el aviso, y que `canceladoPorId`/`deshechoPorId` salga de la
+sesión, nunca del cuerpo de la petición — la conserva cada Server Action
+resolviendo su propio `user.id` con `crearClienteSupabaseServidor()`, pero
+ya no tiene un test de integración dedicado — brecha de cobertura conocida,
+ver `docs/ARCHITECTURE.md` sección "Tests".
 
 ## Documentación reestructurada (techdebt #129)
 

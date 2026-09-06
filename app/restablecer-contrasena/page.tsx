@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { restablecerContrasena } from '@/lib/actions/auth'
 
 export default function PaginaRestablecerContrasena() {
   const [contrasena, setContrasena] = useState('')
@@ -10,7 +11,20 @@ export default function PaginaRestablecerContrasena() {
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
+
+  // El enlace de recuperación de Supabase lleva la sesión temporal en el
+  // fragmento de la URL (después de "#"), que por diseño de los navegadores
+  // nunca llega al servidor — solo el SDK del navegador puede leerlo
+  // (detectSessionInUrl) y, con @supabase/ssr, sincronizarlo a la cookie que
+  // luego lee crearClienteSupabaseServidor() dentro del Server Action. Sin
+  // esta instancia (aunque no se use para ninguna llamada de datos, motivo
+  // por el que se quitó en la techdebt #118), no hay ninguna sesión que
+  // restablecerContrasena() pueda ver y updateUser() falla siempre — no es
+  // una excepción de alcance de datos como la de FormularioIncidencia
+  // (issue #70), sino una necesidad inherente de este flujo de enlace.
+  useEffect(() => {
+    crearClienteSupabase()
+  }, [])
 
   async function guardarContrasena(evento: React.FormEvent) {
     evento.preventDefault()
@@ -27,32 +41,12 @@ export default function PaginaRestablecerContrasena() {
     setError(null)
     setGuardando(true)
 
-    // Un perfil desactivado no debe poder completar el restablecimiento
-    // aunque conserve un enlace sin usar (issue #8) — se comprueba el propio
-    // perfil con la sesión temporal que concede el enlace, igual que en
-    // login.
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data: perfil } = user
-      ? await supabase.from('perfiles').select('activo').eq('id', user.id).single()
-      : { data: null }
-
-    if (perfil && !perfil.activo) {
-      await supabase.auth.signOut()
-      setGuardando(false)
-      setError(
-        'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
-      )
-      return
-    }
-
-    const { error } = await supabase.auth.updateUser({ password: contrasena })
+    const resultado = await restablecerContrasena(contrasena)
 
     setGuardando(false)
 
-    if (error) {
-      setError(
-        'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
-      )
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

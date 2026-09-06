@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
+import { deshacerCancelacionCuadrante } from './actions'
 
 type Objetivo =
   | { modo: 'sesion'; sesionId: string }
@@ -25,36 +25,20 @@ export default function BotonDeshacerCuadrante({
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function confirmar() {
     if (!motivo) return
     setProcesando(true)
     setError(null)
 
-    const { error } =
-      objetivo.modo === 'sesion'
-        ? await supabase.rpc('deshacer_cancelacion_entrenamiento', { p_sesion_id: objetivo.sesionId, p_motivo: motivo })
-        : await supabase.rpc('deshacer_cancelacion_ocurrencia', {
-            p_horario_id: objetivo.horarioId,
-            p_fecha: objetivo.fecha,
-            p_motivo: motivo,
-          })
+    const resultado = await deshacerCancelacionCuadrante(objetivo, motivo, contexto)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido deshacer: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
-
-    // Avisa al resto de entrenadores de que el hueco que se había dado por
-    // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
-    fetch('/api/notificar-hueco-ocupado', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...contexto, motivo }),
-    }).catch(() => {})
 
     setMostrarSelector(false)
     router.refresh()

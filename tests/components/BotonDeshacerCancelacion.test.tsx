@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonDeshacerCancelacion from '@/app/entrenador/BotonDeshacerCancelacion'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { deshacerCancelacionCuadrante } from '@/app/entrenador/cuadrante/actions'
 
 // Cubre el criterio de aceptación original de la issue #68 para este
 // componente. La issue, redactada sin acceso al repositorio, describía un
@@ -13,18 +13,22 @@ import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
 // recibe ningún prop de tipo `huecoLibre` y siempre renderiza el mismo
 // botón. Los Server Components quedan fuera del alcance de esta capa de
 // tests (ver docs/ARCHITECTURE.md, sección "Tests"), así que aquí se cubre
-// el comportamiento real del propio componente: motivo obligatorio, RPC
-// correcta y notificación del hueco vuelto a ocupar.
+// el comportamiento real del propio componente: motivo obligatorio, llamada
+// correcta a la Server Action y su reacción al resultado.
+//
+// Migrado a Server Action en la techdebt #118: reutiliza directamente
+// deshacerCancelacionCuadrante() del módulo cuadrante
+// (app/entrenador/cuadrante/actions.ts, modo 'sesion') — es la misma
+// operación exacta que ya usa BotonDeshacerCuadrante.tsx, sin duplicarla.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/entrenador/cuadrante/actions', () => ({
+  deshacerCancelacionCuadrante: vi.fn(),
 }))
 
 const CONTEXTO = {
@@ -42,8 +46,8 @@ async function abrirYElegirMotivo(usuario: ReturnType<typeof userEvent.setup>) {
 
 describe('BotonDeshacerCancelacion', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(deshacerCancelacionCuadrante).mockReset()
   })
 
   it('el botón OK está deshabilitado hasta elegir un motivo', async () => {
@@ -55,39 +59,38 @@ describe('BotonDeshacerCancelacion', () => {
     expect(screen.getByRole('button', { name: 'OK' })).toBeDisabled()
   })
 
-  it('camino feliz: llama a deshacer_cancelacion_entrenamiento y avisa de que el hueco ya no está libre', async () => {
+  it('camino feliz: llama a deshacerCancelacionCuadrante con modo "sesion" y refresca', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(deshacerCancelacionCuadrante).mockResolvedValue({ ok: true })
     render(<BotonDeshacerCancelacion sesionId="s1" contexto={CONTEXTO} />)
-    supabase.encolarRpc({ data: null, error: null })
 
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(supabase.rpc).toHaveBeenCalledWith('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: 's1',
-      p_motivo: 'cancelado_por_error',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-hueco-ocupado',
-      expect.objectContaining({ body: JSON.stringify({ ...CONTEXTO, motivo: 'cancelado_por_error' }) })
+    expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
+      { modo: 'sesion', sesionId: 's1' },
+      'cancelado_por_error',
+      CONTEXTO
     )
   })
 
-  it('si ya se ha ocupado el hueco, muestra el error de la RPC y no avisa a nadie', async () => {
+  it('si ya se ha ocupado el hueco, muestra el error de la Server Action', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(deshacerCancelacionCuadrante).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido deshacer: el hueco ya está ocupado',
+    })
     render(<BotonDeshacerCancelacion sesionId="s1" contexto={CONTEXTO} />)
-    supabase.encolarRpc({ data: null, error: { message: 'el hueco ya está ocupado' } })
 
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     expect(await screen.findByText(/el hueco ya está ocupado/)).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('"Volver" cierra el selector sin llamar a la RPC', async () => {
+  it('"Volver" cierra el selector sin llamar a la Server Action', async () => {
     const usuario = userEvent.setup()
     render(<BotonDeshacerCancelacion sesionId="s1" contexto={CONTEXTO} />)
 
@@ -95,6 +98,6 @@ describe('BotonDeshacerCancelacion', () => {
     await usuario.click(screen.getByRole('button', { name: 'Volver' }))
 
     expect(screen.getByRole('button', { name: 'Deshacer cancelación' })).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(deshacerCancelacionCuadrante).not.toHaveBeenCalled()
   })
 })

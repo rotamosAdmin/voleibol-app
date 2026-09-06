@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
 
 export default function BotonBorrarPuntual({
   sesionId, balonesPerdidos, incidenciasAbiertas,
@@ -14,7 +14,6 @@ export default function BotonBorrarPuntual({
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function borrar() {
     let mensaje = '¿Borrar este entrenamiento puntual?'
@@ -29,23 +28,13 @@ export default function BotonBorrarPuntual({
     setProcesando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_entrenamiento_puntual', {
-      p_sesion_id: sesionId,
-    })
+    const resultado = await borrarEntrenamientoPuntual(sesionId)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido borrar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
-    }
-
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
     }
 
     router.refresh()

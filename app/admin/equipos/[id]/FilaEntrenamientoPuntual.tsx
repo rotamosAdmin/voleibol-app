@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { borrarEntrenamientoPuntual } from './actions'
 
 export default function FilaEntrenamientoPuntual({
   sesionId, fechaHoraTexto, duracionMin, nombreUbicacion, nombreEntrenador, etiquetaTexto, etiquetaClase,
@@ -21,7 +21,6 @@ export default function FilaEntrenamientoPuntual({
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function borrar() {
     let mensaje = '¿Borrar este entrenamiento puntual?'
@@ -36,26 +35,13 @@ export default function FilaEntrenamientoPuntual({
     setProcesando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_entrenamiento_puntual', {
-      p_sesion_id: sesionId,
-    })
+    const resultado = await borrarEntrenamientoPuntual(sesionId)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido borrar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
-    }
-
-    // Si alguna otra sesión de la misma cancha tenía un aviso de conflicto
-    // precisamente contra esta, la RPC ya lo ha resuelto — avisa por email
-    // de que ya no hay conflicto, igual que al cancelar o borrar un horario.
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
     }
 
     router.refresh()

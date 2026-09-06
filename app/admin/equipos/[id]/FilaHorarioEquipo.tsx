@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
+import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -101,7 +101,6 @@ export default function FilaHorarioEquipo({
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
@@ -139,18 +138,14 @@ export default function FilaHorarioEquipo({
 
     // Un horario que cruza la medianoche puede solaparse con otro del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const { data: existentes, error: errorConsulta } = await supabase
-      .from('horarios_recurrentes')
-      .select('id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, equipos(nombre)')
-      .eq('cancha_id', canchaId)
-      .in('dia_semana', [(diaSemanaNum + 6) % 7, diaSemanaNum, (diaSemanaNum + 1) % 7])
-      .neq('id', horario.id)
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, horario.id)
 
-    if (errorConsulta) {
+    if (!resultadoConsulta.ok) {
       setProcesando(false)
-      setError('No se ha podido comprobar disponibilidad: ' + errorConsulta.message)
+      setError(resultadoConsulta.error)
       return
     }
+    const existentes = resultadoConsulta.existentes
 
     const inicioNuevo = aMinutos(hora)
     const finNuevo = inicioNuevo + duracionNum
@@ -174,7 +169,7 @@ export default function FilaHorarioEquipo({
 
     let deshacerReasignacion = false
     if (entrenadorCambio) {
-      const decision = await pedirDecision(supabase, horario.id, entrenadorId)
+      const decision = await pedirDecision(horario.id, entrenadorId)
       if (!decision.aplicar) {
         // El admin ha cancelado el cambio del todo: no se guarda nada y se
         // vuelve a la vista normal de la fila, no se queda en edición.
@@ -185,25 +180,22 @@ export default function FilaHorarioEquipo({
       deshacerReasignacion = decision.deshacerReasignacion
     }
 
-    const { error } = await supabase
-      .from('horarios_recurrentes')
-      .update({
-        dia_semana: Number(diaSemana),
-        hora_inicio: hora,
-        duracion_minutos: duracionNum,
-        cancha_id: canchaId,
-        entrenador_habitual_id: entrenadorId,
-      })
-      .eq('id', horario.id)
+    const resultado = await guardarHorarioEquipo(horario.id, {
+      diaSemana: Number(diaSemana),
+      horaInicio: hora,
+      duracionMinutos: duracionNum,
+      canchaId,
+      entrenadorId,
+    })
 
-    if (error) {
+    if (!resultado.ok) {
       setProcesando(false)
-      setError('No se ha podido guardar: ' + error.message)
+      setError(resultado.error)
       return
     }
 
     if (entrenadorCambio) {
-      await sincronizarEntrenadorSesionDeHoy(supabase, horario.id, deshacerReasignacion)
+      await sincronizarEntrenadorSesionDeHoy(horario.id, deshacerReasignacion)
     }
 
     setProcesando(false)
@@ -216,26 +208,13 @@ export default function FilaHorarioEquipo({
     setProcesando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } = await supabase.rpc('borrar_horario_recurrente', {
-      p_horario_id: horario.id,
-    })
+    const resultado = await borrarHorarioEquipo(horario.id)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido borrar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
-    }
-
-    // Si alguna sesión tenía un aviso de conflicto precisamente contra este
-    // horario, la RPC ya lo ha resuelto — avisa por email de que ya no hay
-    // conflicto, igual que al cancelar un entrenamiento.
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
     }
 
     router.refresh()

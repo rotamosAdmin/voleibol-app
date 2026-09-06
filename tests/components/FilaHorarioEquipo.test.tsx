@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaHorarioEquipo from '@/app/admin/equipos/[id]/FilaHorarioEquipo'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import {
+  comprobarSolapamientoHorarios,
+  guardarHorarioEquipo,
+  borrarHorarioEquipo,
+} from '@/app/admin/equipos/[id]/actions'
+import {
+  comprobarReasignacionSesionPlanificadaHoy,
+  sincronizarEntrenadorSesionPlanificadaHoy,
+} from '@/lib/actions/horarios'
 
 // Cubre el mecanismo del bug #71 / issue #79: al cambiar el entrenador
 // habitual de un horario planificado, si la sesión de HOY ya está
@@ -10,17 +18,29 @@ import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
 // se guarde nada (una versión anterior guardaba primero y preguntaba
 // después, dejando "Cancelar" sin poder deshacer ese guardado — ver
 // docs/TODO.md). Estos tests fijan ese contrato con el hook real
-// (`useDecisionCambioEntrenador`) y el modal real, mockeando solo Supabase.
+// (`useDecisionCambioEntrenador`) y el modal real.
+//
+// Migrado a Server Action en la techdebt #118: ya no queda ninguna llamada
+// directa al SDK de Supabase en este componente — se mockean las acciones
+// de app/admin/equipos/[id]/actions.ts y las compartidas de
+// lib/actions/horarios.ts (usadas también por FilaHorario.tsx, del módulo
+// "horarios", todavía sin migrar).
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  comprobarSolapamientoHorarios: vi.fn(),
+  guardarHorarioEquipo: vi.fn(),
+  borrarHorarioEquipo: vi.fn(),
+}))
+
+vi.mock('@/lib/actions/horarios', () => ({
+  comprobarReasignacionSesionPlanificadaHoy: vi.fn(),
+  sincronizarEntrenadorSesionPlanificadaHoy: vi.fn(),
 }))
 
 const ENTRENADOR_ACTUAL = { id: 'ent-actual', nombre: 'Marta Ruiz' }
@@ -61,8 +81,12 @@ function botonDelModal(nombre: string): HTMLElement {
 
 describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({ ok: true, existentes: [] })
+    vi.mocked(guardarHorarioEquipo).mockReset()
+    vi.mocked(borrarHorarioEquipo).mockReset()
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockReset()
+    vi.mocked(sincronizarEntrenadorSesionPlanificadaHoy).mockReset().mockResolvedValue(undefined)
   })
 
   it('si la sesión de hoy ya está reasignada a un tercero, "Cancelar" en el modal no guarda nada', async () => {
@@ -70,8 +94,9 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
     renderFila()
     await entrarEnEdicionYCambiarEntrenador(usuario)
 
-    supabase.encolarFrom({ data: [], error: null }) // comprobación de solape: sin conflictos de horario
-    supabase.encolarRpc({ data: [{ entrenador_real_nombre: 'Carlos Pérez' }], error: null }) // comprobar_reasignacion...
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockResolvedValue([
+      { entrenador_real_nombre: 'Carlos Pérez' },
+    ])
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
@@ -79,56 +104,38 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
 
     await usuario.click(botonDelModal('Cancelar'))
 
-    // Vuelve a la vista normal de la fila sin haber llamado a `.update()` ni
-    // a la RPC de sincronización — "Cancelar" debe deshacer TODO, no dejar
-    // guardado algo a medias.
+    // Vuelve a la vista normal de la fila sin haber llamado a guardar ni a
+    // sincronizar — "Cancelar" debe deshacer TODO, no dejar guardado algo a
+    // medias.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument())
     expect(routerRefresh).not.toHaveBeenCalled()
-    expect(supabase.rpc).toHaveBeenCalledTimes(1) // solo la comprobación, nunca la sincronización
-    const builderDeLaComprobacion = supabase.from.mock.results[0].value
-    expect(builderDeLaComprobacion.update).not.toHaveBeenCalled()
+    expect(guardarHorarioEquipo).not.toHaveBeenCalled()
+    expect(sincronizarEntrenadorSesionPlanificadaHoy).not.toHaveBeenCalled()
   })
 
-  it('"Cambiar también esta sesión" guarda el horario y sincroniza la sesión de hoy, avisando al saliente', async () => {
+  it('"Cambiar también esta sesión" guarda el horario y sincroniza la sesión de hoy', async () => {
     const usuario = userEvent.setup()
     renderFila()
     await entrarEnEdicionYCambiarEntrenador(usuario)
 
-    supabase.encolarFrom({ data: [], error: null }) // solape
-    supabase.encolarFrom({ error: null }) // update
-    supabase.encolarRpc({ data: [{ entrenador_real_nombre: 'Carlos Pérez' }], error: null }) // comprobar_reasignacion
-    supabase.encolarRpc({
-      data: [
-        {
-          entrenador_anterior_id: 'carlos-id',
-          entrenador_nuevo_nombre: 'Pedro Gómez',
-          equipo_nombre: 'Alevín A',
-          pabellon_nombre: 'Benlliure',
-          cancha_nombre: 'Pista 1',
-          fecha_hora: '2026-09-05T18:00:00+02:00',
-        },
-      ],
-      error: null,
-    }) // sincronizar_entrenador_sesion_planificada_hoy
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockResolvedValue([
+      { entrenador_real_nombre: 'Carlos Pérez' },
+    ])
+    vi.mocked(guardarHorarioEquipo).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
     await screen.findByText(/Carlos Pérez/)
     await usuario.click(botonDelModal('Cambiar también esta sesión'))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-
-    const builderDelUpdate = supabase.from.mock.results[1].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith(
-      expect.objectContaining({ entrenador_habitual_id: 'ent-nuevo' })
-    )
-    expect(supabase.rpc).toHaveBeenCalledWith(
-      'sincronizar_entrenador_sesion_planificada_hoy',
-      expect.objectContaining({ p_horario_id: 'horario-1', p_deshacer_reasignacion: true })
-    )
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-cambio-entrenador-sesion',
-      expect.objectContaining({ method: 'POST' })
-    )
+    expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', {
+      diaSemana: 1,
+      horaInicio: '18:00',
+      duracionMinutos: 90,
+      canchaId: 'cancha-1',
+      entrenadorId: 'ent-nuevo',
+    })
+    expect(sincronizarEntrenadorSesionPlanificadaHoy).toHaveBeenCalledWith('horario-1', true)
   })
 
   it('sin conflicto (sesión de hoy no reasignada a un tercero), guarda directamente sin mostrar el modal', async () => {
@@ -136,35 +143,50 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
     renderFila()
     await entrarEnEdicionYCambiarEntrenador(usuario)
 
-    supabase.encolarFrom({ data: [], error: null }) // solape
-    supabase.encolarFrom({ error: null }) // update
-    supabase.encolarRpc({ data: [], error: null }) // comprobar_reasignacion: nada que decidir
-    supabase.encolarRpc({ data: [], error: null }) // sincronizar: nadie a quien avisar
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockResolvedValue([])
+    vi.mocked(guardarHorarioEquipo).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(screen.queryByText('Cambio de entrenador habitual')).not.toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(sincronizarEntrenadorSesionPlanificadaHoy).toHaveBeenCalledWith('horario-1', false)
+  })
+
+  it('si la comprobación de solapamiento falla, muestra el error y no continúa', async () => {
+    const usuario = userEvent.setup()
+    renderFila()
+    await entrarEnEdicionYCambiarEntrenador(usuario)
+
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido comprobar disponibilidad: fallo de red',
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('No se ha podido comprobar disponibilidad: fallo de red')).toBeInTheDocument()
+    expect(comprobarReasignacionSesionPlanificadaHoy).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
   })
 })
 
 describe('FilaHorarioEquipo — borrar', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(borrarHorarioEquipo).mockReset()
     vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
-  it('pide confirmación, borra vía RPC y refresca', async () => {
+  it('pide confirmación, borra vía la Server Action y refresca', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(borrarHorarioEquipo).mockResolvedValue({ ok: true })
     renderFila()
-    supabase.encolarRpc({ data: [], error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     expect(confirm).toHaveBeenCalled()
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(supabase.rpc).toHaveBeenCalledWith('borrar_horario_recurrente', { p_horario_id: 'horario-1' })
+    expect(borrarHorarioEquipo).toHaveBeenCalledWith('horario-1')
   })
 })

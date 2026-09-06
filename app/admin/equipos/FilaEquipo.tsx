@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
-import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
+import { actualizarEquipo, borrarEquipo } from './actions'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 
 type Equipo = {
@@ -26,7 +25,6 @@ export default function FilaEquipo({ equipo }: { equipo: Equipo }) {
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function guardar() {
     if (!nombre.trim() || !tipoLiga || !categoria || !genero) {
@@ -36,19 +34,12 @@ export default function FilaEquipo({ equipo }: { equipo: Equipo }) {
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase
-      .from('equipos')
-      .update({ nombre: nombre.trim(), tipo_liga: tipoLiga, categoria, genero })
-      .eq('id', equipo.id)
+    const resultado = await actualizarEquipo(equipo.id, nombre, tipoLiga, categoria, genero)
 
     setProcesando(false)
 
-    if (error) {
-      setError(
-        error.code === '23505'
-          ? 'Ya existe otro equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + error.message
-      )
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 
@@ -61,12 +52,12 @@ export default function FilaEquipo({ equipo }: { equipo: Equipo }) {
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase.from('equipos').delete().eq('id', equipo.id)
+    const resultado = await borrarEquipo(equipo.id, equipo.nombre)
 
     setProcesando(false)
 
-    if (error) {
-      setError(mensajeErrorBorrado(error, equipo.nombre))
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     router.refresh()

@@ -1,18 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaEntrenamientoPuntual from '@/app/admin/equipos/[id]/FilaEntrenamientoPuntual'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// borrarEntrenamientoPuntual() (app/admin/equipos/[id]/actions.ts) en vez
+// de al SDK de Supabase directamente. El aviso de "conflicto resuelto" por
+// cada incidencia que la RPC deja resuelta ahora lo dispara la propia
+// Server Action (llamando a notificarConflictoResuelto() directamente, sin
+// pasar por /api/notificar-conflicto-resuelto) — deja de ser observable
+// desde este test de componente.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  borrarEntrenamientoPuntual: vi.fn(),
 }))
 
 const PROPS_BASE = {
@@ -33,8 +40,8 @@ function renderFila(props: Partial<typeof PROPS_BASE> = {}) {
 
 describe('FilaEntrenamientoPuntual — visualización', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(borrarEntrenamientoPuntual).mockReset()
   })
 
   it('muestra fecha/hora, duración, ubicación, entrenador y estado', () => {
@@ -54,8 +61,8 @@ describe('FilaEntrenamientoPuntual — visualización', () => {
 
 describe('FilaEntrenamientoPuntual — borrar', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(borrarEntrenamientoPuntual).mockReset()
   })
 
   it('sin balones perdidos ni incidencias, pide confirmación simple', async () => {
@@ -66,7 +73,7 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     expect(confirm).toHaveBeenCalledWith('¿Borrar este entrenamiento puntual?')
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(borrarEntrenamientoPuntual).not.toHaveBeenCalled()
   })
 
   it('con balones perdidos e incidencias abiertas, refuerza el mensaje de confirmación', async () => {
@@ -81,57 +88,37 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
     )
   })
 
-  it('sin confirmar, no llama a la RPC', async () => {
+  it('sin confirmar, no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => false))
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(borrarEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('camino feliz: borra vía RPC, avisa de cada incidencia resuelta y refresca', async () => {
+  it('camino feliz: llama a borrarEntrenamientoPuntual(sesionId) y refresca', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({
-      data: [{ incidencia_id: 'inc-1' }, { incidencia_id: 'inc-2' }],
-      error: null,
-    })
+    vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({ ok: true })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     await screen.findByRole('button', { name: 'Borrar' })
-    expect(supabase.rpc).toHaveBeenCalledWith('borrar_entrenamiento_puntual', { p_sesion_id: 'sesion-1' })
+    expect(borrarEntrenamientoPuntual).toHaveBeenCalledWith('sesion-1')
     expect(routerRefresh).toHaveBeenCalled()
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-conflicto-resuelto',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ incidenciaId: 'inc-1' }) })
-    )
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-conflicto-resuelto',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify({ incidenciaId: 'inc-2' }) })
-    )
-  })
-
-  it('sin incidencias resueltas, no envía ningún email', async () => {
-    const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({ data: [], error: null })
-    renderFila()
-
-    await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
-
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('en error, muestra el mensaje y no refresca', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
-    supabase.encolarRpc({ data: null, error: { message: 'fallo de red' } })
+    vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido borrar: fallo de red',
+    })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))

@@ -389,10 +389,11 @@ DEFAULT 'v4000'` (check `v4000`|`v5000`), `created_at`, `updated_at`.
 - `Solo admin crea o borra partidos` (INSERT): `es_admin()`.
 - `Solo admin borra partidos` (DELETE): `es_admin()`.
 
-**Archivos que la usan:** `app/entrenador/incidencia/nueva/FormularioIncidencia.tsx`
-(lee contexto si recibe `partidoId` por query param, pero nada del código
-genera ese enlace) y `app/api/notificar-incidencia/route.ts` (mismo caso,
-solo lectura de contexto para el email). Ninguna pantalla de alta/edición.
+**Archivos que la usan:** `app/entrenador/incidencia/nueva/actions.ts`
+(`cargarContextoIncidencia()` lee contexto si recibe `partidoId` por query
+param, pero nada del código genera ese enlace) y `lib/notificarIncidencia.ts`
+(mismo caso, solo lectura de contexto para el email). Ninguna pantalla de
+alta/edición.
 
 ---
 
@@ -522,22 +523,25 @@ pedido por los criterios de aceptación de la historia).
 **RLS:** `Solo admin ve el historial de intentos de acceso bloqueado`
 (SELECT, `es_admin()`). Sin policy de escritura para el cliente — a
 diferencia del resto de tablas de histórico del esquema (que se escriben
-desde una función `SECURITY DEFINER`), esta se escribe únicamente desde dos
-rutas API de servidor con `SUPABASE_SERVICE_ROLE_KEY`
+desde una función `SECURITY DEFINER`), esta se escribe únicamente con
+`SUPABASE_SERVICE_ROLE_KEY` desde `lib/auth/accesoBloqueado.ts`
+(`comprobarAccesoBloqueadoPorEmail()`/`comprobarBloqueoTrasLogin()`) — decisión
+explícita de Oiane (issue #8), para no acoplar esta comprobación a una
+función SQL nueva de cara a una futura reducción de la dependencia de
+RLS/Postgres. Hasta la techdebt #118 este código vivía en dos rutas API
 (`app/api/auth/comprobar-acceso`, `app/api/auth/registrar-intento-login-bloqueado`)
-— decisión explícita de Oiane (issue #8), para no acoplar esta comprobación
-a una función SQL nueva de cara a una futura reducción de la dependencia de
-RLS/Postgres.
+llamadas por `fetch()` desde el navegador; ahora lo invocan directamente los
+Server Actions de `lib/actions/auth.ts`, sin ruta API de por medio.
 
 **Archivos que la usan:** ninguna pantalla del admin la consulta todavía
 (mismo patrón "de solo escritura desde la aplicación" que `historial_balones`
 — se consulta directamente en Supabase). Se escribe desde
-`app/api/auth/comprobar-acceso/route.ts` (tipo `recuperacion_contrasena`,
-llamado por `app/recuperar-contrasena/page.tsx` antes de disparar
-`resetPasswordForEmail`) y desde
-`app/api/auth/registrar-intento-login-bloqueado/route.ts` (tipo `login`,
-llamado por `app/login/page.tsx` justo tras detectar `activo = false` en el
-propio perfil, antes de cerrar la sesión).
+`comprobarAccesoBloqueadoPorEmail()` (tipo `recuperacion_contrasena`, llamada
+por el Server Action `solicitarRecuperacion()` antes de disparar
+`resetPasswordForEmail`) y desde `comprobarBloqueoTrasLogin()` (tipo `login`,
+llamada por el Server Action `iniciarSesion()` justo tras detectar
+`activo = false` en el propio perfil, antes de cerrar la sesión) — ambas en
+`lib/auth/accesoBloqueado.ts`.
 
 ---
 
@@ -668,9 +672,10 @@ defecto de Supabase; la seguridad real la da la lógica interna
   versión vigente desde la deuda técnica #43. El aviso sigue siendo
   "blando": nunca bloquea la creación, por diseño (ver
   `docs/PROJECT_HISTORY.md`). Tras la llamada RPC,
-  `app/entrenador/puntual/page.tsx` comprueba si se creó esa incidencia y,
-  si es así, llama a `/api/notificar-incidencia` — la propia función SQL no
-  envía el correo.
+  `crearEntrenamientoPuntual()` (`app/entrenador/puntual/actions.ts`)
+  comprueba si se creó esa incidencia y, si es así, llama directamente a
+  `notificarIncidencia()` (`lib/notificarIncidencia.ts`) — la propia
+  función SQL no envía el correo.
 - **`cuadrante_entrenamientos_puntuales(desde, hasta)`** — `SQL STABLE
   SECURITY DEFINER`. Expone solo los campos no sensibles de las sesiones
   puntuales de todo el club (nombre de equipo, liga, categoría, entrenador

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { actualizarEstadoIncidencia } from './actions'
 
 type Incidencia = {
   id: string
@@ -24,19 +24,18 @@ export default function FilaIncidencia({ incidencia }: { incidencia: Incidencia 
   const [error, setError] = useState<string | null>(null)
   const [fotoAmpliada, setFotoAmpliada] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function alternarEstado() {
     setProcesando(true)
     setError(null)
 
     const nuevoEstado = estado === 'abierta' ? 'resuelta' : 'abierta'
-    const { error } = await supabase.from('incidencias').update({ estado: nuevoEstado }).eq('id', incidencia.id)
+    const resultado = await actualizarEstadoIncidencia(incidencia.id, nuevoEstado)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido actualizar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

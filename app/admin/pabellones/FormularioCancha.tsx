@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { crearCancha } from './actions'
 
 export default function FormularioCancha({ pabellonId }: { pabellonId: string }) {
   const [mostrar, setMostrar] = useState(false)
@@ -11,7 +11,6 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
   const [v5000, setV5000] = useState('')
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function anadirCancha(evento: React.FormEvent) {
     evento.preventDefault()
@@ -21,17 +20,10 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
       return
     }
 
-    const { error } = await supabase
-      .from('canchas')
-      .insert({
-        pabellon_id: pabellonId,
-        nombre: nombre.trim(),
-        balones_v4000: Number(v4000) || 0,
-        balones_v5000: Number(v5000) || 0,
-      })
+    const resultado = await crearCancha(pabellonId, nombre, Number(v4000) || 0, Number(v5000) || 0)
 
-    if (error) {
-      setError('No se ha podido añadir: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

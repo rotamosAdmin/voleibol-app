@@ -3,24 +3,35 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/page'
 import { construirFechaHora } from '@/lib/zonaHoraria'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import {
+  cargarDatosEntrenamientoPuntual,
+  comprobarConflictoHorarioPuntual,
+  crearEntrenamientoPuntual,
+} from '@/app/entrenador/puntual/actions'
 import { inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a las
+// acciones de app/entrenador/puntual/actions.ts en vez de al SDK de
+// Supabase directamente. El aviso por email al gestor de material cuando
+// hay conflicto de horario ahora lo dispara la propia Server Action
+// (llamando directamente a notificarIncidencia(), sin fetch a
+// /api/notificar-incidencia) — deja de ser observable desde este test.
+
 const routerPush = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/entrenador/puntual/actions', () => ({
+  cargarDatosEntrenamientoPuntual: vi.fn(),
+  comprobarConflictoHorarioPuntual: vi.fn(),
+  crearEntrenamientoPuntual: vi.fn(),
 }))
 
 const EQUIPO_PROPIO = { id: 'equipo-1', nombre: 'Alevín A', tipo_liga: 'federado' }
 const EQUIPO_OTRO = { id: 'equipo-2', nombre: 'Cadete B', tipo_liga: 'nacional' }
 const TODOS_LOS_EQUIPOS = [EQUIPO_PROPIO, EQUIPO_OTRO]
-const MIS_HORARIOS = [{ equipo_id: EQUIPO_PROPIO.id, equipos: EQUIPO_PROPIO }]
 
 const PABELLON_UNA_CANCHA = { id: 'pab-1', nombre: 'Benlliure', canchas: [{ id: 'cancha-1', nombre: 'Pista 1' }] }
 const PABELLON_DOS_CANCHAS = {
@@ -54,9 +65,11 @@ function inputFecha(container: HTMLElement): HTMLInputElement {
 }
 
 async function cargarPagina() {
-  supabase.encolarFrom({ data: TODOS_LOS_EQUIPOS, error: null }) // equipos
-  supabase.encolarFrom({ data: PABELLONES, error: null }) // pabellones
-  supabase.encolarFrom({ data: MIS_HORARIOS, error: null }) // horarios_recurrentes propios
+  vi.mocked(cargarDatosEntrenamientoPuntual).mockResolvedValue({
+    misEquipos: [EQUIPO_PROPIO],
+    todosLosEquipos: TODOS_LOS_EQUIPOS,
+    pabellones: PABELLONES,
+  })
   const utils = render(<PaginaEntrenamientoPuntual />)
   await screen.findByText('Entrenamiento puntual')
   return utils
@@ -64,7 +77,7 @@ async function cargarPagina() {
 
 // Pabellón de una sola cancha (autoselección), fecha muy futura y hora de
 // inicio con la duración por defecto (+90 min, hasta 11:30) — punto de
-// partida común a los tests que llegan hasta llamar a las RPC.
+// partida común a los tests que llegan hasta llamar a las Server Actions.
 async function completarFormularioValido(usuario: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
   await usuario.selectOptions(selectConOpcion('Alevín A'), EQUIPO_PROPIO.id)
   await usuario.selectOptions(selectConOpcion('Benlliure'), PABELLON_UNA_CANCHA.id)
@@ -74,8 +87,10 @@ async function completarFormularioValido(usuario: ReturnType<typeof userEvent.se
 
 describe('PaginaEntrenamientoPuntual', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerPush.mockClear()
+    vi.mocked(cargarDatosEntrenamientoPuntual).mockReset()
+    vi.mocked(comprobarConflictoHorarioPuntual).mockReset()
+    vi.mocked(crearEntrenamientoPuntual).mockReset()
   })
 
   it('con un pabellón de una sola cancha, la asigna automáticamente sin mostrar el selector', async () => {
@@ -114,7 +129,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     expect(inputJuntoAEtiqueta('Hora fin')).toHaveValue('21:00')
   })
 
-  it('con campos incompletos, no deja crear ni consulta ninguna RPC', async () => {
+  it('con campos incompletos, no deja crear ni comprueba disponibilidad', async () => {
     const usuario = userEvent.setup()
     await cargarPagina()
 
@@ -123,7 +138,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     expect(
       await screen.findByText('Completa equipo, pabellón/cancha, fecha, hora de inicio y hora de fin.')
     ).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(comprobarConflictoHorarioPuntual).not.toHaveBeenCalled()
   })
 
   it('si la hora de fin coincide con la de inicio, lo rechaza', async () => {
@@ -135,7 +150,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     expect(await screen.findByText('La hora de fin debe ser distinta de la hora de inicio.')).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(comprobarConflictoHorarioPuntual).not.toHaveBeenCalled()
   })
 
   it('rechaza un entrenamiento de más de 3 horas', async () => {
@@ -147,7 +162,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     expect(await screen.findByText('Un entrenamiento no puede durar más de 3 horas.')).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(comprobarConflictoHorarioPuntual).not.toHaveBeenCalled()
   })
 
   it('rechaza una fecha/hora que ya ha pasado', async () => {
@@ -163,7 +178,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     expect(
       await screen.findByText('No puedes crear un entrenamiento en una fecha u hora que ya ha pasado.')
     ).toBeInTheDocument()
-    expect(supabase.rpc).not.toHaveBeenCalled()
+    expect(comprobarConflictoHorarioPuntual).not.toHaveBeenCalled()
   })
 
   it('camino feliz: crea el entrenamiento con el payload correcto y navega a la lista de hoy', async () => {
@@ -171,23 +186,19 @@ describe('PaginaEntrenamientoPuntual', () => {
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
-    supabase.encolarRpc({ data: [], error: null }) // comprobar_conflicto_horario: sin conflictos
-    supabase.encolarRpc({ data: 8, error: null }) // balones_disponibles_cancha
-    supabase.encolarRpc({ data: 'sesion-nueva-1', error: null }) // crear_entrenamiento_puntual
-    supabase.encolarFrom({ data: null, error: null }) // no hay incidencia de conflicto
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
-    expect(supabase.rpc).toHaveBeenCalledWith('crear_entrenamiento_puntual', {
-      p_equipo_id: EQUIPO_PROPIO.id,
-      p_cancha_id: PABELLON_UNA_CANCHA.canchas[0].id,
-      p_fecha_hora: construirFechaHora('2099-06-15', '10:00'),
-      p_balones_recibidos: 8,
-      p_duracion_minutos: 90,
-      p_tipo_balon: 'v4000',
+    expect(crearEntrenamientoPuntual).toHaveBeenCalledWith({
+      equipoId: EQUIPO_PROPIO.id,
+      canchaId: PABELLON_UNA_CANCHA.canchas[0].id,
+      fechaHora: construirFechaHora('2099-06-15', '10:00'),
+      duracionMinutos: 90,
+      tipoBalon: 'v4000',
     })
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('con "Otro equipo del club" y liga Nacional, usa el balón V5000 en el payload', async () => {
@@ -200,39 +211,34 @@ describe('PaginaEntrenamientoPuntual', () => {
     fireEvent.change(inputFecha(container), { target: { value: '2099-06-15' } })
     fireEvent.change(inputJuntoAEtiqueta('Hora inicio'), { target: { value: '10:00' } })
 
-    supabase.encolarRpc({ data: [], error: null })
-    supabase.encolarRpc({ data: 4, error: null })
-    supabase.encolarRpc({ data: 'sesion-nueva-2', error: null })
-    supabase.encolarFrom({ data: null, error: null })
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
-    expect(supabase.rpc).toHaveBeenCalledWith(
-      'crear_entrenamiento_puntual',
-      expect.objectContaining({ p_equipo_id: EQUIPO_OTRO.id, p_tipo_balon: 'v5000' })
+    expect(crearEntrenamientoPuntual).toHaveBeenCalledWith(
+      expect.objectContaining({ equipoId: EQUIPO_OTRO.id, tipoBalon: 'v5000' })
     )
   })
 
-  it('si hay conflicto de horario y se confirma, crea el entrenamiento y avisa al gestor de material', async () => {
+  it('si hay conflicto de horario y se confirma, crea el entrenamiento', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
-    supabase.encolarRpc({ data: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }], error: null })
-    supabase.encolarRpc({ data: 3, error: null })
-    supabase.encolarRpc({ data: 'sesion-nueva-3', error: null })
-    supabase.encolarFrom({ data: { id: 'incidencia-1' }, error: null }) // la RPC ya dejó creada la incidencia
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
+      ok: true,
+      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }],
+    })
+    vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({ ok: true })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 10:00'))
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-incidencia',
-      expect.objectContaining({ body: JSON.stringify({ incidenciaId: 'incidencia-1' }) })
-    )
+    expect(crearEntrenamientoPuntual).toHaveBeenCalled()
   })
 
   it('si hay conflicto de horario y se cancela, no crea nada', async () => {
@@ -241,12 +247,15 @@ describe('PaginaEntrenamientoPuntual', () => {
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
-    supabase.encolarRpc({ data: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }], error: null })
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
+      ok: true,
+      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }],
+    })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
     await waitFor(() => expect(confirm).toHaveBeenCalled())
-    expect(supabase.rpc).toHaveBeenCalledTimes(1)
+    expect(crearEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerPush).not.toHaveBeenCalled()
   })
 
@@ -255,7 +264,10 @@ describe('PaginaEntrenamientoPuntual', () => {
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
-    supabase.encolarRpc({ data: null, error: { message: 'fallo de red' } })
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido comprobar disponibilidad: fallo de red',
+    })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
@@ -268,9 +280,11 @@ describe('PaginaEntrenamientoPuntual', () => {
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
-    supabase.encolarRpc({ data: [], error: null })
-    supabase.encolarRpc({ data: 5, error: null })
-    supabase.encolarRpc({ data: null, error: { message: 'cancha ocupada' } })
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido crear el entrenamiento: cancha ocupada',
+    })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 

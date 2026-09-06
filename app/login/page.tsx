@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { iniciarSesion } from '@/lib/actions/auth'
 
 export default function PaginaLogin() {
   const [email, setEmail] = useState('')
@@ -10,42 +10,21 @@ export default function PaginaLogin() {
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
-  async function iniciarSesion(evento: React.FormEvent) {
+  async function entrar(evento: React.FormEvent) {
     evento.preventDefault()
     setError(null)
     setCargando(true)
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password: contrasena,
-    })
-
-    if (error) {
-      setCargando(false)
-      setError('Email o contraseña incorrectos.')
-      return
-    }
-
-    // Un perfil desactivado no debe poder entrar aunque la contraseña sea
-    // correcta, y el mensaje debe ser indistinguible del de credenciales
-    // incorrectas (issue #8) — se comprueba el propio perfil (permitido por
-    // RLS, id = auth.uid()) justo después de autenticarse.
-    const { data: { user } } = await supabase.auth.getUser()
-    const { data: perfil } = user
-      ? await supabase.from('perfiles').select('activo').eq('id', user.id).single()
-      : { data: null }
-
-    if (perfil && !perfil.activo) {
-      await fetch('/api/auth/registrar-intento-login-bloqueado', { method: 'POST' })
-      await supabase.auth.signOut()
-      setCargando(false)
-      setError('Email o contraseña incorrectos.')
-      return
-    }
+    const resultado = await iniciarSesion(email, contrasena)
 
     setCargando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+
     router.push('/')
     router.refresh()
   }
@@ -69,7 +48,7 @@ export default function PaginaLogin() {
         </div>
 
         <form
-          onSubmit={iniciarSesion}
+          onSubmit={entrar}
           className="bg-white rounded-2xl shadow-sm border border-[#DCEAD1] p-6"
         >
           <label className="block text-sm text-gray-600 mb-1">Email</label>

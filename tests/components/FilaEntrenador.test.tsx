@@ -2,17 +2,27 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaEntrenador from '@/app/admin/entrenadores/FilaEntrenador'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import {
+  actualizarNombreEntrenador,
+  alternarActivoEntrenador,
+  enviarEnlaceRestablecerContrasena,
+} from '@/app/admin/entrenadores/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// actualizarNombreEntrenador()/alternarActivoEntrenador()/
+// enviarEnlaceRestablecerContrasena() (app/admin/entrenadores/actions.ts)
+// en vez de al SDK de Supabase directamente.
 
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/entrenadores/actions', () => ({
+  actualizarNombreEntrenador: vi.fn(),
+  alternarActivoEntrenador: vi.fn(),
+  enviarEnlaceRestablecerContrasena: vi.fn(),
 }))
 
 const ENTRENADOR = {
@@ -28,12 +38,15 @@ function renderFila(entrenador = ENTRENADOR) {
 
 describe('FilaEntrenador', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(actualizarNombreEntrenador).mockReset()
+    vi.mocked(alternarActivoEntrenador).mockReset()
+    vi.mocked(enviarEnlaceRestablecerContrasena).mockReset()
   })
 
   it('camino feliz: edita el nombre, guarda y refresca', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(actualizarNombreEntrenador).mockResolvedValue({ ok: true })
     renderFila()
     await usuario.click(screen.getByRole('button', { name: 'Editar nombre' }))
 
@@ -44,15 +57,15 @@ describe('FilaEntrenador', () => {
 
     await screen.findByRole('button', { name: 'Editar nombre' })
     expect(routerRefresh).toHaveBeenCalled()
-
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({ nombre: 'Ana Ruiz Gómez' })
-    expect(builderDelUpdate.eq).toHaveBeenCalledWith('id', 'entrenador-1')
+    expect(actualizarNombreEntrenador).toHaveBeenCalledWith('entrenador-1', 'Ana Ruiz Gómez')
   })
 
-  it('nombre duplicado (23505): muestra un mensaje específico y no sale de edición', async () => {
+  it('nombre duplicado (23505): muestra el mensaje específico que devuelve la Server Action', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: { code: '23505', message: 'duplicate key' } })
+    vi.mocked(actualizarNombreEntrenador).mockResolvedValue({
+      ok: false,
+      error: 'Ya existe otra persona con ese nombre. Elige uno distinto.',
+    })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Editar nombre' }))
@@ -63,39 +76,49 @@ describe('FilaEntrenador', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('restablecer contraseña: llama a resetPasswordForEmail y muestra el aviso', async () => {
+  it('restablecer contraseña: llama a la Server Action y muestra el aviso', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(enviarEnlaceRestablecerContrasena).mockResolvedValue({ ok: true })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Restablecer contraseña' }))
 
     expect(await screen.findByText('Enlace enviado por email.')).toBeInTheDocument()
-    expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-      'ana.ruiz@email.com',
-      expect.objectContaining({ redirectTo: expect.stringContaining('/restablecer-contrasena') })
-    )
+    expect(enviarEnlaceRestablecerContrasena).toHaveBeenCalledWith('ana.ruiz@email.com')
   })
 
-  it('entrenador activo: el botón dice "Desactivar" y llama a update({ activo: false })', async () => {
+  it('restablecer contraseña: si la Server Action falla, muestra el error', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(enviarEnlaceRestablecerContrasena).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido enviar el enlace: fallo de red',
+    })
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer contraseña' }))
+
+    expect(await screen.findByText('No se ha podido enviar el enlace: fallo de red')).toBeInTheDocument()
+  })
+
+  it('entrenador activo: el botón dice "Desactivar" y llama con activo: false', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(alternarActivoEntrenador).mockResolvedValue({ ok: true })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Desactivar' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({ activo: false })
-    expect(builderDelUpdate.eq).toHaveBeenCalledWith('id', 'entrenador-1')
+    expect(alternarActivoEntrenador).toHaveBeenCalledWith('entrenador-1', false)
   })
 
-  it('entrenador inactivo: el botón dice "Reactivar" y llama a update({ activo: true })', async () => {
+  it('entrenador inactivo: el botón dice "Reactivar" y llama con activo: true', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(alternarActivoEntrenador).mockResolvedValue({ ok: true })
     renderFila({ ...ENTRENADOR, activo: false })
 
     await usuario.click(screen.getByRole('button', { name: 'Reactivar' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({ activo: true })
+    expect(alternarActivoEntrenador).toHaveBeenCalledWith('entrenador-1', true)
   })
 })

@@ -2,18 +2,22 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaCancha from '@/app/admin/pabellones/FilaCancha'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { actualizarCancha, borrarCancha } from '@/app/admin/pabellones/actions'
 import { inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// actualizarCancha()/borrarCancha() (app/admin/pabellones/actions.ts) en vez
+// de al SDK de Supabase directamente.
+
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/pabellones/actions', () => ({
+  actualizarCancha: vi.fn(),
+  borrarCancha: vi.fn(),
 }))
 
 function crearCancha(overrides: Partial<{
@@ -37,8 +41,9 @@ function crearCancha(overrides: Partial<{
 
 describe('FilaCancha', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(actualizarCancha).mockReset()
+    vi.mocked(borrarCancha).mockReset()
   })
 
   it('muestra el bloque V5000 solo si balones_v5000 > 0', () => {
@@ -49,7 +54,7 @@ describe('FilaCancha', () => {
     expect(screen.getByText(/V5000:/)).toBeInTheDocument()
   })
 
-  it('guardar sin nombre: muestra el error y no llama a update', async () => {
+  it('guardar sin nombre: muestra el error y no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     render(<FilaCancha cancha={crearCancha()} />)
 
@@ -58,12 +63,12 @@ describe('FilaCancha', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Ponle un nombre a la cancha.')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(actualizarCancha).not.toHaveBeenCalled()
   })
 
-  it('guardar correcto: update({ nombre, balones_v4000, balones_v5000 }) tratando valores no numéricos como 0', async () => {
+  it('guardar correcto: llama a actualizarCancha tratando valores no numéricos como 0', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
+    vi.mocked(actualizarCancha).mockResolvedValue({ ok: true })
     render(<FilaCancha cancha={crearCancha()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
@@ -72,9 +77,7 @@ describe('FilaCancha', () => {
 
     await screen.findByRole('button', { name: 'Editar' })
     expect(routerRefresh).toHaveBeenCalled()
-    const builder = supabase.from.mock.results[0].value
-    expect(builder.update).toHaveBeenCalledWith({ nombre: 'Pista 1', balones_v4000: 0, balones_v5000: 0 })
-    expect(builder.eq).toHaveBeenCalledWith('id', 'cancha-1')
+    expect(actualizarCancha).toHaveBeenCalledWith('cancha-1', 'Pista 1', 0, 0)
   })
 
   it('"Cancelar" revierte los campos al valor original de la prop', async () => {
@@ -88,17 +91,17 @@ describe('FilaCancha', () => {
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.getByText('Pista 1')).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(actualizarCancha).not.toHaveBeenCalled()
   })
 
-  it('borrar sin confirmar: no llama a delete', async () => {
+  it('borrar sin confirmar: no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => false))
     render(<FilaCancha cancha={crearCancha()} />)
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar Pista 1' }))
 
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(borrarCancha).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 })

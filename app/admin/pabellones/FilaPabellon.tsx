@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
-import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
+import { actualizarPabellon, borrarPabellon } from './actions'
 import FormularioCancha from './FormularioCancha'
 import FilaCancha from './FilaCancha'
 
@@ -24,7 +23,6 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function guardar() {
     if (!nombre.trim()) {
@@ -34,15 +32,12 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase
-      .from('pabellones')
-      .update({ nombre: nombre.trim(), direccion: direccion.trim() || null })
-      .eq('id', pabellon.id)
+    const resultado = await actualizarPabellon(pabellon.id, nombre, direccion)
 
     setProcesando(false)
 
-    if (error) {
-      setError('No se ha podido guardar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 
@@ -56,12 +51,12 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
     setProcesando(true)
     setError(null)
 
-    const { error } = await supabase.from('pabellones').delete().eq('id', pabellon.id)
+    const resultado = await borrarPabellon(pabellon.id, pabellon.nombre)
 
     setProcesando(false)
 
-    if (error) {
-      setError(mensajeErrorBorrado(error, pabellon.nombre))
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

@@ -1,13 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { solicitarRecuperacion } from '@/lib/actions/auth'
 
 export default function PaginaRecuperarContrasena() {
   const [email, setEmail] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [enviado, setEnviado] = useState(false)
-  const supabase = crearClienteSupabase()
 
   async function solicitarEnlace(evento: React.FormEvent) {
     evento.preventDefault()
@@ -15,33 +14,11 @@ export default function PaginaRecuperarContrasena() {
 
     setEnviando(true)
 
-    // Un perfil desactivado no debe recibir el correo de restablecimiento,
-    // pero la pantalla debe mostrar el mismo mensaje de éxito genérico que
-    // para cualquier otro email (issue #8) — la comprobación por email, sin
-    // sesión todavía, se resuelve en una ruta API con service role. Si esa
-    // comprobación falla por cualquier motivo (red, ruta caída...), no debe
-    // dejar el botón colgado ni cambiar el mensaje: se trata como "no
-    // bloqueado" y se sigue con el envío normal — la propia
-    // /restablecer-contrasena vuelve a comprobar `activo` antes de permitir
-    // fijar la contraseña, así que no depende solo de este paso.
-    let bloqueado = false
     try {
-      const respuesta = await fetch('/api/auth/comprobar-acceso', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
-      })
-      ;({ bloqueado } = await respuesta.json())
+      await solicitarRecuperacion(email.trim())
     } catch {
-      bloqueado = false
-    }
-
-    try {
-      if (!bloqueado) {
-        await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/restablecer-contrasena`,
-        })
-      }
+      // No debe dejar el botón colgado ni cambiar el mensaje de éxito
+      // genérico (issue #8) si la propia llamada a la Server Action falla.
     } finally {
       setEnviando(false)
       setEnviado(true)

@@ -2,9 +2,17 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { MOTIVOS_CANCELACION, etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
+import {
+  actualizarBalonesRecibidos,
+  actualizarBalonesPerdidos,
+  reasignarSesion,
+  guardarNotaHorario,
+  cancelarEntrenamientoSesion,
+  deshacerCancelacionSesion,
+  finalizarSesion,
+} from './actions'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -46,7 +54,6 @@ export default function PantallaSesion({
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   // --- Reasignación ---
   const [mostrarReasignar, setMostrarReasignar] = useState(false)
@@ -80,47 +87,34 @@ export default function PantallaSesion({
   const sustituido = entrenadorRealId !== sesion.entrenador_asignado_id
   const puedeEditar = usuarioId === entrenadorRealId
 
-  async function actualizarCampo(campo: 'balones_recibidos' | 'balones_perdidos', valor: number) {
-    const cambios: Record<string, number | string> = { [campo]: valor }
-    if (estado === 'pendiente') cambios.estado = 'en_curso'
-
-    const { error } = await supabase.from('sesiones').update(cambios).eq('id', sesion.id)
-
-    if (error) {
-      setError('No se ha podido guardar: ' + error.message)
-      return
-    }
-    setError(null)
-    if (estado === 'pendiente') setEstado('en_curso')
-  }
-
-  async function actualizarCampoRecibidos(valor: number) {
-    const cambios: Record<string, number | string | boolean> = {
-      balones_recibidos: valor,
-      balones_recibidos_confirmado: true,
-    }
-    if (estado === 'pendiente') cambios.estado = 'en_curso'
-
-    const { error } = await supabase.from('sesiones').update(cambios).eq('id', sesion.id)
-
-    if (error) {
-      setError('No se ha podido guardar: ' + error.message)
-      return
-    }
-    setError(null)
-    if (estado === 'pendiente') setEstado('en_curso')
-  }
-
   function cambiarRecibidos(delta: number) {
     const nuevo = Math.max(0, balonesRecibidos + delta)
     setBalonesRecibidos(nuevo)
-    actualizarCampoRecibidos(nuevo)
+    const marcarEnCurso = estado === 'pendiente'
+
+    actualizarBalonesRecibidos(sesion.id, nuevo, marcarEnCurso).then((resultado) => {
+      if (!resultado.ok) {
+        setError(resultado.error)
+        return
+      }
+      setError(null)
+      if (marcarEnCurso) setEstado('en_curso')
+    })
   }
 
   function cambiarPerdidos(delta: number) {
     const nuevo = Math.max(0, balonesPerdidos + delta)
     setBalonesPerdidos(nuevo)
-    actualizarCampo('balones_perdidos', nuevo)
+    const marcarEnCurso = estado === 'pendiente'
+
+    actualizarBalonesPerdidos(sesion.id, nuevo, marcarEnCurso).then((resultado) => {
+      if (!resultado.ok) {
+        setError(resultado.error)
+        return
+      }
+      setError(null)
+      if (marcarEnCurso) setEstado('en_curso')
+    })
   }
 
   async function confirmarReasignacion() {
@@ -128,10 +122,7 @@ export default function PantallaSesion({
     setReasignando(true)
     setError(null)
 
-    const { error } = await supabase.rpc('reasignar_sesion', {
-      p_sesion_id: sesion.id,
-      p_nuevo_entrenador_id: entrenadorElegido,
-    })
+    const resultado = await reasignarSesion(sesion.id, entrenadorElegido)
 
     const nombre = entrenadores.find((en) => en.id === entrenadorElegido)?.nombre ?? null
 
@@ -144,8 +135,8 @@ export default function PantallaSesion({
 
     setReasignando(false)
 
-    if (error) {
-      setError('No se ha podido reasignar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 
@@ -160,10 +151,7 @@ export default function PantallaSesion({
     setReasignando(true)
     setError(null)
 
-    const { error } = await supabase.rpc('reasignar_sesion', {
-      p_sesion_id: sesion.id,
-      p_nuevo_entrenador_id: sesion.entrenador_asignado_id,
-    })
+    const resultado = await reasignarSesion(sesion.id, sesion.entrenador_asignado_id)
 
     const sigueTeniendoAcceso = usuarioId === sesion.entrenador_asignado_id
     if (!sigueTeniendoAcceso) {
@@ -174,8 +162,8 @@ export default function PantallaSesion({
 
     setReasignando(false)
 
-    if (error) {
-      setError('No se ha podido deshacer: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 
@@ -188,15 +176,12 @@ export default function PantallaSesion({
     setGuardandoNota(true)
     setError(null)
 
-    const { error } = await supabase
-      .from('sesiones')
-      .update({ nota_horario_real: notaHorario.trim() || null })
-      .eq('id', sesion.id)
+    const resultado = await guardarNotaHorario(sesion.id, notaHorario)
 
     setGuardandoNota(false)
 
-    if (error) {
-      setError('No se ha podido guardar la nota: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     setNotaGuardada(true)
@@ -208,15 +193,18 @@ export default function PantallaSesion({
     setCancelando(true)
     setError(null)
 
-    const { data: incidenciasResueltas, error } = await supabase.rpc('cancelar_entrenamiento', {
-      p_sesion_id: sesion.id,
-      p_motivo: motivoCancelacion,
+    const resultado = await cancelarEntrenamientoSesion(sesion.id, motivoCancelacion, {
+      equipoNombre: sesion.equipos?.nombre ?? '—',
+      pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+      canchaNombre: sesion.canchas?.nombre ?? null,
+      fechaHora: sesion.fecha_hora,
+      duracionMinutos: sesion.duracion_minutos ?? null,
     })
 
     setCancelando(false)
 
-    if (error) {
-      setError('No se ha podido cancelar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
     setEstado('cancelada')
@@ -224,33 +212,6 @@ export default function PantallaSesion({
     setMostrarCancelar(false)
     setHuecoLibre(true)
     setMotivoCancelacionGuardado(motivoCancelacion)
-
-    // Si al cancelar se ha resuelto algún conflicto de horario (el propio o
-    // el de otra sesión que colisionaba con esta), avisa al gestor de
-    // material de que ya no hace falta que se preocupe por ello.
-    for (const fila of incidenciasResueltas ?? []) {
-      fetch('/api/notificar-conflicto-resuelto', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: fila.incidencia_id }),
-      }).catch(() => {})
-    }
-
-    // Avisa al resto de entrenadores de que ha quedado libre un hueco de
-    // cancha — puramente informativo, quien quiera aprovecharlo tiene que
-    // crear su propio entrenamiento puntual a mano (ver issue #4).
-    fetch('/api/notificar-hueco-liberado', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        equipoNombre: sesion.equipos?.nombre ?? '—',
-        pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
-        canchaNombre: sesion.canchas?.nombre ?? null,
-        fechaHora: sesion.fecha_hora,
-        duracionMinutos: sesion.duracion_minutos ?? null,
-        motivo: motivoCancelacion,
-      }),
-    }).catch(() => {})
   }
 
   async function deshacerCancelacion() {
@@ -258,32 +219,20 @@ export default function PantallaSesion({
     setDeshaciendo(true)
     setError(null)
 
-    const { error } = await supabase.rpc('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: sesion.id,
-      p_motivo: motivoDeshacer,
+    const resultado = await deshacerCancelacionSesion(sesion.id, motivoDeshacer, {
+      equipoNombre: sesion.equipos?.nombre ?? '—',
+      pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+      canchaNombre: sesion.canchas?.nombre ?? null,
+      fechaHora: sesion.fecha_hora,
+      duracionMinutos: sesion.duracion_minutos ?? null,
     })
 
     setDeshaciendo(false)
 
-    if (error) {
-      setError('No se ha podido deshacer: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
-
-    // Avisa al resto de entrenadores de que el hueco que se había dado por
-    // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
-    fetch('/api/notificar-hueco-ocupado', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        equipoNombre: sesion.equipos?.nombre ?? '—',
-        pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
-        canchaNombre: sesion.canchas?.nombre ?? null,
-        fechaHora: sesion.fecha_hora,
-        duracionMinutos: sesion.duracion_minutos ?? null,
-        motivo: motivoDeshacer,
-      }),
-    }).catch(() => {})
 
     setEstado('pendiente')
     setMostrarDeshacer(false)
@@ -295,12 +244,12 @@ export default function PantallaSesion({
     setGuardando(true)
     setError(null)
 
-    const { error } = await supabase.from('sesiones').update({ estado: 'finalizada' }).eq('id', sesion.id)
+    const resultado = await finalizarSesion(sesion.id)
 
     setGuardando(false)
 
-    if (error) {
-      setError('No se ha podido finalizar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

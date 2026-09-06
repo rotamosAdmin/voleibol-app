@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
-import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import {
+  cargarDatosEntrenamientoPuntual,
+  comprobarConflictoHorarioPuntual,
+  crearEntrenamientoPuntual,
+} from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -41,7 +44,6 @@ function duracionEnMinutos(horaInicio: string, horaFin: string): number {
 
 export default function PaginaEntrenamientoPuntual() {
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   const [cargando, setCargando] = useState(true)
   const [misEquipos, setMisEquipos] = useState<Equipo[]>([])
@@ -61,29 +63,10 @@ export default function PaginaEntrenamientoPuntual() {
 
   useEffect(() => {
     async function cargar() {
-      const { data: { user } } = await supabase.auth.getUser()
-
-      const [{ data: eq }, { data: pab }, { data: misHorarios }] = await Promise.all([
-        supabase.from('equipos').select('id, nombre, tipo_liga').order('nombre'),
-        supabase.from('pabellones').select('id, nombre, canchas(id, nombre)').order('nombre'),
-        user
-          ? supabase.from('horarios_recurrentes').select('equipo_id, equipos(id, nombre, tipo_liga)').eq('entrenador_habitual_id', user.id)
-          : Promise.resolve({ data: [] as any[] }),
-      ])
-
-      setTodosLosEquipos(eq ?? [])
-      setPabellones(ordenarPabellonesConCanchas((pab as any) ?? []))
-
-      const vistos = new Set<string>()
-      const propios: Equipo[] = []
-      for (const h of misHorarios ?? []) {
-        const equipo = (h as any).equipos
-        if (equipo && !vistos.has(equipo.id)) {
-          vistos.add(equipo.id)
-          propios.push(equipo)
-        }
-      }
-      setMisEquipos(propios)
+      const { misEquipos, todosLosEquipos, pabellones } = await cargarDatosEntrenamientoPuntual()
+      setMisEquipos(misEquipos)
+      setTodosLosEquipos(todosLosEquipos)
+      setPabellones(pabellones)
       setCargando(false)
     }
     cargar()
@@ -146,20 +129,16 @@ export default function PaginaEntrenamientoPuntual() {
     const equipoElegido = [...misEquipos, ...todosLosEquipos].find((eq) => eq.id === equipoIdFinal)
     const tipoBalon = tipoBalonDeEquipo(equipoElegido?.tipo_liga ?? null)
 
-    const { data: conflictos, error: errorConflicto } = await supabase.rpc('comprobar_conflicto_horario', {
-      p_cancha_id: canchaId,
-      p_fecha_hora: fechaHora,
-      p_duracion_minutos: duracionMinutos,
-    })
+    const resultadoConflicto = await comprobarConflictoHorarioPuntual(canchaId, fechaHora, duracionMinutos)
 
-    if (errorConflicto) {
+    if (!resultadoConflicto.ok) {
       setCreando(false)
-      setError('No se ha podido comprobar disponibilidad: ' + errorConflicto.message)
+      setError(resultadoConflicto.error)
       return
     }
 
-    if (conflictos && conflictos.length > 0) {
-      const lista = conflictos.map((c: any) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')
+    if (resultadoConflicto.conflictos.length > 0) {
+      const lista = resultadoConflicto.conflictos.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')
       const seguro = confirm(
         `Ya hay un entrenamiento planificado en esa cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente el tuyo? Se avisará al gestor de material del posible conflicto.`
       )
@@ -169,44 +148,19 @@ export default function PaginaEntrenamientoPuntual() {
       }
     }
 
-    const { data: disponibles } = await supabase.rpc('balones_disponibles_cancha', {
-      p_cancha_id: canchaId,
-      p_tipo_balon: tipoBalon,
-    })
-
-    const { data: nuevaSesionId, error: errorCrear } = await supabase.rpc('crear_entrenamiento_puntual', {
-      p_equipo_id: equipoIdFinal,
-      p_cancha_id: canchaId,
-      p_fecha_hora: fechaHora,
-      p_balones_recibidos: disponibles ?? 0,
-      p_duracion_minutos: duracionMinutos,
-      p_tipo_balon: tipoBalon,
+    const resultadoCrear = await crearEntrenamientoPuntual({
+      equipoId: equipoIdFinal,
+      canchaId,
+      fechaHora,
+      duracionMinutos,
+      tipoBalon,
     })
 
     setCreando(false)
 
-    if (errorCrear) {
-      setError('No se ha podido crear el entrenamiento: ' + errorCrear.message)
+    if (!resultadoCrear.ok) {
+      setError(resultadoCrear.error)
       return
-    }
-
-    // Si al crear el entrenamiento se ha detectado un solapamiento, la RPC
-    // ya ha dejado creada una incidencia de tipo conflicto_horario — hay
-    // que avisar al gestor de material por email, igual que con cualquier
-    // otra incidencia. No bloquea la navegación si falla.
-    const { data: incidenciaConflicto } = await supabase
-      .from('incidencias')
-      .select('id')
-      .eq('sesion_id', nuevaSesionId)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
-
-    if (incidenciaConflicto) {
-      fetch('/api/notificar-incidencia', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ incidenciaId: incidenciaConflicto.id }),
-      }).catch(() => {})
     }
 
     // No se navega a la pantalla de la sesión: hacerlo la marcaría "en_curso"

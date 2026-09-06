@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
+import { actualizarEntrenadoresEquipo } from './actions'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -20,24 +20,17 @@ export default function EditarEntrenadoresEquipo({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   async function guardar() {
     setGuardando(true)
     setError(null)
 
-    const { error } = await supabase
-      .from('equipos')
-      .update({
-        entrenador_principal_id: principal || null,
-        entrenador_secundario_id: segundo || null,
-      })
-      .eq('id', equipoId)
+    const resultado = await actualizarEntrenadoresEquipo(equipoId, principal, segundo)
 
     setGuardando(false)
 
-    if (error) {
-      setError('No se ha podido guardar: ' + error.message)
+    if (!resultado.ok) {
+      setError(resultado.error)
       return
     }
 

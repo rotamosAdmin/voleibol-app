@@ -2,18 +2,38 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantallaSesion from '@/app/entrenador/sesion/[id]/PantallaSesion'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import {
+  actualizarBalonesRecibidos,
+  actualizarBalonesPerdidos,
+  reasignarSesion,
+  guardarNotaHorario,
+  cancelarEntrenamientoSesion,
+  deshacerCancelacionSesion,
+  finalizarSesion,
+} from '@/app/entrenador/sesion/[id]/actions'
+
+// Migrado a Server Action en la techdebt #118: el componente llama a las
+// acciones de app/entrenador/sesion/[id]/actions.ts en vez de al SDK de
+// Supabase directamente. Los avisos por email (conflicto resuelto, hueco
+// liberado/ocupado) ahora los dispara la propia Server Action llamando
+// directamente a lib/notificarIncidencia.ts, sin fetch a sus rutas API —
+// dejan de ser observables desde este test de componente.
 
 const routerPush = vi.fn()
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/entrenador/sesion/[id]/actions', () => ({
+  actualizarBalonesRecibidos: vi.fn(),
+  actualizarBalonesPerdidos: vi.fn(),
+  reasignarSesion: vi.fn(),
+  guardarNotaHorario: vi.fn(),
+  cancelarEntrenamientoSesion: vi.fn(),
+  deshacerCancelacionSesion: vi.fn(),
+  finalizarSesion: vi.fn(),
 }))
 
 const ENTRENADORES = [
@@ -43,6 +63,14 @@ function sesionBase(overrides: Record<string, unknown> = {}) {
   }
 }
 
+const CONTEXTO_ESPERADO = {
+  equipoNombre: 'Alevín A',
+  pabellonNombre: 'Benlliure',
+  canchaNombre: 'Pista 1',
+  fechaHora: '2026-09-06T18:00:00+02:00',
+  duracionMinutos: 90,
+}
+
 function renderPantalla({
   sesion = sesionBase(),
   usuarioId = 'ent-1',
@@ -62,34 +90,38 @@ function renderPantalla({
 
 describe('PantallaSesion', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerPush.mockClear()
     routerRefresh.mockClear()
+    vi.mocked(actualizarBalonesRecibidos).mockReset()
+    vi.mocked(actualizarBalonesPerdidos).mockReset()
+    vi.mocked(reasignarSesion).mockReset()
+    vi.mocked(guardarNotaHorario).mockReset()
+    vi.mocked(cancelarEntrenamientoSesion).mockReset()
+    vi.mocked(deshacerCancelacionSesion).mockReset()
+    vi.mocked(finalizarSesion).mockReset()
   })
 
   it('sumar un balón recibido lo guarda como confirmado y pasa la sesión pendiente a "en_curso"', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(actualizarBalonesRecibidos).mockResolvedValue({ ok: true })
     renderPantalla()
-    supabase.encolarFrom({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Sumar balón recibido' }))
 
     expect(screen.getByText('6')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('En curso')).toBeInTheDocument())
-    const payload = supabase.from.mock.results[0].value.update.mock.calls[0][0]
-    expect(payload).toEqual({ balones_recibidos: 6, balones_recibidos_confirmado: true, estado: 'en_curso' })
+    expect(actualizarBalonesRecibidos).toHaveBeenCalledWith('s1', 6, true)
   })
 
   it('restar un balón perdido no baja de cero, pero igualmente guarda el valor', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(actualizarBalonesPerdidos).mockResolvedValue({ ok: true })
     renderPantalla()
-    supabase.encolarFrom({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Restar balón perdido' }))
 
     expect(screen.getAllByText('0')[0]).toBeInTheDocument()
-    const payload = supabase.from.mock.results[0].value.update.mock.calls[0][0]
-    expect(payload).toEqual({ balones_perdidos: 0, estado: 'en_curso' })
+    expect(actualizarBalonesPerdidos).toHaveBeenCalledWith('s1', 0, true)
   })
 
   it('los contadores se deshabilitan si la sesión está cancelada', () => {
@@ -109,30 +141,27 @@ describe('PantallaSesion', () => {
     expect(screen.getByText(/Este entrenamiento lo lleva ahora Juan Pérez/)).toBeInTheDocument()
   })
 
-  it('reasignación, camino feliz: llama a reasignar_sesion y muestra a quien sustituye', async () => {
+  it('reasignación, camino feliz: llama a reasignarSesion y muestra a quien sustituye', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(reasignarSesion).mockResolvedValue({ ok: true })
     renderPantalla()
-    supabase.encolarRpc({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Reasignar entrenamiento' }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'ent-2')
     await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(screen.getByText('Sustituido por: Juan Pérez')).toBeInTheDocument())
-    expect(supabase.rpc).toHaveBeenCalledWith('reasignar_sesion', {
-      p_sesion_id: 's1',
-      p_nuevo_entrenador_id: 'ent-2',
-    })
+    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-2')
     expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('reasignación: si al reasignar a un tercero el usuario deja de tener acceso, redirige a /entrenador', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(reasignarSesion).mockResolvedValue({ ok: true })
     renderPantalla({
       sesion: sesionBase({ entrenador_real_id: 'ent-2', entrenador_real: { nombre: 'Juan Pérez' } }),
       usuarioId: 'ent-2',
     })
-    supabase.encolarRpc({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Cambiar sustitución' }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'ent-3')
@@ -144,26 +173,23 @@ describe('PantallaSesion', () => {
 
   it('deshacer reasignación: vuelve al entrenador asignado originalmente', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(reasignarSesion).mockResolvedValue({ ok: true })
     renderPantalla({
       sesion: sesionBase({ entrenador_real_id: 'ent-2', entrenador_real: { nombre: 'Juan Pérez' } }),
       usuarioId: 'ent-1',
     })
-    supabase.encolarRpc({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Deshacer' }))
 
     await waitFor(() => expect(screen.queryByText(/Sustituido por/)).not.toBeInTheDocument())
-    expect(supabase.rpc).toHaveBeenCalledWith('reasignar_sesion', {
-      p_sesion_id: 's1',
-      p_nuevo_entrenador_id: 'ent-1',
-    })
+    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-1')
     expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('nota de hora real: la guarda y muestra confirmación', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(guardarNotaHorario).mockResolvedValue({ ok: true })
     renderPantalla()
-    supabase.encolarFrom({ data: null, error: null })
 
     await usuario.type(
       screen.getByPlaceholderText('Ej: empezamos a las 18:00 en vez de 20:00'),
@@ -172,14 +198,13 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText('Nota guardada.')).toBeInTheDocument()
-    const payload = supabase.from.mock.results[0].value.update.mock.calls[0][0]
-    expect(payload).toEqual({ nota_horario_real: 'Empezamos 30 min tarde' })
+    expect(guardarNotaHorario).toHaveBeenCalledWith('s1', 'Empezamos 30 min tarde')
   })
 
-  it('cancelar entrenamiento: exige motivo, llama a la RPC y avisa de conflicto resuelto y hueco liberado', async () => {
+  it('cancelar entrenamiento: exige motivo y llama a cancelarEntrenamientoSesion con el contexto', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(cancelarEntrenamientoSesion).mockResolvedValue({ ok: true })
     renderPantalla()
-    supabase.encolarRpc({ data: [{ incidencia_id: 'inc-1' }], error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Cancelar este entrenamiento' }))
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
@@ -187,33 +212,16 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(screen.getByText('Cancelado')).toBeInTheDocument())
-    expect(supabase.rpc).toHaveBeenCalledWith('cancelar_entrenamiento', {
-      p_sesion_id: 's1',
-      p_motivo: 'faltan_jugadores',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-conflicto-resuelto',
-      expect.objectContaining({ body: JSON.stringify({ incidenciaId: 'inc-1' }) })
-    )
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-hueco-liberado',
-      expect.objectContaining({
-        body: JSON.stringify({
-          equipoNombre: 'Alevín A',
-          pabellonNombre: 'Benlliure',
-          canchaNombre: 'Pista 1',
-          fechaHora: '2026-09-06T18:00:00+02:00',
-          duracionMinutos: 90,
-          motivo: 'faltan_jugadores',
-        }),
-      })
-    )
+    expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO)
   })
 
-  it('cancelar entrenamiento: si la RPC falla, muestra el error y no avisa a nadie', async () => {
+  it('cancelar entrenamiento: si la Server Action falla, muestra el error', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(cancelarEntrenamientoSesion).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido cancelar: la sesión ya está cancelada',
+    })
     renderPantalla()
-    supabase.encolarRpc({ data: null, error: { message: 'la sesión ya está cancelada' } })
 
     await usuario.click(screen.getByRole('button', { name: 'Cancelar este entrenamiento' }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'faltan_jugadores')
@@ -221,16 +229,15 @@ describe('PantallaSesion', () => {
 
     expect(await screen.findByText(/la sesión ya está cancelada/)).toBeInTheDocument()
     expect(screen.queryByText('Cancelado')).not.toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('deshacer cancelación: exige motivo, llama a la RPC, avisa de hueco ocupado y refresca', async () => {
+  it('deshacer cancelación: exige motivo, llama a deshacerCancelacionSesion con el contexto y refresca', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(deshacerCancelacionSesion).mockResolvedValue({ ok: true })
     renderPantalla({
       sesion: sesionBase({ estado: 'cancelada', motivo_cancelacion: 'faltan_jugadores' }),
       huecoLibre: true,
     })
-    supabase.encolarRpc({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Deshacer cancelación' }))
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
@@ -238,23 +245,7 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(supabase.rpc).toHaveBeenCalledWith('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: 's1',
-      p_motivo: 'cancelado_por_error',
-    })
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/notificar-hueco-ocupado',
-      expect.objectContaining({
-        body: JSON.stringify({
-          equipoNombre: 'Alevín A',
-          pabellonNombre: 'Benlliure',
-          canchaNombre: 'Pista 1',
-          fechaHora: '2026-09-06T18:00:00+02:00',
-          duracionMinutos: 90,
-          motivo: 'cancelado_por_error',
-        }),
-      })
-    )
+    expect(deshacerCancelacionSesion).toHaveBeenCalledWith('s1', 'cancelado_por_error', CONTEXTO_ESPERADO)
   })
 
   it('deshacer cancelación: no se ofrece si el hueco ya ha sido ocupado por otro entrenamiento', () => {
@@ -269,21 +260,20 @@ describe('PantallaSesion', () => {
 
   it('finalizar entrenamiento: guarda el estado y redirige a la lista de hoy', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(finalizarSesion).mockResolvedValue({ ok: true })
     renderPantalla({ sesion: sesionBase({ estado: 'en_curso' }) })
-    supabase.encolarFrom({ data: null, error: null })
 
     await usuario.click(screen.getByRole('button', { name: 'Finalizar entrenamiento' }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
     expect(routerRefresh).toHaveBeenCalled()
-    const payload = supabase.from.mock.results[0].value.update.mock.calls[0][0]
-    expect(payload).toEqual({ estado: 'finalizada' })
+    expect(finalizarSesion).toHaveBeenCalledWith('s1')
   })
 
   it('finalizar entrenamiento: si falla, muestra el error y no redirige', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(finalizarSesion).mockResolvedValue({ ok: false, error: 'No se ha podido finalizar: fallo de red' })
     renderPantalla({ sesion: sesionBase({ estado: 'en_curso' }) })
-    supabase.encolarFrom({ data: null, error: { message: 'fallo de red' } })
 
     await usuario.click(screen.getByRole('button', { name: 'Finalizar entrenamiento' }))
 

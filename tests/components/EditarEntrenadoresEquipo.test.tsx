@@ -2,18 +2,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import EditarEntrenadoresEquipo from '@/app/admin/equipos/[id]/EditarEntrenadoresEquipo'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
+import { actualizarEntrenadoresEquipo } from '@/app/admin/equipos/[id]/actions'
 import { selectJuntoAEtiqueta } from './helpers/porEtiqueta'
 
+// Migrado a Server Action en la techdebt #118: el componente llama a
+// actualizarEntrenadoresEquipo() (app/admin/equipos/[id]/actions.ts) en vez
+// de al SDK de Supabase directamente.
+
 const routerRefresh = vi.fn()
-let supabase: SupabaseMock
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  actualizarEntrenadoresEquipo: vi.fn(),
 }))
 
 const ENTRENADORES = [
@@ -35,8 +38,8 @@ function renderComponente(props: Partial<Parameters<typeof EditarEntrenadoresEqu
 
 describe('EditarEntrenadoresEquipo', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     routerRefresh.mockClear()
+    vi.mocked(actualizarEntrenadoresEquipo).mockReset()
   })
 
   it('colapsado, solo muestra el botón de editar', () => {
@@ -56,7 +59,7 @@ describe('EditarEntrenadoresEquipo', () => {
 
   it('camino feliz: guarda el cambio y colapsa', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
+    vi.mocked(actualizarEntrenadoresEquipo).mockResolvedValue({ ok: true })
     renderComponente()
     await usuario.click(screen.getByRole('button', { name: 'Editar entrenadores' }))
 
@@ -65,18 +68,12 @@ describe('EditarEntrenadoresEquipo', () => {
 
     await screen.findByRole('button', { name: 'Editar entrenadores' })
     expect(routerRefresh).toHaveBeenCalled()
-
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith({
-      entrenador_principal_id: 'ent-1',
-      entrenador_secundario_id: 'ent-2',
-    })
-    expect(builderDelUpdate.eq).toHaveBeenCalledWith('id', 'equipo-1')
+    expect(actualizarEntrenadoresEquipo).toHaveBeenCalledWith('equipo-1', 'ent-1', 'ent-2')
   })
 
-  it('al quitar un entrenador ("Sin asignar"), guarda null', async () => {
+  it('al quitar un entrenador ("Sin asignar"), guarda con cadena vacía', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: null })
+    vi.mocked(actualizarEntrenadoresEquipo).mockResolvedValue({ ok: true })
     renderComponente({ principalActual: 'ent-1', segundoActual: 'ent-2' })
     await usuario.click(screen.getByRole('button', { name: 'Editar entrenadores' }))
 
@@ -84,15 +81,15 @@ describe('EditarEntrenadoresEquipo', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await screen.findByRole('button', { name: 'Editar entrenadores' })
-    const builderDelUpdate = supabase.from.mock.results[0].value
-    expect(builderDelUpdate.update).toHaveBeenCalledWith(
-      expect.objectContaining({ entrenador_secundario_id: null })
-    )
+    expect(actualizarEntrenadoresEquipo).toHaveBeenCalledWith('equipo-1', 'ent-1', '')
   })
 
   it('en error, muestra el mensaje y no colapsa', async () => {
     const usuario = userEvent.setup()
-    supabase.encolarFrom({ error: { message: 'fallo de red' } })
+    vi.mocked(actualizarEntrenadoresEquipo).mockResolvedValue({
+      ok: false,
+      error: 'No se ha podido guardar: fallo de red',
+    })
     renderComponente()
     await usuario.click(screen.getByRole('button', { name: 'Editar entrenadores' }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -111,6 +108,6 @@ describe('EditarEntrenadoresEquipo', () => {
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.getByRole('button', { name: 'Editar entrenadores' })).toBeInTheDocument()
-    expect(supabase.from).not.toHaveBeenCalled()
+    expect(actualizarEntrenadoresEquipo).not.toHaveBeenCalled()
   })
 })
