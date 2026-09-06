@@ -25,7 +25,7 @@ voleibol-app/
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
 │   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) y la #152 (equipos y horarios) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios) y la #153 (pabellones y canchas) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
 ├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
@@ -90,7 +90,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) y la #152 (equipos y horarios) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios) y la #153 (pabellones y canchas) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -440,6 +440,19 @@ por SQL directo en vez de `.rpc()` de supabase-js (que ya comprueban
 `es_admin()` internamente). `admin/horarios/actions.ts` (vista plana de
 horarios) queda fuera de esta sub-issue, sigue en Supabase. Detalle completo
 en `docs/DATABASE.md`, sección "Equipos y horarios (techdebt #152)".
+
+**Pabellones y canchas vía `lib/db/` (techdebt #153):** `app/admin/pabellones/actions.ts`
+(`crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`,
+`actualizarCancha`, `borrarCancha`) consulta `pabellones`/`canchas` con SQL
+directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón que la
+#151/#152: las 6 funciones comprueban `select es_admin()` explícitamente
+(sustituyendo a `Solo admin gestiona pabellones`/`Solo admin gestiona
+canchas`). `crearPabellon` inserta ahora el pabellón y sus canchas dentro de
+una única transacción — antes eran dos llamadas independientes a PostgREST,
+y un fallo al insertar las canchas dejaba el pabellón ya creado sin ellas.
+`app/admin/pabellones/page.tsx` (lectura) queda fuera de esta sub-issue,
+sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
+"Pabellones y canchas (techdebt #153)".
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
