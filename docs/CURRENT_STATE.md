@@ -5,7 +5,7 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/124-test-crud-equipos`.
+última tarea revisada: `techdebt/126-test-horarios-planificados`.
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -463,15 +463,25 @@ CRUD de pabellones y canchas (`app/admin/pabellones/`):
 `FormularioPabellon`/`FilaPabellon` (alta con 1 o 2 canchas, edición
 inline y borrado de un pabellón) y `FilaCancha`/`FormularioCancha`
 (edición, borrado y alta de una cancha adicional, con su inventario de
-balones V4000/V5000). En total, 20 de los 30 Client
+balones V4000/V5000); y la #126 (rama
+`techdebt/126-test-horarios-planificados`) añadió los 4 Client Components
+de "horarios planificados" en vista plana e importación CSV:
+`SelectoresHorario`/`FormularioHorario`/`FilaHorario`
+(`app/admin/horarios/`) — alta, edición inline con el mismo mecanismo de
+cambio de entrenador habitual que `FilaHorarioEquipo` (issues #71/#79,
+salvo que aquí no hay comprobación de solapamiento en cliente antes de
+guardar) y borrado vía RPC `borrar_horario_recurrente`; y
+`PaginaImportarHorarios` (`app/admin/cuadrante/importar/page.tsx`) —
+estado del botón según haya archivo elegido, payload a
+`/api/importar-horarios`, resumen de resultados, error de la API y
+descarga de la plantilla de ejemplo. En total, 24 de los 30 Client
 Components del repositorio tienen ya test funcional propio. Detalle
 técnico completo (por qué dos proyectos, qué mockea el nuevo, qué queda
 sin cubrir) en `docs/ARCHITECTURE.md`, sección "Tests". `npm run test`
 sigue ejecutando toda la suite (ambos proyectos) sin cambios de comando.
-Los 10 Client Components restantes quedan sin test funcional propio,
-repartidos en 2 sub-historias ya creadas (issues #126-#127, columna
-"Ready") — ver `docs/TODO.md`, deuda técnica, para el detalle de la
-fase 2.
+Los 6 Client Components restantes quedan sin test funcional propio, en la
+sub-historia #127 ya creada (columna "Ready") — ver `docs/TODO.md`, deuda
+técnica, para el detalle de la fase 2.
 
 ## Documentación reestructurada (techdebt #129)
 

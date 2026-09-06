@@ -214,18 +214,36 @@
   `PantallaSesion.tsx` (contadores de balones, reasignación, nota de hora
   real, cancelar/deshacer con motivo y finalizar), la #123 (rama
   `techdebt/123-test-entreno-puntual`) cubrió `PaginaEntrenamientoPuntual`
-  (`app/entrenador/puntual/page.tsx`) y la #124 (rama
+  (`app/entrenador/puntual/page.tsx`), la #124 (rama
   `techdebt/124-test-crud-equipos`) cubrió el CRUD de equipos
   (`FormularioEquipo`, `FilaEquipo`, `EditarEntrenadoresEquipo`,
-  `FilaEntrenamientoPuntual`) y la #125 (rama
+  `FilaEntrenamientoPuntual`), la #125 (rama
   `techdebt/125-test-crud-pabellones`) cubrió el CRUD de pabellones y
   canchas (`FormularioPabellon`, `FilaPabellon`, `FilaCancha`,
-  `FormularioCancha`) — ver `docs/ARCHITECTURE.md`, sección "Tests".
-  Quedan 10 Client Components sin test funcional propio, repartidos en 2
-  sub-historias ya creadas como sub-issues de la #68 (issues #126-#127,
-  columna "Ready" del proyecto "Voleibol App" en GitHub): #126 (horarios
-  en vista plana + importación CSV), #127 (entrenadores, incidencias y
-  botones de cierre de sesión).
-  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 10
+  `FormularioCancha`) y la #126 (rama
+  `techdebt/126-test-horarios-planificados`) cubrió los horarios
+  planificados en vista plana y la importación CSV (`SelectoresHorario`,
+  `FormularioHorario`, `FilaHorario`, `PaginaImportarHorarios`) — ver
+  `docs/ARCHITECTURE.md`, sección "Tests".
+  Queda 1 sub-historia ya creada como sub-issue de la #68 (issue #127,
+  columna "Ready" del proyecto "Voleibol App" en GitHub): entrenadores,
+  incidencias y botones de cierre de sesión (6 Client Components:
+  `FilaEntrenador`, `FormularioEntrenador`, `FilaIncidencia`,
+  `BotonBorrarPuntual`, `BotonCerrarSesionAdmin`, `BotonCerrarSesion`).
+  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 6
   componentes — el valor es reducir la dependencia de la verificación
   manual en navegador para la próxima vez que se toque uno de ellos.
+
+- **Unificar `SelectoresHorario` con los selects equivalentes de
+  `FormularioHorarioEquipo`/`FilaHorarioEquipo`.**
+  Descripción: detectado al escribir los tests de la techdebt #126.
+  `app/admin/horarios/SelectoresHorario.tsx` (vista plana de horarios) y los
+  selects inline de `FormularioHorarioEquipo`/`FilaHorarioEquipo` (ficha de
+  equipo) resuelven el mismo problema — auto-seleccionar la cancha única de
+  un pabellón, ocultar el select de cancha si solo hay una — con dos
+  implementaciones independientes, sin compartir código.
+  Archivos afectados: `app/admin/horarios/SelectoresHorario.tsx`,
+  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
+  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
+  Dificultad: 2/5. Impacto: bajo (duplicación de código, sin ningún bug
+  conocido derivado de ella).
