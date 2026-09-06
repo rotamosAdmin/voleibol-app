@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { cancelarCuadrante, deshacerCancelacionCuadrante, type ContextoEmailCuadrante } from '@/app/entrenador/cuadrante/actions'
+import { accionComo } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { admin } from '../setup/seedUsuarios'
+
+// Regresión de la techdebt #155 (119.7, mismo patrón que #151/#152/#153/#154):
+// cancelar_entrenamiento()/cancelar_ocurrencia_horario()/
+// deshacer_cancelacion_entrenamiento()/deshacer_cancelacion_ocurrencia() son
+// SECURITY DEFINER y ya comprueban permisos internamente (a diferencia de
+// equipos/horarios/pabellones en las sub-issues anteriores, aquí no hace
+// falta ningún chequeo de rol explícito nuevo) — este test cubre que, tras
+// pasar de supabase.rpc() a SQL directo vía lib/db/conTransaccion(), la
+// excepción de permiso sigue llegando igual como {ok:false, error} en vez de
+// reventar la Server Action, y que el camino feliz (admin y entrenador con
+// permiso) sigue funcionando.
+
+const CONTEXTO: ContextoEmailCuadrante = {
+  equipoNombre: 'Equipo de prueba',
+  pabellonNombre: 'Pabellón de prueba',
+  canchaNombre: 'Cancha de prueba',
+  fechaHora: '2026-06-20T10:00:00.000Z',
+  duracionMinutos: 90,
+}
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+
+  return canchaId
+}
+
+async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin
+    .from('equipos')
+    .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
+  if (error) throw error
+  return id
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+async function crearSesionDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_asignado_id: entrenadorId,
+      entrenador_real_id: entrenadorId,
+      fecha_hora: '2026-06-20T10:00:00.000Z',
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la sesión de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('horarios_recurrentes')
+    .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 3, hora_inicio: '17:00', vigente_desde: '2026-01-01' })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo sesion', () => {
+  it('el entrenador principal del equipo puede cancelar y deshacer su propia sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const cancelado = await accionComo('entrenadorPrincipal', () =>
+      cancelarCuadrante({ modo: 'sesion', sesionId }, 'ausencia_entrenador', CONTEXTO)
+    )
+    expect(cancelado).toEqual({ ok: true })
+
+    const { data: trasCancelar } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(trasCancelar?.estado).toBe('cancelada')
+
+    const deshecho = await accionComo('entrenadorPrincipal', () =>
+      deshacerCancelacionCuadrante({ modo: 'sesion', sesionId }, 'ya_no_aplica_motivo', CONTEXTO)
+    )
+    expect(deshecho).toEqual({ ok: true })
+
+    const { data: trasDeshacer } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(trasDeshacer?.estado).toBe('pendiente')
+  })
+
+  it('un entrenador ajeno al equipo NO puede cancelar la sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      cancelarCuadrante({ modo: 'sesion', sesionId }, 'otros', CONTEXTO)
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+
+    const { data: sigueIgual } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(sigueIgual?.estado).toBe('pendiente')
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado" sin llegar a invocar la RPC', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      cancelarCuadrante({ modo: 'sesion', sesionId: randomUUID() }, 'motivo', CONTEXTO)
+    )
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia', () => {
+  it('un admin puede cancelar y deshacer una ocurrencia futura de un horario planificado', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    const fecha = '2026-07-01'
+
+    const cancelado = await accionComo('admin', () =>
+      cancelarCuadrante({ modo: 'ocurrencia', horarioId, fecha }, 'problema_pabellon', CONTEXTO)
+    )
+    expect(cancelado).toEqual({ ok: true })
+
+    const { data: ocurrencia } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('motivo')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha', fecha)
+      .maybeSingle()
+    expect(ocurrencia?.motivo).toBe('problema_pabellon')
+
+    const deshecho = await accionComo('admin', () =>
+      deshacerCancelacionCuadrante({ modo: 'ocurrencia', horarioId, fecha }, 'cancelado_por_error', CONTEXTO)
+    )
+    expect(deshecho).toEqual({ ok: true })
+
+    const { data: sigueCancelada } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('id')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha', fecha)
+      .maybeSingle()
+    expect(sigueCancelada).toBeNull()
+  })
+
+  it('un entrenador sin relación con el equipo NO puede cancelar la ocurrencia', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    const fecha = '2026-07-08'
+
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      cancelarCuadrante({ modo: 'ocurrencia', horarioId, fecha }, 'otros', CONTEXTO)
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+
+    const { data: sigueIgual } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('id')
+      .eq('horario_recurrente_id', horarioId)
+      .eq('fecha', fecha)
+      .maybeSingle()
+    expect(sigueIgual).toBeNull()
+  })
+})

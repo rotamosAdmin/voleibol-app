@@ -62,11 +62,13 @@ desde auth y gestión de entrenadores, ver sección "Auth y gestión de
 entrenadores" más abajo), la 119.4 (techdebt #152) el segundo (`equipos`/
 `horarios_recurrentes` desde la ficha de equipo, ver sección "Equipos y
 horarios" más abajo), la 119.5 (techdebt #153) el tercero (`pabellones`/
-`canchas`, ver sección "Pabellones y canchas" más abajo) y la 119.6
+`canchas`, ver sección "Pabellones y canchas" más abajo), la 119.6
 (techdebt #154) el cuarto (`horarios_recurrentes` desde la vista plana +
 CSV, ver sección "Horarios planificados e importación/exportación CSV" más
 abajo) — con esta última, `horarios_recurrentes` ya no tiene ningún
-escritor en Supabase. La sub-issue 119.2 (techdebt #150) ya desacopló
+escritor en Supabase — y la 119.7 (techdebt #155) el quinto (`cancelarCuadrante`/
+`deshacerCancelacionCuadrante` del módulo Cuadrante, ver sección "Cuadrante"
+más abajo). La sub-issue 119.2 (techdebt #150) ya desacopló
 RLS/funciones de `auth.uid()` mediante el shim `app_current_user_id()` (ver
 sección "Funciones" más abajo).
 
@@ -321,6 +323,52 @@ status/Content-Type) y `tests/api/importarHorarios.test.ts` gana un caso de
 solapamiento contra un horario ya existente en base de datos (el caso de
 "conflicto en el mismo lote" ya existía, pero no cubría la comparación de
 vigencia contra filas ya guardadas) — ambos habrían detectado el bug.
+
+---
+
+## Cuadrante (techdebt #155)
+
+Sub-issue 119.7 de la épica #119. `app/entrenador/cuadrante/actions.ts`
+(`cancelarCuadrante`, `deshacerCancelacionCuadrante`, único escritor real que
+quedaba del módulo Cuadrante) invoca `cancelar_entrenamiento`/
+`cancelar_ocurrencia_horario`/`deshacer_cancelacion_entrenamiento`/
+`deshacer_cancelacion_ocurrencia` por SQL directo (`select * from
+fn($1, $2, ...)` dentro de `lib/db/conTransaccion(fn, usuarioId)`) en vez de
+`supabase.rpc()`.
+
+A diferencia de las sub-issues anteriores, aquí **no hace falta ningún
+chequeo de permiso explícito nuevo** (ni el hallazgo de RLS-bypass aplica de
+la misma forma): las 4 funciones son `SECURITY DEFINER` y ya comprueban
+permisos internamente contra `app_current_user_id()` (principal/secundario
+del equipo, entrenador asignado/real de la sesión, entrenador habitual del
+horario, o admin — `raise exception` si no), igual que
+`borrar_entrenamiento_puntual()`/`borrar_horario_recurrente()` en la
+#152/#154: basta con invocarlas dentro de la transacción que fija
+`app.current_user_id`, sin duplicar la comprobación en JS. El `try/catch` que
+ya envolvía la llamada (para traducir `error.message` de PostgREST) se
+mantiene igual para traducir la excepción de Postgres lanzada por `pg`.
+
+Las lecturas de las dos pantallas del cuadrante (`app/admin/cuadrante/page.tsx`,
+`app/entrenador/cuadrante/page.tsx`) quedan **fuera de alcance**, igual que
+`admin/pabellones/page.tsx` (#153) y `admin/horarios/page.tsx` (#152/#154):
+son consultas de solo lectura ya protegidas por policies abiertas a
+cualquier autenticado (`Lectura para autenticados` en `pabellones`/`canchas`/
+`horarios_recurrentes`/`horarios_ocurrencias_canceladas`) o por RLS de
+`sesiones` que ya deja ver todo a un admin — bypasarlas con el pool
+`postgres` no aporta nada y obligaría a replicar a mano, sin necesidad, la
+lógica de "Entrenador ve sus sesiones o admin ve todas"/"Segundo entrenador
+ve las sesiones de su equipo".
+
+Test de regresión nuevo `tests/lib/cuadranteActions.test.ts` (mismo patrón
+que `tests/lib/equiposActions.test.ts`/`horariosActions.test.ts`): cubre
+`cancelarCuadrante`/`deshacerCancelacionCuadrante` en los dos modos (`sesion`
+y `ocurrencia`) — entrenador con permiso vs. entrenador ajeno (sigue
+lanzando `{ok:false}` con el mismo mensaje de permiso) — y el caso sin sesión
+de usuario (`{ok:false, error:'No autenticado'}`, resuelto antes de abrir
+ninguna transacción). Los tests de `tests/rpc/cancelarEntrenamiento.test.ts`/
+`cancelarOcurrenciaHorario.test.ts`/`deshacerCancelacionEntrenamiento.test.ts`/
+`deshacerCancelacionOcurrencia.test.ts` no se han tocado — siguen
+verificando la lógica de permisos de las funciones SQL en sí, que no cambia.
 
 ---
 

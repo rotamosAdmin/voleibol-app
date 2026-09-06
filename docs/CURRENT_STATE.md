@@ -5,12 +5,11 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/154-migracion-pg-horarios-planif` (sub-issue
-119.6 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
-estándar", fase 2 de la #33 — cuarto módulo migrado de verdad al driver
-`pg`, y último escritor de `horarios_recurrentes` que quedaba en Supabase,
-ver sección "Migración a pg — Horarios planificados + CSV (techdebt #154)"
-más abajo).
+última tarea revisada: `techdebt/155-migracion-pg-cuadrante` (sub-issue
+119.7 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
+estándar", fase 2 de la #33 — quinto módulo migrado de verdad al driver
+`pg` (el único escritor real que quedaba del módulo Cuadrante), ver sección
+"Migración a pg — Cuadrante (techdebt #155)" más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -22,7 +21,7 @@ al cuerpo).
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
 2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura; con
-llamadores reales desde la techdebt #151, la #152, la #153 y la #154) · `nodemailer` 9.0.6 para email.
+llamadores reales desde la techdebt #151, la #152, la #153, la #154 y la #155) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -643,6 +642,40 @@ devueltas como objetos `Date`, no texto". `tests/api/exportarHorarios.test.ts`/
 `importarHorarios.test.ts` ganan un caso cada uno (fila real en el CSV
 exportado; solapamiento contra un horario ya existente en base de datos, no
 solo en el mismo lote) que habría detectado el bug.
+
+## Migración a pg — Cuadrante (techdebt #155)
+
+Quinto módulo con llamadores reales del driver Postgres directo (sub-issue
+119.7 de la épica #119). `app/entrenador/cuadrante/actions.ts`
+(`cancelarCuadrante`, `deshacerCancelacionCuadrante` — único escritor real
+que quedaba del módulo Cuadrante) invoca `cancelar_entrenamiento`/
+`cancelar_ocurrencia_horario`/`deshacer_cancelacion_entrenamiento`/
+`deshacer_cancelacion_ocurrencia` por SQL directo vía `lib/db/conTransaccion()`
+en vez de `supabase.rpc()`.
+
+A diferencia de las sub-issues #151-#154, aquí no hizo falta añadir ningún
+chequeo de permiso explícito: las 4 funciones son `SECURITY DEFINER` y ya
+comprueban permisos internamente contra `app_current_user_id()` (mismo
+patrón que `borrar_entrenamiento_puntual()`/`borrar_horario_recurrente()` en
+la #152/#154) — basta con invocarlas dentro de la transacción que fija
+`app.current_user_id`. `app/admin/cuadrante/page.tsx`/
+`app/entrenador/cuadrante/page.tsx` (lectura) quedan fuera de alcance,
+mismo criterio que el resto de páginas de listado ya auditadas en sub-issues
+anteriores (`admin/pabellones/page.tsx`, `admin/horarios/page.tsx`).
+
+Test de regresión nuevo `tests/lib/cuadranteActions.test.ts` (mismo patrón
+que `tests/lib/equiposActions.test.ts`/`horariosActions.test.ts`): cubre los
+dos modos (`sesion`/`ocurrencia`) de ambas funciones — entrenador con
+permiso, entrenador ajeno (`{ok:false}` con el mismo mensaje de permiso que
+antes) y sin sesión de usuario (`{ok:false, error:'No autenticado'}`). Los
+tests de `tests/rpc/` de las 4 funciones SQL no se han tocado — la lógica de
+permisos en sí no cambia. No se ha hecho verificación manual en navegador
+(no hay infraestructura de automatización de navegador en este entorno): la
+confianza viene de `tests/lib/cuadranteActions.test.ts` invocando las
+Server Actions reales contra el Supabase local real, sin mocks, cubriendo
+los mismos dos caminos (código y permisos) que ejercitarían los botones
+"Cancelar"/"Deshacer" de `/admin/cuadrante` y `/entrenador/cuadrante` — que
+no se han tocado, solo su implementación interna.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

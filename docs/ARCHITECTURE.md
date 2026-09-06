@@ -25,7 +25,7 @@ voleibol-app/
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
 │   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas) y la #154 (horarios planificados vista plana + importación/exportación CSV — último escritor de horarios_recurrentes que quedaba en Supabase) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + importación/exportación CSV — último escritor de horarios_recurrentes que quedaba en Supabase) y la #155 (cancelarCuadrante/deshacerCancelacionCuadrante del módulo Cuadrante) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
 ├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
@@ -90,7 +90,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas) y la #154 (horarios planificados vista plana + CSV) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV) y la #155 (cuadrante) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -312,7 +312,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (sigue en Supabase Auth) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` | `FilaIncidencia` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
-| Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
+| Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
 | Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye `redirectTo` a partir de `headers()`, usada por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasena()` |
@@ -469,6 +469,20 @@ para conservar el mismo no-op silencioso de siempre. Detalle completo en
 `docs/DATABASE.md`, sección "Horarios planificados e importación/exportación
 CSV (techdebt #154)".
 
+**Cuadrante vía `lib/db/` (techdebt #155):** `app/entrenador/cuadrante/actions.ts`
+(`cancelarCuadrante`, `deshacerCancelacionCuadrante`) invoca
+`cancelar_entrenamiento`/`cancelar_ocurrencia_horario`/
+`deshacer_cancelacion_entrenamiento`/`deshacer_cancelacion_ocurrencia` por SQL
+directo (`lib/db/conTransaccion()`) en vez de `supabase.rpc()`. A diferencia
+de las sub-issues anteriores, las 4 funciones son `SECURITY DEFINER` y ya
+comprueban permisos internamente, así que no hace falta ningún chequeo
+explícito nuevo en JS — mismo patrón que `borrarEntrenamientoPuntual`/
+`borrarHorarioEquipo` (#152/#154). Las lecturas de `app/admin/cuadrante/page.tsx`/
+`app/entrenador/cuadrante/page.tsx` quedan fuera de alcance, igual que el
+resto de páginas de listado (`admin/pabellones/page.tsx`,
+`admin/horarios/page.tsx`). Detalle completo en `docs/DATABASE.md`, sección
+"Cuadrante (techdebt #155)".
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -476,6 +490,6 @@ CSV (techdebt #154)".
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153 y la #154)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154 y la #155)
 
 No existe `.env.example` en el repositorio — No encontrado.
