@@ -217,13 +217,15 @@
   (`app/entrenador/puntual/page.tsx`) y la #124 (rama
   `techdebt/124-test-crud-equipos`) cubrió el CRUD de equipos
   (`FormularioEquipo`, `FilaEquipo`, `EditarEntrenadoresEquipo`,
-  `FilaEntrenamientoPuntual`) — ver `docs/ARCHITECTURE.md`, sección
-  "Tests". Quedan 14 Client Components sin test funcional propio,
-  repartidos en 3 sub-historias ya creadas como sub-issues de la #68
-  (issues #125-#127, columna "Ready" del proyecto "Voleibol App" en
-  GitHub): #125 (CRUD de pabellones y canchas), #126 (horarios en vista
-  plana + importación CSV), #127 (entrenadores, incidencias y botones de
-  cierre de sesión).
-  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 14
+  `FilaEntrenamientoPuntual`) y la #125 (rama
+  `techdebt/125-test-crud-pabellones`) cubrió el CRUD de pabellones y
+  canchas (`FormularioPabellon`, `FilaPabellon`, `FilaCancha`,
+  `FormularioCancha`) — ver `docs/ARCHITECTURE.md`, sección "Tests".
+  Quedan 10 Client Components sin test funcional propio, repartidos en 2
+  sub-historias ya creadas como sub-issues de la #68 (issues #126-#127,
+  columna "Ready" del proyecto "Voleibol App" en GitHub): #126 (horarios
+  en vista plana + importación CSV), #127 (entrenadores, incidencias y
+  botones de cierre de sesión).
+  Impacto bajo/medio: ningún bug conocido sin cubrir hoy en esos 10
   componentes — el valor es reducir la dependencia de la verificación
   manual en navegador para la próxima vez que se toque uno de ellos.

@@ -457,13 +457,19 @@ Components del CRUD de equipos: `FormularioEquipo`/`FilaEquipo`
 errores `23505`/`23503` incluidos) y `EditarEntrenadoresEquipo`/
 `FilaEntrenamientoPuntual` (`app/admin/equipos/[id]/` — asignación de
 entrenador principal/segundo y borrado de un entrenamiento puntual, con su
-aviso por email de conflicto resuelto). En total, 16 de los 30 Client
+aviso por email de conflicto resuelto); y la #125 (rama
+`techdebt/125-test-crud-pabellones`) añadió los 4 Client Components del
+CRUD de pabellones y canchas (`app/admin/pabellones/`):
+`FormularioPabellon`/`FilaPabellon` (alta con 1 o 2 canchas, edición
+inline y borrado de un pabellón) y `FilaCancha`/`FormularioCancha`
+(edición, borrado y alta de una cancha adicional, con su inventario de
+balones V4000/V5000). En total, 20 de los 30 Client
 Components del repositorio tienen ya test funcional propio. Detalle
 técnico completo (por qué dos proyectos, qué mockea el nuevo, qué queda
 sin cubrir) en `docs/ARCHITECTURE.md`, sección "Tests". `npm run test`
 sigue ejecutando toda la suite (ambos proyectos) sin cambios de comando.
-Los 14 Client Components restantes quedan sin test funcional propio,
-repartidos en 3 sub-historias ya creadas (issues #125-#127, columna
+Los 10 Client Components restantes quedan sin test funcional propio,
+repartidos en 2 sub-historias ya creadas (issues #126-#127, columna
 "Ready") — ver `docs/TODO.md`, deuda técnica, para el detalle de la
 fase 2.
 

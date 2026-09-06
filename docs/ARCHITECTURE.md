@@ -185,9 +185,25 @@ tienen necesidades de entorno incompatibles entre sí:
   puntual del equipo (mensaje de confirmación reforzado si tiene balones
   perdidos o incidencias abiertas, aviso por email
   `/api/notificar-conflicto-resuelto` por cada incidencia que la RPC
-  `borrar_entrenamiento_puntual` deja resuelta). Los 14 Client Components
-  restantes quedan sin test funcional propio, repartidos en 3 sub-historias
-  de la #68 ya creadas (issues #125-#127) — ver `docs/TODO.md`, deuda
+  `borrar_entrenamiento_puntual` deja resuelta); y (issue #125, rama
+  `techdebt/125-test-crud-pabellones`) los 4 Client Components del CRUD de
+  pabellones y canchas (`app/admin/pabellones/`): `FormularioPabellon` —
+  alta de un pabellón con 1 o 2 canchas (los campos de balones cambian de
+  etiqueta y aparecen/desaparecen según el número de canchas elegido), sin
+  continuar el insert de `canchas` si falla antes el de `pabellones`, y
+  mensaje específico si el pabellón se crea pero fallan las canchas;
+  `FilaPabellon` — edición inline (con `direccion: null` si queda vacía
+  tras recortar espacios) y borrado del pabellón (error `23503` vía
+  `lib/erroresSupabase.ts`); `FilaCancha` — edición (valores no numéricos
+  tratados como 0), cancelar revierte a los valores originales de la prop,
+  y el bloque de disponibilidad V5000 solo se muestra si tiene balones
+  V5000 asignados; y `FormularioCancha` — alta de una cancha adicional
+  sobre un pabellón ya existente. `FormularioCancha.tsx` no usa `<label>`
+  en sus campos (solo `placeholder`), a diferencia del resto de
+  formularios de esta capa — su test localiza los campos por
+  `getByPlaceholderText`, no por `porEtiqueta`. Los 10 Client Components
+  restantes quedan sin test funcional propio, repartidos en 2 sub-historias
+  de la #68 ya creadas (issues #126-#127) — ver `docs/TODO.md`, deuda
   técnica, para el alcance pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
