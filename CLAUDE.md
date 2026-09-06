@@ -200,7 +200,7 @@ ajustes) o que ya hicieras un commit anterior en esta misma conversación: se re
 igualmente, porque cualquier paso posterior puede haber dejado obsoleto lo que se
 escribió antes.
 
-1. Repasa los criterios de aceptación de la historia de usuario / bug y confirma,
+1. Repasa los criterios de aceptación y los comentarios de la historia de usuario / bug y confirma,
    uno por uno, que están todos cubiertos por el código tal y como queda ahora
    mismo — no basta con recordar que se cubrieron al implementar.
 2. Vuelve a LEER el contenido actual de docs/CURRENT_STATE.md,

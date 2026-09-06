@@ -466,8 +466,12 @@ fijo en CI). Test de regresión de aislamiento del pool en
 
 La sub-issue 119.2 (techdebt #150) ya desacopló RLS y las 13 funciones
 `SECURITY DEFINER` de `auth.uid()`/`auth.role() = 'authenticated'`
-mediante el shim `app_current_user_id()`. Detalle completo (función,
-alcance, tests de regresión) en `docs/DATABASE.md`, sección "Funciones".
+mediante el shim `app_current_user_id()`, **aplicado y confirmado en
+Producción** (`supabase/app_current_user_id_shim.sql` +
+`coalesce_origen_vacio.sql`) — la PR #160 lo dejaba pendiente al fusionarse,
+confirmado con Oiane al cerrar la #151 que ya se ejecutó. Detalle completo
+(función, alcance, tests de regresión) en `docs/DATABASE.md`, sección
+"Funciones".
 
 ## Migración a pg — Auth y gestión de entrenadores (techdebt #151)
 
