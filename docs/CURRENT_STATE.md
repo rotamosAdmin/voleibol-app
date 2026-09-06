@@ -5,10 +5,10 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/152-migracion-pg-equipos` (sub-issue 119.4
-de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
-estándar", fase 2 de la #33 — segundo módulo migrado de verdad al driver
-`pg`, ver sección "Migración a pg — Equipos y horarios (techdebt #152)"
+última tarea revisada: `techdebt/153-migracion-pg-pabellones` (sub-issue
+119.5 de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
+estándar", fase 2 de la #33 — tercer módulo migrado de verdad al driver
+`pg`, ver sección "Migración a pg — Pabellones y canchas (techdebt #153)"
 más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
@@ -21,7 +21,7 @@ al cuerpo).
 TypeScript · Tailwind CSS v4 (`@tailwindcss/postcss`, `@import "tailwindcss"`,
 sin `tailwind.config`) · Supabase (`@supabase/ssr` 0.12.5, `@supabase/supabase-js`
 2.112.4) · `pg` 8.23 + `node-pg-migrate` 9 (techdebt #149, infraestructura; con
-llamadores reales desde la techdebt #151 y la #152) · `nodemailer` 9.0.6 para email.
+llamadores reales desde la techdebt #151, la #152 y la #153) · `nodemailer` 9.0.6 para email.
 
 ## Objetivo
 
@@ -541,13 +541,48 @@ exigiendo solo que haya sesión.
 
 `lib/erroresSupabase.ts` (`mensajeErrorBorrado`) se relajó a un tipo
 estructural `{code?, message}` en vez de `PostgrestError` de supabase-js, para
-poder recibir tanto errores de `pg` (`borrarEquipo`) como los que sigue
-generando `pabellones/actions.ts` (aún en Supabase).
+poder recibir errores de `pg` (`borrarEquipo`, y desde la techdebt #153
+también `borrarPabellon`/`borrarCancha`) además de los que sigue generando
+cualquier llamador aún en Supabase.
 
 Test de regresión nuevo `tests/lib/equiposActions.test.ts` (mismo patrón que
 `tests/lib/entrenadoresActions.test.ts`): cubre las 8 funciones de alcance,
 confirmando que un admin completa cada operación y que un entrenador no-admin
 recibe `{ok:false}` sin llegar a escribir nada.
+
+## Migración a pg — Pabellones y canchas (techdebt #153)
+
+Tercer módulo con llamadores reales del driver Postgres directo (sub-issue
+119.5 de la épica #119). `app/admin/pabellones/actions.ts` (`crearPabellon`,
+`actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`,
+`borrarCancha`) ya lee/escribe `pabellones`/`canchas` vía
+`lib/db/conTransaccion()` en vez de `crearClienteSupabaseServidor()`.
+`admin/pabellones/page.tsx` (lectura, fuera de alcance de esta sub-issue)
+sigue en Supabase.
+
+Mismo hallazgo de RLS-bypass que la #151/#152 (ver sección "Driver Postgres
+directo" más arriba): las 6 funciones comprueban `select es_admin()`
+explícitamente antes de escribir, sustituyendo la protección que antes daban
+`Solo admin gestiona pabellones`/`Solo admin gestiona canchas`. A diferencia
+de `equipos`/`horarios_recurrentes`, ninguna de las 6 delega en una RPC
+`SECURITY DEFINER` propia — no existe ningún `borrar_pabellon()`/`borrar_cancha()`
+equivalente a `borrar_equipo()`/`borrar_horario_recurrente()`, así que las 6
+siguen el patrón simple de `crearEquipo`/`actualizarEquipo`/`borrarEquipo`.
+
+`crearPabellon` pasó de dos llamadas independientes a PostgREST (pabellón y
+canchas por separado, con un mensaje de error específico si fallaban las
+canchas tras crear el pabellón) a una única transacción: si falla cualquier
+`INSERT` de cancha, no se crea nada. `borrarPabellon`/`borrarCancha` conservan
+`mensajeErrorBorrado()` para el `23503` de una cancha con horarios/sesiones/
+partidos asociados (`ON DELETE RESTRICT`); ni `pabellones` ni `canchas` tienen
+restricción `UNIQUE` de nombre, así que no hace falta manejo de `23505`.
+
+Test de regresión nuevo `tests/lib/pabellonesActions.test.ts` (mismo patrón
+que `tests/lib/equiposActions.test.ts`): cubre las 6 funciones de alcance,
+incluida la creación atómica de un pabellón con canchas, que un entrenador
+no-admin recibe `{ok:false}` sin llegar a escribir nada, y que borrar un
+pabellón con una cancha referenciada por un horario devuelve el mensaje de
+`mensajeErrorBorrado()`.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

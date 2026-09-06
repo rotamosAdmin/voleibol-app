@@ -1,46 +1,56 @@
 'use server'
 
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 
 type CanchaNueva = { nombre: string; balonesV4000: number; balonesV5000: number }
 
+const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+async function usuarioActual(): Promise<string | null> {
+  const supabase = await crearClienteSupabaseServidor()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return user?.id ?? null
+}
+
 export async function crearPabellon(
   nombre: string,
   direccion: string,
   canchas: CanchaNueva[]
 ): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { data: pabellon, error: errorPabellon } = await supabase
-    .from('pabellones')
-    .insert({ nombre: nombre.trim(), direccion: direccion.trim() || null })
-    .select('id')
-    .single()
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (errorPabellon || !pabellon) {
-    return { ok: false, error: 'No se ha podido crear el pabellón: ' + errorPabellon?.message }
+      const { rows: pabellonCreado } = await client.query<{ id: string }>(
+        'insert into pabellones (nombre, direccion) values ($1, $2) returning id',
+        [nombre.trim(), direccion.trim() || null]
+      )
+      const pabellonId = pabellonCreado[0].id
+
+      for (const cancha of canchas) {
+        await client.query(
+          'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
+          [pabellonId, cancha.nombre, cancha.balonesV4000, cancha.balonesV5000]
+        )
+      }
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido crear el pabellón: ' + (error as Error).message }
   }
-
-  const canchasACrear = canchas.map((c) => ({
-    pabellon_id: pabellon.id,
-    nombre: c.nombre,
-    balones_v4000: c.balonesV4000,
-    balones_v5000: c.balonesV5000,
-  }))
-
-  const { error: errorCanchas } = await supabase.from('canchas').insert(canchasACrear)
-
-  if (errorCanchas) {
-    return {
-      ok: false,
-      error: 'El pabellón se creó, pero hubo un problema creando las canchas: ' + errorCanchas.message,
-    }
-  }
-
-  return { ok: true }
 }
 
 export async function actualizarPabellon(
@@ -48,24 +58,47 @@ export async function actualizarPabellon(
   nombre: string,
   direccion: string
 ): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase
-    .from('pabellones')
-    .update({ nombre: nombre.trim(), direccion: direccion.trim() || null })
-    .eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'No se ha podido guardar: ' + error.message }
-  return { ok: true }
+      await client.query('update pabellones set nombre = $1, direccion = $2 where id = $3', [
+        nombre.trim(),
+        direccion.trim() || null,
+        id,
+      ])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
 }
 
 export async function borrarPabellon(id: string, nombre: string): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('pabellones').delete().eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: mensajeErrorBorrado(error, nombre) }
-  return { ok: true }
+      await client.query('delete from pabellones where id = $1', [id])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
+  }
 }
 
 export async function actualizarCancha(
@@ -74,24 +107,48 @@ export async function actualizarCancha(
   balonesV4000: number,
   balonesV5000: number
 ): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase
-    .from('canchas')
-    .update({ nombre: nombre.trim(), balones_v4000: balonesV4000, balones_v5000: balonesV5000 })
-    .eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'Error al guardar: ' + error.message }
-  return { ok: true }
+      await client.query('update canchas set nombre = $1, balones_v4000 = $2, balones_v5000 = $3 where id = $4', [
+        nombre.trim(),
+        balonesV4000,
+        balonesV5000,
+        id,
+      ])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
+  }
 }
 
 export async function borrarCancha(id: string, nombre: string): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('canchas').delete().eq('id', id)
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: mensajeErrorBorrado(error, nombre) }
-  return { ok: true }
+      await client.query('delete from canchas where id = $1', [id])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
+  }
 }
 
 export async function crearCancha(
@@ -100,15 +157,24 @@ export async function crearCancha(
   balonesV4000: number,
   balonesV5000: number
 ): Promise<ResultadoPabellones> {
-  const supabase = await crearClienteSupabaseServidor()
+  const usuarioId = await usuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const { error } = await supabase.from('canchas').insert({
-    pabellon_id: pabellonId,
-    nombre: nombre.trim(),
-    balones_v4000: balonesV4000,
-    balones_v5000: balonesV5000,
-  })
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
 
-  if (error) return { ok: false, error: 'No se ha podido añadir: ' + error.message }
-  return { ok: true }
+      await client.query(
+        'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
+        [pabellonId, nombre.trim(), balonesV4000, balonesV5000]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido añadir: ' + (error as Error).message }
+  }
 }

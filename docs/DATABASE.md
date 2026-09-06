@@ -197,6 +197,48 @@ un entrenador no-admin recibe `{ok:false}` sin llegar a escribir nada.
 
 ---
 
+## Pabellones y canchas (techdebt #153)
+
+Sub-issue 119.5 de la épica #119. `app/admin/pabellones/actions.ts`
+(`crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`,
+`actualizarCancha`, `borrarCancha`) lee/escribe `pabellones`/`canchas` vía
+`lib/db/conTransaccion()` en vez de PostgREST. `admin/pabellones/page.tsx`
+(lectura, fuera de alcance) sigue en Supabase, así que las policies `Solo
+admin gestiona pabellones`/`Solo admin gestiona canchas`/`Lectura para
+autenticados` siguen siendo la única protección real para ese llamador.
+
+Por el hallazgo de RLS-bypass ("Driver Postgres directo" más arriba), las 6
+funciones comprueban `select es_admin()` explícitamente antes de escribir,
+igual que la #151/#152 — sustituyendo la protección que antes daban `Solo
+admin gestiona pabellones`/`Solo admin gestiona canchas`. A diferencia de
+`equipos`/`horarios_recurrentes`, aquí no hay ninguna RPC `SECURITY DEFINER`
+de por medio (ni `pabellones` ni `canchas` tienen borrado con lógica
+adicional), así que las 6 funciones siguen el mismo patrón simple de
+`crearEquipo`/`actualizarEquipo`/`borrarEquipo`.
+
+`crearPabellon` pasó de dos llamadas independientes a PostgREST (crear el
+pabellón y, aparte, sus canchas — un fallo a mitad dejaba el pabellón ya
+creado sin ellas, con un mensaje de error específico para ese caso) a una
+única transacción: si falla cualquier `INSERT` de cancha, la transacción
+completa hace `ROLLBACK` y no se crea nada. `borrarPabellon`/`borrarCancha`
+conservan `mensajeErrorBorrado()` para traducir `23503` (cancha con
+horarios/sesiones/partidos asociados, `ON DELETE RESTRICT`) a un mensaje
+legible — `pabellones→canchas` es `ON DELETE CASCADE`, así que `borrarPabellon`
+no debería toparse con `23503` en la práctica, pero mantiene el mismo manejo
+por consistencia con `borrarEquipo`. Ni `pabellones` ni `canchas` tienen
+restricción `UNIQUE` de nombre, así que no hace falta el manejo de `23505`
+que sí tiene `crearEquipo`/`actualizarEquipo`.
+
+Test de regresión `tests/lib/pabellonesActions.test.ts` (mismo patrón que
+`tests/lib/equiposActions.test.ts`, vía `accionComo()`): cubre las 6
+funciones de alcance, confirmando que un admin completa cada operación
+(incluida la creación atómica de un pabellón con canchas), que un entrenador
+no-admin recibe `{ok:false}` sin llegar a escribir nada, y que borrar un
+pabellón con una cancha referenciada por un horario devuelve el mensaje de
+`mensajeErrorBorrado()`.
+
+---
+
 ## `perfiles`
 
 **Propósito:** perfil de aplicación de cada usuario (1:1 con `auth.users`),
@@ -289,7 +331,11 @@ varias canchas.
 **Relaciones:** `canchas.pabellon_id` (`ON DELETE CASCADE` — borrar un
 pabellón borra sus canchas), `incidencias.pabellon_id` (`ON DELETE SET NULL`).
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona pabellones`.
+**RLS:** `Lectura para autenticados`; `Solo admin gestiona pabellones` — sigue
+siendo la protección real para la lectura de `admin/pabellones/page.tsx` (aún
+en PostgREST); `app/admin/pabellones/actions.ts` la sustituye por un chequeo
+explícito desde la techdebt #153 (ver sección "Pabellones y canchas" más
+arriba).
 
 **Archivos que la usan:** `admin/pabellones/*`, todos los selectores de
 pabellón/cancha (`admin/equipos/[id]`, `admin/horarios`, `admin/cuadrante`,
@@ -312,7 +358,10 @@ lleva el inventario de balones.
 entrenamientos u horarios asociados), `incidencias.cancha_id`
 (`ON DELETE SET NULL`).
 
-**RLS:** `Lectura para autenticados`; `Solo admin gestiona canchas`.
+**RLS:** `Lectura para autenticados`; `Solo admin gestiona canchas` — misma
+situación que `pabellones`: sigue protegiendo la lectura vía PostgREST, pero
+`app/admin/pabellones/actions.ts` la sustituye por un chequeo explícito desde
+la techdebt #153 (ver sección "Pabellones y canchas" más arriba).
 
 **Archivos que la usan:** `admin/pabellones/*` (inventario editable),
 `FilaCancha.tsx` (muestra disponibles = asignados − perdidos, calculado en
