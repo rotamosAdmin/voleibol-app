@@ -123,7 +123,10 @@ tienen necesidades de entorno incompatibles entre sí:
   orden de llamada a `.from()`/`.rpc()`; también expone
   `auth.signInWithPassword`/`signOut`/`resetPasswordForEmail`/`updateUser`
   como `vi.fn()` con valor de éxito por defecto, sobreescribibles por test,
-  añadidos en la issue #121 para las pantallas de autenticación) — el
+  añadidos en la issue #121 para las pantallas de autenticación; el builder
+  de `.from()` expone también `.maybeSingle()` — mismo comportamiento que
+  `.single()`, consume la siguiente respuesta encolada —, añadido en la
+  issue #123) — el
   objetivo es la lógica de estado/UI del componente (qué payload arma, qué
   RPC llama, cómo reacciona a un error o a una decisión del usuario), no la
   base de datos, que ya cubre el proyecto `integracion`.
@@ -155,10 +158,26 @@ tienen necesidades de entorno incompatibles entre sí:
   al primer cambio), reasignación (incluido el caso en que quien reasigna
   deja de tener acceso a la sesión y se le redirige a `/entrenador`),
   deshacer reasignación, nota de hora real, cancelar/deshacer cancelación
-  con motivo obligatorio y sus avisos por email, y finalizar. Los 19 Client
-  Components restantes quedan sin test funcional propio, repartidos en 5
-  sub-historias de la #68 ya creadas (issues #123-#127) — ver
-  `docs/TODO.md`, deuda técnica, para el alcance pendiente (fase 2).
+  con motivo obligatorio y sus avisos por email, y finalizar; y (issue #123,
+  rama `techdebt/123-test-entreno-puntual`) `PaginaEntrenamientoPuntual`
+  (`app/entrenador/puntual/page.tsx`) — auto-selección de cancha con un
+  único resultado, cálculo/ajuste de la hora fin por defecto (+90 min),
+  las validaciones antes de llamar a ninguna RPC (campos incompletos,
+  duración inválida, más de 3 horas, fecha/hora ya pasada), el camino feliz
+  con el payload exacto a `crear_entrenamiento_puntual` (tipo de balón según
+  la liga del equipo, también eligiendo "Otro equipo del club…"), el
+  conflicto de horario con `confirm()` del navegador (aceptado y rechazado)
+  y el aviso por email al gestor de material cuando la RPC deja creada la
+  incidencia de conflicto, y el error de ambas RPC (`comprobar_conflicto_horario`,
+  `crear_entrenamiento_puntual`). Este componente no envuelve cada
+  label+control en su propio contenedor para "Equipo"/"Pabellón"/"Cancha"
+  (a diferencia del resto de formularios de la app), así que su test no usa
+  `selectJuntoAEtiqueta` para esos tres campos — localiza el `<select>` a
+  partir del texto de una de sus `<option>`, único por campo con los datos
+  de prueba usados. Los 18 Client Components restantes quedan sin test
+  funcional propio, repartidos en 4 sub-historias de la #68 ya creadas
+  (issues #124-#127) — ver `docs/TODO.md`, deuda técnica, para el alcance
+  pendiente (fase 2).
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la

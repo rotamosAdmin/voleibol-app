@@ -5,7 +5,7 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/122-test-pantalla-sesion-entrenador`.
+última tarea revisada: `techdebt/123-test-entreno-puntual`.
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -441,14 +441,24 @@ inexistente en las tres; la #122 (rama
 `techdebt/122-test-pantalla-sesion-entrenador`) añadió `PantallaSesion.tsx`
 (contadores de balones, reasignación y su caso de pérdida de acceso, nota de
 hora real, cancelar/deshacer cancelación con motivo y sus avisos, y
-finalizar). En total, 11 de los 30 Client Components del repositorio tienen
-ya test funcional propio. Detalle técnico completo (por qué dos proyectos,
-qué mockea el nuevo, qué queda sin cubrir) en `docs/ARCHITECTURE.md`,
-sección "Tests". `npm run test` sigue ejecutando toda la suite (ambos
-proyectos) sin cambios de comando. Los 19 Client Components restantes
-quedan sin test funcional propio, repartidos en 5 sub-historias ya creadas
-(issues #123-#127, columna "Ready") — ver `docs/TODO.md`, deuda técnica,
-para el detalle de la fase 2.
+finalizar); la #123 (rama `techdebt/123-test-entreno-puntual`) añadió
+`PaginaEntrenamientoPuntual` (`app/entrenador/puntual/page.tsx`): auto-
+selección de cancha con un único resultado, cálculo/ajuste de la hora fin
+por defecto, las cuatro validaciones antes de llamar a ninguna RPC (campos
+incompletos, duración inválida, más de 3 horas, fecha/hora ya pasada), el
+camino feliz con el payload exacto a `crear_entrenamiento_puntual`
+(incluido el tipo de balón según la liga del equipo, también con "Otro
+equipo del club…"), el flujo de conflicto de horario con `confirm()`
+(aceptado y rechazado) y el aviso por email al gestor de material cuando la
+RPC deja creada la incidencia de conflicto, y el manejo de error de ambas
+RPC. En total, 12 de los 30 Client Components del repositorio tienen ya
+test funcional propio. Detalle técnico completo (por qué dos proyectos, qué
+mockea el nuevo, qué queda sin cubrir) en `docs/ARCHITECTURE.md`, sección
+"Tests". `npm run test` sigue ejecutando toda la suite (ambos proyectos)
+sin cambios de comando. Los 18 Client Components restantes quedan sin test
+funcional propio, repartidos en 4 sub-historias ya creadas (issues
+#124-#127, columna "Ready") — ver `docs/TODO.md`, deuda técnica, para el
+detalle de la fase 2.
 
 ## Documentación reestructurada (techdebt #129)
 
