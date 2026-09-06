@@ -5,7 +5,7 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/123-test-entreno-puntual`.
+última tarea revisada: `techdebt/124-test-crud-equipos`.
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -451,14 +451,21 @@ camino feliz con el payload exacto a `crear_entrenamiento_puntual`
 equipo del club…"), el flujo de conflicto de horario con `confirm()`
 (aceptado y rechazado) y el aviso por email al gestor de material cuando la
 RPC deja creada la incidencia de conflicto, y el manejo de error de ambas
-RPC. En total, 12 de los 30 Client Components del repositorio tienen ya
-test funcional propio. Detalle técnico completo (por qué dos proyectos, qué
-mockea el nuevo, qué queda sin cubrir) en `docs/ARCHITECTURE.md`, sección
-"Tests". `npm run test` sigue ejecutando toda la suite (ambos proyectos)
-sin cambios de comando. Los 18 Client Components restantes quedan sin test
-funcional propio, repartidos en 4 sub-historias ya creadas (issues
-#124-#127, columna "Ready") — ver `docs/TODO.md`, deuda técnica, para el
-detalle de la fase 2.
+RPC; y la #124 (rama `techdebt/124-test-crud-equipos`) añadió los 4 Client
+Components del CRUD de equipos: `FormularioEquipo`/`FilaEquipo`
+(`app/admin/equipos/` — alta, edición inline y borrado de un equipo,
+errores `23505`/`23503` incluidos) y `EditarEntrenadoresEquipo`/
+`FilaEntrenamientoPuntual` (`app/admin/equipos/[id]/` — asignación de
+entrenador principal/segundo y borrado de un entrenamiento puntual, con su
+aviso por email de conflicto resuelto). En total, 16 de los 30 Client
+Components del repositorio tienen ya test funcional propio. Detalle
+técnico completo (por qué dos proyectos, qué mockea el nuevo, qué queda
+sin cubrir) en `docs/ARCHITECTURE.md`, sección "Tests". `npm run test`
+sigue ejecutando toda la suite (ambos proyectos) sin cambios de comando.
+Los 14 Client Components restantes quedan sin test funcional propio,
+repartidos en 3 sub-historias ya creadas (issues #125-#127, columna
+"Ready") — ver `docs/TODO.md`, deuda técnica, para el detalle de la
+fase 2.
 
 ## Documentación reestructurada (techdebt #129)
 
