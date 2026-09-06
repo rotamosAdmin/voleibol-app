@@ -104,207 +104,71 @@ contenedor: no ejecuta tests por sí mismo, cada entrada es autónoma con su
 propio `plugins`/`environment`), en vez de una única configuración, porque
 tienen necesidades de entorno incompatibles entre sí:
 
-- **`integracion`** (`environment: 'node'`, `tests/**/*.test.ts`): los tests
-  ya existentes antes de la techdebt #68 — `tests/rpc/*` (funciones
-  `SECURITY DEFINER`), `tests/api/*` (Route Handlers) y `tests/seed.test.ts`
-  — hablan por red con un Supabase **local real** (Docker), nunca mockeado;
-  verifican RLS, triggers y lógica SQL tal cual corre en Producción.
-  `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` siguen aplicando solo a
-  este proyecto. `tests/lib/` (techdebt #118) sigue el mismo principio para
-  las funciones puras de `lib/auth/accesoBloqueado.ts`: como reciben el
-  `SupabaseClient` ya autenticado como parámetro en vez de leerlo de
-  `cookies()`, se prueban directamente contra Supabase local sin necesitar
-  el mock de `next/headers` que sí hace falta para invocar un Route Handler
-  fuera del pipeline real de Next.js.
+- **`integracion`** (`environment: 'node'`, `tests/**/*.test.ts`):
+  `tests/rpc/*` (funciones `SECURITY DEFINER`), `tests/api/*` (Route
+  Handlers), `tests/seed.test.ts` y `tests/lib/*` (funciones puras que
+  reciben el `SupabaseClient` ya autenticado como parámetro en vez de
+  leerlo de `cookies()` — p. ej. `lib/auth/accesoBloqueado.ts` — y por eso
+  no necesitan el mock de `next/headers` que sí exige invocar un Route
+  Handler) hablan por red con un Supabase **local real** (Docker), nunca
+  mockeado; verifican RLS, triggers y lógica SQL tal cual corre en
+  Producción. `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` aplican
+  solo a este proyecto.
 - **`componentes`** (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`,
   techdebt #68): tests funcionales de Client Components con React Testing
-  Library. Los Client Components que aún llaman al SDK de Supabase
-  directamente (ver "Server Actions" más abajo, sección de rutas API) usan
-  el cliente **mockeado** de siempre
+  Library. El objetivo es la lógica de estado/UI del componente (qué
+  payload arma, qué acción llama, cómo reacciona a un error o a una
+  decisión del usuario), no la base de datos, que ya cubre el proyecto
+  `integracion`. Los Client Components migrados a Server Actions (techdebt
+  #118, ver sección "Server Actions" más abajo) mockean con `vi.mock(...)`
+  el módulo `actions.ts` de su propia carpeta y aseveran que llaman a la
+  acción esperada con los argumentos correctos, reaccionando bien a
+  `{ ok: true }`/`{ ok: false, error }`. Las dos excepciones documentadas de
+  la #118 (`FormularioIncidencia.tsx`, `app/restablecer-contrasena/page.tsx`)
+  siguen usando además el cliente **mockeado** de siempre
   (`tests/components/mocks/crearSupabaseMock.ts`, cola de respuestas por
-  orden de llamada a `.from()`/`.rpc()`; expone también
-  `auth.getUser`/`resetPasswordForEmail` — los únicos métodos de auth que
-  quedan en uso tras la techdebt #118, ver comentario en el propio fichero
-  —, y el builder de `.from()` expone `.maybeSingle()` — mismo
-  comportamiento que `.single()`, consume la siguiente respuesta encolada,
-  añadido en la issue #123); el objetivo es la lógica de estado/UI del
-  componente (qué payload arma, qué RPC llama, cómo reacciona a un error o a
-  una decisión del usuario), no la base de datos, que ya cubre el proyecto
-  `integracion`. Los Client Components ya migrados a Server Actions
-  (techdebt #118 — módulo auth: `PaginaLogin`, `PaginaRecuperarContrasena`,
-  `PaginaRestablecerContrasena`, `BotonCerrarSesion`,
-  `BotonCerrarSesionAdmin`; módulo pabellones: `FormularioPabellon`,
-  `FilaPabellon`, `FilaCancha`, `FormularioCancha`; módulo equipos:
-  `FilaEquipo`, `FormularioEquipo`, `EditarEntrenadoresEquipo`,
-  `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo`;
-  módulo horarios: `FilaHorario`, `FormularioHorario`; módulo entrenadores:
-  `FilaEntrenador`; módulo incidencias: `FilaIncidencia`,
-  `FormularioIncidencia` (parcial — solo la carga de contexto y el envío,
-  no la subida de foto); módulo cuadrante: `BotonBorrarPuntual`,
-  `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`,
-  `BotonDeshacerCancelacion`; módulo sesión: `PantallaSesion`; módulo
-  puntual: `PaginaEntrenamientoPuntual` — con esto, los 26 de los 26 Client
-  Components identificados en el alcance de la #118 están migrados) no usan
-  ese mock para la parte migrada — mockean directamente el módulo de
-  acciones correspondiente (`lib/actions/auth.ts`,
-  `app/admin/pabellones/actions.ts`, `app/admin/equipos/actions.ts`,
-  `app/admin/equipos/[id]/actions.ts`, `app/admin/horarios/actions.ts`,
-  `app/admin/entrenadores/actions.ts`, `app/admin/incidencias/actions.ts`,
-  `app/entrenador/incidencia/nueva/actions.ts`,
-  `app/entrenador/cuadrante/actions.ts`,
-  `app/entrenador/sesion/[id]/actions.ts` o
-  `app/entrenador/puntual/actions.ts`; el hook compartido
-  `useDecisionCambioEntrenador()` mockea además `lib/actions/horarios.ts`)
-  con `vi.mock(...)`, y aseveran que el componente llama a la Server Action
-  esperada con los argumentos correctos y reacciona bien a
-  `{ ok: true }`/`{ ok: false, error }`. `FormularioIncidencia.test.tsx`
-  mockea ambos a la vez: las acciones (carga/envío) y el cliente de
-  Supabase (por si el componente lo instancia para la excepción de
-  Storage, no ejercida en ninguno de sus casos de prueba). La lógica de
-  negocio no trivial que extrae el módulo auth (bloqueo de perfiles
-  inactivos, issue #8) la cubre `tests/lib/accesoBloqueado.test.ts` contra
-  Supabase local real; el resto de cada Server Action (llamadas a
-  `supabase.auth.*`/`.from()`/`.rpc()`, incluida la construcción de la
-  `redirectTo` de `resetPasswordForEmail` a partir de `headers()`, y las
-  llamadas a `lib/notificarIncidencia.ts` que sustituyeron a las 5 rutas de
-  notificación retiradas — ver sección "Server Actions") no tiene test
-  automatizado propio: la #118 no cambia SQL, así que no exige un test de
-  RPC nuevo (mismo criterio que fija la propia issue) — es una brecha de
-  cobertura pequeña y deliberada, dado lo mecánico del cambio, que se apoya
-  en la verificación manual de cada pantalla. Las 5 rutas de notificación
-  retiradas SÍ tenían test de integración propio
-  (`tests/api/notificar*.test.ts`, probaban el control de acceso de cada
-  ruta — quién puede disparar el aviso, y que `canceladoPorId`/
-  `deshechoPorId` salga de la sesión, nunca del cuerpo de la petición) que
-  se borró junto con la ruta; esa propiedad de seguridad la conserva cada
-  Server Action resolviendo su propio `user.id` con
-  `crearClienteSupabaseServidor()` en vez de confiar en el cliente (mismo
-  patrón que antes), y `sincronizarEntrenadorSesionPlanificadaHoy()`
-  (`lib/actions/horarios.ts`) replica explícitamente el chequeo de admin
-  que antes hacía `/api/notificar-cambio-entrenador-sesion` — pero ninguna
-  de las dos propiedades tiene ya un test de integración dedicado.
-  `tests/components/setup/setupTests.ts` añade `@testing-library/jest-dom`,
-  limpia el DOM entre tests (`cleanup()`, necesario en Vitest sin
-  `globals: true`) y stubea `fetch` global (varios componentes disparan
-  notificaciones "sin bloquear", `fetch(...).catch(() => {})`).
-  `tests/components/helpers/porEtiqueta.ts` resuelve un
-  `<select>`/`<input>` por el texto de su `<label>` vecino — los formularios
-  de esta app no asocian `<label>` con `<select>`/`<input>` vía
-  `htmlFor`/`id`, así que `getByLabelText` de Testing Library no sirve aquí.
+  orden de llamada a `.from()`/`.rpc()`, con `.maybeSingle()` — mismo
+  comportamiento que `.single()` — añadido en la issue #123), que tras la
+  #118 ya solo expone `auth.getUser` (el único método de auth que queda en
+  uso). `tests/components/setup/setupTests.ts` añade
+  `@testing-library/jest-dom`, limpia el DOM entre tests (`cleanup()`,
+  necesario en Vitest sin `globals: true`) y stubea `fetch` global (varios
+  componentes disparan notificaciones "sin bloquear",
+  `fetch(...).catch(() => {})`). `tests/components/helpers/porEtiqueta.ts`
+  resuelve un `<select>`/`<input>` por el texto de su `<label>` vecino —
+  los formularios de esta app no asocian `<label>` con `<select>`/`<input>`
+  vía `htmlFor`/`id`, así que `getByLabelText` de Testing Library no sirve
+  aquí.
+
   Cubre, de los 30 Client Components existentes (de 48 ficheros `.tsx` en
   total; los otros 18 son Server Components sin `'use client'`, fuera de
-  alcance de esta capa de tests), los 7 de mayor historial de
-  bugs/complejidad de estado (fase 1, issue #68):
-  `FormularioHorarioEquipo`/`FilaHorarioEquipo` (regresión #84),
-  `ModalConflictoEntrenadorHabitual` + `lib/sincronizarEntrenadorHorario.ts`
-  (issues #71/#79 — sin `confirm()` dobles), `BotonCancelarCuadrante`/
-  `BotonDeshacerCuadrante` (issue #80), `FormularioIncidencia` y
-  `BotonDeshacerCancelacion`; y, de la fase 2, las 3 pantallas de
-  autenticación (issue #121): `PaginaLogin` (`app/login/page.tsx`),
-  `PaginaRecuperarContrasena` (`app/recuperar-contrasena/page.tsx`) y
-  `PaginaRestablecerContrasena` (`app/restablecer-contrasena/page.tsx`) —
-  centradas en el bloqueo de perfiles inactivos (issue #8): el mensaje debe
-  ser indistinguible del de una cuenta inexistente/credenciales incorrectas
-  en las tres pantallas; y `PantallaSesion.tsx` (issue #122,
-  `app/entrenador/sesion/[id]/PantallaSesion.tsx`) — contadores de balones
-  recibidos/perdidos (con la transición automática `pendiente` → `en_curso`
-  al primer cambio), reasignación (incluido el caso en que quien reasigna
-  deja de tener acceso a la sesión y se le redirige a `/entrenador`),
-  deshacer reasignación, nota de hora real, cancelar/deshacer cancelación
-  con motivo obligatorio y sus avisos por email, y finalizar; y (issue #123,
-  rama `techdebt/123-test-entreno-puntual`) `PaginaEntrenamientoPuntual`
-  (`app/entrenador/puntual/page.tsx`) — auto-selección de cancha con un
-  único resultado, cálculo/ajuste de la hora fin por defecto (+90 min),
-  las validaciones antes de llamar a ninguna RPC (campos incompletos,
-  duración inválida, más de 3 horas, fecha/hora ya pasada), el camino feliz
-  con el payload exacto a `crear_entrenamiento_puntual` (tipo de balón según
-  la liga del equipo, también eligiendo "Otro equipo del club…"), el
-  conflicto de horario con `confirm()` del navegador (aceptado y rechazado)
-  y el aviso por email al gestor de material cuando la RPC deja creada la
-  incidencia de conflicto, y el error de ambas RPC (`comprobar_conflicto_horario`,
-  `crear_entrenamiento_puntual`). Este componente no envuelve cada
-  label+control en su propio contenedor para "Equipo"/"Pabellón"/"Cancha"
-  (a diferencia del resto de formularios de la app), así que su test no usa
-  `selectJuntoAEtiqueta` para esos tres campos — localiza el `<select>` a
-  partir del texto de una de sus `<option>`, único por campo con los datos
-  de prueba usados; y (issue #124, rama `techdebt/124-test-crud-equipos`)
-  los 4 Client Components del CRUD de equipos: `FormularioEquipo` y
-  `FilaEquipo` (`app/admin/equipos/`) — alta, edición inline (con recorte
-  de espacios en el nombre) y borrado de un equipo, incluidos los errores
-  `23505` (nombre duplicado) y `23503` (FK, vía `lib/erroresSupabase.ts`)
-  —, y `EditarEntrenadoresEquipo` y `FilaEntrenamientoPuntual`
-  (`app/admin/equipos/[id]/`) — asignación de entrenador principal/segundo
-  (guarda `null` al dejar "Sin asignar") y borrado de un entrenamiento
-  puntual del equipo (mensaje de confirmación reforzado si tiene balones
-  perdidos o incidencias abiertas, aviso por email — en su momento
-  `/api/notificar-conflicto-resuelto`, hoy `notificarConflictoResuelto()`
-  llamada directamente desde la Server Action, techdebt #118 — por cada
-  incidencia que la RPC `borrar_entrenamiento_puntual` deja resuelta); y
-  (issue #125, rama
-  `techdebt/125-test-crud-pabellones`) los 4 Client Components del CRUD de
-  pabellones y canchas (`app/admin/pabellones/`): `FormularioPabellon` —
-  alta de un pabellón con 1 o 2 canchas (los campos de balones cambian de
-  etiqueta y aparecen/desaparecen según el número de canchas elegido), sin
-  continuar el insert de `canchas` si falla antes el de `pabellones`, y
-  mensaje específico si el pabellón se crea pero fallan las canchas;
-  `FilaPabellon` — edición inline (con `direccion: null` si queda vacía
-  tras recortar espacios) y borrado del pabellón (error `23503` vía
-  `lib/erroresSupabase.ts`); `FilaCancha` — edición (valores no numéricos
-  tratados como 0), cancelar revierte a los valores originales de la prop,
-  y el bloque de disponibilidad V5000 solo se muestra si tiene balones
-  V5000 asignados; y `FormularioCancha` — alta de una cancha adicional
-  sobre un pabellón ya existente. `FormularioCancha.tsx` no usa `<label>`
-  en sus campos (solo `placeholder`), a diferencia del resto de
-  formularios de esta capa — su test localiza los campos por
-  `getByPlaceholderText`, no por `porEtiqueta`; y (issue #126, rama
-  `techdebt/126-test-horarios-planificados`) los componentes de "horarios
-  planificados" en vista plana e importación CSV: `SelectoresHorario`
-  (`app/admin/horarios/`) — bloque de selects compartido por
-  `FormularioHorario`/`FilaHorario` (auto-selección de cancha única,
-  ocultar el select de cancha si solo hay una, reset de cancha al cambiar
-  de pabellón, preselección del pabellón correcto al editar un horario ya
-  guardado — reimplementación paralela de la misma lógica que
-  `FormularioHorarioEquipo`/`FilaHorarioEquipo` para la ficha de equipo, sin
-  compartir código entre ambas, anotado como deuda menor en
-  `docs/TODO.md`); `FormularioHorario` — alta de un horario planificado
-  (validación de campos, payload de `.insert()`, reset del formulario y
-  error de Supabase); `FilaHorario` — edición inline y borrado (RPC
-  `borrar_horario_recurrente`, con aviso de "conflicto resuelto" por cada
-  incidencia devuelta), y el mismo mecanismo de cambio de entrenador
-  habitual que `FilaHorarioEquipo` (`useDecisionCambioEntrenador` +
-  `ModalConflictoEntrenadorHabitual`, issues #71/#79) — a diferencia de
-  `FilaHorarioEquipo`, aquí `guardar()` no hace ninguna comprobación de
-  solapamiento de horario en cliente antes del `.update()`, asimetría
-  vigente entre ambas versiones que el test fija tal cual está hoy; y
-  `PaginaImportarHorarios` (`app/admin/cuadrante/importar/page.tsx`) —
-  estado del botón "Importar" según haya o no archivo elegido, payload
-  exacto a `/api/importar-horarios` (el parseo/validación de CSV en sí ya
-  lo cubre `tests/api/importarHorarios.test.ts` contra Supabase local
-  real), render del resumen de resultados, error de la API, y la descarga
-  de la plantilla de ejemplo (Blob + `URL.createObjectURL`, mockeados en el
-  propio test — jsdom no los implementa de forma utilizable); y (issue #127,
-  rama `techdebt/127-ultimos-test-funcionales`) los últimos Client Components
-  pendientes: `FilaEntrenador`/`FormularioEntrenador`
-  (`app/admin/entrenadores/`) — edición inline del nombre (`23505` incluido),
-  "Restablecer contraseña" (`auth.resetPasswordForEmail`) con su aviso
-  temporal, alternar activo/inactivo, y alta de un entrenador vía
-  `POST /api/entrenadores` (campos incompletos, error de la API con y sin
-  mensaje propio, camino feliz); `FilaIncidencia`
-  (`app/admin/incidencias/`) — alternar `abierta`/`resuelta`, miniatura de
-  foto con vista ampliada solo si hay `fotoUrl`, y aviso de foto no llegada
-  (`fotoError`); `BotonCerrarSesionAdmin`/`BotonCerrarSesion`
-  (`app/admin/` y `app/entrenador/`, mismo test adaptado a cada uno) —
-  `auth.signOut()` seguido de `router.push('/login')` y `router.refresh()`;
-  y `BotonBorrarPuntual` (`app/admin/cuadrante/`) — no listado en el alcance
-  original de la issue #127 en GitHub pese a ser el único Client Component
-  sin cubrir de los 30, añadido igualmente en la misma rama para cerrar de
-  verdad el 30/30 (ver `docs/TODO.md`, deuda técnica): mensaje de `confirm()`
-  reforzado si hay balones perdidos o incidencias abiertas, RPC
-  `borrar_entrenamiento_puntual`, aviso por email (en su momento
-  `/api/notificar-conflicto-resuelto`, hoy llamada directa, techdebt #118)
-  por cada incidencia resuelta, y error de la RPC. Con esto, los 30 Client
-  Components del repositorio tienen test funcional propio — fase 2 de la
-  techdebt #68 cerrada.
+  alcance de esta capa de tests), los **30 de 30**: fase 1 (issue #68, los
+  de mayor historial de bugs/complejidad de estado) y fase 2
+  (sub-historias #121-#127, resto de pantallas de autenticación,
+  `PantallaSesion`, entrenamiento puntual, CRUD de equipos, CRUD de
+  pabellones, horarios planificados + importación CSV, entrenadores,
+  incidencias y botones de cierre de sesión/borrado de puntual). Crónica
+  issue por issue de qué cubre cada tanda, con los patrones concretos de
+  cada test, en `docs/historico/ARCHITECTURE.md`.
+
+  Brecha de cobertura conocida y deliberada (techdebt #118): la #118 no
+  cambia SQL, así que no exige un test de RPC nuevo (mismo criterio que fija
+  la propia issue). La lógica de negocio no trivial que extrae el módulo
+  auth (bloqueo de perfiles inactivos, issue #8) la cubre
+  `tests/lib/accesoBloqueado.test.ts` contra Supabase local real; el resto
+  de cada Server Action (llamadas a `supabase.auth.*`/`.from()`/`.rpc()`,
+  la construcción de `redirectTo` a partir de `headers()`, y las llamadas a
+  `lib/notificarIncidencia.ts` que sustituyeron a las 5 rutas de
+  notificación retiradas — ver "Server Actions") no tiene test automatizado
+  propio, y se apoya en la verificación manual de cada pantalla. Las 5
+  rutas retiradas sí tenían test de integración propio (control de acceso:
+  quién puede disparar el aviso, y que `canceladoPorId`/`deshechoPorId`
+  salga de la sesión, nunca del cuerpo de la petición) que se borró junto
+  con la ruta; esa propiedad la conserva cada Server Action resolviendo su
+  propio `user.id` con `crearClienteSupabaseServidor()`, y
+  `sincronizarEntrenadorSesionPlanificadaHoy()` replica el chequeo de admin
+  que antes hacía `/api/notificar-cambio-entrenador-sesion` — pero ninguna
+  de las dos propiedades tiene ya test dedicado.
 
 `npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
 misma pasada — así lo corre también `.github/workflows/tests.yml` y la
@@ -414,166 +278,67 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
 
-**Server Actions:** `lib/actions/auth.ts` (`'use server'`, techdebt #118,
-primer fichero del repo con este patrón) — `cerrarSesion()`,
-`iniciarSesion()`, `solicitarRecuperacion()`, `restablecerContrasena()`.
-Sustituyen las llamadas directas al SDK de Supabase que antes hacían las 3
-páginas de autenticación y los 2 botones de cerrar sesión; usan
-`crearClienteSupabaseServidor()` (cookies de servidor, misma sesión que ya
-usan los Server Components) en vez de una ruta API nueva.
+**Server Actions** (`'use server'`, techdebt #118, cerrada): primera fase
+de la épica #33 ("Independencia de Supabase") — todo Client Component que
+hacía `.from()`/`.rpc()`/`.auth.*()` directamente contra el SDK de Supabase
+pasa a llamar a una Server Action de su propia carpeta, que resuelve ella
+misma `crearClienteSupabaseServidor()` (cookies de servidor, misma sesión
+que ya usan los Server Components) y, cuando hace falta, el `user.id` de la
+sesión — nunca confiado del cliente. Los avisos por email que antes viajaban
+por `fetch()` a una ruta API intermedia se llaman ahora directamente desde
+la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
+`.catch(() => {})`), mismo patrón que ya usaba `lib/generarSesiones.ts`.
 
-**Excepción en `app/restablecer-contrasena/page.tsx`** (detectada probando a
-mano tras la migración): sigue instanciando `crearClienteSupabase()` en un
-`useEffect`, sin usarla para ninguna llamada — el enlace de recuperación de
-Supabase lleva la sesión temporal en el fragmento de la URL (después de
-`#`), que por diseño de los navegadores nunca llega al servidor; solo el SDK
-del navegador puede leerlo (`detectSessionInUrl`) y, con `@supabase/ssr`,
-sincronizarlo a la cookie que luego lee `crearClienteSupabaseServidor()`
-dentro del Server Action. Sin esa instancia no hay ninguna sesión que
-`restablecerContrasena()` pueda ver y `updateUser()` falla siempre (mensaje
-de "enlace caducado" incluso con un enlace recién usado). A diferencia de la
-excepción de `FormularioIncidencia.tsx` (issue #70, solo Storage — ver más
-abajo, módulo incidencias), esta es inherente al propio flujo de enlace de
-recuperación, no un alcance pendiente de otra historia — no se cierra con
-ninguna tarea futura.
+| Módulo | Fichero | Funciones | Sustituye a |
+|---|---|---|---|
+| Auth | `lib/actions/auth.ts` (primer fichero del repo con este patrón) | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena` | `login`, `recuperar-contrasena`, `restablecer-contrasena`, `BotonCerrarSesion`/`BotonCerrarSesionAdmin` |
+| Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha` | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha` |
+| Equipos | `app/admin/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
+| Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
+| Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` | `FormularioHorario`, `FilaHorario` |
+| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
+| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador`, `enviarEnlaceRestablecerContrasena` | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
+| Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` | `FilaIncidencia` |
+| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
+| Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
+| Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
+| Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
+| Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye `redirectTo` a partir de `headers()`, usada por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasena()` |
 
-**Módulo pabellones completado** (mismo branch de la #118):
-`app/admin/pabellones/actions.ts` — `crearPabellon()`, `actualizarPabellon()`,
-`borrarPabellon()`, `actualizarCancha()`, `borrarCancha()`, `crearCancha()`.
-Sustituyen las llamadas directas al SDK de `FormularioPabellon.tsx`,
-`FilaPabellon.tsx`, `FilaCancha.tsx` y `FormularioCancha.tsx`. La traducción
-de errores de FK al borrar (`mensajeErrorBorrado()`, `lib/erroresSupabase.ts`)
-se resuelve ahora dentro de la propia Server Action — el componente solo
-muestra el mensaje ya traducido que le llega en `resultado.error`, no llama
-él mismo a `mensajeErrorBorrado()`.
+Con esto, los 26 Client Components identificados en el alcance de la #118
+usan ya Server Actions. Quedan dos excepciones documentadas, cada una
+acotada a una sola llamada directa al SDK:
 
-**Módulo equipos completado** (mismo branch de la #118):
-`app/admin/equipos/actions.ts` — `crearEquipo()`, `actualizarEquipo()`,
-`borrarEquipo()` (`FilaEquipo.tsx`/`FormularioEquipo.tsx`); y
-`app/admin/equipos/[id]/actions.ts` — `actualizarEntrenadoresEquipo()`
-(`EditarEntrenadoresEquipo.tsx`), `borrarEntrenamientoPuntual()`
-(`FilaEntrenamientoPuntual.tsx`), `comprobarSolapamientoHorarios()`,
-`crearHorarioEquipo()`, `guardarHorarioEquipo()`, `borrarHorarioEquipo()`
-(`FilaHorarioEquipo.tsx`/`FormularioHorarioEquipo.tsx` — la comprobación de
-solapamiento sigue devolviendo las filas en bruto; el filtrado en JS
-(`seSolapanHorarios()`) se queda en el componente, sin cambios). Dos
-consecuencias compartidas con el módulo horarios (vista plana, todavía sin
-migrar del todo):
-- `lib/actions/horarios.ts` (nuevo) —
-  `comprobarReasignacionSesionPlanificadaHoy()` y
-  `sincronizarEntrenadorSesionPlanificadaHoy()` — sustituyen las llamadas a
-  `.rpc()` que antes hacía directamente el hook compartido
-  `useDecisionCambioEntrenador()`/`sincronizarEntrenadorSesionDeHoy()`
-  (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), que ya no recibe
-  el `SupabaseClient` del navegador como parámetro. Como este hook también
-  lo usa `FilaHorario.tsx` (`app/admin/horarios/`, módulo aún sin migrar),
-  sus dos puntos de llamada se han ajustado a la nueva firma aunque el
-  resto de ese componente siga sin tocar.
-- El aviso por email de "cambio de entrenador para hoy"
-  (`notificarCambioEntrenadorSesion()`) que antes disparaba
-  `sincronizarEntrenadorSesionDeHoy()` con un `fetch()` a
-  `/api/notificar-cambio-entrenador-sesion` ahora, al correr ya en el
-  servidor, llama directamente a esa función de
-  `lib/notificarIncidencia.ts` — replicando ahí mismo el chequeo de rol
-  admin que antes hacía esa ruta. Lo mismo para `borrarEntrenamientoPuntual()`/
-  `borrarHorarioEquipo()` y el aviso de "conflicto resuelto"
-  (`notificarConflictoResuelto()`), antes vía `/api/notificar-conflicto-resuelto`
-  (en aquel momento la ruta seguía viva para los módulos todavía sin
-  migrar — ver más abajo, al cerrarse la #118 del todo, las 5 rutas de
-  notificación quedaron sin ningún llamador y se retiraron).
+- **`FormularioIncidencia.tsx`** (issue #70): `auth.getUser()` +
+  `supabase.storage` para la subida de la foto — alcance de la #70, no de
+  esta historia; se cierra cuando se aborde esa issue.
+- **`app/restablecer-contrasena/page.tsx`**: instancia
+  `crearClienteSupabase()` en un `useEffect`, sin usarla para ninguna
+  llamada — el enlace de recuperación de Supabase lleva la sesión temporal
+  en el fragmento de la URL (después de `#`), que por diseño de los
+  navegadores nunca llega al servidor; solo el SDK del navegador puede
+  leerlo (`detectSessionInUrl`) y sincronizarlo a la cookie que luego lee
+  `crearClienteSupabaseServidor()` dentro de `restablecerContrasena()`. Sin
+  esa instancia no hay ninguna sesión que el Server Action pueda ver y
+  `updateUser()` falla siempre. A diferencia de la anterior, esta excepción
+  es inherente al propio flujo de enlace de recuperación — no se cierra con
+  ninguna tarea futura.
 
-**Módulo horarios (vista plana) completado** (mismo branch de la #118):
-`app/admin/horarios/actions.ts` — `crearHorario()`, `guardarHorario()`,
-`borrarHorario()`. Sustituyen las llamadas directas de
-`FormularioHorario.tsx`/`FilaHorario.tsx`; este último ya usaba, desde el
-módulo equipos, el hook compartido `useDecisionCambioEntrenador()` ya
-migrado a `lib/actions/horarios.ts` — con esto, `FilaHorario.tsx` queda sin
-ninguna llamada directa al SDK, no solo la parte compartida con
-`FilaHorarioEquipo.tsx`. `borrarHorario()` sigue el mismo patrón que
-`borrarHorarioEquipo()`: llama directamente a `notificarConflictoResuelto()`
-en vez de hacer `fetch()` a `/api/notificar-conflicto-resuelto`.
-
-**Módulo entrenadores completado** (mismo branch de la #118):
-`app/admin/entrenadores/actions.ts` — `actualizarNombreEntrenador()`,
-`alternarActivoEntrenador()`, `enviarEnlaceRestablecerContrasena()`.
-Sustituyen las llamadas directas de `FilaEntrenador.tsx`
-(`FormularioEntrenador.tsx` ya estaba fuera de alcance — usa `fetch()` a
-`/api/entrenadores`, nunca el SDK). `enviarEnlaceRestablecerContrasena()`
-usa `lib/origenPeticion.ts` (`origenActual()`, extraída de
-`lib/actions/auth.ts` para reutilizarla también aquí) para construir la
-`redirectTo` de `resetPasswordForEmail` a partir de `headers()`, igual que
-`solicitarRecuperacion()`.
-
-**Módulo incidencias completado** (mismo branch de la #118):
-`app/admin/incidencias/actions.ts` — `actualizarEstadoIncidencia()`.
-Sustituye la única llamada directa de `FilaIncidencia.tsx` (alternar
-abierta/resuelta). `app/entrenador/incidencia/nueva/actions.ts` —
-`cargarContextoIncidencia()`, `crearIncidencia()` — sustituyen en
-`FormularioIncidencia.tsx` la carga de contexto (sesión/partido/pabellones)
-y el `insert()` en `incidencias` (detectado más tarde, al repasar el árbol
-completo antes de cerrar la #118: al principio se había dejado el fichero
-entero sin tocar por error, cuando el acuerdo con Oiane — issue #70 — solo
-pedía dejar como excepción la parte de Storage). `crearIncidencia()` llama
-directamente a `notificarIncidencia()` (`lib/notificarIncidencia.ts`) en vez
-de hacer `fetch()` a `/api/notificar-incidencia`. La subida de la foto en sí
-(`supabase.storage`) y el `auth.getUser()` que arma su ruta siguen en el
-componente — única llamada directa al SDK que queda en toda la app, excepción
-documentada de la issue #70.
-
-**Módulo cuadrante completado** (mismo branch de la #118): nuevo
-`app/entrenador/cuadrante/actions.ts` — `cancelarCuadrante()`,
-`deshacerCancelacionCuadrante()`. Sustituyen las llamadas directas de
-`BotonCancelarCuadrante.tsx`/`BotonDeshacerCuadrante.tsx` (ambos
-reutilizados también desde `app/entrenador/page.tsx`, fuera de su propia
-carpeta). `BotonBorrarPuntual.tsx` (`app/admin/cuadrante/`) no tiene action
-propia: importa directamente `borrarEntrenamientoPuntual()` de
-`app/admin/equipos/[id]/actions.ts` — es la misma operación exacta
-(`borrar_entrenamiento_puntual` por `sesionId`) que ya usa
-`FilaEntrenamientoPuntual.tsx`, así que se reutiliza en vez de duplicar la
-Server Action. `notificarHuecoLiberado()`/`notificarHuecoOcupado()` ya no
-pasan por `fetch()` a `/api/notificar-hueco-liberado`/
-`/api/notificar-hueco-ocupado` — se llaman directamente desde
-`cancelarCuadrante()`/`deshacerCancelacionCuadrante()`, mismo patrón que el
-resto de módulos.
-
-**Módulos sesión y puntual completados** (mismo branch de la #118) — con
-ellos, **la #118 queda cerrada del todo**:
-`app/entrenador/sesion/[id]/actions.ts` — `actualizarBalonesRecibidos()`,
-`actualizarBalonesPerdidos()`, `reasignarSesion()`, `guardarNotaHorario()`,
-`cancelarEntrenamientoSesion()`, `deshacerCancelacionSesion()`,
-`finalizarSesion()` — sustituyen las 8 llamadas directas de
-`PantallaSesion.tsx`; `app/entrenador/puntual/actions.ts` —
-`cargarDatosEntrenamientoPuntual()`, `comprobarConflictoHorarioPuntual()`,
-`crearEntrenamientoPuntual()` — sustituyen las 7 de
-`app/entrenador/puntual/page.tsx`, incluida la carga inicial (antes en un
-`useEffect` con 3 consultas en paralelo, ahora una sola llamada a la
-Server Action) y el orden de `pabellones` (`ordenarPabellonesConCanchas()`,
-antes aplicado en el cliente tras recibir los datos, ahora dentro de la
-propia acción). Al revisar el árbol completo de Client Components para
-confirmar que no quedaba ninguno suelto, apareció uno que no encajaba en
-ningún módulo previo: `app/entrenador/BotonDeshacerCancelacion.tsx` (usado
-desde `app/entrenador/page.tsx`, lógica equivalente pero separada de la de
-`PantallaSesion.tsx`) — reutiliza directamente `deshacerCancelacionCuadrante()`
-del módulo cuadrante (`modo: 'sesion'`) en vez de duplicar la Server Action.
-
-De los 26 Client Components que llamaban al SDK de Supabase directamente al
-empezar esta historia, los 26 usan ya Server Actions — quedan únicamente las
-dos excepciones documentadas más arriba, ambas deliberadas y acotadas a una
-sola llamada cada una: `FormularioIncidencia.tsx` (issue #70, solo la subida
-de foto a Storage) y `app/restablecer-contrasena/page.tsx` (inherente al
-flujo de enlace de recuperación).
-
-**Rutas API de notificación retiradas**: al completarse la migración de
-todos los módulos, `/api/notificar-incidencia`, `/api/notificar-conflicto-resuelto`,
+**Rutas API de notificación retiradas**: al completarse todos los módulos,
+`/api/notificar-incidencia`, `/api/notificar-conflicto-resuelto`,
 `/api/notificar-cambio-entrenador-sesion`, `/api/notificar-hueco-liberado` y
 `/api/notificar-hueco-ocupado` se quedaron sin ningún llamador — todo el
 código que antes les hacía `fetch()` desde el navegador ahora llama
 directamente a la función correspondiente de `lib/notificarIncidencia.ts`
 desde su propia Server Action. Las 5 rutas se borraron (con sus tests de
 integración en `tests/api/`, que probaban el control de acceso de cada
-ruta — ver "Tests" más abajo, brecha de cobertura conocida). Fuera de eso,
+ruta — ver "Tests" más arriba, brecha de cobertura conocida). Fuera de eso,
 la escritura desde el cliente sigue pasando por el SDK de Supabase (sujeta
-a RLS) o por las rutas API de la tabla anterior.
+a RLS) o por las rutas API de la tabla anterior. Crónica completa módulo a
+módulo, incluidas las dos correcciones detectadas al repasar el árbol
+completo antes de cerrar la historia (`BotonDeshacerCancelacion.tsx` sin
+migrar, `FormularioIncidencia.tsx` dejado por error sin tocar salvo la
+excepción de Storage), en `docs/historico/ARCHITECTURE.md`.
 
 ## Proxy
 
