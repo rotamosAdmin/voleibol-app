@@ -5,10 +5,10 @@
 > día indicado abajo.
 
 **Última sincronización:** 2026-09-06 · `package.json` → `0.1.0` ·
-última tarea revisada: `techdebt/149-infra-driver-pg` (sub-issue 1 de la
-épica #119 "sustituir el SDK de Supabase por un driver Postgres estándar",
-fase 2 de la #33 — ver sección "Driver Postgres directo (techdebt #149)"
-más abajo).
+última tarea revisada: `techdebt/150-app-current-user-id` (sub-issue 119.2
+de la épica #119 "sustituir el SDK de Supabase por un driver Postgres
+estándar", fase 2 de la #33 — ver sección "Driver Postgres directo
+(techdebt #149)" más abajo).
 Auditoría inicial completa el 2026-08-31
 (commit `5def603`); a partir de ahí este documento se ha ido ampliando
 historia a historia (ver secciones "Integración continua" y "Tests de
@@ -455,13 +455,21 @@ driver Postgres estándar y desacoplar `auth.uid()` de RLS", fase 2 de la
 `lib/db/conTransaccion.ts` (transacción con `BEGIN`/`COMMIT`/`ROLLBACK` y
 `app.current_user_id` fijado vía `set_config` cuando se pasa un
 `usuarioId`) y `migrations/` (`node-pg-migrate`, vacío por ahora) — **sin
-sustituir todavía ningún llamador ni tocar RLS**: `lib/supabaseServer.ts`/
+sustituir todavía ningún llamador real**: `lib/supabaseServer.ts`/
 `lib/supabaseAdmin.ts` siguen siendo el único camino real hasta que las
-sub-issues 119.2 en adelante migren módulo a módulo. Variable de entorno
+sub-issues 119.3 en adelante migren módulo a módulo. Variable de entorno
 nueva `DATABASE_URL` (Producción, Supabase local de test, y el mismo valor
 fijo en CI). Test de regresión de aislamiento del pool en
 `tests/lib/conTransaccion.test.ts`. Detalle completo en
 `docs/ARCHITECTURE.md` y `docs/DATABASE.md`.
+
+La sub-issue 119.2 (techdebt #150) ya desacopló RLS y las 13 funciones
+`SECURITY DEFINER` de `auth.uid()`/`auth.role() = 'authenticated'`
+mediante el shim `app_current_user_id()` — no-op mientras ningún llamador
+fije `app.current_user_id` (que sigue siendo el caso: 0 llamadores reales
+del driver Postgres directo). Detalle completo (función, alcance, tests de
+regresión) en `docs/DATABASE.md`, sección "Funciones". Pendiente aplicar a
+mano en Producción tras fusionar el PR correspondiente.
 
 ## Independencia de Supabase — fase 1 (techdebt #118, cerrada)
 

@@ -40,7 +40,7 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
-  if not (es_admin() or coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false)) then
+  if not (es_admin() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false)) then
     raise exception 'No tienes permiso sobre esta sesión';
   end if;
 
@@ -54,6 +54,16 @@ $$;
 
 
 ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."app_current_user_id"() RETURNS "uuid"
+    LANGUAGE "sql" STABLE
+    AS $$
+  select coalesce(nullif(current_setting('app.current_user_id', true), '')::uuid, auth.uid())
+$$;
+
+
+ALTER FUNCTION "public"."app_current_user_id"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS integer
@@ -115,7 +125,7 @@ begin
   -- Marca las incidencias que se resuelvan a continuación como cierre
   -- automático (no manual desde /admin/incidencias): lo lee el trigger
   -- registrar_resolucion_incidencia() para decidir si atribuye
-  -- resuelta_por a auth.uid() o lo deja en null.
+  -- resuelta_por a app_current_user_id() o lo deja en null.
   perform set_config('app.origen_incidencia', 'automatico', true);
 
   -- Mismo formato de contexto que usan admin/incidencias y los emails
@@ -271,10 +281,10 @@ begin
   select exists (
     select 1 from equipos
     where id = v_equipo_id
-      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+      and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or coalesce(v_entrenador_real = auth.uid(), false) or coalesce(v_entrenador_asignado = auth.uid(), false) or v_puede_cancelar) then
+  if not (es_admin() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para cancelar esta sesión';
   end if;
 
@@ -293,7 +303,7 @@ begin
    where id = p_sesion_id;
 
   insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, auth.uid());
+  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
 
   -- Marca las incidencias que se resuelvan a continuación como cierre
   -- automático — ver registrar_resolucion_incidencia().
@@ -367,7 +377,7 @@ begin
   select exists (
     select 1 from equipos
     where id = v_equipo_id
-      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+      and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
   -- Además de admin y principal/secundario del equipo, puede cancelar quien
@@ -376,7 +386,7 @@ begin
   -- cancelar la misma sesión una vez materializada
   -- (cancelar_entrenamiento() ya incluye entrenador_real_id/
   -- entrenador_asignado_id), pero no una ocurrencia futura sin sesión aún.
-  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = auth.uid(), false)) then
+  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
     raise exception 'No tienes permiso para cancelar este entrenamiento';
   end if;
 
@@ -394,12 +404,12 @@ begin
   end if;
 
   insert into horarios_ocurrencias_canceladas (horario_recurrente_id, fecha, motivo, cancelado_por)
-  values (p_horario_id, p_fecha, p_motivo, auth.uid())
+  values (p_horario_id, p_fecha, p_motivo, app_current_user_id())
   on conflict (horario_recurrente_id, fecha)
   do update set motivo = excluded.motivo, cancelado_por = excluded.cancelado_por, fecha_hora = now();
 
   insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, auth.uid());
+  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
 end;
 $$;
 
@@ -455,7 +465,7 @@ begin
       new.id,
       'conflicto_horario',
       'Al generarse este entrenamiento recurrente se ha detectado que coincide con otro ya planificado en la misma cancha.',
-      auth.uid(),
+      app_current_user_id(),
       'abierta'
     );
   end if;
@@ -595,7 +605,7 @@ begin
     fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado
   ) values (
     null, p_equipo_id, p_cancha_id,
-    auth.uid(), auth.uid(),
+    app_current_user_id(), app_current_user_id(),
     p_fecha_hora, p_duracion_minutos, p_tipo_balon, p_balones_recibidos, 'pendiente'
   )
   returning id into v_nueva_sesion_id;
@@ -666,7 +676,7 @@ begin
       v_nueva_sesion_id,
       'conflicto_horario',
       'Se ha creado un entrenamiento puntual que coincide en horario y cancha con otro ya planificado.',
-      auth.uid(),
+      app_current_user_id(),
       'abierta'
     );
   end if;
@@ -739,10 +749,10 @@ begin
   select exists (
     select 1 from equipos
     where id = v_equipo_id
-      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+      and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or coalesce(v_entrenador_real = auth.uid(), false) or coalesce(v_entrenador_asignado = auth.uid(), false) or v_puede_cancelar) then
+  if not (es_admin() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para deshacer la cancelación de esta sesión';
   end if;
 
@@ -763,7 +773,7 @@ begin
    where id = p_sesion_id;
 
   insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, auth.uid());
+  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
 end;
 $$;
 
@@ -798,11 +808,11 @@ begin
   select exists (
     select 1 from equipos
     where id = v_equipo_id
-      and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+      and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
   -- Mismo criterio ampliado que cancelar_ocurrencia_horario() (bug #80).
-  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = auth.uid(), false)) then
+  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
     raise exception 'No tienes permiso para deshacer la cancelación de este entrenamiento';
   end if;
 
@@ -832,7 +842,7 @@ begin
   end if;
 
   insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, auth.uid());
+  values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
 end;
 $$;
 
@@ -860,7 +870,7 @@ CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
     AS $$
   select exists (
     select 1 from perfiles
-    where id = auth.uid() and rol = 'admin'
+    where id = app_current_user_id() and rol = 'admin'
   );
 $$;
 
@@ -995,10 +1005,10 @@ begin
     select exists (
       select 1 from equipos
       where id = v_equipo_id
-        and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+        and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
     ) into v_pertenece_equipo;
 
-    return coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false) or v_pertenece_equipo;
+    return coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_pertenece_equipo;
   end if;
 
   -- Incidencia asociada a un partido: mismo criterio, sobre
@@ -1016,10 +1026,10 @@ begin
     select exists (
       select 1 from equipos
       where id = v_equipo_id
-        and (entrenador_principal_id = auth.uid() or entrenador_secundario_id = auth.uid())
+        and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
     ) into v_pertenece_equipo;
 
-    return coalesce(v_entrenador_partido = auth.uid(), false) or v_pertenece_equipo;
+    return coalesce(v_entrenador_partido = app_current_user_id(), false) or v_pertenece_equipo;
   end if;
 
   -- Incidencia general (pabellón/cancha, sin sesión ni partido): no tiene
@@ -1062,10 +1072,10 @@ begin
   end if;
 
   select exists (
-    select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = auth.uid()
+    select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = app_current_user_id()
   ) into v_es_segundo;
 
-  if not (es_admin() or coalesce(v_asignado = auth.uid(), false) or coalesce(v_real = auth.uid(), false) or v_es_segundo) then
+  if not (es_admin() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_segundo) then
     raise exception 'No tienes permiso para reasignar esta sesión';
   end if;
 
@@ -1077,7 +1087,7 @@ begin
 
   if v_real is distinct from p_nuevo_entrenador_id then
     insert into historial_reasignaciones (sesion_id, equipo_id, entrenador_anterior_id, entrenador_nuevo_id, reasignado_por)
-    values (p_sesion_id, v_equipo_id, v_real, p_nuevo_entrenador_id, auth.uid());
+    values (p_sesion_id, v_equipo_id, v_real, p_nuevo_entrenador_id, app_current_user_id());
   end if;
 end;
 $$;
@@ -1091,8 +1101,8 @@ CREATE OR REPLACE FUNCTION "public"."registrar_cambio_balones"() RETURNS "trigge
     SET "search_path" TO 'public'
     AS $$
 declare
-  v_origen text := coalesce(current_setting('app.origen_cambio', true), 'manual');
-  v_usuario uuid := case when v_origen = 'automatico' then null else auth.uid() end;
+  v_origen text := coalesce(nullif(current_setting('app.origen_cambio', true), ''), 'manual');
+  v_usuario uuid := case when v_origen = 'automatico' then null else app_current_user_id() end;
 begin
   if new.balones_recibidos is distinct from old.balones_recibidos then
     insert into historial_balones (sesion_id, campo, valor_anterior, valor_nuevo, cambiado_por, origen)
@@ -1117,11 +1127,11 @@ CREATE OR REPLACE FUNCTION "public"."registrar_resolucion_incidencia"() RETURNS 
     SET "search_path" TO 'public'
     AS $$
 declare
-  v_origen text := coalesce(current_setting('app.origen_incidencia', true), 'manual');
+  v_origen text := coalesce(nullif(current_setting('app.origen_incidencia', true), ''), 'manual');
 begin
   if new.estado = 'resuelta' and old.estado is distinct from 'resuelta' then
     new.resuelta_en := now();
-    new.resuelta_por := case when v_origen = 'automatico' then null else auth.uid() end;
+    new.resuelta_por := case when v_origen = 'automatico' then null else app_current_user_id() end;
   elsif new.estado is distinct from 'resuelta' and old.estado = 'resuelta' then
     new.resuelta_en := null;
     new.resuelta_por := null;
@@ -1798,49 +1808,49 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 
-CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "auth"."uid"())));
+CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "public"."app_current_user_id"())));
 
 
 
-CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK ((("auth"."role"() = 'authenticated'::"text") AND ("reportado_por" = "auth"."uid"()) AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
+CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK ((("public"."app_current_user_id"() IS NOT NULL) AND ("reportado_por" = "public"."app_current_user_id"()) AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
 
 
 
-CREATE POLICY "Entrenador actualiza su partido o admin todos" ON "public"."partidos" FOR UPDATE USING ((("entrenador_id" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Entrenador actualiza su partido o admin todos" ON "public"."partidos" FOR UPDATE USING ((("entrenador_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Entrenador ve sus partidos o admin ve todos" ON "public"."partidos" FOR SELECT USING ((("entrenador_id" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Entrenador ve sus partidos o admin ve todos" ON "public"."partidos" FOR SELECT USING ((("entrenador_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Entrenador ve sus sesiones o admin ve todas" ON "public"."sesiones" FOR SELECT USING ((("entrenador_asignado_id" = "auth"."uid"()) OR ("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Entrenador ve sus sesiones o admin ve todas" ON "public"."sesiones" FOR SELECT USING ((("entrenador_asignado_id" = "public"."app_current_user_id"()) OR ("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."canchas" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Lectura para autenticados" ON "public"."canchas" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."horarios_ocurrencias_canceladas" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Lectura para autenticados" ON "public"."horarios_ocurrencias_canceladas" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."horarios_recurrentes" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Lectura para autenticados" ON "public"."horarios_recurrentes" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."pabellones" FOR SELECT USING (("auth"."role"() = 'authenticated'::"text"));
+CREATE POLICY "Lectura para autenticados" ON "public"."pabellones" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
 CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."sesiones" FOR SELECT USING ((EXISTS ( SELECT 1
    FROM "public"."equipos" "eq"
-  WHERE (("eq"."id" = "sesiones"."equipo_id") AND ("eq"."entrenador_secundario_id" = "auth"."uid"())))));
+  WHERE (("eq"."id" = "sesiones"."equipo_id") AND ("eq"."entrenador_secundario_id" = "public"."app_current_user_id"())))));
 
 
 
@@ -1896,15 +1906,15 @@ CREATE POLICY "Solo el admin gestiona perfiles" ON "public"."perfiles" USING ("p
 
 
 
-CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "public"."sesiones" FOR UPDATE USING ((("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"())) WITH CHECK ((("entrenador_real_id" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "public"."sesiones" FOR UPDATE USING ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"())) WITH CHECK ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Ver el propio perfil o todos si admin" ON "public"."perfiles" FOR SELECT USING ((("id" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Ver el propio perfil o todos si admin" ON "public"."perfiles" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "auth"."uid"()) OR "public"."es_admin"()));
+CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
@@ -1957,6 +1967,12 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "anon";
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "anon";
+GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "service_role";
 
 
 

@@ -54,10 +54,14 @@ la base de datos local con Producción" de `CLAUDE.md`.
 
 Primera sub-issue de la épica #119 ("sustituir el SDK de Supabase por un
 driver Postgres estándar y desacoplar `auth.uid()` de RLS"). Deja preparado
-el andamiaje, **sin sustituir todavía ningún llamador ni tocar RLS** — el
-único camino real hacia la base de datos sigue siendo
+el andamiaje, **sin sustituir todavía ningún llamador** — el único camino
+real hacia la base de datos sigue siendo
 `lib/supabaseServer.ts`/`lib/supabaseAdmin.ts` (PostgREST) hasta que las
-sub-issues 119.2 en adelante migren módulo a módulo:
+sub-issues 119.3 en adelante migren módulo a módulo. La sub-issue 119.2
+(techdebt #150) ya desacopló RLS/funciones de `auth.uid()` mediante el
+shim `app_current_user_id()` (ver sección "Funciones" más abajo) — hoy es
+un no-op porque ningún llamador fija `app.current_user_id` todavía, pero
+deja el terreno preparado para cuando lo hagan:
 
 - `lib/db/pool.ts`: `Pool` de `pg` contra `DATABASE_URL`.
 - `lib/db/conTransaccion.ts`: `conTransaccion(fn, usuarioId?)` — abre una
@@ -65,9 +69,10 @@ sub-issues 119.2 en adelante migren módulo a módulo:
   transacción con `select set_config('app.current_user_id', usuarioId, true)`
   cuando se pasa `usuarioId` (equivalente a `SET LOCAL`, pero parametrizable —
   `SET` no admite `$1`), ejecuta `fn(client)`, `COMMIT`/`ROLLBACK` y libera la
-  conexión siempre (`finally`). Pensado para que la RLS futura (sub-issue
-  119.2, `app_current_user_id()`) lea esa variable de sesión; hoy ninguna
-  policy ni función depende de ella todavía.
+  conexión siempre (`finally`). `app_current_user_id()` (sub-issue 119.2,
+  techdebt #150) ya lee esa variable de sesión, pero ningún llamador real
+  pasa todavía por `conTransaccion()` — sigue siendo un no-op en la
+  práctica hasta que las sub-issues 119.3 en adelante migren algún módulo.
 - `migrations/` (formato `node-pg-migrate`, vacío por ahora): convive con
   `supabase/migrations/`, que sigue siendo la fuente real de migraciones
   hasta que una sub-issue posterior lo retire. Scripts `npm run migrate` /
@@ -127,7 +132,7 @@ perfil o todos si admin`), y la comprobación por email sin sesión
 `historial_intentos_acceso_bloqueado` más abajo.
 
 **RLS / Policies:**
-- `Ver el propio perfil o todos si admin` (SELECT): `id = auth.uid() OR es_admin()`.
+- `Ver el propio perfil o todos si admin` (SELECT): `id = app_current_user_id() OR es_admin()`.
 - `Solo el admin gestiona perfiles`: sin cláusula `FOR`, aplica a
   INSERT/UPDATE/DELETE (y también SELECT) — `es_admin()` en `USING`/`WITH CHECK`.
 - ~~`Ver entrenadores activos para poder reasignar`~~ — retirada (deuda
@@ -298,13 +303,13 @@ sesión de un mismo horario el mismo día.
 
 **RLS:**
 - `Entrenador ve sus sesiones o admin ve todas` (SELECT):
-  `entrenador_asignado_id = auth.uid() OR entrenador_real_id = auth.uid() OR es_admin()`.
+  `entrenador_asignado_id = app_current_user_id() OR entrenador_real_id = app_current_user_id() OR es_admin()`.
 - `Segundo entrenador ve las sesiones de su equipo` (SELECT): vía subconsulta
-  a `equipos.entrenador_secundario_id = auth.uid()`.
+  a `equipos.entrenador_secundario_id = app_current_user_id()`.
 - `Admin inserta cualquier sesión, entrenador solo las suyas` (INSERT):
-  `es_admin() OR entrenador_asignado_id = auth.uid()`.
+  `es_admin() OR entrenador_asignado_id = app_current_user_id()`.
 - `Solo quien lleva la sesión ahora mismo puede editarla` (UPDATE):
-  `entrenador_real_id = auth.uid() OR es_admin()`. Desde la deuda técnica
+  `entrenador_real_id = app_current_user_id() OR es_admin()`. Desde la deuda técnica
   #50, el `GRANT UPDATE` de la tabla para `anon`/`authenticated` está
   acotado a nivel de columna a `balones_recibidos`, `balones_perdidos`,
   `balones_recibidos_confirmado`, `nota_horario_real` y `estado` — las
@@ -433,7 +438,7 @@ DEFAULT 'v4000'` (check `v4000`|`v5000`), `created_at`, `updated_at`.
 
 **RLS:**
 - `Entrenador ve sus partidos o admin ve todos` (SELECT):
-  `entrenador_id = auth.uid() OR es_admin()`.
+  `entrenador_id = app_current_user_id() OR es_admin()`.
 - `Entrenador actualiza su partido o admin todos` (UPDATE): igual condición.
 - `Solo admin crea o borra partidos` (INSERT): `es_admin()`.
 - `Solo admin borra partidos` (DELETE): `es_admin()`.
@@ -467,7 +472,7 @@ sesión, partido, o pabellón).
 
 **RLS:**
 - `Cualquier autenticado puede reportar una incidencia` (INSERT):
-  `auth.role() = 'authenticated' AND reportado_por = auth.uid() AND
+  `app_current_user_id() IS NOT NULL AND reportado_por = app_current_user_id() AND
   puede_reportar_incidencia(sesion_id, partido_id)` — desde la deuda técnica
   #48. `puede_reportar_incidencia()` reutiliza el mismo criterio que
   `cancelar_entrenamiento()` y funciones similares (admin, entrenador
@@ -475,7 +480,7 @@ sesión, partido, o pabellón).
   sesión/partido); si no hay `sesion_id` ni `partido_id` (incidencia
   general de pabellón/cancha), permite a cualquier autenticado.
 - `Ver incidencias propias o todas si admin` (SELECT):
-  `reportado_por = auth.uid() OR es_admin()`.
+  `reportado_por = app_current_user_id() OR es_admin()`.
 - `Solo admin actualiza o resuelve incidencias` (UPDATE): `es_admin()`.
 - No hay policy de DELETE → nadie puede borrar incidencias vía API con RLS
   (solo `service_role` la saltaría).
@@ -490,7 +495,7 @@ sesión, partido, o pabellón).
   `borrar_entrenamiento_puntual()` antes de resolver incidencias como
   efecto colateral), `resuelta_por` queda `null`; en cualquier otro caso
   (el botón "Marcar resuelta" de `/admin/incidencias`) se atribuye a
-  `auth.uid()`. Si `estado` vuelve a `abierta` (reabrir), limpia ambos
+  `app_current_user_id()`. Si `estado` vuelve a `abierta` (reabrir), limpia ambos
   campos.
 
 **Archivos que la usan:** `entrenador/incidencia/nueva/FormularioIncidencia.tsx`
@@ -598,11 +603,26 @@ llamada por el Server Action `iniciarSesion()` justo tras detectar
 
 Todas concedidas (`GRANT`) a `anon`, `authenticated` y `service_role` por
 defecto de Supabase; la seguridad real la da la lógica interna
-(`auth.uid()`, `es_admin()`), no el `GRANT`.
+(`app_current_user_id()`, `es_admin()`), no el `GRANT`.
 
+- **`app_current_user_id()`** — `SQL STABLE` (techdebt #150, sub-issue
+  119.2 de la épica #33/#119 "Independencia de Supabase"). Shim de
+  compatibilidad: `coalesce(nullif(current_setting('app.current_user_id',
+  true), '')::uuid, auth.uid())`. Mientras ningún llamador fije
+  `app.current_user_id` (la variable de sesión que ya prepara
+  `lib/db/conTransaccion()`, techdebt #149, sin ningún llamador real
+  todavía), se comporta exactamente como `auth.uid()` — no-op por
+  construcción. Sustituye a `auth.uid()` en las 13 funciones `SECURITY
+  DEFINER` que lo usaban y en 9 policies, y a `auth.role() =
+  'authenticated'` (equivalente: `app_current_user_id() IS NOT NULL`) en
+  las 6 policies de lectura para autenticados + la de inserción de
+  incidencias generales — sin cambiar ningún criterio de permiso. Pensada
+  para dejar de depender de `auth.uid()` módulo a módulo (sub-issues
+  119.3 en adelante) sin romper a los llamadores que aún no hayan migrado.
 - **`es_admin()`** — `SQL STABLE SECURITY DEFINER`, `SET "search_path" TO
-  'public'` (fijado en la deuda técnica #47). Comprueba si `auth.uid()`
-  tiene `rol='admin'` en `perfiles`. Es la base de casi todas las policies.
+  'public'` (fijado en la deuda técnica #47). Comprueba si
+  `app_current_user_id()` tiene `rol='admin'` en `perfiles`. Es la base de
+  casi todas las policies.
 - **`entrenadores_activos()`** — `SQL STABLE SECURITY DEFINER`, `SET
   "search_path" TO 'public'`. Devuelve solo `id` y `nombre` de los
   `perfiles` con `rol='entrenador' AND activo=true`, ordenados por nombre.
@@ -635,7 +655,7 @@ defecto de Supabase; la seguridad real la da la lógica interna
   DEFINER`. Sustituye al `UPDATE` directo para cancelar un entrenamiento
   (issue #4). Comprueba permiso — `es_admin()`, ser
   `entrenador_real_id`/`entrenador_asignado_id`, o principal/secundario del
-  equipo (comparaciones con `auth.uid()` envueltas en `coalesce(...,
+  equipo (comparaciones con `app_current_user_id()` envueltas en `coalesce(...,
   false)` desde el bug #105) —, rechaza cancelar una sesión `finalizada`,
   pone `estado = 'cancelada'`, guarda `p_motivo`, limpia `conflicto_aviso`
   propio, inserta el evento en `historial_cancelaciones`
@@ -662,7 +682,7 @@ defecto de Supabase; la seguridad real la da la lógica interna
   `horarios_ocurrencias_canceladas` y registran el evento en
   `historial_cancelaciones`. Permiso: `es_admin()`, entrenador
   principal/secundario del equipo del horario, o
-  `horarios_recurrentes.entrenador_habitual_id = auth.uid()` (issue #80,
+  `horarios_recurrentes.entrenador_habitual_id = app_current_user_id()` (issue #80,
   mismo criterio combinado que `cancelar_entrenamiento()`, mismo fix
   `coalesce` del bug #105). `cancelar_ocurrencia_horario` rechaza la
   llamada si ya existe una sesión generada para esa fecha.
@@ -712,7 +732,7 @@ defecto de Supabase; la seguridad real la da la lógica interna
   comprueba conflictos al materializarse una sesión recurrente. No hace
   nada si la sesión nace ya `cancelada` (issue #4).
 - **`crear_entrenamiento_puntual(equipo_id, cancha_id, fecha_hora, balones_recibidos, duracion_minutos, tipo_balon)`**
-  — `PLPGSQL SECURITY DEFINER`. Inserta la sesión puntual con `auth.uid()`
+  — `PLPGSQL SECURITY DEFINER`. Inserta la sesión puntual con `app_current_user_id()`
   como entrenador asignado y real, detecta conflictos (contra `sesiones` y
   `horarios_recurrentes` no materializados, con el mismo mecanismo de
   ocurrencias de ayer/hoy/mañana del bug #10) y, si los hay, marca
@@ -783,15 +803,25 @@ defecto de Supabase; la seguridad real la da la lógica interna
   DEFINER`. Actualiza `balones_recibidos` marcando el origen como
   `automatico` (vía `set_config('app.origen_cambio', ...)`) para que el
   trigger de auditoría lo distinga de un cambio manual. Comprueba
-  `es_admin()`, o `entrenador_asignado_id`/`entrenador_real_id = auth.uid()`
+  `es_admin()`, o `entrenador_asignado_id`/`entrenador_real_id = app_current_user_id()`
   (mismo fix `coalesce` del bug #105).
 - **`registrar_cambio_balones()`** — trigger function, inserta en
-  `historial_balones` cuando cambian los campos de balones.
+  `historial_balones` cuando cambian los campos de balones. `v_origen` se
+  calcula con `coalesce(nullif(current_setting('app.origen_cambio', true),
+  ''), 'manual')` (bug #159): `current_setting(..., true)` puede devolver
+  `''` en vez de `NULL` en una conexión reutilizada del pool de PostgREST
+  que ya ejecutó antes `actualizar_balones_automatico()` en la misma
+  sesión de Postgres (quirk de los GUC personalizados tras un
+  `set_config(..., true)` ya confirmado) — sin el `nullif`, esa `''` se
+  insertaba tal cual en `historial_balones.origen` y violaba su check
+  (`manual`|`automatico`).
 - **`registrar_resolucion_incidencia()`** — trigger function sobre
   `incidencias` (`al_cambiar_estado_incidencia`, `BEFORE UPDATE`). Cuando
   `estado` pasa a `resuelta`, fija `resuelta_en` y decide `resuelta_por`
   igual que `registrar_cambio_balones()` decide `origen` para
-  `historial_balones` — vía `app.origen_incidencia`.
+  `historial_balones` — vía `app.origen_incidencia`, con el mismo
+  `nullif` defensivo del bug #159 (aquí no hay check constraint que
+  violar, pero es el mismo patrón latente).
 - **`puede_reportar_incidencia(p_sesion_id, p_partido_id)`** — `PLPGSQL
   STABLE SECURITY DEFINER` (deuda técnica #48). Comprueba si quien llama
   tiene relación con la sesión o el partido indicado (admin, entrenador
@@ -815,12 +845,12 @@ defecto de Supabase; la seguridad real la da la lógica interna
    `.update()` directo. Riesgo residual menor de `estado` sin RPC propia,
    ver `docs/TODO.md`.
 2. **INSERT de `sesiones` no valida `entrenador_real_id`.** La policy de
-   INSERT solo exige `entrenador_asignado_id = auth.uid()`; un entrenador
+   INSERT solo exige `entrenador_asignado_id = app_current_user_id()`; un entrenador
    podría, en teoría, insertar una fila con `entrenador_real_id` apuntando a
-   otra persona. La aplicación nunca hace esto (usa siempre `auth.uid()` en
+   otra persona. La aplicación nunca hace esto (usa siempre `app_current_user_id()` en
    ambos campos), pero no está impedido por RLS.
 3. ~~**INSERT de `incidencias` no comprueba pertenencia.**~~ — corregido
-   (deuda técnica #48): exige ahora `reportado_por = auth.uid()` y
+   (deuda técnica #48): exige ahora `reportado_por = app_current_user_id()` y
    `puede_reportar_incidencia(sesion_id, partido_id)`.
 4. ~~**Exposición de email de entrenadores.**~~ — corregido (deuda técnica
    #49): la policy que exponía `nombre`/`email` de todos los entrenadores
