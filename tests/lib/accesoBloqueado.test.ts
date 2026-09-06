@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { createClient } from '@supabase/supabase-js'
 import { describe, it, expect } from 'vitest'
 import {
   comprobarAccesoBloqueadoPorEmail,
@@ -7,15 +6,13 @@ import {
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
-import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
 
 // Reemplaza a tests/api/comprobarAcceso.test.ts y
 // tests/api/registrarIntentoLoginBloqueado.test.ts (techdebt #118): esa
 // lógica ya no vive en rutas API llamadas por fetch desde el navegador, sino
-// en estas funciones puras que invocan directamente los Server Actions de
-// lib/actions/auth.ts — se testean aquí sin pasar por next/headers/cookies
-// porque reciben el cliente de Supabase ya autenticado como parámetro.
+// en estas funciones puras. Desde la techdebt #151 reciben directamente el
+// `userId` (o el email) en vez de un SupabaseClient autenticado — la
+// consulta va por lib/db/, no por PostgREST.
 
 const PASSWORD = 'Test1234!'
 
@@ -29,18 +26,24 @@ async function crearUsuarioInactivo(prefijo: string) {
   if (error || !usuario.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`)
   await admin.from('perfiles').update({ activo: false }).eq('id', usuario.user.id)
 
-  const cliente = createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY)
-  const { error: errorLogin } = await cliente.auth.signInWithPassword({ email, password: PASSWORD })
-  if (errorLogin) throw new Error(`No se pudo iniciar sesión: ${errorLogin.message}`)
+  return { userId: usuario.user.id, email }
+}
 
-  return { userId: usuario.user.id, email, cliente }
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { data, error } = await admin
+    .from('perfiles')
+    .select('id')
+    .eq('email', USUARIOS_PRUEBA[usuario].email)
+    .single()
+  if (error || !data) throw new Error(`No se pudo resolver el id de "${usuario}": ${error?.message}`)
+  return data.id
 }
 
 describe('comprobarBloqueoTrasLogin', () => {
   it('perfil inactivo: devuelve true y audita el intento (tipo login)', async () => {
-    const { userId, cliente } = await crearUsuarioInactivo('inactivo-login')
+    const { userId } = await crearUsuarioInactivo('inactivo-login')
 
-    const bloqueado = await comprobarBloqueoTrasLogin(cliente, userId)
+    const bloqueado = await comprobarBloqueoTrasLogin(userId)
 
     expect(bloqueado).toBe(true)
 
@@ -56,10 +59,9 @@ describe('comprobarBloqueoTrasLogin', () => {
   })
 
   it('perfil activo: devuelve false', async () => {
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data: { user } } = await cliente.auth.getUser()
+    const userId = await idDe('entrenadorPrincipal')
 
-    const bloqueado = await comprobarBloqueoTrasLogin(cliente, user!.id)
+    const bloqueado = await comprobarBloqueoTrasLogin(userId)
 
     expect(bloqueado).toBe(false)
   })
@@ -67,9 +69,9 @@ describe('comprobarBloqueoTrasLogin', () => {
 
 describe('perfilEstaBloqueado', () => {
   it('perfil inactivo: devuelve true (sin auditar nada)', async () => {
-    const { userId, cliente } = await crearUsuarioInactivo('inactivo-restablecer')
+    const { userId } = await crearUsuarioInactivo('inactivo-restablecer')
 
-    const bloqueado = await perfilEstaBloqueado(cliente, userId)
+    const bloqueado = await perfilEstaBloqueado(userId)
 
     expect(bloqueado).toBe(true)
 
@@ -77,10 +79,9 @@ describe('perfilEstaBloqueado', () => {
   })
 
   it('perfil activo: devuelve false', async () => {
-    const cliente = await clienteComo('entrenadorSecundario')
-    const { data: { user } } = await cliente.auth.getUser()
+    const userId = await idDe('entrenadorSecundario')
 
-    const bloqueado = await perfilEstaBloqueado(cliente, user!.id)
+    const bloqueado = await perfilEstaBloqueado(userId)
 
     expect(bloqueado).toBe(false)
   })

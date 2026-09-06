@@ -32,6 +32,25 @@
 
 ## Prioridad media
 
+- **`enviarEnlaceRestablecerContrasena` no comprueba que quien llama sea
+  admin (issue #161).**
+  Descripción: a diferencia de `actualizarNombreEntrenador`/
+  `alternarActivoEntrenador` (mismo fichero), esta función no toca ninguna
+  tabla de `public` — nunca dependió de RLS para protegerse, y hoy no tiene
+  ningún chequeo de rol propio. El único control de acceso es que el botón
+  que la llama solo aparece en `/admin/entrenadores`, pero una Server Action
+  es un endpoint invocable directamente sin pasar por esa pantalla:
+  cualquier entrenador autenticado (no admin) puede hoy disparar un email de
+  restablecimiento de contraseña a cualquier dirección. Detectado al
+  auditar la techdebt #151, fuera de su alcance (no toca `perfiles`/
+  `historial_intentos_acceso_bloqueado`).
+  Archivos afectados: `app/admin/entrenadores/actions.ts`
+  (`enviarEnlaceRestablecerContrasena`).
+  Dificultad: 1/5 (mismo patrón de chequeo de `es_admin()` ya usado en el
+  resto de funciones del fichero). Impacto: medio (requiere ya estar
+  autenticado como entrenador, no es explotable desde fuera, pero permite a
+  cualquier entrenador hostigar a otro con emails de restablecimiento).
+
 - **Crear RPC para las transiciones de `estado` pendiente→en_curso y
   →finalizada, y retirar `estado` del `GRANT UPDATE` de columnas de `sesiones`.**
   Descripción: la deuda técnica #50 acotó el `UPDATE` directo de `sesiones`

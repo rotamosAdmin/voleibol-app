@@ -23,9 +23,9 @@ voleibol-app/
 │   ├── rolEntrenador.ts       # rolEntrenadorEquipo(): calcula el rol de un entrenador respecto a un equipo (Entrenador principal / Segundo entrenador / Entrenador temporal / Sin asignar) — usado por ambos cuadrantes (admin y entrenador) para mostrar quién lleva de verdad cada entrada, en vez de siempre el principal del equipo (issue #71)
 │   ├── sincronizarEntrenadorHorario.ts # useDecisionCambioEntrenador(): hook de estado — ANTES de guardar un cambio de entrenador_habitual_id, pedirDecision() comprueba (RPC comprobar_reasignacion_sesion_planificada_hoy) si la sesión de HOY ya materializada y sin arrancar (pendiente/en_curso) está reasignada a un tercero distinto del candidato; si lo está, expone `conflicto` para que el componente muestre ModalConflictoEntrenadorHabitual (tres opciones: cambiar también hoy / solo futuros entrenamientos / cancelar toda la operación sin guardar nada) y decidir() resuelve la promesa pendiente con la elección del admin, en vez de guardar primero y preguntar después (bug #71, ampliada en la feature #79, con un modal propio tras probar que dos confirm() encadenados eran demasiado trabajo). sincronizarEntrenadorSesionDeHoy(): tras guardar, aplica la decisión (RPC sincronizar_entrenador_sesion_planificada_hoy) y, si de verdad sustituye a un entrenador ya reasignado, dispara el email de aviso al saliente (notificarCambioEntrenadorSesion)
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
-│   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin() y perfilEstaBloqueado() reciben un SupabaseClient ya autenticado (sesión propia); comprobarAccesoBloqueadoPorEmail() usa la service role key (sin sesión todavía). Las tres leen/escriben `historial_intentos_acceso_bloqueado` (ver docs/DATABASE.md)
+│   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
 │   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Todavía sin ningún llamador real — convive con lib/supabaseServer.ts/supabaseAdmin.ts hasta que las siguientes sub-issues de la #119 migren módulo a módulo
+│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Primeros llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
 ├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
@@ -90,7 +90,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, sin llamadores todavía |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -110,13 +110,18 @@ tienen necesidades de entorno incompatibles entre sí:
 
 - **`integracion`** (`environment: 'node'`, `tests/**/*.test.ts`):
   `tests/rpc/*` (funciones `SECURITY DEFINER`), `tests/api/*` (Route
-  Handlers), `tests/seed.test.ts` y `tests/lib/*` (funciones puras que
-  reciben el `SupabaseClient` ya autenticado como parámetro en vez de
-  leerlo de `cookies()` — p. ej. `lib/auth/accesoBloqueado.ts` — y por eso
-  no necesitan el mock de `next/headers` que sí exige invocar un Route
-  Handler; excepción propia `tests/lib/conTransaccion.test.ts`, techdebt
-  #149, que habla con Postgres directamente vía `lib/db/pool.ts` en vez de
-  con el `SupabaseClient`) hablan por red con un Supabase **local real**
+  Handlers), `tests/seed.test.ts` y `tests/lib/*` (funciones puras que no
+  leen `cookies()` — p. ej. `lib/auth/accesoBloqueado.ts`, que desde la
+  techdebt #151 recibe directamente el `userId`/email en vez de un
+  `SupabaseClient` — y por eso no necesitan el mock de `next/headers` que sí
+  exige invocar un Route Handler o una Server Action; excepciones propias:
+  `tests/lib/conTransaccion.test.ts` (techdebt #149, habla con Postgres
+  directamente vía `lib/db/pool.ts`) y `tests/lib/entrenadoresActions.test.ts`
+  (techdebt #151, invoca directamente una Server Action de
+  `app/admin/entrenadores/actions.ts` con el helper `accionComo()` de
+  `tests/setup/peticionComo.ts` — sí necesita el mock de `next/headers`
+  porque esas acciones leen la sesión con `crearClienteSupabaseServidor()`))
+  hablan por red con un Supabase **local real**
   (Docker), nunca mockeado; verifican RLS, triggers y lógica SQL tal cual
   corre en
   Producción. `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` aplican
@@ -281,7 +286,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes que el nombre no esté repetido. |
+| `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre no esté repetido. |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente. |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes`. |
 
@@ -304,7 +309,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` | `FormularioHorario`, `FilaHorario` |
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
-| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador`, `enviarEnlaceRestablecerContrasena` | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
+| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (sigue en Supabase Auth) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` | `FilaIncidencia` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
@@ -411,6 +416,19 @@ recuperación, sin enviar el correo). Cada intento bloqueado en login o
 recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `docs/DATABASE.md`.
 
+**Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
+vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
+`app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
+consultan esas dos tablas con SQL directo (`lib/db/conTransaccion()`) en vez
+de PostgREST — las llamadas a Supabase Auth en sí (login, invitación,
+recuperación, restablecimiento) no cambian. Como esa conexión corre como el
+dueño de las tablas (`postgres`), Postgres la exime de RLS por completo (ver
+`docs/DATABASE.md`, sección "Driver Postgres directo"): `actualizarNombreEntrenador`/
+`alternarActivoEntrenador` (`app/admin/entrenadores/actions.ts`) y la
+invitación de `app/api/entrenadores/route.ts` comprueban ahora `es_admin()`
+explícitamente antes de escribir, sustituyendo la protección que antes daba
+solo la policy `Solo el admin gestiona perfiles`.
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -418,6 +436,6 @@ recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`, sin ningún llamador todavía)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151)
 
 No existe `.env.example` en el repositorio — No encontrado.
