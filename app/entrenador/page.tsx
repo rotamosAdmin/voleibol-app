@@ -35,7 +35,7 @@ export default async function PaginaEntrenador({
   if (!user) redirect('/login')
   const usuarioId = user.id
 
-  const sesiones = await asegurarSesionesDeHoy(supabase, usuarioId)
+  const sesiones = await asegurarSesionesDeHoy(usuarioId)
 
   const visiblesPorDefecto = sesiones.filter((s: any) => s.estado !== 'finalizada')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length

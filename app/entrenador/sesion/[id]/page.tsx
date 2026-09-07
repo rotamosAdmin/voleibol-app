@@ -1,5 +1,6 @@
 import { redirect, notFound } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import PantallaSesion from './PantallaSesion'
 
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
@@ -39,7 +40,9 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
   // consultarla, no debe cambiar de estado — el principal ni se ha
   // enterado todavía.
   if (sesion.estado === 'pendiente' && user.id === sesion.entrenador_real_id) {
-    await supabase.from('sesiones').update({ estado: 'en_curso' }).eq('id', sesion.id)
+    await conTransaccion(async (client) => {
+      await client.query("update sesiones set estado = 'en_curso' where id = $1", [sesion.id])
+    }, user.id)
     sesion.estado = 'en_curso'
   }
 
@@ -50,10 +53,9 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     })
 
     if (typeof disponibles === 'number' && disponibles !== sesion.balones_recibidos) {
-      await supabase.rpc('actualizar_balones_automatico', {
-        p_sesion_id: sesion.id,
-        p_valor: disponibles,
-      })
+      await conTransaccion(async (client) => {
+        await client.query('select actualizar_balones_automatico($1, $2)', [sesion.id, disponibles])
+      }, user.id)
       sesion.balones_recibidos = disponibles
     }
   }

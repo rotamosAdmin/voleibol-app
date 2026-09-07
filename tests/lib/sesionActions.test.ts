@@ -1,0 +1,297 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import {
+  actualizarBalonesRecibidos,
+  actualizarBalonesPerdidos,
+  guardarNotaHorario,
+  finalizarSesion,
+  reasignarSesion,
+  cancelarEntrenamientoSesion,
+  deshacerCancelacionSesion,
+  type ContextoEmailSesion,
+} from '@/app/entrenador/sesion/[id]/actions'
+import { accionComo } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { admin } from '../setup/seedUsuarios'
+
+// Regresión de la techdebt #171 (pendiente desde la #155/119.7): estas
+// funciones hacían UPDATE directo sobre `sesiones`, protegido solo por la
+// policy RLS "Solo quien lleva la sesión ahora mismo puede editarla"
+// (entrenador_real_id = auth.uid() OR es_admin()). Al migrar a lib/db/
+// (conexión "postgres", exenta de RLS) esa protección desaparece si no se
+// replica a mano — este test cubre que se sigue exigiendo exactamente igual
+// (incluida la distinción entre "asignado" y "real", más estricta que la de
+// las RPCs de cancelar/reasignar), y que el camino feliz sigue funcionando.
+
+const CONTEXTO: ContextoEmailSesion = {
+  equipoNombre: 'Equipo de prueba',
+  pabellonNombre: 'Pabellón de prueba',
+  canchaNombre: 'Cancha de prueba',
+  fechaHora: '2026-06-20T10:00:00.000Z',
+  duracionMinutos: 90,
+}
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
+async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin
+    .from('equipos')
+    .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
+  if (error) throw error
+  return id
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+async function crearSesionDePrueba(datos: {
+  equipoId: string
+  canchaId: string
+  entrenadorAsignadoId: string
+  entrenadorRealId: string
+}): Promise<string> {
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      entrenador_asignado_id: datos.entrenadorAsignadoId,
+      entrenador_real_id: datos.entrenadorRealId,
+      fecha_hora: '2026-06-20T10:00:00.000Z',
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la sesión de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+describe('actualizarBalonesRecibidos', () => {
+  it('el entrenador que lleva la sesión (entrenador_real) puede actualizar los balones', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarBalonesRecibidos(sesionId, 5, true))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin
+      .from('sesiones')
+      .select('balones_recibidos, balones_recibidos_confirmado, estado')
+      .eq('id', sesionId)
+      .single()
+    expect(data?.balones_recibidos).toBe(5)
+    expect(data?.balones_recibidos_confirmado).toBe(true)
+    expect(data?.estado).toBe('en_curso')
+  })
+
+  it('el entrenador asignado que NO es quien lleva la sesión ahora mismo (entrenador_real distinto) NO puede actualizar los balones', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idSecundario,
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarBalonesRecibidos(sesionId, 5, false))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+
+    const { data } = await admin.from('sesiones').select('balones_recibidos').eq('id', sesionId).single()
+    expect(data?.balones_recibidos).toBeNull()
+  })
+
+  it('un admin puede actualizar los balones aunque no lleve la sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const resultado = await accionComo('admin', () => actualizarBalonesRecibidos(sesionId, 3, false))
+    expect(resultado).toEqual({ ok: true })
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado" sin llegar a tocar la fila', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => actualizarBalonesRecibidos(randomUUID(), 1, false))
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('actualizarBalonesPerdidos / guardarNotaHorario / finalizarSesion — misma protección', () => {
+  it('actualizarBalonesPerdidos: entrenador_real puede, un entrenador ajeno no', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const ajeno = await accionComo('entrenadorAjeno', () => actualizarBalonesPerdidos(sesionId, 2, false))
+    expect(ajeno.ok).toBe(false)
+
+    const propio = await accionComo('entrenadorPrincipal', () => actualizarBalonesPerdidos(sesionId, 2, false))
+    expect(propio).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('balones_perdidos').eq('id', sesionId).single()
+    expect(data?.balones_perdidos).toBe(2)
+  })
+
+  it('guardarNotaHorario: entrenador_real puede, un entrenador ajeno no', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const ajeno = await accionComo('entrenadorAjeno', () => guardarNotaHorario(sesionId, 'nota intrusa'))
+    expect(ajeno.ok).toBe(false)
+
+    const propio = await accionComo('entrenadorPrincipal', () => guardarNotaHorario(sesionId, ' nota real '))
+    expect(propio).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('nota_horario_real').eq('id', sesionId).single()
+    expect(data?.nota_horario_real).toBe('nota real')
+  })
+
+  it('finalizarSesion: entrenador_real puede, un entrenador ajeno no', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const ajeno = await accionComo('entrenadorAjeno', () => finalizarSesion(sesionId))
+    expect(ajeno.ok).toBe(false)
+
+    const propio = await accionComo('entrenadorPrincipal', () => finalizarSesion(sesionId))
+    expect(propio).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(data?.estado).toBe('finalizada')
+  })
+})
+
+describe('reasignarSesion', () => {
+  it('el entrenador principal del equipo puede reasignar la sesión a otro entrenador', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => reasignarSesion(sesionId, idSecundario))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('entrenador_real_id').eq('id', sesionId).single()
+    expect(data?.entrenador_real_id).toBe(idSecundario)
+  })
+
+  it('un entrenador ajeno NO puede reasignar la sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const resultado = await accionComo('entrenadorAjeno', () => reasignarSesion(sesionId, idPrincipal))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+  })
+})
+
+describe('cancelarEntrenamientoSesion / deshacerCancelacionSesion', () => {
+  it('el entrenador que lleva la sesión puede cancelarla y deshacer la cancelación', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const cancelado = await accionComo('entrenadorPrincipal', () =>
+      cancelarEntrenamientoSesion(sesionId, 'ausencia_entrenador', CONTEXTO)
+    )
+    expect(cancelado).toEqual({ ok: true })
+
+    const { data: trasCancelar } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(trasCancelar?.estado).toBe('cancelada')
+
+    const deshecho = await accionComo('entrenadorPrincipal', () =>
+      deshacerCancelacionSesion(sesionId, 'ya_no_aplica_motivo', CONTEXTO)
+    )
+    expect(deshecho).toEqual({ ok: true })
+
+    const { data: trasDeshacer } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(trasDeshacer?.estado).toBe('pendiente')
+  })
+
+  it('un entrenador ajeno NO puede cancelar la sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      cancelarEntrenamientoSesion(sesionId, 'otros', CONTEXTO)
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+
+    const { data } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(data?.estado).toBe('pendiente')
+  })
+})
