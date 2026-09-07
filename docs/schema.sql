@@ -59,7 +59,7 @@ ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p
 CREATE OR REPLACE FUNCTION "public"."app_current_user_id"() RETURNS "uuid"
     LANGUAGE "sql" STABLE
     AS $$
-  select coalesce(nullif(current_setting('app.current_user_id', true), '')::uuid, auth.uid())
+  select nullif(current_setting('app.current_user_id', true), '')::uuid
 $$;
 
 

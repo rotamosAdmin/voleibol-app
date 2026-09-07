@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -88,12 +88,9 @@ describe('cancelar_ocurrencia_horario', () => {
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'faltan_jugadores'])
+    )
     expect(error).toBeNull()
 
     const { data: override } = await admin
@@ -121,12 +118,9 @@ describe('cancelar_ocurrencia_horario', () => {
     const equipoId = await crearEquipoDePrueba()
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: temporalId })
 
-    const cliente = await clienteComo('entrenadorSecundario')
-    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(temporalId, (client) =>
+      client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'faltan_jugadores'])
+    )
     expect(error).toBeNull()
   })
 
@@ -136,16 +130,14 @@ describe('cancelar_ocurrencia_horario', () => {
   // y el guard se saltaba.
   it('un entrenador sin relación con el equipo NI con el horario NO puede cancelar', async () => {
     const principalId = await idDe('entrenadorPrincipal')
+    const ajenoId = await idDe('entrenadorAjeno')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'faltan_jugadores'])
+    )
 
     expect(error).not.toBeNull()
 
@@ -173,12 +165,9 @@ describe('cancelar_ocurrencia_horario', () => {
       estado: 'pendiente',
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('cancelar_ocurrencia_horario', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'faltan_jugadores'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya existe una sesión generada/i)

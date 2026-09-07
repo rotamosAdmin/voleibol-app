@@ -112,7 +112,7 @@ voleibol-app/
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
 | `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato (p. ej. `fecha_hora.slice(0, 10)`) |
-| `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
+| `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` — flujo vigente para cambios de esquema desde la techdebt #157 (sustituye a `supabase/migrations/`, que queda solo como historial) |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
 | `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |

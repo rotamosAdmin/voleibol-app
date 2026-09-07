@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
-import { admin } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { ejecutarComo } from '../setup/ejecutarComo'
+
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { email } = USUARIOS_PRUEBA[usuario]
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) {
+    throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
+  }
+  return data.id as string
+}
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -47,6 +56,7 @@ async function nombreDeEquipo(equipoId: string): Promise<string> {
 
 describe('comprobar_conflicto_horario', () => {
   it('devuelve las sesiones que solapan en esa cancha y franja horaria', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const nombreEquipo = await nombreDeEquipo(equipoId)
@@ -63,20 +73,22 @@ describe('comprobar_conflicto_horario', () => {
       .select('id')
       .single()
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('comprobar_conflicto_horario', {
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T10:30:00.000Z', // se solapa
-      p_duracion_minutos: 90,
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string; equipo_nombre: string; hora_texto: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-06-15T10:30:00.000Z', 90] // se solapa
+      )
+      return rows
     })
 
     expect(error).toBeNull()
-    const fila = data?.find((f: any) => f.sesion_id === sesion!.id)
+    const fila = data?.find((f) => f.sesion_id === sesion!.id)
     expect(fila).toBeDefined()
     expect(fila?.equipo_nombre).toBe(nombreEquipo)
   })
 
   it('no cuenta las sesiones canceladas como conflicto', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
 
@@ -92,18 +104,20 @@ describe('comprobar_conflicto_horario', () => {
       .select('id')
       .single()
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('comprobar_conflicto_horario', {
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T10:30:00.000Z',
-      p_duracion_minutos: 90,
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-06-15T10:30:00.000Z', 90]
+      )
+      return rows
     })
 
     expect(error).toBeNull()
-    expect(data?.some((f: any) => f.sesion_id === sesion!.id)).toBe(false)
+    expect(data?.some((f) => f.sesion_id === sesion!.id)).toBe(false)
   })
 
   it('hora_texto está en horario de Madrid, no en UTC (regresión del desfase de 2h en verano)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
 
@@ -117,11 +131,12 @@ describe('comprobar_conflicto_horario', () => {
       estado: 'pendiente',
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('comprobar_conflicto_horario', {
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-07-15T17:00:00.000Z',
-      p_duracion_minutos: 90,
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ hora_texto: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-07-15T17:00:00.000Z', 90]
+      )
+      return rows
     })
 
     expect(error).toBeNull()

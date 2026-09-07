@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -75,16 +75,27 @@ async function crearPartidoDePrueba(datos: { equipoId: string; entrenadorId?: st
 
 // --- Tests -------------------------------------------------------------
 
+async function puedeReportar(
+  usuarioId: string,
+  sesionId: string | null,
+  partidoId: string | null
+): ReturnType<typeof ejecutarComo<boolean>> {
+  return ejecutarComo(usuarioId, async (client) => {
+    const { rows } = await client.query<{ puede: boolean }>(
+      'select puede_reportar_incidencia($1, $2) as puede',
+      [sesionId, partidoId]
+    )
+    return rows[0].puede
+  })
+}
+
 describe('puede_reportar_incidencia', () => {
   it('devuelve true siempre para un admin', async () => {
+    const adminId = await idDe('admin')
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId })
 
-    const cliente = await clienteComo('admin')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: sesionId,
-      p_partido_id: null,
-    })
+    const { data, error } = await puedeReportar(adminId, sesionId, null)
     expect(error).toBeNull()
     expect(data).toBe(true)
   })
@@ -98,11 +109,7 @@ describe('puede_reportar_incidencia', () => {
       entrenadorRealId: principalId,
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: sesionId,
-      p_partido_id: null,
-    })
+    const { data, error } = await puedeReportar(principalId, sesionId, null)
     expect(error).toBeNull()
     expect(data).toBe(true)
   })
@@ -117,11 +124,7 @@ describe('puede_reportar_incidencia', () => {
       entrenadorRealId: ajenoId,
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: sesionId,
-      p_partido_id: null,
-    })
+    const { data, error } = await puedeReportar(principalId, sesionId, null)
     expect(error).toBeNull()
     expect(data).toBe(true)
   })
@@ -130,14 +133,11 @@ describe('puede_reportar_incidencia', () => {
   // (ambos NULL) y el llamante tampoco es principal/secundario del equipo,
   // la función podía devolver NULL en vez de false.
   it('devuelve false (no NULL) para un entrenador sin relación con una sesión sin entrenador asignado', async () => {
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: sesionId,
-      p_partido_id: null,
-    })
+    const { data, error } = await puedeReportar(ajenoId, sesionId, null)
     expect(error).toBeNull()
     expect(data).toBe(false)
   })
@@ -147,11 +147,7 @@ describe('puede_reportar_incidencia', () => {
     const equipoId = await crearEquipoDePrueba()
     const partidoId = await crearPartidoDePrueba({ equipoId, entrenadorId: principalId })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: null,
-      p_partido_id: partidoId,
-    })
+    const { data, error } = await puedeReportar(principalId, null, partidoId)
     expect(error).toBeNull()
     expect(data).toBe(true)
   })
@@ -159,24 +155,18 @@ describe('puede_reportar_incidencia', () => {
   // Misma regresión del bug #105, rama de partidos: partidos.entrenador_id
   // también puede ser NULL.
   it('devuelve false (no NULL) para un entrenador sin relación con un partido sin entrenador asignado', async () => {
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba()
     const partidoId = await crearPartidoDePrueba({ equipoId })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: null,
-      p_partido_id: partidoId,
-    })
+    const { data, error } = await puedeReportar(ajenoId, null, partidoId)
     expect(error).toBeNull()
     expect(data).toBe(false)
   })
 
   it('devuelve true para una incidencia general, sin sesión ni partido', async () => {
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { data, error } = await cliente.rpc('puede_reportar_incidencia', {
-      p_sesion_id: null,
-      p_partido_id: null,
-    })
+    const ajenoId = await idDe('entrenadorAjeno')
+    const { data, error } = await puedeReportar(ajenoId, null, null)
     expect(error).toBeNull()
     expect(data).toBe(true)
   })

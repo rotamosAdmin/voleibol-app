@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -78,11 +78,9 @@ describe('actualizar_balones_automatico', () => {
       balonesRecibidos: 5,
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('actualizar_balones_automatico', {
-      p_sesion_id: sesionId,
-      p_valor: 8,
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select actualizar_balones_automatico($1, $2)', [sesionId, 8])
+    )
     expect(error).toBeNull()
 
     const { data: sesion } = await admin
@@ -94,6 +92,7 @@ describe('actualizar_balones_automatico', () => {
   })
 
   it('un admin puede actualizar los balones de cualquier sesión', async () => {
+    const adminId = await idDe('admin')
     const equipoId = await crearEquipoDePrueba()
     const ajenoId = await idDe('entrenadorAjeno')
     const sesionId = await crearSesionDePrueba({
@@ -103,11 +102,9 @@ describe('actualizar_balones_automatico', () => {
       balonesRecibidos: 5,
     })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('actualizar_balones_automatico', {
-      p_sesion_id: sesionId,
-      p_valor: 12,
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select actualizar_balones_automatico($1, $2)', [sesionId, 12])
+    )
     expect(error).toBeNull()
   })
 
@@ -115,14 +112,13 @@ describe('actualizar_balones_automatico', () => {
   // asignado/real (ambos NULL, caso normal antes de que alguien la tome),
   // la comparación "columna = auth.uid()" daba NULL y el guard se saltaba.
   it('un entrenador sin relación con la sesión NO puede actualizar sus balones', async () => {
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId, balonesRecibidos: 5 })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('actualizar_balones_automatico', {
-      p_sesion_id: sesionId,
-      p_valor: 99,
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select actualizar_balones_automatico($1, $2)', [sesionId, 99])
+    )
 
     expect(error).not.toBeNull()
 
@@ -144,11 +140,9 @@ describe('actualizar_balones_automatico', () => {
       balonesRecibidos: 5,
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('actualizar_balones_automatico', {
-      p_sesion_id: sesionId,
-      p_valor: 8,
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select actualizar_balones_automatico($1, $2)', [sesionId, 8])
+    )
     expect(error).toBeNull()
 
     const { data: historial } = await admin
