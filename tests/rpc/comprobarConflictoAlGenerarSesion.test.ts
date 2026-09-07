@@ -1,17 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // Regresión de la techdebt #150: comprobar_conflicto_al_generar_sesion()
 // (trigger AFTER INSERT ON sesiones, solo si horario_recurrente_id IS NOT
-// NULL) usa auth.uid() como reportado_por de la incidencia de
-// conflicto_horario que crea. No tenía ningún test propio — solo se
-// ejercita al materializar una sesión recurrente
-// (lib/generarSesiones.ts:asegurarSesionesDeHoy, sin test de integración
-// propio), así que se dispara aquí insertando directamente, con el cliente
-// autenticado del propio entrenador (para tener un auth.uid() real, no NULL
-// como con el cliente admin/service_role).
+// NULL) usa app_current_user_id() como reportado_por de la incidencia de
+// conflicto_horario que crea. Se ejercita insertando directamente vía
+// lib/db/conTransaccion() con app.current_user_id fijado al propio
+// entrenador — igual que hace lib/generarSesiones.ts:asegurarSesionesDeHoy()
+// en producción (antes se insertaba con un cliente JWT, que deja de tener
+// identidad sin el fallback a auth.uid(), techdebt #157).
 
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
 
@@ -67,21 +66,17 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     })
     expect(errorExistente).toBeNull()
 
-    // Sesión recurrente nueva, insertada por el propio entrenador (para que
-    // auth.uid() tenga un valor real dentro del trigger).
+    // Sesión recurrente nueva, insertada con app.current_user_id fijado al
+    // propio entrenador (para que app_current_user_id() tenga un valor real
+    // dentro del trigger).
     const sesionNuevaId = randomUUID()
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error: errorNueva } = await cliente.from('sesiones').insert({
-      id: sesionNuevaId,
-      horario_recurrente_id: horarioId,
-      equipo_id: equipoId,
-      cancha_id: CANCHA_SEED_ID,
-      entrenador_asignado_id: principalId,
-      entrenador_real_id: principalId,
-      fecha_hora: fechaHora,
-      estado: 'pendiente',
-      duracion_minutos: 90,
-    })
+    const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
+      client.query(
+        `insert into sesiones (id, horario_recurrente_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
+         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
+        [sesionNuevaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+      )
+    )
     expect(errorNueva).toBeNull()
 
     const { data: sesionNueva } = await admin
@@ -126,19 +121,13 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     })
 
     const sesionCanceladaId = randomUUID()
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.from('sesiones').insert({
-      id: sesionCanceladaId,
-      horario_recurrente_id: horarioId,
-      equipo_id: equipoId,
-      cancha_id: CANCHA_SEED_ID,
-      entrenador_asignado_id: principalId,
-      entrenador_real_id: principalId,
-      fecha_hora: fechaHora,
-      estado: 'cancelada',
-      motivo_cancelacion: 'otros',
-      duracion_minutos: 90,
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query(
+        `insert into sesiones (id, horario_recurrente_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, motivo_cancelacion, duracion_minutos)
+         values ($1, $2, $3, $4, $5, $5, $6, 'cancelada', 'otros', 90)`,
+        [sesionCanceladaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+      )
+    )
     expect(error).toBeNull()
 
     const { data: incidencia } = await admin

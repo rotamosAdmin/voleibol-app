@@ -11,6 +11,7 @@ import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 
 // Regresión de la techdebt #173: estas páginas admin leían sus datos vía
 // PostgREST — sin el fallback de app_current_user_id() a auth.uid(), tanto
@@ -116,17 +117,15 @@ describe('PaginaCuadranteAdmin', () => {
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
 
-    const hoy = new Date()
-    const lunes = new Date(hoy)
-    lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
-    const fechaHora = new Date(lunes)
-    fechaHora.setHours(10, 0, 0, 0)
-
+    // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() a secas — la
+    // página calcula "esta semana" en esa zona, y ambos días no siempre
+    // coinciden (p. ej. entre las 22:00 y las 00:00 UTC en verano).
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await admin.from('sesiones').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
       entrenador_real_id: idPrincipal,
-      fecha_hora: fechaHora.toISOString(),
+      fecha_hora: construirFechaHora(hoy, '10:00'),
       duracion_minutos: 90,
       estado: 'pendiente',
     })

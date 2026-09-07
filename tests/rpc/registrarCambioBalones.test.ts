@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // Regresión de la techdebt #150: registrar_cambio_balones() solo llama a
-// auth.uid() en la rama "manual" (case when v_origen = 'automatico' then
-// null else auth.uid() end). tests/rpc/actualizarBalonesAutomatico.test.ts
-// solo ejercita la rama 'automatico' (vía la RPC del mismo nombre), así que
-// la rama con auth.uid() no tenía ningún test — se dispara con un
-// .update() directo de balones_perdidos, el mismo camino que usa la app
-// (ver docs/DATABASE.md, GRANT UPDATE por columna).
+// app_current_user_id() en la rama "manual" (case when v_origen =
+// 'automatico' then null else app_current_user_id() end).
+// tests/rpc/actualizarBalonesAutomatico.test.ts solo ejercita la rama
+// 'automatico' (vía la RPC del mismo nombre), así que la rama manual no
+// tenía ningún test propio — se dispara con un UPDATE directo de
+// balones_perdidos, el mismo camino que usa la app (lib/db/conTransaccion(),
+// no ya un cliente JWT — techdebt #157).
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -58,8 +59,9 @@ describe('registrar_cambio_balones (origen manual)', () => {
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId, entrenadorRealId: principalId })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.from('sesiones').update({ balones_perdidos: 3 }).eq('id', sesionId)
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('update sesiones set balones_perdidos = $1 where id = $2', [3, sesionId])
+    )
     expect(error).toBeNull()
 
     const { data: historial } = await admin
@@ -81,8 +83,9 @@ describe('registrar_cambio_balones (origen manual)', () => {
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId, entrenadorRealId: ajenoId })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.from('sesiones').update({ balones_perdidos: 5 }).eq('id', sesionId)
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('update sesiones set balones_perdidos = $1 where id = $2', [5, sesionId])
+    )
     expect(error).toBeNull()
 
     const { data: historial } = await admin

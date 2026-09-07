@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -74,11 +74,9 @@ describe('cancelar_entrenamiento', () => {
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('cancelar_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
+    )
     expect(error).toBeNull()
 
     const { data: sesion } = await admin
@@ -95,14 +93,13 @@ describe('cancelar_entrenamiento', () => {
 
   it('un entrenador sin relación con el equipo NO puede cancelarla', async () => {
     const principalId = await idDe('entrenadorPrincipal')
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('cancelar_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
+    )
 
     expect(error).not.toBeNull()
 
@@ -111,17 +108,16 @@ describe('cancelar_entrenamiento', () => {
   })
 
   it('no se puede cancelar una sesión ya finalizada', async () => {
+    const adminId = await idDe('admin')
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'finalizada' })
 
-    // Aquí sí usamos el cliente admin a propósito: el caso a probar es la
-    // regla de negocio ("no se puede cancelar lo ya finalizado"), no el
-    // permiso de quién puede cancelar.
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('cancelar_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'faltan_jugadores',
-    })
+    // Aquí sí usamos el admin a propósito: el caso a probar es la regla de
+    // negocio ("no se puede cancelar lo ya finalizado"), no el permiso de
+    // quién puede cancelar.
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya finalizado/i)
@@ -144,11 +140,9 @@ describe('cancelar_entrenamiento', () => {
       .single()
     expect(errorIncidencia).toBeNull()
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('cancelar_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'faltan_jugadores',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
+    )
     expect(error).toBeNull()
 
     const { data: incidenciaActualizada } = await admin

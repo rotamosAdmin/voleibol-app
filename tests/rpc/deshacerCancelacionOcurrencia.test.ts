@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -97,12 +97,9 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
     await cancelarOcurrenciaDePrueba(horarioId, FECHA_OCURRENCIA)
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('deshacer_cancelacion_ocurrencia', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'ya_no_aplica_motivo'])
+    )
     expect(error).toBeNull()
 
     const { data: override } = await admin
@@ -129,17 +126,15 @@ describe('deshacer_cancelacion_ocurrencia', () => {
   // y el guard se saltaba.
   it('un entrenador sin relación con el equipo NI con el horario NO puede deshacer', async () => {
     const principalId = await idDe('entrenadorPrincipal')
+    const ajenoId = await idDe('entrenadorAjeno')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
     await cancelarOcurrenciaDePrueba(horarioId, FECHA_OCURRENCIA)
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('deshacer_cancelacion_ocurrencia', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
 
@@ -153,6 +148,7 @@ describe('deshacer_cancelacion_ocurrencia', () => {
   })
 
   it('rechaza deshacer si esa fecha no estaba cancelada', async () => {
+    const adminId = await idDe('admin')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
@@ -165,18 +161,16 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     // cancelación previa que excluya al propio horario del chequeo).
     const fechaSinCancelar = '2026-06-17'
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('deshacer_cancelacion_ocurrencia', {
-      p_horario_id: horarioId,
-      p_fecha: fechaSinCancelar,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, fechaSinCancelar, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/no estaba cancelada/i)
   })
 
   it('rechaza deshacer si otro entrenamiento ya ocupa el hueco liberado', async () => {
+    const adminId = await idDe('admin')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const otroEquipoId = await crearEquipoDePrueba()
@@ -193,12 +187,9 @@ describe('deshacer_cancelacion_ocurrencia', () => {
       estado: 'pendiente',
     })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('deshacer_cancelacion_ocurrencia', {
-      p_horario_id: horarioId,
-      p_fecha: FECHA_OCURRENCIA,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, FECHA_OCURRENCIA, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya no se puede deshacer/i)

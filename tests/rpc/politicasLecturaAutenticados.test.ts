@@ -5,12 +5,22 @@ import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { clienteComo } from '../setup/clienteComo'
 import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
 
-// Regresión de la techdebt #150: 6 policies usan auth.role() = 'authenticated'
-// en vez de auth.uid() — 5 de lectura ("Lectura para autenticados" en
-// canchas/equipos/pabellones/horarios_recurrentes/horarios_ocurrencias_canceladas)
-// más la de inserción de incidencias generales. El equivalente propuesto,
-// app_current_user_id() IS NOT NULL, debe seguir distinguiendo anónimo
-// (auth.uid() NULL, app.current_user_id sin fijar) de autenticado.
+// Regresión de la techdebt #157 (cierre de la #119): estas policies usan
+// app_current_user_id() IS NOT NULL (antes auth.role() = 'authenticated',
+// techdebt #150) para distinguir autenticado de anónimo. Mientras
+// app_current_user_id() cayera a auth.uid(), un cliente autenticado vía
+// PostgREST sí tenía identidad y veía las filas — ese era el comportamiento
+// que este fichero comprobaba antes de retirar el fallback.
+//
+// Ahora que se ha retirado (app_current_user_id() nunca cae a auth.uid()) y
+// que ningún llamador de la app sigue leyendo estas tablas vía PostgREST
+// (todo pasa por lib/db/, que fija app.current_user_id explícitamente —
+// techdebt #171/#173), el invariante correcto es el contrario: un cliente
+// PostgREST deja de tener identidad SIEMPRE, esté autenticado o no. Este
+// test documenta y protege ese cambio de contrato — si alguna de estas
+// aserciones empezara a fallar (un autenticado volviendo a ver filas),
+// significaría que el fallback ha vuelto o que algo sigue leyendo estas
+// tablas vía PostgREST asumiendo que RLS todavía filtra por usuario.
 
 const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
@@ -28,15 +38,15 @@ async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   return data.id as string
 }
 
-describe('policy "Lectura para autenticados"', () => {
-  it('canchas: autenticado ve la fila, anónimo no ve ninguna', async () => {
+describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', () => {
+  it('canchas: ni autenticado ni anónimo ven la fila', async () => {
     const autenticado = await clienteComo('entrenadorAjeno')
     const { data: dataAuth, error: errorAuth } = await autenticado
       .from('canchas')
       .select('id')
       .eq('id', CANCHA_SEED_ID)
     expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(1)
+    expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('canchas')
@@ -46,14 +56,14 @@ describe('policy "Lectura para autenticados"', () => {
     expect(dataAnon).toHaveLength(0)
   })
 
-  it('pabellones: autenticado ve la fila, anónimo no ve ninguna', async () => {
+  it('pabellones: ni autenticado ni anónimo ven la fila', async () => {
     const autenticado = await clienteComo('entrenadorAjeno')
     const { data: dataAuth, error: errorAuth } = await autenticado
       .from('pabellones')
       .select('id')
       .eq('id', PABELLON_SEED_ID)
     expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(1)
+    expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('pabellones')
@@ -63,7 +73,7 @@ describe('policy "Lectura para autenticados"', () => {
     expect(dataAnon).toHaveLength(0)
   })
 
-  it('equipos: autenticado ve la fila, anónimo no ve ninguna', async () => {
+  it('equipos: ni autenticado ni anónimo ven la fila', async () => {
     const id = randomUUID()
     const { error: errorInsert } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
     expect(errorInsert).toBeNull()
@@ -71,14 +81,14 @@ describe('policy "Lectura para autenticados"', () => {
     const autenticado = await clienteComo('entrenadorAjeno')
     const { data: dataAuth, error: errorAuth } = await autenticado.from('equipos').select('id').eq('id', id)
     expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(1)
+    expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('equipos').select('id').eq('id', id)
     expect(errorAnon).toBeNull()
     expect(dataAnon).toHaveLength(0)
   })
 
-  it('horarios_recurrentes: autenticado ve la fila, anónimo no ve ninguna', async () => {
+  it('horarios_recurrentes: ni autenticado ni anónimo ven la fila', async () => {
     const equipoId = randomUUID()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
 
@@ -99,7 +109,7 @@ describe('policy "Lectura para autenticados"', () => {
       .select('id')
       .eq('id', horarioId)
     expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(1)
+    expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('horarios_recurrentes')
@@ -109,7 +119,7 @@ describe('policy "Lectura para autenticados"', () => {
     expect(dataAnon).toHaveLength(0)
   })
 
-  it('horarios_ocurrencias_canceladas: autenticado ve la fila, anónimo no ve ninguna', async () => {
+  it('horarios_ocurrencias_canceladas: ni autenticado ni anónimo ven la fila', async () => {
     const equipoId = randomUUID()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
 
@@ -137,7 +147,7 @@ describe('policy "Lectura para autenticados"', () => {
       .select('horario_recurrente_id')
       .eq('horario_recurrente_id', horarioId)
     expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(1)
+    expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('horarios_ocurrencias_canceladas')
@@ -148,7 +158,7 @@ describe('policy "Lectura para autenticados"', () => {
   })
 })
 
-describe('policy "Cualquier autenticado puede reportar una incidencia" (auth.role())', () => {
+describe('policy "Cualquier autenticado puede reportar una incidencia" — vía PostgREST, sin fallback', () => {
   it('un usuario anónimo no puede insertar una incidencia general', async () => {
     const { error } = await clienteAnonimo().from('incidencias').insert({
       pabellon_id: PABELLON_SEED_ID,
@@ -159,7 +169,7 @@ describe('policy "Cualquier autenticado puede reportar una incidencia" (auth.rol
     expect(error).not.toBeNull()
   })
 
-  it('un usuario autenticado sí puede insertar una incidencia general propia', async () => {
+  it('un usuario autenticado tampoco puede insertar una incidencia general vía PostgREST', async () => {
     const ajenoId = await idDe('entrenadorAjeno')
     const cliente = await clienteComo('entrenadorAjeno')
     const { error } = await cliente.from('incidencias').insert({
@@ -169,6 +179,6 @@ describe('policy "Cualquier autenticado puede reportar una incidencia" (auth.rol
       estado: 'abierta',
       reportado_por: ajenoId,
     })
-    expect(error).toBeNull()
+    expect(error).not.toBeNull()
   })
 })

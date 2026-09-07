@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -77,11 +77,10 @@ describe('reasignar_sesion', () => {
       entrenadorRealId: ajenoId,
     })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: principalId,
-    })
+    const adminId = await idDe('admin')
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, principalId])
+    )
     expect(error).toBeNull()
 
     const { data: sesion } = await admin
@@ -103,11 +102,9 @@ describe('reasignar_sesion', () => {
       entrenadorRealId: principalId,
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: secundarioId,
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, secundarioId])
+    )
     expect(error).toBeNull()
   })
 
@@ -123,17 +120,16 @@ describe('reasignar_sesion', () => {
       entrenadorRealId: ajenoId,
     })
 
-    const cliente = await clienteComo('entrenadorSecundario')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: principalId,
-    })
+    const { error } = await ejecutarComo(secundarioId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, principalId])
+    )
     expect(error).toBeNull()
   })
 
   it('un entrenador sin relación con el equipo NO puede reasignar', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const secundarioId = await idDe('entrenadorSecundario')
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba({
       entrenadorPrincipalId: principalId,
       entrenadorSecundarioId: secundarioId,
@@ -145,11 +141,9 @@ describe('reasignar_sesion', () => {
       entrenadorRealId: principalId,
     })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: secundarioId,
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, secundarioId])
+    )
     expect(error).not.toBeNull()
   })
 
@@ -161,14 +155,13 @@ describe('reasignar_sesion', () => {
   it('un entrenador sin relación con el equipo NO puede reasignar una sesión sin entrenador asignado ni real', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const secundarioId = await idDe('entrenadorSecundario')
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: secundarioId,
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, secundarioId])
+    )
 
     expect(error).not.toBeNull()
 
@@ -181,15 +174,14 @@ describe('reasignar_sesion', () => {
   })
 
   it('reasignar una sesión cancelada se rechaza explícitamente', async () => {
+    const adminId = await idDe('admin')
     const equipoId = await crearEquipoDePrueba()
     const secundarioId = await idDe('entrenadorSecundario')
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'cancelada' })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: secundarioId,
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, secundarioId])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/no se puede reasignar un entrenamiento cancelado/i)
@@ -206,11 +198,10 @@ describe('reasignar_sesion', () => {
       entrenadorRealId: ajenoId,
     })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('reasignar_sesion', {
-      p_sesion_id: sesionId,
-      p_nuevo_entrenador_id: principalId,
-    })
+    const adminId = await idDe('admin')
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select reasignar_sesion($1, $2)', [sesionId, principalId])
+    )
     expect(error).toBeNull()
 
     const { data: historial } = await admin

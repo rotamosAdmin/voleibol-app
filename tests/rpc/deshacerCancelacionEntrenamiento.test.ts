@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -103,11 +103,9 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       fechaHora: '2026-06-15T10:00:00.000Z',
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { error } = await cliente.rpc('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, 'ya_no_aplica_motivo'])
+    )
     expect(error).toBeNull()
 
     const { data: sesion } = await admin
@@ -133,6 +131,7 @@ describe('deshacer_cancelacion_entrenamiento', () => {
   // se saltaba, dejando deshacer a cualquier entrenador autenticado.
   it('un entrenador sin relación con el equipo NO puede deshacer la cancelación', async () => {
     const principalId = await idDe('entrenadorPrincipal')
+    const ajenoId = await idDe('entrenadorAjeno')
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const sesionId = await crearSesionDePrueba({
       equipoId,
@@ -140,11 +139,9 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       motivoCancelacion: 'faltan_jugadores',
     })
 
-    const cliente = await clienteComo('entrenadorAjeno')
-    const { error } = await cliente.rpc('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(ajenoId, (client) =>
+      client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
 
@@ -153,20 +150,20 @@ describe('deshacer_cancelacion_entrenamiento', () => {
   })
 
   it('rechaza deshacer si la sesión no está cancelada', async () => {
+    const adminId = await idDe('admin')
     const equipoId = await crearEquipoDePrueba()
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: sesionId,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/no está cancelada/i)
   })
 
   it('rechaza deshacer si otro entrenamiento ya ocupa el hueco liberado', async () => {
+    const adminId = await idDe('admin')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const otroEquipoId = await crearEquipoDePrueba()
@@ -188,11 +185,9 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       fechaHora: '2026-06-15T10:30:00.000Z',
     })
 
-    const cliente = await clienteComo('admin')
-    const { error } = await cliente.rpc('deshacer_cancelacion_entrenamiento', {
-      p_sesion_id: sesionCanceladaId,
-      p_motivo: 'ya_no_aplica_motivo',
-    })
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionCanceladaId, 'ya_no_aplica_motivo'])
+    )
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya no se puede deshacer/i)

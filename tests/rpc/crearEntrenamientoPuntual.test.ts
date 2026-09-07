@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { clienteComo } from '../setup/clienteComo'
+import { ejecutarComo } from '../setup/ejecutarComo'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -55,12 +55,12 @@ describe('crear_entrenamiento_puntual', () => {
     const equipoId = await crearEquipoDePrueba()
     const principalId = await idDe('entrenadorPrincipal')
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
-      p_equipo_id: equipoId,
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T10:00:00.000Z',
-      p_balones_recibidos: 5,
+    const { data: sesionId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoId, canchaId, '2026-06-15T10:00:00.000Z', 5]
+      )
+      return rows[0].id
     })
 
     expect(error).toBeNull()
@@ -80,6 +80,7 @@ describe('crear_entrenamiento_puntual', () => {
   })
 
   it('si hay solapamiento con otra sesión en la misma cancha, marca conflicto_aviso en ambas y crea una incidencia — sin bloquear la creación', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoExistente = await crearEquipoDePrueba()
     const equipoNuevo = await crearEquipoDePrueba()
@@ -97,12 +98,12 @@ describe('crear_entrenamiento_puntual', () => {
       .select('id')
       .single()
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data: sesionNuevaId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
-      p_equipo_id: equipoNuevo,
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T10:30:00.000Z', // se solapa con la anterior
-      p_balones_recibidos: 5,
+    const { data: sesionNuevaId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoNuevo, canchaId, '2026-06-15T10:30:00.000Z', 5] // se solapa con la anterior
+      )
+      return rows[0].id
     })
 
     // El aviso es "blando": la creación nunca se bloquea, aunque haya conflicto.
@@ -134,6 +135,7 @@ describe('crear_entrenamiento_puntual', () => {
   })
 
   it('detecta conflicto contra un horario recurrente vigente aunque su sesión de ese día no se haya generado todavía', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoHorario = await crearEquipoDePrueba()
     const equipoNuevo = await crearEquipoDePrueba()
@@ -151,12 +153,12 @@ describe('crear_entrenamiento_puntual', () => {
     })
 
     // 2026-06-15 es lunes. 08:30 UTC cae dentro de la franja del horario (08:00–09:30 UTC).
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
-      p_equipo_id: equipoNuevo,
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T08:30:00.000Z',
-      p_balones_recibidos: 5,
+    const { data: sesionId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoNuevo, canchaId, '2026-06-15T08:30:00.000Z', 5]
+      )
+      return rows[0].id
     })
 
     expect(error).toBeNull()
@@ -171,6 +173,7 @@ describe('crear_entrenamiento_puntual', () => {
   })
 
   it('no genera aviso si esa ocurrencia del horario recurrente ya estaba cancelada de antemano', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
     const equipoHorario = await crearEquipoDePrueba()
     const equipoNuevo = await crearEquipoDePrueba()
@@ -195,12 +198,12 @@ describe('crear_entrenamiento_puntual', () => {
       motivo: 'ausencia_entrenador',
     })
 
-    const cliente = await clienteComo('entrenadorPrincipal')
-    const { data: sesionId, error } = await cliente.rpc('crear_entrenamiento_puntual', {
-      p_equipo_id: equipoNuevo,
-      p_cancha_id: canchaId,
-      p_fecha_hora: '2026-06-15T08:30:00.000Z',
-      p_balones_recibidos: 5,
+    const { data: sesionId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoNuevo, canchaId, '2026-06-15T08:30:00.000Z', 5]
+      )
+      return rows[0].id
     })
 
     expect(error).toBeNull()

@@ -29,7 +29,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Auth | Supabase Auth |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Supabase SDK |
-| Migraciones | Convivencia `pg` + Supabase |
+| Migraciones | `node-pg-migrate` (`migrations/`) |
 
 ---
 
@@ -156,6 +156,15 @@ Todo el acceso a datos del servidor (lecturas y escrituras, en `page.tsx`,
 La conexión desactiva el parseo automático de `date`/`timestamp`/`timestamptz`
 a `Date` de JavaScript, para que el driver devuelva el mismo formato de texto
 ISO que el SDK de Supabase.
+
+## Identidad del usuario actual
+
+`app_current_user_id()` devuelve el `uuid` del usuario para el que las
+policies RLS y las funciones `SECURITY DEFINER` evalúan permisos. Solo
+resuelve un valor dentro de una transacción que lo haya fijado
+explícitamente con `set_config('app.current_user_id', ...)`
+(`lib/db/conTransaccion()`); en cualquier otra conexión —incluida cualquier
+petición que llegue vía PostgREST— devuelve `NULL`.
 
 ## Supabase SDK
 
