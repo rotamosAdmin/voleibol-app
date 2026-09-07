@@ -1,7 +1,28 @@
 # Arquitectura del proyecto
 
-> Reconstruida por inspección directa del código. Fuente de verdad: el propio
-> repositorio. No se documenta nada que no exista en el código.
+> Referencia de la estructura del código.
+> Fuente de verdad: el propio repositorio.
+
+## Alcance
+
+Este documento describe exclusivamente la organización del código y la responsabilidad de cada módulo.
+
+Incluye:
+
+- estructura de carpetas
+- componentes
+- rutas
+- utilidades compartidas
+- relaciones entre módulos
+
+No incluye:
+
+- historia de bugs
+- cronología de implementación
+- decisiones descartadas
+- backlog
+
+Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
 ## Árbol comentado
 
@@ -13,26 +34,26 @@ voleibol-app/
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
-│   ├── notificarIncidencia.ts # Envío de emails (nodemailer + Gmail SMTP): notificarIncidencia() (nueva incidencia), notificarConflictoResuelto() (conflicto ya resuelto), notificarHuecoLiberado() (aviso a los demás entrenadores al cancelar un entrenamiento), notificarHuecoOcupado() (aviso simétrico al deshacer una cancelación) y notificarCambioEntrenadorSesion() (aviso al entrenador que pierde la sesión de hoy cuando el admin cambia el entrenador habitual y decide que afecte también a hoy, issue #79)
+│   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
 │   ├── motivosDeshacerCancelacion.ts # Catálogo de motivos al deshacer una cancelación (lista fija de 2: ya no aplica el motivo / se canceló por error)
 │   ├── diasSemana.ts          # Catálogo de días de la semana (orden de visualización lunes→domingo)
-│   ├── ordenarCanchas.ts      # ordenarCanchas()/ordenarPabellonesConCanchas(): orden natural numérico por nombre de cancha (localeCompare 'es' con numeric:true — "Pista 2" antes que "Pista 10", nunca comparación de texto carácter a carácter), aplicado tras cada consulta de pabellones+canchas en vez de en el esquema (la tabla `canchas` no tiene columna de orden ni ninguna función la ordena — issue #86, "Pista 2" aparecía antes que "Pista 1" en los selectores por venir en orden de creación en base de datos)
-│   ├── rolEntrenador.ts       # rolEntrenadorEquipo(): calcula el rol de un entrenador respecto a un equipo (Entrenador principal / Segundo entrenador / Entrenador temporal / Sin asignar) — usado por ambos cuadrantes (admin y entrenador) para mostrar quién lleva de verdad cada entrada, en vez de siempre el principal del equipo (issue #71)
+│   ├── ordenarCanchas.ts      # Ordenación natural de canchas y pabellones para toda la aplicación.
+│   ├── rolEntrenador.ts       # Calcula el rol efectivo de un entrenador respecto a un equipo (principal, segundo, temporal o sin asignar).
 │   ├── sincronizarEntrenadorHorario.ts # useDecisionCambioEntrenador(): hook de estado — ANTES de guardar un cambio de entrenador_habitual_id, pedirDecision() comprueba (RPC comprobar_reasignacion_sesion_planificada_hoy) si la sesión de HOY ya materializada y sin arrancar (pendiente/en_curso) está reasignada a un tercero distinto del candidato; si lo está, expone `conflicto` para que el componente muestre ModalConflictoEntrenadorHabitual (tres opciones: cambiar también hoy / solo futuros entrenamientos / cancelar toda la operación sin guardar nada) y decidir() resuelve la promesa pendiente con la elección del admin, en vez de guardar primero y preguntar después (bug #71, ampliada en la feature #79, con un modal propio tras probar que dos confirm() encadenados eran demasiado trabajo). sincronizarEntrenadorSesionDeHoy(): tras guardar, aplica la decisión (RPC sincronizar_entrenador_sesion_planificada_hoy) y, si de verdad sustituye a un entrenador ya reasignado, dispara el email de aviso al saliente (notificarCambioEntrenadorSesion)
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
-│   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos (issue #8), extraída de las antiguas rutas /api/auth/* al migrarlas a Server Actions (techdebt #118): comprobarBloqueoTrasLogin(userId) y perfilEstaBloqueado(userId) reciben el id de la sesión propia; comprobarAccesoBloqueadoPorEmail(email) no tiene sesión todavía. Desde la techdebt #151 las tres consultan `perfiles`/`historial_intentos_acceso_bloqueado` vía `lib/db/conTransaccion()` (antes recibían un SupabaseClient/usaban la service role key) — ver docs/DATABASE.md
-│   ├── actions/auth.ts        # Primeros Server Actions ('use server') del repo (techdebt #118): cerrarSesion(), iniciarSesion(), solicitarRecuperacion(), restablecerContrasena() — usan crearClienteSupabaseServidor() y las funciones de lib/auth/accesoBloqueado.ts; sustituyen las llamadas directas al SDK de Supabase que antes hacían login/recuperar-contrasena/restablecer-contrasena/BotonCerrarSesion(Admin)
-│   └── db/                    # Driver Postgres directo (techdebt #149, infraestructura de la épica #33 fase 2 — ver docs/DATABASE.md): pool.ts (Pool de `pg` contra DATABASE_URL) y conTransaccion.ts (BEGIN/SET LOCAL vía set_config/COMMIT-ROLLBACK). Llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + importación/exportación CSV — último escritor de horarios_recurrentes que quedaba en Supabase) y la #155 (cancelarCuadrante/deshacerCancelacionCuadrante del módulo Cuadrante) — convive con lib/supabaseServer.ts/supabaseAdmin.ts para el resto de módulos hasta que las siguientes sub-issues de la #119 migren uno a uno
-├── migrations/                 # Migraciones `node-pg-migrate` (techdebt #149), vacío por ahora — convive con supabase/migrations/, que sigue siendo la fuente real hasta que se retire en una sub-issue posterior de la #119
+│   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
+│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación y restablecimiento de contraseña.
+│   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
+├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── app/
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
-│   ├── login/page.tsx           # Llama al Server Action iniciarSesion() (lib/actions/auth.ts, techdebt #118); un perfil desactivado recibe el mismo error que unas credenciales incorrectas (issue #8)
-│   ├── recuperar-contrasena/page.tsx # Llama al Server Action solicitarRecuperacion() (lib/actions/auth.ts); si el email pertenece a un perfil inactivo, no se envía el correo pero el mensaje de éxito en pantalla no cambia (issue #8)
-│   ├── restablecer-contrasena/page.tsx # Llama al Server Action restablecerContrasena() (lib/actions/auth.ts); un perfil desactivado (sesión temporal del enlace) no puede fijar contraseña nueva (issue #8)
+│   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions.
+│   ├── recuperar-contrasena/page.tsx # Solicitud de recuperación de contraseña.
+│   ├── restablecer-contrasena/page.tsx # Restablecimiento de contraseña mediante enlace seguro.
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
 │   │   ├── page.tsx             # Resumen (contadores)
@@ -40,7 +61,7 @@ voleibol-app/
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
 │   │   ├── horarios/            # CRUD horarios recurrentes (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
-│   │   ├── cuadrante/           # Cuadrante semanal editable en origen + importar/exportar CSV + borrado de puntuales; muestra las ocurrencias canceladas con etiqueta "Cancelado" (no las oculta, a diferencia del cuadrante del entrenador). Cada entrada muestra el entrenador real (sesión materializada) o habitual (horario sin sesión aún) con su rol correcto, mismo mecanismo que el cuadrante de entrenador (lib/rolEntrenador.ts + nombres_perfiles(), issue #71)
+│   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
@@ -51,7 +72,7 @@ voleibol-app/
 │   │   ├── sesion/[id]/          # Pantalla de sesión: contadores de balones, reasignar, cancelar (con motivo obligatorio, permiso ampliado a principal/secundario del equipo), deshacer cancelación, finalizar
 │   │   ├── puntual/              # Crear entrenamiento puntual
 │   │   ├── incidencia/nueva/     # Reportar incidencia (de sesión, de partido, o general)
-│   │   └── cuadrante/            # Cuadrante semanal de solo lectura, con botón "Cancelar" por sesión (entrenador principal/secundario del equipo, o quien de verdad la lleve aunque sea un tercero — "Entrenador temporal", issue #80: puedeActuar compara usuarioId también contra el entrenadorId ya calculado para el rol de la entrada, no solo contra el principal/secundario), incluidas ocurrencias futuras de un horario planificado aún sin sesión generada (RPC cancelar_ocurrencia_horario, vía horarios_ocurrencias_canceladas — no crea ninguna sesión; esa RPC y deshacer_cancelacion_ocurrencia aceptan también horarios_recurrentes.entrenador_habitual_id = auth.uid(), issue #80). Las ocurrencias ya canceladas NO se ocultan (a diferencia del diseño original de issue #4): se muestran con etiqueta "Cancelado" + motivo, y con botón "Deshacer" mientras el hueco siga libre ("Hueco ocupado" si no). Cada entrada muestra el entrenador que de verdad la lleva (entrenador_real_id de la sesión materializada, o entrenador_habitual_id del horario si aún no hay sesión — nunca solo el principal del equipo) con su rol correcto (lib/rolEntrenador.ts); los nombres se resuelven de una vez con la RPC nombres_perfiles() (issue #71 — antes un join embebido a perfiles devolvía "Sin asignar" para cualquier entrenador que no fuera el propio principal, por el RLS de perfiles)
+│   │   └── cuadrante/            # Cuadrante semanal del entrenador con cancelación y deshacer de entrenamientos autorizados.
 │   │       ├── BotonCancelarCuadrante.tsx # Cliente: selector de motivo + llamada a cancelar_entrenamiento o cancelar_ocurrencia_horario según si la ocurrencia ya tiene sesión generada; tras cancelar, dispara los emails de "conflicto resuelto" (si aplica) y "hueco liberado" — se reutiliza también desde app/entrenador/page.tsx (import fuera de su carpeta) para el botón de la lista de hoy
 │   │       └── BotonDeshacerCuadrante.tsx # Cliente: selector de motivo (2 valores) + llamada a deshacer_cancelacion_entrenamiento o deshacer_cancelacion_ocurrencia; tras deshacer, dispara el email de "hueco ocupado"
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
@@ -64,7 +85,7 @@ voleibol-app/
 │   └── escudo.png                # Escudo real del club (el resto son SVG de ejemplo de create-next-app)
 ├── tests/
 │   ├── rpc/, api/, lib/, seed.test.ts # Proyecto "integracion" (Supabase local real) — ver sección "Tests"
-│   ├── components/                # Proyecto "componentes" (jsdom + Supabase mockeado, techdebt #68)
+│   ├── components/                # Tests funcionales de componentes React en entorno jsdom.
 │   └── setup/                     # globalSetup/mockNextHeaders (solo "integracion") y seedUsuarios/clienteComo
 ├── docs/
 │   ├── schema.sql                 # Volcado del esquema de Supabase — fuente de verdad de la base de datos
@@ -73,11 +94,11 @@ voleibol-app/
 │   ├── CURRENT_STATE.md           # Estado actual del desarrollo
 │   ├── TODO.md                    # Backlog pendiente
 │   ├── PROJECT_HISTORY.md         # Contexto funcional e histórico (no técnico)
-│   ├── historico/                 # Versiones completas anteriores de docs reestructurados (ignorado por git, techdebt #129)
+│   ├── historico/                 # Copias locales de documentación anterior (ignorado por Git).
 │   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría (excluido de la documentación del proyecto, ver CLAUDE.md)
 ├── .github/
 │   └── workflows/
-│       └── tests.yml               # CI: en cada push/PR a main, levanta Supabase local y corre `npm run test` (issue #66)
+│       └── tests.yml               # Integración continua: levanta Supabase local y ejecuta la suite completa de tests.
 └── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
 ```
 

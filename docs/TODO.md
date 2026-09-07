@@ -8,241 +8,324 @@
 > cada bug y deuda técnica ya cerrados — queda conservada en
 > `docs/historico/TODO.md` (ignorado por git, solo local).
 
+## Alcance
+
+Este documento contiene únicamente trabajo pendiente.
+
+Cada entrada debe describir:
+
+- el objetivo
+- la prioridad
+- los archivos afectados (si se conocen)
+- el impacto esperado
+
+No documenta funcionalidades implementadas, bugs ya resueltos ni decisiones históricas. Esa información pertenece a `CURRENT_STATE.md` y `PROJECT_HISTORY.md`.
+
+---
+
+## Plantilla obligatoria para nuevas tareas
+
+Toda nueva entrada del backlog debe escribirse con este formato:
+
+### Título de la tarea
+
+**Prioridad:** Alta / Media / Baja / Deuda técnica
+
+**Objetivo**
+
+Descripción breve de lo que debe conseguirse.
+
+**Archivos afectados**
+
+- archivo1
+- archivo2
+
+**Impacto**
+
+Explicación breve del beneficio o del riesgo que resuelve.
+
 ## Prioridad alta
 
-- **Construir la interfaz de partidos.**
-  Descripción: la tabla `partidos` existe con RLS y `tipo_balon` ya
-  preparado, pero no hay ninguna pantalla de alta/edición/listado. Es la
-  única funcionalidad del MVP original completamente sin construir.
-  Archivos afectados: nuevo `app/admin/partidos/*`, posiblemente
-  `app/entrenador/partido/*`; reutiliza patrones de `sesiones` (contadores
-  de balones, incidencias) y las RPC `balones_disponibles_cancha`.
-  Dificultad: 4/5. Impacto: alto (cierra el alcance original del MVP).
+### Construir la interfaz de partidos
 
-- **Confirmar el despliegue en producción.**
-  Descripción: no se encuentra `vercel.json` ni ninguna referencia de
-  despliegue en el repositorio (la issue #66 añadió CI de tests,
-  `.github/workflows/tests.yml`, pero no despliega nada). No se puede
-  verificar desde aquí si la app está publicada. Si no lo está, es el único
-  paso que falta para que sea usable fuera de desarrollo local.
-  Archivos afectados: ninguno en el repo — configuración externa (variables
-  de entorno en el proveedor de hosting, apuntando al mismo proyecto de
-  Supabase que `.env.local`).
-  Dificultad: 2/5. Impacto: alto.
+**Prioridad:** Alta
+
+**Objetivo**
+
+Implementar la gestión completa de partidos utilizando la tabla `partidos` ya existente, incluyendo alta, edición, listado y gestión de balones.
+
+**Archivos afectados**
+
+- app/admin/partidos/*
+- app/entrenador/partido/*
+
+**Impacto**
+
+Completa el único módulo funcional del MVP que todavía no tiene interfaz.
+
+---
+
+### Desplegar la aplicación en producción
+
+**Prioridad:** Alta
+
+**Objetivo**
+
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe.
+
+**Archivos afectados**
+
+- Configuración del proveedor de hosting
+- Variables de entorno
+
+**Impacto**
+
+Permite utilizar la aplicación fuera del entorno de desarrollo local.
 
 ## Prioridad media
 
-- **`enviarEnlaceRestablecerContrasena` no comprueba que quien llama sea
-  admin (issue #161).**
-  Descripción: a diferencia de `actualizarNombreEntrenador`/
-  `alternarActivoEntrenador` (mismo fichero), esta función no toca ninguna
-  tabla de `public` — nunca dependió de RLS para protegerse, y hoy no tiene
-  ningún chequeo de rol propio. El único control de acceso es que el botón
-  que la llama solo aparece en `/admin/entrenadores`, pero una Server Action
-  es un endpoint invocable directamente sin pasar por esa pantalla:
-  cualquier entrenador autenticado (no admin) puede hoy disparar un email de
-  restablecimiento de contraseña a cualquier dirección. Detectado al
-  auditar la techdebt #151, fuera de su alcance (no toca `perfiles`/
-  `historial_intentos_acceso_bloqueado`).
-  Archivos afectados: `app/admin/entrenadores/actions.ts`
-  (`enviarEnlaceRestablecerContrasena`).
-  Dificultad: 1/5 (mismo patrón de chequeo de `es_admin()` ya usado en el
-  resto de funciones del fichero). Impacto: medio (requiere ya estar
-  autenticado como entrenador, no es explotable desde fuera, pero permite a
-  cualquier entrenador hostigar a otro con emails de restablecimiento).
+### Restringir el restablecimiento de contraseña a administradores
 
-- **Crear RPC para las transiciones de `estado` pendiente→en_curso y
-  →finalizada, y retirar `estado` del `GRANT UPDATE` de columnas de `sesiones`.**
-  Descripción: la deuda técnica #50 acotó el `UPDATE` directo de `sesiones`
-  (para `anon`/`authenticated`) a nivel de columna, pero dejó `estado` dentro
-  de las columnas permitidas porque esas dos transiciones (abrir sesión,
-  finalizar entrenamiento) no tenían RPC propia — a diferencia de
-  cancelar/deshacer/reasignar, que sí la tienen. Riesgo residual menor: un
-  `entrenador_real_id` podría en teoría poner `estado` en un valor inesperado
-  sin pasar por `cancelar_entrenamiento()` (sin motivo ni histórico). Cerrarlo
-  del todo requiere dos RPC `SECURITY DEFINER` nuevas (mismo patrón que las
-  existentes) y migrar los 3 puntos que hoy hacen `.update({estado})` directo.
-  Archivos afectados: `docs/schema.sql` (nuevas RPC + `GRANT UPDATE` sin
-  `estado`), `app/entrenador/sesion/[id]/page.tsx`,
-  `app/entrenador/sesion/[id]/PantallaSesion.tsx`.
-  Dificultad: 3/5. Impacto: bajo (refuerzo defensivo adicional, no hay
-  explotación conocida desde la UI actual).
+**Prioridad:** Media
 
-- **Separar "gestor de material" de "gestor de entrenamientos".**
-  Descripción: hoy el rol `admin` concentra todo el control. Si estas
-  responsabilidades acaban en manos distintas, hará falta un segundo rol con
-  permisos más acotados.
-  Archivos afectados: `perfiles.rol` (nuevo valor de check), la mayoría de
-  las policies de `docs/schema.sql`, `admin/layout.tsx`.
-  Dificultad: 4/5. Impacto: medio (no bloquea nada hoy).
+**Objetivo**
 
-- **Notificación por Telegram al gestor de material.**
-  Descripción: alternativa más inmediata que el email. No hay ninguna
-  integración de Telegram en el código actual.
-  Archivos afectados: `lib/notificarIncidencia.ts` (`notificarIncidencia()`,
-  añadir envío), nueva variable de entorno para el token del bot y el
-  `chat_id`.
-  Dificultad: 2/5. Impacto: medio.
+Impedir que un entrenador autenticado pueda invocar la Server Action de envío de enlaces de restablecimiento para otros usuarios.
 
-- **Aviso proactivo de sesiones no registradas.**
-  Descripción: no hay ningún job/cron ni ruta que revise sesiones sin
-  registrar y avise por email o Telegram — depende hoy de que el admin entre
-  a mirar `/admin/estadisticas`.
-  Archivos afectados: nueva ruta API + tarea programada (el proyecto no
-  tiene ningún mecanismo de cron configurado en el repo).
-  Dificultad: 3/5. Impacto: medio.
+**Archivos afectados**
 
-- **Emails con remitente propio del club.**
-  Descripción: el envío de incidencias sigue usando Gmail SMTP personal
-  (`smtp.gmail.com` hardcodeado en `lib/notificarIncidencia.ts`), no un
-  dominio propio del club.
-  Archivos afectados: `lib/notificarIncidencia.ts`. Depende de que el club
-  consiga un dominio propio (restricción externa, no técnica).
-  Dificultad: 2/5. Impacto: bajo/medio (cosmético, no funcional).
+- app/admin/entrenadores/actions.ts
+
+**Impacto**
+
+Refuerzo de seguridad. Evita el envío indebido de correos de restablecimiento.
+
+---
+
+### Crear RPC para las transiciones de estado de las sesiones
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Sustituir las actualizaciones directas del campo `estado` por funciones SQL específicas para iniciar y finalizar sesiones.
+
+**Archivos afectados**
+
+- docs/schema.sql
+- app/entrenador/sesion/[id]/page.tsx
+- app/entrenador/sesion/[id]/PantallaSesion.tsx
+
+**Impacto**
+
+Mejora la integridad del modelo y elimina escrituras directas sobre `estado`.
+
+---
+
+### Separar el rol de gestor de material del administrador
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Introducir un segundo rol con permisos específicos para la gestión de material y estadísticas.
+
+**Archivos afectados**
+
+- perfiles
+- Policies RLS
+- app/admin/layout.tsx
+
+**Impacto**
+
+Permite distribuir responsabilidades entre distintos perfiles de usuario.
+
+---
+
+### Añadir notificaciones por Telegram
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Incorporar el envío de avisos al gestor de material mediante un bot de Telegram.
+
+**Archivos afectados**
+
+- lib/notificarIncidencia.ts
+- Variables de entorno
+
+**Impacto**
+
+Ofrece una vía de notificación inmediata además del correo electrónico.
+
+---
+
+### Avisar automáticamente de sesiones sin registrar
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Crear un proceso programado que detecte entrenamientos pendientes de registrar y envíe un aviso.
+
+**Archivos afectados**
+
+- Nueva ruta API
+- Tarea programada
+
+**Impacto**
+
+Reduce la necesidad de revisar manualmente las estadísticas.
+
+---
+
+### Utilizar un remitente propio del club para los emails
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Sustituir el envío mediante Gmail por un dominio propio del club.
+
+**Archivos afectados**
+
+- lib/notificarIncidencia.ts
+
+**Impacto**
+
+Mejora la imagen institucional y la entregabilidad del correo.
 
 ## Prioridad baja
 
-- **Que una ocurrencia cancelada solo se vea, en el cuadrante del
-  entrenador, para quien la canceló (no para todos).**
-  Descripción: desde la corrección de "deshacer desde el propio cuadrante",
-  cualquier entrenador con permiso sobre el equipo (principal o secundario)
-  ve la etiqueta "Cancelado" y el botón "Deshacer"/"Hueco ocupado" de una
-  ocurrencia cancelada, no solo quien la canceló. El usuario pidió
-  explícitamente dejarlo así por ahora y anotar como mejora futura que solo
-  la vea (o pueda deshacerla) quien la canceló.
-  Archivos afectados: `app/entrenador/cuadrante/page.tsx` (tendría que
-  filtrar por `actor_id` de la última fila `cancelada` en
-  `historial_cancelaciones` para esa sesión/ocurrencia, o guardar
-  `cancelado_por` directamente en `sesiones`/`horarios_ocurrencias_canceladas`
-  para no depender de una consulta extra al histórico).
-  Dificultad: 2/5. Impacto: bajo (cosmético/de alcance, no hay ningún fallo
-  de seguridad: el permiso para deshacer lo sigue exigiendo la RPC).
+### Mostrar las cancelaciones solo al entrenador que las realizó
 
-- **Automatizar "tomar el hueco" desde un enlace en el email de cancelación.**
-  Descripción: hoy `notificarHuecoLiberado()` es puramente informativo — quien
-  quiera aprovechar un hueco liberado tiene que crear su propio entrenamiento
-  puntual a mano desde la app. Se planteó (feature #4) un enlace en el propio
-  email que creara el puntual automáticamente, y se descartó explícitamente
-  por el usuario para esta primera versión: con dos entrenadores pulsando el
-  enlace casi a la vez, ambos podrían "reclamar" el mismo hueco sin que
-  ninguno lo detectara — el flujo completamente manual evita esa condición de
-  carrera sin necesitar ningún candado nuevo en `sesiones`.
-  Archivos afectados: `lib/notificarIncidencia.ts` (`notificarHuecoLiberado`),
-  `app/entrenador/cuadrante/actions.ts` (`cancelarCuadrante`, que la llama),
-  probablemente una nueva ruta que reutilice `crear_entrenamiento_puntual()`
-  tras verificar el hueco.
-  Dificultad: 3/5 (la lógica de creación ya existe; lo difícil es la
-  concurrencia). Impacto: bajo (mejora de comodidad, no bloqueante).
+**Prioridad:** Baja
 
-- **Franja horaria total cedida por pabellón, con aviso si un horario se
-  sale de ella.**
-  Descripción: no existe ningún campo de franja horaria en `pabellones`; hoy
-  la única validación es la detección de solapamientos entre horarios.
-  Archivos afectados: `pabellones` (nuevas columnas), `admin/pabellones/*`,
-  validaciones en `FormularioHorarioEquipo.tsx` / `FilaHorarioEquipo.tsx` /
-  `app/api/importar-horarios`.
-  Dificultad: 3/5. Impacto: bajo (mejora de validación, no bloqueante).
+**Objetivo**
 
-- **Verificar el comportamiento de estadísticas con sesiones canceladas.**
-  Descripción: el backlog heredado describe un problema (cancelar sigue
-  contando como "esperada sin registrar") que no se reproduce leyendo el SQL
-  actual de `estadisticas_entrenadores()` — las sesiones canceladas sí
-  cuentan como "registradas". Confirmar con datos reales si el problema
-  persiste antes de tocar la función.
-  Archivos afectados: `docs/schema.sql` (función `estadisticas_entrenadores`)
-  si finalmente hace falta un cambio.
-  Dificultad: 2/5. Impacto: bajo (a falta de confirmar que el problema
-  exista de verdad).
+Hacer que únicamente el entrenador que canceló una ocurrencia vea la opción de deshacer desde el cuadrante.
 
-- **Condición de carrera entre dos creaciones simultáneas de entrenamiento
-  puntual.**
-  Descripción: el chequeo de conflicto sigue siendo "leer y luego escribir"
-  sin ningún candado ni restricción a nivel de base de datos. Dos creaciones
-  casi simultáneas (dos entrenadores, o el mismo desde dos pestañas) para la
-  misma cancha y horario solapado pueden completarse ambas sin que ninguna
-  detecte a la otra. El aviso de conflicto sigue siendo deliberadamente
-  blando (no bloquea la creación) — esto es sobre la fiabilidad de la
-  detección bajo concurrencia, no sobre si debe bloquear.
-  Archivos afectados: `docs/schema.sql` (tabla `sesiones` — requeriría una
-  restricción `EXCLUDE` con `btree_gist` para cerrarlo de raíz).
-  Dificultad: 3/5. Impacto: bajo (caso límite de concurrencia, no el
-  reportado originalmente).
+**Archivos afectados**
+
+- app/entrenador/cuadrante/page.tsx
+- historial_cancelaciones
+
+**Impacto**
+
+Mejora la experiencia de usuario sin modificar los permisos de seguridad.
+
+---
+
+### Automatizar la reserva de un hueco libre desde el email
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Permitir crear un entrenamiento puntual directamente desde el aviso de hueco libre.
+
+**Archivos afectados**
+
+- lib/notificarIncidencia.ts
+- app/entrenador/cuadrante/actions.ts
+- Nueva ruta de creación
+
+**Impacto**
+
+Reduce pasos para aprovechar cancelaciones, aunque requiere resolver concurrencia.
+
+---
+
+### Definir la franja horaria disponible por pabellón
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Añadir un rango horario máximo por pabellón y validar que los entrenamientos se encuentren dentro de él.
+
+**Archivos afectados**
+
+- pabellones
+- app/admin/pabellones
+- Validaciones de horarios
+
+**Impacto**
+
+Mejora la validación de planificación.
+
+---
+
+### Excluir las sesiones canceladas de las estadísticas
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Verificar con datos reales el comportamiento actual y, si procede, modificar la función SQL para excluir las sesiones canceladas del cálculo de cumplimiento.
+
+**Archivos afectados**
+
+- docs/schema.sql
+
+**Impacto**
+
+Evita introducir cambios innecesarios en la lógica de estadísticas.
+
+---
+
+### Resolver la condición de carrera en entrenamientos puntuales
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Garantizar que dos creaciones simultáneas no puedan reservar el mismo hueco horario.
+
+**Archivos afectados**
+
+- docs/schema.sql
+- sesiones
+
+**Impacto**
+
+Aumenta la robustez bajo concurrencia.
 
 ## Deuda técnica
 
-- **Renombrar `horarios_recurrentes` / `horario_recurrente_id` a "planificado"
-  en el modelo de datos.**
-  Descripción: la feature #18 cambió la terminología visible en el front de
-  "recurrente" a "planificado" (admin y entrenador), pero deliberadamente no
-  tocó el modelo de datos — así lo pedía el propio criterio de aceptación de
-  esa feature. Queda una divergencia consciente entre lo que ve el usuario
-  ("planificado") y el nombre real en base de datos (`recurrente`), que debe
-  cerrarse en una tarea propia para no confundir a quien lea el esquema en el
-  futuro.
-  Por qué se pospuso: el radio de impacto es mucho mayor que un cambio de
-  texto — toca prácticamente todas las funciones SQL del esquema (no una
-  tabla aislada), y el despliegue en Supabase es manual (pegar script en el
-  SQL Editor, sin rollback automático). Conviene aislarlo en su propia
-  rama/PR, probarlo a fondo, y poder revertirlo sin arrastrar cambios de UI
-  no relacionados.
-  Objetos a renombrar: tabla `horarios_recurrentes` → `horarios_planificados`;
-  columna `sesiones.horario_recurrente_id` → `horario_planificado_id`; función
-  `borrar_horario_recurrente()` → `borrar_horario_planificado()`; revisar tras
-  el rename si la restricción única `(horario_recurrente_id, fecha_hora)` de
-  `sesiones` conserva un nombre autogenerado con el nombre antiguo.
-  Funciones SQL que referencian el nombre actual y deben recrearse en el
-  mismo script (el `ALTER TABLE/COLUMN RENAME` de Postgres actualiza las
-  políticas RLS y triggers automáticamente, pero no el texto SQL dentro de
-  los cuerpos de función, que hay que tocar a mano):
-  `crear_entrenamiento_puntual` (todas las versiones activas),
-  `comprobar_conflicto_horario`, `comprobar_conflicto_al_generar_sesion()`
-  (función de trigger, incluida su condición `WHEN`),
-  `sesion_sigue_en_conflicto`, `borrar_horario_recurrente` (además de
-  renombrarla), `estadisticas_entrenadores` (lee `horarios_recurrentes` para
-  calcular "sesiones esperadas").
-  Archivos de frontend que referencian el nombre literal de tabla/columna/RPC
-  y deben actualizarse en la misma tarea: `lib/generarSesiones.ts`,
-  `app/admin/horarios/page.tsx`, `app/admin/horarios/FilaHorario.tsx`,
-  `app/admin/horarios/FormularioHorario.tsx`, `app/admin/equipos/[id]/page.tsx`,
-  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`,
-  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
-  `app/admin/cuadrante/page.tsx`, `app/entrenador/cuadrante/page.tsx`,
-  `app/entrenador/page.tsx`, `app/entrenador/puntual/page.tsx`. Desde las
-  techdebt #152/#154, `app/admin/equipos/[id]/actions.ts`,
-  `app/admin/horarios/actions.ts`, `lib/actions/horarios.ts`,
-  `app/api/importar-horarios/route.ts` y `app/api/exportar-horarios/route.ts`
-  ya no usan `.from()`/`.rpc()` de supabase-js sobre esta tabla: consultan
-  `horarios_recurrentes` con SQL directo vía `lib/db/conTransaccion()` (ver
-  `docs/DATABASE.md`), así que el nombre de tabla/columna/RPC aparece ahí como
-  texto SQL literal, no como argumento de `.from()`/`.rpc()`.
-  Enfoque recomendado: un único script SQL idempotente con
-  `ALTER TABLE horarios_recurrentes RENAME TO horarios_planificados`,
-  `ALTER TABLE sesiones RENAME COLUMN horario_recurrente_id TO
-  horario_planificado_id`, y `ALTER FUNCTION ... RENAME TO ...` para la RPC,
-  seguido de `CREATE OR REPLACE FUNCTION` de cada función listada arriba con
-  el nuevo nombre de tabla/columna en su cuerpo, y por último una pasada de
-  frontend que actualice cada `.from('horarios_recurrentes')`,
-  `.select('horario_recurrente_id')`/`.eq('horario_recurrente_id', ...)` y
-  `supabase.rpc('borrar_horario_recurrente', ...)` de los archivos aún en
-  Supabase, más el SQL literal (nombres de tabla/columna/función) de los 5
-  ficheros ya migrados a `lib/db/` listados arriba.
-  Archivos afectados: `docs/schema.sql`, nuevo script en `supabase/`, y todos
-  los ficheros de frontend listados arriba.
-  Dificultad: 4/5 (muchos puntos de contacto, aunque cada uno es mecánico).
-  Impacto: bajo/nulo a nivel funcional (cambio de nombre interno, no de
-  comportamiento) — el valor es solo consistencia y mantenibilidad del
-  esquema.
+### Renombrar "horarios recurrentes" a "planificados" en el modelo de datos
 
-- **Unificar `SelectoresHorario` con los selects equivalentes de
-  `FormularioHorarioEquipo`/`FilaHorarioEquipo`.**
-  Descripción: detectado al escribir los tests de la techdebt #126.
-  `app/admin/horarios/SelectoresHorario.tsx` (vista plana de horarios) y los
-  selects inline de `FormularioHorarioEquipo`/`FilaHorarioEquipo` (ficha de
-  equipo) resuelven el mismo problema — auto-seleccionar la cancha única de
-  un pabellón, ocultar el select de cancha si solo hay una — con dos
-  implementaciones independientes, sin compartir código.
-  Archivos afectados: `app/admin/horarios/SelectoresHorario.tsx`,
-  `app/admin/equipos/[id]/FormularioHorarioEquipo.tsx`,
-  `app/admin/equipos/[id]/FilaHorarioEquipo.tsx`.
-  Dificultad: 2/5. Impacto: bajo (duplicación de código, sin ningún bug
-  conocido derivado de ella).
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+Unificar la terminología interna del modelo de datos con la utilizada por la interfaz de usuario.
+
+**Archivos afectados**
+
+- docs/schema.sql
+- Funciones SQL
+- Código relacionado con horarios
+
+**Impacto**
+
+Reduce la divergencia entre el lenguaje técnico y el funcional.
+
+### Unificar los selectores de horarios
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+Eliminar la duplicación entre `SelectoresHorario` y los selectores inline utilizados por `FormularioHorarioEquipo` y `FilaHorarioEquipo`, creando un único componente reutilizable para la selección de pabellón y cancha.
+
+**Archivos afectados**
+
+- app/admin/horarios/SelectoresHorario.tsx
+- app/admin/equipos/[id]/FormularioHorarioEquipo.tsx
+- app/admin/equipos/[id]/FilaHorarioEquipo.tsx
+
+**Impacto**
+
+Reduce la duplicación de código y garantiza un comportamiento idéntico en todas las pantallas de gestión de horarios. No existe ningún bug conocido asociado a esta deuda técnica.
