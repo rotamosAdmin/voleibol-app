@@ -4,6 +4,7 @@ import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 
 // Regresión de la techdebt #173. La lectura de `sesiones` (para saber si un
 // horario ya materializado hoy está cancelado y quién lo lleva de hecho)
@@ -27,12 +28,17 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data.id as string
 }
 
-function lunesDeEstaSemana(): Date {
-  const hoy = new Date()
-  const lunes = new Date(hoy)
-  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
-  lunes.setHours(10, 0, 0, 0)
-  return lunes
+// Fecha (YYYY-MM-DD) del lunes de esta semana en la zona del club — no
+// new Date() en la zona del proceso: la página calcula "esta semana" con
+// fechaHoyEnZonaClub() (Europe/Madrid), y ambos días no siempre coinciden
+// (p. ej. entre las 22:00 y las 00:00 UTC en verano) — con new Date() a
+// secas el horario de prueba caía a veces fuera de la semana que muestra
+// la página, dando un test intermitente en CI.
+function fechaLunesDeEstaSemana(): string {
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const d = new Date(`${hoy}T12:00:00`) // mediodía: evita cruces de día por huso horario
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.toISOString().slice(0, 10)
 }
 
 describe('PaginaCuadranteEntrenador', () => {
@@ -42,11 +48,10 @@ describe('PaginaCuadranteEntrenador', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
-    const lunes = lunesDeEstaSemana()
     await admin.from('horarios_recurrentes').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
-      dia_semana: lunes.getDay(),
+      dia_semana: 1, // lunes
       hora_inicio: '10:00',
       duracion_minutos: 90,
       entrenador_habitual_id: idPrincipal,
@@ -63,7 +68,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()
-    const lunes = lunesDeEstaSemana()
+    const fechaLunes = fechaLunesDeEstaSemana()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, entrenador_principal_id: idPrincipal })
     const horarioId = (
       await admin
@@ -71,7 +76,7 @@ describe('PaginaCuadranteEntrenador', () => {
         .insert({
           equipo_id: equipoId,
           cancha_id: canchaId,
-          dia_semana: lunes.getDay(),
+          dia_semana: 1, // lunes
           hora_inicio: '10:00',
           duracion_minutos: 90,
           entrenador_habitual_id: idPrincipal,
@@ -87,7 +92,7 @@ describe('PaginaCuadranteEntrenador', () => {
       cancha_id: canchaId,
       entrenador_asignado_id: idPrincipal,
       entrenador_real_id: idPrincipal,
-      fecha_hora: lunes.toISOString(),
+      fecha_hora: construirFechaHora(fechaLunes, '10:00'),
       duracion_minutos: 90,
       estado: 'cancelada',
       // Motivo poco frecuente a propósito: la base de datos local de tests

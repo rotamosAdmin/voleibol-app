@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import PaginaEntrenador from '@/app/entrenador/page'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
@@ -41,7 +42,12 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
       entrenador_secundario_id: idSecundario,
     })
 
-    const hoyISO = new Date().toISOString().slice(0, 10)
+    // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() en UTC — la propia
+    // página filtra "hoy" en esa zona, y ambos días no siempre coinciden
+    // (por ejemplo entre las 22:00 y las 00:00 UTC en verano). Con new
+    // Date() la sesión de prueba caía a veces fuera del rango de "hoy" que
+    // usa el componente, dando lugar a un test intermitente en CI.
+    const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
     await admin.from('sesiones').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
