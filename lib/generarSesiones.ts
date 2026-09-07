@@ -126,7 +126,7 @@ export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId:
 
       for (const incidencia of incidenciasConflicto ?? []) {
         try {
-          await notificarIncidencia(supabase, incidencia.id)
+          await notificarIncidencia(incidencia.id)
         } catch {
           // No bloquea la carga de la pantalla del entrenador si el email falla
         }

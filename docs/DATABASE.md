@@ -158,6 +158,9 @@ Utilizado actualmente por:
 - horarios
 - pabellones
 - cuadrante
+- incidencias
+- estadísticas
+- reasignaciones
 
 ## Supabase SDK
 

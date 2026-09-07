@@ -104,7 +104,7 @@ export async function crearEntrenamientoPuntual(datos: {
     .maybeSingle()
 
   if (incidenciaConflicto) {
-    notificarIncidencia(supabase, incidenciaConflicto.id).catch(() => {})
+    notificarIncidencia(incidenciaConflicto.id).catch(() => {})
   }
 
   return { ok: true }

@@ -1,4 +1,5 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 type FilaEstadistica = {
@@ -26,47 +27,89 @@ export default async function PaginaEstadisticas({
   const tipoLiga = sp.tipo_liga || ''
 
   const supabase = await crearClienteSupabaseServidor()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  const usuarioId = user?.id ?? null
 
-  const [{ data: filas, error }, { data: incidenciasAbiertas }, { data: sesionesConTipo }, { data: partidosConTipo }] =
-    await Promise.all([
-      supabase.rpc('estadisticas_entrenadores', {
-        p_desde: desde,
-        p_hasta: hasta,
-        p_tipo_liga: tipoLiga || null,
-      }),
-      supabase.from('incidencias').select('id').eq('estado', 'abierta'),
-      supabase
-        .from('sesiones')
-        .select('balones_perdidos, equipos(tipo_liga)')
-        .gte('fecha_hora', `${desde}T00:00:00`)
-        .lte('fecha_hora', `${hasta}T23:59:59`),
-      supabase
-        .from('partidos')
-        .select('balones_no_devueltos, equipos(tipo_liga)')
-        .gte('fecha_hora', `${desde}T00:00:00`)
-        .lte('fecha_hora', `${hasta}T23:59:59`),
-    ])
+  const { datos, error, incidenciasAbiertas, sesionesConTipo, partidosConTipo } = usuarioId
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return {
+            datos: [] as FilaEstadistica[],
+            error: 'Solo un administrador puede consultar estas estadísticas',
+            incidenciasAbiertas: 0,
+            sesionesConTipo: [] as { balones_perdidos: number; tipo_liga: string | null }[],
+            partidosConTipo: [] as { balones_no_devueltos: number; tipo_liga: string | null }[],
+          }
+        }
 
-  const datos: FilaEstadistica[] = filas ?? []
+        const [estadisticas, incidencias, sesiones, partidos] = await Promise.all([
+          client.query<FilaEstadistica>(
+            `select entrenador_id, nombre,
+                    sesiones_esperadas::int as sesiones_esperadas,
+                    sesiones_registradas::int as sesiones_registradas,
+                    balones_perdidos::int as balones_perdidos,
+                    reasignaciones::int as reasignaciones
+             from estadisticas_entrenadores($1, $2, $3)`,
+            [desde, hasta, tipoLiga || null]
+          ),
+          client.query<{ total: number }>(
+            `select count(*)::int as total from incidencias where estado = 'abierta'`
+          ),
+          client.query<{ balones_perdidos: number; tipo_liga: string | null }>(
+            `select s.balones_perdidos, eq.tipo_liga
+             from sesiones s
+             join equipos eq on eq.id = s.equipo_id
+             where s.fecha_hora >= $1 and s.fecha_hora <= $2`,
+            [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+          ),
+          client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
+            `select p.balones_no_devueltos, eq.tipo_liga
+             from partidos p
+             join equipos eq on eq.id = p.equipo_id
+             where p.fecha_hora >= $1 and p.fecha_hora <= $2`,
+            [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+          ),
+        ])
+
+        return {
+          datos: estadisticas.rows,
+          error: null as string | null,
+          incidenciasAbiertas: incidencias.rows[0]?.total ?? 0,
+          sesionesConTipo: sesiones.rows,
+          partidosConTipo: partidos.rows,
+        }
+      }, usuarioId)
+    : {
+        datos: [] as FilaEstadistica[],
+        error: 'No autenticado',
+        incidenciasAbiertas: 0,
+        sesionesConTipo: [] as { balones_perdidos: number; tipo_liga: string | null }[],
+        partidosConTipo: [] as { balones_no_devueltos: number; tipo_liga: string | null }[],
+      }
 
   const totalBalonesEntrenos = datos.reduce((acc, f) => acc + f.balones_perdidos, 0)
-  const totalBalonesPartidos = (partidosConTipo ?? []).reduce((acc, p: any) => acc + (p.balones_no_devueltos ?? 0), 0)
+  const totalBalonesPartidos = partidosConTipo.reduce((acc, p) => acc + (p.balones_no_devueltos ?? 0), 0)
   const totalEsperadas = datos.reduce((acc, f) => acc + f.sesiones_esperadas, 0)
   const totalRegistradas = datos.reduce((acc, f) => acc + f.sesiones_registradas, 0)
   const totalSinRegistrar = Math.max(0, totalEsperadas - totalRegistradas)
   const cumplimiento = totalEsperadas > 0 ? Math.round((totalRegistradas / totalEsperadas) * 100) : null
 
-  const sumarPorTipoLiga = (lista: any[], campo: string) => {
+  function sumarPorTipoLiga<K extends string>(
+    lista: ({ tipo_liga: string | null } & Record<K, number>)[],
+    campo: K
+  ) {
     const resultado = { federado: 0, ads: 0 }
     for (const fila of lista) {
-      const tipo = fila.equipos?.tipo_liga
-      if (tipo === 'federado') resultado.federado += fila[campo] ?? 0
-      if (tipo === 'ads') resultado.ads += fila[campo] ?? 0
+      if (fila.tipo_liga === 'federado') resultado.federado += fila[campo] ?? 0
+      if (fila.tipo_liga === 'ads') resultado.ads += fila[campo] ?? 0
     }
     return resultado
   }
-  const perdidosPorLiga = sumarPorTipoLiga(sesionesConTipo ?? [], 'balones_perdidos')
-  const noDevueltosPorLiga = sumarPorTipoLiga(partidosConTipo ?? [], 'balones_no_devueltos')
+  const perdidosPorLiga = sumarPorTipoLiga(sesionesConTipo, 'balones_perdidos')
+  const noDevueltosPorLiga = sumarPorTipoLiga(partidosConTipo, 'balones_no_devueltos')
 
   const rankingPerdidos = [...datos].filter((f) => f.balones_perdidos > 0).sort((a, b) => b.balones_perdidos - a.balones_perdidos)
   const maxPerdidos = rankingPerdidos[0]?.balones_perdidos ?? 1
@@ -106,7 +149,7 @@ export default async function PaginaEstadisticas({
         </button>
       </form>
 
-      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se han podido cargar las estadísticas: {error.message}</p>}
+      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se han podido cargar las estadísticas: {error}</p>}
 
       {/* Tarjetas resumen */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
@@ -125,7 +168,7 @@ export default async function PaginaEstadisticas({
         </div>
         <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
           <p className="text-xs text-gray-500 mb-1">Incidencias abiertas</p>
-          <p className="text-2xl font-medium">{incidenciasAbiertas?.length ?? 0}</p>
+          <p className="text-2xl font-medium">{incidenciasAbiertas}</p>
         </div>
       </div>
 

@@ -1,0 +1,253 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import { actualizarEstadoIncidencia } from '@/app/admin/incidencias/actions'
+import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
+import { accionComo } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { admin } from '../setup/seedUsuarios'
+
+// Regresión de la techdebt #156 (119.8, mismo patrón que #151-155): tras pasar
+// actualizarEstadoIncidencia/cargarContextoIncidencia/crearIncidencia de
+// supabase.from()/.rpc() a SQL directo vía lib/db/conTransaccion(), este test
+// cubre que el chequeo de permisos (es_admin() para resolver, y
+// puede_reportar_incidencia() replicado a mano para leer/crear, ya que no es
+// una RPC sino la condición de una policy de INSERT) sigue dando el mismo
+// resultado caso a caso — sesión, partido y general — que antes vía RLS.
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+
+  return canchaId
+}
+
+async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin
+    .from('equipos')
+    .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
+  if (error) throw error
+  return id
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+async function crearSesionDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_asignado_id: entrenadorId,
+      entrenador_real_id: entrenadorId,
+      fecha_hora: '2026-06-20T10:00:00.000Z',
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la sesión de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearPartidoDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('partidos')
+    .insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_id: entrenadorId,
+      rival: 'Rival de prueba',
+      fecha_hora: '2026-06-21T10:00:00.000Z',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el partido de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+describe('crearIncidencia', () => {
+  it('el entrenador principal del equipo puede reportar una incidencia de su propia sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearIncidencia({
+        sesionId,
+        partidoId: null,
+        pabellonId: null,
+        canchaId: null,
+        tipo: 'red',
+        descripcion: 'Red rota',
+        fotoUrl: null,
+        fotoError: null,
+      })
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: creada } = await admin.from('incidencias').select('reportado_por, tipo').eq('sesion_id', sesionId).single()
+    expect(creada?.reportado_por).toBe(idPrincipal)
+    expect(creada?.tipo).toBe('red')
+  })
+
+  it('un entrenador ajeno a la sesión NO puede reportar una incidencia sobre ella', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      crearIncidencia({
+        sesionId,
+        partidoId: null,
+        pabellonId: null,
+        canchaId: null,
+        tipo: 'red',
+        descripcion: null,
+        fotoUrl: null,
+        fotoError: null,
+      })
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+
+    const { data: noCreada } = await admin.from('incidencias').select('id').eq('sesion_id', sesionId).maybeSingle()
+    expect(noCreada).toBeNull()
+  })
+
+  it('el entrenador de un partido puede reportar una incidencia sobre él', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const partidoId = await crearPartidoDePrueba(equipoId, canchaId, idPrincipal)
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearIncidencia({
+        sesionId: null,
+        partidoId,
+        pabellonId: null,
+        canchaId: null,
+        tipo: 'material',
+        descripcion: null,
+        fotoUrl: null,
+        fotoError: null,
+      })
+    )
+    expect(resultado).toEqual({ ok: true })
+  })
+
+  it('cualquier entrenador autenticado puede reportar una incidencia general (sin sesión ni partido)', async () => {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón general ${pabellonId}` })
+
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      crearIncidencia({
+        sesionId: null,
+        partidoId: null,
+        pabellonId,
+        canchaId: null,
+        tipo: 'otra',
+        descripcion: 'Farola fundida',
+        fotoUrl: null,
+        fotoError: null,
+      })
+    )
+    expect(resultado).toEqual({ ok: true })
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado" sin llegar a comprobar el permiso', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      crearIncidencia({
+        sesionId: randomUUID(),
+        partidoId: null,
+        pabellonId: null,
+        canchaId: null,
+        tipo: 'red',
+        descripcion: null,
+        fotoUrl: null,
+        fotoError: null,
+      })
+    )
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('cargarContextoIncidencia', () => {
+  it('devuelve el contexto de la sesión para quien tiene permiso de reportarla', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const { contexto } = await accionComo('entrenadorPrincipal', () => cargarContextoIncidencia(sesionId, null))
+    expect(contexto).not.toBeNull()
+  })
+
+  it('devuelve contexto null para quien NO tiene permiso de reportar esa sesión', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, idPrincipal)
+
+    const { contexto } = await accionComo('entrenadorAjeno', () => cargarContextoIncidencia(sesionId, null))
+    expect(contexto).toBeNull()
+  })
+
+  it('sin sesión ni partido, devuelve la lista de pabellones con sus canchas', async () => {
+    const canchaId = await crearCanchaDePrueba()
+
+    const { contexto, pabellones } = await accionComo('entrenadorAjeno', () => cargarContextoIncidencia(null, null))
+    expect(contexto).toBeNull()
+    const idsCanchas = pabellones.flatMap((p) => p.canchas.map((c) => c.id))
+    expect(idsCanchas).toContain(canchaId)
+  })
+})
+
+describe('actualizarEstadoIncidencia', () => {
+  async function crearIncidenciaGeneralDePrueba(): Promise<string> {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    const { data, error } = await admin
+      .from('incidencias')
+      .insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion: 'Prueba' })
+      .select('id')
+      .single()
+    if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
+    return data.id as string
+  }
+
+  it('un admin puede cambiar el estado de una incidencia', async () => {
+    const incidenciaId = await crearIncidenciaGeneralDePrueba()
+
+    const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(incidenciaId, 'resuelta'))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('incidencias').select('estado, resuelta_por').eq('id', incidenciaId).single()
+    expect(data?.estado).toBe('resuelta')
+    expect(data?.resuelta_por).not.toBeNull()
+  })
+
+  it('un entrenador (no admin) NO puede cambiar el estado de una incidencia', async () => {
+    const incidenciaId = await crearIncidenciaGeneralDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoIncidencia(incidenciaId, 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('incidencias').select('estado').eq('id', incidenciaId).single()
+    expect(data?.estado).toBe('abierta')
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
