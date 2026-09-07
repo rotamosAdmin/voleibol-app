@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-06
+**Última sincronización:** 2026-09-07
 
 **Versión del proyecto:** 0.1.0
 
@@ -215,6 +215,7 @@ Incluye:
 | Equipos | Driver `pg` |
 | Horarios | Driver `pg` |
 | Cuadrante | Driver `pg` |
+| Incidencias, estadísticas y reasignaciones | Driver `pg` |
 | Resto del dominio | Supabase SDK |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.

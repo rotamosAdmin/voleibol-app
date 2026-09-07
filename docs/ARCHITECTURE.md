@@ -111,7 +111,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV) y la #155 (cuadrante) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante) y la #156 (incidencias, estadísticas y reasignaciones) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -331,8 +331,8 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) | `FormularioHorario`, `FilaHorario` |
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
 | Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (sigue en Supabase Auth) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
-| Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` | `FilaIncidencia` |
-| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
+| Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` (vía `lib/db/`, techdebt #156) | `FilaIncidencia` |
+| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156) | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
@@ -504,6 +504,31 @@ resto de páginas de listado (`admin/pabellones/page.tsx`,
 `admin/horarios/page.tsx`). Detalle completo en `docs/DATABASE.md`, sección
 "Cuadrante (techdebt #155)".
 
+**Incidencias, estadísticas y reasignaciones vía `lib/db/` (techdebt #156):**
+`app/admin/incidencias/actions.ts` (`actualizarEstadoIncidencia`),
+`app/entrenador/incidencia/nueva/actions.ts` (`cargarContextoIncidencia`,
+`crearIncidencia`), `app/admin/estadisticas/page.tsx` (RPC
+`estadisticas_entrenadores` + 3 lecturas más que colgaban del mismo cliente:
+`incidencias`, `sesiones`, `partidos`) y `app/admin/reasignaciones/page.tsx`
+(`historial_reasignaciones`) consultan vía `lib/db/conTransaccion()` en vez
+de PostgREST. A diferencia de la #155, aquí sí hace falta chequeo explícito
+en JS en la mayoría de casos: `estadisticas_entrenadores()` es `SECURITY
+DEFINER` (mismo patrón sin chequear nada), pero `actualizarEstadoIncidencia`
+y las lecturas de `estadisticas`/`reasignaciones` (páginas, no acciones)
+comprueban `es_admin()` a mano como el resto de acciones admin (#151-#154);
+`crearIncidencia`/`cargarContextoIncidencia` no tienen una RPC equivalente a
+la policy de INSERT de `incidencias` (`puede_reportar_incidencia()` +
+`reportado_por = app_current_user_id()`), así que se replica llamando a
+`puede_reportar_incidencia()` explícitamente antes del INSERT/lectura — único
+caso de esta migración con una policy no trivial (no solo `es_admin()`) que
+migrar a mano. `lib/notificarIncidencia.ts`: `notificarIncidencia()` deja de
+recibir el `SupabaseClient` de quien la llama y lee la incidencia
+directamente vía `lib/db/`, igual que ya hacía `notificarConflictoResuelto()`
+con el cliente de service role; sus otras 4 funciones (que ya usan
+`crearClienteSupabaseAdmin()`) quedan fuera de alcance. Detalle completo en
+`docs/DATABASE.md`, sección "Incidencias, estadísticas y reasignaciones
+(techdebt #156)".
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -511,6 +536,6 @@ resto de páginas de listado (`admin/pabellones/page.tsx`,
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154 y la #155)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155 y la #156)
 
 No existe `.env.example` en el repositorio — No encontrado.

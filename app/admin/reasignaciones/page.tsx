@@ -1,8 +1,20 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 function primerDiaDelMes(fechaISO: string) {
   return fechaISO.slice(0, 8) + '01'
+}
+
+type Entrenador = { id: string; nombre: string }
+type FilaHistorial = {
+  id: string
+  fecha_hora: string
+  equipo_nombre: string | null
+  anterior_id: string | null
+  anterior_nombre: string | null
+  nuevo_nombre: string | null
+  reasignado_por_nombre: string | null
 }
 
 export default async function PaginaReasignaciones({
@@ -17,43 +29,52 @@ export default async function PaginaReasignaciones({
   const entrenadorFiltro = sp.entrenador || ''
 
   const supabase = await crearClienteSupabaseServidor()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  const usuarioId = user?.id ?? null
 
-  const { data: entrenadores } = await supabase
-    .from('perfiles')
-    .select('id, nombre')
-    .eq('rol', 'entrenador')
-    .order('nombre')
+  const { entrenadores, historial, error } = usuarioId
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'Solo un administrador puede ver el historial de reasignaciones' }
+        }
 
-  let consulta = supabase
-    .from('historial_reasignaciones')
-    .select(`
-      id, fecha_hora,
-      equipos ( nombre ),
-      anterior:perfiles!historial_reasignaciones_entrenador_anterior_id_fkey ( id, nombre ),
-      nuevo:perfiles!historial_reasignaciones_entrenador_nuevo_id_fkey ( nombre ),
-      reasignado_por:perfiles!historial_reasignaciones_reasignado_por_fkey ( nombre )
-    `)
-    .gte('fecha_hora', `${desde}T00:00:00`)
-    .lte('fecha_hora', `${hasta}T23:59:59`)
-    .order('fecha_hora', { ascending: false })
+        const { rows: entrenadoresRows } = await client.query<Entrenador>(
+          `select id, nombre from perfiles where rol = 'entrenador' order by nombre`
+        )
 
-  if (entrenadorFiltro) {
-    consulta = consulta.or(
-      `entrenador_anterior_id.eq.${entrenadorFiltro},entrenador_nuevo_id.eq.${entrenadorFiltro}`
-    )
-  }
+        const { rows: historialRows } = await client.query<FilaHistorial>(
+          `select
+             hr.id, hr.fecha_hora,
+             eq.nombre as equipo_nombre,
+             ant.id as anterior_id, ant.nombre as anterior_nombre,
+             nue.nombre as nuevo_nombre,
+             rea.nombre as reasignado_por_nombre
+           from historial_reasignaciones hr
+           left join equipos eq on eq.id = hr.equipo_id
+           left join perfiles ant on ant.id = hr.entrenador_anterior_id
+           left join perfiles nue on nue.id = hr.entrenador_nuevo_id
+           left join perfiles rea on rea.id = hr.reasignado_por
+           where hr.fecha_hora >= $1 and hr.fecha_hora <= $2
+             and ($3::uuid is null or hr.entrenador_anterior_id = $3 or hr.entrenador_nuevo_id = $3)
+           order by hr.fecha_hora desc`,
+          [`${desde}T00:00:00`, `${hasta}T23:59:59`, entrenadorFiltro || null]
+        )
 
-  const { data: historial, error } = await consulta
+        return { entrenadores: entrenadoresRows, historial: historialRows, error: null as string | null }
+      }, usuarioId)
+    : { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'No autenticado' }
 
   // Ranking: quién cede entrenamientos con más frecuencia (aparece como
   // "anterior", es decir, se lo han quitado a él/ella)
   const conteoPorEntrenador = new Map<string, { nombre: string; total: number }>()
-  for (const fila of historial ?? []) {
-    const anterior = (fila as any).anterior
-    if (!anterior) continue
-    const actual = conteoPorEntrenador.get(anterior.id) ?? { nombre: anterior.nombre, total: 0 }
+  for (const fila of historial) {
+    if (!fila.anterior_id) continue
+    const actual = conteoPorEntrenador.get(fila.anterior_id) ?? { nombre: fila.anterior_nombre ?? '—', total: 0 }
     actual.total += 1
-    conteoPorEntrenador.set(anterior.id, actual)
+    conteoPorEntrenador.set(fila.anterior_id, actual)
   }
   const ranking = [...conteoPorEntrenador.values()].sort((a, b) => b.total - a.total)
   const maxRanking = ranking[0]?.total ?? 1
@@ -75,7 +96,7 @@ export default async function PaginaReasignaciones({
           <label className="block text-xs text-gray-600 mb-1">Entrenador (implicado)</label>
           <select name="entrenador" defaultValue={entrenadorFiltro} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
             <option value="">Todos</option>
-            {entrenadores?.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
+            {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
         </div>
         <button type="submit" className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium">
@@ -83,7 +104,7 @@ export default async function PaginaReasignaciones({
         </button>
       </form>
 
-      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se ha podido cargar el histórico: {error.message}</p>}
+      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se ha podido cargar el histórico: {error}</p>}
 
       <p className="text-sm font-medium mb-2">Quién cede entrenamientos con más frecuencia</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl p-4 mb-8">
@@ -103,21 +124,21 @@ export default async function PaginaReasignaciones({
 
       <p className="text-sm font-medium mb-2">Historial completo</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
-        {!error && historial?.length === 0 && (
+        {!error && historial.length === 0 && (
           <p className="p-4 text-sm text-gray-400">No hay reasignaciones con estos filtros.</p>
         )}
-        {historial?.map((fila: any) => (
+        {historial.map((fila) => (
           <div key={fila.id} className="p-4 text-sm">
             <div className="flex justify-between items-center mb-1">
-              <span className="font-medium">{fila.equipos?.nombre ?? '—'}</span>
+              <span className="font-medium">{fila.equipo_nombre ?? '—'}</span>
               <span className="text-xs text-gray-400">
                 {new Date(fila.fecha_hora).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
               </span>
             </div>
             <p className="text-gray-600">
-              {fila.anterior?.nombre ?? 'Sin entrenador previo'} → <span className="font-medium">{fila.nuevo?.nombre ?? '—'}</span>
+              {fila.anterior_nombre ?? 'Sin entrenador previo'} → <span className="font-medium">{fila.nuevo_nombre ?? '—'}</span>
             </p>
-            <p className="text-xs text-gray-400 mt-0.5">Reasignado por {fila.reasignado_por?.nombre ?? '—'}</p>
+            <p className="text-xs text-gray-400 mt-0.5">Reasignado por {fila.reasignado_por_nombre ?? '—'}</p>
           </div>
         ))}
       </div>

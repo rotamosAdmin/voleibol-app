@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { conTransaccion } from './db/conTransaccion'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
@@ -81,25 +81,67 @@ function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: str
  * Envía a todos los admins el email de aviso de una incidencia recién
  * creada. Se usa tanto desde la ruta API (cuando la reporta un entrenador
  * desde el formulario) como directamente desde el servidor (cuando la crea
- * el propio sistema al detectar un conflicto de horario) — por eso recibe
- * el cliente de Supabase ya autenticado en vez de crear uno propio, y no
- * depende de ninguna petición HTTP.
+ * el propio sistema al detectar un conflicto de horario) — no depende de
+ * ninguna petición HTTP ni del cliente de quien la dispara: lee la
+ * incidencia directamente vía lib/db/, igual que notificarConflictoResuelto()
+ * ya hacía con el cliente de service role.
  */
-export async function notificarIncidencia(
-  supabase: SupabaseClient,
-  incidenciaId: string
-): Promise<ResultadoNotificacion> {
-  const { data: incidencia, error } = await supabase
-    .from('incidencias')
-    .select(CONSULTA_INCIDENCIA)
-    .eq('id', incidenciaId)
-    .single()
+export async function notificarIncidencia(incidenciaId: string): Promise<ResultadoNotificacion> {
+  const fila = await conTransaccion(async (client) => {
+    const { rows } = await client.query(
+      `select
+         i.tipo, i.descripcion, i.foto_url, i.foto_error, i.fecha_hora,
+         rep.nombre as reportado_por_nombre,
+         seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
+         p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
+         gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
+       from incidencias i
+       left join perfiles rep on rep.id = i.reportado_por
+       left join sesiones s on s.id = i.sesion_id
+       left join equipos seq on seq.id = s.equipo_id
+       left join canchas sca on sca.id = s.cancha_id
+       left join pabellones spa on spa.id = sca.pabellon_id
+       left join partidos p on p.id = i.partido_id
+       left join equipos peq on peq.id = p.equipo_id
+       left join canchas pca on pca.id = p.cancha_id
+       left join pabellones ppa on ppa.id = pca.pabellon_id
+       left join pabellones gpa on gpa.id = i.pabellon_id
+       left join canchas gca on gca.id = i.cancha_id
+       where i.id = $1`,
+      [incidenciaId]
+    )
+    return rows[0] ?? null
+  })
 
-  if (error || !incidencia) {
+  if (!fila) {
     return { ok: false, status: 404, error: 'No se ha podido leer la incidencia' }
   }
 
-  const inc = incidencia as any
+  // Reconstruye la misma forma anidada que devolvía CONSULTA_INCIDENCIA vía
+  // PostgREST, para poder seguir usando construirContexto() sin duplicarla.
+  const inc: any = {
+    tipo: fila.tipo,
+    descripcion: fila.descripcion,
+    foto_url: fila.foto_url,
+    foto_error: fila.foto_error,
+    fecha_hora: fila.fecha_hora,
+    reportado_por: fila.reportado_por_nombre ? { nombre: fila.reportado_por_nombre } : null,
+    sesiones: fila.sesion_equipo_nombre
+      ? {
+          equipos: { nombre: fila.sesion_equipo_nombre },
+          canchas: { nombre: fila.sesion_cancha_nombre, pabellones: { nombre: fila.sesion_pabellon_nombre } },
+        }
+      : null,
+    partidos: fila.partido_equipo_nombre
+      ? {
+          rival: fila.partido_rival,
+          equipos: { nombre: fila.partido_equipo_nombre },
+          canchas: { nombre: fila.partido_cancha_nombre, pabellones: { nombre: fila.partido_pabellon_nombre } },
+        }
+      : null,
+    pabellones: fila.general_pabellon_nombre ? { nombre: fila.general_pabellon_nombre } : null,
+    canchas: fila.general_cancha_nombre ? { nombre: fila.general_cancha_nombre } : null,
+  }
   const contexto = construirContexto(inc)
   const destinatarios = await obtenerDestinatariosAdmin()
 
