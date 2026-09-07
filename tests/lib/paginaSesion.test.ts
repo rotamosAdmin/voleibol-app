@@ -55,6 +55,90 @@ async function crearSesionDePrueba(datos: { equipoId: string; canchaId: string; 
   return data.id as string
 }
 
+async function capturarRedirect(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn()
+  } catch (error: unknown) {
+    const digest = (error as { digest?: unknown })?.digest
+    if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) {
+      return digest.split(';')[2]
+    }
+    throw error
+  }
+  throw new Error('Se esperaba un redirect y no se ha producido ninguno')
+}
+
+async function esperaNotFound(fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn()
+  } catch (error: unknown) {
+    if ((error as { digest?: unknown })?.digest === 'NEXT_HTTP_ERROR_FALLBACK;404') return
+    throw error
+  }
+  throw new Error('Se esperaba notFound() y no se ha producido')
+}
+
+describe('PaginaSesion — quién puede verla (antes protegido por RLS, ahora replicado a mano)', () => {
+  it('el entrenador asignado y el que lleva la sesión pueden verla', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idSecundario })
+
+    await expect(
+      accionComo('entrenadorSecundario', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) }))
+    ).resolves.toBeTruthy()
+  })
+
+  it('el segundo entrenador del equipo puede ver una sesión que lleva el principal (2ª policy de RLS, distinta de "asignado/real")', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    await admin.from('equipos').update({ entrenador_secundario_id: idSecundario }).eq('id', equipoId)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idPrincipal })
+    // balones_recibidos_confirmado: true evita el efecto automático de
+    // confirmar balones (actualizar_balones_automatico() solo admite
+    // admin/asignado/real, no al segundo entrenador — comportamiento
+    // preexistente ajeno a lo que cubre este test, que es solo el permiso
+    // de LECTURA de la sesión).
+    await admin.from('sesiones').update({ balones_recibidos_confirmado: true }).eq('id', sesionId)
+
+    await expect(
+      accionComo('entrenadorSecundario', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) }))
+    ).resolves.toBeTruthy()
+  })
+
+  it('un admin lee la fila (pasa el filtro es_admin()), pero el redirect a /entrenador de más abajo no distingue admin — comportamiento preexistente, no una regresión de esta migración', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idPrincipal })
+
+    await capturarRedirect(() => accionComo('admin', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) })))
+  })
+
+  it('el entrenador principal del equipo que NO es el asignado/real de esta sesión concreta recibe 404 (igual que con RLS)', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idSecundario })
+
+    await esperaNotFound(() => accionComo('entrenadorPrincipal', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) })))
+  })
+
+  it('un entrenador totalmente ajeno recibe 404', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idPrincipal })
+
+    await esperaNotFound(() => accionComo('entrenadorAjeno', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) })))
+  })
+})
+
 describe('PaginaSesion — efectos automáticos al abrirla', () => {
   it('al abrirla quien lleva la sesión ahora mismo, la pasa a "en_curso" y confirma los balones recibidos', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -41,30 +42,51 @@ export default async function PaginaEntrenador({
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
   const listaAMostrar = mostrarTodas ? sesiones : visiblesPorDefecto
 
-  const { data: equiposComoSegundo } = await supabase
-    .from('equipos')
-    .select('id')
-    .eq('entrenador_secundario_id', usuarioId)
+  const { fechaISO } = fechaHoyEnZonaClub()
+  const { equiposComoSegundo, sesionesComoSegundoRaw } = await conTransaccion(async (client) => {
+    const { rows: equipos } = await client.query<{ id: string }>(
+      'select id from equipos where entrenador_secundario_id = $1',
+      [usuarioId]
+    )
+
+    if (equipos.length === 0) return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: [] as any[] }
+
+    const { rows } = await client.query(
+      `select
+         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_recurrente_id,
+         eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         pr.nombre as entrenador_real_nombre
+       from sesiones s
+       join equipos eq on eq.id = s.equipo_id
+       left join canchas ca on ca.id = s.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join perfiles pr on pr.id = s.entrenador_real_id
+       where s.equipo_id = any($1::uuid[])
+         and s.fecha_hora >= $2 and s.fecha_hora < $3
+       order by s.fecha_hora`,
+      [equipos.map((e) => e.id), `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+    )
+    return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: rows }
+  }, usuarioId)
 
   let sesionesComoSegundo: any[] = []
-  if (equiposComoSegundo && equiposComoSegundo.length > 0) {
-    const { fechaISO } = fechaHoyEnZonaClub()
+  if (equiposComoSegundo.length > 0) {
     const idsYaVistos = new Set(sesiones.map((s: any) => s.id))
 
-    const { data } = await supabase
-      .from('sesiones')
-      .select(`
-        id, fecha_hora, duracion_minutos, estado, motivo_cancelacion, horario_recurrente_id,
-        equipos ( nombre ),
-        canchas ( nombre, pabellones ( nombre ) ),
-        entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
-      `)
-      .in('equipo_id', equiposComoSegundo.map((e) => e.id))
-      .gte('fecha_hora', `${fechaISO}T00:00:00`)
-      .lt('fecha_hora', `${fechaISO}T23:59:59`)
-      .order('fecha_hora')
+    const data = sesionesComoSegundoRaw.map((fila: any) => ({
+      id: fila.id,
+      fecha_hora: fila.fecha_hora,
+      duracion_minutos: fila.duracion_minutos,
+      estado: fila.estado,
+      motivo_cancelacion: fila.motivo_cancelacion,
+      horario_recurrente_id: fila.horario_recurrente_id,
+      equipos: { nombre: fila.equipo_nombre },
+      canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
+      entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
+    }))
 
-    const candidatas = (data ?? []).filter((s: any) => !idsYaVistos.has(s.id))
+    const candidatas = data.filter((s: any) => !idsYaVistos.has(s.id))
 
     // Igual que en asegurarSesionesDeHoy(): una cancelada solo se sigue
     // mostrando (con opción de deshacer) mientras nadie más haya ocupado ya

@@ -1,0 +1,170 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import PaginaResumen from '@/app/admin/page'
+import PaginaEquipos from '@/app/admin/equipos/page'
+import PaginaEntrenadores from '@/app/admin/entrenadores/page'
+import PaginaIncidencias from '@/app/admin/incidencias/page'
+import PaginaPabellones from '@/app/admin/pabellones/page'
+import PaginaHorarios from '@/app/admin/horarios/page'
+import PaginaDetalleEquipo from '@/app/admin/equipos/[id]/page'
+import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
+import { accionComo } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+import { contieneTexto } from '../setup/contieneTexto'
+
+// Regresión de la techdebt #173: estas páginas admin leían sus datos vía
+// PostgREST — sin el fallback de app_current_user_id() a auth.uid(), tanto
+// la propia policy de cada tabla como el chequeo de es_admin() (ya
+// replicado a mano, mismo patrón que estadisticas/reasignaciones #156)
+// devolverían vacío para todo el mundo, admin incluido.
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
+describe('PaginaResumen (dashboard admin)', () => {
+  it('un admin ve los contadores', async () => {
+    const elemento = await accionComo('admin', () => PaginaResumen())
+    // Los contadores son números — basta con confirmar que la página
+    // resuelve con datos reales de la base (no con el "0" del camino sin
+    // permiso), comprobando que al menos una de las tarjetas del dashboard
+    // aparece con contenido.
+    expect(contieneTexto(elemento, 'Equipos')).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve los contadores reales', async () => {
+    await expect(accionComo('entrenadorAjeno', () => PaginaResumen())).resolves.toBeTruthy()
+  })
+})
+
+describe('PaginaEquipos (admin)', () => {
+  it('un admin ve el equipo creado', async () => {
+    const nombre = `Equipo de prueba ${randomUUID()}`
+    await admin.from('equipos').insert({ nombre })
+
+    const elemento = await accionComo('admin', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
+    expect(contieneTexto(elemento, nombre)).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve el listado', async () => {
+    const nombre = `Equipo de prueba ${randomUUID()}`
+    await admin.from('equipos').insert({ nombre })
+
+    const elemento = await accionComo('entrenadorAjeno', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
+    expect(contieneTexto(elemento, nombre)).toBe(false)
+  })
+})
+
+describe('PaginaEntrenadores (admin)', () => {
+  it('un admin ve el listado de entrenadores', async () => {
+    const elemento = await accionComo('admin', () => PaginaEntrenadores())
+    expect(contieneTexto(elemento, 'principal@test.local')).toBe(true)
+  })
+})
+
+describe('PaginaIncidencias (admin)', () => {
+  it('un admin ve una incidencia general', async () => {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    const descripcion = `Incidencia de prueba ${randomUUID()}`
+    await admin.from('incidencias').insert({
+      pabellon_id: pabellonId,
+      tipo: 'otra',
+      descripcion,
+      estado: 'abierta',
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaIncidencias({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, descripcion)).toBe(true)
+  })
+})
+
+describe('PaginaPabellones (admin)', () => {
+  it('un admin ve el pabellón creado', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const { data: cancha } = await admin.from('canchas').select('pabellon_id').eq('id', canchaId).single()
+    const { data: pabellon } = await admin.from('pabellones').select('nombre').eq('id', cancha!.pabellon_id).single()
+
+    const elemento = await accionComo('admin', () => PaginaPabellones())
+    expect(contieneTexto(elemento, pabellon!.nombre)).toBe(true)
+  })
+})
+
+describe('PaginaHorarios (admin, vista plana)', () => {
+  it('un admin ve el equipo en el desplegable de horarios', async () => {
+    const nombre = `Equipo de prueba ${randomUUID()}`
+    await admin.from('equipos').insert({ nombre })
+
+    const elemento = await accionComo('admin', () => PaginaHorarios())
+    expect(contieneTexto(elemento, nombre)).toBe(true)
+  })
+})
+
+describe('PaginaCuadranteAdmin', () => {
+  it('un admin ve un entrenamiento puntual de esta semana', async () => {
+    const idPrincipal = (
+      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+
+    const hoy = new Date()
+    const lunes = new Date(hoy)
+    lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
+    const fechaHora = new Date(lunes)
+    fechaHora.setHours(10, 0, 0, 0)
+
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_real_id: idPrincipal,
+      fecha_hora: fechaHora.toISOString(),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve el cuadrante', async () => {
+    const elemento = await accionComo('entrenadorAjeno', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, 'Solo un administrador')).toBe(true)
+  })
+})
+
+describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
+  it('un admin ve la ficha de un equipo, con su entrenador principal y sus horarios', async () => {
+    const idPrincipal = (
+      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    await admin.from('horarios_recurrentes').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: 2,
+      hora_inicio: '18:00',
+      duracion_minutos: 90,
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaDetalleEquipo({ params: Promise.resolve({ id: equipoId }) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+})

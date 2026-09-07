@@ -1,0 +1,115 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
+import { accionComo } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+import { contieneTexto } from '../setup/contieneTexto'
+
+// Regresión de la techdebt #173. La lectura de `sesiones` (para saber si un
+// horario ya materializado hoy está cancelado y quién lo lleva de hecho)
+// está protegida por las mismas 2 policies que app/entrenador/sesion/[id]/page.tsx
+// (asignado/real/admin, o segundo entrenador del equipo) — un entrenador
+// cualquiera NO ve el estado real de una sesión ajena, aunque el horario en
+// sí (de horarios_recurrentes, "Lectura para autenticados") se siga
+// mostrando igual para todos. Se replica ese filtro exacto, no se amplía.
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+function lunesDeEstaSemana(): Date {
+  const hoy = new Date()
+  const lunes = new Date(hoy)
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7))
+  lunes.setHours(10, 0, 0, 0)
+  return lunes
+}
+
+describe('PaginaCuadranteEntrenador', () => {
+  it('muestra el horario planificado de cualquier equipo (Lectura para autenticados, sin restricción por entrenador)', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    const lunes = lunesDeEstaSemana()
+    await admin.from('horarios_recurrentes').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: lunes.getDay(),
+      hora_inicio: '10:00',
+      duracion_minutos: 90,
+      entrenador_habitual_id: idPrincipal,
+      vigente_desde: '2020-01-01',
+    })
+
+    const elemento = await accionComo('entrenadorAjeno', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
+  it('un entrenador ajeno no ve el motivo de cancelación de una sesión ajena ya materializada (RLS replicada)', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const lunes = lunesDeEstaSemana()
+    await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, entrenador_principal_id: idPrincipal })
+    const horarioId = (
+      await admin
+        .from('horarios_recurrentes')
+        .insert({
+          equipo_id: equipoId,
+          cancha_id: canchaId,
+          dia_semana: lunes.getDay(),
+          hora_inicio: '10:00',
+          duracion_minutos: 90,
+          entrenador_habitual_id: idPrincipal,
+          vigente_desde: '2020-01-01',
+        })
+        .select('id')
+        .single()
+    ).data!.id as string
+
+    await admin.from('sesiones').insert({
+      horario_recurrente_id: horarioId,
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_asignado_id: idPrincipal,
+      entrenador_real_id: idPrincipal,
+      fecha_hora: lunes.toISOString(),
+      duracion_minutos: 90,
+      estado: 'cancelada',
+      // Motivo poco frecuente a propósito: la base de datos local de tests
+      // acumula fixtures de sesiones anteriores en la misma semana natural
+      // (no hay reset entre ficheros) y "Cancelado"/"Ausencia entrenador"
+      // podrían aparecer ya en el resto de la página por datos de otro
+      // test — con esta etiqueta el falso positivo es prácticamente
+      // imposible.
+      motivo_cancelacion: 'climatologia_adversa',
+    })
+
+    // El horario en sí se sigue mostrando para cualquiera (sin la sesión
+    // materializada visible, entradasDelDia() lo trata como no cancelado —
+    // mismo resultado que daba RLS antes de esta migración).
+    const comoAjeno = await accionComo('entrenadorAjeno', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(comoAjeno, 'Climatología adversa')).toBe(false)
+
+    const comoPrincipal = await accionComo('entrenadorPrincipal', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(comoPrincipal, 'Climatología adversa')).toBe(true)
+  })
+})

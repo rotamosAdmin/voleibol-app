@@ -210,14 +210,9 @@ Incluye:
 
 | Módulo | Tecnología |
 |---|---|
-| Autenticación | Driver `pg` |
-| Entrenadores | Driver `pg` |
-| Equipos | Driver `pg` |
-| Horarios | Driver `pg` |
-| Cuadrante | Driver `pg` |
-| Sesión, entrenamiento puntual y generación diaria | Driver `pg` |
-| Incidencias, estadísticas y reasignaciones | Driver `pg` |
-| Resto del dominio | Supabase SDK |
+| Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
+| Autenticación (login, invitación, recuperación, restablecimiento) | Supabase Auth |
+| Subida de fotos de incidencias | Supabase Storage |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.
 

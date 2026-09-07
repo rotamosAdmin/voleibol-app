@@ -45,34 +45,35 @@ export default async function PaginaEstadisticas({
           }
         }
 
-        const [estadisticas, incidencias, sesiones, partidos] = await Promise.all([
-          client.query<FilaEstadistica>(
-            `select entrenador_id, nombre,
-                    sesiones_esperadas::int as sesiones_esperadas,
-                    sesiones_registradas::int as sesiones_registradas,
-                    balones_perdidos::int as balones_perdidos,
-                    reasignaciones::int as reasignaciones
-             from estadisticas_entrenadores($1, $2, $3)`,
-            [desde, hasta, tipoLiga || null]
-          ),
-          client.query<{ total: number }>(
-            `select count(*)::int as total from incidencias where estado = 'abierta'`
-          ),
-          client.query<{ balones_perdidos: number; tipo_liga: string | null }>(
-            `select s.balones_perdidos, eq.tipo_liga
-             from sesiones s
-             join equipos eq on eq.id = s.equipo_id
-             where s.fecha_hora >= $1 and s.fecha_hora <= $2`,
-            [`${desde}T00:00:00`, `${hasta}T23:59:59`]
-          ),
-          client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
-            `select p.balones_no_devueltos, eq.tipo_liga
-             from partidos p
-             join equipos eq on eq.id = p.equipo_id
-             where p.fecha_hora >= $1 and p.fecha_hora <= $2`,
-            [`${desde}T00:00:00`, `${hasta}T23:59:59`]
-          ),
-        ])
+        // Secuencial: un mismo cliente pg no puede ejecutar consultas en
+        // paralelo (una sola conexión) — a diferencia de supabase.from(),
+        // que sí abría una petición HTTP independiente por consulta.
+        const estadisticas = await client.query<FilaEstadistica>(
+          `select entrenador_id, nombre,
+                  sesiones_esperadas::int as sesiones_esperadas,
+                  sesiones_registradas::int as sesiones_registradas,
+                  balones_perdidos::int as balones_perdidos,
+                  reasignaciones::int as reasignaciones
+           from estadisticas_entrenadores($1, $2, $3)`,
+          [desde, hasta, tipoLiga || null]
+        )
+        const incidencias = await client.query<{ total: number }>(
+          `select count(*)::int as total from incidencias where estado = 'abierta'`
+        )
+        const sesiones = await client.query<{ balones_perdidos: number; tipo_liga: string | null }>(
+          `select s.balones_perdidos, eq.tipo_liga
+           from sesiones s
+           join equipos eq on eq.id = s.equipo_id
+           where s.fecha_hora >= $1 and s.fecha_hora <= $2`,
+          [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+        )
+        const partidos = await client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
+          `select p.balones_no_devueltos, eq.tipo_liga
+           from partidos p
+           join equipos eq on eq.id = p.equipo_id
+           where p.fecha_hora >= $1 and p.fecha_hora <= $2`,
+          [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+        )
 
         return {
           datos: estadisticas.rows,

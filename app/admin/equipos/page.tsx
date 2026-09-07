@@ -1,4 +1,5 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 import FormularioEquipo from './FormularioEquipo'
 import FilaEquipo from './FilaEquipo'
@@ -14,21 +15,43 @@ export default async function PaginaEquipos({
   const generoFiltro = sp.genero || ''
 
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  let consulta = supabase
-    .from('equipos')
-    .select(`
-      id, nombre, tipo_liga, categoria, genero,
-      entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ),
-      entrenador_secundario:perfiles!equipos_entrenador_secundario_id_fkey ( nombre )
-    `)
-    .order('nombre')
+  const { equipos, error } = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) return { equipos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
 
-  if (tipoLigaFiltro) consulta = consulta.eq('tipo_liga', tipoLigaFiltro)
-  if (categoriaFiltro) consulta = consulta.eq('categoria', categoriaFiltro)
-  if (generoFiltro) consulta = consulta.eq('genero', generoFiltro)
+        const condiciones: string[] = []
+        const parametros: string[] = []
+        if (tipoLigaFiltro) { parametros.push(tipoLigaFiltro); condiciones.push(`tipo_liga = $${parametros.length}`) }
+        if (categoriaFiltro) { parametros.push(categoriaFiltro); condiciones.push(`categoria = $${parametros.length}`) }
+        if (generoFiltro) { parametros.push(generoFiltro); condiciones.push(`genero = $${parametros.length}`) }
+        const whereSql = condiciones.length > 0 ? `where ${condiciones.join(' and ')}` : ''
 
-  const { data: equipos, error } = await consulta
+        const { rows } = await client.query(
+          `select
+             eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
+             pp.nombre as entrenador_principal_nombre, ps.nombre as entrenador_secundario_nombre
+           from equipos eq
+           left join perfiles pp on pp.id = eq.entrenador_principal_id
+           left join perfiles ps on ps.id = eq.entrenador_secundario_id
+           ${whereSql}
+           order by eq.nombre`,
+          parametros
+        )
+        const equipos = rows.map((fila: any) => ({
+          id: fila.id,
+          nombre: fila.nombre,
+          tipo_liga: fila.tipo_liga,
+          categoria: fila.categoria,
+          genero: fila.genero,
+          entrenador_principal: fila.entrenador_principal_nombre ? { nombre: fila.entrenador_principal_nombre } : null,
+          entrenador_secundario: fila.entrenador_secundario_nombre ? { nombre: fila.entrenador_secundario_nombre } : null,
+        }))
+        return { equipos, error: null as { message: string } | null }
+      }, user.id)
+    : { equipos: [] as any[], error: null as { message: string } | null }
 
   const hayFiltrosActivos = tipoLigaFiltro || categoriaFiltro || generoFiltro
 

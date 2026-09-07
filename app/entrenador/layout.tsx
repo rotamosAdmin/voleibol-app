@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
   const supabase = await crearClienteSupabaseServidor()
@@ -9,11 +10,13 @@ export default async function LayoutEntrenador({ children }: { children: React.R
 
   let nombre: string | null = null
   if (user) {
-    const { data: perfil } = await supabase
-      .from('perfiles')
-      .select('nombre, rol')
-      .eq('id', user.id)
-      .single()
+    const perfil = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ nombre: string; rol: string }>(
+        'select nombre, rol from perfiles where id = $1',
+        [user.id]
+      )
+      return rows[0] ?? null
+    }, user.id)
 
     if (perfil?.rol === 'admin') redirect('/admin')
 
