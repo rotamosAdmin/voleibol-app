@@ -59,4 +59,10 @@ Durante cualquier tarea:
 - Si modificas arquitectura, estado funcional, base de datos o backlog, sincroniza su documento correspondiente.
 - Si la tarea afecta SQL, consulta también `docs/CI.md`.
 
-La estrategia de pruebas está documentada íntegramente en `docs/TESTING.md`.
+## Tests
+
+- Durante el desarrollo y las iteraciones, ejecuta únicamente la suite mínima relevante para el cambio.
+- Antes de realizar el commit, ejecuta la suite completa (`npm run test`).
+- Ejecuta la suite completa durante el desarrollo solo cuando sea necesaria para validar interacciones entre módulos o detectar regresiones que la suite específica no pueda cubrir.
+- Evita ejecutar repetidamente la suite completa cuando una suite específica sea suficiente.
+- Consulta `docs/TESTING.md` para conocer la estrategia, comandos y convenciones de testing del proyecto.
