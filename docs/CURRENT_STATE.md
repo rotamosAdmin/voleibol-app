@@ -215,6 +215,7 @@ Incluye:
 | Equipos | Driver `pg` |
 | Horarios | Driver `pg` |
 | Cuadrante | Driver `pg` |
+| Sesión, entrenamiento puntual y generación diaria | Driver `pg` |
 | Incidencias, estadísticas y reasignaciones | Driver `pg` |
 | Resto del dominio | Supabase SDK |
 

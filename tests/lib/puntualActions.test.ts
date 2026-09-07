@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import {
+  cargarDatosEntrenamientoPuntual,
+  comprobarConflictoHorarioPuntual,
+  crearEntrenamientoPuntual,
+} from '@/app/entrenador/puntual/actions'
+import { accionComo } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { admin } from '../setup/seedUsuarios'
+
+// Regresión de la techdebt #171 (pendiente desde la #155/119.7).
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
+async function crearEquipoDePrueba(entrenadorPrincipalId?: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin
+    .from('equipos')
+    .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId ?? null })
+  if (error) throw error
+  return id
+}
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data.id as string
+}
+
+describe('cargarDatosEntrenamientoPuntual', () => {
+  it('sin sesión de usuario devuelve todo vacío', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => cargarDatosEntrenamientoPuntual())
+    expect(resultado).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [] })
+  })
+
+  it('devuelve todos los equipos, los pabellones con sus canchas, y "mis equipos" según los horarios habituales', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    await admin.from('horarios_recurrentes').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: 3,
+      hora_inicio: '17:00',
+      entrenador_habitual_id: idPrincipal,
+      vigente_desde: '2020-01-01',
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => cargarDatosEntrenamientoPuntual())
+
+    expect(resultado.misEquipos.some((e) => e.id === equipoId)).toBe(true)
+    expect(resultado.todosLosEquipos.some((e) => e.id === equipoId)).toBe(true)
+    const pabellonConNuestraCancha = resultado.pabellones.find((p) => p.canchas.some((c) => c.id === canchaId))
+    expect(pabellonConNuestraCancha).toBeTruthy()
+  })
+})
+
+describe('comprobarConflictoHorarioPuntual', () => {
+  it('sin ninguna sesión solapada, no devuelve conflictos', async () => {
+    const canchaId = await crearCanchaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90)
+    )
+    expect(resultado).toEqual({ ok: true, conflictos: [] })
+  })
+
+  it('detecta el conflicto con una sesión ya existente en la misma cancha y horario', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      fecha_hora: '2026-06-21T10:00:00.000Z',
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-21T10:30:00.000Z', 90)
+    )
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) expect(resultado.conflictos.length).toBeGreaterThan(0)
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      comprobarConflictoHorarioPuntual(randomUUID(), '2026-06-20T10:00:00.000Z', 90)
+    )
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('crearEntrenamientoPuntual', () => {
+  it('crea la sesión asignada al propio entrenador que la crea', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearEntrenamientoPuntual({
+        equipoId,
+        canchaId,
+        fechaHora: '2026-06-22T10:00:00.000Z',
+        duracionMinutos: 90,
+        tipoBalon: 'v4000',
+      })
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: sesion } = await admin
+      .from('sesiones')
+      .select('entrenador_asignado_id, entrenador_real_id, equipo_id, cancha_id, estado')
+      .eq('equipo_id', equipoId)
+      .eq('cancha_id', canchaId)
+      .single()
+    expect(sesion?.entrenador_asignado_id).toBe(idPrincipal)
+    expect(sesion?.entrenador_real_id).toBe(idPrincipal)
+    expect(sesion?.estado).toBe('pendiente')
+  })
+
+  it('si hay conflicto de horario, crea también la incidencia de conflicto_horario con el reportado_por correcto', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: '2026-06-23T10:00:00.000Z',
+        duracion_minutos: 90,
+        estado: 'pendiente',
+      })
+      .select('id')
+      .single()
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearEntrenamientoPuntual({
+        equipoId,
+        canchaId,
+        fechaHora: '2026-06-23T10:30:00.000Z',
+        duracionMinutos: 90,
+        tipoBalon: 'v4000',
+      })
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: todasEnCancha } = await admin.from('sesiones').select('id').eq('cancha_id', canchaId)
+    const nuevaSesionId = todasEnCancha!.find((s) => s.id !== sesionExistente!.id)!.id
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('estado, reportado_por')
+      .eq('sesion_id', nuevaSesionId)
+      .eq('tipo', 'conflicto_horario')
+      .maybeSingle()
+
+    expect(incidencia?.estado).toBe('abierta')
+    expect(incidencia?.reportado_por).toBe(idPrincipal)
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      crearEntrenamientoPuntual({
+        equipoId: randomUUID(),
+        canchaId: randomUUID(),
+        fechaHora: '2026-06-20T10:00:00.000Z',
+        duracionMinutos: 90,
+        tipoBalon: 'v4000',
+      })
+    )
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})

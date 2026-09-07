@@ -1,7 +1,57 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { conTransaccion } from './db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from './zonaHoraria'
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
 import { notificarIncidencia } from './notificarIncidencia'
+
+type FilaSesionHoy = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  balones_recibidos: number | null
+  balones_perdidos: number | null
+  estado: string
+  motivo_cancelacion: string | null
+  horario_recurrente_id: string | null
+  entrenador_asignado_id: string | null
+  entrenador_real_id: string | null
+  equipo_nombre: string
+  equipo_entrenador_principal_id: string | null
+  equipo_entrenador_secundario_id: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  entrenador_asignado_nombre: string | null
+  entrenador_real_nombre: string | null
+}
+
+// Reconstruye la misma forma anidada que devolvía PostgREST (equipos/canchas
+// como relaciones embebidas), para no tener que tocar app/entrenador/page.tsx
+// (fuera de alcance de la techdebt #171, mismo criterio que el resto de
+// páginas de listado ya migradas).
+function reformatearSesion(fila: FilaSesionHoy) {
+  return {
+    id: fila.id,
+    fecha_hora: fila.fecha_hora,
+    duracion_minutos: fila.duracion_minutos,
+    balones_recibidos: fila.balones_recibidos,
+    balones_perdidos: fila.balones_perdidos,
+    estado: fila.estado,
+    motivo_cancelacion: fila.motivo_cancelacion,
+    horario_recurrente_id: fila.horario_recurrente_id,
+    entrenador_asignado_id: fila.entrenador_asignado_id,
+    entrenador_real_id: fila.entrenador_real_id,
+    equipos: {
+      nombre: fila.equipo_nombre,
+      entrenador_principal_id: fila.equipo_entrenador_principal_id,
+      entrenador_secundario_id: fila.equipo_entrenador_secundario_id,
+    },
+    canchas: {
+      nombre: fila.cancha_nombre,
+      pabellones: { nombre: fila.pabellon_nombre },
+    },
+    entrenador_asignado: fila.entrenador_asignado_nombre ? { nombre: fila.entrenador_asignado_nombre } : null,
+    entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
+  }
+}
 
 /**
  * Comprueba los horarios recurrentes de HOY para este entrenador y, si
@@ -20,149 +70,149 @@ import { notificarIncidencia } from './notificarIncidencia'
  * excluye solo las que ya han sido "tomadas" por otro entrenamiento en la
  * misma cancha y horario.
  */
-export async function asegurarSesionesDeHoy(supabase: SupabaseClient, usuarioId: string) {
+export async function asegurarSesionesDeHoy(usuarioId: string) {
   const { fechaISO, diaSemana } = fechaHoyEnZonaClub()
 
-  const { data: horarios, error: errorHorarios } = await supabase
-    .from('horarios_recurrentes')
-    .select('id, equipo_id, cancha_id, hora_inicio, duracion_minutos, entrenador_habitual_id, equipos(tipo_liga)')
-    .eq('entrenador_habitual_id', usuarioId)
-    .eq('dia_semana', diaSemana)
-    .lte('vigente_desde', fechaISO)
-    .or(`vigente_hasta.is.null,vigente_hasta.gte.${fechaISO}`)
-
-  if (errorHorarios) {
-    throw new Error('No se han podido consultar los horarios planificados: ' + errorHorarios.message)
-  }
-
-  if (horarios && horarios.length > 0) {
-    const { data: cancelacionesHoy } = await supabase
-      .from('horarios_ocurrencias_canceladas')
-      .select('horario_recurrente_id, motivo')
-      .eq('fecha', fechaISO)
-      .in('horario_recurrente_id', horarios.map((h: any) => h.id))
-
-    const motivoCanceladoPorHorario = new Map(
-      (cancelacionesHoy ?? []).map((c: any) => [c.horario_recurrente_id, c.motivo])
+  const { sesiones, incidenciasParaNotificar } = await conTransaccion(async (client) => {
+    const { rows: horarios } = await client.query<{
+      id: string
+      equipo_id: string
+      cancha_id: string
+      hora_inicio: string
+      duracion_minutos: number | null
+      entrenador_habitual_id: string
+      tipo_liga: string | null
+    }>(
+      `select h.id, h.equipo_id, h.cancha_id, h.hora_inicio, h.duracion_minutos, h.entrenador_habitual_id, eq.tipo_liga
+       from horarios_recurrentes h
+       join equipos eq on eq.id = h.equipo_id
+       where h.entrenador_habitual_id = $1
+         and h.dia_semana = $2
+         and h.vigente_desde <= $3
+         and (h.vigente_hasta is null or h.vigente_hasta >= $3)`,
+      [usuarioId, diaSemana, fechaISO]
     )
 
-    const filasNuevas = await Promise.all(
-      horarios.map(async (horario: any) => {
-        const motivoCancelacion = motivoCanceladoPorHorario.get(horario.id) ?? null
-        const tipoBalon = tipoBalonDeEquipo(horario.equipos?.tipo_liga ?? null)
+    let incidenciasParaNotificar: string[] = []
 
-        if (motivoCancelacion) {
-          return {
-            horario_recurrente_id: horario.id,
-            equipo_id: horario.equipo_id,
-            cancha_id: horario.cancha_id,
-            entrenador_asignado_id: horario.entrenador_habitual_id,
-            entrenador_real_id: horario.entrenador_habitual_id,
-            fecha_hora: construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5)),
-            duracion_minutos: horario.duracion_minutos,
-            tipo_balon: tipoBalon,
-            balones_recibidos: 0,
-            estado: 'cancelada' as const,
-            motivo_cancelacion: motivoCancelacion,
-          }
+    if (horarios.length > 0) {
+      const { rows: cancelacionesHoy } = await client.query<{ horario_recurrente_id: string; motivo: string }>(
+        `select horario_recurrente_id, motivo
+         from horarios_ocurrencias_canceladas
+         where fecha = $1 and horario_recurrente_id = any($2::uuid[])`,
+        [fechaISO, horarios.map((h) => h.id)]
+      )
+      const motivoPorHorario = new Map(cancelacionesHoy.map((c) => [c.horario_recurrente_id, c.motivo]))
+
+      const idsInsertados: string[] = []
+      for (const horario of horarios) {
+        const motivoCancelacion = motivoPorHorario.get(horario.id) ?? null
+        const tipoBalon = tipoBalonDeEquipo(horario.tipo_liga)
+        const fechaHoraSesion = construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5))
+
+        let balonesRecibidos = 0
+        const estado = motivoCancelacion ? 'cancelada' : 'pendiente'
+        if (!motivoCancelacion) {
+          const { rows: disponiblesRows } = await client.query<{ disponibles: number }>(
+            'select balones_disponibles_cancha($1, $2) as disponibles',
+            [horario.cancha_id, tipoBalon]
+          )
+          balonesRecibidos = disponiblesRows[0]?.disponibles ?? 0
         }
 
-        const { data: disponibles } = await supabase.rpc('balones_disponibles_cancha', {
-          p_cancha_id: horario.cancha_id,
-          p_tipo_balon: tipoBalon,
-        })
+        const { rows: insertado } = await client.query<{ id: string }>(
+          `insert into sesiones (
+             horario_recurrente_id, equipo_id, cancha_id,
+             entrenador_asignado_id, entrenador_real_id,
+             fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado, motivo_cancelacion
+           ) values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10)
+           on conflict (horario_recurrente_id, fecha_hora) do nothing
+           returning id`,
+          [
+            horario.id,
+            horario.equipo_id,
+            horario.cancha_id,
+            horario.entrenador_habitual_id,
+            fechaHoraSesion,
+            horario.duracion_minutos,
+            tipoBalon,
+            balonesRecibidos,
+            estado,
+            motivoCancelacion,
+          ]
+        )
+        if (insertado[0]) idsInsertados.push(insertado[0].id)
+      }
 
-        return {
-          horario_recurrente_id: horario.id,
-          equipo_id: horario.equipo_id,
-          cancha_id: horario.cancha_id,
-          entrenador_asignado_id: horario.entrenador_habitual_id,
-          entrenador_real_id: horario.entrenador_habitual_id,
-          fecha_hora: construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5)),
-          duracion_minutos: horario.duracion_minutos,
-          tipo_balon: tipoBalon,
-          balones_recibidos: disponibles ?? 0,
-          estado: 'pendiente' as const,
-        }
-      })
-    )
+      // Una vez materializada la sesión de hoy (cancelada o no), el override
+      // ya no es la fuente de verdad — se retira para no dejar bookkeeping
+      // duplicado.
+      if (motivoPorHorario.size > 0) {
+        await client.query(
+          `delete from horarios_ocurrencias_canceladas where fecha = $1 and horario_recurrente_id = any($2::uuid[])`,
+          [fechaISO, [...motivoPorHorario.keys()]]
+        )
+      }
 
-    const { data: filasInsertadas, error: errorInsercion } = await supabase
-      .from('sesiones')
-      .upsert(filasNuevas, {
-        onConflict: 'horario_recurrente_id,fecha_hora',
-        ignoreDuplicates: true,
-      })
-      .select('id')
-
-    if (errorInsercion) {
-      throw new Error('No se han podido generar las sesiones de hoy: ' + errorInsercion.message)
-    }
-
-    // Una vez materializada la sesión de hoy (cancelada o no), el override
-    // ya no es la fuente de verdad — se retira para no dejar bookkeeping
-    // duplicado.
-    if (motivoCanceladoPorHorario.size > 0) {
-      await supabase
-        .from('horarios_ocurrencias_canceladas')
-        .delete()
-        .eq('fecha', fechaISO)
-        .in('horario_recurrente_id', [...motivoCanceladoPorHorario.keys()])
-    }
-
-    // Si al generarse alguna de estas sesiones el trigger de la base de
-    // datos ha detectado un solapamiento con otra ya existente (p. ej. un
-    // entrenamiento puntual creado antes de que este horario se generara),
-    // avisa al gestor de material por email — igual que al reportar una
-    // incidencia manualmente. No hay URL relativa a la que hacer fetch
-    // porque esto corre en el servidor, así que se llama a la función
-    // directamente en vez de a la ruta API.
-    if (filasInsertadas && filasInsertadas.length > 0) {
-      const { data: incidenciasConflicto } = await supabase
-        .from('incidencias')
-        .select('id')
-        .in('sesion_id', filasInsertadas.map((f) => f.id))
-        .eq('tipo', 'conflicto_horario')
-
-      for (const incidencia of incidenciasConflicto ?? []) {
-        try {
-          await notificarIncidencia(incidencia.id)
-        } catch {
-          // No bloquea la carga de la pantalla del entrenador si el email falla
-        }
+      // Si al generarse alguna de estas sesiones el trigger de la base de
+      // datos ha detectado un solapamiento con otra ya existente (p. ej. un
+      // entrenamiento puntual creado antes de que este horario se generara),
+      // avisa al gestor de material por email — igual que al reportar una
+      // incidencia manualmente.
+      if (idsInsertados.length > 0) {
+        const { rows: incidenciasConflicto } = await client.query<{ id: string }>(
+          `select id from incidencias where sesion_id = any($1::uuid[]) and tipo = 'conflicto_horario'`,
+          [idsInsertados]
+        )
+        incidenciasParaNotificar = incidenciasConflicto.map((i) => i.id)
       }
     }
+
+    const { rows: sesionesDeHoy } = await client.query<FilaSesionHoy>(
+      `select
+         s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, s.motivo_cancelacion,
+         s.horario_recurrente_id, s.entrenador_asignado_id, s.entrenador_real_id,
+         eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
+         eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         pas.nombre as entrenador_asignado_nombre, pre.nombre as entrenador_real_nombre
+       from sesiones s
+       join equipos eq on eq.id = s.equipo_id
+       left join canchas ca on ca.id = s.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join perfiles pas on pas.id = s.entrenador_asignado_id
+       left join perfiles pre on pre.id = s.entrenador_real_id
+       where (s.entrenador_asignado_id = $1 or s.entrenador_real_id = $1)
+         and s.fecha_hora >= $2 and s.fecha_hora < $3
+       order by s.fecha_hora`,
+      [usuarioId, `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+    )
+
+    // Las canceladas de hoy se mantienen visibles (con opción de deshacer)
+    // mientras nadie más haya ocupado ya el hueco — ver issue #4.
+    const canceladas = sesionesDeHoy.filter((s) => s.estado === 'cancelada')
+    const huecoLibrePorSesion = new Map<string, boolean>()
+    for (const s of canceladas) {
+      const { rows } = await client.query<{ sigue: boolean }>('select sesion_sigue_en_conflicto($1) as sigue', [
+        s.id,
+      ])
+      huecoLibrePorSesion.set(s.id, !rows[0]?.sigue)
+    }
+
+    const sesiones = sesionesDeHoy
+      .filter((s) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
+      .map(reformatearSesion)
+
+    return { sesiones, incidenciasParaNotificar }
+  }, usuarioId)
+
+  for (const incidenciaId of incidenciasParaNotificar) {
+    try {
+      await notificarIncidencia(incidenciaId)
+    } catch {
+      // No bloquea la carga de la pantalla del entrenador si el email falla
+    }
   }
 
-  const { data: sesionesDeHoy, error: errorLectura } = await supabase
-    .from('sesiones')
-    .select(`
-      id, fecha_hora, duracion_minutos, balones_recibidos, balones_perdidos, estado, motivo_cancelacion,
-      horario_recurrente_id, entrenador_asignado_id, entrenador_real_id,
-      equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
-      canchas ( nombre, pabellones ( nombre ) ),
-      entrenador_asignado:perfiles!sesiones_entrenador_asignado_id_fkey ( nombre ),
-      entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
-    `)
-    .or(`entrenador_asignado_id.eq.${usuarioId},entrenador_real_id.eq.${usuarioId}`)
-    .gte('fecha_hora', `${fechaISO}T00:00:00`)
-    .lt('fecha_hora', `${fechaISO}T23:59:59`)
-    .order('fecha_hora')
-
-  if (errorLectura) {
-    throw new Error('No se han podido cargar las sesiones de hoy: ' + errorLectura.message)
-  }
-
-  const canceladas = (sesionesDeHoy ?? []).filter((s: any) => s.estado === 'cancelada')
-  const huecoLibrePorSesion = new Map<string, boolean>()
-  await Promise.all(
-    canceladas.map(async (s: any) => {
-      const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: s.id })
-      huecoLibrePorSesion.set(s.id, !sigueEnConflicto)
-    })
-  )
-
-  // Las canceladas de hoy se mantienen visibles (con opción de deshacer)
-  // mientras nadie más haya ocupado ya el hueco — ver issue #4.
-  return (sesionesDeHoy ?? []).filter((s: any) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
+  return sesiones
 }

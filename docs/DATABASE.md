@@ -158,6 +158,7 @@ Utilizado actualmente por:
 - horarios
 - pabellones
 - cuadrante
+- sesión, entrenamiento puntual y generación diaria
 - incidencias
 - estadísticas
 - reasignaciones

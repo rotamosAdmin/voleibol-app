@@ -111,7 +111,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante) y la #156 (incidencias, estadísticas y reasignaciones) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones) y la #171 (sesión, entrenamiento puntual y generación diaria) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -529,6 +529,30 @@ con el cliente de service role; sus otras 4 funciones (que ya usan
 `docs/DATABASE.md`, sección "Incidencias, estadísticas y reasignaciones
 (techdebt #156)".
 
+**Sesión, entrenamiento puntual y generación diaria vía `lib/db/` (techdebt
+#171):** completa la migración que la #155 dejó a medias — su propio PR
+(#169) solo migró `cuadrante/actions.ts`, dejando sin migrar los otros 3
+ficheros de su alcance original. `app/entrenador/sesion/[id]/actions.ts`
+(`actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`,
+`guardarNotaHorario`, `finalizarSesion`, `reasignarSesion`,
+`cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`),
+`app/entrenador/puntual/actions.ts` (`cargarDatosEntrenamientoPuntual`,
+`comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual`) y
+`lib/generarSesiones.ts` (`asegurarSesionesDeHoy()`, deja de recibir el
+`SupabaseClient` de quien la llama) pasan a `lib/db/conTransaccion()`. A
+diferencia de la #155 (todo RPC `SECURITY DEFINER`), aquí las 4 primeras
+funciones de `sesion/[id]/actions.ts` hacían `UPDATE` directo sobre
+`sesiones` protegido solo por la policy `Solo quien lleva la sesión ahora
+mismo puede editarla` — al perder RLS hay que comprobar a mano
+`entrenador_real_id = usuarioId OR es_admin()` antes de escribir (más
+estricto que el criterio admin/asignado/real/segundo de las RPCs de
+cancelar/reasignar). Al auditar que no quedara ningún `.from()`/`.rpc()`
+suelto se encontró una cuarta pieza fuera del alcance original de la #155:
+`app/entrenador/sesion/[id]/page.tsx` marca la sesión `en_curso` y confirma
+los balones automáticamente al abrirla (el permiso ya se comprobaba a mano
+en JS antes de escribir, así que no hace falta chequeo nuevo) — se migra en
+el mismo PR. Ver `docs/DATABASE.md`, sección "Driver PostgreSQL".
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -536,6 +560,6 @@ con el cliente de service role; sus otras 4 funciones (que ya usan
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155 y la #156)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156 y la #171)
 
 No existe `.env.example` en el repositorio — No encontrado.
