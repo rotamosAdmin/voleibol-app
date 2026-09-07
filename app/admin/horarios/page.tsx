@@ -1,28 +1,58 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import FormularioHorario from './FormularioHorario'
 import FilaHorario from './FilaHorario'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 export default async function PaginaHorarios() {
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const [{ data: equipos }, { data: pabellones }, { data: entrenadores }, { data: horarios, error }] =
-    await Promise.all([
-      supabase.from('equipos').select('id, nombre').order('nombre'),
-      supabase.from('pabellones').select('id, nombre, canchas(id, nombre)').order('nombre'),
-      supabase.from('perfiles').select('id, nombre').eq('rol', 'entrenador').eq('activo', true).order('nombre'),
-      supabase
-        .from('horarios_recurrentes')
-        .select(`
-          id, dia_semana, hora_inicio,
-          equipo_id, cancha_id, entrenador_habitual_id,
-          equipos ( nombre ),
-          canchas ( nombre, pabellones ( nombre ) ),
-          perfiles ( nombre )
-        `)
-        .order('dia_semana')
-        .order('hora_inicio'),
-    ])
+  const { equipos, pabellones, entrenadores, horarios, error } = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return { equipos: [] as any[], pabellones: [] as any[], entrenadores: [] as any[], horarios: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+        }
+
+        const { rows: equipos } = await client.query('select id, nombre from equipos order by nombre')
+        const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
+        const { rows: canchasRows } = await client.query('select id, nombre, pabellon_id from canchas')
+        const pabellones = pabellonesRows.map((p: any) => ({
+          ...p,
+          canchas: canchasRows.filter((c: any) => c.pabellon_id === p.id),
+        }))
+        const { rows: entrenadores } = await client.query(
+          `select id, nombre from perfiles where rol = 'entrenador' and activo = true order by nombre`
+        )
+        const { rows: horariosRows } = await client.query(
+          `select
+             h.id, h.dia_semana, h.hora_inicio, h.equipo_id, h.cancha_id, h.entrenador_habitual_id,
+             eq.nombre as equipo_nombre,
+             ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+             pe.nombre as entrenador_nombre
+           from horarios_recurrentes h
+           join equipos eq on eq.id = h.equipo_id
+           left join canchas ca on ca.id = h.cancha_id
+           left join pabellones pa on pa.id = ca.pabellon_id
+           left join perfiles pe on pe.id = h.entrenador_habitual_id
+           order by h.dia_semana, h.hora_inicio`
+        )
+        const horarios = horariosRows.map((h: any) => ({
+          id: h.id,
+          dia_semana: h.dia_semana,
+          hora_inicio: h.hora_inicio,
+          equipo_id: h.equipo_id,
+          cancha_id: h.cancha_id,
+          entrenador_habitual_id: h.entrenador_habitual_id,
+          equipos: { nombre: h.equipo_nombre },
+          canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
+          perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
+        }))
+
+        return { equipos, pabellones, entrenadores, horarios, error: null as { message: string } | null }
+      }, user.id)
+    : { equipos: [] as any[], pabellones: [] as any[], entrenadores: [] as any[], horarios: [] as any[], error: null as { message: string } | null }
 
   const pabellonesOrdenados = ordenarPabellonesConCanchas(pabellones ?? [])
 

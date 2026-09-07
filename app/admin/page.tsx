@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 
 const ACCESOS = [
   { href: '/admin/equipos', etiqueta: 'Equipos', descripcion: 'Alta, edición y entrenadores de cada equipo' },
@@ -12,14 +13,28 @@ const ACCESOS = [
 
 export default async function PaginaResumen() {
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const [{ count: equipos }, { count: pabellones }, { count: entrenadores }, { count: incidenciasAbiertas }] =
-    await Promise.all([
-      supabase.from('equipos').select('id', { count: 'exact', head: true }),
-      supabase.from('pabellones').select('id', { count: 'exact', head: true }),
-      supabase.from('perfiles').select('id', { count: 'exact', head: true }).eq('rol', 'entrenador').eq('activo', true),
-      supabase.from('incidencias').select('id', { count: 'exact', head: true }).eq('estado', 'abierta'),
-    ])
+  const conteos = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) return null
+
+        const { rows } = await client.query<{ equipos: number; pabellones: number; entrenadores: number; incidencias_abiertas: number }>(
+          `select
+             (select count(*) from equipos)::int as equipos,
+             (select count(*) from pabellones)::int as pabellones,
+             (select count(*) from perfiles where rol = 'entrenador' and activo = true)::int as entrenadores,
+             (select count(*) from incidencias where estado = 'abierta')::int as incidencias_abiertas`
+        )
+        return rows[0]
+      }, user.id)
+    : null
+
+  const equipos = conteos?.equipos ?? 0
+  const pabellones = conteos?.pabellones ?? 0
+  const entrenadores = conteos?.entrenadores ?? 0
+  const incidenciasAbiertas = conteos?.incidencias_abiertas ?? 0
 
   return (
     <div>

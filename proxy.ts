@@ -1,5 +1,12 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+
+// Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
+// proxy.ts (a diferencia del middleware.ts anterior) siempre corre en
+// Node.js, nunca en Edge. Next.js rechaza explícitamente cualquier
+// "route segment config" (incluido `export const runtime`) en este
+// fichero por eso mismo.
 
 const RUTAS_PUBLICAS = [
   '/login',
@@ -41,11 +48,10 @@ export async function proxy(request: NextRequest) {
   // cerrar la sesión ya desde aquí les rompería esa comprobación (p. ej.
   // /restablecer-contrasena depende de la sesión temporal del enlace).
   if (user && !esRutaPublica) {
-    const { data: perfil } = await supabase
-      .from('perfiles')
-      .select('activo')
-      .eq('id', user.id)
-      .single()
+    const perfil = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [user.id])
+      return rows[0] ?? null
+    }, user.id)
 
     if (perfil && !perfil.activo) {
       await supabase.auth.signOut()

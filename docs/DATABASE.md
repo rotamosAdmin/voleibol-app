@@ -150,22 +150,17 @@ El tipo se determina al crear la sesión y permanece congelado como snapshot his
 
 ## Driver PostgreSQL
 
-Utilizado actualmente por:
+Todo el acceso a datos del servidor (lecturas y escrituras, en `page.tsx`,
+`layout.tsx`, `proxy.ts`, Server Actions y rutas API).
 
-- autenticación servidor
-- entrenadores
-- equipos
-- horarios
-- pabellones
-- cuadrante
-- sesión, entrenamiento puntual y generación diaria
-- incidencias
-- estadísticas
-- reasignaciones
+La conexión desactiva el parseo automático de `date`/`timestamp`/`timestamptz`
+a `Date` de JavaScript, para que el driver devuelva el mismo formato de texto
+ISO que el SDK de Supabase.
 
 ## Supabase SDK
 
-Permanece en los módulos aún no migrados.
+Autenticación (login, invitación, recuperación de contraseña,
+restablecimiento) y Storage (subida de fotos de incidencias).
 
 ---
 

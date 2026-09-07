@@ -9,7 +9,7 @@ import { almacenCookiePeticion } from './mockNextHeaders'
  * hostname antes del primer punto — para Supabase local
  * (http://127.0.0.1:54321) eso da literalmente "127".
  */
-const NOMBRE_COOKIE_SESION = 'sb-127-auth-token'
+export const NOMBRE_COOKIE_SESION = 'sb-127-auth-token'
 
 /**
  * Reproduce el formato exacto que @supabase/ssr guarda en la cookie de
@@ -18,7 +18,7 @@ const NOMBRE_COOKIE_SESION = 'sb-127-auth-token'
  * sueltos (ese es el formato de un paquete distinto y obsoleto,
  * @supabase/auth-helpers-nextjs).
  */
-function construirCookieSesion(session: Session): string {
+export function construirCookieSesion(session: Session): string {
   const valor = 'base64-' + Buffer.from(JSON.stringify(session), 'utf-8').toString('base64url')
   return `${NOMBRE_COOKIE_SESION}=${valor}`
 }

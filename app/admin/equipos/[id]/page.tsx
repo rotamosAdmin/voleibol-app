@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
@@ -29,50 +30,107 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
 export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) notFound()
 
-  const [
-    { data: equipo, error },
-    { data: horarios },
-    { data: puntuales },
-    { data: pabellones },
-    { data: entrenadores },
-  ] = await Promise.all([
-    supabase
-      .from('equipos')
-      .select(`
-        id, nombre, tipo_liga, categoria, genero,
-        entrenador_principal_id, entrenador_secundario_id,
-        entrenador_principal:perfiles!equipos_entrenador_principal_id_fkey ( nombre ),
-        entrenador_secundario:perfiles!equipos_entrenador_secundario_id_fkey ( nombre )
-      `)
-      .eq('id', id)
-      .single(),
-    supabase
-      .from('horarios_recurrentes')
-      .select(`
-        id, dia_semana, hora_inicio, duracion_minutos, cancha_id, entrenador_habitual_id,
-        canchas ( nombre, pabellones ( nombre ) ),
-        perfiles ( nombre )
-      `)
-      .eq('equipo_id', id)
-      .order('dia_semana'),
-    supabase
-      .from('sesiones')
-      .select(`
-        id, fecha_hora, duracion_minutos, estado, balones_perdidos,
-        canchas ( nombre, pabellones ( nombre ) ),
-        entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre ),
-        incidencias ( id, estado )
-      `)
-      .eq('equipo_id', id)
-      .is('horario_recurrente_id', null)
-      .order('fecha_hora', { ascending: false })
-      .limit(30),
-    supabase.from('pabellones').select('id, nombre, canchas(id, nombre)').order('nombre'),
-    supabase.from('perfiles').select('id, nombre').eq('rol', 'entrenador').eq('activo', true).order('nombre'),
-  ])
+  const { equipo, horarios, puntuales, pabellones, entrenadores } = await conTransaccion(async (client) => {
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) {
+      return { equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[] }
+    }
 
-  if (error || !equipo) notFound()
+    const { rows: equipoRows } = await client.query(
+      `select
+         eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
+         eq.entrenador_principal_id, eq.entrenador_secundario_id,
+         pp.nombre as entrenador_principal_nombre, ps.nombre as entrenador_secundario_nombre
+       from equipos eq
+       left join perfiles pp on pp.id = eq.entrenador_principal_id
+       left join perfiles ps on ps.id = eq.entrenador_secundario_id
+       where eq.id = $1`,
+      [id]
+    )
+    const filaEquipo = equipoRows[0]
+    const equipo = filaEquipo
+      ? {
+          id: filaEquipo.id,
+          nombre: filaEquipo.nombre,
+          tipo_liga: filaEquipo.tipo_liga,
+          categoria: filaEquipo.categoria,
+          genero: filaEquipo.genero,
+          entrenador_principal_id: filaEquipo.entrenador_principal_id,
+          entrenador_secundario_id: filaEquipo.entrenador_secundario_id,
+          entrenador_principal: filaEquipo.entrenador_principal_nombre ? { nombre: filaEquipo.entrenador_principal_nombre } : null,
+          entrenador_secundario: filaEquipo.entrenador_secundario_nombre ? { nombre: filaEquipo.entrenador_secundario_nombre } : null,
+        }
+      : null
+
+    const { rows: horariosRows } = await client.query(
+      `select
+         h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pe.nombre as entrenador_nombre
+       from horarios_recurrentes h
+       left join canchas ca on ca.id = h.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join perfiles pe on pe.id = h.entrenador_habitual_id
+       where h.equipo_id = $1
+       order by h.dia_semana`,
+      [id]
+    )
+    const horarios = horariosRows.map((h: any) => ({
+      id: h.id,
+      dia_semana: h.dia_semana,
+      hora_inicio: h.hora_inicio,
+      duracion_minutos: h.duracion_minutos,
+      cancha_id: h.cancha_id,
+      entrenador_habitual_id: h.entrenador_habitual_id,
+      canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
+      perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
+    }))
+
+    const { rows: puntualesRows } = await client.query(
+      `select
+         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.balones_perdidos,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pr.nombre as entrenador_real_nombre
+       from sesiones s
+       left join canchas ca on ca.id = s.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join perfiles pr on pr.id = s.entrenador_real_id
+       where s.equipo_id = $1 and s.horario_recurrente_id is null
+       order by s.fecha_hora desc
+       limit 30`,
+      [id]
+    )
+    const idsSesiones = puntualesRows.map((s: any) => s.id)
+    const { rows: incidenciasRows } = idsSesiones.length > 0
+      ? await client.query(
+          'select sesion_id, id, estado from incidencias where sesion_id = any($1::uuid[])',
+          [idsSesiones]
+        )
+      : { rows: [] as any[] }
+    const puntuales = puntualesRows.map((s: any) => ({
+      id: s.id,
+      fecha_hora: s.fecha_hora,
+      duracion_minutos: s.duracion_minutos,
+      estado: s.estado,
+      balones_perdidos: s.balones_perdidos,
+      canchas: { nombre: s.cancha_nombre, pabellones: { nombre: s.pabellon_nombre } },
+      entrenador_real: s.entrenador_real_nombre ? { nombre: s.entrenador_real_nombre } : null,
+      incidencias: incidenciasRows.filter((i: any) => i.sesion_id === s.id).map((i: any) => ({ id: i.id, estado: i.estado })),
+    }))
+
+    const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
+    const { rows: canchasRows } = await client.query('select id, nombre, pabellon_id from canchas')
+    const pabellones = pabellonesRows.map((p: any) => ({ ...p, canchas: canchasRows.filter((c: any) => c.pabellon_id === p.id) }))
+
+    const { rows: entrenadores } = await client.query(
+      `select id, nombre from perfiles where rol = 'entrenador' and activo = true order by nombre`
+    )
+
+    return { equipo, horarios, puntuales, pabellones, entrenadores }
+  }, user.id)
+
+  if (!equipo) notFound()
 
   const pabellonesOrdenados = ordenarPabellonesConCanchas(pabellones ?? [])
 

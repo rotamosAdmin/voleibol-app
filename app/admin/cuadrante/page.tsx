@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -52,54 +53,104 @@ export default async function PaginaCuadrante({
     (canchaFiltro ? `&cancha=${canchaFiltro}` : '')
 
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: pabellonesFiltroSinOrdenar } = await supabase
-    .from('pabellones')
-    .select('id, nombre, canchas(id, nombre)')
-    .order('nombre')
-  const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar ?? [])
+  const datos = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+        }
 
-  const [{ data: horarios, error: errorHorarios }, { data: puntuales, error: errorPuntuales }] = await Promise.all([
-    supabase
-      .from('horarios_recurrentes')
-      .select(`
-        id, dia_semana, hora_inicio, duracion_minutos, vigente_desde, vigente_hasta, entrenador_habitual_id,
-        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id ),
-        canchas ( id, nombre, pabellones ( id, nombre ) )
-      `),
-    supabase
-      .from('sesiones')
-      .select(`
-        id, fecha_hora, duracion_minutos, balones_perdidos, estado, motivo_cancelacion, entrenador_real_id,
-        equipos ( id, nombre, tipo_liga, categoria, entrenador_principal_id, entrenador_secundario_id ),
-        canchas ( id, nombre, pabellones ( id, nombre ) ),
-        incidencias ( id, estado )
-      `)
-      .is('horario_recurrente_id', null)
-      .gte('fecha_hora', `${inicioSemana}T00:00:00`)
-      .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`),
-  ])
+        const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
+        const { rows: canchasSimples } = await client.query('select id, nombre, pabellon_id from canchas')
+        const pabellonesFiltroSinOrdenar = pabellonesRows.map((p: any) => ({
+          ...p,
+          canchas: canchasSimples.filter((c: any) => c.pabellon_id === p.id).map((c: any) => ({ id: c.id, nombre: c.nombre })),
+        }))
 
-  const horarioIds = (horarios ?? []).map((h: any) => h.id)
+        const { rows: horariosRows } = await client.query(
+          `select
+             h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id,
+             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+             eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
+             ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+           from horarios_recurrentes h
+           join equipos eq on eq.id = h.equipo_id
+           left join canchas ca on ca.id = h.cancha_id
+           left join pabellones pa on pa.id = ca.pabellon_id`
+        )
+        const horarios = horariosRows.map((h: any) => ({
+          id: h.id,
+          dia_semana: h.dia_semana,
+          hora_inicio: h.hora_inicio,
+          duracion_minutos: h.duracion_minutos,
+          vigente_desde: h.vigente_desde,
+          vigente_hasta: h.vigente_hasta,
+          entrenador_habitual_id: h.entrenador_habitual_id,
+          equipos: {
+            id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria,
+            entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
+          },
+          canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre } },
+        }))
 
-  const [{ data: ocurrenciasCanceladas }, { data: sesionesMaterializadas }] = await Promise.all([
-    horarioIds.length > 0
-      ? supabase
-          .from('horarios_ocurrencias_canceladas')
-          .select('horario_recurrente_id, fecha, motivo')
-          .in('horario_recurrente_id', horarioIds)
-          .gte('fecha', inicioSemana)
-          .lte('fecha', finSemana)
-      : Promise.resolve({ data: [] as any[] }),
-    horarioIds.length > 0
-      ? supabase
-          .from('sesiones')
-          .select('id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id')
-          .in('horario_recurrente_id', horarioIds)
-          .gte('fecha_hora', `${inicioSemana}T00:00:00`)
-          .lt('fecha_hora', `${sumarDias(finSemana, 1)}T00:00:00`)
-      : Promise.resolve({ data: [] as any[] }),
-  ])
+        const { rows: puntualesRows } = await client.query(
+          `select
+             s.id, s.fecha_hora, s.duracion_minutos, s.balones_perdidos, s.estado, s.motivo_cancelacion, s.entrenador_real_id,
+             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+             eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
+             ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+           from sesiones s
+           join equipos eq on eq.id = s.equipo_id
+           left join canchas ca on ca.id = s.cancha_id
+           left join pabellones pa on pa.id = ca.pabellon_id
+           where s.horario_recurrente_id is null
+             and s.fecha_hora >= $1 and s.fecha_hora < $2`,
+          [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+        )
+        const idsPuntuales = puntualesRows.map((s: any) => s.id)
+        const { rows: incidenciasPuntuales } = idsPuntuales.length > 0
+          ? await client.query('select sesion_id, id, estado from incidencias where sesion_id = any($1::uuid[])', [idsPuntuales])
+          : { rows: [] as any[] }
+        const puntuales = puntualesRows.map((s: any) => ({
+          id: s.id,
+          fecha_hora: s.fecha_hora,
+          duracion_minutos: s.duracion_minutos,
+          balones_perdidos: s.balones_perdidos,
+          estado: s.estado,
+          motivo_cancelacion: s.motivo_cancelacion,
+          entrenador_real_id: s.entrenador_real_id,
+          equipos: {
+            id: s.equipo_id, nombre: s.equipo_nombre, tipo_liga: s.equipo_tipo_liga, categoria: s.equipo_categoria,
+            entrenador_principal_id: s.equipo_entrenador_principal_id, entrenador_secundario_id: s.equipo_entrenador_secundario_id,
+          },
+          canchas: { id: s.cancha_id, nombre: s.cancha_nombre, pabellones: { id: s.pabellon_id, nombre: s.pabellon_nombre } },
+          incidencias: incidenciasPuntuales.filter((i: any) => i.sesion_id === s.id).map((i: any) => ({ id: i.id, estado: i.estado })),
+        }))
+
+        const horarioIds = horarios.map((h) => h.id)
+        const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
+          ? await client.query(
+              'select horario_recurrente_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_recurrente_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
+              [horarioIds, inicioSemana, finSemana]
+            )
+          : { rows: [] as any[] }
+        const { rows: sesionesMaterializadas } = horarioIds.length > 0
+          ? await client.query(
+              'select id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id from sesiones where horario_recurrente_id = any($1::uuid[]) and fecha_hora >= $2 and fecha_hora < $3',
+              [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+            )
+          : { rows: [] as any[] }
+
+        return { pabellonesFiltroSinOrdenar, horarios, puntuales, ocurrenciasCanceladas, sesionesMaterializadas, error: null as { message: string } | null }
+      }, user.id)
+    : { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: null as { message: string } | null }
+
+  const { pabellonesFiltroSinOrdenar, horarios, puntuales, ocurrenciasCanceladas, sesionesMaterializadas } = datos
+  const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
+  const errorHorarios = datos.error
+  const errorPuntuales = datos.error
 
   const ocurrenciasCanceladasPorClave = new Map(
     (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_recurrente_id}_${o.fecha}`, o.motivo])

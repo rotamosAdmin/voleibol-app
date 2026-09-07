@@ -1,15 +1,23 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import FormularioEntrenador from './FormularioEntrenador'
 import FilaEntrenador from './FilaEntrenador'
 
 export default async function PaginaEntrenadores() {
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const { data: entrenadores, error } = await supabase
-    .from('perfiles')
-    .select('id, nombre, email, activo')
-    .eq('rol', 'entrenador')
-    .order('nombre')
+  const { entrenadores, error } = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) return { entrenadores: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+
+        const { rows } = await client.query(
+          `select id, nombre, email, activo from perfiles where rol = 'entrenador' order by nombre`
+        )
+        return { entrenadores: rows, error: null as { message: string } | null }
+      }, user.id)
+    : { entrenadores: [] as any[], error: null as { message: string } | null }
 
   return (
     <div>

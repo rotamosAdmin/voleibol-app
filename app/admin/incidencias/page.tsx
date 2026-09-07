@@ -1,4 +1,5 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import FilaIncidencia from './FilaIncidencia'
 
 const TIPOS_ETIQUETA: Record<string, string> = {
@@ -20,24 +21,66 @@ export default async function PaginaIncidencias({
   const orden = sp.orden === 'antigua' ? 'antigua' : 'reciente'
 
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  let consulta = supabase
-    .from('incidencias')
-    .select(`
-      id, tipo, descripcion, foto_url, foto_error, estado, fecha_hora,
-      resuelta_en, resuelta_por ( nombre ),
-      reportado_por ( nombre ),
-      sesiones ( equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
-      partidos ( rival, equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
-      pabellones ( nombre ),
-      canchas ( nombre )
-    `)
-    .order('fecha_hora', { ascending: orden === 'antigua' })
+  const { incidencias, error } = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) return { incidencias: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
 
-  if (estado !== 'todas') consulta = consulta.eq('estado', estado)
-  if (tipo) consulta = consulta.eq('tipo', tipo)
+        const condiciones: string[] = []
+        const parametros: string[] = []
+        if (estado !== 'todas') { parametros.push(estado); condiciones.push(`i.estado = $${parametros.length}`) }
+        if (tipo) { parametros.push(tipo); condiciones.push(`i.tipo = $${parametros.length}`) }
+        const whereSql = condiciones.length > 0 ? `where ${condiciones.join(' and ')}` : ''
 
-  const { data: incidencias, error } = await consulta
+        const { rows } = await client.query(
+          `select
+             i.id, i.tipo, i.descripcion, i.foto_url, i.foto_error, i.estado, i.fecha_hora, i.resuelta_en,
+             res.nombre as resuelta_por_nombre, rep.nombre as reportado_por_nombre,
+             seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
+             p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
+             gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
+           from incidencias i
+           left join perfiles res on res.id = i.resuelta_por
+           left join perfiles rep on rep.id = i.reportado_por
+           left join sesiones s on s.id = i.sesion_id
+           left join equipos seq on seq.id = s.equipo_id
+           left join canchas sca on sca.id = s.cancha_id
+           left join pabellones spa on spa.id = sca.pabellon_id
+           left join partidos p on p.id = i.partido_id
+           left join equipos peq on peq.id = p.equipo_id
+           left join canchas pca on pca.id = p.cancha_id
+           left join pabellones ppa on ppa.id = pca.pabellon_id
+           left join pabellones gpa on gpa.id = i.pabellon_id
+           left join canchas gca on gca.id = i.cancha_id
+           ${whereSql}
+           order by i.fecha_hora ${orden === 'antigua' ? 'asc' : 'desc'}`,
+          parametros
+        )
+        const incidencias = rows.map((fila: any) => ({
+          id: fila.id,
+          tipo: fila.tipo,
+          descripcion: fila.descripcion,
+          foto_url: fila.foto_url,
+          foto_error: fila.foto_error,
+          estado: fila.estado,
+          fecha_hora: fila.fecha_hora,
+          resuelta_en: fila.resuelta_en,
+          resuelta_por: fila.resuelta_por_nombre ? { nombre: fila.resuelta_por_nombre } : null,
+          reportado_por: fila.reportado_por_nombre ? { nombre: fila.reportado_por_nombre } : null,
+          sesiones: fila.sesion_equipo_nombre
+            ? { equipos: { nombre: fila.sesion_equipo_nombre }, canchas: { nombre: fila.sesion_cancha_nombre, pabellones: { nombre: fila.sesion_pabellon_nombre } } }
+            : null,
+          partidos: fila.partido_equipo_nombre
+            ? { rival: fila.partido_rival, equipos: { nombre: fila.partido_equipo_nombre }, canchas: { nombre: fila.partido_cancha_nombre, pabellones: { nombre: fila.partido_pabellon_nombre } } }
+            : null,
+          pabellones: fila.general_pabellon_nombre ? { nombre: fila.general_pabellon_nombre } : null,
+          canchas: fila.general_cancha_nombre ? { nombre: fila.general_cancha_nombre } : null,
+        }))
+        return { incidencias, error: null as { message: string } | null }
+      }, user.id)
+    : { incidencias: [] as any[], error: null as { message: string } | null }
 
   return (
     <div>

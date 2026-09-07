@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 
 export default async function PaginaInicio() {
   const supabase = await crearClienteSupabaseServidor()
@@ -7,11 +8,10 @@ export default async function PaginaInicio() {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: perfil } = await supabase
-    .from('perfiles')
-    .select('rol')
-    .eq('id', user!.id)
-    .single()
+  const perfil = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ rol: string }>('select rol from perfiles where id = $1', [user.id])
+    return rows[0] ?? null
+  }, user.id)
 
   if (perfil?.rol === 'admin') {
     redirect('/admin')

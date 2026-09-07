@@ -10,23 +10,68 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const [{ data: sesion, error }, { data: entrenadores }] = await Promise.all([
-    supabase
-      .from('sesiones')
-      .select(`
-        id, fecha_hora, duracion_minutos, balones_recibidos, balones_recibidos_confirmado, balones_perdidos, estado, cancha_id, tipo_balon,
-        nota_horario_real, conflicto_aviso, motivo_cancelacion,
-        entrenador_asignado_id, entrenador_real_id,
-        equipos ( nombre, entrenador_principal_id, entrenador_secundario_id ),
-        canchas ( nombre, pabellones ( nombre ) ),
-        entrenador_real:perfiles!sesiones_entrenador_real_id_fkey ( nombre )
-      `)
-      .eq('id', id)
-      .single(),
+  const [sesionFila, { data: entrenadores }] = await Promise.all([
+    conTransaccion(async (client) => {
+      // Replica exactamente las 2 policies de SELECT de "sesiones", que
+      // Postgres combina con OR (RLS con varias policies permisivas):
+      // "Entrenador ve sus sesiones o admin ve todas" (asignado/real/admin)
+      // y "Segundo entrenador ve las sesiones de su equipo" — la conexión pg
+      // no hereda RLS (techdebt #173). Ojo: NO incluye "principal del
+      // equipo" (esa policy no existe para sesiones, aunque el código de más
+      // abajo calcule esPrincipalDelEquipo) — se mantiene el mismo
+      // comportamiento exacto, no se "corrige" como efecto colateral de la
+      // migración.
+      const { rows } = await client.query(
+        `select
+           s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
+           s.estado, s.cancha_id, s.tipo_balon, s.nota_horario_real, s.conflicto_aviso, s.motivo_cancelacion,
+           s.entrenador_asignado_id, s.entrenador_real_id,
+           eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
+           eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
+           ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+           pr.nombre as entrenador_real_nombre
+         from sesiones s
+         join equipos eq on eq.id = s.equipo_id
+         left join canchas ca on ca.id = s.cancha_id
+         left join pabellones pa on pa.id = ca.pabellon_id
+         left join perfiles pr on pr.id = s.entrenador_real_id
+         where s.id = $1
+           and (
+             s.entrenador_asignado_id = $2 or s.entrenador_real_id = $2 or es_admin()
+             or exists (select 1 from equipos where id = s.equipo_id and entrenador_secundario_id = $2)
+           )`,
+        [id, user.id]
+      )
+      return rows[0] ?? null
+    }, user.id),
     supabase.rpc('entrenadores_activos'),
   ])
 
-  if (error || !sesion) notFound()
+  if (!sesionFila) notFound()
+
+  const sesion = {
+    id: sesionFila.id,
+    fecha_hora: sesionFila.fecha_hora,
+    duracion_minutos: sesionFila.duracion_minutos,
+    balones_recibidos: sesionFila.balones_recibidos,
+    balones_recibidos_confirmado: sesionFila.balones_recibidos_confirmado,
+    balones_perdidos: sesionFila.balones_perdidos,
+    estado: sesionFila.estado,
+    cancha_id: sesionFila.cancha_id,
+    tipo_balon: sesionFila.tipo_balon,
+    nota_horario_real: sesionFila.nota_horario_real,
+    conflicto_aviso: sesionFila.conflicto_aviso,
+    motivo_cancelacion: sesionFila.motivo_cancelacion,
+    entrenador_asignado_id: sesionFila.entrenador_asignado_id,
+    entrenador_real_id: sesionFila.entrenador_real_id,
+    equipos: {
+      nombre: sesionFila.equipo_nombre,
+      entrenador_principal_id: sesionFila.equipo_entrenador_principal_id,
+      entrenador_secundario_id: sesionFila.equipo_entrenador_secundario_id,
+    },
+    canchas: { nombre: sesionFila.cancha_nombre, pabellones: { nombre: sesionFila.pabellon_nombre } },
+    entrenador_real: sesionFila.entrenador_real_nombre ? { nombre: sesionFila.entrenador_real_nombre } : null,
+  }
 
   const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === user.id
   const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === user.id

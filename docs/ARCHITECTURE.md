@@ -111,7 +111,7 @@ voleibol-app/
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
 | `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones) y la #171 (sesión, entrenamiento puntual y generación diaria) |
+| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato (p. ej. `fecha_hora.slice(0, 10)`) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` (techdebt #149) — convive con el flujo del CLI de Supabase, que sigue siendo el real |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
@@ -553,6 +553,36 @@ los balones automáticamente al abrirla (el permiso ya se comprobaba a mano
 en JS antes de escribir, así que no hace falta chequeo nuevo) — se migra en
 el mismo PR. Ver `docs/DATABASE.md`, sección "Driver PostgreSQL".
 
+**Todas las lecturas restantes vía `lib/db/` (techdebt #173):** cierra el
+hueco que dejaban 119.3-119.8/#171 al declarar "fuera de alcance" las
+lecturas de `page.tsx` — esa asunción dejaba de sostenerse en cuanto
+`app_current_user_id()` perdiera el fallback a `auth.uid()` (paso final de
+la #157/119.9), porque no existe ningún mecanismo que fije
+`app.current_user_id` para una petición que llega vía PostgREST. Alcance:
+- **Puertas de acceso** (el cambio de mayor impacto de toda la épica —
+  corren en casi cada petición): `proxy.ts` (chequeo de `perfiles.activo`,
+  issue #8 — un fichero `proxy.ts`, a diferencia del antiguo
+  `middleware.ts`, siempre corre en runtime Node.js, nunca en Edge, así que
+  `pg` funciona sin configuración adicional — de hecho Next.js rechaza
+  declarar `export const runtime` explícitamente aquí), `app/page.tsx`,
+  `app/admin/layout.tsx` y `app/entrenador/layout.tsx` (lectura de
+  `perfiles.rol`/`nombre` para decidir la redirección).
+- **Páginas de lectura**: `app/entrenador/sesion/[id]/page.tsx` (la consulta
+  principal de la sesión, replicando las 2 policies de SELECT de
+  `sesiones` — "Entrenador ve sus sesiones o admin ve todas" y "Segundo
+  entrenador ve las sesiones de su equipo", que Postgres combina con OR),
+  `app/entrenador/page.tsx` (bloque "como segundo entrenador"),
+  `app/entrenador/cuadrante/page.tsx` y `app/admin/cuadrante/page.tsx`
+  (mismo criterio de RLS replicada para la lectura de `sesiones` en el
+  cuadrante del entrenador; el admin no necesita replicar nada porque
+  `es_admin()` ya satisface ambas policies), `app/admin/page.tsx`,
+  `app/admin/pabellones/page.tsx`, `app/admin/horarios/page.tsx`,
+  `app/admin/equipos/page.tsx`, `app/admin/equipos/[id]/page.tsx`,
+  `app/admin/entrenadores/page.tsx` y `app/admin/incidencias/page.tsx` —
+  todas las páginas admin repiten `es_admin()` explícito aunque ya estén
+  detrás del guard de `admin/layout.tsx`, mismo criterio que
+  estadísticas/reasignaciones (#156).
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -560,6 +590,6 @@ el mismo PR. Ver `docs/DATABASE.md`, sección "Driver PostgreSQL".
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156 y la #171)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171 y la #173)
 
 No existe `.env.example` en el repositorio — No encontrado.

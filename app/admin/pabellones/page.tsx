@@ -1,19 +1,56 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
 
+type CanchaConBalones = { id: string; nombre: string; pabellon_id: string; balones_v4000: number; balones_v5000: number }
+type PabellonConCanchas = { id: string; nombre: string; direccion: string | null; canchas: CanchaConBalones[] }
+type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
+type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
+
 export default async function PaginaPabellones() {
   const supabase = await crearClienteSupabaseServidor()
+  const { data: { user } } = await supabase.auth.getUser()
 
-  const [{ data: pabellones, error }, { data: perdidosEntrenos }, { data: noDevueltosPartidos }] = await Promise.all([
-    supabase
-      .from('pabellones')
-      .select('id, nombre, direccion, canchas(id, nombre, balones_v4000, balones_v5000)')
-      .order('nombre'),
-    supabase.from('sesiones').select('cancha_id, tipo_balon, balones_perdidos'),
-    supabase.from('partidos').select('cancha_id, tipo_balon, balones_no_devueltos'),
-  ])
+  const { pabellones, perdidosEntrenos, noDevueltosPartidos, error } = user
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return {
+            pabellones: [] as PabellonConCanchas[],
+            perdidosEntrenos: [] as FilaSesionBalon[],
+            noDevueltosPartidos: [] as FilaPartidoBalon[],
+            error: { message: 'Solo un administrador puede ver esto' },
+          }
+        }
+
+        const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string; direccion: string | null }>(
+          'select id, nombre, direccion from pabellones order by nombre'
+        )
+        const { rows: canchasRows } = await client.query<CanchaConBalones>(
+          'select id, nombre, pabellon_id, balones_v4000, balones_v5000 from canchas'
+        )
+        const pabellones = pabellonesRows.map((p) => ({
+          ...p,
+          canchas: canchasRows.filter((c) => c.pabellon_id === p.id),
+        }))
+
+        const { rows: perdidosEntrenos } = await client.query<FilaSesionBalon>(
+          'select cancha_id, tipo_balon, balones_perdidos from sesiones'
+        )
+        const { rows: noDevueltosPartidos } = await client.query<FilaPartidoBalon>(
+          'select cancha_id, tipo_balon, balones_no_devueltos from partidos'
+        )
+
+        return { pabellones, perdidosEntrenos, noDevueltosPartidos, error: null as { message: string } | null }
+      }, user.id)
+    : {
+        pabellones: [] as PabellonConCanchas[],
+        perdidosEntrenos: [] as FilaSesionBalon[],
+        noDevueltosPartidos: [] as FilaPartidoBalon[],
+        error: null as { message: string } | null,
+      }
 
   // Sumamos, por cancha Y por tipo de balón, todo lo perdido en
   // entrenamientos y partidos, para calcular cuántos quedan disponibles
