@@ -5,6 +5,8 @@
 > chat: es la referencia permanente para continuar el proyecto desde cero en
 > conversaciones nuevas.
 
+Este documento no debe consultarse durante tareas rutinarias. Solo debe leerse cuando sea necesario comprender decisiones de diseño, bugs históricos o la evolución arquitectónica del proyecto.
+
 ---
 
 ## 1. Visión del proyecto
@@ -240,6 +242,91 @@ pabellones — de una fila de campos sin etiquetar donde no era evidente que
 hubiera que pulsar sobre el número para editar, a una tarjeta con etiquetas
 explícitas por campo y un botón "Editar" visible.
 **Resultado:** en curso al cierre de este documento.
+
+### Hitos transversales: durante las fases anteriores se produjeron varias correcciones y decisiones arquitectónicas que modificaron el comportamiento del sistema y forman parte del conocimiento permanente del proyecto.
+
+### Hito — Issue #8 · Bloqueo de perfiles inactivos
+
+**Objetivo:** impedir que un entrenador desactivado pudiera seguir accediendo a la aplicación o utilizar los flujos de recuperación de contraseña.
+
+**Cambios realizados:**
+- Los perfiles con `activo = false` pasan a comportarse exactamente igual que un usuario inexistente desde el punto de vista externo.
+- El login devuelve el mismo mensaje para credenciales incorrectas y perfiles desactivados.
+- La recuperación de contraseña mantiene el mensaje de éxito aunque no envía ningún correo al perfil inactivo.
+- Si un administrador desactiva a un entrenador con la aplicación abierta, `proxy.ts` invalida su sesión en la siguiente petición protegida.
+- Se añadió la tabla `historial_intentos_acceso_bloqueado` para auditar estos intentos.
+
+**Resultado:** se elimina la posibilidad de enumerar usuarios activos y queda trazabilidad completa de los accesos bloqueados.
+
+### Hito — Issue #10 · Entrenamientos que cruzan medianoche
+
+**Problema detectado:** el sistema rechazaba entrenamientos cuya hora de fin era numéricamente menor que la de inicio (por ejemplo, 23:30 → 00:30).
+
+**Decisión adoptada:**
+- Interpretar automáticamente la hora de fin como perteneciente al día siguiente.
+- Calcular la duración real del entrenamiento en minutos.
+- Mantener un límite máximo de 3 horas para los entrenamientos.
+
+**Resultado:** la planificación nocturna funciona correctamente sin modificar la experiencia del usuario.
+
+### Hito — Issue #80 · Nuevo sistema de cancelaciones
+
+**Objetivo:** convertir la cancelación de entrenamientos en una operación reversible y accesible desde cualquier punto de la aplicación.
+
+**Evolución:**
+- Inicialmente solo podía cancelarse desde la pantalla de sesión.
+- Se añadió la cancelación desde la lista de entrenamientos del día.
+- Finalmente se incorporó al cuadrante semanal, tanto para sesiones materializadas como para ocurrencias futuras.
+
+**Decisión relevante:** la historia original proponía ocultar las cancelaciones en el cuadrante del entrenador. Tras las pruebas se descartó porque impedía deshacer una cancelación realizada por error. Se decidió mostrar siempre la ocurrencia con el estado **Cancelado** y permitir el deshacer mientras el hueco permanezca libre.
+
+**Resultado:** la cancelación pasa a formar parte de la operativa habitual del club sin pérdida de trazabilidad.
+
+### Hito — Issue #99 · Emails de huecos libres y ocupados
+
+**Objetivo:** informar automáticamente al resto de entrenadores cuando un entrenamiento libera o vuelve a ocupar una pista.
+
+**Cambios realizados:**
+- Se añadieron los correos "Hueco libre" y "Hueco ocupado".
+- Los mensajes muestran día de la semana, fecha, rango horario y duración real del entrenamiento.
+- La duración se calcula sobre la sesión concreta cuando existe, preservando la realidad histórica frente al horario habitual.
+
+**Resultado:** cualquier entrenador conoce inmediatamente la disponibilidad de una pista sin necesidad de consultar el cuadrante.
+
+### Hito — Épica #119 · Migración progresiva al driver PostgreSQL
+
+**Objetivo:** desacoplar progresivamente la aplicación del SDK de Supabase y utilizar un driver PostgreSQL estándar (`pg`) para toda la lógica de servidor.
+
+**Motivación:** reducir la dependencia de PostgREST, mejorar el control de las transacciones y preparar el proyecto para una arquitectura desacoplada del mecanismo `auth.uid()` propio de Supabase.
+
+**Desarrollo de la épica:**
+
+- **Techdebt #149:** incorporación de la infraestructura base (`pg`, pool de conexiones y transacciones).
+- **Techdebt #150:** creación del mecanismo `app_current_user_id()` para desacoplar la lógica de negocio del contexto de autenticación de Supabase.
+- **Techdebt #151:** migración del módulo de autenticación y gestión de entrenadores al driver PostgreSQL.
+- **Techdebt #152:** migración de equipos y horarios.
+- **Techdebt #153:** migración de pabellones y canchas.
+- **Techdebt #154:** migración de la gestión de horarios planificados y de la importación/exportación CSV.
+- **Techdebt #155:** migración completa del módulo del cuadrante semanal.
+
+**Hallazgos relevantes durante la migración:**
+
+- Las conexiones realizadas como propietario de la base de datos no aplican automáticamente las políticas RLS, por lo que fue necesario trasladar las comprobaciones de permisos al propio código servidor.
+- El driver `pg` devuelve las columnas `date` y `timestamptz` como objetos `Date`, a diferencia de PostgREST, que las serializa como texto. Esto obligó a adaptar las comparaciones de fechas en los módulos migrados.
+- Se adoptó un modelo de migración incremental por módulos, permitiendo convivir temporalmente el SDK de Supabase y el driver PostgreSQL sin interrumpir el desarrollo funcional.
+
+**Resultado:** la mayor parte de la lógica de servidor utiliza ya PostgreSQL directo, mientras los módulos restantes continúan funcionando sobre Supabase hasta completar la transición.
+
+### Hito — Techdebt #129 · Reestructuración de la documentación
+
+**Problema detectado:** los documentos de proyecto mezclaban estado actual, historia y decisiones técnicas, dificultando tanto la lectura como el consumo de contexto por Claude Code.
+
+**Decisión adoptada:**
+- `CURRENT_STATE.md` pasa a describir únicamente el comportamiento vigente.
+- La narrativa histórica se centraliza en `PROJECT_HISTORY.md`.
+- La documentación técnica permanece en `ARCHITECTURE.md` y `DATABASE.md`.
+
+**Resultado:** la documentación queda separada por responsabilidades, reduciendo el contexto permanente necesario para trabajar en nuevas conversaciones.
 
 ---
 
