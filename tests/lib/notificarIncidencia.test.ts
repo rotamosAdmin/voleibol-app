@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import nodemailer from 'nodemailer'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import {
   notificarIncidencia,
   notificarConflictoResuelto,
@@ -155,16 +155,11 @@ describe('notificarCambioEntrenadorSesion', () => {
   })
 
   it('sin email configurado para el entrenador saliente, no envía nada', async () => {
-    const { data: usuario, error } = await admin.auth.admin.createUser({
-      email: `sin-perfil-${randomUUID()}@test.local`,
-      password: 'Test1234!',
-      email_confirm: true,
-    })
-    if (error || !usuario.user) throw new Error('No se pudo crear el usuario de prueba')
-    await admin.from('perfiles').update({ email: '' }).eq('id', usuario.user.id)
+    const id = await crearPerfilDePrueba(`sin-perfil-${randomUUID()}@test.local`)
+    await admin.from('perfiles').update({ email: '' }).eq('id', id)
 
     const resultado = await notificarCambioEntrenadorSesion({
-      entrenadorAnteriorId: usuario.user.id,
+      entrenadorAnteriorId: id,
       entrenadorNuevoNombre: 'Otro Entrenador',
       equipoNombre: 'Equipo de prueba',
       pabellonNombre: null,
@@ -175,7 +170,7 @@ describe('notificarCambioEntrenadorSesion', () => {
     expect(resultado.ok).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
 
-    await borrarUsuarioDePrueba(usuario.user.id)
+    await borrarUsuarioDePrueba(id)
   })
 })
 

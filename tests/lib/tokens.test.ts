@@ -3,17 +3,10 @@ import { describe, it, expect } from 'vitest'
 import { crearToken, consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { borrarUsuarioDePrueba, crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
 
-async function crearPerfilDePrueba(prefijo: string): Promise<string> {
-  const email = `${prefijo}-${randomUUID()}@test.local`
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: 'Test1234!',
-    email_confirm: true,
-  })
-  if (error || !data.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`)
-  return data.user.id
+function crearPerfilDePrueba(prefijo: string): Promise<string> {
+  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`)
 }
 
 describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken / consumirToken (%s)', (tipo) => {

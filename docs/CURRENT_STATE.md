@@ -212,7 +212,7 @@ Incluye:
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
 | Autenticación: login, cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`perfiles.password_hash`, `sesiones_autenticacion`, `tokens_credencial`) |
-| Subida de fotos de incidencias | Supabase Storage |
+| Subida de fotos de incidencias | Supabase Storage, desde el servidor (service role) |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { crearClienteSupabase } from '@/lib/supabaseClient'
 import { cargarContextoIncidencia, crearIncidencia } from './actions'
 
 const TIPOS = [
@@ -23,7 +22,6 @@ export default function FormularioIncidencia() {
   const sesionId = searchParams.get('sesionId')
   const partidoId = searchParams.get('partidoId')
   const router = useRouter()
-  const supabase = crearClienteSupabase()
 
   const [cargando, setCargando] = useState(true)
   const [contexto, setContexto] = useState<{ titulo: string; lugar: string } | null>(null)
@@ -90,27 +88,6 @@ export default function FormularioIncidencia() {
     setEnviando(true)
     setError(null)
 
-    let fotoUrl: string | null = null
-    let fotoError: string | null = fotoInvalidaMotivo
-
-    if (foto && !fotoError) {
-      // Subida a Storage: excepción documentada (issue #70) — el resto de
-      // esta pantalla ya no llama al SDK de Supabase directamente.
-      const { data: { user } } = await supabase.auth.getUser()
-      const extension = foto.name.split('.').pop()
-      const ruta = `${user?.id}/${crypto.randomUUID()}.${extension}`
-
-      const { error: errorSubida } = await supabase.storage
-        .from('incidencias')
-        .upload(ruta, foto)
-
-      if (errorSubida) {
-        fotoError = 'No se ha podido subir: ' + errorSubida.message
-      } else {
-        fotoUrl = supabase.storage.from('incidencias').getPublicUrl(ruta).data.publicUrl
-      }
-    }
-
     const resultado = await crearIncidencia({
       sesionId: sesionId || null,
       partidoId: partidoId || null,
@@ -118,8 +95,8 @@ export default function FormularioIncidencia() {
       canchaId: esIndependiente ? (canchaId || null) : null,
       tipo,
       descripcion: descripcion.trim() || null,
-      fotoUrl,
-      fotoError,
+      foto: fotoInvalidaMotivo ? null : foto,
+      fotoErrorPrevio: fotoInvalidaMotivo,
     })
 
     setEnviando(false)
@@ -129,7 +106,7 @@ export default function FormularioIncidencia() {
       return
     }
 
-    setResultado({ avisoFoto: fotoError })
+    setResultado({ avisoFoto: resultado.avisoFoto })
   }
 
   if (cargando) {

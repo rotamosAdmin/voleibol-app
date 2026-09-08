@@ -1,10 +1,29 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { actualizarEstadoIncidencia } from '@/app/admin/incidencias/actions'
 import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
+
+// La subida de la foto (issue #181) usa crearClienteSupabaseAdmin() —
+// Storage local no tiene el bucket "incidencias" configurado (a diferencia
+// de Producción, ver docs/TODO.md), así que se mockea aquí en vez de subir
+// de verdad; lo que cubren estos tests es la lógica propia de
+// crearIncidencia() (qué guarda en foto_url/foto_error según lo que
+// devuelva Storage), no el comportamiento de Storage en sí.
+const storageUpload = vi.fn()
+const storageGetPublicUrl = vi.fn()
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: { from: () => ({ upload: storageUpload, getPublicUrl: storageGetPublicUrl }) },
+  }),
+}))
+
+beforeEach(() => {
+  storageUpload.mockReset().mockResolvedValue({ error: null })
+  storageGetPublicUrl.mockReset().mockReturnValue({ data: { publicUrl: 'https://storage.test/incidencias/foto.jpg' } })
+})
 
 // Regresión de la techdebt #156 (119.8, mismo patrón que #151-155): tras pasar
 // actualizarEstadoIncidencia/cargarContextoIncidencia/crearIncidencia de
@@ -88,11 +107,11 @@ describe('crearIncidencia', () => {
         canchaId: null,
         tipo: 'red',
         descripcion: 'Red rota',
-        fotoUrl: null,
-        fotoError: null,
+        foto: null,
+        fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true })
+    expect(resultado).toEqual({ ok: true, avisoFoto: null })
 
     const { data: creada } = await admin.from('incidencias').select('reportado_por, tipo').eq('sesion_id', sesionId).single()
     expect(creada?.reportado_por).toBe(idPrincipal)
@@ -113,8 +132,8 @@ describe('crearIncidencia', () => {
         canchaId: null,
         tipo: 'red',
         descripcion: null,
-        fotoUrl: null,
-        fotoError: null,
+        foto: null,
+        fotoErrorPrevio: null,
       })
     )
     expect(resultado.ok).toBe(false)
@@ -138,11 +157,11 @@ describe('crearIncidencia', () => {
         canchaId: null,
         tipo: 'material',
         descripcion: null,
-        fotoUrl: null,
-        fotoError: null,
+        foto: null,
+        fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true })
+    expect(resultado).toEqual({ ok: true, avisoFoto: null })
   })
 
   it('cualquier entrenador autenticado puede reportar una incidencia general (sin sesión ni partido)', async () => {
@@ -157,11 +176,11 @@ describe('crearIncidencia', () => {
         canchaId: null,
         tipo: 'otra',
         descripcion: 'Farola fundida',
-        fotoUrl: null,
-        fotoError: null,
+        foto: null,
+        fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true })
+    expect(resultado).toEqual({ ok: true, avisoFoto: null })
   })
 
   it('sin sesión de usuario devuelve "No autenticado" sin llegar a comprobar el permiso', async () => {
@@ -173,11 +192,81 @@ describe('crearIncidencia', () => {
         canchaId: null,
         tipo: 'red',
         descripcion: null,
-        fotoUrl: null,
-        fotoError: null,
+        foto: null,
+        fotoErrorPrevio: null,
       })
     )
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('crearIncidencia — subida de foto (issue #181)', () => {
+  async function crearIncidenciaGeneralConFoto(datos: { foto: File | null; fotoErrorPrevio: string | null }) {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+
+    return accionComo('entrenadorAjeno', () =>
+      crearIncidencia({
+        sesionId: null,
+        partidoId: null,
+        pabellonId,
+        canchaId: null,
+        tipo: 'otra',
+        descripcion: null,
+        ...datos,
+      })
+    )
+  }
+
+  async function fotoUrlYErrorDe(resultado: Awaited<ReturnType<typeof crearIncidenciaGeneralConFoto>>) {
+    if (!resultado.ok) throw new Error('Se esperaba ok:true')
+    const { data } = await admin
+      .from('incidencias')
+      .select('foto_url, foto_error')
+      .order('fecha_hora', { ascending: false })
+      .limit(1)
+      .single()
+    return data as { foto_url: string | null; foto_error: string | null }
+  }
+
+  it('subida correcta: guarda foto_url y no hay aviso', async () => {
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
+
+    expect(resultado).toEqual({ ok: true, avisoFoto: null })
+    expect(storageUpload).toHaveBeenCalledTimes(1)
+    const fila = await fotoUrlYErrorDe(resultado)
+    expect(fila.foto_url).toBe('https://storage.test/incidencias/foto.jpg')
+    expect(fila.foto_error).toBeNull()
+  })
+
+  it('Storage falla al subir: la incidencia se crea igualmente con foto_error y un aviso', async () => {
+    storageUpload.mockResolvedValue({ error: { message: 'fallo de red' } })
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
+
+    expect(resultado).toEqual({ ok: true, avisoFoto: 'No se ha podido subir: fallo de red' })
+    const fila = await fotoUrlYErrorDe(resultado)
+    expect(fila.foto_url).toBeNull()
+    expect(fila.foto_error).toBe('No se ha podido subir: fallo de red')
+  })
+
+  it('foto rechazada en el cliente (formato/tamaño): no intenta subir, pasa el motivo tal cual', async () => {
+    const resultado = await crearIncidenciaGeneralConFoto({
+      foto: null,
+      fotoErrorPrevio: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.',
+    })
+
+    expect(resultado).toEqual({
+      ok: true,
+      avisoFoto: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.',
+    })
+    expect(storageUpload).not.toHaveBeenCalled()
+    const fila = await fotoUrlYErrorDe(resultado)
+    expect(fila.foto_url).toBeNull()
+    expect(fila.foto_error).toBe('Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.')
   })
 })
 

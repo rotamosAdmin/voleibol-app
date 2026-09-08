@@ -7,7 +7,7 @@ import {
   enviarEnlaceRestablecerContrasena,
 } from '@/app/admin/entrenadores/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 
 // enviarEnlaceRestablecerContrasena() reutiliza desde la sub-issue 120.3
 // (issue #179) el mismo helper que solicitarRecuperacion() (lib/auth/recuperacion.ts,
@@ -32,17 +32,8 @@ beforeEach(() => {
 // por ser el dueño de la tabla — ver docs/DATABASE.md), esa protección desapareció y hubo
 // que añadir el chequeo de rol explícito en el propio código — este test cubre justo eso.
 
-const PASSWORD = 'Test1234!'
-
-async function crearEntrenadorDePrueba() {
-  const email = `entrenador-prueba-${randomUUID()}@test.local`
-  const { data: usuario, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  })
-  if (error || !usuario.user) throw new Error(`No se pudo crear el entrenador de prueba: ${error?.message}`)
-  return usuario.user.id
+function crearEntrenadorDePrueba() {
+  return crearPerfilDePrueba(`entrenador-prueba-${randomUUID()}@test.local`)
 }
 
 describe('actualizarNombreEntrenador', () => {
@@ -106,12 +97,7 @@ describe('alternarActivoEntrenador', () => {
 describe('enviarEnlaceRestablecerContrasena', () => {
   it('envía un email con un enlace de recuperación al entrenador', async () => {
     const email = `entrenador-prueba-${randomUUID()}@test.local`
-    const { data: usuario, error } = await admin.auth.admin.createUser({
-      email,
-      password: 'Test1234!',
-      email_confirm: true,
-    })
-    if (error || !usuario.user) throw new Error(`No se pudo crear el entrenador de prueba: ${error?.message}`)
+    const id = await crearPerfilDePrueba(email)
 
     const resultado = await enviarEnlaceRestablecerContrasena(email)
 
@@ -119,6 +105,6 @@ describe('enviarEnlaceRestablecerContrasena', () => {
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
 
-    await borrarUsuarioDePrueba(usuario.user.id)
+    await borrarUsuarioDePrueba(id)
   })
 })

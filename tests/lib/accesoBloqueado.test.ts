@@ -5,7 +5,7 @@ import {
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
-import { admin, borrarUsuarioDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 
 // Reemplaza a tests/api/comprobarAcceso.test.ts y
 // tests/api/registrarIntentoLoginBloqueado.test.ts (techdebt #118): esa
@@ -14,19 +14,10 @@ import { admin, borrarUsuarioDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsua
 // `userId` (o el email) en vez de un SupabaseClient autenticado — la
 // consulta va por lib/db/, no por PostgREST.
 
-const PASSWORD = 'Test1234!'
-
 async function crearUsuarioInactivo(prefijo: string) {
   const email = `${prefijo}-${randomUUID()}@test.local`
-  const { data: usuario, error } = await admin.auth.admin.createUser({
-    email,
-    password: PASSWORD,
-    email_confirm: true,
-  })
-  if (error || !usuario.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`)
-  await admin.from('perfiles').update({ activo: false }).eq('id', usuario.user.id)
-
-  return { userId: usuario.user.id, email }
+  const userId = await crearPerfilDePrueba(email, { activo: false })
+  return { userId, email }
 }
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
@@ -89,14 +80,7 @@ describe('perfilEstaBloqueado', () => {
 
 describe('comprobarAccesoBloqueadoPorEmail', () => {
   it('un email de un perfil inactivo se marca como bloqueado y queda auditado (tipo recuperacion_contrasena)', async () => {
-    const email = `inactivo-email-${randomUUID()}@test.local`
-    const { data: usuario, error } = await admin.auth.admin.createUser({
-      email,
-      password: PASSWORD,
-      email_confirm: true,
-    })
-    if (error || !usuario.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`)
-    await admin.from('perfiles').update({ activo: false }).eq('id', usuario.user.id)
+    const { userId, email } = await crearUsuarioInactivo('inactivo-email')
 
     const bloqueado = await comprobarAccesoBloqueadoPorEmail(email)
 
@@ -105,12 +89,12 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
     const { data: intento } = await admin
       .from('historial_intentos_acceso_bloqueado')
       .select('tipo')
-      .eq('perfil_id', usuario.user.id)
+      .eq('perfil_id', userId)
       .eq('tipo', 'recuperacion_contrasena')
       .maybeSingle()
     expect(intento).not.toBeNull()
 
-    await borrarUsuarioDePrueba(usuario.user.id)
+    await borrarUsuarioDePrueba(userId)
   })
 
   it('un email de un perfil activo NO se marca como bloqueado', async () => {

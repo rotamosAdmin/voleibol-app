@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { POST } from '@/app/api/importar-horarios/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 
 // CSV mínimo, con cabecera válida y una fila que no puede llegar a
 // insertarse (equipo inexistente) — suficiente para comprobar el control de
@@ -34,18 +34,12 @@ async function crearDatosDeImportacion() {
     .from('canchas').insert({ pabellon_id: pabellon.id, nombre: nombreCancha })
   if (errorCancha) throw new Error(`No se pudo crear la cancha de prueba: ${errorCancha.message}`)
 
-  const { data: entrenador, error: errorEntrenador } = await admin.auth.admin.createUser({
-    email: `entrenador-csv-${sufijo}@test.local`,
-    password: 'Test1234!',
-    email_confirm: true,
-    user_metadata: { nombre: nombreEntrenador },
-  })
-  if (errorEntrenador || !entrenador.user) throw new Error(`No se pudo crear el entrenador de prueba: ${errorEntrenador?.message}`)
+  const entrenadorUserId = await crearPerfilDePrueba(`entrenador-csv-${sufijo}@test.local`, { nombre: nombreEntrenador })
 
   return {
     equipoId: equipo.id as string,
     pabellonId: pabellon.id as string,
-    entrenadorUserId: entrenador.user.id,
+    entrenadorUserId,
     nombreEquipo,
     nombrePabellon,
     nombreCancha,

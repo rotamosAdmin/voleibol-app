@@ -3,28 +3,20 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioIncidencia from '@/app/entrenador/incidencia/nueva/FormularioIncidencia'
 import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
-import { crearSupabaseMock, type SupabaseMock } from './mocks/crearSupabaseMock'
 
 // Migrado a Server Action en la techdebt #118: la carga de contexto y el
 // envío de la incidencia llaman a app/entrenador/incidencia/nueva/actions.ts
-// en vez de al SDK de Supabase directamente. Sigue siendo la excepción
-// documentada de la issue #70: la subida de la foto (no ejercida en
-// ninguno de estos tests, ninguno adjunta un archivo) sigue usando el SDK
-// del navegador directamente, así que el mock de @/lib/supabaseClient se
-// mantiene por si el componente lo instancia, aunque no se le encolen
-// respuestas en estos casos.
+// en vez de al SDK de Supabase directamente. Desde la sub-issue 120.5 (issue
+// #181) la subida de la foto también se hace en el servidor (dentro de
+// crearIncidencia(), no ejercida aquí — ver tests/lib/incidenciasActions.test.ts),
+// así que este componente ya no instancia ningún cliente de Supabase.
 
 const routerPush = vi.fn()
-let supabase: SupabaseMock
 let searchParams: URLSearchParams
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush }),
   useSearchParams: () => searchParams,
-}))
-
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: () => supabase,
 }))
 
 vi.mock('@/app/entrenador/incidencia/nueva/actions', () => ({
@@ -43,7 +35,6 @@ const PABELLON_DOS_CANCHAS = {
 
 describe('FormularioIncidencia — independiente (sin sesión ni partido)', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     searchParams = new URLSearchParams()
     routerPush.mockClear()
     vi.mocked(cargarContextoIncidencia).mockReset()
@@ -78,7 +69,7 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
   it('camino feliz: llama a crearIncidencia con pabellón/cancha y muestra la confirmación', async () => {
     const usuario = userEvent.setup()
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
-    vi.mocked(crearIncidencia).mockResolvedValue({ ok: true })
+    vi.mocked(crearIncidencia).mockResolvedValue({ ok: true, avisoFoto: null })
     render(<FormularioIncidencia />)
     await screen.findByText('Incidencia general')
 
@@ -116,7 +107,6 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
 
 describe('FormularioIncidencia — asociada a una sesión', () => {
   beforeEach(() => {
-    supabase = crearSupabaseMock()
     searchParams = new URLSearchParams({ sesionId: 'sesion-1' })
     routerPush.mockClear()
     vi.mocked(cargarContextoIncidencia).mockReset()

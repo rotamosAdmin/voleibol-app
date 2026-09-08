@@ -10,24 +10,15 @@ import {
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { borrarUsuarioDePrueba, crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
 
-// Nada llama todavía a lib/auth/sesion.ts desde un flujo real (sub-issue
-// 120.1) — estos tests prueban el ciclo de vida directamente. crearSesion()
-// no depende de que cookies().set() tenga efecto observable (el mock de
-// tests/setup/mockNextHeaders.ts lo ignora), así que se llama fuera de
-// almacenCookiePeticion.run(); destruirSesion()/obtenerUsuarioActual() sí
+// crearSesion() no depende de que cookies().set() tenga efecto observable (el
+// mock de tests/setup/mockNextHeaders.ts lo ignora), así que se llama fuera
+// de almacenCookiePeticion.run(); destruirSesion()/obtenerUsuarioActual() sí
 // necesitan la cookie en el almacén para leerla.
 
-async function crearPerfilDePrueba(prefijo: string): Promise<string> {
-  const email = `${prefijo}-${randomUUID()}@test.local`
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: 'Test1234!',
-    email_confirm: true,
-  })
-  if (error || !data.user) throw new Error(`No se pudo crear el usuario de prueba: ${error?.message}`)
-  return data.user.id
+function crearPerfilDePrueba(prefijo: string): Promise<string> {
+  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`)
 }
 
 describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {

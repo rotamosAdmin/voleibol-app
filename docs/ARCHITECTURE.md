@@ -30,7 +30,6 @@ Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 voleibol-app/
 ├── proxy.ts                   # Guarda de sesión + rutas públicas (convención "proxy", antes "middleware")
 ├── lib/
-│   ├── supabaseClient.ts      # Cliente Supabase para Client Components ('use client')
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
@@ -164,16 +163,16 @@ tienen necesidades de entorno incompatibles entre sí:
   #118, ver sección "Server Actions" más abajo) mockean con `vi.mock(...)`
   el módulo `actions.ts` de su propia carpeta y aseveran que llaman a la
   acción esperada con los argumentos correctos, reaccionando bien a
-  `{ ok: true }`/`{ ok: false, error }`. La única excepción que queda
-  documentada de la #118, `FormularioIncidencia.tsx`, sigue usando además el
-  cliente **mockeado** de siempre (`tests/components/mocks/crearSupabaseMock.ts`,
-  cola de respuestas por orden de llamada a `.from()`/`.rpc()`, con
-  `.maybeSingle()` — mismo comportamiento que `.single()` — añadido en la
-  issue #123), que tras la #118 ya solo expone `auth.getUser` (el único
-  método de auth que queda en uso). La otra excepción,
-  `app/restablecer-contrasena/page.tsx`, dejó de necesitarlo en la sub-issue
-  120.3 (issue #179) al pasar el token de recuperación por `?token=...` en
-  vez de por una sesión temporal de Supabase.
+  `{ ok: true }`/`{ ok: false, error }`. `FormularioIncidencia.tsx` era la
+  única excepción que quedaba documentada de la #118 (seguía instanciando un
+  cliente Supabase para la subida de foto) — dejó de serlo en la sub-issue
+  120.5 (issue #181) al mover esa subida al servidor (dentro de
+  `crearIncidencia()`, ver sección "Autenticación" más abajo), así que
+  `tests/components/mocks/crearSupabaseMock.ts` se retiró por quedar sin
+  ningún uso. `app/restablecer-contrasena/page.tsx` había dejado de
+  necesitarlo antes, en la sub-issue 120.3 (issue #179), al pasar el token de
+  recuperación por `?token=...` en vez de por una sesión temporal de
+  Supabase.
   `tests/components/setup/setupTests.ts` añade
   `@testing-library/jest-dom`, limpia el DOM entre tests (`cleanup()`,
   necesario en Vitest sin `globals: true`) y stubea `fetch` global (varios
@@ -298,10 +297,9 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
   tipo `FilaEquipo.tsx`, `FormularioX.tsx`): manejan formularios y estado
   local, llamando a la Server Action de su módulo (`./actions.ts`, ver
   sección "Server Actions") para leer/escribir, típicamente seguidos de
-  `router.refresh()`. Desde la techdebt #118, ya no llaman al SDK de
-  Supabase (`crearClienteSupabase()`) directamente salvo una excepción
-  puntual y documentada (`FormularioIncidencia.tsx` para la subida de foto a
-  Storage).
+  `router.refresh()`. Desde la techdebt #118 (con la única excepción de
+  `FormularioIncidencia.tsx`, cerrada en la sub-issue 120.5 — ver más abajo),
+  ya no llaman al SDK de Supabase directamente.
 - Patrón repetido: cada entidad administrable tiene un par
   `FormularioX.tsx` (alta) + `FilaX.tsx` (edición/borrado inline), listado
   por la página `page.tsx` correspondiente.
@@ -342,19 +340,26 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
 | Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (mecanismo propio desde la 120.3, issue #179) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` (vía `lib/db/`, techdebt #156) | `FilaIncidencia` |
-| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156) | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
+| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156; `crearIncidencia` también sube la foto a Storage desde la sub-issue 120.5, issue #181 — ver sección "Autenticación") | `FormularioIncidencia` |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
 | Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye el enlace de recuperación (`lib/auth/recuperacion.ts`) a partir de `headers()`, usado por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasena()` |
 
 Con esto, los 26 Client Components identificados en el alcance de la #118
-usan ya Server Actions. Queda una única excepción documentada, acotada a una
-sola llamada directa al SDK:
+usan ya Server Actions. Quedaban dos excepciones documentadas, acotadas a una
+sola llamada directa al SDK cada una, ambas ya cerradas:
 
-- **`FormularioIncidencia.tsx`** (issue #70): `auth.getUser()` +
-  `supabase.storage` para la subida de la foto — alcance de la #70, no de
-  esta historia; se cierra cuando se aborde esa issue.
+- **`FormularioIncidencia.tsx`** (issue #70): usaba `auth.getUser()` +
+  `supabase.storage` en el navegador para la subida de la foto. Cerrada en la
+  sub-issue 120.5 (issue #181): `crearIncidencia()` (Server Action) sube
+  ahora la foto desde el servidor con `crearClienteSupabaseAdmin()` — el
+  componente ya no instancia ningún cliente Supabase. Motivo real del
+  cambio, no solo estético: la policy de INSERT de `storage.objects` para el
+  bucket `incidencias` exige `auth.role() = 'authenticated'`, algo que
+  ningún cliente del navegador podía ya satisfacer desde que la 120.2 retiró
+  la sesión real de Supabase Auth — la subida llevaba fallando en silencio
+  desde entonces (ver `docs/DATABASE.md`, sección "Supabase SDK").
 
 `app/restablecer-contrasena/page.tsx` era la otra excepción documentada:
 instanciaba `crearClienteSupabase()` en un `useEffect` para que el SDK del
@@ -429,24 +434,27 @@ ya las tres páginas (`/login`, `/recuperar-contrasena`,
 
 ## Autenticación
 
-Identidad propia (épica #120): **login y cierre de sesión**
+Identidad propia (épica #120, cerrada): **login y cierre de sesión**
 (`perfiles.password_hash` + `sesiones_autenticacion`, sub-issue 120.2, issue
 #178), **recuperación y restablecimiento de contraseña**
 (`tokens_credencial` tipo `recuperacion`, sub-issue 120.3, issue #179) e
 **invitación de entrenadores** (`tokens_credencial` tipo `invitacion`,
-sub-issue 120.4, issue #180) usan ya el mecanismo propio — ver más abajo. El
+sub-issue 120.4, issue #180) usan el mecanismo propio — ver más abajo. El
 perfil de aplicación (`perfiles`, con `rol` y `activo`) ya no depende de
 `auth.users` para su identidad — la FK `perfiles_id_fkey` se retiró en la
-120.2. La tabla `auth.users` en sí y el trigger `al_crear_usuario` siguen
-existiendo (se retiran en la 120.5, cierre de la épica), pero desde la 120.4
-ningún camino de producción los dispara ya — solo los sigue usando
-`tests/setup/seedUsuarios.ts` para crear usuarios de prueba vía Supabase
-Auth cuando un test necesita ese mecanismo concreto (p. ej. para probar que
-da igual cómo llegó a existir un perfil). Desde la techdebt #118,
-login/recuperación/restablecimiento/cierre de sesión/invitación se ejecutan
-vía Server Actions o Route Handlers sobre `lib/db/` (`lib/actions/auth.ts`,
-`app/api/entrenadores/route.ts`) en vez de con el SDK de Supabase llamado
-directamente desde el navegador — ver sección "Server Actions" más arriba.
+120.2, y el trigger `al_crear_usuario`/`gestionar_nuevo_usuario()` en la
+120.5 (issue #181, cierre de la épica), una vez confirmado que ningún camino
+de producción lo disparaba ya. `auth.users` en sí sigue existiendo (es
+infraestructura de la plataforma Supabase, no algo que la app pueda retirar)
+pero sin ningún hook propio colgando de ella; solo lo sigue usando algún
+test que necesita ese mecanismo concreto de Supabase Auth por otro motivo
+(p. ej. `tests/rpc/politicasLecturaAutenticados.test.ts`, que comprueba que
+un JWT real de Supabase ya no da ninguna identidad especial vía PostgREST).
+Desde la techdebt #118, login/recuperación/restablecimiento/cierre de
+sesión/invitación se ejecutan vía Server Actions o Route Handlers sobre
+`lib/db/` (`lib/actions/auth.ts`, `app/api/entrenadores/route.ts`) en vez de
+con el SDK de Supabase llamado directamente desde el navegador — ver sección
+"Server Actions" más arriba.
 
 **Bloqueo de perfiles inactivos (issue #8):** un perfil con `activo = false`
 no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
@@ -548,6 +556,43 @@ Component que lee `token` de `searchParams` y lo pasa a
 `FormularioAceptarInvitacion.tsx`), sin componente compartido entre ambas
 páginas — cada flujo de auth vive autocontenido en su propia carpeta bajo
 `app/`.
+
+**Cierre — retirada de `auth.users` (sub-issue 120.5, issue #181):** con las
+120.1-120.4 fusionadas, se retiró el trigger `al_crear_usuario` y la función
+`gestionar_nuevo_usuario()` (migración `retira-trigger-al-crear-usuario`).
+Esto rompía a los ~7 ficheros de test que todavía creaban un usuario de
+prueba vía `admin.auth.admin.createUser()` dando por hecho que el trigger
+autocrearía el perfil (`tests/lib/tokens.test.ts`, `sesion.test.ts`,
+`accesoBloqueado.test.ts`, `notificarIncidencia.test.ts`,
+`entrenadoresActions.test.ts`, `tests/api/entrenadores.test.ts`,
+`importarHorarios.test.ts`) — se migraron a la nueva `crearPerfilDePrueba()`
+compartida de `tests/setup/seedUsuarios.ts`, que inserta el perfil
+directamente. `tests/rpc/politicasLecturaAutenticados.test.ts` no dependía
+del trigger (crea un usuario de Supabase Auth ad-hoc por otro motivo, ver su
+propio comentario) y no hizo falta tocarlo.
+
+Al auditar que ningún fichero de `app/`/`lib/` siguiera importando el SDK de
+Supabase salvo Storage, apareció un efecto colateral real de la 120.2 que
+nadie había detectado: `FormularioIncidencia.tsx` subía la foto de una
+incidencia al bucket `incidencias` desde el navegador usando
+`supabase.auth.getUser()` para nombrar la ruta — desde que la 120.2 retiró
+la sesión real de Supabase Auth, esa llamada devuelve siempre `null`, y la
+policy de INSERT de `storage.objects` para ese bucket exige `auth.role() =
+'authenticated'`, algo que ya no podía cumplir ningún cliente del navegador.
+La subida llevaba fallando en silencio desde el merge de la 120.2 (PR #190)
+— el fallo se trataba como aviso no bloqueante ("no se ha podido adjuntar"),
+por eso pasó desapercibido. Se movió la subida al servidor:
+`crearIncidencia()` (`app/entrenador/incidencia/nueva/actions.ts`) recibe
+ahora `foto: File | null` y `fotoErrorPrevio: string | null` en vez de
+`fotoUrl`/`fotoError`, sube el fichero con `crearClienteSupabaseAdmin()`
+(service role, ajena a la policy de `authenticated`) antes de insertar la
+incidencia, y devuelve `{ ok: true, avisoFoto }` para que el componente siga
+mostrando el mismo aviso que antes si la subida falla.
+`FormularioIncidencia.tsx` ya no instancia ningún cliente Supabase —
+`lib/supabaseClient.ts` (`crearClienteSupabase()`, la única función que lo
+usaba) se borró por quedar sin ningún llamador, y con ella
+`tests/components/mocks/crearSupabaseMock.ts`. Detalle de los tests nuevos
+en `tests/lib/incidenciasActions.test.ts`, sección "subida de foto".
 
 **Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
