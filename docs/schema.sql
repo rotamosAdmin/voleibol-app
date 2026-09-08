@@ -945,21 +945,6 @@ $$;
 ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."gestionar_nuevo_usuario"() RETURNS "trigger"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  insert into public.perfiles (id, nombre, email)
-  values (new.id, coalesce(new.raw_user_meta_data->>'nombre', new.email), new.email);
-  return new;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."gestionar_nuevo_usuario"() OWNER TO "postgres";
-
-
 
 CREATE OR REPLACE FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
@@ -1664,12 +1649,6 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
--- Vive en el esquema "auth", no en "public" — por eso no salía en un volcado
--- limitado a "public". Confirmado por consulta directa a pg_trigger (issue #46).
-CREATE OR REPLACE TRIGGER "al_crear_usuario" AFTER INSERT ON "auth"."users" FOR EACH ROW EXECUTE FUNCTION "public"."gestionar_nuevo_usuario"();
-
-
-
 CREATE OR REPLACE TRIGGER "al_generar_sesion_recurrente_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_recurrente_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 
@@ -2119,12 +2098,6 @@ GRANT ALL ON FUNCTION "public"."es_admin"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "anon";
-GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."gestionar_nuevo_usuario"() TO "service_role";
 
 
 

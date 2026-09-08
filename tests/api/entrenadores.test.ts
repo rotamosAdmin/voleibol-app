@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
-import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 
 // Desde la sub-issue 120.4 (issue #180) la invitación ya no pasa por
 // Supabase Auth: inserta el perfil directamente y envía el email de
@@ -47,13 +47,7 @@ describe('POST /api/entrenadores', () => {
 
   it('no se puede invitar con un email ya existente', async () => {
     const emailRepetido = `repetido-${randomUUID()}@test.local`
-
-    const { data: existente, error } = await admin.auth.admin.createUser({
-      email: emailRepetido,
-      password: 'Test1234!',
-      email_confirm: true,
-    })
-    if (error || !existente.user) throw new Error(`No se pudo crear el perfil de prueba: ${error?.message}`)
+    const id = await crearPerfilDePrueba(emailRepetido)
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
@@ -67,7 +61,7 @@ describe('POST /api/entrenadores', () => {
     expect(cuerpo.error).toMatch(/ya existe/i)
     expect(sendMail).not.toHaveBeenCalled()
 
-    await borrarUsuarioDePrueba(existente.user.id)
+    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede invitar', async () => {
@@ -94,13 +88,7 @@ describe('POST /api/entrenadores', () => {
     // Perfil ya existente con ese nombre, creado directamente (no importa
     // cómo llegó a existir — la ruta comprueba el nombre en `perfiles`,
     // no si vino de una invitación previa).
-    const { data: existente, error } = await admin.auth.admin.createUser({
-      email: `ya-existe-${randomUUID()}@test.local`,
-      password: 'Test1234!',
-      email_confirm: true,
-    })
-    if (error || !existente.user) throw new Error(`No se pudo crear el perfil de prueba: ${error?.message}`)
-    await admin.from('perfiles').update({ nombre: nombreRepetido }).eq('id', existente.user.id)
+    const id = await crearPerfilDePrueba(`ya-existe-${randomUUID()}@test.local`, { nombre: nombreRepetido })
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
@@ -113,6 +101,6 @@ describe('POST /api/entrenadores', () => {
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
 
-    await borrarUsuarioDePrueba(existente.user.id)
+    await borrarUsuarioDePrueba(id)
   })
 })

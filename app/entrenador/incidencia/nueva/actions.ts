@@ -1,9 +1,11 @@
 'use server'
 
+import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 
 export type ContextoIncidencia = { titulo: string; lugar: string }
 export type CanchaIncidencia = { id: string; nombre: string }
@@ -98,11 +100,35 @@ export async function crearIncidencia(datos: {
   canchaId: string | null
   tipo: string
   descripcion: string | null
-  fotoUrl: string | null
-  fotoError: string | null
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+  foto: File | null
+  fotoErrorPrevio: string | null
+}): Promise<{ ok: true; avisoFoto: string | null } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  let fotoUrl: string | null = null
+  let fotoError: string | null = datos.fotoErrorPrevio
+
+  if (datos.foto) {
+    // Subida a Storage vía service role (sub-issue 120.5, issue #181): la
+    // policy de INSERT de storage.objects exige auth.role() = 'authenticated',
+    // algo que ningún cliente del navegador puede satisfacer desde que la
+    // 120.2 retiró la sesión real de Supabase Auth — antes se subía desde el
+    // cliente con supabase.auth.getUser() para nombrar la ruta, y esa llamada
+    // ya devolvía siempre null, así que la subida llevaba fallando en
+    // silencio desde entonces. Se sube aquí, ya autorizado por
+    // puede_reportar_incidencia() más abajo.
+    const supabaseAdmin = crearClienteSupabaseAdmin()
+    const extension = datos.foto.name.split('.').pop()
+    const ruta = `${usuarioId}/${randomUUID()}.${extension}`
+    const { error: errorSubida } = await supabaseAdmin.storage.from('incidencias').upload(ruta, datos.foto)
+
+    if (errorSubida) {
+      fotoError = 'No se ha podido subir: ' + errorSubida.message
+    } else {
+      fotoUrl = supabaseAdmin.storage.from('incidencias').getPublicUrl(ruta).data.publicUrl
+    }
+  }
 
   try {
     const nuevaIncidenciaId = await conTransaccion(async (client) => {
@@ -124,8 +150,8 @@ export async function crearIncidencia(datos: {
           datos.canchaId,
           datos.tipo,
           datos.descripcion,
-          datos.fotoUrl,
-          datos.fotoError,
+          fotoUrl,
+          fotoError,
           usuarioId,
         ]
       )
@@ -138,7 +164,7 @@ export async function crearIncidencia(datos: {
     // hacer fetch a /api/notificar-incidencia.
     notificarIncidencia(nuevaIncidenciaId).catch(() => {})
 
-    return { ok: true }
+    return { ok: true, avisoFoto: fotoError }
   } catch (error) {
     return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
   }

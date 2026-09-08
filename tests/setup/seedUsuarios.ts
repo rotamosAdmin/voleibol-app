@@ -17,15 +17,45 @@ export const USUARIOS_PRUEBA = {
 }
 
 /**
- * Borra un perfil de prueba y su usuario de Supabase Auth asociado. Desde
- * que la 120.2 quitó `perfiles_id_fkey` (issue #178) para poder sembrar
- * perfiles sin pasar por Supabase Auth, borrar solo el usuario de Auth ya no
- * arrastra el perfil en cascada — hay que borrar ambos explícitamente para
- * no dejar perfiles huérfanos en la base local entre ejecuciones de test.
+ * Borra un perfil de prueba y su usuario de Supabase Auth asociado, si lo
+ * tiene. Desde que la 120.2 quitó `perfiles_id_fkey` (issue #178), borrar
+ * solo el usuario de Auth ya no arrastra el perfil en cascada — hay que
+ * borrar ambos explícitamente para no dejar perfiles huérfanos en la base
+ * local entre ejecuciones de test. `admin.auth.admin.deleteUser()` no falla
+ * si `id` no existe en `auth.users` (caso normal desde la 120.5, issue #181:
+ * casi ningún perfil de prueba pasa ya por Supabase Auth), así que sigue
+ * siendo seguro llamarla siempre.
  */
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
   await admin.from('perfiles').delete().eq('id', id)
   await admin.auth.admin.deleteUser(id)
+}
+
+/**
+ * Inserta un perfil de prueba directamente en `perfiles`, sin pasar por
+ * Supabase Auth — desde la 120.5 (issue #181) ya no existe el trigger
+ * `al_crear_usuario` que antes autocreaba el perfil al invocar
+ * `admin.auth.admin.createUser()`, así que este es el mecanismo compartido
+ * para sembrar un perfil de prueba (mismo patrón que ya usaban
+ * `crearUsuariosDePrueba()` de este fichero y `crearPerfilDePrueba()` de
+ * `tests/lib/authActions.test.ts`). Limpiar con `borrarUsuarioDePrueba(id)`.
+ */
+export async function crearPerfilDePrueba(
+  email: string,
+  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'entrenador' } = {}
+): Promise<string> {
+  const { data, error } = await admin
+    .from('perfiles')
+    .insert({
+      nombre: opciones.nombre ?? email,
+      email,
+      activo: opciones.activo ?? true,
+      rol: opciones.rol ?? 'entrenador',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el perfil de prueba: ${error?.message}`)
+  return data.id as string
 }
 
 // Inserta los perfiles de prueba directamente (password_hash = hashContrasena(...))

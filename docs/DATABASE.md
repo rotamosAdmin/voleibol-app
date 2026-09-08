@@ -26,9 +26,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Área | Estado |
 |---|---|
 | RLS | Activo en todas las tablas |
-| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180) |
+| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181) |
 | Driver servidor | PostgreSQL (`pg`) |
-| Cliente web | Supabase SDK |
+| Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); solo quedan lecturas server-side sin migrar vía `crearClienteSupabaseServidor()` |
 | Migraciones | `node-pg-migrate` (`migrations/`) |
 
 ---
@@ -92,11 +92,29 @@ activo sin excepciones): son de uso exclusivo del driver Postgres directo
 (`lib/db/`), que corre como dueño de las tablas y por tanto no está sujeto a
 RLS — ni `anon` ni `authenticated` (PostgREST) deben ver una fila.
 
+**RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
+issue #181, cierre de la épica #120):** como esa conexión corre como dueño
+de las tablas, ninguna policy la afecta nunca, ni siquiera en tablas que sí
+tienen policies activas para PostgREST/`anon`/`authenticated`. Se decidió
+conscientemente no cambiar esto (p. ej. con `FORCE ROW LEVEL SECURITY` + un
+rol de aplicación no propietario) porque cada punto de escritura de la app
+ya lleva su propio chequeo explícito de permisos en código desde la
+techdebt #151 en adelante (`es_admin()`, comprobación de propiedad/pertenencia,
+`puede_reportar_incidencia()`, etc.) — pero eso significa que **esa
+comprobación explícita es la única red de seguridad real** para cualquier
+escritura (o lectura sensible) que pase por `lib/db/`.
+
 Principios:
 
 - Nunca ampliar una policy para resolver un caso puntual.
 - El acceso extraordinario se realiza mediante funciones `SECURITY DEFINER`.
 - El código nunca debe asumir permisos implícitos.
+- Toda Server Action/Route Handler que escriba (o lea algo sensible) vía
+  `lib/db/conTransaccion()` debe comprobar por sí misma quién puede hacer
+  qué — nunca asumir que RLS la protege, porque para esta conexión no lo
+  hace. Si una tabla tiene una policy pensada para "solo el admin" o "solo
+  el propio usuario", esa misma condición debe replicarse explícitamente en
+  el código antes de escribir.
 
 ---
 
@@ -175,9 +193,16 @@ petición que llegue vía PostgREST— devuelve `NULL`.
 
 ## Supabase SDK
 
-Ya no se usa para autenticación (la invitación de entrenadores migró a
-identidad propia en la sub-issue 120.4, issue #180). Solo queda Storage:
-subida de fotos de incidencias.
+Ya no se usa para autenticación (épica #120 cerrada) ni desde el navegador
+para nada — solo queda Storage (subida de fotos de incidencias), y desde la
+sub-issue 120.5 (issue #181) esa subida se hace en el servidor con
+`crearClienteSupabaseAdmin()` (service role), no con el cliente del
+navegador: la policy de INSERT de `storage.objects` para el bucket
+`incidencias` exige `auth.role() = 'authenticated'`, algo que ningún
+cliente del navegador puede satisfacer ya sin una sesión real de Supabase
+Auth. Aparte de Storage, el SDK sigue instanciándose en el servidor
+(`crearClienteSupabaseServidor()`) para las RPC de lectura todavía sin
+migrar a `lib/db/` — ver `docs/ARCHITECTURE.md`, sección "Server Actions".
 
 ---
 
