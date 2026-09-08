@@ -31,7 +31,13 @@ jobs:
           version: '2.116.0'
 
       - name: Levantar Supabase local
-        run: npx supabase start
+        # Excluye servicios que la suite de tests no ejercita (Storage se
+        # llama vía mocks en los tests de componentes; Realtime, Studio,
+        # Edge Functions y Analytics no los usa ni la app ni los tests).
+        # Mailpit NO se excluye: GoTrue lo necesita como relay SMTP para
+        # completar auth.admin.inviteUserByEmail (tests/api/entrenadores.test.ts).
+        # Local (`supabase start` sin -x) sigue levantando todo.
+        run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector
 
       - name: Correr los tests
         run: npm run test
