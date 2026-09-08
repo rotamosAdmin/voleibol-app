@@ -1,8 +1,30 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
-import { actualizarNombreEntrenador, alternarActivoEntrenador } from '@/app/admin/entrenadores/actions'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import nodemailer from 'nodemailer'
+import {
+  actualizarNombreEntrenador,
+  alternarActivoEntrenador,
+  enviarEnlaceRestablecerContrasena,
+} from '@/app/admin/entrenadores/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+
+// enviarEnlaceRestablecerContrasena() reutiliza desde la sub-issue 120.3
+// (issue #179) el mismo helper que solicitarRecuperacion() (lib/auth/recuperacion.ts,
+// envío de email vía nodemailer) — mismo mock que tests/lib/authActions.test.ts.
+vi.mock('nodemailer', () => ({
+  default: { createTransport: vi.fn() },
+}))
+vi.mock('@/lib/origenPeticion', () => ({
+  origenActual: async () => 'https://club.test',
+}))
+
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+
+beforeEach(() => {
+  sendMail.mockClear()
+})
 
 // Regresión de la techdebt #151: `actualizarNombreEntrenador`/`alternarActivoEntrenador`
 // solo estaban protegidas por la policy RLS "Solo el admin gestiona perfiles". Al migrar
@@ -78,5 +100,25 @@ describe('alternarActivoEntrenador', () => {
     expect(perfil?.activo).toBe(true)
 
     await borrarUsuarioDePrueba(id)
+  })
+})
+
+describe('enviarEnlaceRestablecerContrasena', () => {
+  it('envía un email con un enlace de recuperación al entrenador', async () => {
+    const email = `entrenador-prueba-${randomUUID()}@test.local`
+    const { data: usuario, error } = await admin.auth.admin.createUser({
+      email,
+      password: 'Test1234!',
+      email_confirm: true,
+    })
+    if (error || !usuario.user) throw new Error(`No se pudo crear el entrenador de prueba: ${error?.message}`)
+
+    const resultado = await enviarEnlaceRestablecerContrasena(email)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(email)
+
+    await borrarUsuarioDePrueba(usuario.user.id)
   })
 })

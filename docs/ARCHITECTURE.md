@@ -35,6 +35,7 @@ voleibol-app/
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
 │   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
+│   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts y auth/recuperacion.ts (extraída en la sub-issue 120.3, issue #179).
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
@@ -47,9 +48,10 @@ voleibol-app/
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
 │   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt) — mecanismo de identidad propia (issue #177), en uso desde la 120.2 en iniciarSesion().
 │   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — obtenerUsuarioActual() es la resolución de identidad de todo el código servidor desde la 120.2 (issue #178); buscarSesionPorToken() la reutiliza proxy.ts.
-│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — sin llamadores todavía (120.3/120.4).
+│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — crearToken()/consumirToken() en uso desde la 120.3 para recuperación (issue #179); invitación (120.4) sigue sin llamador.
 │   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts, tokens.ts y proxy.ts para no duplicar la consulta.
-│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión y cerrar sesión (mecanismo propio desde la 120.2), recuperación y restablecimiento de contraseña (siguen en Supabase Auth hasta la 120.3).
+│   ├── auth/recuperacion.ts   # enviarEnlaceRecuperacion(): busca el perfil por email, crea el token de recuperación y envía el enlace por email — compartida por solicitarRecuperacion() y enviarEnlaceRestablecerContrasena() (issue #179).
+│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación y restablecimiento de contraseña — todo con el mecanismo propio desde la 120.3 (issue #179).
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── app/
@@ -160,14 +162,17 @@ tienen necesidades de entorno incompatibles entre sí:
   #118, ver sección "Server Actions" más abajo) mockean con `vi.mock(...)`
   el módulo `actions.ts` de su propia carpeta y aseveran que llaman a la
   acción esperada con los argumentos correctos, reaccionando bien a
-  `{ ok: true }`/`{ ok: false, error }`. Las dos excepciones documentadas de
-  la #118 (`FormularioIncidencia.tsx`, `app/restablecer-contrasena/page.tsx`)
-  siguen usando además el cliente **mockeado** de siempre
-  (`tests/components/mocks/crearSupabaseMock.ts`, cola de respuestas por
-  orden de llamada a `.from()`/`.rpc()`, con `.maybeSingle()` — mismo
-  comportamiento que `.single()` — añadido en la issue #123), que tras la
-  #118 ya solo expone `auth.getUser` (el único método de auth que queda en
-  uso). `tests/components/setup/setupTests.ts` añade
+  `{ ok: true }`/`{ ok: false, error }`. La única excepción que queda
+  documentada de la #118, `FormularioIncidencia.tsx`, sigue usando además el
+  cliente **mockeado** de siempre (`tests/components/mocks/crearSupabaseMock.ts`,
+  cola de respuestas por orden de llamada a `.from()`/`.rpc()`, con
+  `.maybeSingle()` — mismo comportamiento que `.single()` — añadido en la
+  issue #123), que tras la #118 ya solo expone `auth.getUser` (el único
+  método de auth que queda en uso). La otra excepción,
+  `app/restablecer-contrasena/page.tsx`, dejó de necesitarlo en la sub-issue
+  120.3 (issue #179) al pasar el token de recuperación por `?token=...` en
+  vez de por una sesión temporal de Supabase.
+  `tests/components/setup/setupTests.ts` añade
   `@testing-library/jest-dom`, limpia el DOM entre tests (`cleanup()`,
   necesario en Vitest sin `globals: true`) y stubea `fetch` global (varios
   componentes disparan notificaciones "sin bloquear",
@@ -292,10 +297,9 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
   local, llamando a la Server Action de su módulo (`./actions.ts`, ver
   sección "Server Actions") para leer/escribir, típicamente seguidos de
   `router.refresh()`. Desde la techdebt #118, ya no llaman al SDK de
-  Supabase (`crearClienteSupabase()`) directamente salvo dos excepciones
-  puntuales y documentadas (`FormularioIncidencia.tsx` para la subida de
-  foto a Storage, `app/restablecer-contrasena/page.tsx` para procesar el
-  enlace de recuperación).
+  Supabase (`crearClienteSupabase()`) directamente salvo una excepción
+  puntual y documentada (`FormularioIncidencia.tsx` para la subida de foto a
+  Storage).
 - Patrón repetido: cada entidad administrable tiene un par
   `FormularioX.tsx` (alta) + `FilaX.tsx` (edición/borrado inline), listado
   por la página `page.tsx` correspondiente.
@@ -334,32 +338,29 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) | `FormularioHorario`, `FilaHorario` |
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
-| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (sigue en Supabase Auth) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
+| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (mecanismo propio desde la 120.3, issue #179) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` (vía `lib/db/`, techdebt #156) | `FilaIncidencia` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156) | `FormularioIncidencia` (carga de contexto y envío — no la subida de foto, ver excepción) |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
-| Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye `redirectTo` a partir de `headers()`, usada por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasena()` |
+| Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye el enlace de recuperación (`lib/auth/recuperacion.ts`) a partir de `headers()`, usado por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasena()` |
 
 Con esto, los 26 Client Components identificados en el alcance de la #118
-usan ya Server Actions. Quedan dos excepciones documentadas, cada una
-acotada a una sola llamada directa al SDK:
+usan ya Server Actions. Queda una única excepción documentada, acotada a una
+sola llamada directa al SDK:
 
 - **`FormularioIncidencia.tsx`** (issue #70): `auth.getUser()` +
   `supabase.storage` para la subida de la foto — alcance de la #70, no de
   esta historia; se cierra cuando se aborde esa issue.
-- **`app/restablecer-contrasena/page.tsx`**: instancia
-  `crearClienteSupabase()` en un `useEffect`, sin usarla para ninguna
-  llamada — el enlace de recuperación de Supabase lleva la sesión temporal
-  en el fragmento de la URL (después de `#`), que por diseño de los
-  navegadores nunca llega al servidor; solo el SDK del navegador puede
-  leerlo (`detectSessionInUrl`) y sincronizarlo a la cookie que luego lee
-  `crearClienteSupabaseServidor()` dentro de `restablecerContrasena()`. Sin
-  esa instancia no hay ninguna sesión que el Server Action pueda ver y
-  `updateUser()` falla siempre. A diferencia de la anterior, esta excepción
-  es inherente al propio flujo de enlace de recuperación — no se cierra con
-  ninguna tarea futura.
+
+`app/restablecer-contrasena/page.tsx` era la otra excepción documentada:
+instanciaba `crearClienteSupabase()` en un `useEffect` para que el SDK del
+navegador procesara la sesión temporal que el enlace de recuperación de
+Supabase llevaba en el fragmento de la URL (después de `#`, invisible para
+el servidor). Dejó de necesitarlo en la sub-issue 120.3 (issue #179): el
+token de recuperación propio viaja en `?token=...`, que el Server Component
+lee con `searchParams` y pasa como prop al formulario cliente.
 
 **Rutas API de notificación retiradas**: al completarse todos los módulos,
 `/api/notificar-incidencia`, `/api/notificar-conflicto-resuelto`,
@@ -427,27 +428,27 @@ ya las tres páginas (`/login`, `/recuperar-contrasena`,
 ## Autenticación
 
 Mecanismo mixto, a medio migrar de Supabase Auth a identidad propia (épica
-#120): **login y cierre de sesión** usan ya el mecanismo propio
-(`perfiles.password_hash` + `sesiones_autenticacion`, sub-issue 120.2, issue
-#178) — ver más abajo. **Invitación de entrenadores** (`inviteUserByEmail`,
-admin-only) y **recuperación/restablecimiento de contraseña**
-(`resetPasswordForEmail` + página `/restablecer-contrasena`, que usa la
-sesión temporal que el propio enlace de Supabase concede) siguen en Supabase
-Auth hasta las sub-issues 120.3/120.4. El perfil de aplicación (`perfiles`,
-con `rol` y `activo`) ya no depende de `auth.users` para su identidad — la FK
-`perfiles_id_fkey` se retiró en la 120.2, aunque la tabla `auth.users` en sí
-y el trigger `al_crear_usuario` siguen existiendo porque la invitación
-todavía los necesita (se retiran en la 120.5). Desde la techdebt #118,
-login/recuperación/restablecimiento/cierre de sesión se ejecutan vía Server
-Actions (`lib/actions/auth.ts`) en vez de con el SDK de Supabase llamado
-directamente desde el navegador — ver sección "Server Actions" más arriba.
+#120): **login y cierre de sesión** (`perfiles.password_hash` +
+`sesiones_autenticacion`, sub-issue 120.2, issue #178) y **recuperación y
+restablecimiento de contraseña** (`tokens_credencial` tipo `recuperacion`,
+sub-issue 120.3, issue #179) usan ya el mecanismo propio — ver más abajo.
+Solo **la invitación de entrenadores** (`inviteUserByEmail`, admin-only)
+sigue en Supabase Auth, pendiente de la sub-issue 120.4. El perfil de
+aplicación (`perfiles`, con `rol` y `activo`) ya no depende de `auth.users`
+para su identidad — la FK `perfiles_id_fkey` se retiró en la 120.2, aunque
+la tabla `auth.users` en sí y el trigger `al_crear_usuario` siguen
+existiendo porque la invitación todavía los necesita (se retiran en la
+120.5). Desde la techdebt #118, login/recuperación/restablecimiento/cierre
+de sesión se ejecutan vía Server Actions (`lib/actions/auth.ts`) en vez de
+con el SDK de Supabase llamado directamente desde el navegador — ver
+sección "Server Actions" más arriba.
 
 **Bloqueo de perfiles inactivos (issue #8):** un perfil con `activo = false`
 no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
 recuperación ni restablecimiento de contraseña —, y el bloqueo es
 indistinguible desde fuera de una cuenta inexistente (mismo mensaje que
 credenciales incorrectas en login; mismo mensaje de éxito genérico en
-recuperación, sin enviar el correo). Cada intento bloqueado en login o
+recuperación, sin enviar el email). Cada intento bloqueado en login o
 recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `docs/DATABASE.md`.
 
@@ -460,9 +461,10 @@ recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `buscarSesionPorToken` sin dependencia de `next/headers`) están en uso desde
 la sub-issue 120.2 (issue #178). `lib/auth/tokens.ts`
 (`crearToken`/`consumirToken` sobre `tokens_credencial`, un solo uso — 1h
-para `recuperacion`, 7 días para `invitacion`) sigue sin llamadores todavía
-(120.3/120.4). `lib/auth/tokenHash.ts` centraliza el hash de token (sha256)
-compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
+para `recuperacion`, 7 días para `invitacion`) tiene en uso desde la 120.3
+(issue #179) el tipo `recuperacion`; el tipo `invitacion` sigue sin
+llamador todavía (120.4). `lib/auth/tokenHash.ts` centraliza el hash de
+token (sha256) compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
 
 **Migración a sesión propia — login, cierre de sesión y proxy (sub-issue
 120.2, issue #178):** `iniciarSesion()` (`lib/actions/auth.ts`) busca el
@@ -484,19 +486,43 @@ todavía no migradas (`entrenadores_activos`, `balones_disponibles_cancha`,
 `sesion_sigue_en_conflicto`, `comprobar_conflicto_horario`,
 `nombres_perfiles`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
 de esta sub-issue. `solicitarRecuperacion()`/`restablecerContrasena()`
-siguen en Supabase Auth (120.3), igual que la invitación de entrenadores
-(120.4). La FK `perfiles_id_fkey` hacia `auth.users` se retiró en esta
-misma sub-issue (adelanto puntual de la 120.5, sin retirar todavía el
-trigger `al_crear_usuario` porque la invitación lo sigue necesitando) para
-poder sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`) sin pasar
-por Supabase Auth.
+seguían en Supabase Auth (migradas en la 120.3, ver más abajo), igual que la
+invitación de entrenadores (120.4, todavía pendiente). La FK
+`perfiles_id_fkey` hacia `auth.users` se retiró en esta misma sub-issue
+(adelanto puntual de la 120.5, sin retirar todavía el trigger
+`al_crear_usuario` porque la invitación lo sigue necesitando) para poder
+sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`) sin pasar por
+Supabase Auth.
+
+**Migración a tokens propios — recuperación y restablecimiento (sub-issue
+120.3, issue #179):** `solicitarRecuperacion()` (`lib/actions/auth.ts`)
+reutiliza `comprobarAccesoBloqueadoPorEmail()` tal cual y, si no está
+bloqueado, llama a `enviarEnlaceRecuperacion()` (`lib/auth/recuperacion.ts`),
+que busca el perfil por email, genera un token con `crearToken(perfilId,
+'recuperacion')` y envía por email el enlace
+`${origenActual()}/restablecer-contrasena?token=...` (nodemailer,
+`lib/email/transportador.ts` — la misma configuración SMTP que
+`lib/notificarIncidencia.ts`, extraída a ese módulo para no duplicarla).
+`restablecerContrasena(token, nuevaContrasena)` cambió de firma: ya no
+depende de una sesión temporal ambiente, sino que llama primero a
+`consumirToken(token, 'recuperacion')`; si el token es válido, reutiliza
+`perfilEstaBloqueado()` sobre ese `perfilId` y, si no está bloqueado, hace
+`hashContrasena()` + `UPDATE perfiles` + `crearSesion()` (login automático,
+igual que antes). `app/admin/entrenadores/actions.ts` →
+`enviarEnlaceRestablecerContrasena()` llama al mismo
+`enviarEnlaceRecuperacion()` que `solicitarRecuperacion()`, sin comprobar
+bloqueo (igual que antes de esta migración). `app/restablecer-contrasena/page.tsx`
+pasó de Client Component a Server Component: lee `token` de `searchParams` y
+lo pasa como prop a `FormularioRestablecerContrasena.tsx` (el antiguo
+contenido del `page.tsx`), lo que permitió quitar el `useEffect` con
+`crearClienteSupabase()` — ver la excepción retirada más arriba.
 
 **Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
 `app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
 consultan esas dos tablas con SQL directo (`lib/db/conTransaccion()`) en vez
-de PostgREST — las llamadas a Supabase Auth en sí (login, invitación,
-recuperación, restablecimiento) no cambian. Como esa conexión corre como el
+de PostgREST — la llamada a Supabase Auth de la invitación en sí no cambia.
+Como esa conexión corre como el
 dueño de las tablas (`postgres`), Postgres la exime de RLS por completo (ver
 `docs/DATABASE.md`, sección "Driver Postgres directo"): `actualizarNombreEntrenador`/
 `alternarActivoEntrenador` (`app/admin/entrenadores/actions.ts`) y la
