@@ -45,6 +45,10 @@ voleibol-app/
 │   ├── sincronizarEntrenadorHorario.ts # useDecisionCambioEntrenador(): hook de estado — ANTES de guardar un cambio de entrenador_habitual_id, pedirDecision() comprueba (RPC comprobar_reasignacion_sesion_planificada_hoy) si la sesión de HOY ya materializada y sin arrancar (pendiente/en_curso) está reasignada a un tercero distinto del candidato; si lo está, expone `conflicto` para que el componente muestre ModalConflictoEntrenadorHabitual (tres opciones: cambiar también hoy / solo futuros entrenamientos / cancelar toda la operación sin guardar nada) y decidir() resuelve la promesa pendiente con la elección del admin, en vez de guardar primero y preguntar después (bug #71, ampliada en la feature #79, con un modal propio tras probar que dos confirm() encadenados eran demasiado trabajo). sincronizarEntrenadorSesionDeHoy(): tras guardar, aplica la decisión (RPC sincronizar_entrenador_sesion_planificada_hoy) y, si de verdad sustituye a un entrenador ya reasignado, dispara el email de aviso al saliente (notificarCambioEntrenadorSesion)
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
+│   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt), infraestructura de identidad propia aislada (issue #177) — sin llamadores todavía, Supabase Auth sigue siendo el único mecanismo activo.
+│   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — sin llamadores todavía.
+│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — sin llamadores todavía.
+│   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts y tokens.ts (y, desde la 120.2, proxy.ts) para no duplicar la consulta.
 │   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación y restablecimiento de contraseña.
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
@@ -436,6 +440,20 @@ credenciales incorrectas en login; mismo mensaje de éxito genérico en
 recuperación, sin enviar el correo). Cada intento bloqueado en login o
 recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `docs/DATABASE.md`.
+
+**Infraestructura de identidad propia, aislada (issue #177, sub-issue 120.1 de
+la épica 120 "sustituir Supabase Auth"):** `lib/auth/contrasena.ts`
+(`hashContrasena`/`verificarContrasena`, `node:crypto` `scryptSync` +
+`timingSafeEqual`, formato `salt:hash` en hex), `lib/auth/sesion.ts`
+(`crearSesion`/`destruirSesion`/`obtenerUsuarioActual` sobre cookie httpOnly
++ tabla `sesiones_autenticacion`, 30 días; `buscarSesionPorToken` sin
+dependencia de `next/headers` para que `proxy.ts` la reutilice en la 120.2)
+y `lib/auth/tokens.ts` (`crearToken`/`consumirToken` sobre `tokens_credencial`,
+un solo uso — 1h para `recuperacion`, 7 días para `invitacion`) construyen la
+base para sustituir Supabase Auth, pero de forma completamente aislada:
+ningún flujo real las llama todavía, Supabase Auth sigue siendo el único
+mecanismo activo. `lib/auth/tokenHash.ts` centraliza el hash de token
+(sha256) compartido por `sesion.ts` y `tokens.ts`.
 
 **Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,

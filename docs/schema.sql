@@ -1487,12 +1487,13 @@ ALTER TABLE "public"."partidos" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."perfiles" (
-    "id" "uuid" NOT NULL,
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
     "email" "text" NOT NULL,
     "rol" "text" DEFAULT 'entrenador'::"text" NOT NULL,
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "password_hash" "text",
     CONSTRAINT "perfiles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'entrenador'::"text"])))
 );
 
@@ -1528,6 +1529,32 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones" (
 
 
 ALTER TABLE "public"."sesiones" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."sesiones_autenticacion" (
+    "token_hash" "text" NOT NULL,
+    "perfil_id" "uuid" NOT NULL,
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "expira_en" timestamp with time zone NOT NULL
+);
+
+
+ALTER TABLE "public"."sesiones_autenticacion" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "perfil_id" "uuid" NOT NULL,
+    "tipo" "text" NOT NULL,
+    "token_hash" "text" NOT NULL,
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "expira_en" timestamp with time zone NOT NULL,
+    "usado_en" timestamp with time zone,
+    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text"])))
+);
+
+
+ALTER TABLE "public"."tokens_credencial" OWNER TO "postgres";
 
 
 ALTER TABLE ONLY "public"."canchas"
@@ -1607,6 +1634,21 @@ ALTER TABLE ONLY "public"."sesiones"
 
 ALTER TABLE ONLY "public"."sesiones"
     ADD CONSTRAINT "sesiones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."sesiones_autenticacion"
+    ADD CONSTRAINT "sesiones_autenticacion_pkey" PRIMARY KEY ("token_hash");
+
+
+
+ALTER TABLE ONLY "public"."tokens_credencial"
+    ADD CONSTRAINT "tokens_credencial_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."tokens_credencial"
+    ADD CONSTRAINT "tokens_credencial_token_hash_key" UNIQUE ("token_hash");
 
 
 
@@ -1808,6 +1850,16 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 
+ALTER TABLE ONLY "public"."sesiones_autenticacion"
+    ADD CONSTRAINT "sesiones_autenticacion_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."tokens_credencial"
+    ADD CONSTRAINT "tokens_credencial_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE CASCADE;
+
+
+
 CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "public"."app_current_user_id"())));
 
 
@@ -1955,6 +2007,12 @@ ALTER TABLE "public"."perfiles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."sesiones_autenticacion" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."tokens_credencial" ENABLE ROW LEVEL SECURITY;
 
 
 GRANT USAGE ON SCHEMA "public" TO "postgres";

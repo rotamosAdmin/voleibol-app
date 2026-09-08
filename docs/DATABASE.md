@@ -52,6 +52,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_cancelaciones | Auditoría de cancelaciones |
 | horarios_ocurrencias_canceladas | Cancelaciones futuras |
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
+| sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
+| tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 
 ---
 
@@ -84,6 +86,11 @@ Puede:
 ## Row Level Security
 
 **Estado:** Activo en todas las tablas.
+
+`sesiones_autenticacion` y `tokens_credencial` no tienen ninguna policy (RLS
+activo sin excepciones): son de uso exclusivo del driver Postgres directo
+(`lib/db/`), que corre como dueño de las tablas y por tanto no está sujeto a
+RLS — ni `anon` ni `authenticated` (PostgREST) deben ver una fila.
 
 Principios:
 

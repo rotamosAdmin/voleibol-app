@@ -23,6 +23,27 @@ Supabase local (`supabase start`) se sigue usando para Auth, Storage y el
 resto de servicios de la plataforma — solo el versionado del esquema de
 `public` cambia de herramienta.
 
+### La migración baseline en una base nueva
+
+`migrations/1788816471901_baseline-esquema-actual.sql` captura el esquema
+completo tal y como quedó tras `supabase/migrations/*` (frozen en la
+techdebt #157). Cualquier base que arranque desde ese historial —local
+recién resetada (`supabase db reset`/`npm run db:sync`) o la de GitHub
+Actions, siempre efímera— ya tiene ese esquema aplicado, así que la
+baseline hay que marcarla como ejecutada sin volver a correrla de verdad
+(si se ejecutara, fallaría: usa `ADD CONSTRAINT` sin `IF NOT EXISTS` sobre
+objetos que ya existen):
+
+```
+npx node-pg-migrate up 1788816471901_baseline-esquema-actual --fake
+```
+
+Después, `npm run migrate` (o `npx node-pg-migrate up` sin más) aplica de
+verdad cualquier migración posterior a la baseline. GitHub Actions hace
+estos dos pasos en cada corrida (`.github/workflows/tests.yml`), porque su
+base es siempre nueva — nunca acumula estado entre ejecuciones como sí lo
+hace la base local persistida en Docker.
+
 `npm run db:sync` (`supabase db pull && supabase db reset`) reinicia la base
 de datos local reproduciendo solo `supabase/migrations/*` (congelado en la
 techdebt #157) — después de usarlo hay que ejecutar `npm run migrate` para

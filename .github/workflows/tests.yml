@@ -39,6 +39,20 @@ jobs:
         # Local (`supabase start` sin -x) sigue levantando todo.
         run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector
 
+      - name: Aplicar migraciones de node-pg-migrate
+        # supabase start solo reproduce supabase/migrations/* (congelado en
+        # la techdebt #157) — cualquier migración nueva en migrations/ (flujo
+        # vigente desde esa misma techdebt) hay que aplicarla aparte. La
+        # baseline (migrations/1788816471901_...) ya está cubierta por ese
+        # esquema histórico y se marca como aplicada sin re-ejecutarla
+        # (--fake, mismo criterio que en local, ver docs/CI.md) antes de
+        # correr de verdad cualquier migración posterior.
+        run: |
+          npx node-pg-migrate up 1788816471901_baseline-esquema-actual --fake
+          npx node-pg-migrate up
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
       - name: Correr los tests
         run: npm run test
         env:
