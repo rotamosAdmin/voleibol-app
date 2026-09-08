@@ -524,10 +524,10 @@ caso de esta migración con una policy no trivial (no solo `es_admin()`) que
 migrar a mano. `lib/notificarIncidencia.ts`: `notificarIncidencia()` deja de
 recibir el `SupabaseClient` de quien la llama y lee la incidencia
 directamente vía `lib/db/`, igual que ya hacía `notificarConflictoResuelto()`
-con el cliente de service role; sus otras 4 funciones (que ya usan
-`crearClienteSupabaseAdmin()`) quedan fuera de alcance. Detalle completo en
-`docs/DATABASE.md`, sección "Incidencias, estadísticas y reasignaciones
-(techdebt #156)".
+con el cliente de service role; sus otras 4 funciones (que entonces todavía
+usaban `crearClienteSupabaseAdmin()`) quedan fuera de alcance — cerrado más
+tarde por la #176. Detalle completo en `docs/DATABASE.md`, sección
+"Incidencias, estadísticas y reasignaciones (techdebt #156)".
 
 **Sesión, entrenamiento puntual y generación diaria vía `lib/db/` (techdebt
 #171):** completa la migración que la #155 dejó a medias — su propio PR
@@ -583,6 +583,20 @@ la #157/119.9), porque no existe ningún mecanismo que fije
   detrás del guard de `admin/layout.tsx`, mismo criterio que
   estadísticas/reasignaciones (#156).
 
+**Envíos de email vía `lib/db/` (techdebt #176):** cierra un hueco que quedó
+fuera del alcance auditado en la #156 — `obtenerDestinatariosAdmin()`,
+`notificarConflictoResuelto()`, `obtenerEmailPerfil()` y
+`obtenerDestinatariosEntrenadores()`, las 4 funciones de
+`lib/notificarIncidencia.ts` que todavía leían `perfiles`/`incidencias` vía
+`crearClienteSupabaseAdmin()` (PostgREST con la service role key), pasan a
+SQL directo vía `lib/db/conTransaccion()` sin `usuarioId` — mismo patrón que
+ya usaba `notificarIncidencia()` desde la #156: estas lecturas las dispara el
+propio sistema, nunca un usuario autenticado concreto, y no dependen de RLS.
+`notificarConflictoResuelto()` reconstruye a mano la misma forma anidada que
+antes le daba la constante `CONSULTA_INCIDENCIA` (eliminada) vía PostgREST.
+Con esto, `crearClienteSupabaseAdmin()` deja de usarse en todo el fichero —
+sigue existiendo solo para Storage.
+
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
 - `NEXT_PUBLIC_SUPABASE_URL`
@@ -590,6 +604,6 @@ la #157/119.9), porque no existe ningún mecanismo que fije
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_USER`
 - `SMTP_PASSWORD`
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171 y la #173)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171, la #173 y la #176)
 
 No existe `.env.example` en el repositorio — No encontrado.
