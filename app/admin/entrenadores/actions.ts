@@ -3,21 +3,14 @@
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { origenActual } from '@/lib/origenPeticion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoEntrenadores = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function actualizarNombreEntrenador(id: string, nombre: string): Promise<ResultadoEntrenadores> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -44,7 +37,7 @@ export async function actualizarNombreEntrenador(id: string, nombre: string): Pr
 }
 
 export async function alternarActivoEntrenador(id: string, activo: boolean): Promise<ResultadoEntrenadores> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

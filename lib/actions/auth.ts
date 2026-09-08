@@ -2,6 +2,9 @@
 
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { origenActual } from '@/lib/origenPeticion'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { verificarContrasena } from '@/lib/auth/contrasena'
+import { crearSesion, destruirSesion } from '@/lib/auth/sesion'
 import {
   comprobarAccesoBloqueadoPorEmail,
   comprobarBloqueoTrasLogin,
@@ -16,31 +19,34 @@ export type ResultadoAuth = { ok: true } | { ok: false; error: string }
 
 /** Usada por BotonCerrarSesion.tsx y BotonCerrarSesionAdmin.tsx (código idéntico antes de la #118). */
 export async function cerrarSesion(): Promise<void> {
-  const supabase = await crearClienteSupabaseServidor()
-  await supabase.auth.signOut()
+  await destruirSesion()
 }
 
 export async function iniciarSesion(email: string, contrasena: string): Promise<ResultadoAuth> {
-  const supabase = await crearClienteSupabaseServidor()
+  const perfil = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string; password_hash: string | null }>(
+      'select id, password_hash from perfiles where email ilike $1 limit 1',
+      [email.trim()]
+    )
+    return rows[0] ?? null
+  })
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password: contrasena })
-  if (error) {
+  // Un password_hash NULL (perfil todavía no restablecido tras la migración
+  // de identidad, issue #120) es siempre credenciales inválidas — mismo
+  // mensaje genérico que cualquier otro fallo de verificación.
+  if (!perfil || !perfil.password_hash || !verificarContrasena(contrasena, perfil.password_hash)) {
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
   // Un perfil desactivado no debe poder entrar aunque la contraseña sea
   // correcta, con el mismo mensaje que unas credenciales incorrectas
   // (issue #8).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const bloqueado = user ? await comprobarBloqueoTrasLogin(user.id) : false
-
+  const bloqueado = await comprobarBloqueoTrasLogin(perfil.id)
   if (bloqueado) {
-    await supabase.auth.signOut()
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
+  await crearSesion(perfil.id)
   return { ok: true }
 }
 

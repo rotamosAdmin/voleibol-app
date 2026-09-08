@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
 describe('POST /api/entrenadores', () => {
   it('un admin puede invitar a un entrenador', async () => {
@@ -18,7 +18,7 @@ describe('POST /api/entrenadores', () => {
     expect(perfil).not.toBeNull()
 
     // limpieza: no dejar usuarios de prueba colgando en Supabase local
-    if (perfil?.id) await admin.auth.admin.deleteUser(perfil.id)
+    if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
   })
 
   it('un entrenador (no admin) NO puede invitar', async () => {
@@ -64,6 +64,6 @@ describe('POST /api/entrenadores', () => {
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
 
-    await admin.auth.admin.deleteUser(existente.user.id)
+    await borrarUsuarioDePrueba(existente.user.id)
   })
 })

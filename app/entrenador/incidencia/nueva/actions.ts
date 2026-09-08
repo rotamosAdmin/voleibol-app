@@ -1,27 +1,19 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ContextoIncidencia = { titulo: string; lugar: string }
 export type CanchaIncidencia = { id: string; nombre: string }
 export type PabellonIncidencia = { id: string; nombre: string; canchas: CanchaIncidencia[] }
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function cargarContextoIncidencia(
   sesionId: string | null,
   partidoId: string | null
 ): Promise<{ contexto: ContextoIncidencia | null; pabellones: PabellonIncidencia[] }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { contexto: null, pabellones: [] }
 
   return conTransaccion(async (client) => {
@@ -109,7 +101,7 @@ export async function crearIncidencia(datos: {
   fotoUrl: string | null
   fotoError: string | null
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

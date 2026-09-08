@@ -1,5 +1,5 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FilaIncidencia from './FilaIncidencia'
 
 const TIPOS_ETIQUETA: Record<string, string> = {
@@ -20,10 +20,9 @@ export default async function PaginaIncidencias({
   const tipo = sp.tipo || ''
   const orden = sp.orden === 'antigua' ? 'antigua' : 'reciente'
 
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const { incidencias, error } = user
+  const { incidencias, error } = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) return { incidencias: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
@@ -79,7 +78,7 @@ export default async function PaginaIncidencias({
           canchas: fila.general_cancha_nombre ? { nombre: fila.general_cancha_nombre } : null,
         }))
         return { incidencias, error: null as { message: string } | null }
-      }, user.id)
+      }, usuarioId)
     : { incidencias: [] as any[], error: null as { message: string } | null }
 
   return (

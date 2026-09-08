@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { POST } from '@/app/api/importar-horarios/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
 // CSV mínimo, con cabecera válida y una fila que no puede llegar a
 // insertarse (equipo inexistente) — suficiente para comprobar el control de
@@ -61,7 +61,7 @@ async function limpiarDatosDeImportacion(datos: DatosImportacion) {
   await admin.from('horarios_recurrentes').delete().eq('equipo_id', datos.equipoId)
   await admin.from('equipos').delete().eq('id', datos.equipoId)
   await admin.from('pabellones').delete().eq('id', datos.pabellonId) // cascada: borra también la cancha
-  await admin.auth.admin.deleteUser(datos.entrenadorUserId)
+  await borrarUsuarioDePrueba(datos.entrenadorUserId)
 }
 
 describe('POST /api/importar-horarios', () => {

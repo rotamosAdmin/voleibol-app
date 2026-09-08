@@ -5,7 +5,7 @@ import {
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
-import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 
 // Reemplaza a tests/api/comprobarAcceso.test.ts y
 // tests/api/registrarIntentoLoginBloqueado.test.ts (techdebt #118): esa
@@ -55,7 +55,7 @@ describe('comprobarBloqueoTrasLogin', () => {
       .maybeSingle()
     expect(intento).not.toBeNull()
 
-    await admin.auth.admin.deleteUser(userId)
+    await borrarUsuarioDePrueba(userId)
   })
 
   it('perfil activo: devuelve false', async () => {
@@ -75,7 +75,7 @@ describe('perfilEstaBloqueado', () => {
 
     expect(bloqueado).toBe(true)
 
-    await admin.auth.admin.deleteUser(userId)
+    await borrarUsuarioDePrueba(userId)
   })
 
   it('perfil activo: devuelve false', async () => {
@@ -110,7 +110,7 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
       .maybeSingle()
     expect(intento).not.toBeNull()
 
-    await admin.auth.admin.deleteUser(usuario.user.id)
+    await borrarUsuarioDePrueba(usuario.user.id)
   })
 
   it('un email de un perfil activo NO se marca como bloqueado', async () => {

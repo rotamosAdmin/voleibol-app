@@ -10,7 +10,7 @@ import {
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
 // Nada llama todavía a lib/auth/sesion.ts desde un flujo real (sub-issue
 // 120.1) — estos tests prueban el ciclo de vida directamente. crearSesion()
@@ -47,7 +47,7 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
 
     expect(await buscarSesionPorToken(hashToken(token))).toBeNull()
 
-    await admin.auth.admin.deleteUser(perfilId)
+    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('sin cookie, obtenerUsuarioActual() devuelve null', async () => {
@@ -69,6 +69,6 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
 
     expect(await buscarSesionPorToken(tokenHash)).toBeNull()
 
-    await admin.auth.admin.deleteUser(perfilId)
+    await borrarUsuarioDePrueba(perfilId)
   })
 })

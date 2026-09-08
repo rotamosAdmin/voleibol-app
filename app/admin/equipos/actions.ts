@@ -1,20 +1,12 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoEquipos = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
-
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
 
 export async function crearEquipo(
   nombre: string,
@@ -22,7 +14,7 @@ export async function crearEquipo(
   categoria: string,
   genero: string
 ): Promise<ResultadoEquipos> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -60,7 +52,7 @@ export async function actualizarEquipo(
   categoria: string,
   genero: string
 ): Promise<ResultadoEquipos> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -90,7 +82,7 @@ export async function actualizarEquipo(
 }
 
 export async function borrarEquipo(id: string, nombre: string): Promise<ResultadoEquipos> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

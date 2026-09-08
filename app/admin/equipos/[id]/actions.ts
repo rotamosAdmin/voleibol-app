@@ -1,20 +1,12 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoEquipoFicha = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
-
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
 
 async function avisarIncidenciasResueltas(incidenciasResueltas: { incidencia_id: string }[]) {
   for (const fila of incidenciasResueltas) {
@@ -27,7 +19,7 @@ export async function actualizarEntrenadoresEquipo(
   principal: string,
   segundo: string
 ): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -50,7 +42,7 @@ export async function actualizarEntrenadoresEquipo(
 }
 
 export async function borrarEntrenamientoPuntual(sesionId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -93,7 +85,7 @@ export async function comprobarSolapamientoHorarios(
   diaSemana: number,
   horarioIdExcluir?: string
 ): Promise<{ ok: true; existentes: HorarioExistente[] } | { ok: false; error: string }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -150,7 +142,7 @@ export async function crearHorarioEquipo(datos: {
   duracionMinutos: number
   entrenadorId: string
 }): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -183,7 +175,7 @@ export async function guardarHorarioEquipo(
     entrenadorId: string
   }
 ): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -208,7 +200,7 @@ export async function guardarHorarioEquipo(
 }
 
 export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

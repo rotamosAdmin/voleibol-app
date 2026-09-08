@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
@@ -29,9 +29,8 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
 
 export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) notFound()
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) notFound()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores } = await conTransaccion(async (client) => {
     const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
@@ -128,7 +127,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     )
 
     return { equipo, horarios, puntuales, pabellones, entrenadores }
-  }, user.id)
+  }, usuarioId)
 
   if (!equipo) notFound()
 

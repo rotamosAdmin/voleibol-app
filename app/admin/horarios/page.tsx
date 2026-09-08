@@ -1,14 +1,13 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FormularioHorario from './FormularioHorario'
 import FilaHorario from './FilaHorario'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 export default async function PaginaHorarios() {
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const { equipos, pabellones, entrenadores, horarios, error } = user
+  const { equipos, pabellones, entrenadores, horarios, error } = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) {
@@ -51,7 +50,7 @@ export default async function PaginaHorarios() {
         }))
 
         return { equipos, pabellones, entrenadores, horarios, error: null as { message: string } | null }
-      }, user.id)
+      }, usuarioId)
     : { equipos: [] as any[], pabellones: [] as any[], entrenadores: [] as any[], horarios: [] as any[], error: null as { message: string } | null }
 
   const pabellonesOrdenados = ordenarPabellonesConCanchas(pabellones ?? [])

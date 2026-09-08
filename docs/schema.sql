@@ -1820,11 +1820,6 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
-ALTER TABLE ONLY "public"."perfiles"
-    ADD CONSTRAINT "perfiles_id_fkey" FOREIGN KEY ("id") REFERENCES "auth"."users"("id") ON DELETE CASCADE;
-
-
-
 ALTER TABLE ONLY "public"."sesiones"
     ADD CONSTRAINT "sesiones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
 

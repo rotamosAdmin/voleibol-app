@@ -1,6 +1,6 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 function primerDiaDelMes(fechaISO: string) {
   return fechaISO.slice(0, 8) + '01'
@@ -28,11 +28,7 @@ export default async function PaginaReasignaciones({
   const hasta = sp.hasta || hoy
   const entrenadorFiltro = sp.entrenador || ''
 
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const usuarioId = user?.id ?? null
+  const usuarioId = await obtenerUsuarioActual()
 
   const { entrenadores, historial, error } = usuarioId
     ? await conTransaccion(async (client) => {

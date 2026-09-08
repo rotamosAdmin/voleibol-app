@@ -1,20 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { clienteComo } from './setup/clienteComo'
-import { admin } from './setup/seedUsuarios'
+import { iniciarSesion } from '@/lib/actions/auth'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { USUARIOS_PRUEBA } from './setup/seedUsuarios'
 
 describe('usuarios de prueba', () => {
-  it('el admin puede iniciar sesión y su perfil sembrado tiene rol admin', async () => {
-    // La lectura de perfiles ya no se comprueba vía RLS/PostgREST (techdebt
-    // #157: ver tests/rpc/politicasLecturaAutenticados.test.ts) — este test
-    // solo confirma que el login funciona y que el seed dejó el rol
-    // correcto, usando el cliente admin (service role) para leerlo.
-    const cliente = await clienteComo('admin')
-    const {
-      data: { user },
-    } = await cliente.auth.getUser()
-    expect(user).not.toBeNull()
+  it('el admin puede iniciar sesión (mecanismo de identidad propia) y su perfil sembrado tiene rol admin', async () => {
+    const { email, password } = USUARIOS_PRUEBA.admin
+    const resultado = await iniciarSesion(email, password)
+    expect(resultado.ok).toBe(true)
 
-    const { data: perfil } = await admin.from('perfiles').select('rol').eq('id', user!.id).single()
-    expect(perfil?.rol).toBe('admin')
+    const rol = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ rol: string }>('select rol from perfiles where email = $1', [email])
+      return rows[0]?.rol ?? null
+    })
+    expect(rol).toBe('admin')
   })
 })

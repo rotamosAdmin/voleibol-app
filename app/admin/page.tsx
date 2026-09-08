@@ -1,6 +1,6 @@
 import Link from 'next/link'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 const ACCESOS = [
   { href: '/admin/equipos', etiqueta: 'Equipos', descripcion: 'Alta, edición y entrenadores de cada equipo' },
@@ -12,10 +12,9 @@ const ACCESOS = [
 ]
 
 export default async function PaginaResumen() {
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const conteos = user
+  const conteos = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) return null
@@ -28,7 +27,7 @@ export default async function PaginaResumen() {
              (select count(*) from incidencias where estado = 'abierta')::int as incidencias_abiertas`
         )
         return rows[0]
-      }, user.id)
+      }, usuarioId)
     : null
 
   const equipos = conteos?.equipos ?? 0

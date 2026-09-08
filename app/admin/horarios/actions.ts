@@ -1,8 +1,8 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoHorarios = { ok: true } | { ok: false; error: string }
 
@@ -16,16 +16,8 @@ type DatosHorario = {
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function crearHorario(datos: DatosHorario): Promise<ResultadoHorarios> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -49,7 +41,7 @@ export async function crearHorario(datos: DatosHorario): Promise<ResultadoHorari
 }
 
 export async function guardarHorario(horarioId: string, datos: DatosHorario): Promise<ResultadoHorarios> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -74,7 +66,7 @@ export async function guardarHorario(horarioId: string, datos: DatosHorario): Pr
 }
 
 export async function borrarHorario(horarioId: string): Promise<ResultadoHorarios> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
@@ -30,11 +31,12 @@ export default async function PaginaEntrenador({
   const mostrarTodas = sp.todas === '1'
   const mostrarSegundo = sp.segundo === '1'
 
+  // supabase (SDK) se conserva solo para la RPC sesion_sigue_en_conflicto de
+  // más abajo — fuera de alcance de la 120.2, que solo migra la resolución
+  // de identidad.
   const supabase = await crearClienteSupabaseServidor()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
-  const usuarioId = user.id
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
 
   const sesiones = await asegurarSesionesDeHoy(usuarioId)
 

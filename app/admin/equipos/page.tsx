@@ -1,5 +1,5 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 import FormularioEquipo from './FormularioEquipo'
 import FilaEquipo from './FilaEquipo'
@@ -14,10 +14,9 @@ export default async function PaginaEquipos({
   const categoriaFiltro = sp.categoria || ''
   const generoFiltro = sp.genero || ''
 
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const { equipos, error } = user
+  const { equipos, error } = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) return { equipos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
@@ -50,7 +49,7 @@ export default async function PaginaEquipos({
           entrenador_secundario: fila.entrenador_secundario_nombre ? { nombre: fila.entrenador_secundario_nombre } : null,
         }))
         return { equipos, error: null as { message: string } | null }
-      }, user.id)
+      }, usuarioId)
     : { equipos: [] as any[], error: null as { message: string } | null }
 
   const hayFiltrosActivos = tipoLigaFiltro || categoriaFiltro || generoFiltro
