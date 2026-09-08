@@ -28,7 +28,7 @@ jobs:
           # la detecta del lockfile — no queremos depender de eso). Debe
           # coincidir con "supabase" en devDependencies de package.json — si
           # actualizas una, actualiza también la otra.
-          version: '2.116.0'
+          version: '2.117.0'
 
       - name: Levantar Supabase local
         # Excluye servicios que la suite de tests no ejercita (Storage se
