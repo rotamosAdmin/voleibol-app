@@ -1,0 +1,74 @@
+import { randomBytes } from 'node:crypto'
+import { cookies } from 'next/headers'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { hashToken } from './tokenHash'
+
+export const NOMBRE_COOKIE_SESION = 'sesion_token'
+
+const DURACION_SESION_MS = 30 * 24 * 60 * 60 * 1000
+
+function opcionesCookie(maxAgeSegundos: number) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: maxAgeSegundos,
+  }
+}
+
+// Genera una sesión propia para `perfilId`, la guarda en
+// sesiones_autenticacion y deja el token (en claro) en una cookie httpOnly.
+// Devuelve también el token en claro — no lo usa ningún llamador real
+// todavía, pero permite comprobar el ciclo completo en tests sin depender
+// de que cookies().set() tenga efecto observable (el mock de next/headers
+// usado en tests, tests/setup/mockNextHeaders.ts, no lo tiene).
+export async function crearSesion(perfilId: string): Promise<string> {
+  const token = randomBytes(32).toString('hex')
+  const expiraEn = new Date(Date.now() + DURACION_SESION_MS)
+
+  await conTransaccion(async (client) => {
+    await client.query(
+      'insert into sesiones_autenticacion (token_hash, perfil_id, expira_en) values ($1, $2, $3)',
+      [hashToken(token), perfilId, expiraEn]
+    )
+  })
+
+  const almacen = await cookies()
+  almacen.set(NOMBRE_COOKIE_SESION, token, opcionesCookie(DURACION_SESION_MS / 1000))
+
+  return token
+}
+
+export async function destruirSesion(): Promise<void> {
+  const almacen = await cookies()
+  const token = almacen.get(NOMBRE_COOKIE_SESION)?.value
+
+  if (token) {
+    await conTransaccion(async (client) => {
+      await client.query('delete from sesiones_autenticacion where token_hash = $1', [hashToken(token)])
+    })
+  }
+
+  almacen.set(NOMBRE_COOKIE_SESION, '', opcionesCookie(0))
+}
+
+// Sin dependencia de next/headers para que proxy.ts (sub-issue 120.2) la
+// reutilice tal cual, hasheando él mismo la cookie que lee de NextRequest.
+export async function buscarSesionPorToken(tokenHash: string): Promise<string | null> {
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ perfil_id: string }>(
+      'select perfil_id from sesiones_autenticacion where token_hash = $1 and expira_en > now()',
+      [tokenHash]
+    )
+    return rows[0]?.perfil_id ?? null
+  })
+}
+
+export async function obtenerUsuarioActual(): Promise<string | null> {
+  const almacen = await cookies()
+  const token = almacen.get(NOMBRE_COOKIE_SESION)?.value
+  if (!token) return null
+
+  return buscarSesionPorToken(hashToken(token))
+}
