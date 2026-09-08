@@ -1,6 +1,7 @@
 # Workflow de desarrollo
 
 Este documento define el protocolo obligatorio según el tipo de rama.
+Cuando se habla de `<id>`, se refiere al número de Issue en GitHub Projects.
 
 ---
 
