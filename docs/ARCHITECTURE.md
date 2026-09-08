@@ -48,10 +48,11 @@ voleibol-app/
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
 │   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt) — mecanismo de identidad propia (issue #177), en uso desde la 120.2 en iniciarSesion().
 │   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — obtenerUsuarioActual() es la resolución de identidad de todo el código servidor desde la 120.2 (issue #178); buscarSesionPorToken() la reutiliza proxy.ts.
-│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — crearToken()/consumirToken() en uso desde la 120.3 para recuperación (issue #179); invitación (120.4) sigue sin llamador.
+│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — tipo `recuperacion` en uso desde la 120.3 (issue #179), tipo `invitacion` desde la 120.4 (issue #180).
 │   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts, tokens.ts y proxy.ts para no duplicar la consulta.
 │   ├── auth/recuperacion.ts   # enviarEnlaceRecuperacion(): busca el perfil por email, crea el token de recuperación y envía el enlace por email — compartida por solicitarRecuperacion() y enviarEnlaceRestablecerContrasena() (issue #179).
-│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación y restablecimiento de contraseña — todo con el mecanismo propio desde la 120.3 (issue #179).
+│   ├── auth/invitacion.ts     # enviarInvitacion(): crea el token de invitación para un perfil ya insertado y envía el enlace por email — llamada por POST /api/entrenadores (issue #180).
+│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación, restablecimiento y aceptación de invitación — todo con el mecanismo propio desde la 120.4 (issue #180). restablecerContrasena()/aceptarInvitacion() comparten el helper interno fijarContrasenaDesdeToken().
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── app/
@@ -60,6 +61,7 @@ voleibol-app/
 │   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions.
 │   ├── recuperar-contrasena/page.tsx # Solicitud de recuperación de contraseña.
 │   ├── restablecer-contrasena/page.tsx # Restablecimiento de contraseña mediante enlace seguro.
+│   ├── aceptar-invitacion/page.tsx # Aceptación de invitación de entrenador: fija la contraseña inicial mediante enlace seguro.
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
 │   │   ├── page.tsx             # Resumen (contadores)
@@ -116,7 +118,7 @@ voleibol-app/
 | `react` / `react-dom` | 19.2.8 | UI |
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
-| `nodemailer` | ^9.0.6 | Envío de email (invitaciones vía Supabase Auth; incidencias vía SMTP propio) |
+| `nodemailer` | ^9.0.6 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
 | `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato (p. ej. `fecha_hora.slice(0, 10)`) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` — flujo vigente para cambios de esquema desde la techdebt #157 (sustituye a `supabase/migrations/`, que queda solo como historial) |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
@@ -315,7 +317,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin | Invita un entrenador por email (`auth.admin.inviteUserByEmail`), comprobando antes (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre no esté repetido. |
+| `/api/entrenadores` | POST | admin | Invita un entrenador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). |
 
@@ -427,21 +429,24 @@ ya las tres páginas (`/login`, `/recuperar-contrasena`,
 
 ## Autenticación
 
-Mecanismo mixto, a medio migrar de Supabase Auth a identidad propia (épica
-#120): **login y cierre de sesión** (`perfiles.password_hash` +
-`sesiones_autenticacion`, sub-issue 120.2, issue #178) y **recuperación y
-restablecimiento de contraseña** (`tokens_credencial` tipo `recuperacion`,
-sub-issue 120.3, issue #179) usan ya el mecanismo propio — ver más abajo.
-Solo **la invitación de entrenadores** (`inviteUserByEmail`, admin-only)
-sigue en Supabase Auth, pendiente de la sub-issue 120.4. El perfil de
-aplicación (`perfiles`, con `rol` y `activo`) ya no depende de `auth.users`
-para su identidad — la FK `perfiles_id_fkey` se retiró en la 120.2, aunque
-la tabla `auth.users` en sí y el trigger `al_crear_usuario` siguen
-existiendo porque la invitación todavía los necesita (se retiran en la
-120.5). Desde la techdebt #118, login/recuperación/restablecimiento/cierre
-de sesión se ejecutan vía Server Actions (`lib/actions/auth.ts`) en vez de
-con el SDK de Supabase llamado directamente desde el navegador — ver
-sección "Server Actions" más arriba.
+Identidad propia (épica #120): **login y cierre de sesión**
+(`perfiles.password_hash` + `sesiones_autenticacion`, sub-issue 120.2, issue
+#178), **recuperación y restablecimiento de contraseña**
+(`tokens_credencial` tipo `recuperacion`, sub-issue 120.3, issue #179) e
+**invitación de entrenadores** (`tokens_credencial` tipo `invitacion`,
+sub-issue 120.4, issue #180) usan ya el mecanismo propio — ver más abajo. El
+perfil de aplicación (`perfiles`, con `rol` y `activo`) ya no depende de
+`auth.users` para su identidad — la FK `perfiles_id_fkey` se retiró en la
+120.2. La tabla `auth.users` en sí y el trigger `al_crear_usuario` siguen
+existiendo (se retiran en la 120.5, cierre de la épica), pero desde la 120.4
+ningún camino de producción los dispara ya — solo los sigue usando
+`tests/setup/seedUsuarios.ts` para crear usuarios de prueba vía Supabase
+Auth cuando un test necesita ese mecanismo concreto (p. ej. para probar que
+da igual cómo llegó a existir un perfil). Desde la techdebt #118,
+login/recuperación/restablecimiento/cierre de sesión/invitación se ejecutan
+vía Server Actions o Route Handlers sobre `lib/db/` (`lib/actions/auth.ts`,
+`app/api/entrenadores/route.ts`) en vez de con el SDK de Supabase llamado
+directamente desde el navegador — ver sección "Server Actions" más arriba.
 
 **Bloqueo de perfiles inactivos (issue #8):** un perfil con `activo = false`
 no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
@@ -461,10 +466,10 @@ recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `buscarSesionPorToken` sin dependencia de `next/headers`) están en uso desde
 la sub-issue 120.2 (issue #178). `lib/auth/tokens.ts`
 (`crearToken`/`consumirToken` sobre `tokens_credencial`, un solo uso — 1h
-para `recuperacion`, 7 días para `invitacion`) tiene en uso desde la 120.3
-(issue #179) el tipo `recuperacion`; el tipo `invitacion` sigue sin
-llamador todavía (120.4). `lib/auth/tokenHash.ts` centraliza el hash de
-token (sha256) compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
+para `recuperacion`, 7 días para `invitacion`) tiene en uso el tipo
+`recuperacion` desde la 120.3 (issue #179) y el tipo `invitacion` desde la
+120.4 (issue #180). `lib/auth/tokenHash.ts` centraliza el hash de token
+(sha256) compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
 
 **Migración a sesión propia — login, cierre de sesión y proxy (sub-issue
 120.2, issue #178):** `iniciarSesion()` (`lib/actions/auth.ts`) busca el
@@ -487,12 +492,12 @@ todavía no migradas (`entrenadores_activos`, `balones_disponibles_cancha`,
 `nombres_perfiles`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
 de esta sub-issue. `solicitarRecuperacion()`/`restablecerContrasena()`
 seguían en Supabase Auth (migradas en la 120.3, ver más abajo), igual que la
-invitación de entrenadores (120.4, todavía pendiente). La FK
+invitación de entrenadores (migrada en la 120.4, ver más abajo). La FK
 `perfiles_id_fkey` hacia `auth.users` se retiró en esta misma sub-issue
 (adelanto puntual de la 120.5, sin retirar todavía el trigger
-`al_crear_usuario` porque la invitación lo sigue necesitando) para poder
-sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`) sin pasar por
-Supabase Auth.
+`al_crear_usuario` porque la invitación lo seguía necesitando en ese
+momento) para poder sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`)
+sin pasar por Supabase Auth.
 
 **Migración a tokens propios — recuperación y restablecimiento (sub-issue
 120.3, issue #179):** `solicitarRecuperacion()` (`lib/actions/auth.ts`)
@@ -517,12 +522,38 @@ lo pasa como prop a `FormularioRestablecerContrasena.tsx` (el antiguo
 contenido del `page.tsx`), lo que permitió quitar el `useEffect` con
 `crearClienteSupabase()` — ver la excepción retirada más arriba.
 
+**Migración a tokens propios — invitación de entrenadores (sub-issue 120.4,
+issue #180):** `POST /api/entrenadores` deja de llamar a
+`supabaseAdmin.auth.admin.inviteUserByEmail()`. En la misma transacción que
+comprueba `es_admin()` (techdebt #151), comprueba ahora también que ni el
+nombre ni el email estén ya en uso (`where nombre ilike $1 or email ilike
+$2`, mismo mensaje genérico para ambos casos) e inserta directamente el
+perfil (`insert into perfiles (nombre, email) ...`, sin `password_hash` —
+`rol`/`activo` toman su valor por defecto); si la comprobación previa deja
+pasar una carrera, el índice único `perfiles_email_unico` (sobre
+`lower(email)`, issue #180 — antes de esta migración la unicidad de email la
+daba solo `auth.users`) la atrapa igualmente (código `23505`). Con el
+`perfilId` ya creado, llama a `enviarInvitacion()`
+(`lib/auth/invitacion.ts`), que genera un token con `crearToken(perfilId,
+'invitacion')` y envía por email el enlace
+`${origenActual()}/aceptar-invitacion?token=...` (mismo `crearTransportador()`
+que `enviarEnlaceRecuperacion()`). `aceptarInvitacion(token, contrasena)`
+(`lib/actions/auth.ts`) comparte con `restablecerContrasena()` el helper
+interno `fijarContrasenaDesdeToken()` (consumir token del tipo dado →
+comprobar `perfilEstaBloqueado()` → `hashContrasena()` + `UPDATE perfiles` +
+`crearSesion()`), solo cambiando el tipo de token consumido (`invitacion` en
+vez de `recuperacion`) y el mensaje de error. `app/aceptar-invitacion/page.tsx`
+sigue el mismo patrón que `app/restablecer-contrasena/page.tsx` (Server
+Component que lee `token` de `searchParams` y lo pasa a
+`FormularioAceptarInvitacion.tsx`), sin componente compartido entre ambas
+páginas — cada flujo de auth vive autocontenido en su propia carpeta bajo
+`app/`.
+
 **Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
 `app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
 consultan esas dos tablas con SQL directo (`lib/db/conTransaccion()`) en vez
-de PostgREST — la llamada a Supabase Auth de la invitación en sí no cambia.
-Como esa conexión corre como el
+de PostgREST. Como esa conexión corre como el
 dueño de las tablas (`postgres`), Postgres la exime de RLS por completo (ver
 `docs/DATABASE.md`, sección "Driver Postgres directo"): `actualizarNombreEntrenador`/
 `alternarActivoEntrenador` (`app/admin/entrenadores/actions.ts`) y la

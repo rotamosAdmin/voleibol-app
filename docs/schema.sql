@@ -1627,6 +1627,10 @@ ALTER TABLE ONLY "public"."perfiles"
 
 
 
+CREATE UNIQUE INDEX "perfiles_email_unico" ON "public"."perfiles" USING "btree" ("lower"("email"));
+
+
+
 ALTER TABLE ONLY "public"."sesiones"
     ADD CONSTRAINT "sesiones_horario_fecha_unica" UNIQUE ("horario_recurrente_id", "fecha_hora");
 
