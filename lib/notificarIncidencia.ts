@@ -1,6 +1,5 @@
 import nodemailer from 'nodemailer'
 import { conTransaccion } from './db/conTransaccion'
-import { crearClienteSupabaseAdmin } from './supabaseAdmin'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
@@ -22,16 +21,6 @@ function escaparHtml(texto: string): string {
     .replace(/>/g, '&gt;')
 }
 
-const CONSULTA_INCIDENCIA = `
-  tipo, descripcion, foto_url, foto_error, fecha_hora, resuelta_en,
-  reportado_por:perfiles!incidencias_reportado_por_fkey ( nombre ),
-  resuelta_por:perfiles!incidencias_resuelta_por_fkey ( nombre ),
-  sesiones ( equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
-  partidos ( rival, equipos ( nombre ), canchas ( nombre, pabellones ( nombre ) ) ),
-  pabellones ( nombre ),
-  canchas ( nombre )
-`
-
 function construirContexto(incidencia: any): string {
   if (incidencia.sesiones) {
     const s = incidencia.sesiones
@@ -45,9 +34,11 @@ function construirContexto(incidencia: any): string {
 }
 
 async function obtenerDestinatariosAdmin(): Promise<string[]> {
-  const supabaseAdmin = crearClienteSupabaseAdmin()
-  const { data: admins } = await supabaseAdmin.from('perfiles').select('email').eq('rol', 'admin')
-  return (admins ?? []).map((a) => a.email).filter(Boolean) as string[]
+  const filas = await conTransaccion(async (client) => {
+    const { rows } = await client.query(`select email from perfiles where rol = 'admin'`)
+    return rows
+  })
+  return filas.map((f) => f.email).filter(Boolean) as string[]
 }
 
 function crearTransportador() {
@@ -84,7 +75,7 @@ function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: str
  * el propio sistema al detectar un conflicto de horario) — no depende de
  * ninguna petición HTTP ni del cliente de quien la dispara: lee la
  * incidencia directamente vía lib/db/, igual que notificarConflictoResuelto()
- * ya hacía con el cliente de service role.
+ * (techdebt #176).
  */
 export async function notificarIncidencia(incidenciaId: string): Promise<ResultadoNotificacion> {
   const fila = await conTransaccion(async (client) => {
@@ -210,26 +201,68 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
  * ya avisado antes ha dejado de existir (se canceló uno de los dos
  * entrenamientos que colisionaban).
  *
- * Usa siempre el cliente con service role para leer la incidencia, en vez
- * del cliente autenticado de quien resuelve el conflicto: quien cancela un
- * entrenamiento no es necesariamente quien reportó la incidencia original
- * (puede ser el entrenador de la OTRA sesión, o un admin), y con las
- * policies normales de "incidencias" podría no tener permiso para leerla.
+ * Lee la incidencia directamente vía lib/db/ (techdebt #176), sin depender
+ * del cliente ni del permiso de quien resuelve el conflicto: quien cancela
+ * un entrenamiento no es necesariamente quien reportó la incidencia
+ * original (puede ser el entrenador de la OTRA sesión, o un admin), y con
+ * las policies normales de "incidencias" podría no tener permiso para
+ * leerla.
  */
 export async function notificarConflictoResuelto(incidenciaId: string): Promise<ResultadoNotificacion> {
-  const supabaseAdmin = crearClienteSupabaseAdmin()
+  const fila = await conTransaccion(async (client) => {
+    const { rows } = await client.query(
+      `select
+         i.tipo, i.descripcion, i.fecha_hora, i.resuelta_en,
+         res.nombre as resuelta_por_nombre,
+         seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
+         p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
+         gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
+       from incidencias i
+       left join perfiles res on res.id = i.resuelta_por
+       left join sesiones s on s.id = i.sesion_id
+       left join equipos seq on seq.id = s.equipo_id
+       left join canchas sca on sca.id = s.cancha_id
+       left join pabellones spa on spa.id = sca.pabellon_id
+       left join partidos p on p.id = i.partido_id
+       left join equipos peq on peq.id = p.equipo_id
+       left join canchas pca on pca.id = p.cancha_id
+       left join pabellones ppa on ppa.id = pca.pabellon_id
+       left join pabellones gpa on gpa.id = i.pabellon_id
+       left join canchas gca on gca.id = i.cancha_id
+       where i.id = $1`,
+      [incidenciaId]
+    )
+    return rows[0] ?? null
+  })
 
-  const { data: incidencia, error } = await supabaseAdmin
-    .from('incidencias')
-    .select(CONSULTA_INCIDENCIA)
-    .eq('id', incidenciaId)
-    .single()
-
-  if (error || !incidencia) {
+  if (!fila) {
     return { ok: false, status: 404, error: 'No se ha podido leer la incidencia' }
   }
 
-  const inc = incidencia as any
+  // Reconstruye la misma forma anidada que devolvía CONSULTA_INCIDENCIA vía
+  // PostgREST, para poder seguir usando construirContexto() sin duplicarla.
+  const inc: any = {
+    tipo: fila.tipo,
+    descripcion: fila.descripcion,
+    fecha_hora: fila.fecha_hora,
+    resuelta_en: fila.resuelta_en,
+    resuelta_por: fila.resuelta_por_nombre ? { nombre: fila.resuelta_por_nombre } : null,
+    sesiones: fila.sesion_equipo_nombre
+      ? {
+          equipos: { nombre: fila.sesion_equipo_nombre },
+          canchas: { nombre: fila.sesion_cancha_nombre, pabellones: { nombre: fila.sesion_pabellon_nombre } },
+        }
+      : null,
+    partidos: fila.partido_equipo_nombre
+      ? {
+          rival: fila.partido_rival,
+          equipos: { nombre: fila.partido_equipo_nombre },
+          canchas: { nombre: fila.partido_cancha_nombre, pabellones: { nombre: fila.partido_pabellon_nombre } },
+        }
+      : null,
+    pabellones: fila.general_pabellon_nombre ? { nombre: fila.general_pabellon_nombre } : null,
+    canchas: fila.general_cancha_nombre ? { nombre: fila.general_cancha_nombre } : null,
+  }
   const contexto = construirContexto(inc)
   const destinatarios = await obtenerDestinatariosAdmin()
 
@@ -333,9 +366,11 @@ function formatearFechaHoraCompleta(
 }
 
 async function obtenerEmailPerfil(id: string): Promise<string | null> {
-  const supabaseAdmin = crearClienteSupabaseAdmin()
-  const { data } = await supabaseAdmin.from('perfiles').select('email').eq('id', id).single()
-  return data?.email ?? null
+  const fila = await conTransaccion(async (client) => {
+    const { rows } = await client.query('select email from perfiles where id = $1', [id])
+    return rows[0] ?? null
+  })
+  return fila?.email ?? null
 }
 
 /**
@@ -346,7 +381,7 @@ async function obtenerEmailPerfil(id: string): Promise<string | null> {
  * diferencia de notificarHuecoLiberado()/notificarHuecoOcupado(), no hay
  * cancelación ni hueco libre: es el mismo entrenamiento, con otro
  * entrenador. Se dirige solo al entrenador saliente, resolviendo su email
- * con el cliente de service role (nunca expuesto al llamador).
+ * vía lib/db/ (nunca expuesto al llamador; techdebt #176).
  */
 export async function notificarCambioEntrenadorSesion(datos: {
   entrenadorAnteriorId: string
@@ -401,16 +436,14 @@ export async function notificarCambioEntrenadorSesion(datos: {
 }
 
 async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<string[]> {
-  const supabaseAdmin = crearClienteSupabaseAdmin()
-  const { data: entrenadores } = await supabaseAdmin
-    .from('perfiles')
-    .select('id, email')
-    .eq('rol', 'entrenador')
-    .eq('activo', true)
-  return (entrenadores ?? [])
-    .filter((e) => e.id !== excluirId)
-    .map((e) => e.email)
-    .filter(Boolean) as string[]
+  const filas = await conTransaccion(async (client) => {
+    const { rows } = await client.query(
+      `select email from perfiles where rol = 'entrenador' and activo = true and id != $1`,
+      [excluirId]
+    )
+    return rows
+  })
+  return filas.map((f) => f.email).filter(Boolean) as string[]
 }
 
 /**

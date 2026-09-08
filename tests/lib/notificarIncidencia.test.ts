@@ -1,0 +1,226 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import nodemailer from 'nodemailer'
+import { admin } from '../setup/seedUsuarios'
+import {
+  notificarIncidencia,
+  notificarConflictoResuelto,
+  notificarCambioEntrenadorSesion,
+  notificarHuecoLiberado,
+  notificarHuecoOcupado,
+} from '@/lib/notificarIncidencia'
+
+// Regresión de la techdebt #176: obtenerDestinatariosAdmin(),
+// notificarConflictoResuelto(), obtenerEmailPerfil() y
+// obtenerDestinatariosEntrenadores() pasan de crearClienteSupabaseAdmin()
+// (PostgREST con la service role key) a SQL directo vía
+// lib/db/conTransaccion() — este test cubre que los destinatarios y el
+// contenido de los 5 emails de este fichero siguen siendo los mismos que
+// antes del cambio de mecanismo de lectura.
+
+vi.mock('nodemailer', () => ({
+  default: { createTransport: vi.fn() },
+}))
+
+// El factory de vi.mock() no puede cerrar sobre variables externas (se eleva
+// por encima de los imports), así que el spy se conecta aquí, una vez
+// importado el módulo ya mockeado.
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+
+beforeEach(() => {
+  sendMail.mockClear()
+})
+
+async function perfilPorEmail(email: string): Promise<{ id: string; nombre: string }> {
+  const { data, error } = await admin.from('perfiles').select('id, nombre').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
+  return data as { id: string; nombre: string }
+}
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
+async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin
+    .from('equipos')
+    .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
+  if (error) throw error
+  return id
+}
+
+async function crearSesionDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_asignado_id: entrenadorId,
+      entrenador_real_id: entrenadorId,
+      fecha_hora: '2026-06-20T10:00:00.000Z',
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la sesión de prueba: ${error?.message}`)
+  return data.id as string
+}
+
+function destinatariosDelUltimoEnvio(): string[] {
+  const args = sendMail.mock.calls.at(-1)?.[0]
+  const crudo: string = args?.to ?? args?.bcc ?? ''
+  return crudo.split(',').map((s: string) => s.trim()).filter(Boolean)
+}
+
+describe('notificarIncidencia', () => {
+  it('avisa al admin de una incidencia de sesión, con destinatario y contenido correctos', async () => {
+    const principal = await perfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(principal.id)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
+    const { data: incidencia, error } = await admin
+      .from('incidencias')
+      .insert({ sesion_id: sesionId, tipo: 'red', descripcion: 'Red rota', reportado_por: principal.id })
+      .select('id')
+      .single()
+    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
+
+    const resultado = await notificarIncidencia(incidencia.id)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(destinatariosDelUltimoEnvio()).toContain('admin@test.local')
+    const enviado = sendMail.mock.calls[0][0]
+    expect(enviado.subject).toContain('Nueva incidencia (Red)')
+    expect(enviado.html).toContain('Red rota')
+  })
+})
+
+describe('notificarConflictoResuelto', () => {
+  it('avisa al admin de que el conflicto se resolvió, con quién y cuándo', async () => {
+    const perfilAdmin = await perfilPorEmail('admin@test.local')
+    const principal = await perfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(principal.id)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
+    const { data: incidencia, error } = await admin
+      .from('incidencias')
+      .insert({
+        sesion_id: sesionId,
+        tipo: 'conflicto_horario',
+        descripcion: 'Detalle del conflicto',
+        estado: 'resuelta',
+        resuelta_por: perfilAdmin.id,
+        resuelta_en: new Date().toISOString(),
+      })
+      .select('id')
+      .single()
+    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
+
+    const resultado = await notificarConflictoResuelto(incidencia.id)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(destinatariosDelUltimoEnvio()).toContain('admin@test.local')
+    const enviado = sendMail.mock.calls[0][0]
+    expect(enviado.subject).toContain('Conflicto de horario resuelto')
+    expect(enviado.html).toContain('Detalle del conflicto')
+    expect(enviado.text).toContain(`${perfilAdmin.nombre} (admin)`)
+  })
+})
+
+describe('notificarCambioEntrenadorSesion', () => {
+  it('avisa al entrenador saliente de que ya no lleva el entrenamiento de hoy', async () => {
+    const principal = await perfilPorEmail('principal@test.local')
+
+    const resultado = await notificarCambioEntrenadorSesion({
+      entrenadorAnteriorId: principal.id,
+      entrenadorNuevoNombre: 'Otro Entrenador',
+      equipoNombre: 'Equipo de prueba',
+      pabellonNombre: 'Pabellón X',
+      canchaNombre: 'Cancha 1',
+      fechaHora: '2026-06-20T10:00:00.000Z',
+    })
+
+    expect(resultado).toEqual({ ok: true })
+    expect(destinatariosDelUltimoEnvio()).toContain('principal@test.local')
+    const enviado = sendMail.mock.calls[0][0]
+    expect(enviado.html).toContain('Otro Entrenador')
+  })
+
+  it('sin email configurado para el entrenador saliente, no envía nada', async () => {
+    const { data: usuario, error } = await admin.auth.admin.createUser({
+      email: `sin-perfil-${randomUUID()}@test.local`,
+      password: 'Test1234!',
+      email_confirm: true,
+    })
+    if (error || !usuario.user) throw new Error('No se pudo crear el usuario de prueba')
+    await admin.from('perfiles').update({ email: '' }).eq('id', usuario.user.id)
+
+    const resultado = await notificarCambioEntrenadorSesion({
+      entrenadorAnteriorId: usuario.user.id,
+      entrenadorNuevoNombre: 'Otro Entrenador',
+      equipoNombre: 'Equipo de prueba',
+      pabellonNombre: null,
+      canchaNombre: null,
+      fechaHora: '2026-06-20T10:00:00.000Z',
+    })
+
+    expect(resultado.ok).toBe(true)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await admin.auth.admin.deleteUser(usuario.user.id)
+  })
+})
+
+describe('notificarHuecoLiberado', () => {
+  it('avisa a los demás entrenadores activos, excluyendo a quien cancela', async () => {
+    const principal = await perfilPorEmail('principal@test.local')
+
+    const resultado = await notificarHuecoLiberado({
+      equipoNombre: 'Equipo de prueba',
+      pabellonNombre: 'Pabellón X',
+      canchaNombre: 'Cancha 1',
+      fechaHora: '2026-06-20T10:00:00.000Z',
+      duracionMinutos: 90,
+      motivo: 'lesion',
+      canceladoPorId: principal.id,
+    })
+
+    expect(resultado).toEqual({ ok: true })
+    const destinatarios = destinatariosDelUltimoEnvio()
+    expect(destinatarios).not.toContain('principal@test.local')
+    expect(destinatarios).toEqual(
+      expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
+    )
+  })
+})
+
+describe('notificarHuecoOcupado', () => {
+  it('avisa a los demás entrenadores activos, excluyendo a quien deshace la cancelación', async () => {
+    const principal = await perfilPorEmail('principal@test.local')
+
+    const resultado = await notificarHuecoOcupado({
+      equipoNombre: 'Equipo de prueba',
+      pabellonNombre: 'Pabellón X',
+      canchaNombre: 'Cancha 1',
+      fechaHora: '2026-06-20T10:00:00.000Z',
+      duracionMinutos: 90,
+      motivo: 'reconsiderado',
+      deshechoPorId: principal.id,
+    })
+
+    expect(resultado).toEqual({ ok: true })
+    const destinatarios = destinatariosDelUltimoEnvio()
+    expect(destinatarios).not.toContain('principal@test.local')
+    expect(destinatarios).toEqual(
+      expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
+    )
+  })
+})
