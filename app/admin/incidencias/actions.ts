@@ -1,20 +1,12 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoIncidencias = { ok: true } | { ok: false; error: string }
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string): Promise<ResultadoIncidencias> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

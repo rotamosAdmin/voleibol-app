@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export async function POST(peticion: Request) {
   // 1. Comprobar que quien llama está autenticado
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  if (!user) {
+  if (!usuarioId) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
@@ -30,7 +29,7 @@ export async function POST(peticion: Request) {
 
     const { rows } = await client.query('select id from perfiles where nombre ilike $1 limit 1', [nombre.trim()])
     return { esAdmin, existente: rows.length > 0 }
-  }, user.id)
+  }, usuarioId)
 
   if (!esAdmin) {
     return NextResponse.json({ error: 'Solo un administrador puede invitar entrenadores' }, { status: 403 })

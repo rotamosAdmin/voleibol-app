@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { crearToken, consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
 async function crearPerfilDePrueba(prefijo: string): Promise<string> {
   const email = `${prefijo}-${randomUUID()}@test.local`
@@ -25,7 +25,7 @@ describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken /
     expect(await consumirToken(token, tipo)).toBe(perfilId)
     expect(await consumirToken(token, tipo)).toBeNull()
 
-    await admin.auth.admin.deleteUser(perfilId)
+    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('un token del otro tipo no se consume', async () => {
@@ -37,7 +37,7 @@ describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken /
     expect(await consumirToken(token, otroTipo)).toBeNull()
     expect(await consumirToken(token, tipo)).toBe(perfilId)
 
-    await admin.auth.admin.deleteUser(perfilId)
+    await borrarUsuarioDePrueba(perfilId)
   })
 })
 
@@ -56,7 +56,7 @@ describe('consumirToken', () => {
 
     expect(await consumirToken(tokenPlano, 'recuperacion')).toBeNull()
 
-    await admin.auth.admin.deleteUser(perfilId)
+    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('un token que no existe no se consume', async () => {

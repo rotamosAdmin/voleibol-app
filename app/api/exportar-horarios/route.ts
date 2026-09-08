@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { nombreDia } from '@/lib/diasSemana'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 function minutosAHora(totalMinutos: number): string {
   const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
@@ -34,10 +34,8 @@ type FilaExportacion = {
 }
 
 export async function GET() {
-  const supabase = await crearClienteSupabaseServidor()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
@@ -60,7 +58,7 @@ export async function GET() {
         order by hr.dia_semana, hr.hora_inicio`
     )
     return { esAdmin: true as const, horarios }
-  }, user.id)
+  }, usuarioId)
 
   if (!resultado.esAdmin) {
     return NextResponse.json({ error: 'Solo un administrador puede exportar' }, { status: 403 })

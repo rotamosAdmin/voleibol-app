@@ -1,14 +1,19 @@
 import { redirect, notFound } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PantallaSesion from './PantallaSesion'
 
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
+  // supabase (SDK) se conserva solo para las 3 RPC de más abajo
+  // (entrenadores_activos, balones_disponibles_cancha,
+  // sesion_sigue_en_conflicto) — fuera de alcance de la 120.2, que solo
+  // migra la resolución de identidad.
   const supabase = await crearClienteSupabaseServidor()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
 
   const [sesionFila, { data: entrenadores }] = await Promise.all([
     conTransaccion(async (client) => {
@@ -40,10 +45,10 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
              s.entrenador_asignado_id = $2 or s.entrenador_real_id = $2 or es_admin()
              or exists (select 1 from equipos where id = s.equipo_id and entrenador_secundario_id = $2)
            )`,
-        [id, user.id]
+        [id, usuarioId]
       )
       return rows[0] ?? null
-    }, user.id),
+    }, usuarioId),
     supabase.rpc('entrenadores_activos'),
   ])
 
@@ -73,21 +78,21 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     entrenador_real: sesionFila.entrenador_real_nombre ? { nombre: sesionFila.entrenador_real_nombre } : null,
   }
 
-  const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === user.id
-  const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === user.id
+  const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === usuarioId
+  const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === usuarioId
   const puedeCancelar = esPrincipalDelEquipo || esSegundoDelEquipo
-    || sesion.entrenador_asignado_id === user.id || sesion.entrenador_real_id === user.id
-  const esSuya = sesion.entrenador_asignado_id === user.id || sesion.entrenador_real_id === user.id || esSegundoDelEquipo || esPrincipalDelEquipo
+    || sesion.entrenador_asignado_id === usuarioId || sesion.entrenador_real_id === usuarioId
+  const esSuya = sesion.entrenador_asignado_id === usuarioId || sesion.entrenador_real_id === usuarioId || esSegundoDelEquipo || esPrincipalDelEquipo
   if (!esSuya) redirect('/entrenador')
 
   // Solo pasa a "en_curso" cuando la abre quien realmente la va a llevar
   // (entrenador_real_id). Si la abre el segundo entrenador solo para
   // consultarla, no debe cambiar de estado — el principal ni se ha
   // enterado todavía.
-  if (sesion.estado === 'pendiente' && user.id === sesion.entrenador_real_id) {
+  if (sesion.estado === 'pendiente' && usuarioId === sesion.entrenador_real_id) {
     await conTransaccion(async (client) => {
       await client.query("update sesiones set estado = 'en_curso' where id = $1", [sesion.id])
-    }, user.id)
+    }, usuarioId)
     sesion.estado = 'en_curso'
   }
 
@@ -100,7 +105,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     if (typeof disponibles === 'number' && disponibles !== sesion.balones_recibidos) {
       await conTransaccion(async (client) => {
         await client.query('select actualizar_balones_automatico($1, $2)', [sesion.id, disponibles])
-      }, user.id)
+      }, usuarioId)
       sesion.balones_recibidos = disponibles
     }
   }
@@ -115,7 +120,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     <PantallaSesion
       sesion={sesion as any}
       entrenadores={entrenadores ?? []}
-      usuarioId={user.id}
+      usuarioId={usuarioId}
       puedeCancelar={puedeCancelar}
       huecoLibre={huecoLibre}
     />

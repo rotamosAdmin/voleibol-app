@@ -26,7 +26,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Área | Estado |
 |---|---|
 | RLS | Activo en todas las tablas |
-| Auth | Supabase Auth |
+| Auth | Mixto: login/cierre de sesión con identidad propia (issue #178); invitación, recuperación y restablecimiento siguen en Supabase Auth |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Supabase SDK |
 | Migraciones | `node-pg-migrate` (`migrations/`) |

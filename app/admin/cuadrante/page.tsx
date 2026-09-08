@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -52,10 +53,13 @@ export default async function PaginaCuadrante({
     (pabellonFiltro ? `&pabellon=${pabellonFiltro}` : '') +
     (canchaFiltro ? `&cancha=${canchaFiltro}` : '')
 
+  // supabase (SDK) se conserva solo para la RPC nombres_perfiles de más
+  // abajo — fuera de alcance de la 120.2, que solo migra la resolución de
+  // identidad.
   const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const datos = user
+  const datos = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) {
@@ -144,7 +148,7 @@ export default async function PaginaCuadrante({
           : { rows: [] as any[] }
 
         return { pabellonesFiltroSinOrdenar, horarios, puntuales, ocurrenciasCanceladas, sesionesMaterializadas, error: null as { message: string } | null }
-      }, user.id)
+      }, usuarioId)
     : { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: null as { message: string } | null }
 
   const { pabellonesFiltroSinOrdenar, horarios, puntuales, ocurrenciasCanceladas, sesionesMaterializadas } = datos

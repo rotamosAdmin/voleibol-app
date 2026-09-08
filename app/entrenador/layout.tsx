@@ -1,26 +1,25 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import BotonCerrarSesion from './BotonCerrarSesion'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
   let nombre: string | null = null
-  if (user) {
+  if (usuarioId) {
     const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ nombre: string; rol: string }>(
-        'select nombre, rol from perfiles where id = $1',
-        [user.id]
+      const { rows } = await client.query<{ nombre: string; email: string; rol: string }>(
+        'select nombre, email, rol from perfiles where id = $1',
+        [usuarioId]
       )
       return rows[0] ?? null
-    }, user.id)
+    }, usuarioId)
 
     if (perfil?.rol === 'admin') redirect('/admin')
 
-    nombre = perfil?.nombre ?? user.email ?? null
+    nombre = perfil?.nombre ?? perfil?.email ?? null
   }
 
   return (

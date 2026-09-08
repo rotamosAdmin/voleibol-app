@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 
 const ENLACES = [
@@ -16,15 +16,13 @@ const ENLACES = [
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
-  const supabase = await crearClienteSupabaseServidor()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
 
   const perfil = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ rol: string }>('select rol from perfiles where id = $1', [user.id])
+    const { rows } = await client.query<{ rol: string }>('select rol from perfiles where id = $1', [usuarioId])
     return rows[0] ?? null
-  }, user.id)
+  }, usuarioId)
 
   if (perfil?.rol !== 'admin') redirect('/')
 

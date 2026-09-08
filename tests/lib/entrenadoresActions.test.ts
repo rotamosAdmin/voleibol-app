@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { actualizarNombreEntrenador, alternarActivoEntrenador } from '@/app/admin/entrenadores/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
 // Regresión de la techdebt #151: `actualizarNombreEntrenador`/`alternarActivoEntrenador`
 // solo estaban protegidas por la policy RLS "Solo el admin gestiona perfiles". Al migrar
@@ -34,7 +34,7 @@ describe('actualizarNombreEntrenador', () => {
     const { data: perfil } = await admin.from('perfiles').select('nombre').eq('id', id).single()
     expect(perfil?.nombre).toBe(nuevoNombre)
 
-    await admin.auth.admin.deleteUser(id)
+    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede cambiar el nombre de otro entrenador', async () => {
@@ -50,7 +50,7 @@ describe('actualizarNombreEntrenador', () => {
     const { data: despues } = await admin.from('perfiles').select('nombre').eq('id', id).single()
     expect(despues?.nombre).toBe(antes?.nombre)
 
-    await admin.auth.admin.deleteUser(id)
+    await borrarUsuarioDePrueba(id)
   })
 })
 
@@ -64,7 +64,7 @@ describe('alternarActivoEntrenador', () => {
     const { data: perfil } = await admin.from('perfiles').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(false)
 
-    await admin.auth.admin.deleteUser(id)
+    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede desactivar a otro entrenador', async () => {
@@ -77,6 +77,6 @@ describe('alternarActivoEntrenador', () => {
     const { data: perfil } = await admin.from('perfiles').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(true)
 
-    await admin.auth.admin.deleteUser(id)
+    await borrarUsuarioDePrueba(id)
   })
 })

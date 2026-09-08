@@ -1,6 +1,6 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 type FilaEstadistica = {
   entrenador_id: string
@@ -26,11 +26,7 @@ export default async function PaginaEstadisticas({
   const hasta = sp.hasta || hoy
   const tipoLiga = sp.tipo_liga || ''
 
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const usuarioId = user?.id ?? null
+  const usuarioId = await obtenerUsuarioActual()
 
   const { datos, error, incidenciasAbiertas, sesionesConTipo, partidosConTipo } = usuarioId
     ? await conTransaccion(async (client) => {

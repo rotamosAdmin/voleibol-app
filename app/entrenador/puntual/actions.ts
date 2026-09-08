@@ -1,28 +1,20 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
 export type EquipoPuntual = { id: string; nombre: string; tipo_liga: string | null }
-
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
 
 export async function cargarDatosEntrenamientoPuntual(): Promise<{
   misEquipos: EquipoPuntual[]
   todosLosEquipos: EquipoPuntual[]
   pabellones: PabellonPuntual[]
 }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { misEquipos: [], todosLosEquipos: [], pabellones: [] }
 
   return conTransaccion(async (client) => {
@@ -78,7 +70,7 @@ export async function comprobarConflictoHorarioPuntual(
   fechaHora: string,
   duracionMinutos: number
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPuntual[] } | { ok: false; error: string }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -103,7 +95,7 @@ export async function crearEntrenamientoPuntual(datos: {
   duracionMinutos: number
   tipoBalon: string
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

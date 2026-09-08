@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import nodemailer from 'nodemailer'
-import { admin } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 import {
   notificarIncidencia,
   notificarConflictoResuelto,
@@ -175,7 +175,7 @@ describe('notificarCambioEntrenadorSesion', () => {
     expect(resultado.ok).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
 
-    await admin.auth.admin.deleteUser(usuario.user.id)
+    await borrarUsuarioDePrueba(usuario.user.id)
   })
 })
 

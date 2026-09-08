@@ -45,11 +45,11 @@ voleibol-app/
 │   ├── sincronizarEntrenadorHorario.ts # useDecisionCambioEntrenador(): hook de estado — ANTES de guardar un cambio de entrenador_habitual_id, pedirDecision() comprueba (RPC comprobar_reasignacion_sesion_planificada_hoy) si la sesión de HOY ya materializada y sin arrancar (pendiente/en_curso) está reasignada a un tercero distinto del candidato; si lo está, expone `conflicto` para que el componente muestre ModalConflictoEntrenadorHabitual (tres opciones: cambiar también hoy / solo futuros entrenamientos / cancelar toda la operación sin guardar nada) y decidir() resuelve la promesa pendiente con la elección del admin, en vez de guardar primero y preguntar después (bug #71, ampliada en la feature #79, con un modal propio tras probar que dos confirm() encadenados eran demasiado trabajo). sincronizarEntrenadorSesionDeHoy(): tras guardar, aplica la decisión (RPC sincronizar_entrenador_sesion_planificada_hoy) y, si de verdad sustituye a un entrenador ya reasignado, dispara el email de aviso al saliente (notificarCambioEntrenadorSesion)
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
-│   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt), infraestructura de identidad propia aislada (issue #177) — sin llamadores todavía, Supabase Auth sigue siendo el único mecanismo activo.
-│   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — sin llamadores todavía.
-│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — sin llamadores todavía.
-│   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts y tokens.ts (y, desde la 120.2, proxy.ts) para no duplicar la consulta.
-│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación y restablecimiento de contraseña.
+│   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt) — mecanismo de identidad propia (issue #177), en uso desde la 120.2 en iniciarSesion().
+│   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — obtenerUsuarioActual() es la resolución de identidad de todo el código servidor desde la 120.2 (issue #178); buscarSesionPorToken() la reutiliza proxy.ts.
+│   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — sin llamadores todavía (120.3/120.4).
+│   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts, tokens.ts y proxy.ts para no duplicar la consulta.
+│   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión y cerrar sesión (mecanismo propio desde la 120.2), recuperación y restablecimiento de contraseña (siguen en Supabase Auth hasta la 120.3).
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── app/
@@ -386,8 +386,12 @@ por extensión de archivo, cualquier estático servido desde `public/` o
 `app/` — `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.webp`, `.gif` — para que
 imágenes como `escudo.png` o `icon.png` no se redirijan a `/login` cuando
 las pide un usuario sin sesión; ver bug "no se ve el escudo en login" en
-`docs/TODO.md`). Refresca la sesión de
-Supabase en cada petición y aplica dos reglas:
+`docs/TODO.md`). Desde la sub-issue 120.2 (issue #178) resuelve la sesión con
+el mecanismo de identidad propia (`buscarSesionPorToken()`,
+`lib/auth/sesion.ts`) sobre la cookie `sesion_token` en vez de refrescar la
+sesión de Supabase — hashea el token de la cookie con `hashToken()`
+(`lib/auth/tokenHash.ts`, la misma función que usa `crearSesion()`) y aplica
+dos reglas:
 
 - No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
   `/restablecer-contrasena`) → redirige a `/login`.
@@ -403,8 +407,8 @@ ruta protegida (no en las públicas — cada una de `/login`,
 comprobación con su propio mensaje, y cerrar la sesión ya desde `proxy.ts`
 les rompería ese flujo, en particular la sesión temporal de
 `/restablecer-contrasena`): si el usuario autenticado tiene `activo = false`,
-cierra su sesión y redirige a `/login` exactamente igual que a un no
-autenticado, sin ningún indicio del motivo.
+borra la fila de `sesiones_autenticacion` y la cookie, y redirige a `/login`
+exactamente igual que a un no autenticado, sin ningún indicio del motivo.
 
 **`proxy.ts` intercepta también las rutas API** (el `matcher` solo excluye
 estáticos), no solo las páginas — esto rompió en la práctica al probar el
@@ -422,12 +426,18 @@ ya las tres páginas (`/login`, `/recuperar-contrasena`,
 
 ## Autenticación
 
-Supabase Auth con email + contraseña. Alta de entrenadores por invitación
-(`inviteUserByEmail`, admin-only). Recuperación de contraseña vía
-`resetPasswordForEmail` + página `/restablecer-contrasena` que usa la sesión
-temporal que el propio enlace de Supabase concede. El perfil de aplicación
-(`perfiles`, con `rol` y `activo`) es una tabla separada de `auth.users`,
-enlazada 1:1 por `id` (FK con `ON DELETE CASCADE`). Desde la techdebt #118,
+Mecanismo mixto, a medio migrar de Supabase Auth a identidad propia (épica
+#120): **login y cierre de sesión** usan ya el mecanismo propio
+(`perfiles.password_hash` + `sesiones_autenticacion`, sub-issue 120.2, issue
+#178) — ver más abajo. **Invitación de entrenadores** (`inviteUserByEmail`,
+admin-only) y **recuperación/restablecimiento de contraseña**
+(`resetPasswordForEmail` + página `/restablecer-contrasena`, que usa la
+sesión temporal que el propio enlace de Supabase concede) siguen en Supabase
+Auth hasta las sub-issues 120.3/120.4. El perfil de aplicación (`perfiles`,
+con `rol` y `activo`) ya no depende de `auth.users` para su identidad — la FK
+`perfiles_id_fkey` se retiró en la 120.2, aunque la tabla `auth.users` en sí
+y el trigger `al_crear_usuario` siguen existiendo porque la invitación
+todavía los necesita (se retiran en la 120.5). Desde la techdebt #118,
 login/recuperación/restablecimiento/cierre de sesión se ejecutan vía Server
 Actions (`lib/actions/auth.ts`) en vez de con el SDK de Supabase llamado
 directamente desde el navegador — ver sección "Server Actions" más arriba.
@@ -441,19 +451,45 @@ recuperación, sin enviar el correo). Cada intento bloqueado en login o
 recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
 `docs/DATABASE.md`.
 
-**Infraestructura de identidad propia, aislada (issue #177, sub-issue 120.1 de
-la épica 120 "sustituir Supabase Auth"):** `lib/auth/contrasena.ts`
+**Infraestructura de identidad propia (issue #177, sub-issue 120.1 de la
+épica 120 "sustituir Supabase Auth"):** `lib/auth/contrasena.ts`
 (`hashContrasena`/`verificarContrasena`, `node:crypto` `scryptSync` +
-`timingSafeEqual`, formato `salt:hash` en hex), `lib/auth/sesion.ts`
+`timingSafeEqual`, formato `salt:hash` en hex) y `lib/auth/sesion.ts`
 (`crearSesion`/`destruirSesion`/`obtenerUsuarioActual` sobre cookie httpOnly
-+ tabla `sesiones_autenticacion`, 30 días; `buscarSesionPorToken` sin
-dependencia de `next/headers` para que `proxy.ts` la reutilice en la 120.2)
-y `lib/auth/tokens.ts` (`crearToken`/`consumirToken` sobre `tokens_credencial`,
-un solo uso — 1h para `recuperacion`, 7 días para `invitacion`) construyen la
-base para sustituir Supabase Auth, pero de forma completamente aislada:
-ningún flujo real las llama todavía, Supabase Auth sigue siendo el único
-mecanismo activo. `lib/auth/tokenHash.ts` centraliza el hash de token
-(sha256) compartido por `sesion.ts` y `tokens.ts`.
+`sesion_token` + tabla `sesiones_autenticacion`, 30 días;
+`buscarSesionPorToken` sin dependencia de `next/headers`) están en uso desde
+la sub-issue 120.2 (issue #178). `lib/auth/tokens.ts`
+(`crearToken`/`consumirToken` sobre `tokens_credencial`, un solo uso — 1h
+para `recuperacion`, 7 días para `invitacion`) sigue sin llamadores todavía
+(120.3/120.4). `lib/auth/tokenHash.ts` centraliza el hash de token (sha256)
+compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
+
+**Migración a sesión propia — login, cierre de sesión y proxy (sub-issue
+120.2, issue #178):** `iniciarSesion()` (`lib/actions/auth.ts`) busca el
+perfil por email, verifica la contraseña con `verificarContrasena()` (un
+`password_hash` `NULL` — perfil todavía sin restablecer tras la migración —
+es siempre credenciales inválidas, mismo mensaje genérico que cualquier
+otro fallo), reutiliza `comprobarBloqueoTrasLogin()` tal cual y, si no está
+bloqueado, `crearSesion()`. `cerrarSesion()` llama a `destruirSesion()`.
+`proxy.ts` resuelve la identidad con `buscarSesionPorToken()` sobre la
+cookie `sesion_token`, en vez de `createServerClient(...).auth.getUser()`.
+Todo el resto del código servidor (~30 ficheros: `app/page.tsx`,
+`app/admin/layout.tsx`, `app/entrenador/layout.tsx` y el resto de
+páginas/`actions.ts`/`route.ts` bajo `app/admin/**`, `app/entrenador/**` y
+`app/api/**`) sustituye `crearClienteSupabaseServidor()` +
+`.auth.getUser()` por `obtenerUsuarioActual()` (mismo shape de uso:
+`if (!usuarioId) redirect(...)`, `usuarioId` en vez de `user.id`) — algunas
+páginas conservan además el cliente Supabase SDK para RPCs de lectura
+todavía no migradas (`entrenadores_activos`, `balones_disponibles_cancha`,
+`sesion_sigue_en_conflicto`, `comprobar_conflicto_horario`,
+`nombres_perfiles`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
+de esta sub-issue. `solicitarRecuperacion()`/`restablecerContrasena()`
+siguen en Supabase Auth (120.3), igual que la invitación de entrenadores
+(120.4). La FK `perfiles_id_fkey` hacia `auth.users` se retiró en esta
+misma sub-issue (adelanto puntual de la 120.5, sin retirar todavía el
+trigger `al_crear_usuario` porque la invitación lo sigue necesitando) para
+poder sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`) sin pasar
+por Supabase Auth.
 
 **Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,

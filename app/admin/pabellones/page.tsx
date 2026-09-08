@@ -1,6 +1,6 @@
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
 
@@ -10,10 +10,9 @@ type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
 
 export default async function PaginaPabellones() {
-  const supabase = await crearClienteSupabaseServidor()
-  const { data: { user } } = await supabase.auth.getUser()
+  const usuarioId = await obtenerUsuarioActual()
 
-  const { pabellones, perdidosEntrenos, noDevueltosPartidos, error } = user
+  const { pabellones, perdidosEntrenos, noDevueltosPartidos, error } = usuarioId
     ? await conTransaccion(async (client) => {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) {
@@ -44,7 +43,7 @@ export default async function PaginaPabellones() {
         )
 
         return { pabellones, perdidosEntrenos, noDevueltosPartidos, error: null as { message: string } | null }
-      }, user.id)
+      }, usuarioId)
     : {
         pabellones: [] as PabellonConCanchas[],
         perdidosEntrenos: [] as FilaSesionBalon[],

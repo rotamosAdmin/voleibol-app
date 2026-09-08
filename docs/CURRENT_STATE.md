@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-07
+**Última sincronización:** 2026-09-08
 
 **Versión del proyecto:** 0.1.0
 
@@ -211,7 +211,8 @@ Incluye:
 | Módulo | Tecnología |
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
-| Autenticación (login, invitación, recuperación, restablecimiento) | Supabase Auth |
+| Autenticación: login y cierre de sesión | Identidad propia (`perfiles.password_hash`, `sesiones_autenticacion`) |
+| Autenticación: invitación, recuperación y restablecimiento | Supabase Auth |
 | Subida de fotos de incidencias | Supabase Storage |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.

@@ -1,8 +1,8 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 
@@ -10,20 +10,12 @@ type CanchaNueva = { nombre: string; balonesV4000: number; balonesV5000: number 
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function crearPabellon(
   nombre: string,
   direccion: string,
   canchas: CanchaNueva[]
 ): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -58,7 +50,7 @@ export async function actualizarPabellon(
   nombre: string,
   direccion: string
 ): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -82,7 +74,7 @@ export async function actualizarPabellon(
 }
 
 export async function borrarPabellon(id: string, nombre: string): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -107,7 +99,7 @@ export async function actualizarCancha(
   balonesV4000: number,
   balonesV5000: number
 ): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -132,7 +124,7 @@ export async function actualizarCancha(
 }
 
 export async function borrarCancha(id: string, nombre: string): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -157,7 +149,7 @@ export async function crearCancha(
   balonesV4000: number,
   balonesV5000: number
 ): Promise<ResultadoPabellones> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

@@ -1,26 +1,13 @@
-import type { Session } from '@supabase/supabase-js'
 import { clienteComo } from './clienteComo'
 import { USUARIOS_PRUEBA } from './seedUsuarios'
 import { almacenCookiePeticion } from './mockNextHeaders'
+import { NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 
-/**
- * Nombre de cookie que @supabase/ssr espera: `sb-<project-ref>-auth-token`.
- * El "project-ref" que calcula el SDK por defecto es el primer trozo del
- * hostname antes del primer punto — para Supabase local
- * (http://127.0.0.1:54321) eso da literalmente "127".
- */
-export const NOMBRE_COOKIE_SESION = 'sb-127-auth-token'
+export { NOMBRE_COOKIE_SESION }
 
-/**
- * Reproduce el formato exacto que @supabase/ssr guarda en la cookie de
- * sesión: `base64-` + base64url(JSON.stringify(session)) — la sesión
- * completa (access_token, refresh_token, user, ...), no solo los tokens
- * sueltos (ese es el formato de un paquete distinto y obsoleto,
- * @supabase/auth-helpers-nextjs).
- */
-export function construirCookieSesion(session: Session): string {
-  const valor = 'base64-' + Buffer.from(JSON.stringify(session), 'utf-8').toString('base64url')
-  return `${NOMBRE_COOKIE_SESION}=${valor}`
+/** Reproduce el formato exacto de la cookie de sesión propia (issue #177/#178): `sesion_token=<token>`. */
+export function construirCookieSesion(token: string): string {
+  return `${NOMBRE_COOKIE_SESION}=${token}`
 }
 
 interface OpcionesPeticion {
@@ -46,7 +33,7 @@ function construirRequest(init: OpcionesPeticion): Request {
  * p. ej. `POST`/`GET` de `app/api/.../route.ts`) simulando que la petición
  * llega autenticada como `usuario` (uno de tests/setup/seedUsuarios.ts).
  *
- * Inicia sesión real con clienteComo() y deja la cookie de sesión en el
+ * Crea una sesión real con clienteComo() y deja la cookie de sesión en el
  * AsyncLocalStorage que lee el mock de `next/headers`
  * (tests/setup/mockNextHeaders.ts) — el propio `handler` no ve la cookie a
  * través del objeto Request, sino de ese almacén, porque cookies() de
@@ -58,30 +45,22 @@ export async function peticionComo<T>(
   handler: (request: Request) => Promise<T>,
   init: OpcionesPeticion = {}
 ): Promise<T> {
-  const cliente = await clienteComo(usuario)
-  const {
-    data: { session },
-    error,
-  } = await cliente.auth.getSession()
-  if (error || !session) {
-    throw new Error(`No se pudo obtener la sesión de prueba de "${usuario}": ${error?.message}`)
-  }
-
-  return peticionConSesion(session, handler, init)
+  const token = await clienteComo(usuario)
+  return peticionConToken(token, handler, init)
 }
 
 /**
- * Igual que peticionComo(), pero para una sesión ya obtenida (p. ej. de un
- * usuario de prueba creado al vuelo, que no está en seedUsuarios.ts —
+ * Igual que peticionComo(), pero para un token de sesión ya obtenido (p. ej.
+ * de un usuario de prueba creado al vuelo, que no está en seedUsuarios.ts —
  * caso del entrenador inactivo en tests/api/registrarIntentoLoginBloqueado.test.ts).
  */
-export async function peticionConSesion<T>(
-  session: Session,
+export async function peticionConToken<T>(
+  token: string,
   handler: (request: Request) => Promise<T>,
   init: OpcionesPeticion = {}
 ): Promise<T> {
   const request = construirRequest(init)
-  return almacenCookiePeticion.run(construirCookieSesion(session), () => handler(request))
+  return almacenCookiePeticion.run(construirCookieSesion(token), () => handler(request))
 }
 
 /** Igual que peticionComo(), pero sin sesión — para probar el camino "no autenticado". */
@@ -99,14 +78,6 @@ export async function peticionSinSesion<T>(
  * `Request`, así que no hace falta construir uno.
  */
 export async function accionComo<T>(usuario: keyof typeof USUARIOS_PRUEBA, accion: () => Promise<T>): Promise<T> {
-  const cliente = await clienteComo(usuario)
-  const {
-    data: { session },
-    error,
-  } = await cliente.auth.getSession()
-  if (error || !session) {
-    throw new Error(`No se pudo obtener la sesión de prueba de "${usuario}": ${error?.message}`)
-  }
-
-  return almacenCookiePeticion.run(construirCookieSesion(session), accion)
+  const token = await clienteComo(usuario)
+  return almacenCookiePeticion.run(construirCookieSesion(token), accion)
 }

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -41,11 +42,13 @@ export default async function PaginaCuadranteEntrenador({
   searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string }>
 }) {
   const sp = await searchParams
+  // supabase (SDK) se conserva solo para las RPC de más abajo
+  // (cuadrante_entrenamientos_puntuales, nombres_perfiles,
+  // sesion_sigue_en_conflicto, comprobar_conflicto_horario) — fuera de
+  // alcance de la 120.2, que solo migra la resolución de identidad.
   const supabase = await crearClienteSupabaseServidor()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
-  const usuarioId = user.id
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
 
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)

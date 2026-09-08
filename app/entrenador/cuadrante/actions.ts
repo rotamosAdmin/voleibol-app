@@ -1,8 +1,8 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoCuadrante = { ok: true } | { ok: false; error: string }
 
@@ -18,20 +18,12 @@ export type ContextoEmailCuadrante = {
   duracionMinutos: number | null
 }
 
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
-}
-
 export async function cancelarCuadrante(
   objetivo: ObjetivoCancelacion,
   motivo: string,
   contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -79,7 +71,7 @@ export async function deshacerCancelacionCuadrante(
   motivo: string,
   contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

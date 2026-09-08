@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
@@ -101,10 +101,8 @@ type HorarioExistenteFila = {
 }
 
 export async function POST(peticion: Request) {
-  const supabase = await crearClienteSupabaseServidor()
-
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
@@ -128,7 +126,7 @@ export async function POST(peticion: Request) {
     )
 
     return { esAdmin: true as const, equipos, pabellones, canchas, entrenadores, horariosExistentes }
-  }, user.id)
+  }, usuarioId)
 
   if (!datosIniciales.esAdmin) {
     return NextResponse.json({ error: 'Solo un administrador puede importar' }, { status: 403 })
@@ -281,7 +279,7 @@ export async function POST(peticion: Request) {
            values ($1, $2, $3, $4, $5, $6)`,
           [equipo.id, cancha.id, diaSemana, horaInicio, duracionMin, entrenador.id]
         )
-      }, user.id)
+      }, usuarioId)
     } catch (errorInsercion) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + (errorInsercion as Error).message })
       continue

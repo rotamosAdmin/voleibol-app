@@ -1,6 +1,7 @@
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
+import { hashToken } from '@/lib/auth/tokenHash'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
 // proxy.ts (a diferencia del middleware.ts anterior) siempre corre en
@@ -14,29 +15,13 @@ const RUTAS_PUBLICAS = [
   '/restablecer-contrasena',
 ]
 
+function borrarCookieSesion(response: NextResponse) {
+  response.cookies.set(NOMBRE_COOKIE_SESION, '', { path: '/', maxAge: 0 })
+}
+
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request })
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          response = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
-
-  const { data: { user } } = await supabase.auth.getUser()
+  const token = request.cookies.get(NOMBRE_COOKIE_SESION)?.value
+  const usuarioId = token ? await buscarSesionPorToken(hashToken(token)) : null
 
   const esRutaPublica = RUTAS_PUBLICAS.some((ruta) => request.nextUrl.pathname.startsWith(ruta))
 
@@ -47,20 +32,24 @@ export async function proxy(request: NextRequest) {
   // su propia comprobación de `activo` con su mensaje genérico específico —
   // cerrar la sesión ya desde aquí les rompería esa comprobación (p. ej.
   // /restablecer-contrasena depende de la sesión temporal del enlace).
-  if (user && !esRutaPublica) {
+  if (usuarioId && !esRutaPublica) {
     const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [user.id])
+      const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [usuarioId])
       return rows[0] ?? null
-    }, user.id)
+    }, usuarioId)
 
     if (perfil && !perfil.activo) {
-      await supabase.auth.signOut()
-      return NextResponse.redirect(new URL('/login', request.url))
+      await conTransaccion(async (client) => {
+        await client.query('delete from sesiones_autenticacion where token_hash = $1', [hashToken(token!)])
+      })
+      const response = NextResponse.redirect(new URL('/login', request.url))
+      borrarCookieSesion(response)
+      return response
     }
   }
 
   // No autenticado intentando entrar a una ruta protegida -> a login
-  if (!user && !esRutaPublica) {
+  if (!usuarioId && !esRutaPublica) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
@@ -68,11 +57,11 @@ export async function proxy(request: NextRequest) {
   // (pero SÍ le dejamos entrar a /restablecer-contrasena aunque esté
   // autenticado, porque es el propio flujo el que le da una sesión
   // temporal de recuperación al pulsar el enlace del email)
-  if (user && request.nextUrl.pathname.startsWith('/login')) {
+  if (usuarioId && request.nextUrl.pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
-  return response
+  return NextResponse.next({ request })
 }
 
 export const config = {

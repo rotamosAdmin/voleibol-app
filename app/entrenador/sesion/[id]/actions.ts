@@ -1,9 +1,9 @@
 'use server'
 
 import type { PoolClient } from 'pg'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoSesion = { ok: true } | { ok: false; error: string }
 
@@ -13,14 +13,6 @@ export type ContextoEmailSesion = {
   canchaNombre: string | null
   fechaHora: string
   duracionMinutos: number | null
-}
-
-async function usuarioActual(): Promise<string | null> {
-  const supabase = await crearClienteSupabaseServidor()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  return user?.id ?? null
 }
 
 // Replica la policy "Solo quien lleva la sesión ahora mismo puede editarla"
@@ -42,7 +34,7 @@ export async function actualizarBalonesRecibidos(
   valor: number,
   marcarEnCurso: boolean
 ): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -75,7 +67,7 @@ export async function actualizarBalonesPerdidos(
   valor: number,
   marcarEnCurso: boolean
 ): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -104,7 +96,7 @@ export async function reasignarSesion(
   sesionId: string,
   nuevoEntrenadorId: string | null
 ): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -119,7 +111,7 @@ export async function reasignarSesion(
 }
 
 export async function guardarNotaHorario(sesionId: string, nota: string): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -142,7 +134,7 @@ export async function cancelarEntrenamientoSesion(
   motivo: string,
   contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -179,7 +171,7 @@ export async function deshacerCancelacionSesion(
   motivo: string,
   contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
@@ -198,7 +190,7 @@ export async function deshacerCancelacionSesion(
 }
 
 export async function finalizarSesion(sesionId: string): Promise<ResultadoSesion> {
-  const usuarioId = await usuarioActual()
+  const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {

@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { describe, it, expect } from 'vitest'
 import { proxy } from '@/proxy'
 import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { hashToken } from '@/lib/auth/tokenHash'
 
 // Regresión de la techdebt #173: el chequeo de "entrenador desactivado a
 // mitad de sesión" (issue #8) leía perfiles.activo vía PostgREST — sin el
@@ -12,15 +15,10 @@ import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 // propio proxy.ts corre en runtime Node.js (pg no funciona en Edge).
 
 async function construirPeticion(usuario: keyof typeof USUARIOS_PRUEBA, ruta = 'http://localhost/entrenador') {
-  const cliente = await clienteComo(usuario)
-  const {
-    data: { session },
-    error,
-  } = await cliente.auth.getSession()
-  if (error || !session) throw new Error(`No se pudo obtener la sesión de prueba de "${usuario}": ${error?.message}`)
+  const token = await clienteComo(usuario)
 
   return new NextRequest(ruta, {
-    headers: { cookie: construirCookieSesion(session) },
+    headers: { cookie: construirCookieSesion(token) },
   })
 }
 
@@ -44,5 +42,29 @@ describe('proxy — perfil desactivado a mitad de sesión', () => {
     } finally {
       await admin.from('perfiles').update({ activo: true }).eq('id', idAjeno)
     }
+  })
+})
+
+describe('proxy — expiración de sesiones_autenticacion', () => {
+  it('un token de una sesión ya expirada se trata como no autenticado', async () => {
+    const idAjeno = (
+      await admin.from('perfiles').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
+    ).data!.id as string
+
+    const token = randomUUID()
+    await conTransaccion(async (client) => {
+      await client.query(
+        `insert into sesiones_autenticacion (token_hash, perfil_id, expira_en)
+         values ($1, $2, now() - interval '1 day')`,
+        [hashToken(token), idAjeno]
+      )
+    })
+
+    const request = new NextRequest('http://localhost/entrenador', {
+      headers: { cookie: construirCookieSesion(token) },
+    })
+    const response = await proxy(request)
+
+    expect(response.headers.get('location')).toMatch(/\/login$/)
   })
 })
