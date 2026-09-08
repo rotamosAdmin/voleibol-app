@@ -55,7 +55,7 @@ export default async function PaginaEntrenador({
 
     const { rows } = await client.query(
       `select
-         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_recurrente_id,
+         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_planificado_id,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          pr.nombre as entrenador_real_nombre
@@ -82,7 +82,7 @@ export default async function PaginaEntrenador({
       duracion_minutos: fila.duracion_minutos,
       estado: fila.estado,
       motivo_cancelacion: fila.motivo_cancelacion,
-      horario_recurrente_id: fila.horario_recurrente_id,
+      horario_planificado_id: fila.horario_planificado_id,
       equipos: { nombre: fila.equipo_nombre },
       canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
       entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
@@ -113,7 +113,7 @@ export default async function PaginaEntrenador({
     const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === usuarioId && sesion.entrenador_real_id !== usuarioId
     const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === usuarioId && sesion.entrenador_asignado_id !== usuarioId
 
-    const etiquetaTipo = sesion.horario_recurrente_id ? 'Planificado' : 'Puntual'
+    const etiquetaTipo = sesion.horario_planificado_id ? 'Planificado' : 'Puntual'
 
     let etiquetaRol: string
     if (esComoSegundo) {
@@ -124,7 +124,7 @@ export default async function PaginaEntrenador({
       etiquetaRol = 'Segundo entrenador'
     } else {
       // No es ni principal ni segundo del equipo según su ficha, pero la
-      // sesión está a su nombre (por horario recurrente asignado a un
+      // sesión está a su nombre (por horario planificado asignado a un
       // tercero, un puntual creado para un equipo que no es suyo, o una
       // reasignación) — es un entrenador temporal para esta sesión.
       etiquetaRol = 'Entrenador temporal'

@@ -294,24 +294,6 @@ Aumenta la robustez bajo concurrencia.
 
 ## Deuda técnica
 
-### Renombrar "horarios recurrentes" a "planificados" en el modelo de datos
-
-**Prioridad:** Deuda técnica
-
-**Objetivo**
-
-Unificar la terminología interna del modelo de datos con la utilizada por la interfaz de usuario.
-
-**Archivos afectados**
-
-- docs/schema.sql
-- Funciones SQL
-- Código relacionado con horarios
-
-**Impacto**
-
-Reduce la divergencia entre el lenguaje técnico y el funcional.
-
 ### Unificar los selectores de horarios
 
 **Prioridad:** Deuda técnica

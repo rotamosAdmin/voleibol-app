@@ -30,7 +30,7 @@ export default async function PaginaHorarios() {
              eq.nombre as equipo_nombre,
              ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
              pe.nombre as entrenador_nombre
-           from horarios_recurrentes h
+           from horarios_planificados h
            join equipos eq on eq.id = h.equipo_id
            left join canchas ca on ca.id = h.cancha_id
            left join pabellones pa on pa.id = ca.pabellon_id

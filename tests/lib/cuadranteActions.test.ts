@@ -69,7 +69,7 @@ async function crearSesionDePrueba(equipoId: string, canchaId: string, entrenado
 
 async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise<string> {
   const { data, error } = await admin
-    .from('horarios_recurrentes')
+    .from('horarios_planificados')
     .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 3, hora_inicio: '17:00', vigente_desde: '2026-01-01' })
     .select('id')
     .single()
@@ -141,7 +141,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia',
     const { data: ocurrencia } = await admin
       .from('horarios_ocurrencias_canceladas')
       .select('motivo')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha', fecha)
       .maybeSingle()
     expect(ocurrencia?.motivo).toBe('problema_pabellon')
@@ -154,7 +154,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia',
     const { data: sigueCancelada } = await admin
       .from('horarios_ocurrencias_canceladas')
       .select('id')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha', fecha)
       .maybeSingle()
     expect(sigueCancelada).toBeNull()
@@ -176,7 +176,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia',
     const { data: sigueIgual } = await admin
       .from('horarios_ocurrencias_canceladas')
       .select('id')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha', fecha)
       .maybeSingle()
     expect(sigueIgual).toBeNull()

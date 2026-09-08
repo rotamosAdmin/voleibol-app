@@ -12,7 +12,7 @@ import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 
 // Regresión de la techdebt #152 (mismo patrón que #151,
-// tests/lib/entrenadoresActions.test.ts): `equipos`/`horarios_recurrentes`
+// tests/lib/entrenadoresActions.test.ts): `equipos`/`horarios_planificados`
 // solo estaban protegidas por las policies RLS "Solo admin gestiona
 // equipos"/"Solo admin gestiona horarios". Al migrar su acceso a lib/db/
 // (conexión como "postgres", que Postgres exime de RLS por ser el dueño de
@@ -39,7 +39,7 @@ async function crearEquipoDePrueba(): Promise<string> {
 
 async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise<string> {
   const { data, error } = await admin
-    .from('horarios_recurrentes')
+    .from('horarios_planificados')
     .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '10:00' })
     .select('id')
     .single()
@@ -144,7 +144,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
     expect(creado.ok).toBe(true)
 
     const { data: horario } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('id')
       .eq('equipo_id', equipoId)
       .single()
@@ -162,7 +162,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
     expect(editado.ok).toBe(true)
 
     const { data: filaEditada } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('dia_semana, entrenador_habitual_id')
       .eq('id', horario!.id)
       .single()
@@ -208,7 +208,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
     expect(borrado.ok).toBe(false)
     if (!borrado.ok) expect(borrado.error).toMatch(/administrador/i)
 
-    const { data: sigueAhi } = await admin.from('horarios_recurrentes').select('id').eq('id', horarioId).maybeSingle()
+    const { data: sigueAhi } = await admin.from('horarios_planificados').select('id').eq('id', horarioId).maybeSingle()
     expect(sigueAhi).toBeTruthy()
   })
 })

@@ -153,7 +153,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
-    await admin.from('horarios_recurrentes').insert({
+    await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
       dia_semana: 2,

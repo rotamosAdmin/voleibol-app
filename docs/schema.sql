@@ -95,7 +95,7 @@ CREATE OR REPLACE FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id"
 declare
   v_cancha_id uuid;
   v_pabellon_id uuid;
-  v_horario_recurrente_id uuid;
+  v_horario_planificado_id uuid;
   v_equipo_nombre text;
   v_cancha_nombre text;
   v_pabellon_nombre text;
@@ -106,8 +106,8 @@ begin
     raise exception 'Solo un administrador puede borrar entrenamientos puntuales';
   end if;
 
-  select s.cancha_id, s.horario_recurrente_id, eq.nombre, c.nombre, p.nombre, p.id
-    into v_cancha_id, v_horario_recurrente_id, v_equipo_nombre, v_cancha_nombre, v_pabellon_nombre, v_pabellon_id
+  select s.cancha_id, s.horario_planificado_id, eq.nombre, c.nombre, p.nombre, p.id
+    into v_cancha_id, v_horario_planificado_id, v_equipo_nombre, v_cancha_nombre, v_pabellon_nombre, v_pabellon_id
     from sesiones s
     join equipos eq on eq.id = s.equipo_id
     join canchas c on c.id = s.cancha_id
@@ -118,8 +118,8 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
-  if v_horario_recurrente_id is not null then
-    raise exception 'Esta función solo borra entrenamientos puntuales, no sesiones generadas por un horario recurrente';
+  if v_horario_planificado_id is not null then
+    raise exception 'Esta función solo borra entrenamientos puntuales, no sesiones generadas por un horario planificado';
   end if;
 
   -- Marca las incidencias que se resuelvan a continuación como cierre
@@ -160,7 +160,7 @@ begin
   -- en cascada (FK ON DELETE CASCADE) junto con la sesión.
   delete from sesiones where id = p_sesion_id;
 
-  -- Igual que en cancelar_entrenamiento() y borrar_horario_recurrente(): si
+  -- Igual que en cancelar_entrenamiento() y borrar_horario_planificado(): si
   -- otra sesión de la misma cancha tenía un aviso de conflicto precisamente
   -- contra esta, ahora puede resolverse.
   for v_otra in
@@ -191,7 +191,7 @@ $$;
 ALTER FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
+CREATE OR REPLACE FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") RETURNS TABLE("incidencia_id" "uuid")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -200,25 +200,25 @@ declare
   v_otra record;
 begin
   if not es_admin() then
-    raise exception 'Solo un administrador puede borrar horarios recurrentes';
+    raise exception 'Solo un administrador puede borrar horarios planificados';
   end if;
 
   select cancha_id into v_cancha_id
-    from horarios_recurrentes
+    from horarios_planificados
    where id = p_horario_id;
 
   if not found then
-    raise exception 'Horario recurrente no encontrado';
+    raise exception 'Horario planificado no encontrado';
   end if;
 
-  delete from horarios_recurrentes where id = p_horario_id;
+  delete from horarios_planificados where id = p_horario_id;
 
   -- Marca las incidencias que se resuelvan a continuación como cierre
   -- automático — ver registrar_resolucion_incidencia().
   perform set_config('app.origen_incidencia', 'automatico', true);
 
   -- Las sesiones ya generadas de este horario no se borran (la FK las deja
-  -- con horario_recurrente_id = null, ON DELETE SET NULL), pero cualquier
+  -- con horario_planificado_id = null, ON DELETE SET NULL), pero cualquier
   -- OTRA sesión de la misma cancha que tuviera un aviso de conflicto puede
   -- haberlo tenido precisamente contra este horario (si nunca llegó a
   -- materializarse una sesión suya ese día, el aviso vivía solo en la otra
@@ -249,7 +249,7 @@ end;
 $$;
 
 
-ALTER FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") OWNER TO "postgres";
+ALTER FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") RETURNS TABLE("incidencia_id" "uuid")
@@ -262,12 +262,12 @@ declare
   v_estado_actual text;
   v_equipo_id uuid;
   v_cancha_id uuid;
-  v_horario_recurrente_id uuid;
+  v_horario_planificado_id uuid;
   v_puede_cancelar boolean;
   v_otra record;
 begin
-  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_recurrente_id
-    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_recurrente_id
+  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_planificado_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id
     from sesiones
    where id = p_sesion_id;
 
@@ -302,8 +302,8 @@ begin
          motivo_cancelacion = p_motivo
    where id = p_sesion_id;
 
-  insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
+  insert into historial_cancelaciones (sesion_id, horario_planificado_id, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_sesion_id, v_horario_planificado_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
 
   -- Marca las incidencias que se resuelvan a continuación como cierre
   -- automático — ver registrar_resolucion_incidencia().
@@ -323,7 +323,7 @@ begin
   -- Revisa el resto de sesiones activas de la misma cancha que tenían un
   -- aviso de conflicto: si la que acabamos de cancelar era la única causa,
   -- sesion_sigue_en_conflicto() ya no encontrará nada (ni otra sesión
-  -- activa, ni un horario recurrente vigente sin materializar) y se
+  -- activa, ni un horario planificado vigente sin materializar) y se
   -- resuelve.
   for v_otra in
     select s.id
@@ -367,7 +367,7 @@ declare
 begin
   select equipo_id, cancha_id, entrenador_habitual_id
     into v_equipo_id, v_cancha_id, v_entrenador_habitual_id
-    from horarios_recurrentes
+    from horarios_planificados
    where id = p_horario_id;
 
   if not found then
@@ -395,7 +395,7 @@ begin
   -- — esta función es solo para ocurrencias futuras sin sesión generada.
   select exists (
     select 1 from sesiones
-    where horario_recurrente_id = p_horario_id
+    where horario_planificado_id = p_horario_id
       and (fecha_hora at time zone 'Europe/Madrid')::date = p_fecha
   ) into v_ya_existe;
 
@@ -403,12 +403,12 @@ begin
     raise exception 'Ya existe una sesión generada para esta fecha; cancélala desde su propia pantalla';
   end if;
 
-  insert into horarios_ocurrencias_canceladas (horario_recurrente_id, fecha, motivo, cancelado_por)
+  insert into horarios_ocurrencias_canceladas (horario_planificado_id, fecha, motivo, cancelado_por)
   values (p_horario_id, p_fecha, p_motivo, app_current_user_id())
-  on conflict (horario_recurrente_id, fecha)
+  on conflict (horario_planificado_id, fecha)
   do update set motivo = excluded.motivo, cancelado_por = excluded.cancelado_por, fecha_hora = now();
 
-  insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
+  insert into historial_cancelaciones (horario_planificado_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
   values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
 end;
 $$;
@@ -433,9 +433,9 @@ begin
     return new;
   end if;
 
-  -- Se dispara solo al generarse una sesión recurrente (ver WHEN del
+  -- Se dispara solo al generarse una sesión planificada (ver WHEN del
   -- trigger). Cubre el caso inverso al de crear_entrenamiento_puntual():
-  -- un entrenamiento puntual creado ANTES de que este horario recurrente
+  -- un entrenamiento puntual creado ANTES de que este horario planificado
   -- se materializara (se generan de forma perezosa, al entrar el
   -- entrenador habitual a su cuadrante), que en su momento no pudo
   -- detectar el conflicto porque esta sesión todavía no existía.
@@ -464,7 +464,7 @@ begin
     values (
       new.id,
       'conflicto_horario',
-      'Al generarse este entrenamiento recurrente se ha detectado que coincide con otro ya planificado en la misma cancha.',
+      'Al generarse este entrenamiento planificado se ha detectado que coincide con otro ya planificado en la misma cancha.',
       app_current_user_id(),
       'abierta'
     );
@@ -486,7 +486,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
     select (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local
   ),
   -- Ocurrencias candidatas de ayer, hoy y mañana (relativas a fecha_local):
-  -- un horario recurrente que cruza la medianoche puede solaparse con la
+  -- un horario planificado que cruza la medianoche puede solaparse con la
   -- franja comprobada aunque su día de la semana no coincida con el de
   -- p_fecha_hora (bug #10).
   dias_candidatos as (
@@ -505,7 +505,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
 
   union all
 
-  -- Horarios recurrentes vigentes cuya ocurrencia (de ayer, hoy o mañana)
+  -- Horarios planificados vigentes cuya ocurrencia (de ayer, hoy o mañana)
   -- todavía no tiene una sesión generada para esa fecha (se generan de
   -- forma perezosa) — sin esto, ese hueco es invisible para el chequeo de
   -- arriba, que solo mira "sesiones" ya materializadas.
@@ -513,7 +513,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
     null::uuid,
     eq.nombre,
     left(h.hora_inicio::text, 5)
-  from horarios_recurrentes h
+  from horarios_planificados h
   join equipos eq on eq.id = h.equipo_id
   join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
   where h.cancha_id = p_cancha_id
@@ -526,13 +526,13 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
-      where s2.horario_recurrente_id = h.id
+      where s2.horario_planificado_id = h.id
         and s2.estado <> 'cancelada'
         and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
-      where hoc.horario_recurrente_id = h.id
+      where hoc.horario_planificado_id = h.id
         and hoc.fecha = dc.fecha_ocurrencia
     );
 $$;
@@ -551,14 +551,14 @@ begin
     raise exception 'Solo un administrador puede consultar esto';
   end if;
 
-  if not exists (select 1 from horarios_recurrentes where id = p_horario_id) then
+  if not exists (select 1 from horarios_planificados where id = p_horario_id) then
     raise exception 'Horario planificado no encontrado';
   end if;
 
   -- Se llama ANTES de guardar el cambio de entrenador habitual (issue #79):
   -- por eso el candidato a nuevo entrenador se pasa como parámetro
   -- (p_nuevo_entrenador_habitual_id) en vez de leerse de
-  -- horarios_recurrentes, que en este momento todavía tiene el valor
+  -- horarios_planificados, que en este momento todavía tiene el valor
   -- antiguo — así el cliente puede ofrecer una opción real de "cancelar,
   -- no guardar nada" sin haber tocado ya la planificación.
   --
@@ -576,7 +576,7 @@ begin
   select s.id, p.nombre
   from sesiones s
   join perfiles p on p.id = s.entrenador_real_id
-  where s.horario_recurrente_id = p_horario_id
+  where s.horario_planificado_id = p_horario_id
     and s.estado in ('pendiente', 'en_curso')
     and now() < s.fecha_hora
     and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
@@ -600,7 +600,7 @@ declare
   v_fecha_local date;
 begin
   insert into sesiones (
-    horario_recurrente_id, equipo_id, cancha_id,
+    horario_planificado_id, equipo_id, cancha_id,
     entrenador_asignado_id, entrenador_real_id,
     fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado
   ) values (
@@ -610,7 +610,7 @@ begin
   )
   returning id into v_nueva_sesion_id;
 
-  -- Conflicto con sesiones ya existentes (recurrentes ya generadas, u otras puntuales)
+  -- Conflicto con sesiones ya existentes (planificadas ya generadas, u otras puntuales)
   for v_conflicto in
     select s.id
     from sesiones s
@@ -628,7 +628,7 @@ begin
      where id = v_conflicto.id;
   end loop;
 
-  -- Conflicto con horarios recurrentes vigentes cuya sesión de este día
+  -- Conflicto con horarios planificados vigentes cuya sesión de este día
   -- todavía no se ha generado. Se comprueban las ocurrencias de ayer, hoy y
   -- mañana (relativas a la fecha local): un horario que cruza la
   -- medianoche puede solaparse aunque su día de la semana no coincida con
@@ -637,7 +637,7 @@ begin
 
   if exists (
     select 1
-    from horarios_recurrentes h
+    from horarios_planificados h
     join (
       select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
              extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
@@ -653,13 +653,13 @@ begin
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s2
-        where s2.horario_recurrente_id = h.id
+        where s2.horario_planificado_id = h.id
           and s2.estado <> 'cancelada'
           and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
       and not exists (
         select 1 from horarios_ocurrencias_canceladas hoc
-        where hoc.horario_recurrente_id = h.id
+        where hoc.horario_planificado_id = h.id
           and hoc.fecha = dc.fecha_ocurrencia
       )
   ) then
@@ -715,7 +715,7 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
   join canchas c on c.id = s.cancha_id
   join pabellones p on p.id = c.pabellon_id
   left join perfiles ep on ep.id = eq.entrenador_principal_id
-  where s.horario_recurrente_id is null
+  where s.horario_planificado_id is null
     and s.fecha_hora >= p_desde::timestamptz
     and s.fecha_hora < (p_hasta + 1)::timestamptz;
 $$;
@@ -734,11 +734,11 @@ declare
   v_estado_actual text;
   v_equipo_id uuid;
   v_cancha_id uuid;
-  v_horario_recurrente_id uuid;
+  v_horario_planificado_id uuid;
   v_puede_cancelar boolean;
 begin
-  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_recurrente_id
-    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_recurrente_id
+  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_planificado_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id
     from sesiones
    where id = p_sesion_id;
 
@@ -772,8 +772,8 @@ begin
          motivo_cancelacion = null
    where id = p_sesion_id;
 
-  insert into historial_cancelaciones (sesion_id, horario_recurrente_id, equipo_id, cancha_id, accion, motivo, actor_id)
-  values (p_sesion_id, v_horario_recurrente_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
+  insert into historial_cancelaciones (sesion_id, horario_planificado_id, equipo_id, cancha_id, accion, motivo, actor_id)
+  values (p_sesion_id, v_horario_planificado_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
 end;
 $$;
 
@@ -798,7 +798,7 @@ declare
 begin
   select equipo_id, cancha_id, hora_inicio, duracion_minutos, entrenador_habitual_id
     into v_equipo_id, v_cancha_id, v_hora_inicio, v_duracion, v_entrenador_habitual_id
-    from horarios_recurrentes
+    from horarios_planificados
    where id = p_horario_id;
 
   if not found then
@@ -833,7 +833,7 @@ begin
   end if;
 
   delete from horarios_ocurrencias_canceladas
-   where horario_recurrente_id = p_horario_id
+   where horario_planificado_id = p_horario_id
      and fecha = p_fecha;
   get diagnostics v_borradas = row_count;
 
@@ -841,7 +841,7 @@ begin
     raise exception 'Esta fecha no estaba cancelada';
   end if;
 
-  insert into historial_cancelaciones (horario_recurrente_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
+  insert into historial_cancelaciones (horario_planificado_id, fecha_ocurrencia, equipo_id, cancha_id, accion, motivo, actor_id)
   values (p_horario_id, p_fecha, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
 end;
 $$;
@@ -893,7 +893,7 @@ begin
   ),
   esperadas as (
     select h.entrenador_habitual_id as entrenador_id, count(distinct f.fecha) as total
-    from horarios_recurrentes h
+    from horarios_planificados h
     join equipos eq on eq.id = h.equipo_id
     join fechas f on extract(dow from f.fecha)::int = h.dia_semana
     where f.fecha >= h.vigente_desde
@@ -1138,7 +1138,7 @@ declare
   v_sesion record;
   v_fecha_local date;
 begin
-  select cancha_id, fecha_hora, duracion_minutos, horario_recurrente_id
+  select cancha_id, fecha_hora, duracion_minutos, horario_planificado_id
     into v_sesion
     from sesiones
    where id = p_sesion_id;
@@ -1163,14 +1163,14 @@ begin
     -- solaparse aunque su día de la semana no coincida con el de la sesión
     -- comprobada (bug #10).
     select 1
-    from horarios_recurrentes h
+    from horarios_planificados h
     join (
       select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
              extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
       from generate_series(-1, 1) as gs(desplazamiento)
     ) dc on dc.dia_semana_ocurrencia = h.dia_semana
     where h.cancha_id = v_sesion.cancha_id
-      and (v_sesion.horario_recurrente_id is null or h.id <> v_sesion.horario_recurrente_id)
+      and (v_sesion.horario_planificado_id is null or h.id <> v_sesion.horario_planificado_id)
       and h.vigente_desde <= dc.fecha_ocurrencia
       and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
       and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
@@ -1180,7 +1180,7 @@ begin
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s3
-        where s3.horario_recurrente_id = h.id
+        where s3.horario_planificado_id = h.id
           and s3.estado <> 'cancelada'
           and (s3.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
@@ -1206,7 +1206,7 @@ begin
   end if;
 
   select entrenador_habitual_id into v_entrenador_habitual
-    from horarios_recurrentes
+    from horarios_planificados
    where id = p_horario_id;
 
   if not found then
@@ -1224,7 +1224,7 @@ begin
          s.equipo_id, s.cancha_id, s.fecha_hora
     into v_sesion
     from sesiones s
-   where s.horario_recurrente_id = p_horario_id
+   where s.horario_planificado_id = p_horario_id
      and s.estado in ('pendiente', 'en_curso')
      and now() < s.fecha_hora
      and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date;
@@ -1340,7 +1340,7 @@ ALTER TABLE "public"."historial_balones" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."historial_cancelaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "sesion_id" "uuid",
-    "horario_recurrente_id" "uuid",
+    "horario_planificado_id" "uuid",
     "fecha_ocurrencia" "date",
     "equipo_id" "uuid",
     "cancha_id" "uuid",
@@ -1383,7 +1383,7 @@ CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
 ALTER TABLE "public"."historial_reasignaciones" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."horarios_recurrentes" (
+CREATE TABLE IF NOT EXISTS "public"."horarios_planificados" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "equipo_id" "uuid" NOT NULL,
     "cancha_id" "uuid" NOT NULL,
@@ -1394,15 +1394,15 @@ CREATE TABLE IF NOT EXISTS "public"."horarios_recurrentes" (
     "vigente_hasta" "date",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "duracion_minutos" integer DEFAULT 90 NOT NULL,
-    CONSTRAINT "horarios_recurrentes_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6)))
+    CONSTRAINT "horarios_planificados_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6)))
 );
 
 
-ALTER TABLE "public"."horarios_recurrentes" OWNER TO "postgres";
+ALTER TABLE "public"."horarios_planificados" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."horarios_ocurrencias_canceladas" (
-    "horario_recurrente_id" "uuid" NOT NULL,
+    "horario_planificado_id" "uuid" NOT NULL,
     "fecha" "date" NOT NULL,
     "motivo" "text" NOT NULL,
     "cancelado_por" "uuid",
@@ -1488,7 +1488,7 @@ ALTER TABLE "public"."perfiles" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."sesiones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "horario_recurrente_id" "uuid",
+    "horario_planificado_id" "uuid",
     "equipo_id" "uuid" NOT NULL,
     "cancha_id" "uuid" NOT NULL,
     "entrenador_asignado_id" "uuid",
@@ -1573,7 +1573,7 @@ ALTER TABLE ONLY "public"."historial_intentos_acceso_bloqueado"
 
 
 ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
-    ADD CONSTRAINT "horarios_ocurrencias_canceladas_pkey" PRIMARY KEY ("horario_recurrente_id", "fecha");
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_pkey" PRIMARY KEY ("horario_planificado_id", "fecha");
 
 
 
@@ -1582,8 +1582,8 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 
 
-ALTER TABLE ONLY "public"."horarios_recurrentes"
-    ADD CONSTRAINT "horarios_recurrentes_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_pkey" PRIMARY KEY ("id");
 
 
 
@@ -1617,7 +1617,7 @@ CREATE UNIQUE INDEX "perfiles_email_unico" ON "public"."perfiles" USING "btree" 
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_horario_fecha_unica" UNIQUE ("horario_recurrente_id", "fecha_hora");
+    ADD CONSTRAINT "sesiones_horario_fecha_unica" UNIQUE ("horario_planificado_id", "fecha_hora");
 
 
 
@@ -1649,7 +1649,7 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
-CREATE OR REPLACE TRIGGER "al_generar_sesion_recurrente_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_recurrente_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
+CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_planificado_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 
 
@@ -1719,7 +1719,7 @@ ALTER TABLE ONLY "public"."historial_cancelaciones"
 
 
 ALTER TABLE ONLY "public"."historial_cancelaciones"
-    ADD CONSTRAINT "historial_cancelaciones_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_cancelaciones_horario_planificado_id_fkey" FOREIGN KEY ("horario_planificado_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
 
 
 
@@ -1739,22 +1739,22 @@ ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
 
 
 ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
-    ADD CONSTRAINT "horarios_ocurrencias_canceladas_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_horario_planificado_id_fkey" FOREIGN KEY ("horario_planificado_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE CASCADE;
 
 
 
-ALTER TABLE ONLY "public"."horarios_recurrentes"
-    ADD CONSTRAINT "horarios_recurrentes_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
 
 
 
-ALTER TABLE ONLY "public"."horarios_recurrentes"
-    ADD CONSTRAINT "horarios_recurrentes_entrenador_habitual_id_fkey" FOREIGN KEY ("entrenador_habitual_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_entrenador_habitual_id_fkey" FOREIGN KEY ("entrenador_habitual_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
 
 
 
-ALTER TABLE ONLY "public"."horarios_recurrentes"
-    ADD CONSTRAINT "horarios_recurrentes_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
 
 
 
@@ -1824,7 +1824,7 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_horario_recurrente_id_fkey" FOREIGN KEY ("horario_recurrente_id") REFERENCES "public"."horarios_recurrentes"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "sesiones_horario_planificado_id_fkey" FOREIGN KEY ("horario_planificado_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
 
 
 
@@ -1870,7 +1870,7 @@ CREATE POLICY "Lectura para autenticados" ON "public"."horarios_ocurrencias_canc
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."horarios_recurrentes" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+CREATE POLICY "Lectura para autenticados" ON "public"."horarios_planificados" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
@@ -1908,7 +1908,7 @@ CREATE POLICY "Solo admin gestiona equipos" ON "public"."equipos" USING ("public
 
 
 
-CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_recurrentes" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_planificados" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -1969,7 +1969,7 @@ ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."horarios_ocurrencias_canceladas" ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE "public"."horarios_recurrentes" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."horarios_planificados" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
@@ -2024,9 +2024,9 @@ GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uui
 
 
 
-GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."borrar_horario_recurrente"("p_horario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "service_role";
 
 
 
@@ -2185,9 +2185,9 @@ GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "anon";
-GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "authenticated";
-GRANT ALL ON TABLE "public"."horarios_recurrentes" TO "service_role";
+GRANT ALL ON TABLE "public"."horarios_planificados" TO "anon";
+GRANT ALL ON TABLE "public"."horarios_planificados" TO "authenticated";
+GRANT ALL ON TABLE "public"."horarios_planificados" TO "service_role";
 
 
 

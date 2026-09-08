@@ -32,7 +32,7 @@ voleibol-app/
 ├── lib/
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
-│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios recurrentes, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
+│   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios planificados, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
 │   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
 │   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts y auth/recuperacion.ts (extraída en la sub-issue 120.3, issue #179).
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
@@ -66,7 +66,7 @@ voleibol-app/
 │   │   ├── page.tsx             # Resumen (contadores)
 │   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
-│   │   ├── horarios/            # CRUD horarios recurrentes (vista plana, alternativa a la ficha de equipo)
+│   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
 │   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
@@ -85,7 +85,7 @@ voleibol-app/
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
-│   │   └── importar-horarios/route.ts   # POST — importa horarios recurrentes desde CSV (admin only)
+│   │   └── importar-horarios/route.ts   # POST — importa horarios planificados desde CSV (admin only)
 │   ├── globals.css              # Paleta de marca (variables CSS) + restos del scaffold de create-next-app
 │   ├── favicon.ico / icon.png
 ├── public/
@@ -316,8 +316,8 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
 | `/api/entrenadores` | POST | admin | Invita un entrenador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
-| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal recurrente vigente (vía `lib/db/`, techdebt #154). |
-| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_recurrentes` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). |
+| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
+| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). |
 
 **Server Actions** (`'use server'`, techdebt #118, cerrada): primera fase
 de la épica #33 ("Independencia de Supabase") — todo Client Component que
@@ -607,12 +607,12 @@ explícitamente antes de escribir, sustituyendo la protección que antes daba
 solo la policy `Solo el admin gestiona perfiles`.
 
 **Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/equipos/actions.ts`
-y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_recurrentes`
+y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_planificados`
 con SQL directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón
 que la #151: las 6 funciones de escritura comprueban `es_admin()`
 explícitamente (sustituyendo a `Solo admin gestiona equipos`/`Solo admin
 gestiona horarios`), y `borrarEntrenamientoPuntual`/`borrarHorarioEquipo`
-invocan las RPC `borrar_entrenamiento_puntual()`/`borrar_horario_recurrente()`
+invocan las RPC `borrar_entrenamiento_puntual()`/`borrar_horario_planificado()`
 por SQL directo en vez de `.rpc()` de supabase-js (que ya comprueban
 `es_admin()` internamente). `admin/horarios/actions.ts` (vista plana de
 horarios) queda fuera de esta sub-issue, sigue en Supabase. Detalle completo
@@ -635,9 +635,9 @@ sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
 #154):** `app/admin/horarios/actions.ts` (vista plana, antes fuera de
 alcance de la #152), `lib/actions/horarios.ts` y las rutas
 `app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts`
-consultan `horarios_recurrentes`/`equipos`/`pabellones`/`canchas`/`perfiles`
+consultan `horarios_planificados`/`equipos`/`pabellones`/`canchas`/`perfiles`
 vía `lib/db/conTransaccion()` en vez de PostgREST — con esta sub-issue ya no
-queda ningún escritor de `horarios_recurrentes` en Supabase. Mismo patrón de
+queda ningún escritor de `horarios_planificados` en Supabase. Mismo patrón de
 `es_admin()` explícito que la #151/#152/#153; `comprobar_reasignacion_sesion_planificada_hoy()`/
 `sincronizar_entrenador_sesion_planificada_hoy()` (RPC `SECURITY DEFINER`)
 pasan de invocarse con `.rpc()` (nunca lanzaba) a SQL directo (sí lanza si

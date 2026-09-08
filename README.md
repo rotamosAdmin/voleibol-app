@@ -8,7 +8,7 @@ cancha, cuáles se pierden, y qué incidencias (redes rotas, postes, material)
 se reportan en las instalaciones.
 
 - **Entrenadores**: registran balones recibidos/perdidos en cada
-  entrenamiento (recurrente o puntual) y reportan incidencias, desde el
+  entrenamiento (planificado o puntual) y reportan incidencias, desde el
   móvil.
 - **Administrador / gestor de material**: configura equipos, pabellones,
   canchas, horarios y entrenadores; revisa estadísticas, incidencias y el

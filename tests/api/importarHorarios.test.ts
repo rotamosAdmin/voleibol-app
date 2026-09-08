@@ -14,7 +14,7 @@ const CSV_DE_PRUEBA =
 const CABECERA_CSV = 'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador'
 
 /** Equipo, pabellón/cancha y entrenador reales, para poder importar una fila
- *  que de verdad llegue a insertarse en horarios_recurrentes. */
+ *  que de verdad llegue a insertarse en horarios_planificados. */
 async function crearDatosDeImportacion() {
   const sufijo = randomUUID()
   const nombreEquipo = `Equipo CSV ${sufijo}`
@@ -49,10 +49,10 @@ async function crearDatosDeImportacion() {
 
 type DatosImportacion = Awaited<ReturnType<typeof crearDatosDeImportacion>>
 
-// Orden importante: horarios_recurrentes.equipo_id y .cancha_id son ON DELETE
+// Orden importante: horarios_planificados.equipo_id y .cancha_id son ON DELETE
 // RESTRICT, así que hay que borrar los horarios antes que equipo/pabellón.
 async function limpiarDatosDeImportacion(datos: DatosImportacion) {
-  await admin.from('horarios_recurrentes').delete().eq('equipo_id', datos.equipoId)
+  await admin.from('horarios_planificados').delete().eq('equipo_id', datos.equipoId)
   await admin.from('equipos').delete().eq('id', datos.equipoId)
   await admin.from('pabellones').delete().eq('id', datos.pabellonId) // cascada: borra también la cancha
   await borrarUsuarioDePrueba(datos.entrenadorUserId)
@@ -73,7 +73,7 @@ describe('POST /api/importar-horarios', () => {
       expect(cuerpo).toMatchObject({ total: 1, ok: 1, errores: 0 })
 
       const { data: horarios } = await admin
-        .from('horarios_recurrentes').select('id').eq('equipo_id', datos.equipoId)
+        .from('horarios_planificados').select('id').eq('equipo_id', datos.equipoId)
       expect(horarios).toHaveLength(1)
     } finally {
       await limpiarDatosDeImportacion(datos)
@@ -109,7 +109,7 @@ describe('POST /api/importar-horarios', () => {
     // el siguiente test) para que ese caso no vuelva a colarse.
     const datos = await crearDatosDeImportacion()
     try {
-      const { error: errorHorarioExistente } = await admin.from('horarios_recurrentes').insert({
+      const { error: errorHorarioExistente } = await admin.from('horarios_planificados').insert({
         equipo_id: datos.equipoId,
         cancha_id: (await admin.from('canchas').select('id').eq('pabellon_id', datos.pabellonId).single()).data!.id,
         dia_semana: 1, // Lunes
@@ -158,7 +158,7 @@ describe('POST /api/importar-horarios', () => {
 
       // Solo la fila válida ha llegado a insertarse.
       const { data: horarios } = await admin
-        .from('horarios_recurrentes').select('id').eq('equipo_id', datos.equipoId)
+        .from('horarios_planificados').select('id').eq('equipo_id', datos.equipoId)
       expect(horarios).toHaveLength(1)
     } finally {
       await limpiarDatosDeImportacion(datos)

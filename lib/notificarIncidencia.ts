@@ -266,7 +266,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   const descripcion = inc.descripcion ?? null
 
   // El motivo genérico es válido para las tres formas en que un conflicto
-  // se resuelve (cancelar_entrenamiento, borrar_horario_recurrente,
+  // se resuelve (cancelar_entrenamiento, borrar_horario_planificado,
   // borrar_entrenamiento_puntual) — no distingue cuál de las tres fue, pero
   // `descripcion` (cuando la hay) sí da el detalle concreto: en el caso de
   // un entrenamiento puntual borrado, incluye el mismo contexto

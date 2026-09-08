@@ -23,7 +23,7 @@ export type ConflictoCambioEntrenador = {
  * opciones — nunca un `confirm()` encadenado — y `decidir()` resuelve la
  * promesa pendiente con la elección del admin.
  *
- * La comprobación se hace ANTES de guardar `horarios_recurrentes`
+ * La comprobación se hace ANTES de guardar `horarios_planificados`
  * (`p_nuevo_entrenador_habitual_id` va como parámetro explícito, no se lee
  * de la tabla) precisamente para que "Cancelar" no deje nada guardado.
  *

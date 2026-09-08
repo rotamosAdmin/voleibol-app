@@ -109,7 +109,7 @@ export async function comprobarSolapamientoHorarios(
       }>(
         `select hr.id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
                 eq.nombre as equipo_nombre
-           from horarios_recurrentes hr
+           from horarios_planificados hr
            left join equipos eq on eq.id = hr.equipo_id
           where hr.cancha_id = $1
             and hr.dia_semana = any($2::int[])
@@ -151,7 +151,7 @@ export async function crearHorarioEquipo(datos: {
       if (!rows[0]?.es_admin) return false
 
       await client.query(
-        `insert into horarios_recurrentes (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
+        `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
          values ($1, $2, $3, $4, $5, $6)`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.entrenadorId]
       )
@@ -184,7 +184,7 @@ export async function guardarHorarioEquipo(
       if (!rows[0]?.es_admin) return false
 
       await client.query(
-        `update horarios_recurrentes
+        `update horarios_planificados
             set dia_semana = $1, hora_inicio = $2, duracion_minutos = $3, cancha_id = $4, entrenador_habitual_id = $5
           where id = $6`,
         [datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.canchaId, datos.entrenadorId, horarioId]
@@ -204,11 +204,11 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    // borrar_horario_recurrente() es SECURITY DEFINER y ya comprueba
+    // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
     // es_admin() internamente — mismo motivo que borrarEntrenamientoPuntual().
     const incidenciasResueltas = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ incidencia_id: string }>(
-        'select * from borrar_horario_recurrente($1)',
+        'select * from borrar_horario_planificado($1)',
         [horarioId]
       )
       return rows

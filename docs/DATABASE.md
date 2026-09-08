@@ -43,7 +43,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | equipos | Equipos del club |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
-| horarios_recurrentes | Plantillas semanales |
+| horarios_planificados | Plantillas semanales |
 | sesiones | Entrenamientos materializados |
 | partidos | Modelo preparado (sin interfaz) |
 | incidencias | Incidencias con fotografías |

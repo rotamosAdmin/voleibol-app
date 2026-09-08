@@ -4,7 +4,7 @@ import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 
 // Regresión de la techdebt #150: comprobar_conflicto_al_generar_sesion()
-// (trigger AFTER INSERT ON sesiones, solo si horario_recurrente_id IS NOT
+// (trigger AFTER INSERT ON sesiones, solo si horario_planificado_id IS NOT
 // NULL) usa app_current_user_id() como reportado_por de la incidencia de
 // conflicto_horario que crea. Se ejercita insertando directamente vía
 // lib/db/conTransaccion() con app.current_user_id fijado al propio
@@ -34,7 +34,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
 
 async function crearHorarioRecurrenteDePrueba(datos: { equipoId: string; entrenadorHabitualId: string }): Promise<string> {
   const id = randomUUID()
-  const { error } = await admin.from('horarios_recurrentes').insert({
+  const { error } = await admin.from('horarios_planificados').insert({
     id,
     equipo_id: datos.equipoId,
     cancha_id: CANCHA_SEED_ID,
@@ -72,7 +72,7 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     const sesionNuevaId = randomUUID()
     const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_recurrente_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
+        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
          values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
         [sesionNuevaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
       )
@@ -123,7 +123,7 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     const sesionCanceladaId = randomUUID()
     const { error } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_recurrente_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, motivo_cancelacion, duracion_minutos)
+        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, motivo_cancelacion, duracion_minutos)
          values ($1, $2, $3, $4, $5, $5, $6, 'cancelada', 'otros', 90)`,
         [sesionCanceladaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
       )

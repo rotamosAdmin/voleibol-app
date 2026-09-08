@@ -50,7 +50,7 @@ export async function GET() {
               c.nombre as cancha_nombre,
               pab.nombre as pabellon_nombre,
               p.nombre as entrenador_nombre
-         from horarios_recurrentes hr
+         from horarios_planificados hr
          left join equipos eq on eq.id = hr.equipo_id
          left join canchas c on c.id = hr.cancha_id
          left join pabellones pab on pab.id = c.pabellon_id

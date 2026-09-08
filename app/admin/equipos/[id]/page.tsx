@@ -68,7 +68,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       `select
          h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pe.nombre as entrenador_nombre
-       from horarios_recurrentes h
+       from horarios_planificados h
        left join canchas ca on ca.id = h.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        left join perfiles pe on pe.id = h.entrenador_habitual_id
@@ -95,7 +95,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        left join perfiles pr on pr.id = s.entrenador_real_id
-       where s.equipo_id = $1 and s.horario_recurrente_id is null
+       where s.equipo_id = $1 and s.horario_planificado_id is null
        order by s.fecha_hora desc
        limit 30`,
       [id]

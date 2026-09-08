@@ -120,12 +120,12 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
     expect(dataAnon).toHaveLength(0)
   })
 
-  it('horarios_recurrentes: ni autenticado ni anónimo ven la fila', async () => {
+  it('horarios_planificados: ni autenticado ni anónimo ven la fila', async () => {
     const equipoId = randomUUID()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
 
     const horarioId = randomUUID()
-    const { error: errorInsert } = await admin.from('horarios_recurrentes').insert({
+    const { error: errorInsert } = await admin.from('horarios_planificados').insert({
       id: horarioId,
       equipo_id: equipoId,
       cancha_id: CANCHA_SEED_ID,
@@ -137,14 +137,14 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
 
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('id')
       .eq('id', horarioId)
     expect(errorAuth).toBeNull()
     expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('id')
       .eq('id', horarioId)
     expect(errorAnon).toBeNull()
@@ -156,7 +156,7 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
 
     const horarioId = randomUUID()
-    await admin.from('horarios_recurrentes').insert({
+    await admin.from('horarios_planificados').insert({
       id: horarioId,
       equipo_id: equipoId,
       cancha_id: CANCHA_SEED_ID,
@@ -167,7 +167,7 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
 
     const fecha = '2026-12-31'
     const { error: errorInsert } = await admin.from('horarios_ocurrencias_canceladas').insert({
-      horario_recurrente_id: horarioId,
+      horario_planificado_id: horarioId,
       fecha,
       motivo: 'otros',
     })
@@ -176,15 +176,15 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado
       .from('horarios_ocurrencias_canceladas')
-      .select('horario_recurrente_id')
-      .eq('horario_recurrente_id', horarioId)
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
     expect(errorAuth).toBeNull()
     expect(dataAuth).toHaveLength(0)
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('horarios_ocurrencias_canceladas')
-      .select('horario_recurrente_id')
-      .eq('horario_recurrente_id', horarioId)
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
     expect(errorAnon).toBeNull()
     expect(dataAnon).toHaveLength(0)
   })
