@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config'
-import tsconfigPaths from 'vite-tsconfig-paths'
 
 // Dos proyectos con entornos distintos, en vez de una única configuración
 // (techdebt #68): "integracion" son los tests ya existentes (tests/rpc,
@@ -8,12 +7,14 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 // de componentes React nuevos, que necesitan DOM (jsdom) y mockean el
 // cliente de Supabase en vez de hablar con uno real. Un config raíz que
 // declara `projects` se convierte en un contenedor — no ejecuta tests por sí
-// mismo, cada entrada de `projects` es autónoma (necesita su propio `plugins`).
+// mismo, cada entrada de `projects` es autónoma (necesita su propio
+// `resolve`, techdebt #184 — resolución nativa de `paths` de tsconfig.json,
+// sin el plugin `vite-tsconfig-paths`).
 export default defineConfig({
   test: {
     projects: [
       {
-        plugins: [tsconfigPaths()],
+        resolve: { tsconfigPaths: true },
         test: {
           name: 'integracion',
           environment: 'node',
@@ -24,7 +25,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [tsconfigPaths()],
+        resolve: { tsconfigPaths: true },
         test: {
           name: 'componentes',
           environment: 'jsdom',
