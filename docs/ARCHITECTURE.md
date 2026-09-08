@@ -222,7 +222,7 @@ criterio de cuándo usar cada uno.
 found" al inicializar el `RealtimeClient`, que exige el `WebSocket` nativo
 de Node 22+; ningún test llega a ejecutarse), instala dependencias
 (`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v3`, versión
-fijada a `2.116.0` — la misma que `devDependencies` en `package.json` —
+fijada a `2.117.0` — la misma que `devDependencies` en `package.json` —
 en vez de dejar que la action la resuelva sola (por defecto usa "latest" o
 la detecta del lockfile; se fijó originalmente porque la versión de la
 action entonces vigente, `v1`, sí dependía para eso de la API de GitHub,
