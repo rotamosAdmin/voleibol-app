@@ -1,24 +1,61 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
-import { iniciarSesion } from '@/lib/actions/auth'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import nodemailer from 'nodemailer'
+import { iniciarSesion, solicitarRecuperacion, restablecerContrasena } from '@/lib/actions/auth'
+import { verificarContrasena } from '@/lib/auth/contrasena'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
+// Cubre la sub-issue 120.3 (issue #179): solicitarRecuperacion()/
+// restablecerContrasena() dejan de depender de Supabase Auth
+// (resetPasswordForEmail/updateUser) y pasan a lib/auth/tokens.ts +
+// lib/auth/recuperacion.ts (envío de email vía nodemailer, mismo mecanismo
+// que lib/notificarIncidencia.ts).
+vi.mock('nodemailer', () => ({
+  default: { createTransport: vi.fn() },
+}))
+vi.mock('@/lib/origenPeticion', () => ({
+  origenActual: async () => 'https://club.test',
+}))
+
+// El factory de vi.mock() no puede cerrar sobre variables externas (se eleva
+// por encima de los imports), así que el spy se conecta aquí, una vez
+// importado el módulo ya mockeado (mismo patrón que tests/lib/notificarIncidencia.test.ts).
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+
 const ERROR_CREDENCIALES = 'Email o contraseña incorrectos.'
+const ERROR_ENLACE_CADUCADO =
+  'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
 const PASSWORD_CORRECTA = 'Correcta1234!'
 
-async function crearPerfilDePrueba(passwordHash: string | null): Promise<{ id: string; email: string }> {
+beforeEach(() => {
+  sendMail.mockClear()
+})
+
+async function crearPerfilDePrueba(
+  passwordHash: string | null,
+  activo = true
+): Promise<{ id: string; email: string }> {
   const email = `iniciar-sesion-${randomUUID()}@test.local`
   const id = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ id: string }>(
-      'insert into perfiles (nombre, email, password_hash) values ($1, $1, $2) returning id',
-      [email, passwordHash]
+      'insert into perfiles (nombre, email, password_hash, activo) values ($1, $1, $2, $3) returning id',
+      [email, passwordHash, activo]
     )
     return rows[0].id
   })
   return { id, email }
+}
+
+/** Extrae el token de recuperación del enlace incluido en el último email enviado. */
+function tokenDelUltimoEmail(): string {
+  const enlace = sendMail.mock.calls.at(-1)?.[0]?.text as string
+  const token = /\?token=([0-9a-f]+)/.exec(enlace)?.[1]
+  if (!token) throw new Error(`No se encontró ningún token en el último email enviado: ${enlace}`)
+  return token
 }
 
 async function contarSesiones(perfilId: string): Promise<number> {
@@ -71,6 +108,97 @@ describe('iniciarSesion', () => {
     )
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+  })
+})
+
+describe('solicitarRecuperacion', () => {
+  it('perfil activo: envía un email con un enlace de recuperación', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await solicitarRecuperacion(email)
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(email)
+    expect(tokenDelUltimoEmail()).toMatch(/^[0-9a-f]{64}$/)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('perfil inactivo: no envía ningún email (issue #8)', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA), false)
+
+    await solicitarRecuperacion(email)
+
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('un email que no existe: no envía ningún email', async () => {
+    await solicitarRecuperacion(`no-existe-${randomUUID()}@test.local`)
+
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+})
+
+describe('restablecerContrasena', () => {
+  it('token válido: actualiza el hash, crea sesión y consume el token', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+
+    const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(1)
+
+    const passwordHash = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ password_hash: string }>(
+        'select password_hash from perfiles where id = $1',
+        [id]
+      )
+      return rows[0].password_hash
+    })
+    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+    await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
+
+    const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'OtraClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('token inexistente: devuelve enlace caducado', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      restablecerContrasena(randomUUID(), 'NuevaClave1234!')
+    )
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
+  })
+
+  it('perfil inactivo: un token válido no permite fijar contraseña nueva (issue #8)', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+    await conTransaccion(async (client) => {
+      await client.query('update perfiles set activo = false where id = $1', [id])
+    })
+
+    const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
+    expect(await contarSesiones(id)).toBe(0)
+
+    await borrarUsuarioDePrueba(id)
   })
 })
 

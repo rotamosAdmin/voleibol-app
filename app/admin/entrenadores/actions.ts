@@ -1,9 +1,8 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
-import { origenActual } from '@/lib/origenPeticion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 
 export type ResultadoEntrenadores = { ok: true } | { ok: false; error: string }
 
@@ -57,12 +56,10 @@ export async function alternarActivoEntrenador(id: string, activo: boolean): Pro
 }
 
 export async function enviarEnlaceRestablecerContrasena(email: string): Promise<ResultadoEntrenadores> {
-  const supabase = await crearClienteSupabaseServidor()
-
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${await origenActual()}/restablecer-contrasena`,
-  })
-
-  if (error) return { ok: false, error: 'No se ha podido enviar el enlace: ' + error.message }
-  return { ok: true }
+  try {
+    await enviarEnlaceRecuperacion(email)
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido enviar el enlace: ' + (error as Error).message }
+  }
 }

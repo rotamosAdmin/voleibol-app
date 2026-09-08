@@ -1,10 +1,10 @@
 'use server'
 
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
-import { origenActual } from '@/lib/origenPeticion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { verificarContrasena } from '@/lib/auth/contrasena'
+import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
 import { crearSesion, destruirSesion } from '@/lib/auth/sesion'
+import { consumirToken } from '@/lib/auth/tokens'
+import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import {
   comprobarAccesoBloqueadoPorEmail,
   comprobarBloqueoTrasLogin,
@@ -68,30 +68,28 @@ export async function solicitarRecuperacion(email: string): Promise<void> {
   }
 
   if (!bloqueado) {
-    const supabase = await crearClienteSupabaseServidor()
-    await supabase.auth.resetPasswordForEmail(trimmed, {
-      redirectTo: `${await origenActual()}/restablecer-contrasena`,
-    })
+    await enviarEnlaceRecuperacion(trimmed)
   }
 }
 
-export async function restablecerContrasena(nuevaContrasena: string): Promise<ResultadoAuth> {
-  const supabase = await crearClienteSupabaseServidor()
+export async function restablecerContrasena(token: string, nuevaContrasena: string): Promise<ResultadoAuth> {
+  const perfilId = await consumirToken(token, 'recuperacion')
+  if (!perfilId) {
+    return { ok: false, error: ERROR_ENLACE_CADUCADO }
+  }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  const bloqueado = user ? await perfilEstaBloqueado(user.id) : false
-
+  const bloqueado = await perfilEstaBloqueado(perfilId)
   if (bloqueado) {
-    await supabase.auth.signOut()
     return { ok: false, error: ERROR_ENLACE_CADUCADO }
   }
 
-  const { error } = await supabase.auth.updateUser({ password: nuevaContrasena })
-  if (error) {
-    return { ok: false, error: ERROR_ENLACE_CADUCADO }
-  }
+  await conTransaccion(async (client) => {
+    await client.query('update perfiles set password_hash = $1 where id = $2', [
+      hashContrasena(nuevaContrasena),
+      perfilId,
+    ])
+  }, perfilId)
 
+  await crearSesion(perfilId)
   return { ok: true }
 }

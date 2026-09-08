@@ -1,36 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PaginaRestablecerContrasena from '@/app/restablecer-contrasena/page'
+import FormularioRestablecerContrasena from '@/app/restablecer-contrasena/FormularioRestablecerContrasena'
 import { restablecerContrasena } from '@/lib/actions/auth'
 
-// Cubre la issue #121 (fase 2 de la #68) y su migración a Server Action en
-// la techdebt #118. Además de la validación local (longitud, coincidencia),
-// el punto clave (issue #8) — un enlace sin usar de un perfil ya desactivado
-// no debe permitir fijar contraseña nueva — ya no se decide en este
-// componente: restablecerContrasena() (lib/actions/auth.ts) resuelve con el
-// mismo mensaje de "enlace caducado" en ambos casos (perfil inactivo o
-// updateUser con error); el detalle se prueba en
-// tests/lib/accesoBloqueado.test.ts.
+// Cubre la issue #121 (fase 2 de la #68), su migración a Server Action en la
+// techdebt #118 y su migración a tokens propios en la sub-issue 120.3 (issue
+// #179). El punto clave (issue #8) — un enlace sin usar de un perfil ya
+// desactivado no debe permitir fijar contraseña nueva — ya no se decide en
+// este componente: restablecerContrasena(token, contrasena) (lib/actions/auth.ts)
+// resuelve con el mismo mensaje de "enlace caducado" tanto si el perfil está
+// inactivo como si el token no es válido; el detalle se prueba en
+// tests/lib/authActions.test.ts y tests/lib/tokens.test.ts.
 //
-// El componente sigue instanciando crearClienteSupabase() en un useEffect
-// (bug detectado al probar a mano tras la #118: sin esa instancia, el SDK
-// del navegador nunca procesa el token del enlace de recuperación —viaja en
-// el fragmento de la URL, invisible para el servidor— y la sesión nunca
-// llega a existir; ver comentario en app/restablecer-contrasena/page.tsx) —
-// se mockea aquí solo para que no intente crear un cliente real contra
-// unas env vars que este proyecto de test no define.
+// Desde la 120.3 el token viaja en `?token=...` (leído por el Server
+// Component app/restablecer-contrasena/page.tsx y pasado como prop), así que
+// este componente ya no necesita instanciar crearClienteSupabase() para
+// procesar una sesión temporal en el fragmento de la URL.
 
 const routerPush = vi.fn()
 const routerRefresh = vi.fn()
 const MENSAJE_ENLACE_CADUCADO = /El enlace puede haber caducado/
+const TOKEN_DE_PRUEBA = 'token-de-prueba'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
-}))
-
-vi.mock('@/lib/supabaseClient', () => ({
-  crearClienteSupabase: vi.fn(),
 }))
 
 vi.mock('@/lib/actions/auth', () => ({
@@ -48,7 +42,7 @@ async function rellenar(usuario: ReturnType<typeof userEvent.setup>, contrasena:
   await usuario.click(screen.getByRole('button', { name: 'Guardar contraseña y entrar' }))
 }
 
-describe('PaginaRestablecerContrasena', () => {
+describe('FormularioRestablecerContrasena', () => {
   beforeEach(() => {
     routerPush.mockClear()
     routerRefresh.mockClear()
@@ -57,7 +51,7 @@ describe('PaginaRestablecerContrasena', () => {
 
   it('contraseña de menos de 6 caracteres: muestra el error sin llamar a la Server Action', async () => {
     const usuario = userEvent.setup()
-    render(<PaginaRestablecerContrasena />)
+    render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
     await rellenar(usuario, '123', '123')
 
@@ -67,7 +61,7 @@ describe('PaginaRestablecerContrasena', () => {
 
   it('las dos contraseñas no coinciden: muestra el error sin llamar a la Server Action', async () => {
     const usuario = userEvent.setup()
-    render(<PaginaRestablecerContrasena />)
+    render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
     await rellenar(usuario, 'contrasena1', 'contrasena2')
 
@@ -81,7 +75,7 @@ describe('PaginaRestablecerContrasena', () => {
       ok: false,
       error: 'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".',
     })
-    render(<PaginaRestablecerContrasena />)
+    render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
     await rellenar(usuario, 'contrasena123', 'contrasena123')
 
@@ -89,13 +83,13 @@ describe('PaginaRestablecerContrasena', () => {
     expect(routerPush).not.toHaveBeenCalled()
   })
 
-  it('error de la Server Action (enlace ya usado/caducado): muestra el mismo mensaje', async () => {
+  it('token caducado o ya usado: muestra el mismo mensaje', async () => {
     const usuario = userEvent.setup()
     vi.mocked(restablecerContrasena).mockResolvedValue({
       ok: false,
       error: 'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".',
     })
-    render(<PaginaRestablecerContrasena />)
+    render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
     await rellenar(usuario, 'contrasena123', 'contrasena123')
 
@@ -103,15 +97,15 @@ describe('PaginaRestablecerContrasena', () => {
     expect(routerPush).not.toHaveBeenCalled()
   })
 
-  it('camino feliz: navega a "/"', async () => {
+  it('camino feliz: navega a "/" pasando el token recibido por prop', async () => {
     const usuario = userEvent.setup()
     vi.mocked(restablecerContrasena).mockResolvedValue({ ok: true })
-    render(<PaginaRestablecerContrasena />)
+    render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
     await rellenar(usuario, 'contrasena123', 'contrasena123')
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/'))
-    expect(restablecerContrasena).toHaveBeenCalledWith('contrasena123')
+    expect(restablecerContrasena).toHaveBeenCalledWith(TOKEN_DE_PRUEBA, 'contrasena123')
     expect(routerRefresh).toHaveBeenCalled()
   })
 })
