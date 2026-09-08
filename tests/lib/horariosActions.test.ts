@@ -9,7 +9,7 @@ import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 
 // Regresión de la techdebt #154 (119.6, mismo patrón que #151/#152/#153,
-// tests/lib/equiposActions.test.ts): `horarios_recurrentes` solo estaba
+// tests/lib/equiposActions.test.ts): `horarios_planificados` solo estaba
 // protegida (para la vista plana) por la policy RLS "Solo admin gestiona
 // horarios". Al migrar admin/horarios/actions.ts a lib/db/ esa protección
 // desaparece del todo (ya era irreal para el resto de escritores desde la
@@ -48,7 +48,7 @@ async function idPerfilPorEmail(email: string): Promise<string> {
 
 async function crearHorarioDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
   const { data, error } = await admin
-    .from('horarios_recurrentes')
+    .from('horarios_planificados')
     .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '10:00', entrenador_habitual_id: entrenadorId })
     .select('id')
     .single()
@@ -69,7 +69,7 @@ describe('crearHorario / guardarHorario / borrarHorario (vista plana)', () => {
     expect(creado).toEqual({ ok: true })
 
     const { data: horario } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('id')
       .eq('equipo_id', equipoId)
       .single()
@@ -81,7 +81,7 @@ describe('crearHorario / guardarHorario / borrarHorario (vista plana)', () => {
     expect(editado).toEqual({ ok: true })
 
     const { data: filaEditada } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .select('dia_semana, entrenador_habitual_id')
       .eq('id', horario!.id)
       .single()
@@ -114,7 +114,7 @@ describe('crearHorario / guardarHorario / borrarHorario (vista plana)', () => {
     expect(borrado.ok).toBe(false)
     if (!borrado.ok) expect(borrado.error).toMatch(/administrador/i)
 
-    const { data: sigueAhi } = await admin.from('horarios_recurrentes').select('id').eq('id', horarioId).maybeSingle()
+    const { data: sigueAhi } = await admin.from('horarios_planificados').select('id').eq('id', horarioId).maybeSingle()
     expect(sigueAhi).toBeTruthy()
   })
 })

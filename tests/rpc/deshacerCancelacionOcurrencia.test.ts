@@ -60,7 +60,7 @@ async function crearHorarioDePrueba(datos: {
   entrenadorHabitualId?: string | null
 }): Promise<string> {
   const { data, error } = await admin
-    .from('horarios_recurrentes')
+    .from('horarios_planificados')
     .insert({
       equipo_id: datos.equipoId,
       cancha_id: datos.canchaId,
@@ -79,7 +79,7 @@ async function crearHorarioDePrueba(datos: {
 async function cancelarOcurrenciaDePrueba(horarioId: string, fecha: string): Promise<void> {
   const { error } = await admin
     .from('horarios_ocurrencias_canceladas')
-    .insert({ horario_recurrente_id: horarioId, fecha, motivo: 'faltan_jugadores' })
+    .insert({ horario_planificado_id: horarioId, fecha, motivo: 'faltan_jugadores' })
   if (error) throw error
 }
 
@@ -104,8 +104,8 @@ describe('deshacer_cancelacion_ocurrencia', () => {
 
     const { data: override } = await admin
       .from('horarios_ocurrencias_canceladas')
-      .select('horario_recurrente_id')
-      .eq('horario_recurrente_id', horarioId)
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha', FECHA_OCURRENCIA)
       .maybeSingle()
     expect(override).toBeNull()
@@ -113,7 +113,7 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     const { data: historial } = await admin
       .from('historial_cancelaciones')
       .select('accion')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha_ocurrencia', FECHA_OCURRENCIA)
       .eq('accion', 'deshecha')
       .maybeSingle()
@@ -140,8 +140,8 @@ describe('deshacer_cancelacion_ocurrencia', () => {
 
     const { data: override } = await admin
       .from('horarios_ocurrencias_canceladas')
-      .select('horario_recurrente_id')
-      .eq('horario_recurrente_id', horarioId)
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
       .eq('fecha', FECHA_OCURRENCIA)
       .maybeSingle()
     expect(override).not.toBeNull()

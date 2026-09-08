@@ -122,7 +122,7 @@ export async function POST(peticion: Request) {
     const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
       `select cancha_id, dia_semana, hora_inicio, duracion_minutos,
               vigente_desde::text as vigente_desde, vigente_hasta::text as vigente_hasta
-         from horarios_recurrentes`
+         from horarios_planificados`
     )
 
     return { esAdmin: true as const, equipos, pabellones, canchas, entrenadores, horariosExistentes }
@@ -275,7 +275,7 @@ export async function POST(peticion: Request) {
     try {
       await conTransaccion(async (client) => {
         await client.query(
-          `insert into horarios_recurrentes (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
+          `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
            values ($1, $2, $3, $4, $5, $6)`,
           [equipo.id, cancha.id, diaSemana, horaInicio, duracionMin, entrenador.id]
         )

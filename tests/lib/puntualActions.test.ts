@@ -44,7 +44,7 @@ describe('cargarDatosEntrenamientoPuntual', () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
-    await admin.from('horarios_recurrentes').insert({
+    await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
       dia_semana: 3,

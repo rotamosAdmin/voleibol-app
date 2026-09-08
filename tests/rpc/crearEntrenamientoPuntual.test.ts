@@ -143,7 +143,7 @@ describe('crear_entrenamiento_puntual', () => {
     // Horario recurrente vigente los lunes (dia_semana=1), 10:00–11:30 hora
     // de Madrid — en junio (verano, UTC+2) eso es 08:00–09:30 UTC. Ninguna
     // sesión generada todavía para esta ocurrencia.
-    await admin.from('horarios_recurrentes').insert({
+    await admin.from('horarios_planificados').insert({
       equipo_id: equipoHorario,
       cancha_id: canchaId,
       dia_semana: 1,
@@ -179,7 +179,7 @@ describe('crear_entrenamiento_puntual', () => {
     const equipoNuevo = await crearEquipoDePrueba()
 
     const { data: horario } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .insert({
         equipo_id: equipoHorario,
         cancha_id: canchaId,
@@ -193,7 +193,7 @@ describe('crear_entrenamiento_puntual', () => {
 
     // Se cancela de antemano la ocurrencia del lunes 2026-06-15.
     await admin.from('horarios_ocurrencias_canceladas').insert({
-      horario_recurrente_id: horario!.id,
+      horario_planificado_id: horario!.id,
       fecha: '2026-06-15',
       motivo: 'ausencia_entrenador',
     })

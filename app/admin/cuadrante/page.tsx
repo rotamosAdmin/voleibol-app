@@ -79,7 +79,7 @@ export default async function PaginaCuadrante({
              eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
              eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
-           from horarios_recurrentes h
+           from horarios_planificados h
            join equipos eq on eq.id = h.equipo_id
            left join canchas ca on ca.id = h.cancha_id
            left join pabellones pa on pa.id = ca.pabellon_id`
@@ -109,7 +109,7 @@ export default async function PaginaCuadrante({
            join equipos eq on eq.id = s.equipo_id
            left join canchas ca on ca.id = s.cancha_id
            left join pabellones pa on pa.id = ca.pabellon_id
-           where s.horario_recurrente_id is null
+           where s.horario_planificado_id is null
              and s.fecha_hora >= $1 and s.fecha_hora < $2`,
           [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
         )
@@ -136,13 +136,13 @@ export default async function PaginaCuadrante({
         const horarioIds = horarios.map((h) => h.id)
         const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
           ? await client.query(
-              'select horario_recurrente_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_recurrente_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
+              'select horario_planificado_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
               [horarioIds, inicioSemana, finSemana]
             )
           : { rows: [] as any[] }
         const { rows: sesionesMaterializadas } = horarioIds.length > 0
           ? await client.query(
-              'select id, estado, motivo_cancelacion, horario_recurrente_id, fecha_hora, entrenador_real_id from sesiones where horario_recurrente_id = any($1::uuid[]) and fecha_hora >= $2 and fecha_hora < $3',
+              'select id, estado, motivo_cancelacion, horario_planificado_id, fecha_hora, entrenador_real_id from sesiones where horario_planificado_id = any($1::uuid[]) and fecha_hora >= $2 and fecha_hora < $3',
               [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
             )
           : { rows: [] as any[] }
@@ -157,10 +157,10 @@ export default async function PaginaCuadrante({
   const errorPuntuales = datos.error
 
   const ocurrenciasCanceladasPorClave = new Map(
-    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_recurrente_id}_${o.fecha}`, o.motivo])
+    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
   )
   const sesionesPorOcurrencia = new Map(
-    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_recurrente_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
 
   // El nombre de cada entrenador implicado (principal/secundario del

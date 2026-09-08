@@ -100,7 +100,7 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     if (errorEquipo || !equipo) throw new Error(`No se pudo crear el equipo de prueba: ${errorEquipo?.message}`)
 
     const { error: errorHorario } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .insert({ equipo_id: equipo.id, cancha_id: canchaId, dia_semana: 1, hora_inicio: '10:00' })
     if (errorHorario) throw new Error(`No se pudo crear el horario de prueba: ${errorHorario.message}`)
 

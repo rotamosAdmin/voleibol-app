@@ -26,7 +26,7 @@ export async function crearHorario(datos: DatosHorario): Promise<ResultadoHorari
       if (!rows[0]?.es_admin) return false
 
       await client.query(
-        `insert into horarios_recurrentes (equipo_id, cancha_id, dia_semana, hora_inicio, entrenador_habitual_id)
+        `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, entrenador_habitual_id)
          values ($1, $2, $3, $4, $5)`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.entrenadorId]
       )
@@ -50,7 +50,7 @@ export async function guardarHorario(horarioId: string, datos: DatosHorario): Pr
       if (!rows[0]?.es_admin) return false
 
       await client.query(
-        `update horarios_recurrentes
+        `update horarios_planificados
             set equipo_id = $1, cancha_id = $2, dia_semana = $3, hora_inicio = $4, entrenador_habitual_id = $5
           where id = $6`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.entrenadorId, horarioId]
@@ -70,13 +70,13 @@ export async function borrarHorario(horarioId: string): Promise<ResultadoHorario
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    // borrar_horario_recurrente() es SECURITY DEFINER y ya comprueba
+    // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
     // es_admin() internamente (raise exception si no) — basta con invocarla
     // dentro de la misma transacción que fija app.current_user_id, sin
     // duplicar el chequeo aquí (mismo patrón que borrarHorarioEquipo, #152).
     const incidenciasResueltas = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ incidencia_id: string }>(
-        'select * from borrar_horario_recurrente($1)',
+        'select * from borrar_horario_planificado($1)',
         [horarioId]
       )
       return rows

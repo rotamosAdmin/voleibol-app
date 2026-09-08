@@ -6,18 +6,43 @@ Cambios de esquema (tablas, funciones, RLS, triggers) se versionan con
 `node-pg-migrate`, no con el CLI de Supabase (`supabase/migrations/` no
 recibe ficheros nuevos desde la techdebt #157 — solo queda como historial).
 
+### `.env.local` apunta a Producción, no a local (trampa conocida)
+
+El script `migrate` de `package.json` es `node-pg-migrate --envPath .env.local
+up`, y `.env.local` tiene su `DATABASE_URL` apuntando al pooler remoto de
+Supabase (Producción) en reposo — es su estado normal, no una configuración
+rota. La base local de verdad es la de `.env.test` (`127.0.0.1:54322`). Por
+tanto **`npm run migrate` a secas aplica en Producción**, no en local, pese a
+lo que pueda sugerir el nombre del script. Para aplicar en local sin tocar
+`.env.local`, hay que forzar la variable en línea (dotenv no sobrescribe una
+env var ya definida):
+
+```
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+  npx node-pg-migrate up --envPath .env.local
+```
+
+Antes de aplicar nada, `npx node-pg-migrate up --envPath <env> --dry-run` lista
+lo pendiente sin tocar la base — usarlo siempre para confirmar qué entorno se
+va a tocar de verdad.
+
+**Claude Code nunca ejecuta estos comandos** (ni el `dry-run` de aplicación real,
+ni `migrate`, ni `migrate:down`, contra ningún entorno) — ver "Ejecución de SQL y
+migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración, y
+usar `--dry-run` solo para informar. El usuario aplica los cambios.
+
 Cuando una tarea modifica SQL:
 
 1. Crear la migración: `npx node-pg-migrate create <nombre> -j sql`
 2. Escribir el cambio en `migrations/<timestamp>_<nombre>.sql` (secciones
    `-- Up Migration` / `-- Down Migration`)
-3. Aplicar en local: `npm run migrate`
+3. El usuario aplica en local (override de `DATABASE_URL` de arriba)
 4. Ejecutar tests
-5. Aplicar en Producción: `npm run migrate` con `DATABASE_URL` apuntando a
-   Producción (o el mecanismo de despliegue configurado)
+5. El usuario aplica en Producción, como paso deliberado y separado
 6. Actualizar docs/schema.sql
 
-Para deshacer la última migración en local: `npm run migrate:down`.
+Para deshacer la última migración en local: `npm run migrate:down` (con el mismo
+override de `DATABASE_URL`) — lo ejecuta el usuario, no Claude Code.
 
 Supabase local (`supabase start`) se sigue usando para Auth, Storage y el
 resto de servicios de la plataforma — solo el versionado del esquema de

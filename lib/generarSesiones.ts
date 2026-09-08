@@ -11,7 +11,7 @@ type FilaSesionHoy = {
   balones_perdidos: number | null
   estado: string
   motivo_cancelacion: string | null
-  horario_recurrente_id: string | null
+  horario_planificado_id: string | null
   entrenador_asignado_id: string | null
   entrenador_real_id: string | null
   equipo_nombre: string
@@ -36,7 +36,7 @@ function reformatearSesion(fila: FilaSesionHoy) {
     balones_perdidos: fila.balones_perdidos,
     estado: fila.estado,
     motivo_cancelacion: fila.motivo_cancelacion,
-    horario_recurrente_id: fila.horario_recurrente_id,
+    horario_planificado_id: fila.horario_planificado_id,
     entrenador_asignado_id: fila.entrenador_asignado_id,
     entrenador_real_id: fila.entrenador_real_id,
     equipos: {
@@ -54,7 +54,7 @@ function reformatearSesion(fila: FilaSesionHoy) {
 }
 
 /**
- * Comprueba los horarios recurrentes de HOY para este entrenador y, si
+ * Comprueba los horarios planificados de HOY para este entrenador y, si
  * todavía no existe una sesión generada para alguno de ellos, la crea —
  * calculando el tipo de balón correcto (V4000 o V5000) según el tipo de
  * liga del equipo. Si la ocurrencia de hoy tenía una cancelación pendiente
@@ -84,7 +84,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
       tipo_liga: string | null
     }>(
       `select h.id, h.equipo_id, h.cancha_id, h.hora_inicio, h.duracion_minutos, h.entrenador_habitual_id, eq.tipo_liga
-       from horarios_recurrentes h
+       from horarios_planificados h
        join equipos eq on eq.id = h.equipo_id
        where h.entrenador_habitual_id = $1
          and h.dia_semana = $2
@@ -96,13 +96,13 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
     let incidenciasParaNotificar: string[] = []
 
     if (horarios.length > 0) {
-      const { rows: cancelacionesHoy } = await client.query<{ horario_recurrente_id: string; motivo: string }>(
-        `select horario_recurrente_id, motivo
+      const { rows: cancelacionesHoy } = await client.query<{ horario_planificado_id: string; motivo: string }>(
+        `select horario_planificado_id, motivo
          from horarios_ocurrencias_canceladas
-         where fecha = $1 and horario_recurrente_id = any($2::uuid[])`,
+         where fecha = $1 and horario_planificado_id = any($2::uuid[])`,
         [fechaISO, horarios.map((h) => h.id)]
       )
-      const motivoPorHorario = new Map(cancelacionesHoy.map((c) => [c.horario_recurrente_id, c.motivo]))
+      const motivoPorHorario = new Map(cancelacionesHoy.map((c) => [c.horario_planificado_id, c.motivo]))
 
       const idsInsertados: string[] = []
       for (const horario of horarios) {
@@ -122,11 +122,11 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
 
         const { rows: insertado } = await client.query<{ id: string }>(
           `insert into sesiones (
-             horario_recurrente_id, equipo_id, cancha_id,
+             horario_planificado_id, equipo_id, cancha_id,
              entrenador_asignado_id, entrenador_real_id,
              fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado, motivo_cancelacion
            ) values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10)
-           on conflict (horario_recurrente_id, fecha_hora) do nothing
+           on conflict (horario_planificado_id, fecha_hora) do nothing
            returning id`,
           [
             horario.id,
@@ -149,7 +149,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
       // duplicado.
       if (motivoPorHorario.size > 0) {
         await client.query(
-          `delete from horarios_ocurrencias_canceladas where fecha = $1 and horario_recurrente_id = any($2::uuid[])`,
+          `delete from horarios_ocurrencias_canceladas where fecha = $1 and horario_planificado_id = any($2::uuid[])`,
           [fechaISO, [...motivoPorHorario.keys()]]
         )
       }
@@ -171,7 +171,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
     const { rows: sesionesDeHoy } = await client.query<FilaSesionHoy>(
       `select
          s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, s.motivo_cancelacion,
-         s.horario_recurrente_id, s.entrenador_asignado_id, s.entrenador_real_id,
+         s.horario_planificado_id, s.entrenador_asignado_id, s.entrenador_real_id,
          eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
          eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,

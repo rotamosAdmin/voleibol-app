@@ -27,7 +27,7 @@ describe('GET /api/exportar-horarios', () => {
     if (errorCancha || !cancha) throw new Error(`No se pudo crear la cancha de prueba: ${errorCancha?.message}`)
 
     const { error: errorHorario } = await admin
-      .from('horarios_recurrentes')
+      .from('horarios_planificados')
       .insert({ equipo_id: equipo.id, cancha_id: cancha.id, dia_semana: 1, hora_inicio: '17:00' })
     if (errorHorario) throw new Error(`No se pudo crear el horario de prueba: ${errorHorario.message}`)
 
@@ -41,7 +41,7 @@ describe('GET /api/exportar-horarios', () => {
       expect(csv).toContain(nombreEquipo)
       expect(csv).toContain('17:00')
     } finally {
-      await admin.from('horarios_recurrentes').delete().eq('equipo_id', equipo.id)
+      await admin.from('horarios_planificados').delete().eq('equipo_id', equipo.id)
       await admin.from('equipos').delete().eq('id', equipo.id)
       await admin.from('pabellones').delete().eq('id', pabellon.id) // cascada: borra también la cancha
     }

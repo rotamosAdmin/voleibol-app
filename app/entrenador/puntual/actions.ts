@@ -34,7 +34,7 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
       equipo_tipo_liga: string | null
     }>(
       `select h.equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga
-       from horarios_recurrentes h
+       from horarios_planificados h
        join equipos eq on eq.id = h.equipo_id
        where h.entrenador_habitual_id = $1`,
       [usuarioId]

@@ -85,7 +85,7 @@ export default async function PaginaCuadranteEntrenador({
            eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
            eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
            ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
-         from horarios_recurrentes h
+         from horarios_planificados h
          join equipos eq on eq.id = h.equipo_id
          left join canchas ca on ca.id = h.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id`
@@ -109,7 +109,7 @@ export default async function PaginaCuadranteEntrenador({
 
       const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
         ? await client.query(
-            'select horario_recurrente_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_recurrente_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
+            'select horario_planificado_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
             [horarioIds, inicioSemana, finSemana]
           )
         : { rows: [] as any[] }
@@ -118,15 +118,15 @@ export default async function PaginaCuadranteEntrenador({
       // app/entrenador/sesion/[id]/page.tsx): un entrenador cualquiera solo
       // ve, de las sesiones ya materializadas, las suyas (asignado/real) o
       // las de un equipo donde es segundo — el resto de horarios se siguen
-      // mostrando (vienen de horarios_recurrentes, sin esa restricción),
+      // mostrando (vienen de horarios_planificados, sin esa restricción),
       // solo que sin saber si están cancelados o quién los lleva de hecho
       // (mismo comportamiento exacto que con RLS antes de esta migración,
       // no se amplía como efecto colateral).
       const { rows: sesionesMaterializadas } = horarioIds.length > 0
         ? await client.query(
-            `select s.id, s.estado, s.motivo_cancelacion, s.horario_recurrente_id, s.fecha_hora, s.entrenador_real_id, s.duracion_minutos
+            `select s.id, s.estado, s.motivo_cancelacion, s.horario_planificado_id, s.fecha_hora, s.entrenador_real_id, s.duracion_minutos
              from sesiones s
-             where s.horario_recurrente_id = any($1::uuid[])
+             where s.horario_planificado_id = any($1::uuid[])
                and s.fecha_hora >= $2 and s.fecha_hora < $3
                and (
                  s.entrenador_asignado_id = $4 or s.entrenador_real_id = $4 or es_admin()
@@ -142,10 +142,10 @@ export default async function PaginaCuadranteEntrenador({
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
 
   const motivoOcurrenciaPorClave = new Map(
-    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_recurrente_id}_${o.fecha}`, o.motivo])
+    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
   )
   const sesionesPorOcurrencia = new Map(
-    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_recurrente_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
 
   // El nombre de cada entrenador implicado (principal/secundario del
@@ -204,7 +204,7 @@ export default async function PaginaCuadranteEntrenador({
   const huecoLibrePorOcurrencia = new Map<string, boolean>()
   await Promise.all(
     (ocurrenciasCanceladas ?? []).map(async (o: any) => {
-      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_recurrente_id)
+      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_planificado_id)
       if (!horario) return
       const fechaHoraISO = construirFechaHora(o.fecha, horario.hora_inicio.slice(0, 5))
       const { data: conflictos } = await supabase.rpc('comprobar_conflicto_horario', {
@@ -212,7 +212,7 @@ export default async function PaginaCuadranteEntrenador({
         p_fecha_hora: fechaHoraISO,
         p_duracion_minutos: horario.duracion_minutos ?? 90,
       })
-      huecoLibrePorOcurrencia.set(`${o.horario_recurrente_id}_${o.fecha}`, !(conflictos && conflictos.length > 0))
+      huecoLibrePorOcurrencia.set(`${o.horario_planificado_id}_${o.fecha}`, !(conflictos && conflictos.length > 0))
     })
   )
 
@@ -294,7 +294,7 @@ export default async function PaginaCuadranteEntrenador({
         // debe reflejar sesiones.duracion_minutos cuando ya hay sesión
         // materializada (puede diferir de la del horario si esta se editó
         // después — patrón de snapshot ya usado en el resto de la app), y
-        // horarios_recurrentes.duracion_minutos si aún no la hay.
+        // horarios_planificados.duracion_minutos si aún no la hay.
         const duracionMinutosEmail = sesionMaterializada
           ? sesionMaterializada.duracion_minutos ?? duracionMin
           : duracionMin

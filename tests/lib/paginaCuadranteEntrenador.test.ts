@@ -11,7 +11,7 @@ import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 // está protegida por las mismas 2 policies que app/entrenador/sesion/[id]/page.tsx
 // (asignado/real/admin, o segundo entrenador del equipo) — un entrenador
 // cualquiera NO ve el estado real de una sesión ajena, aunque el horario en
-// sí (de horarios_recurrentes, "Lectura para autenticados") se siga
+// sí (de horarios_planificados, "Lectura para autenticados") se siga
 // mostrando igual para todos. Se replica ese filtro exacto, no se amplía.
 
 async function crearCanchaDePrueba(): Promise<string> {
@@ -48,7 +48,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
-    await admin.from('horarios_recurrentes').insert({
+    await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
       dia_semana: 1, // lunes
@@ -72,7 +72,7 @@ describe('PaginaCuadranteEntrenador', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, entrenador_principal_id: idPrincipal })
     const horarioId = (
       await admin
-        .from('horarios_recurrentes')
+        .from('horarios_planificados')
         .insert({
           equipo_id: equipoId,
           cancha_id: canchaId,
@@ -87,7 +87,7 @@ describe('PaginaCuadranteEntrenador', () => {
     ).data!.id as string
 
     await admin.from('sesiones').insert({
-      horario_recurrente_id: horarioId,
+      horario_planificado_id: horarioId,
       equipo_id: equipoId,
       cancha_id: canchaId,
       entrenador_asignado_id: idPrincipal,

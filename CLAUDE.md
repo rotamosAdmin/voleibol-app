@@ -19,6 +19,30 @@ Nunca inventes tablas, funciones SQL, RLS, endpoints ni comportamiento que no ex
 
 ---
 
+## Ejecución de SQL y migraciones
+
+Regla dura, sin excepciones implícitas: **Claude Code NUNCA ejecuta scripts SQL ni
+comandos de migración** (`npm run migrate`, `npm run migrate:down`,
+`node-pg-migrate` directo, `psql`, o cualquier otra vía que aplique cambios sobre
+una base de datos — local, `.env.test`, o Producción). El usuario los ejecuta
+personalmente. Esto incluye explícitamente `npm run migrate` "en local": pese a lo
+que sugiere `docs/CI.md`, por defecto ese comando apunta a Producción (ver
+`.env.local` vs `.env.test` en `docs/CI.md`) — no asumas que "en local" es seguro.
+
+Claude Code SÍ puede: crear el archivo de migración con `node-pg-migrate create`,
+escribir su contenido (`-- Up Migration` / `-- Down Migration`), y hacer
+`--dry-run` (de solo lectura, no aplica nada) para informar al usuario de qué
+está pendiente.
+
+La única excepción es que el usuario pida expresamente, en ese mismo turno, que
+Claude ejecute un comando concreto contra un entorno concreto — esa autorización
+no se extiende a turnos futuros ni a otros entornos.
+
+(Incidente: 2026-09-08, techdebt #31 — `npm run migrate` se ejecutó pensando que
+apuntaba a local y en realidad aplicó el rename directamente en Producción.)
+
+---
+
 # Documentación del proyecto
 
 | Documento | Cuándo leerlo |

@@ -42,7 +42,7 @@ async function crearHorarioDePrueba(datos: {
 }): Promise<string> {
   const { diaSemana } = fechaHoyEnZonaClub()
   const { data, error } = await admin
-    .from('horarios_recurrentes')
+    .from('horarios_planificados')
     .insert({
       equipo_id: datos.equipoId,
       cancha_id: datos.canchaId,
@@ -67,10 +67,10 @@ describe('asegurarSesionesDeHoy', () => {
 
     const primeraLlamada = await asegurarSesionesDeHoy(idPrincipal)
 
-    const { data: trasPrimera } = await admin.from('sesiones').select('id').eq('horario_recurrente_id', horarioId)
+    const { data: trasPrimera } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
     expect(trasPrimera?.length).toBe(1)
 
-    const nuestraSesion: any = primeraLlamada.find((s: any) => s.horario_recurrente_id === horarioId)
+    const nuestraSesion: any = primeraLlamada.find((s: any) => s.horario_planificado_id === horarioId)
     expect(nuestraSesion).toBeTruthy()
     expect(nuestraSesion.equipos.nombre).toMatch(/Equipo de prueba/)
     expect(nuestraSesion.canchas.nombre).toMatch(/Cancha de prueba/)
@@ -79,7 +79,7 @@ describe('asegurarSesionesDeHoy', () => {
 
     await asegurarSesionesDeHoy(idPrincipal)
 
-    const { data: trasSegunda } = await admin.from('sesiones').select('id').eq('horario_recurrente_id', horarioId)
+    const { data: trasSegunda } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
     expect(trasSegunda?.length).toBe(1)
   })
 
@@ -92,14 +92,14 @@ describe('asegurarSesionesDeHoy', () => {
 
     await admin
       .from('horarios_ocurrencias_canceladas')
-      .insert({ horario_recurrente_id: horarioId, fecha: fechaISO, motivo: 'problema_pabellon' })
+      .insert({ horario_planificado_id: horarioId, fecha: fechaISO, motivo: 'problema_pabellon' })
 
     await asegurarSesionesDeHoy(idPrincipal)
 
     const { data: sesion } = await admin
       .from('sesiones')
       .select('estado, motivo_cancelacion')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .single()
     expect(sesion?.estado).toBe('cancelada')
     expect(sesion?.motivo_cancelacion).toBe('problema_pabellon')
@@ -107,7 +107,7 @@ describe('asegurarSesionesDeHoy', () => {
     const { data: overrideSigueAhi } = await admin
       .from('horarios_ocurrencias_canceladas')
       .select('id')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .maybeSingle()
     expect(overrideSigueAhi).toBeNull()
   })
@@ -135,7 +135,7 @@ describe('asegurarSesionesDeHoy', () => {
     const { data: sesionGenerada } = await admin
       .from('sesiones')
       .select('id, conflicto_aviso')
-      .eq('horario_recurrente_id', horarioId)
+      .eq('horario_planificado_id', horarioId)
       .single()
     expect(sesionGenerada?.conflicto_aviso).not.toBeNull()
 
