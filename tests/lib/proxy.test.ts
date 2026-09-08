@@ -45,6 +45,14 @@ describe('proxy — perfil desactivado a mitad de sesión', () => {
   })
 })
 
+describe('proxy — rutas públicas', () => {
+  it('deja pasar /aceptar-invitacion sin sesión (issue #180)', async () => {
+    const request = new NextRequest('http://localhost/aceptar-invitacion?token=cualquiera')
+    const response = await proxy(request)
+    expect(response.headers.get('location')).toBeNull()
+  })
+})
+
 describe('proxy — expiración de sesiones_autenticacion', () => {
   it('un token de una sesión ya expirada se trata como no autenticado', async () => {
     const idAjeno = (

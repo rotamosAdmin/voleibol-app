@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
-import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { enviarInvitacion } from '@/lib/auth/invitacion'
+
+const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
 
 export async function POST(peticion: Request) {
   // 1. Comprobar que quien llama está autenticado
@@ -18,36 +20,62 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'Nombre y email son obligatorios' }, { status: 400 })
   }
 
-  // 3. Comprobar en la misma transacción que quien llama es admin y que no
-  //    exista ya alguien con ese mismo nombre (evitamos así el error
-  //    genérico de Supabase si el trigger interno choca con la restricción
-  //    de unicidad al crear el perfil)
-  const { esAdmin, existente } = await conTransaccion(async (client) => {
-    const { rows: filasAdmin } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    const esAdmin = !!filasAdmin[0]?.es_admin
-    if (!esAdmin) return { esAdmin, existente: false }
+  const nombreTrim = nombre.trim()
+  const emailTrim = email.trim()
 
-    const { rows } = await client.query('select id from perfiles where nombre ilike $1 limit 1', [nombre.trim()])
-    return { esAdmin, existente: rows.length > 0 }
-  }, usuarioId)
+  // 3-4. En la misma transacción: comprobar que quien llama es admin y crear
+  //    el perfil (rol 'entrenador' por defecto, sin password_hash todavía);
+  //    luego enviar la invitación. Todo dentro de un único try/catch — un
+  //    fallo sin capturar aquí (BD o envío del email) llegaba a la consola
+  //    del navegador como una respuesta vacía ("Unexpected end of JSON
+  //    input") en vez de un error legible (issue #180, detectado en prueba
+  //    manual tras el despliegue).
+  try {
+    // Comprobamos nombre y email duplicados a mano para dar un mensaje
+    // claro en vez del error genérico del índice único de la BD
+    // (perfiles_nombre_unico / perfiles_email_unico — issue #180) si dos
+    // invitaciones chocaran.
+    const resultado = await conTransaccion(async (client) => {
+      const { rows: filasAdmin } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      const esAdmin = !!filasAdmin[0]?.es_admin
+      if (!esAdmin) return { esAdmin, error: null, perfilId: null }
 
-  if (!esAdmin) {
-    return NextResponse.json({ error: 'Solo un administrador puede invitar entrenadores' }, { status: 403 })
+      const { rows: existentes } = await client.query(
+        'select 1 from perfiles where nombre ilike $1 or email ilike $2 limit 1',
+        [nombreTrim, emailTrim]
+      )
+      if (existentes.length > 0) {
+        return { esAdmin, error: ERROR_DUPLICADO, perfilId: null }
+      }
+
+      const { rows } = await client.query<{ id: string }>(
+        'insert into perfiles (nombre, email) values ($1, $2) returning id',
+        [nombreTrim, emailTrim]
+      )
+      return { esAdmin, error: null, perfilId: rows[0].id }
+    }, usuarioId)
+
+    if (!resultado.esAdmin) {
+      return NextResponse.json({ error: 'Solo un administrador puede invitar entrenadores' }, { status: 403 })
+    }
+
+    if (resultado.error || !resultado.perfilId) {
+      return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
+    }
+
+    await enviarInvitacion(resultado.perfilId, emailTrim, nombreTrim)
+
+    return NextResponse.json({ ok: true })
+  } catch (error) {
+    const pgError = error as { code?: string }
+    if (pgError.code === '23505') {
+      return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
+    }
+
+    console.error('Error al invitar entrenador:', error)
+    return NextResponse.json(
+      { error: 'No se ha podido invitar al entrenador: ' + (error as Error).message },
+      { status: 500 }
+    )
   }
-
-  if (existente) {
-    return NextResponse.json({ error: 'Ya existe una persona con ese nombre. Usa uno distinto.' }, { status: 400 })
-  }
-
-  // 4. Invitar al usuario (Supabase le envía un email para que ponga su contraseña)
-  const supabaseAdmin = crearClienteSupabaseAdmin()
-  const { error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email.trim(), {
-    data: { nombre: nombre.trim() },
-  })
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 })
-  }
-
-  return NextResponse.json({ ok: true })
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import nodemailer from 'nodemailer'
-import { iniciarSesion, solicitarRecuperacion, restablecerContrasena } from '@/lib/actions/auth'
+import { iniciarSesion, solicitarRecuperacion, restablecerContrasena, aceptarInvitacion } from '@/lib/actions/auth'
+import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
@@ -29,6 +30,8 @@ vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
 const ERROR_CREDENCIALES = 'Email o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
   'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
+const ERROR_INVITACION_CADUCADA =
+  'No se ha podido activar la cuenta. El enlace puede haber caducado — pide al administrador que te invite de nuevo.'
 const PASSWORD_CORRECTA = 'Correcta1234!'
 
 beforeEach(() => {
@@ -196,6 +199,83 @@ describe('restablecerContrasena', () => {
     const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
 
     expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
+    expect(await contarSesiones(id)).toBe(0)
+
+    await borrarUsuarioDePrueba(id)
+  })
+})
+
+// Cubre la sub-issue 120.4 (issue #180): aceptarInvitacion() reutiliza el
+// mismo mecanismo que restablecerContrasena() (token de un solo uso, tipo
+// 'invitacion' en vez de 'recuperacion' — ver fijarContrasenaDesdeToken()
+// en lib/actions/auth.ts).
+describe('aceptarInvitacion', () => {
+  it('token válido: fija el hash, crea sesión y consume el token', async () => {
+    const { id, email } = await crearPerfilDePrueba(null)
+    await enviarInvitacion(id, email, 'Entrenador de prueba')
+    const token = tokenDelUltimoEmail()
+
+    const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(1)
+
+    const passwordHash = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ password_hash: string }>(
+        'select password_hash from perfiles where id = $1',
+        [id]
+      )
+      return rows[0].password_hash
+    })
+    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
+    const { id, email } = await crearPerfilDePrueba(null)
+    await enviarInvitacion(id, email, 'Entrenador de prueba')
+    const token = tokenDelUltimoEmail()
+    await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
+
+    const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'OtraClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('token inexistente: devuelve enlace caducado', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      aceptarInvitacion(randomUUID(), 'NuevaClave1234!')
+    )
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
+  })
+
+  it('un token de recuperación no sirve para aceptar una invitación', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+
+    const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('perfil desactivado antes de aceptar: el token no permite fijar contraseña', async () => {
+    const { id, email } = await crearPerfilDePrueba(null)
+    await enviarInvitacion(id, email, 'Entrenador de prueba')
+    const token = tokenDelUltimoEmail()
+    await conTransaccion(async (client) => {
+      await client.query('update perfiles set activo = false where id = $1', [id])
+    })
+
+    const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
     expect(await contarSesiones(id)).toBe(0)
 
     await borrarUsuarioDePrueba(id)

@@ -13,6 +13,7 @@ const RUTAS_PUBLICAS = [
   '/login',
   '/recuperar-contrasena',
   '/restablecer-contrasena',
+  '/aceptar-invitacion',
 ]
 
 function borrarCookieSesion(response: NextResponse) {
@@ -28,10 +29,11 @@ export async function proxy(request: NextRequest) {
   // Un perfil desactivado a mitad de sesión pierde el acceso en su siguiente
   // petición a una ruta protegida, exactamente igual que un no autenticado y
   // sin ningún indicio del motivo (issue #8). Las rutas públicas no entran
-  // aquí: /login, /recuperar-contrasena y /restablecer-contrasena ya hacen
-  // su propia comprobación de `activo` con su mensaje genérico específico —
-  // cerrar la sesión ya desde aquí les rompería esa comprobación (p. ej.
-  // /restablecer-contrasena depende de la sesión temporal del enlace).
+  // aquí: /login, /recuperar-contrasena, /restablecer-contrasena y
+  // /aceptar-invitacion ya hacen su propia comprobación de `activo` con su
+  // mensaje genérico específico — cerrar la sesión ya desde aquí les
+  // rompería esa comprobación (p. ej. /restablecer-contrasena y
+  // /aceptar-invitacion dependen de la sesión temporal del enlace).
   if (usuarioId && !esRutaPublica) {
     const perfil = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [usuarioId])

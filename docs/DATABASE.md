@@ -26,7 +26,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Área | Estado |
 |---|---|
 | RLS | Activo en todas las tablas |
-| Auth | Mixto: login/cierre de sesión (issue #178) y recuperación/restablecimiento (issue #179) con identidad propia; invitación sigue en Supabase Auth |
+| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180) |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Supabase SDK |
 | Migraciones | `node-pg-migrate` (`migrations/`) |
@@ -175,9 +175,9 @@ petición que llegue vía PostgREST— devuelve `NULL`.
 
 ## Supabase SDK
 
-Autenticación: solo invitación de entrenadores (`inviteUserByEmail`,
-pendiente de migrar en la sub-issue 120.4). Storage: subida de fotos de
-incidencias.
+Ya no se usa para autenticación (la invitación de entrenadores migró a
+identidad propia en la sub-issue 120.4, issue #180). Solo queda Storage:
+subida de fotos de incidencias.
 
 ---
 

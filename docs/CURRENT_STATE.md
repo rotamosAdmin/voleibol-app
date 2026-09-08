@@ -211,8 +211,7 @@ Incluye:
 | Módulo | Tecnología |
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
-| Autenticación: login, cierre de sesión, recuperación y restablecimiento | Identidad propia (`perfiles.password_hash`, `sesiones_autenticacion`, `tokens_credencial`) |
-| Autenticación: invitación | Supabase Auth |
+| Autenticación: login, cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`perfiles.password_hash`, `sesiones_autenticacion`, `tokens_credencial`) |
 | Subida de fotos de incidencias | Supabase Storage |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.
