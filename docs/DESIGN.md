@@ -450,9 +450,13 @@ Aplicar overlay verde oscuro al 65–75%.
 
 Nunca usar ilustraciones de IA.
 
-Pendiente para la Fase 4.1 (issue #202): conseguir una fotografía real de
-jugadoras/jugadores del club — hasta entonces, usar un fondo sólido en vez
-de una imagen genérica o generada por IA.
+**Implementado en la Fase 4.1 (issue #202):** `layout/AuthLayout.tsx` usa
+`public/login-hero.png` (foto real de jugadoras/jugadores del club, aportada
+como adjunto en la issue #202) como fondo del panel foto de login,
+recuperación, restablecimiento y aceptación de invitación, con overlay
+`bg-club/70`. Si ese archivo no existe en `public/`, el panel cae a
+`bg-club` sólido (sin icono de imagen rota) — no depende de una imagen
+genérica ni generada por IA.
 
 ---
 
