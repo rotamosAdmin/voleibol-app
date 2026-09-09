@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
+import { Calendar, Plus, TriangleAlert } from 'lucide-react'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -65,21 +66,21 @@ export default async function LayoutEntrenador({ children }: { children: React.R
               href="/entrenador/cuadrante"
               className="text-xs md:text-sm font-medium text-white border border-white/40 bg-white/10 rounded-full px-3 py-1.5 hover:bg-white/20 transition-colors flex items-center gap-1.5"
             >
-              <span aria-hidden="true">📅</span>
+              <Calendar size={16} aria-hidden="true" />
               Cuadrante
             </Link>
             <Link
               href="/entrenador/puntual"
               className="text-xs md:text-sm font-medium text-white border border-white/40 bg-white/10 rounded-full px-3 py-1.5 hover:bg-white/20 transition-colors flex items-center gap-1.5"
             >
-              <span aria-hidden="true">+</span>
+              <Plus size={16} aria-hidden="true" />
               <span className="hidden sm:inline">Entrenamiento</span> puntual
             </Link>
             <Link
               href="/entrenador/incidencia/nueva"
               className="text-xs md:text-sm font-medium text-white border border-white/40 bg-white/10 rounded-full px-3 py-1.5 hover:bg-white/20 transition-colors flex items-center gap-1.5"
             >
-              <span aria-hidden="true">⚠️</span>
+              <TriangleAlert size={16} aria-hidden="true" />
               <span className="hidden sm:inline">Incidencia</span> general
             </Link>
             <BotonCerrarSesion />

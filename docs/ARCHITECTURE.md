@@ -55,7 +55,11 @@ voleibol-app/
 │   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación, restablecimiento y aceptación de invitación — todo con el mecanismo propio desde la 120.4 (issue #180). restablecerContrasena()/aceptarInvitacion() comparten el helper interno fijarContrasenaDesdeToken().
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
+├── lib/design/                 # Design tokens (colores, espaciado, tipografía, radios) — épica #72, issue #96. Fuente única de verdad de docs/DESIGN.md; los colores se replican en @theme (app/globals.css) para las utilidades de Tailwind.
+├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector) — épica #72, issue #96. Presentacionales, sin lógica de negocio; ninguno se usa todavía desde app/admin o app/entrenador (eso llega con las Fases 4.x de la épica).
+├── layout/AppLayout.tsx          # Estructura maestra (cabecera + navegación + contenido) para las pantallas que migren a components/ui — épica #72, issue #96.
 ├── app/
+│   ├── design-system/page.tsx  # Referencia visual interna de components/ui (docs/DESIGN.md) — solo development, 404 en producción. No enlazada desde ninguna pantalla.
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
 │   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions.
@@ -123,6 +127,7 @@ voleibol-app/
 | `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato (p. ej. `fecha_hora.slice(0, 10)`) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` — flujo vigente para cambios de esquema desde la techdebt #157 (sustituye a `supabase/migrations/`, que queda solo como historial) |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
+| `lucide-react` | ^1.43.0 | Iconos del Design System V2 (única librería de iconos permitida, `docs/DESIGN.md` §16) — épica #72, issue #96 |
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
 | `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
 | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | ^16 / ^14 / ^7 / — | Tests funcionales de componentes (techdebt #68) |
