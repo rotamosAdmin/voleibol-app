@@ -69,7 +69,7 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
   it('camino feliz: llama a crearIncidencia con pabellón/cancha y muestra la confirmación', async () => {
     const usuario = userEvent.setup()
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
-    vi.mocked(crearIncidencia).mockResolvedValue({ ok: true, avisoFoto: null })
+    vi.mocked(crearIncidencia).mockResolvedValue({ ok: true, id: 'incidencia-1', avisoFoto: null })
     render(<FormularioIncidencia />)
     await screen.findByText('Incidencia general')
 

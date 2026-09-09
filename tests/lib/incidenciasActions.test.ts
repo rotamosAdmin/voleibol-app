@@ -115,7 +115,7 @@ describe('crearIncidencia', () => {
         fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true, avisoFoto: null })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
 
     const { data: creada } = await admin.from('incidencias').select('reportado_por, tipo').eq('sesion_id', sesionId).single()
     expect(creada?.reportado_por).toBe(idPrincipal)
@@ -165,7 +165,7 @@ describe('crearIncidencia', () => {
         fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true, avisoFoto: null })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
   })
 
   it('cualquier entrenador autenticado puede reportar una incidencia general (sin sesión ni partido)', async () => {
@@ -184,7 +184,7 @@ describe('crearIncidencia', () => {
         fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: true, avisoFoto: null })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
   })
 
   it('sin sesión de usuario devuelve "No autenticado" sin llegar a comprobar el permiso', async () => {
@@ -227,8 +227,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
     const { data } = await admin
       .from('incidencias')
       .select('foto_url, foto_error')
-      .order('fecha_hora', { ascending: false })
-      .limit(1)
+      .eq('id', resultado.id)
       .single()
     return data as { foto_url: string | null; foto_error: string | null }
   }
@@ -238,7 +237,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
-    expect(resultado).toEqual({ ok: true, avisoFoto: null })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
     expect(storageUpload).toHaveBeenCalledTimes(1)
     const fila = await fotoUrlYErrorDe(resultado)
     expect(fila.foto_url).toBe('https://storage.test/incidencias/foto.jpg')
@@ -251,7 +250,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
-    expect(resultado).toEqual({ ok: true, avisoFoto: 'No se ha podido subir: fallo de red' })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: 'No se ha podido subir: fallo de red' })
     const fila = await fotoUrlYErrorDe(resultado)
     expect(fila.foto_url).toBeNull()
     expect(fila.foto_error).toBe('No se ha podido subir: fallo de red')
@@ -265,6 +264,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
 
     expect(resultado).toEqual({
       ok: true,
+      id: expect.any(String),
       avisoFoto: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.',
     })
     expect(storageUpload).not.toHaveBeenCalled()
