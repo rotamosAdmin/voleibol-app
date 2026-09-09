@@ -85,6 +85,25 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
+## Cierre automático de sesiones
+
+**Estado:** Implementado
+
+### Incluye
+
+- Una sesión `pendiente`/`en_curso` cuya hora de finalización quedó hace más de 60 minutos y que nadie ha finalizado manualmente pasa a `finalizada` sin intervención humana.
+- Queda constancia auditable de que el cierre fue del sistema, no del entrenador, y de que no se ha podido verificar la cantidad de balones que deja la sesión al acabar.
+- Disparador programado sustituible sin tocar código de la aplicación (hoy un workflow de GitHub Actions).
+
+### Archivos principales
+
+- `lib/cerrarSesionesVencidas.ts`
+- `app/api/cerrar-sesiones-vencidas/route.ts`
+- `.github/workflows/cerrar-sesiones-vencidas.yml`
+- `app/entrenador/sesion/[id]/PantallaSesion.tsx`
+
+---
+
 ## Reasignación de entrenadores
 
 **Estado:** Implementado

@@ -71,16 +71,17 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe.
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` (retirado temporalmente porque, sin despliegue, disparaba cada 15 min contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting.
 
 **Archivos afectados**
 
 - Configuración del proveedor de hosting
 - Variables de entorno
+- .github/workflows/cerrar-sesiones-vencidas.yml
 
 **Impacto**
 
-Permite utilizar la aplicación fuera del entorno de desarrollo local.
+Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32) empiece a ejecutarse solo, sin depender de disparos manuales (`workflow_dispatch`).
 
 ## Prioridad media
 

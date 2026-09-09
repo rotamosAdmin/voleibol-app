@@ -34,6 +34,7 @@ voleibol-app/
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios planificados, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
 │   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
+│   ├── cerrarSesionesVencidas.ts # cerrarSesionesVencidas() (issue #32): un único UPDATE con CTE marca 'finalizada' toda sesión 'pendiente'/'en_curso' cuya fecha_hora + duracion_minutos quedó hace más de 60 minutos, e inserta una fila en historial_cierres_automaticos por cada una — la sola existencia de esa fila es la prueba auditable de que el cierre fue del sistema, no del entrenador; el WHERE estado IN (...) del propio UPDATE evita condición de carrera con un cierre manual simultáneo. Invocada por app/api/cerrar-sesiones-vencidas/route.ts, sin relación con lib/generarSesiones.ts.
 │   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts y auth/recuperacion.ts (extraída en la sub-issue 120.3, issue #179).
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
@@ -85,7 +86,8 @@ voleibol-app/
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
-│   │   └── importar-horarios/route.ts   # POST — importa horarios planificados desde CSV (admin only)
+│   │   ├── importar-horarios/route.ts   # POST — importa horarios planificados desde CSV (admin only)
+│   │   └── cerrar-sesiones-vencidas/route.ts # POST — cierra sesiones vencidas (issue #32); sin sesión de usuario, protegida por Authorization: Bearer CRON_SECRET, pensada para ser invocada por cualquier disparador programado externo (hoy .github/workflows/cerrar-sesiones-vencidas.yml)
 │   ├── globals.css              # Paleta de marca (variables CSS) + restos del scaffold de create-next-app
 │   ├── favicon.ico / icon.png
 ├── public/
@@ -318,6 +320,20 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | `/api/entrenadores` | POST | admin | Invita un entrenador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). |
+| `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
+
+**Endpoint de mantenimiento sin dependencia de un proveedor concreto (issue
+#32):** `/api/cerrar-sesiones-vencidas` no conoce ni le importa quién lo
+invoca, solo exige el secreto compartido — el contrato es "HTTP POST +
+`Authorization: Bearer <CRON_SECRET>`", no algo específico de GitHub. El
+workflow `.github/workflows/cerrar-sesiones-vencidas.yml` (cron cada 15 min)
+es hoy el único disparador, pero es deliberadamente desechable: cambiar de
+herramienta de cron en el futuro (otro proveedor de CI, un servicio externo
+de cron HTTP) solo implica sustituir ese workflow, sin tocar `route.ts` ni
+`lib/cerrarSesionesVencidas.ts`. Se descartó `pg_cron` (evita una
+dependencia de infraestructura específica de Supabase, la misma que la
+épica #120 retiró de Auth) y Vercel Cron (el plan gratuito Hobby solo
+permite granularidad diaria, insuficiente para un margen de 60 minutos).
 
 **Server Actions** (`'use server'`, techdebt #118, cerrada): primera fase
 de la épica #33 ("Independencia de Supabase") — todo Client Component que

@@ -50,6 +50,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_balones | Auditoría de balones |
 | historial_reasignaciones | Auditoría de cambios de entrenador |
 | historial_cancelaciones | Auditoría de cancelaciones |
+| historial_cierres_automaticos | Auditoría de cierres automáticos de sesión (issue #32) |
 | horarios_ocurrencias_canceladas | Cancelaciones futuras |
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
@@ -87,10 +88,11 @@ Puede:
 
 **Estado:** Activo en todas las tablas.
 
-`sesiones_autenticacion` y `tokens_credencial` no tienen ninguna policy (RLS
-activo sin excepciones): son de uso exclusivo del driver Postgres directo
-(`lib/db/`), que corre como dueño de las tablas y por tanto no está sujeto a
-RLS — ni `anon` ni `authenticated` (PostgREST) deben ver una fila.
+`sesiones_autenticacion`, `tokens_credencial` e `historial_cierres_automaticos`
+no tienen ninguna policy (RLS activo sin excepciones): son de uso exclusivo
+del driver Postgres directo (`lib/db/`), que corre como dueño de las tablas
+y por tanto no está sujeto a RLS — ni `anon` ni `authenticated` (PostgREST)
+deben ver una fila.
 
 **RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
 issue #181, cierre de la épica #120):** como esa conexión corre como dueño

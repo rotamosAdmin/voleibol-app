@@ -29,6 +29,7 @@ type Sesion = {
   entrenador_real_id: string | null
   nota_horario_real: string | null
   conflicto_aviso: string | null
+  comentario_cierre_automatico: string | null
   equipos: { nombre: string } | null
   canchas: { nombre: string; pabellones: { nombre: string } | null } | null
   entrenador_real: { nombre: string } | null
@@ -289,6 +290,12 @@ export default function PantallaSesion({
             {sesion.tipo_balon === 'v5000' ? 'V5000' : 'V4000'}
           </span>
         </div>
+
+        {finalizada && sesion.comentario_cierre_automatico && (
+          <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 mb-2">
+            ⏱️ {sesion.comentario_cierre_automatico}
+          </p>
+        )}
 
         {conflictoAviso && (
           <p className="text-xs text-[var(--rojo)] bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-2">
