@@ -56,16 +56,17 @@ voleibol-app/
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── lib/design/                 # Design tokens (colores, espaciado, tipografía, radios) — épica #72, issue #96. Fuente única de verdad de docs/DESIGN.md; los colores se replican en @theme (app/globals.css) para las utilidades de Tailwind.
-├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector) — épica #72, issue #96. Presentacionales, sin lógica de negocio; ninguno se usa todavía desde app/admin o app/entrenador (eso llega con las Fases 4.x de la épica).
-├── layout/AppLayout.tsx          # Estructura maestra (cabecera + navegación + contenido) para las pantallas que migren a components/ui — épica #72, issue #96.
+├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector) — épica #72, issue #96. Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1), todavía no desde app/admin o app/entrenador (eso llega con el resto de las Fases 4.x de la épica).
+├── layout/AppLayout.tsx          # Estructura maestra (cabecera + navegación + contenido) para las pantallas autenticadas que migren a components/ui — épica #72, issue #96.
+├── layout/AuthLayout.tsx         # Shell de las 4 pantallas pre-login (panel foto con overlay verde + panel de formulario) — épica #72, issue #202 (Fase 4.1). No es AppLayout: no hay cabecera/navegación de usuario autenticado.
 ├── app/
 │   ├── design-system/page.tsx  # Referencia visual interna de components/ui (docs/DESIGN.md) — solo development, 404 en producción. No enlazada desde ninguna pantalla.
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
-│   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions.
-│   ├── recuperar-contrasena/page.tsx # Solicitud de recuperación de contraseña.
-│   ├── restablecer-contrasena/page.tsx # Restablecimiento de contraseña mediante enlace seguro.
-│   ├── aceptar-invitacion/page.tsx # Aceptación de invitación de entrenador: fija la contraseña inicial mediante enlace seguro.
+│   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions, sobre layout/AuthLayout.tsx (issue #202).
+│   ├── recuperar-contrasena/page.tsx # Solicitud de recuperación de contraseña, sobre layout/AuthLayout.tsx (issue #202).
+│   ├── restablecer-contrasena/page.tsx # Restablecimiento de contraseña mediante enlace seguro, sobre layout/AuthLayout.tsx (issue #202).
+│   ├── aceptar-invitacion/page.tsx # Aceptación de invitación de entrenador: fija la contraseña inicial mediante enlace seguro, sobre layout/AuthLayout.tsx (issue #202).
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; cabecera + navegación lateral
 │   │   ├── page.tsx             # Resumen (contadores)

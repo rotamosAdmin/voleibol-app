@@ -3,6 +3,9 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { iniciarSesion } from '@/lib/actions/auth'
+import AuthLayout from '@/layout/AuthLayout'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 
 export default function PaginaLogin() {
   const [email, setEmail] = useState('')
@@ -30,67 +33,42 @@ export default function PaginaLogin() {
   }
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center px-4"
-      style={{ backgroundColor: 'var(--verde-claro)' }}
-    >
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-6">
-          <span className="w-20 h-20 rounded-full bg-white shadow-sm flex items-center justify-center mb-3 overflow-hidden">
-            <img src="/escudo.png" alt="Escudo del club" width={68} height={68} className="object-contain" />
-          </span>
-          <p className="font-display uppercase text-xs tracking-[0.15em] text-[var(--verde-oscuro)]/70">
-            Club Voleibol
-          </p>
-          <h1 className="font-display uppercase text-xl font-semibold tracking-wide text-[var(--verde-oscuro)]">
-            Collado Villalba
-          </h1>
-        </div>
-
-        <form
-          onSubmit={entrar}
-          className="bg-white rounded-2xl shadow-sm border border-[#DCEAD1] p-6"
-        >
-          <label className="block text-sm text-gray-600 mb-1">Email</label>
+    <AuthLayout titulo="Iniciar sesión">
+      <form onSubmit={entrar} className="flex flex-col gap-4">
+        <FormField label="Email" htmlFor="login-email">
           <input
+            id="login-email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2.5 mb-4 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--verde)] focus:border-transparent"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
             placeholder="nombre@club.com"
           />
+        </FormField>
 
-          <label className="block text-sm text-gray-600 mb-1">Contraseña</label>
+        <FormField label="Contraseña" htmlFor="login-contrasena">
           <input
+            id="login-contrasena"
             type="password"
             required
             value={contrasena}
             onChange={(e) => setContrasena(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2.5 mb-4 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--verde)] focus:border-transparent"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
             placeholder="••••••••"
           />
+        </FormField>
 
-          {error && (
-            <p className="text-sm text-[var(--rojo)] mb-4">{error}</p>
-          )}
+        {error && <p className="text-sm font-body text-danger">{error}</p>}
 
-          <button
-            type="submit"
-            disabled={cargando}
-            className="w-full bg-[var(--verde-oscuro)] text-white rounded-lg py-2.5 text-sm font-medium hover:bg-[var(--verde)] transition-colors disabled:opacity-50"
-          >
-            {cargando ? 'Entrando…' : 'Entrar'}
-          </button>
+        <PrimaryButton type="submit" disabled={cargando} className="w-full">
+          {cargando ? 'Entrando…' : 'Entrar'}
+        </PrimaryButton>
 
-          <a
-            href="/recuperar-contrasena"
-            className="block text-center text-xs text-gray-500 mt-4 hover:underline"
-          >
-            ¿Has olvidado tu contraseña?
-          </a>
-        </form>
-      </div>
-    </div>
+        <a href="/recuperar-contrasena" className="block text-center text-sm text-club hover:underline">
+          ¿Has olvidado tu contraseña?
+        </a>
+      </form>
+    </AuthLayout>
   )
 }
