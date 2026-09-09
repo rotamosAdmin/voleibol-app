@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaEntrenamientoPuntual from '@/app/admin/equipos/[id]/FilaEntrenamientoPuntual'
@@ -22,7 +23,9 @@ vi.mock('@/app/admin/equipos/[id]/actions', () => ({
   borrarEntrenamientoPuntual: vi.fn(),
 }))
 
-const PROPS_BASE = {
+type Props = ComponentProps<typeof FilaEntrenamientoPuntual>
+
+const PROPS_BASE: Props = {
   sesionId: 'sesion-1',
   fechaHoraTexto: '05/09/2026 18:00–19:30',
   duracionMin: 90,

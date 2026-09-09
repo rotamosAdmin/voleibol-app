@@ -83,7 +83,7 @@ describe('PaginaImportarHorarios', () => {
   })
 
   describe('descargar plantilla de ejemplo', () => {
-    const crearObjectURL = vi.fn(() => 'blob:mock-url')
+    const crearObjectURL = vi.fn((_blob: Blob) => 'blob:mock-url')
     const revokeObjectURL = vi.fn()
     let clickSpy: ReturnType<typeof vi.spyOn>
     let originalCreate: typeof URL.createObjectURL

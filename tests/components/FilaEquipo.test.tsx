@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaEquipo from '@/app/admin/equipos/FilaEquipo'
@@ -19,7 +20,9 @@ vi.mock('@/app/admin/equipos/actions', () => ({
   borrarEquipo: vi.fn(),
 }))
 
-const EQUIPO = {
+type Equipo = ComponentProps<typeof FilaEquipo>['equipo']
+
+const EQUIPO: Equipo = {
   id: 'equipo-1',
   nombre: 'Infantil femenino A',
   tipo_liga: 'federado',
