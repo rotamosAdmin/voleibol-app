@@ -102,7 +102,7 @@ export async function crearIncidencia(datos: {
   descripcion: string | null
   foto: File | null
   fotoErrorPrevio: string | null
-}): Promise<{ ok: true; avisoFoto: string | null } | { ok: false; error: string }> {
+}): Promise<{ ok: true; id: string; avisoFoto: string | null } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -164,7 +164,7 @@ export async function crearIncidencia(datos: {
     // hacer fetch a /api/notificar-incidencia.
     notificarIncidencia(nuevaIncidenciaId).catch(() => {})
 
-    return { ok: true, avisoFoto: fotoError }
+    return { ok: true, id: nuevaIncidenciaId, avisoFoto: fotoError }
   } catch (error) {
     return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
   }
