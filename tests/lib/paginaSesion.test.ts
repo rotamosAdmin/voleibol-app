@@ -43,7 +43,11 @@ async function crearSesionDePrueba(datos: { equipoId: string; canchaId: string; 
       cancha_id: datos.canchaId,
       entrenador_asignado_id: datos.entrenadorId,
       entrenador_real_id: datos.entrenadorId,
-      fecha_hora: '2026-06-20T10:00:00.000Z',
+      // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
+      // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
+      // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de
+      // este test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
+      fecha_hora: new Date(Date.now() + 60 * 60_000).toISOString(),
       duracion_minutos: 90,
       estado: 'pendiente',
       tipo_balon: 'v4000',

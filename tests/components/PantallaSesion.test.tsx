@@ -56,6 +56,7 @@ function sesionBase(overrides: Record<string, unknown> = {}) {
     entrenador_real_id: 'ent-1',
     nota_horario_real: null,
     conflicto_aviso: null,
+    comentario_cierre_automatico: null,
     equipos: { nombre: 'Alevín A' },
     canchas: { nombre: 'Pista 1', pabellones: { nombre: 'Benlliure' } },
     entrenador_real: null,
@@ -279,5 +280,24 @@ describe('PantallaSesion', () => {
 
     expect(await screen.findByText(/fallo de red/)).toBeInTheDocument()
     expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('muestra el comentario de cierre automático cuando la sesión la finalizó el sistema, no el entrenador (issue #32)', () => {
+    renderPantalla({
+      sesion: sesionBase({
+        estado: 'finalizada',
+        comentario_cierre_automatico:
+          'Sesión finalizada automáticamente por el sistema al superarse 60 minutos desde la hora de finalización ' +
+          'sin registrarse manualmente. No se ha podido verificar la cantidad de balones que deja la sesión al acabar.',
+      }),
+    })
+
+    expect(screen.getByText(/finalizada automáticamente por el sistema/)).toBeInTheDocument()
+  })
+
+  it('no muestra ningún comentario de cierre automático en una sesión finalizada normalmente por el entrenador', () => {
+    renderPantalla({ sesion: sesionBase({ estado: 'finalizada', comentario_cierre_automatico: null }) })
+
+    expect(screen.queryByText(/finalizada automáticamente/)).not.toBeInTheDocument()
   })
 })

@@ -76,16 +76,21 @@ describe('comprobarConflictoHorarioPuntual', () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
+    // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
+    // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
+    // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
+    // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
+    const inicio = Date.now() + 60 * 60_000
     await admin.from('sesiones').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
-      fecha_hora: '2026-06-21T10:00:00.000Z',
+      fecha_hora: new Date(inicio).toISOString(),
       duracion_minutos: 90,
       estado: 'pendiente',
     })
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      comprobarConflictoHorarioPuntual(canchaId, '2026-06-21T10:30:00.000Z', 90)
+      comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90)
     )
     expect(resultado.ok).toBe(true)
     if (resultado.ok) expect(resultado.conflictos.length).toBeGreaterThan(0)
@@ -109,7 +114,7 @@ describe('crearEntrenamientoPuntual', () => {
       crearEntrenamientoPuntual({
         equipoId,
         canchaId,
-        fechaHora: '2026-06-22T10:00:00.000Z',
+        fechaHora: new Date(Date.now() + 60 * 60_000).toISOString(),
         duracionMinutos: 90,
         tipoBalon: 'v4000',
       })
@@ -132,12 +137,17 @@ describe('crearEntrenamientoPuntual', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
 
+    // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
+    // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
+    // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
+    // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
+    const inicioConflicto = Date.now() + 60 * 60_000
     const { data: sesionExistente } = await admin
       .from('sesiones')
       .insert({
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: '2026-06-23T10:00:00.000Z',
+        fecha_hora: new Date(inicioConflicto).toISOString(),
         duracion_minutos: 90,
         estado: 'pendiente',
       })
@@ -148,7 +158,7 @@ describe('crearEntrenamientoPuntual', () => {
       crearEntrenamientoPuntual({
         equipoId,
         canchaId,
-        fechaHora: '2026-06-23T10:30:00.000Z',
+        fechaHora: new Date(inicioConflicto + 30 * 60_000).toISOString(),
         duracionMinutos: 90,
         tipoBalon: 'v4000',
       })
