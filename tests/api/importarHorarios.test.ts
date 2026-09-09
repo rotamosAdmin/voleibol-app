@@ -132,6 +132,49 @@ describe('POST /api/importar-horarios', () => {
     }
   })
 
+  it('issue #164: una fila cuyo equipo ya entrena a la vez en OTRA cancha se importa igual, marcada como "aviso" (no bloquea)', async () => {
+    const datos = await crearDatosDeImportacion()
+    const sufijo = randomUUID()
+    const { data: otroPabellon, error: errorOtroPabellon } = await admin
+      .from('pabellones').insert({ nombre: `Pabellón CSV otra cancha ${sufijo}` }).select('id').single()
+    if (errorOtroPabellon || !otroPabellon) throw new Error(`No se pudo crear el segundo pabellón: ${errorOtroPabellon?.message}`)
+    const { data: otraCancha, error: errorOtraCancha } = await admin
+      .from('canchas').insert({ pabellon_id: otroPabellon.id, nombre: 'Pista 1' }).select('id').single()
+    if (errorOtraCancha || !otraCancha) throw new Error(`No se pudo crear la segunda cancha: ${errorOtraCancha?.message}`)
+
+    try {
+      const { error: errorHorarioExistente } = await admin.from('horarios_planificados').insert({
+        equipo_id: datos.equipoId,
+        cancha_id: otraCancha.id,
+        dia_semana: 1, // Lunes
+        hora_inicio: '10:00',
+      })
+      if (errorHorarioExistente) throw new Error(`No se pudo crear el horario existente: ${errorHorarioExistente.message}`)
+
+      // Misma franja, pero en la cancha de crearDatosDeImportacion() (distinta
+      // de otroPabellon) — no hay colisión de cancha, solo de equipo.
+      const csv =
+        CABECERA_CSV + '\n' +
+        `${datos.nombreEquipo};Lunes;10:00;11:00;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}`
+
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { contenidoCSV: csv } })
+
+      expect(response.status).toBe(200)
+      const cuerpo = await response.json()
+      expect(cuerpo).toMatchObject({ total: 1, ok: 0, avisos: 1, errores: 0 })
+      expect(cuerpo.resultados[0].estado).toBe('aviso')
+      expect(cuerpo.resultados[0].mensaje).toMatch(/ya tiene otro horario planificado en otra cancha/i)
+
+      // A diferencia de un error, la fila SÍ se ha importado.
+      const { data: horarios } = await admin
+        .from('horarios_planificados').select('id').eq('equipo_id', datos.equipoId)
+      expect(horarios).toHaveLength(2)
+    } finally {
+      await limpiarDatosDeImportacion(datos)
+      await admin.from('pabellones').delete().eq('id', otroPabellon.id) // cascada: borra también su cancha
+    }
+  })
+
   it('una fila con conflicto de horario se rechaza solo esa fila, no todo el CSV', async () => {
     // Comportamiento real comprobado en el código (app/api/importar-horarios/route.ts):
     // el bucle procesa cada fila de forma independiente y sigue con `continue`

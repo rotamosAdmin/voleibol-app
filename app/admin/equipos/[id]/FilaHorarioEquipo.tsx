@@ -65,9 +65,10 @@ type Horario = {
 }
 
 export default function FilaHorarioEquipo({
-  horario, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
+  horario, equipoId, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
 }: {
   horario: Horario
+  equipoId: string
   pabellones: Pabellon[]
   entrenadores: Entrenador[]
   nombreCancha: string
@@ -138,7 +139,7 @@ export default function FilaHorarioEquipo({
 
     // Un horario que cruza la medianoche puede solaparse con otro del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, horario.id)
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, horario.id, equipoId)
 
     if (!resultadoConsulta.ok) {
       setProcesando(false)
@@ -158,11 +159,26 @@ export default function FilaHorarioEquipo({
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
-    if (conflictos.length > 0) {
+    const conflictosCancha = conflictos.filter((c: any) => c.motivo === 'cancha')
+    if (conflictosCancha.length > 0) {
       setProcesando(false)
-      const lista = conflictos.map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+      const lista = conflictosCancha.map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
       setError(`No se puede guardar: se solapa con ${lista} en esa misma cancha.`)
       return
+    }
+
+    // Issue #164: el propio equipo ya tiene otro horario planificado a la
+    // vez en otra cancha — no bloquea, solo se pide confirmación.
+    const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
+    if (conflictosEquipo.length > 0) {
+      const lista = conflictosEquipo.map((c: any) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+      const seguro = confirm(
+        `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`
+      )
+      if (!seguro) {
+        setProcesando(false)
+        return
+      }
     }
 
     const entrenadorCambio = entrenadorId !== (horario.entrenador_habitual_id ?? '')

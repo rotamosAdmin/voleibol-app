@@ -60,6 +60,7 @@ function renderFila() {
   return render(
     <FilaHorarioEquipo
       horario={HORARIO}
+      equipoId="equipo-1"
       pabellones={[PABELLON]}
       entrenadores={[ENTRENADOR_ACTUAL, ENTRENADOR_NUEVO]}
       nombreCancha="Pista 1"

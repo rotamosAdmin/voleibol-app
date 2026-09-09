@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaHorario from '@/app/admin/horarios/FilaHorario'
 import { guardarHorario, borrarHorario } from '@/app/admin/horarios/actions'
+import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
   sincronizarEntrenadorSesionPlanificadaHoy,
@@ -12,10 +13,12 @@ import { selectJuntoAEtiqueta } from './helpers/porEtiqueta'
 // FilaHorario es la versión "vista plana" de edición/borrado de un horario
 // planificado (a diferencia de FilaHorarioEquipo, en la ficha de equipo): el
 // cambio de entrenador reutiliza el mismo mecanismo del bug #71/#79
-// (useDecisionCambioEntrenador + ModalConflictoEntrenadorHabitual), pero
-// aquí guardar() no hace ninguna comprobación de solapamiento de horario en
-// cliente antes de guardar — a diferencia de FilaHorarioEquipo, que sí la
-// hace. Estos tests fijan ese contrato tal y como está hoy.
+// (useDecisionCambioEntrenador + ModalConflictoEntrenadorHabitual). Desde el
+// issue #164 sí comprueba (igual que FilaHorarioEquipo) si el propio equipo
+// ya tiene otro horario a la vez en otra cancha, avisando sin bloquear —
+// sigue sin comprobar, en cambio, la colisión de cancha (comportamiento
+// preexistente, fuera de alcance de esa issue). Estos tests fijan ese
+// contrato tal y como está hoy.
 //
 // Migrado a Server Action en la techdebt #118: ya no queda ninguna llamada
 // directa al SDK de Supabase — se mockean app/admin/horarios/actions.ts y
@@ -36,6 +39,14 @@ vi.mock('@/app/admin/horarios/actions', () => ({
 vi.mock('@/lib/actions/horarios', () => ({
   comprobarReasignacionSesionPlanificadaHoy: vi.fn(),
   sincronizarEntrenadorSesionPlanificadaHoy: vi.fn(),
+}))
+
+// Issue #164: comprobarSolapamientoHorarios() (app/admin/equipos/[id]/actions.ts,
+// reutilizada aquí para el aviso "mismo equipo, otra cancha") es una Server
+// Action real — sin mockear, llamarla desde un test de componente revienta
+// con "cookies() called outside a request scope" (no hay petición real).
+vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+  comprobarSolapamientoHorarios: vi.fn(),
 }))
 
 const EQUIPOS = [{ id: 'equipo-1', nombre: 'Alevín A' }]
@@ -78,6 +89,7 @@ describe('FilaHorario — vista y edición', () => {
     vi.mocked(borrarHorario).mockReset()
     vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockReset()
     vi.mocked(sincronizarEntrenadorSesionPlanificadaHoy).mockReset()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({ ok: true, existentes: [] })
   })
 
   it('muestra el equipo, día/hora, pabellón·cancha y entrenador', () => {

@@ -4,9 +4,30 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { nombreDia } from '@/lib/diasSemana'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
 import ModalConflictoEntrenadorHabitual from './ModalConflictoEntrenadorHabitual'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 import { guardarHorario, borrarHorario } from './actions'
+
+function aMinutos(horaHHMM: string): number {
+  const [h, m] = horaHHMM.split(':').map(Number)
+  return h * 60 + m
+}
+
+// Ver FormularioHorario.tsx: este formulario tampoco recoge duración, así
+// que la comprobación de solape asume los 90 minutos por defecto.
+const DURACION_POR_DEFECTO = 90
+
+function seSolapanHorarios(
+  diaA: number, inicioA: number, finA: number,
+  diaB: number, inicioB: number, finB: number
+): boolean {
+  const diasPorDelante = ((diaB - diaA) % 7 + 7) % 7
+  if (diasPorDelante === 0) return inicioA < finB && inicioB < finA
+  if (diasPorDelante === 1) return inicioA < finB + 1440 && inicioB + 1440 < finA
+  if (diasPorDelante === 6) return inicioA < finB - 1440 && inicioB - 1440 < finA
+  return false
+}
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -63,6 +84,32 @@ export default function FilaHorario({
         return
       }
       deshacerReasignacion = decision.deshacerReasignacion
+    }
+
+    // Issue #164: el propio equipo ya tiene otro horario planificado a la
+    // vez en otra cancha — no bloquea, solo se pide confirmación (este
+    // formulario, igual que al crear, no comprueba el conflicto de cancha).
+    const diaSemanaNum = Number(diaSemana)
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, horario.id, equipoId)
+    if (resultadoConsulta.ok) {
+      const inicioNuevo = aMinutos(horaInicio)
+      const finNuevo = inicioNuevo + DURACION_POR_DEFECTO
+      const conflictosEquipo = resultadoConsulta.existentes.filter((h) => {
+        if (h.motivo !== 'equipo') return false
+        const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
+        const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_POR_DEFECTO)
+        return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
+      })
+      if (conflictosEquipo.length > 0) {
+        const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+        const seguro = confirm(
+          `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`
+        )
+        if (!seguro) {
+          setProcesando(false)
+          return
+        }
+      }
     }
 
     const resultado = await guardarHorario(horario.id, {

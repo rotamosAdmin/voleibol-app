@@ -129,7 +129,7 @@ export default function PaginaEntrenamientoPuntual() {
     const equipoElegido = [...misEquipos, ...todosLosEquipos].find((eq) => eq.id === equipoIdFinal)
     const tipoBalon = tipoBalonDeEquipo(equipoElegido?.tipo_liga ?? null)
 
-    const resultadoConflicto = await comprobarConflictoHorarioPuntual(canchaId, fechaHora, duracionMinutos)
+    const resultadoConflicto = await comprobarConflictoHorarioPuntual(canchaId, fechaHora, duracionMinutos, equipoIdFinal)
 
     if (!resultadoConflicto.ok) {
       setCreando(false)
@@ -138,9 +138,22 @@ export default function PaginaEntrenamientoPuntual() {
     }
 
     if (resultadoConflicto.conflictos.length > 0) {
-      const lista = resultadoConflicto.conflictos.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')
+      const deCancha = resultadoConflicto.conflictos.filter((c) => c.motivo === 'cancha')
+      const deEquipo = resultadoConflicto.conflictos.filter((c) => c.motivo === 'equipo')
+      const avisos: string[] = []
+      if (deCancha.length > 0) {
+        avisos.push(
+          `Ya hay un entrenamiento planificado en esa cancha que se solapa: ${deCancha.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')}.`
+        )
+      }
+      if (deEquipo.length > 0) {
+        // Issue #164: el propio equipo ya entrena a esa hora en otra cancha
+        // (dos ramas distintas de comprobar_conflicto_horario() según motivo,
+        // no bloquea — un equipo puede desdoblarse en dos pistas a propósito).
+        avisos.push(`Este equipo ya tiene otro entrenamiento a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otra cancha.`)
+      }
       const seguro = confirm(
-        `Ya hay un entrenamiento planificado en esa cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente el tuyo? Se avisará al gestor de material del posible conflicto.`
+        `${avisos.join('\n')}\n\n¿Seguro que quieres crear igualmente el tuyo? Se avisará al gestor de material del posible conflicto.`
       )
       if (!seguro) {
         setCreando(false)

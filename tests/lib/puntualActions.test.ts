@@ -64,25 +64,28 @@ describe('cargarDatosEntrenamientoPuntual', () => {
 
 describe('comprobarConflictoHorarioPuntual', () => {
   it('sin ninguna sesión solapada, no devuelve conflictos', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90)
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90, equipoId)
     )
     expect(resultado).toEqual({ ok: true, conflictos: [] })
   })
 
-  it('detecta el conflicto con una sesión ya existente en la misma cancha y horario', async () => {
+  it('detecta el conflicto con una sesión ya existente en la misma cancha y horario, con motivo "cancha"', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const otroEquipoId = await crearEquipoDePrueba()
     // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
     // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
     // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
     // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
     const inicio = Date.now() + 60 * 60_000
     await admin.from('sesiones').insert({
-      equipo_id: equipoId,
+      equipo_id: otroEquipoId,
       cancha_id: canchaId,
       fecha_hora: new Date(inicio).toISOString(),
       duracion_minutos: 90,
@@ -90,15 +93,42 @@ describe('comprobarConflictoHorarioPuntual', () => {
     })
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90)
+      comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId)
     )
     expect(resultado.ok).toBe(true)
-    if (resultado.ok) expect(resultado.conflictos.length).toBeGreaterThan(0)
+    if (resultado.ok) {
+      expect(resultado.conflictos.length).toBeGreaterThan(0)
+      expect(resultado.conflictos.every((c) => c.motivo === 'cancha')).toBe(true)
+    }
+  })
+
+  it('issue #164: detecta que el propio equipo ya entrena a la vez en otra cancha, con motivo "equipo"', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const inicio = Date.now() + 60 * 60_000
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      fecha_hora: new Date(inicio).toISOString(),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId)
+    )
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) {
+      expect(resultado.conflictos.length).toBeGreaterThan(0)
+      expect(resultado.conflictos.every((c) => c.motivo === 'equipo')).toBe(true)
+    }
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     const resultado = await almacenCookiePeticion.run('', () =>
-      comprobarConflictoHorarioPuntual(randomUUID(), '2026-06-20T10:00:00.000Z', 90)
+      comprobarConflictoHorarioPuntual(randomUUID(), '2026-06-20T10:00:00.000Z', 90, randomUUID())
     )
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })

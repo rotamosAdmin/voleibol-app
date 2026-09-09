@@ -32,6 +32,14 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
   return id
 }
 
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  return canchaId
+}
+
 async function crearHorarioRecurrenteDePrueba(datos: { equipoId: string; entrenadorHabitualId: string }): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('horarios_planificados').insert({
@@ -102,6 +110,58 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
 
     expect(incidencia?.estado).toBe('abierta')
     expect(incidencia?.reportado_por).toBe(principalId)
+  })
+
+  it('issue #164: si el propio equipo ya entrena a la vez en OTRA cancha, avisa aunque no haya colisión de cancha', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const equipoId = await crearEquipoDePrueba(principalId)
+    const horarioId = await crearHorarioRecurrenteDePrueba({ equipoId, entrenadorHabitualId: principalId })
+    const otraCanchaId = await crearCanchaDePrueba()
+    const fechaHora = new Date().toISOString()
+
+    // Sesión puntual ya existente del MISMO equipo, en una cancha distinta
+    // a la del horario recurrente que va a generarse ahora.
+    const sesionExistenteId = randomUUID()
+    await admin.from('sesiones').insert({
+      id: sesionExistenteId,
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      fecha_hora: fechaHora,
+      estado: 'pendiente',
+      duracion_minutos: 90,
+    })
+
+    const sesionNuevaId = randomUUID()
+    const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
+      client.query(
+        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
+         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
+        [sesionNuevaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+      )
+    )
+    expect(errorNueva).toBeNull()
+
+    const { data: sesionNueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionNuevaId)
+      .single()
+    expect(sesionNueva?.conflicto_aviso).not.toBeNull()
+
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionExistenteId)
+      .single()
+    expect(sesionExistente?.conflicto_aviso).toContain('otra cancha')
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('estado')
+      .eq('sesion_id', sesionNuevaId)
+      .eq('tipo', 'conflicto_horario')
+      .maybeSingle()
+    expect(incidencia?.estado).toBe('abierta')
   })
 
   it('una sesión que nace ya cancelada no genera ningún conflicto ni incidencia', async () => {

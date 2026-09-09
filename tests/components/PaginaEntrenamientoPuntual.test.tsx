@@ -230,7 +230,7 @@ describe('PaginaEntrenamientoPuntual', () => {
 
     vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
       ok: true,
-      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }],
+      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00', motivo: 'cancha' }],
     })
     vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({ ok: true })
 
@@ -249,7 +249,7 @@ describe('PaginaEntrenamientoPuntual', () => {
 
     vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
       ok: true,
-      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00' }],
+      conflictos: [{ equipo_nombre: 'Infantil B', hora_texto: '10:00', motivo: 'cancha' }],
     })
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
@@ -257,6 +257,26 @@ describe('PaginaEntrenamientoPuntual', () => {
     await waitFor(() => expect(confirm).toHaveBeenCalled())
     expect(crearEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('issue #164: si el conflicto es porque el propio equipo ya entrena en otra cancha (motivo "equipo"), avisa sin mencionar "esa cancha"', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const { container } = await cargarPagina()
+    await completarFormularioValido(usuario, container)
+
+    vi.mocked(comprobarConflictoHorarioPuntual).mockResolvedValue({
+      ok: true,
+      conflictos: [{ equipo_nombre: 'Alevín A', hora_texto: '10:00', motivo: 'equipo' }],
+    })
+    vi.mocked(crearEntrenamientoPuntual).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Este equipo ya tiene otro entrenamiento a las 10:00 en otra cancha'))
+    expect(confirm).not.toHaveBeenCalledWith(expect.stringContaining('en esa cancha'))
+    expect(crearEntrenamientoPuntual).toHaveBeenCalled()
   })
 
   it('si falla la comprobación de disponibilidad, muestra el error y no crea nada', async () => {

@@ -63,12 +63,13 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
   }, usuarioId)
 }
 
-export type ConflictoHorarioPuntual = { equipo_nombre: string; hora_texto: string }
+export type ConflictoHorarioPuntual = { equipo_nombre: string; hora_texto: string; motivo: 'cancha' | 'equipo' }
 
 export async function comprobarConflictoHorarioPuntual(
   canchaId: string,
   fechaHora: string,
-  duracionMinutos: number
+  duracionMinutos: number,
+  equipoId: string
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPuntual[] } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -76,8 +77,8 @@ export async function comprobarConflictoHorarioPuntual(
   try {
     const conflictos = await conTransaccion(async (client) => {
       const { rows } = await client.query<ConflictoHorarioPuntual>(
-        'select equipo_nombre, hora_texto from comprobar_conflicto_horario($1, $2, $3)',
-        [canchaId, fechaHora, duracionMinutos]
+        'select equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, fechaHora, duracionMinutos, equipoId]
       )
       return rows
     }, usuarioId)
