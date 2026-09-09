@@ -19,6 +19,66 @@ Nunca inventes tablas, funciones SQL, RLS, endpoints ni comportamiento que no ex
 
 ---
 
+## Diseño (obligatorio)
+
+Antes de modificar cualquier componente visual, lee `docs/DESIGN.md`.
+
+### Referencia visual
+
+La referencia oficial es el mockup institucional del Club Voleibol Collado
+Villalba (épica #72). No diseñes como un dashboard SaaS. Diseña como una
+aplicación deportiva editorial.
+
+### Reglas obligatorias
+
+- Fondo global marfil (`#F5F5F0`).
+- Cabecera verde institucional.
+- Títulos en Oswald, mayúsculas (Anton evaluado por separado en la tech
+  debt #201 — hasta que se resuelva, todo el sistema de diseño usa Oswald).
+- Texto en Inter.
+- Radio máximo 8px.
+- Bordes visibles de 1px.
+- Sin sombras salvo modales y popovers.
+- Navegación mediante tabs con línea inferior en Entrenador; sidebar en
+  Admin (confirmado como parte del alcance del rediseño, no un tab más).
+- El verde identifica; el amarillo representa acciones de competición.
+
+### Al crear una pantalla nueva
+
+Comprueba siempre:
+
+- ¿La jerarquía depende de la tipografía?
+- ¿Puedo eliminar alguna tarjeta?
+- ¿Hay suficiente espacio en blanco?
+- ¿El color tiene significado?
+- ¿Se parece al mockup oficial?
+
+Si la respuesta es no, rediseña antes de implementar.
+
+### Componentes reutilizables
+
+Priorizar siempre la reutilización de lo que ya existe en `components/ui/`
+y `layout/` antes de crear nada nuevo:
+
+- AppHeader
+- TopTabs
+- PageHeader
+- AppLayout
+- PrimaryButton
+- SecondaryButton
+- StatusBadge
+- FormField
+- WeekSelector
+
+Y, a partir de la Fase 4.2/4.5 de la épica #72: TrainingCard, GridCalendar,
+DataTable.
+
+No crear variantes nuevas si una existente puede adaptarse. Todos los
+colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
+únicamente `lucide-react`.
+
+---
+
 ## Ejecución de SQL y migraciones
 
 Regla dura, sin excepciones implícitas: **Claude Code NUNCA ejecuta scripts SQL ni

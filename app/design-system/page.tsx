@@ -1,0 +1,83 @@
+'use client'
+
+import { notFound } from 'next/navigation'
+import AppLayout from '@/layout/AppLayout'
+import AppHeader from '@/components/ui/AppHeader'
+import PageHeader from '@/components/ui/PageHeader'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import StatusBadge from '@/components/ui/StatusBadge'
+import FormField from '@/components/ui/FormField'
+import WeekSelector from '@/components/ui/WeekSelector'
+
+// Referencia visual interna del sistema de diseño (docs/DESIGN.md,
+// épica #72 / issue #96) — no forma parte de la navegación de la
+// aplicación y no se enlaza desde ninguna pantalla.
+export default function PaginaDesignSystem() {
+  if (process.env.NODE_ENV === 'production') notFound()
+
+  return (
+    <AppLayout
+      nombre="Diseñador"
+      tabs={[
+        { href: '/design-system', label: 'Design System' },
+      ]}
+    >
+      <div className="flex flex-col gap-10">
+        <PageHeader titulo="Design System" subtitulo="Referencia visual de components/ui — docs/DESIGN.md" />
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">AppHeader</h2>
+          <div className="overflow-hidden rounded-lg border border-line">
+            <AppHeader nombre="Dani" />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Botones</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <PrimaryButton>Guardar</PrimaryButton>
+            <PrimaryButton tono="accion">Crear entrenamiento</PrimaryButton>
+            <SecondaryButton>Cancelar</SecondaryButton>
+            <PrimaryButton disabled>Deshabilitado</PrimaryButton>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">StatusBadge</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge label="Federado" tono="info" />
+            <StatusBadge label="Pendiente" tono="advertencia" />
+            <StatusBadge label="Cancelado" tono="error" />
+            <StatusBadge label="Planificado" tono="neutral" />
+            <StatusBadge label="Finalizado" tono="exito" />
+          </div>
+        </section>
+
+        <section className="flex max-w-sm flex-col gap-6">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">FormField</h2>
+          <FormField label="Correo electrónico" htmlFor="ds-email" helper="Nunca se comparte con terceros">
+            <input
+              id="ds-email"
+              type="email"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              placeholder="tu@correo.com"
+            />
+          </FormField>
+          <FormField label="Contraseña" htmlFor="ds-pass" error="La contraseña es obligatoria">
+            <input
+              id="ds-pass"
+              type="password"
+              className="h-11 rounded-lg border border-danger px-3 text-sm font-body focus:outline-none"
+            />
+          </FormField>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">WeekSelector</h2>
+          <WeekSelector rangoTexto="31 AGO – 6 SEP 2025" onAnterior={() => {}} onSiguiente={() => {}} onHoy={() => {}} />
+        </section>
+      </div>
+    </AppLayout>
+  )
+}

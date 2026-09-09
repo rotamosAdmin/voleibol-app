@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+/*
+ * Design System V2 (épica #72, issue #96) — tokens de docs/DESIGN.md.
+ * Mismos valores que lib/design/colors.ts; generan las utilidades
+ * bg-club/text-club/etc. Conviven con la paleta anterior (más abajo)
+ * hasta que las Fases 4/5 de la épica terminen de migrarla.
+ */
+@theme {
+  --color-club: #0F5A2A;
+  --color-lima: #8CC63F;
+  --color-competicion: #F2C230;
+  --color-marfil: #F5F5F0;
+  --color-ink: #111111;
+  --color-text-secondary: #555555;
+  --color-line: #D8D5CF;
+  --color-surface: #FFFFFF;
+  --color-success: #2E7D32;
+  --color-warning: #F2C230;
+  --color-danger: #D64545;
+  --color-info: #2563EB;
+}
+
 :root {
   --verde-oscuro: #1e5b25;
   --verde: #6fae2e;
