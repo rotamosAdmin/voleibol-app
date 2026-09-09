@@ -172,6 +172,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           <FilaHorarioEquipo
             key={h.id}
             horario={h}
+            equipoId={equipo.id}
             pabellones={pabellonesOrdenados as any}
             entrenadores={entrenadores ?? []}
             nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}

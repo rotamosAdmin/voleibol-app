@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { nombreDia } from '@/lib/diasSemana'
+import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 import { crearHorario } from './actions'
 
@@ -11,6 +13,31 @@ type Equipo = { id: string; nombre: string }
 type Entrenador = { id: string; nombre: string }
 
 const VACIO: ValoresHorario = { equipoId: '', canchaId: '', diaSemana: '', horaInicio: '', entrenadorId: '' }
+
+function aMinutos(horaHHMM: string): number {
+  const [h, m] = horaHHMM.split(':').map(Number)
+  return h * 60 + m
+}
+
+// Este formulario (a diferencia del de app/admin/equipos/[id]/, ver
+// techdebt "Unificar los selectores de horarios") no recoge duración: los
+// horarios creados aquí asumen los 90 minutos por defecto de la base de
+// datos, así que la comprobación de solape usa ese mismo valor fijo.
+const DURACION_POR_DEFECTO = 90
+
+// Dos horarios semanales se solapan aunque tengan días de la semana
+// distintos, si uno de ellos cruza la medianoche (mismo criterio que
+// FormularioHorarioEquipo.tsx / FilaHorarioEquipo.tsx, bug #10).
+function seSolapanHorarios(
+  diaA: number, inicioA: number, finA: number,
+  diaB: number, inicioB: number, finB: number
+): boolean {
+  const diasPorDelante = ((diaB - diaA) % 7 + 7) % 7
+  if (diasPorDelante === 0) return inicioA < finB && inicioB < finA
+  if (diasPorDelante === 1) return inicioA < finB + 1440 && inicioB + 1440 < finA
+  if (diasPorDelante === 6) return inicioA < finB - 1440 && inicioB - 1440 < finA
+  return false
+}
 
 export default function FormularioHorario({
   equipos, pabellones, entrenadores,
@@ -31,6 +58,34 @@ export default function FormularioHorario({
 
     setError(null)
     setGuardando(true)
+
+    // Issue #164: el propio equipo ya tiene otro horario planificado a la
+    // vez en otra cancha — no bloquea (un equipo puede desdoblarse en dos
+    // pistas a propósito), solo se pide confirmación. Este formulario no
+    // comprueba (ni antes lo hacía) el conflicto de cancha — ver
+    // FormularioHorarioEquipo.tsx para ese caso, que sí bloquea.
+    const diaSemanaNum = Number(diaSemana)
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, undefined, equipoId)
+    if (resultadoConsulta.ok) {
+      const inicioNuevo = aMinutos(horaInicio)
+      const finNuevo = inicioNuevo + DURACION_POR_DEFECTO
+      const conflictosEquipo = resultadoConsulta.existentes.filter((h) => {
+        if (h.motivo !== 'equipo') return false
+        const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
+        const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_POR_DEFECTO)
+        return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
+      })
+      if (conflictosEquipo.length > 0) {
+        const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+        const seguro = confirm(
+          `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente este?`
+        )
+        if (!seguro) {
+          setGuardando(false)
+          return
+        }
+      }
+    }
 
     const resultado = await crearHorario({
       equipoId,

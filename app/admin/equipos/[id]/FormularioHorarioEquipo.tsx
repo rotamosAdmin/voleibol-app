@@ -124,7 +124,7 @@ export default function FormularioHorarioEquipo({
 
     // Un horario que cruza la medianoche puede solaparse con otro del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum)
+    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, undefined, equipoId)
 
     if (!resultadoConsulta.ok) {
       setGuardando(false)
@@ -144,9 +144,10 @@ export default function FormularioHorarioEquipo({
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
-    if (conflictos.length > 0) {
+    const conflictosCancha = conflictos.filter((c: any) => c.motivo === 'cancha')
+    if (conflictosCancha.length > 0) {
       setGuardando(false)
-      const lista = conflictos
+      const lista = conflictosCancha
         .map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) de ${c.hora_inicio.slice(0, 5)} a ${
           minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
         }`)
@@ -155,6 +156,25 @@ export default function FormularioHorarioEquipo({
         `No se puede crear: se solapa con ${lista} en esa misma cancha. Cambia la hora, la duración, la cancha, o modifica primero el horario existente.`
       )
       return
+    }
+
+    // Issue #164: el propio equipo ya tiene otro horario planificado a la
+    // vez en otra cancha — no bloquea (un equipo puede desdoblarse en dos
+    // pistas a propósito), solo se pide confirmación.
+    const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
+    if (conflictosEquipo.length > 0) {
+      const lista = conflictosEquipo
+        .map((c: any) => `${nombreDia(c.dia_semana)} de ${c.hora_inicio.slice(0, 5)} a ${
+          minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
+        }`)
+        .join(', ')
+      const seguro = confirm(
+        `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente este?`
+      )
+      if (!seguro) {
+        setGuardando(false)
+        return
+      }
     }
 
     const resultado = await crearHorarioEquipo({

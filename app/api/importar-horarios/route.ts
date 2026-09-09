@@ -93,6 +93,7 @@ type CanchaFila = { id: string; nombre: string; pabellon_id: string }
 type EntrenadorFila = { id: string; nombre: string }
 type HorarioExistenteFila = {
   cancha_id: string
+  equipo_id: string
   dia_semana: number
   hora_inicio: string
   duracion_minutos: number | null
@@ -120,7 +121,7 @@ export async function POST(peticion: Request) {
       "select id, nombre from perfiles where rol = 'entrenador'"
     )
     const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
-      `select cancha_id, dia_semana, hora_inicio, duracion_minutos,
+      `select cancha_id, equipo_id, dia_semana, hora_inicio, duracion_minutos,
               vigente_desde::text as vigente_desde, vigente_hasta::text as vigente_hasta
          from horarios_planificados`
     )
@@ -167,8 +168,8 @@ export async function POST(peticion: Request) {
 
   const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
 
-  const resultados: { fila: number; estado: 'ok' | 'error'; mensaje: string }[] = []
-  const nuevosParaConflicto: { cancha_id: string; dia_semana: number; inicio: number; fin: number; fila: number }[] = []
+  const resultados: { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }[] = []
+  const nuevosParaConflicto: { cancha_id: string; equipo_id: string; dia_semana: number; inicio: number; fin: number; fila: number }[] = []
 
   const filasDatos = filas.slice(1)
 
@@ -268,6 +269,27 @@ export async function POST(peticion: Request) {
       continue
     }
 
+    // Issue #164: el propio equipo ya entrena a la vez en OTRA cancha — no
+    // bloquea la importación de esta fila (un equipo puede desdoblarse en
+    // dos pistas a propósito), solo se deja constancia como aviso.
+    const avisoEquipoExistente = horariosExistentes.find((h) => {
+      if (h.equipo_id !== equipo.id || h.cancha_id === cancha.id) return false
+      const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
+      if (!activo) return false
+      const hInicio = aMinutos(h.hora_inicio.slice(0, 5))
+      const hFin = hInicio + (h.duracion_minutos ?? 90)
+      return seSolapanHorarios(diaSemana, inicioMin, finMin, h.dia_semana, hInicio, hFin)
+    })
+    const avisoEquipoEnLote = nuevosParaConflicto.find((n) =>
+      n.equipo_id === equipo.id && n.cancha_id !== cancha.id &&
+      seSolapanHorarios(diaSemana, inicioMin, finMin, n.dia_semana, n.inicio, n.fin)
+    )
+    const avisoEquipo = avisoEquipoExistente
+      ? 'Este equipo ya tiene otro horario planificado en otra cancha que se solapa.'
+      : avisoEquipoEnLote
+        ? `Este equipo se solapa con la fila ${avisoEquipoEnLote.fila} de este mismo archivo, en otra cancha.`
+        : null
+
     // Cada fila válida se inserta en su propia transacción — así un error
     // inesperado de Postgres en una fila (poco probable: equipo/cancha/
     // entrenador y conflictos ya se validaron arriba) no aborta ni bloquea
@@ -285,12 +307,17 @@ export async function POST(peticion: Request) {
       continue
     }
 
-    nuevosParaConflicto.push({ cancha_id: cancha.id, dia_semana: diaSemana, inicio: inicioMin, fin: finMin, fila: numeroFila })
-    resultados.push({ fila: numeroFila, estado: 'ok', mensaje: `${nombreEquipo} — ${nombreDiaTexto} ${horaInicio}-${horaFin}` })
+    nuevosParaConflicto.push({ cancha_id: cancha.id, equipo_id: equipo.id, dia_semana: diaSemana, inicio: inicioMin, fin: finMin, fila: numeroFila })
+    resultados.push(
+      avisoEquipo
+        ? { fila: numeroFila, estado: 'aviso', mensaje: `${nombreEquipo} — ${nombreDiaTexto} ${horaInicio}-${horaFin}. ${avisoEquipo}` }
+        : { fila: numeroFila, estado: 'ok', mensaje: `${nombreEquipo} — ${nombreDiaTexto} ${horaInicio}-${horaFin}` }
+    )
   }
 
   const okCount = resultados.filter((r) => r.estado === 'ok').length
+  const avisoCount = resultados.filter((r) => r.estado === 'aviso').length
   const errorCount = resultados.filter((r) => r.estado === 'error').length
 
-  return NextResponse.json({ total: resultados.length, ok: okCount, errores: errorCount, resultados })
+  return NextResponse.json({ total: resultados.length, ok: okCount, avisos: avisoCount, errores: errorCount, resultados })
 }

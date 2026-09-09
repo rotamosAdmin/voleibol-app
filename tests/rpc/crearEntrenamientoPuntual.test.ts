@@ -172,6 +172,65 @@ describe('crear_entrenamiento_puntual', () => {
     expect(nueva?.conflicto_aviso).not.toBeNull()
   })
 
+  it('issue #164: si el propio equipo ya tiene otra sesión a la vez en OTRA cancha, marca conflicto_aviso en ambas y crea incidencia — sin bloquear', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
+    // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
+    // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
+    // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
+    const inicio = Date.now() + 60 * 60_000
+
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: otraCanchaId,
+        fecha_hora: new Date(inicio).toISOString(),
+        duracion_minutos: 90,
+        estado: 'pendiente',
+      })
+      .select('id')
+      .single()
+
+    const { data: sesionNuevaId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoId, canchaId, new Date(inicio + 30 * 60_000).toISOString(), 5] // se solapa, misma cancha NO
+      )
+      return rows[0].id
+    })
+
+    // El aviso es "blando": la creación nunca se bloquea, aunque el equipo
+    // ya entrene a la vez en otra cancha.
+    expect(error).toBeNull()
+    expect(typeof sesionNuevaId).toBe('string')
+
+    const { data: existente } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionExistente!.id)
+      .single()
+    expect(existente?.conflicto_aviso).toContain('otra cancha')
+
+    const { data: nueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionNuevaId as string)
+      .single()
+    expect(nueva?.conflicto_aviso).not.toBeNull()
+
+    const { data: incidencias } = await admin
+      .from('incidencias')
+      .select('tipo, estado')
+      .eq('sesion_id', sesionNuevaId as string)
+    expect(
+      incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
+    ).toBe(true)
+  })
+
   it('no genera aviso si esa ocurrencia del horario recurrente ya estaba cancelada de antemano', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()

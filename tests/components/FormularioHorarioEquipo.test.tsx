@@ -159,6 +159,7 @@ describe('FormularioHorarioEquipo', () => {
           vigente_desde: '2000-01-01',
           vigente_hasta: null,
           equipos: { nombre: 'Alevín A' },
+          motivo: 'cancha',
         },
       ],
     })
@@ -166,6 +167,71 @@ describe('FormularioHorarioEquipo', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
     expect(await screen.findByText(/se solapa con Alevín A/)).toBeInTheDocument()
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('issue #164: si el propio equipo ya tiene otro horario en otra cancha, avisa sin bloquear — confirmado, crea igual', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    renderFormulario()
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
+
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
+      ok: true,
+      existentes: [
+        {
+          id: 'horario-otra-cancha',
+          dia_semana: 1,
+          hora_inicio: '18:30:00',
+          duracion_minutos: 60,
+          vigente_desde: '2000-01-01',
+          vigente_hasta: null,
+          equipos: { nombre: 'Alevín A' },
+          motivo: 'equipo',
+        },
+      ],
+    })
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('en otra cancha que se solapa'))
+    expect(crearHorarioEquipo).toHaveBeenCalled()
+  })
+
+  it('issue #164: si el propio equipo ya tiene otro horario en otra cancha y se cancela la confirmación, no crea nada', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    renderFormulario()
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
+
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
+      ok: true,
+      existentes: [
+        {
+          id: 'horario-otra-cancha',
+          dia_semana: 1,
+          hora_inicio: '18:30:00',
+          duracion_minutos: 60,
+          vigente_desde: '2000-01-01',
+          vigente_hasta: null,
+          equipos: { nombre: 'Alevín A' },
+          motivo: 'equipo',
+        },
+      ],
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled())
     expect(crearHorarioEquipo).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
   })

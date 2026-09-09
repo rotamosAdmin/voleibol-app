@@ -7,6 +7,7 @@ import {
   guardarHorarioEquipo,
   borrarHorarioEquipo,
   borrarEntrenamientoPuntual,
+  comprobarSolapamientoHorarios,
 } from '@/app/admin/equipos/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -210,6 +211,64 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
 
     const { data: sigueAhi } = await admin.from('horarios_planificados').select('id').eq('id', horarioId).maybeSingle()
     expect(sigueAhi).toBeTruthy()
+  })
+})
+
+describe('comprobarSolapamientoHorarios', () => {
+  it('issue #164: sin equipoId, no devuelve horarios del mismo equipo en otra cancha (comportamiento preexistente)', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    await crearHorarioDePrueba(equipoId, otraCanchaId)
+
+    const resultado = await accionComo('admin', () => comprobarSolapamientoHorarios(canchaId, 1))
+
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) expect(resultado.existentes).toEqual([])
+  })
+
+  it('issue #164: con equipoId, devuelve el horario del propio equipo en OTRA cancha con motivo "equipo"', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    await crearHorarioDePrueba(equipoId, otraCanchaId)
+
+    const resultado = await accionComo('admin', () => comprobarSolapamientoHorarios(canchaId, 1, undefined, equipoId))
+
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) {
+      expect(resultado.existentes).toHaveLength(1)
+      expect(resultado.existentes[0].motivo).toBe('equipo')
+    }
+  })
+
+  it('issue #164: con equipoId, un horario de OTRO equipo en la MISMA cancha sigue devolviendo motivo "cancha"', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const otroEquipoId = await crearEquipoDePrueba()
+    await crearHorarioDePrueba(otroEquipoId, canchaId)
+
+    const resultado = await accionComo('admin', () => comprobarSolapamientoHorarios(canchaId, 1, undefined, equipoId))
+
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) {
+      expect(resultado.existentes).toHaveLength(1)
+      expect(resultado.existentes[0].motivo).toBe('cancha')
+    }
+  })
+
+  it('issue #164: el propio equipo en la MISMA cancha (el horario que se está editando) no se duplica entre las dos ramas', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    await crearHorarioDePrueba(equipoId, canchaId)
+
+    const resultado = await accionComo('admin', () => comprobarSolapamientoHorarios(canchaId, 1, undefined, equipoId))
+
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) {
+      expect(resultado.existentes).toHaveLength(1)
+      expect(resultado.existentes[0].motivo).toBe('cancha')
+    }
   })
 })
 

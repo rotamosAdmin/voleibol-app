@@ -78,12 +78,17 @@ export type HorarioExistente = {
   vigente_desde: string
   vigente_hasta: string | null
   equipos: { nombre: string } | null
+  // 'cancha': mismo pabellón/cancha que el horario que se está guardando
+  // (bloquea, comportamiento preexistente). 'equipo': mismo equipo en OTRA
+  // cancha (issue #164) — no bloquea, solo avisa.
+  motivo: 'cancha' | 'equipo'
 }
 
 export async function comprobarSolapamientoHorarios(
   canchaId: string,
   diaSemana: number,
-  horarioIdExcluir?: string
+  horarioIdExcluir?: string,
+  equipoId?: string
 ): Promise<{ ok: true; existentes: HorarioExistente[] } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -91,11 +96,11 @@ export async function comprobarSolapamientoHorarios(
   try {
     const existentes = await conTransaccion(async (client) => {
       const dias = [(diaSemana + 6) % 7, diaSemana, (diaSemana + 1) % 7]
-      const parametros: unknown[] = [canchaId, dias]
+      const parametros: unknown[] = [canchaId, dias, equipoId ?? null]
       let filtroExcluir = ''
       if (horarioIdExcluir) {
         parametros.push(horarioIdExcluir)
-        filtroExcluir = 'and hr.id <> $3'
+        filtroExcluir = 'and hr.id <> $4'
       }
 
       const { rows } = await client.query<{
@@ -106,13 +111,15 @@ export async function comprobarSolapamientoHorarios(
         vigente_desde: string
         vigente_hasta: string | null
         equipo_nombre: string | null
+        motivo: 'cancha' | 'equipo'
       }>(
         `select hr.id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
-                eq.nombre as equipo_nombre
+                eq.nombre as equipo_nombre,
+                case when hr.cancha_id = $1 then 'cancha' else 'equipo' end as motivo
            from horarios_planificados hr
            left join equipos eq on eq.id = hr.equipo_id
-          where hr.cancha_id = $1
-            and hr.dia_semana = any($2::int[])
+          where hr.dia_semana = any($2::int[])
+            and (hr.cancha_id = $1 or ($3::uuid is not null and hr.equipo_id = $3 and hr.cancha_id <> $1))
             ${filtroExcluir}`,
         parametros
       )
@@ -125,6 +132,7 @@ export async function comprobarSolapamientoHorarios(
         vigente_desde: fila.vigente_desde,
         vigente_hasta: fila.vigente_hasta,
         equipos: fila.equipo_nombre !== null ? { nombre: fila.equipo_nombre } : null,
+        motivo: fila.motivo,
       }))
     }, usuarioId)
 

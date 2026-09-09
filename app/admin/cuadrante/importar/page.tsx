@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 
-type Resultado = { fila: number; estado: 'ok' | 'error'; mensaje: string }
+type Resultado = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }
 
 export default function PaginaImportarHorarios() {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [resultado, setResultado] = useState<{ total: number; ok: number; errores: number; resultados: Resultado[] } | null>(null)
+  const [resultado, setResultado] = useState<{ total: number; ok: number; avisos: number; errores: number; resultados: Resultado[] } | null>(null)
 
   async function importar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -125,6 +125,12 @@ export default function PaginaImportarHorarios() {
               <p className="font-display text-2xl font-semibold text-[var(--verde-oscuro)]">{resultado.ok}</p>
             </div>
             <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
+              <p className="text-xs text-gray-500">Creadas con aviso</p>
+              <p className={`font-display text-2xl font-semibold ${resultado.avisos > 0 ? 'text-amber-600' : ''}`}>
+                {resultado.avisos}
+              </p>
+            </div>
+            <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
               <p className="text-xs text-gray-500">Con errores</p>
               <p className={`font-display text-2xl font-semibold ${resultado.errores > 0 ? 'text-[var(--rojo)]' : ''}`}>
                 {resultado.errores}
@@ -136,8 +142,12 @@ export default function PaginaImportarHorarios() {
             {resultado.resultados.map((r) => (
               <div key={r.fila} className="p-3 flex gap-3 text-sm">
                 <span className="w-16 shrink-0 text-gray-400">Fila {r.fila}</span>
-                <span className={`w-14 shrink-0 font-medium ${r.estado === 'ok' ? 'text-[var(--verde-oscuro)]' : 'text-[var(--rojo)]'}`}>
-                  {r.estado === 'ok' ? 'OK' : 'Error'}
+                <span
+                  className={`w-14 shrink-0 font-medium ${
+                    r.estado === 'ok' ? 'text-[var(--verde-oscuro)]' : r.estado === 'aviso' ? 'text-amber-600' : 'text-[var(--rojo)]'
+                  }`}
+                >
+                  {r.estado === 'ok' ? 'OK' : r.estado === 'aviso' ? 'Aviso' : 'Error'}
                 </span>
                 <span className="text-gray-600">{r.mensaje}</span>
               </div>

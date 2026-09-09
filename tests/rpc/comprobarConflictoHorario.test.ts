@@ -116,6 +116,95 @@ describe('comprobar_conflicto_horario', () => {
     expect(data?.some((f) => f.sesion_id === sesion!.id)).toBe(false)
   })
 
+  it('issue #164: sin p_equipo_id, no comprueba conflictos de equipo (comportamiento preexistente, deshacer_cancelacion_ocurrencia() depende de esto)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
+    // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
+    // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
+    // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
+    const inicio = Date.now() + 60 * 60_000
+
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      fecha_hora: new Date(inicio).toISOString(),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toEqual([])
+  })
+
+  it('issue #164: con p_equipo_id, detecta que el propio equipo ya entrena a la vez en OTRA cancha, con motivo "equipo"', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+    const inicio = Date.now() + 60 * 60_000
+
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      fecha_hora: new Date(inicio).toISOString(),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string; equipo_nombre: string; hora_texto: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.equipo_nombre).toBe(nombreEquipo)
+    expect(data?.[0]?.motivo).toBe('equipo')
+  })
+
+  it('issue #164: con p_equipo_id, el solape en la MISMA cancha sigue devolviendo motivo "cancha", sin duplicar la fila', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const otroEquipoId = await crearEquipoDePrueba()
+    const inicio = Date.now() + 60 * 60_000
+
+    await admin.from('sesiones').insert({
+      equipo_id: otroEquipoId,
+      cancha_id: canchaId,
+      fecha_hora: new Date(inicio).toISOString(),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.motivo).toBe('cancha')
+  })
+
   it('hora_texto está en horario de Madrid, no en UTC (regresión del desfase de 2h en verano)', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
