@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-08
+**Última sincronización:** 2026-09-10
 
 **Versión del proyecto:** 0.1.0
 
@@ -159,7 +159,9 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ### Entrenador
 
-- Vista semanal
+- Vista semanal (escritorio: cuadrícula de 7 columnas; móvil, por debajo de
+  `md`: un día a pantalla completa con cambio por flechas o swipe — issue
+  #219)
 - Cancelar entrenamiento
 - Deshacer cancelación
 - Visualización del entrenador real de cada sesión

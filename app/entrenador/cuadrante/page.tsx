@@ -10,7 +10,7 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
-import GridCalendar from '@/components/ui/GridCalendar'
+import WeekGrid from '@/components/ui/WeekGrid'
 import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
@@ -465,7 +465,7 @@ export default async function PaginaCuadranteEntrenador({
 
       <LeyendaTiposLiga />
 
-      <GridCalendar dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
+      <WeekGrid dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
     </div>
   )
 }

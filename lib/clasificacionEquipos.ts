@@ -40,12 +40,12 @@ export function claseTipoLiga(valor: string | null): string {
   }
 }
 
-// Colores de TrainingCard/GridCalendar (docs/DESIGN.md §10-11) por tipo de
-// liga — siempre tokens de lib/design/colors.ts, nunca un hex suelto.
-// `fondo` tiñe la tarjeta entera y debe quedar totalmente OPACO (issue
-// #203, comprobación manual: con un `bg-*/10` de Tailwind, que es alfa
-// (translúcido) por definición, se veían las líneas de hora de
-// GridCalendar por detrás de la tarjeta) — de ahí `color-mix()` contra
+// Colores de TrainingCard/WeekGridDesktop/WeekGridMobile (docs/DESIGN.md
+// §10-11) por tipo de liga — siempre tokens de lib/design/colors.ts, nunca
+// un hex suelto. `fondo` tiñe la tarjeta entera y debe quedar totalmente
+// OPACO (issue #203, comprobación manual: con un `bg-*/10` de Tailwind, que
+// es alfa (translúcido) por definición, se veían las líneas de hora del
+// cuadrante por detrás de la tarjeta) — de ahí `color-mix()` contra
 // `--color-surface` en vez de un `bg-*` con modificador de opacidad; es un
 // valor CSS para usar en `style`, no una clase de Tailwind. `borde` es la
 // franja lateral de 4px, más saturada que el fondo (clase `border-l-*`,

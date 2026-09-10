@@ -1,0 +1,35 @@
+import WeekGridDesktop, { type CuadranteDia } from '@/components/ui/WeekGridDesktop'
+import WeekGridMobile from '@/components/ui/WeekGridMobile'
+
+type WeekGridProps = {
+  dias: CuadranteDia[]
+}
+
+/**
+ * Contenedor único del cuadrante (issue #219): delega la representación
+ * según el dispositivo, sin duplicar lógica entre pantallas. Los dos
+ * renderers reciben exactamente los mismos `dias`, ya calculados una vez
+ * por la página — desktop y móvil consumen la misma fuente de datos.
+ *
+ * La decisión de cuál mostrar es CSS (`hidden md:block` / `md:hidden`,
+ * mismo breakpoint que ya usa layout/AppLayout.tsx), no JS (`matchMedia`):
+ * el servidor no conoce el viewport, así que decidir por JS parpadearía al
+ * hidratar. Con la carga semanal real de un club (decenas de
+ * entrenamientos, no miles), montar ambas vistas a la vez es barato.
+ *
+ * Solo usado desde app/entrenador/cuadrante — app/admin/cuadrante sigue
+ * usando WeekGridDesktop directamente (fuera de alcance de la #219, ver
+ * docs/DESIGN.md §11).
+ */
+export default function WeekGrid({ dias }: WeekGridProps) {
+  return (
+    <>
+      <div className="hidden md:block">
+        <WeekGridDesktop dias={dias} />
+      </div>
+      <div className="md:hidden">
+        <WeekGridMobile dias={dias} />
+      </div>
+    </>
+  )
+}
