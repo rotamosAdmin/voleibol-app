@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { X } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { MOTIVOS_CANCELACION } from '@/lib/motivosCancelacion'
 import Modal from '@/components/ui/Modal'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -62,7 +62,7 @@ export default function BotonCancelarCuadrante({
         title="Cancelar"
         className={className ?? 'shrink-0 text-danger hover:opacity-80'}
       >
-        <X size={16} aria-hidden="true" />
+        <Trash2 size={16} aria-hidden="true" />
       </button>
 
       {mostrarModal && (

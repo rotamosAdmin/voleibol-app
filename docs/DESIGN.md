@@ -296,7 +296,9 @@ móvil, así que ambos mecanismos tienen que funcionar). La
 única acción visible es cancelar/deshacer (o borrar, en Admin, para los
 puntuales), como icono (nunca texto: no cabe cuando varias tarjetas
 comparten franja horaria) que abre `components/ui/Modal.tsx` para elegir
-el motivo. Un rayo relleno junto a la hora marca los entrenamientos
+el motivo. El icono de cancelar es `Trash2` (issue #204, revisión de UI de
+Inicio del Entrenador) — antes era `X`; ver la tabla de iconografía de
+CLAUDE.md. Un rayo relleno junto a la hora marca los entrenamientos
 puntuales — también icono y no texto, por el mismo motivo, y porque con
 la mayoría de entrenamientos planificados, la palabra "Puntual" dejaba de
 notarse entre el resto del texto de la tarjeta (issue #203, comprobación
@@ -358,6 +360,96 @@ lo traga entero: sigue en el DOM pero no se ve nunca, con o sin hover
 (issue #203, comprobación manual). `truncate` no necesita que el
 contenedor tenga `overflow-hidden` — cada línea (`<p className="truncate">`)
 ya lo lleva puesto por su cuenta.
+
+**Decisión de implementación (issue #204, Inicio del Entrenador — Fase 4.3):**
+`app/entrenador` (la pantalla "Hoy") reutiliza `TrainingCard` fuera del
+cuadrante, sin eje horario ni carriles — cada tarjeta ocupa el ancho
+completo de una lista vertical en vez de una franja estrecha, así que la
+disposición interna cambia bastante respecto a Cuadrante. En lugar de crear
+un componente nuevo, `TrainingCard` acepta una prop `disposicion`:
+`"cuadrante"` (por defecto, sin cambios de comportamiento — Cuadrante no
+pasa esta prop) o `"lista"`:
+
+- Fondo blanco fijo (`bg-surface`) en vez del `colorFondo` teñido por tipo
+  de liga — `colorFondo` se sigue aceptando como prop (Cuadrante la sigue
+  usando) pero `"lista"` la ignora.
+- Borde fino de 1px en los cuatro lados (`border-line`) más una franja
+  lateral de 6px con el color de `colorBorde` (`border-l-[6px]`, en vez del
+  `border-l-4` de Cuadrante) — mismo color por **tipo de liga**, no por
+  categoría (ver más abajo).
+- Padding de 12px (`p-3`) y separador vertical (`bg-line`, 1px de ancho,
+  56px de alto, centrado con `self-center` dentro de la fila) entre la
+  columna de hora y el contenido — es una línea real, no espacio en
+  blanco.
+- Columna izquierda de ancho fijo (72px) con hora de inicio y fin en
+  vertical (4px de separación entre ambas), en `text-club` (verde
+  institucional, no `text-ink`: es el segundo elemento más importante de
+  la pantalla después del nombre del equipo), 18px, semibold.
+- Columna derecha: equipo (`text-2xl` = 24px, bold, mayúsculas, una sola
+  línea con `truncate` — el elemento dominante de la tarjeta), pabellón/
+  pista (icono `MapPin`) y entrenador (icono `User`) siempre visibles —
+  nunca recortados ni escondidos detrás del popover, que no existe en
+  esta disposición: a diferencia de Cuadrante, aquí nunca hace falta
+  recortar contenido, así que no hay nada que el popover necesite
+  revelar. Icono en `text-ink` con `strokeWidth={2.5}` (más grueso que el
+  trazo por defecto de lucide) y texto en `text-secondary`, 12px — el
+  icono más oscuro que el texto que acompaña, para que destaque un poco
+  más sin dejar de ser una línea secundaria.
+- `estadoBadge` (un `StatusBadge` con `solido`, ver más abajo) en la
+  esquina superior derecha, junto al nombre del equipo.
+- `esPuntual` (rayo, 14px) y un `ChevronRight` (18px), en `text-club` — a
+  diferencia de Cuadrante, donde ambos van en `text-ink` porque tienen que
+  contrastar con 4 fondos de tarjeta posibles (ver más arriba); en
+  `"lista"` el fondo es siempre blanco, así que no hace falta ese
+  contraste universal. El `ChevronRight` no aparece si `cancelada` es
+  `true` (esas tarjetas no están envueltas en un `next/link` en Inicio,
+  así que no prometen una navegación que no existe).
+- `contenidoExtra`: slot para badges secundarios propios de Inicio (sesión
+  cedida/cubierta, "como segundo entrenador", entrenador temporal) entre la
+  línea de entrenador y `acciones`.
+- `motivoCancelacion`, si `cancelada`, se muestra directamente en la cara
+  (sin popover que lo revele).
+- `acciones`: `BotonCancelarCuadrante` (icono `Trash2`, no `X` — ver la
+  tabla de iconografía de CLAUDE.md) o `BotonDeshacerCancelacion` si la
+  sesión ya está cancelada.
+
+Las tarjetas de la lista van separadas 12px entre sí (`space-y-3` en
+`app/entrenador/page.tsx`), igual que el resto de listas de tarjetas de la
+aplicación.
+
+`StatusBadge` gana una prop `solido` (fondo opaco — `bg-success`/
+`bg-competicion`/etc., más un punto blanco solo para el tono `exito` — en
+vez del fondo suave por defecto al 10-20%, y con esquinas `rounded-full` en
+vez del `rounded` de 4px habitual) que solo usa Inicio del Entrenador; el
+resto de usos existentes (el "Hoy" de Cuadrante, el showcase de
+`/design-system`, el listado de `admin/cuadrante/importar`) no la pasan y
+siguen con el fondo suave y esquinas de 4px de siempre.
+
+`PageHeader` gana dos props: `contenidoInferior` (contenido opcional bajo
+`subtitulo`, todavía dentro del bloque con el borde inferior) — la usa
+Inicio del Entrenador para la fecha completa del día (icono `CalendarDays`
+de 16px + fecha en español, ambos en `text-club`), de forma que el
+separador quede después de la fecha, no entre el subtítulo y la fecha — e
+`icono` (a la izquierda del título, centrado con el bloque título+subtítulo
+vía `items-center`; Inicio del Entrenador pasa un `CalendarDays` de 44px en
+verde) y `tamanoTitulo` (`'h2'` por defecto, 32px, sin cambios para el
+resto de páginas; `'h1'`, 42px — el token H1 de la escala tipográfica de
+docs/DESIGN.md §4 — para Inicio del Entrenador, que lo necesita más grande
+que el resto; el subtítulo no cambia de tamaño ni color según
+`tamanoTitulo`, sigue siendo `text-sm text-text-secondary` en los dos
+casos).
+
+El color lateral sigue siendo por **tipo de liga** (`coloresTipoLiga()`), el
+mismo criterio que Cuadrante — no por categoría del equipo, pese a que
+tanto una versión anterior del criterio de aceptación de la #204 como una
+revisión posterior de la implementación pedían colorear por categoría
+(confirmado dos veces con el usuario: es el mismo dato que ya usa el
+cuadrante, ADS/Federada/Nacional/Adultos — no Infantil/Cadete/Juvenil).
+Inicio no repite `LeyendaTiposLiga.tsx`: es el mismo código de color que el
+entrenador ya usa a diario en Cuadrante, y añadir la leyenda aquí sería
+exactamente la "información secundaria que distrae" que pide evitar la
+#204 — a diferencia de Cuadrante, donde el color es la única marca de
+pabellón/cancha tras fusionar tarjetas sobre el eje horario.
 
 **Nunca forzar una altura mínima por encima de la franja horaria real —
 ni en la caja de `components/ui/DiaColumnaCuadrante.tsx` ni en la propia
@@ -602,6 +694,30 @@ Los iconos acompañan acciones.
 
 Nunca repetir un icono delante de todos los títulos.
 
+## 16.1 Iconografía de acciones
+
+La iconografía forma parte del lenguaje visual de la aplicación. Cada acción debe utilizar siempre el mismo icono y color para que el usuario no tenga que reinterpretar su significado entre pantallas.
+
+| Acción | Icono Lucide | Color | Uso |
+|---------|--------------|-------|-----|
+| Abrir / Entrar | `ChevronRight` | Verde institucional | Acceder a una pantalla o sesión |
+| Entrenamiento puntual | `Zap` | Verde institucional | Identificar entrenamientos extraordinarios |
+| Cancelar entrenamiento | `Trash2` | Rojo destructivo | Cancelación rápida desde tarjetas y sesión |
+| Reasignar | `ArrowRight` | Verde institucional | Cambiar el entrenador asignado |
+| Reportar incidencia | `TriangleAlert` | Azul informativo | Informar de un problema |
+| Calendario | `CalendarDays` | Verde institucional | Cabeceras de páginas relacionadas con fechas |
+| Ubicación | `MapPin` | Gris oscuro | Pabellón y pista |
+| Entrenador | `User` | Gris oscuro | Entrenador responsable |
+
+### Reglas
+
+- No sustituir estos iconos por variantes equivalentes.
+- No utilizar emojis.
+- Los iconos de acción no llevan fondo ni contenedor.
+- `Trash2` es la única representación visual de una acción destructiva.
+- `ChevronRight` es la única representación de navegación hacia una pantalla.
+- `Zap` solo aparece cuando `isPuntual === true`.
+
 ---
 
 # 17. Imágenes
@@ -661,3 +777,223 @@ La información importante destaca por:
 5. Color
 
 Nunca por añadir otra tarjeta.
+
+---
+
+# 20. Componentes canónicos
+
+Estos componentes constituyen la identidad visual de la aplicación.
+
+Su composición es **obligatoria** y no debe reinterpretarse entre pantallas.
+
+Cualquier nueva pantalla debe reutilizarlos o ampliarlos mediante `props`; nunca crear variantes visuales que alteren su anatomía.
+
+---
+
+## 20.1 PageHeader
+
+Cabecera estándar de las pantallas del entrenador.
+
+### Anatomía
+
+- Icono Lucide a la izquierda (`CalendarDays` por defecto).
+- Título en **Oswald**, mayúsculas.
+- Subtítulo en Inter.
+- Fecha opcional debajo del subtítulo.
+- Separador horizontal inferior de 1 px.
+
+### Jerarquía
+
+1. Icono
+2. Título
+3. Subtítulo
+4. Fecha
+
+---
+
+## 20.2 TrainingCard (Lista)
+
+Componente oficial utilizado en la pantalla **Hoy**.
+
+### Anatomía obligatoria
+
+| Zona | Regla |
+|-------|-------|
+| Fondo | Blanco |
+| Borde | 1 px gris |
+| Radio | 8 px |
+| Franja lateral | 6 px según tipo de liga |
+| Columna horas | 72 px fijos |
+| Separador | Línea vertical gris |
+| Equipo | Oswald, mayúsculas |
+| Estado | Badge superior derecho |
+| Datos | MapPin + User |
+| Acciones | Trash2 · Zap · ChevronRight |
+
+### Orden del contenido
+
+1. Hora inicio
+2. Hora fin
+3. Equipo
+4. Pabellón · Pista
+5. Entrenador
+6. Acciones
+
+### Reglas
+
+- Nunca colorear el fondo completo.
+- El color identifica el **tipo de liga**, no la categoría.
+- `Zap` solo aparece cuando `isPuntual === true`.
+- `ChevronRight` es siempre verde institucional.
+- `Trash2` representa la cancelación del entrenamiento.
+
+---
+
+## 20.3 StatusBadge
+
+Indicador oficial de estado.
+
+### Variantes
+
+| Estado | Color |
+|----------|--------|
+| En curso | Verde |
+| Pendiente | Amarillo |
+| Cancelado | Rojo claro |
+| Planificado | Gris |
+
+### Reglas
+
+- Forma de píldora.
+- Altura aproximada de 20 px.
+- Nunca utilizar badges decorativos.
+
+---
+
+## 20.4 FormField
+
+Campo estándar de formulario.
+
+### Estructura
+
+1. Label encima.
+2. Campo.
+3. Helper o error debajo (opcional).
+
+### Estados
+
+- Normal
+- Focus (verde)
+- Error (rojo)
+- Disabled
+
+### Reglas
+
+- Fondo blanco.
+- Borde gris de 1 px.
+- Radio de 6–8 px.
+
+---
+
+## 20.5 ActionRow
+
+Fila de acciones secundarias.
+
+Utilizada en la sesión de entrenamiento.
+
+### Componentes
+
+- Reasignar (`ArrowRight`)
+- Reportar incidencia (`TriangleAlert`)
+
+### Reglas
+
+- Ambos botones tienen exactamente el mismo peso visual.
+- Fondo blanco.
+- Borde del color de la acción.
+- Nunca convertirlos en botones primarios.
+
+---
+
+## 20.6 CounterField
+
+Contador oficial para balones.
+
+### Estructura
+
+- Título.
+- Botón menos.
+- Valor.
+- Botón más.
+
+### Regla funcional
+
+Los cambios permanecen **en memoria** y únicamente se guardan al pulsar **Finalizar entrenamiento**.
+
+Nunca guardar automáticamente.
+
+---
+
+## 20.7 PrimaryActionArea
+
+Zona inferior de acciones.
+
+### Orden
+
+1. Botón principal verde.
+2. Acción destructiva secundaria.
+
+### Ejemplo
+
+- Finalizar entrenamiento
+- Cancelar entrenamiento
+
+### Reglas
+
+- El botón principal utiliza el icono **Stop (Square)**.
+- La acción destructiva utiliza `Trash2`.
+- Nunca invertir la jerarquía.
+
+---
+
+## 20.8 IncidentForm
+
+Formulario canónico de incidencias.
+
+### Modos
+
+#### Training
+
+Mostrar:
+
+- Equipo
+- Pabellón
+- Pista
+- Entrenador
+
+No mostrar selector de pabellón.
+
+#### General
+
+Mostrar:
+
+- Selector de pabellón
+
+No mostrar información de equipo.
+
+### Campos comunes
+
+- Tipo de incidencia
+- Descripción
+- Fotografía (opcional)
+- Botón Enviar incidencia
+
+Ambos modos deben reutilizar el mismo componente `IncidentForm`.
+
+---
+
+## Regla de implementación
+
+Si una Historia de Usuario hace referencia a un componente canónico, Claude Code debe implementar exactamente esta composición.
+
+No está permitido reinterpretar su disposición visual aunque se reutilicen los mismos datos.

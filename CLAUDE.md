@@ -78,6 +78,27 @@ No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
 únicamente `lucide-react`.
 
+### Consistencia de iconografía
+
+Si un icono está definido en `docs/DESIGN.md`, debe reutilizarse exactamente en todas las pantallas.
+
+Reglas obligatorias:
+
+- `Trash2` → Cancelar entrenamiento.
+- `ChevronRight` → Entrar en una pantalla o sesión.
+- `Zap` → Entrenamiento puntual.
+- `ArrowRight` → Reasignar entrenador.
+- `TriangleAlert` → Reportar incidencia.
+- `CalendarDays` → Cabeceras de páginas relacionadas con fechas.
+
+No sustituir estos iconos por `X`, flechas alternativas u otros símbolos similares.
+
+### Tokens visuales
+
+Está prohibido utilizar clases `text-gray-*` o `text-slate-*` directamente para elementos de identidad visual.
+
+Cabeceras, fechas e iconografía institucional deben utilizar exclusivamente los tokens definidos en `lib/design/tokens.ts` (`textPrimary`, `textSecondary`, `clubPrimary`, etc.).
+
 ---
 
 ## Ejecución de SQL y migraciones
