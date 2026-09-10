@@ -71,7 +71,8 @@ y `layout/` antes de crear nada nuevo:
 - WeekSelector
 
 Y, a partir de la Fase 4.2/4.5 de la épica #72: TrainingCard, GridCalendar,
-DataTable.
+DataTable, Modal (issue #203 — diálogo para selectores que no caben inline
+en una tarjeta estrecha).
 
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:

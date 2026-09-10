@@ -18,11 +18,19 @@ type TopTabsProps = {
  */
 export default function TopTabs({ tabs }: TopTabsProps) {
   const pathname = usePathname()
+  // El href activo es el más específico que encaje (mayor longitud), no
+  // "el primero que haga match" — si no, un tab raíz como '/entrenador'
+  // (issue #203, comprobación manual: hacía falta un tab "Inicio" para
+  // volver) se quedaría también marcado activo en '/entrenador/cuadrante',
+  // porque esa ruta también empieza por '/entrenador/'.
+  const hrefActivo = [...tabs]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))?.href
 
   return (
     <nav className="flex gap-6 border-b border-line bg-surface px-4 md:px-6">
       {tabs.map((tab) => {
-        const activo = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
+        const activo = tab.href === hrefActivo
         return (
           <Link
             key={tab.href}
