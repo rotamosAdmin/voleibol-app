@@ -4,7 +4,7 @@ import { ReactNode, useState } from 'react'
 import { Zap } from 'lucide-react'
 
 type TrainingCardProps = {
-  /** Hora de inicio, p. ej. "17:30" — la posición vertical en GridCalendar ya indica la franja. */
+  /** Hora de inicio, p. ej. "17:30" — la posición vertical en el cuadrante (WeekGridDesktop/WeekGridMobile) ya indica la franja. */
   horaInicio: string
   /** Rango completo "desde–hasta", p. ej. "17:30–19:00" — solo para el popover, la cara de la tarjeta sigue mostrando horaInicio. */
   horaRango: string
@@ -25,14 +25,14 @@ type TrainingCardProps = {
 }
 
 /**
- * Tarjeta de un entrenamiento, posicionada por GridCalendar sobre el eje
+ * Tarjeta de un entrenamiento, posicionada por WeekGridDesktop/WeekGridMobile sobre el eje
  * horario real — ver docs/DESIGN.md §10 y public/NuevoCuadrante.png: fondo
  * opaco por tipo de liga (nunca traslúcido: se vería la cuadrícula por
  * detrás) con una franja lateral de 4px más saturada del mismo color,
  * esquinas poco redondeadas. Hora, equipo y pabellón/pista siempre
  * visibles — recortados con "…" si el carril es muy estrecho (varios
  * entrenamientos a la vez), nunca ocultos del todo: un hueco visible en
- * GridCalendar debe significar que no hay entrenamiento, no que la
+ * cuadrante debe significar que no hay entrenamiento, no que la
  * tarjeta se haya quedado en blanco. El detalle completo (horario,
  * equipo, pabellón/pista, entrenador, motivo de cancelación) aparece en
  * un popover al pasar el ratón o al pulsar/tocar (funciona igual en

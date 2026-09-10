@@ -35,9 +35,10 @@ export type PosicionCarril = {
  * un martes tan estrechas como las de las 22:00, sin que hubiera tantos
  * solapes reales en esa franja).
  *
- * Usada por GridCalendar para calcular, por día, la posición y el ancho
- * de cada evento — de ahí el reparto de carriles que evita que dos
- * tarjetas se superpongan.
+ * Usada por components/ui/DiaColumnaCuadrante.tsx (compartido por
+ * WeekGridDesktop y WeekGridMobile, issue #219) para calcular, por día, la
+ * posición y el ancho de cada evento — de ahí el reparto de carriles que
+ * evita que dos tarjetas se superpongan.
  */
 export function calcularCarrilesEventos<T extends EventoConHorario>(eventos: T[]): Map<string, PosicionCarril> {
   const resultado = new Map<string, PosicionCarril>()

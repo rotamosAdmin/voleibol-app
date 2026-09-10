@@ -276,11 +276,11 @@ que también empieza por `/entrenador/`.
 Una tarjeta representa un entrenamiento.
 
 **Decisión de implementación (issue #203, sobre `public/NuevoCuadrante.png`):**
-posicionada por `GridCalendar` sobre el eje horario real (no agrupada por
-pabellón), la tarjeta muestra **siempre** hora de inicio, equipo y
-pabellón/pista — recortados con "…" si el carril es muy estrecho (varios
-entrenamientos a la vez), nunca ocultos del todo: un hueco vacío en
-`GridCalendar` debe significar que no hay entrenamiento, no que el texto
+posicionada por `WeekGridDesktop`/`WeekGridMobile` sobre el eje horario real
+(no agrupada por pabellón), la tarjeta muestra **siempre** hora de inicio,
+equipo y pabellón/pista — recortados con "…" si el carril es muy estrecho
+(varios entrenamientos a la vez), nunca ocultos del todo: un hueco vacío en
+el cuadrante debe significar que no hay entrenamiento, no que el texto
 de una tarjeta real haya desaparecido (issue #203, comprobación manual —
 una primera versión reducía la tarjeta a solo un icono en cuanto
 coincidía con otra, y eso dejaba la mayoría del cuadrante sin texto
@@ -306,8 +306,8 @@ alguno de ellos tarde o temprano y el rayo se pierde sobre su propio
 fondo — `ink` es el único tono que contrasta con los 4 a la vez.
 
 Cuando dos o más entrenamientos coinciden en el tiempo (ver
-`lib/calcularCarrilesEventos.ts`, usado por `GridCalendar` en el §11), las
-tarjetas se reparten en carriles y **nunca se superponen** — ninguna
+`lib/calcularCarrilesEventos.ts`, usado por `components/ui/DiaColumnaCuadrante.tsx`
+en el §11), las tarjetas se reparten en carriles y **nunca se superponen** — ninguna
 tarjeta fuerza un ancho mínimo por encima de lo que le toca; si no cabe el
 texto entero, se recorta con "…", no se agranda por encima de su vecina.
 El ancho de cada tarjeta no es "1 entre el total de carriles del grupo" a
@@ -332,8 +332,8 @@ aquí porque el color es la única marca de pabellón/cancha una vez
 fusionados sobre el eje horario; necesita su leyenda
 (`components/cuadrante/LeyendaTiposLiga.tsx`) para que el código de color
 se entienda sin memorizarlo. El fondo debe quedar **opaco** — nunca un
-`bg-*/N` de Tailwind (alfa por definición): se vería la cuadrícula de
-`GridCalendar` por detrás. Se construye con `color-mix()` contra
+`bg-*/N` de Tailwind (alfa por definición): se vería la cuadrícula del
+cuadrante por detrás. Se construye con `color-mix()` contra
 `--color-surface` (ver `coloresTipoLiga()` en
 `lib/clasificacionEquipos.ts`), aplicado por `style`, no por clase. Con
 solo 4 tipos de liga, se usan los 4 tonos de la paleta que de verdad se
@@ -360,10 +360,10 @@ contenedor tenga `overflow-hidden` — cada línea (`<p className="truncate">`)
 ya lo lleva puesto por su cuenta.
 
 **Nunca forzar una altura mínima por encima de la franja horaria real —
-ni en la caja de `GridCalendar` ni en la propia tarjeta:** hubo dos
-intentos de esto, los dos con el mismo fallo. Primero un
+ni en la caja de `components/ui/DiaColumnaCuadrante.tsx` ni en la propia
+tarjeta:** hubo dos intentos de esto, los dos con el mismo fallo. Primero un
 `Math.max(alto, mínimo)` en la caja que posiciona cada tarjeta dentro de
-`GridCalendar`; después, al quitarlo, un `min-height` en la propia
+`DiaColumnaCuadrante`; después, al quitarlo, un `min-height` en la propia
 `TrainingCard` (compensado con `h-full`) para que seguirse viendo legible
 en franjas cortas. Ambos inflan la altura por encima de la duración real
 sin mover el `top`, así que se comen el hueco (o llegan a superponerse)
@@ -428,9 +428,37 @@ explicación.
 
 No usar bloques muy saturados.
 
-Componente `GridCalendar`: construido en la Fase 4.2 de la épica #72
-(issue #203). Es el único CSS específico permitido fuera de
-`components/ui`.
+Componente `WeekGridDesktop` (renombrado de `GridCalendar` en la issue
+#219): construido en la Fase 4.2 de la épica #72 (issue #203). Es el único
+CSS específico permitido fuera de `components/ui`.
+
+**Vista móvil (issue #219, Fase 4.2b):** por debajo del breakpoint `md`
+(mismo que ya usa `layout/AppLayout.tsx`), `app/entrenador/cuadrante` no
+reproduce la cuadrícula de 7 columnas — no cabe sin scroll horizontal ni
+zoom. En su lugar, `WeekGridMobile` muestra **un único día** a pantalla
+completa, con la misma franja horaria fija (16:30–01:00) a la izquierda que
+la vista de escritorio, compartida vía `lib/ejeHorarioCuadrante.ts` para
+que ambas usen exactamente el mismo eje. El cambio de día es mediante
+flechas o swipe horizontal (umbral 40px, sin librería — solo se compara la
+posición táctil de inicio y fin), siempre dentro de los días de la semana
+ya cargada: no cruza a la semana anterior/siguiente, eso lo sigue haciendo
+`WeekSelector` por encima. Empieza mostrando el día de hoy si está entre
+los días recibidos (semana actual), si no el primero. Cada día sin
+entrenamientos usa el mismo "Sin entrenamientos." de escritorio — nunca una
+columna vacía sin explicación (criterio de aceptación de la #219).
+`WeekGrid` (el contenedor que decide qué mostrar) monta `WeekGridDesktop` y
+`WeekGridMobile` a la vez, uno oculto por CSS (`hidden md:block`/`md:hidden`)
+según el ancho — nunca por JS (`matchMedia`): el servidor no conoce el
+viewport, así que decidir por JS parpadearía al hidratar. Ambos reciben
+exactamente los mismos `dias`, calculados una sola vez por la página
+(desktop y móvil comparten fuente de datos). Solo `app/entrenador/cuadrante`
+usa `WeekGrid` — `app/admin/cuadrante` sigue usando `WeekGridDesktop`
+directamente, sin vista móvil, fuera de alcance de la #219 (panel de
+administración).
+
+`components/ui/DiaColumnaCuadrante.tsx` concentra la lógica de un día
+(líneas de hora + reparto en carriles) para que `WeekGridDesktop` (7
+columnas) y `WeekGridMobile` (1 columna) no la dupliquen.
 
 ---
 

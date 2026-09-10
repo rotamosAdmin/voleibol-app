@@ -9,7 +9,7 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
-import GridCalendar from '@/components/ui/GridCalendar'
+import WeekGridDesktop from '@/components/ui/WeekGridDesktop'
 import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
@@ -406,7 +406,7 @@ export default async function PaginaCuadrante({
 
       <LeyendaTiposLiga />
 
-      <GridCalendar dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
+      <WeekGridDesktop dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
 
       <p className="text-xs font-body text-text-secondary">
         Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}
