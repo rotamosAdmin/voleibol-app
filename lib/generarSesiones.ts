@@ -17,6 +17,7 @@ type FilaSesionHoy = {
   equipo_nombre: string
   equipo_entrenador_principal_id: string | null
   equipo_entrenador_secundario_id: string | null
+  equipo_tipo_liga: string | null
   cancha_nombre: string | null
   pabellon_nombre: string | null
   entrenador_asignado_nombre: string | null
@@ -43,6 +44,7 @@ function reformatearSesion(fila: FilaSesionHoy) {
       nombre: fila.equipo_nombre,
       entrenador_principal_id: fila.equipo_entrenador_principal_id,
       entrenador_secundario_id: fila.equipo_entrenador_secundario_id,
+      tipo_liga: fila.equipo_tipo_liga,
     },
     canchas: {
       nombre: fila.cancha_nombre,
@@ -173,7 +175,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
          s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, s.motivo_cancelacion,
          s.horario_planificado_id, s.entrenador_asignado_id, s.entrenador_real_id,
          eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
-         eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
+         eq.entrenador_secundario_id as equipo_entrenador_secundario_id, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          pas.nombre as entrenador_asignado_nombre, pre.nombre as entrenador_real_nombre
        from sesiones s
