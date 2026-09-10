@@ -3,13 +3,20 @@ import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import PageHeader from '@/components/ui/PageHeader'
+import StatusBadge from '@/components/ui/StatusBadge'
+import GridCalendar from '@/components/ui/GridCalendar'
+import TrainingCard from '@/components/ui/TrainingCard'
+import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
+import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
+import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
 
-const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -38,7 +45,7 @@ function lunesDeLaSemana(fechaISO: string): string {
 export default async function PaginaCuadrante({
   searchParams,
 }: {
-  searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string }>
+  searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
@@ -46,18 +53,30 @@ export default async function PaginaCuadrante({
   const finSemana = sumarDias(inicioSemana, 6)
   const pabellonFiltro = sp.pabellon || ''
   const canchaFiltro = sp.cancha || ''
+  const entrenadorFiltro = sp.entrenador || ''
+  // Los entrenamientos no se planifican en fin de semana — se ocultan por
+  // defecto y solo se muestran (vacíos, hoy) si el usuario marca "Mostrar
+  // partidos", pensado para cuando los partidos (fuera de alcance del
+  // #203) empiecen a aparecer también aquí (issue #203, comprobación
+  // manual).
+  const mostrarPartidos = sp.partidos === '1'
 
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
   const sufijoFiltros =
     (pabellonFiltro ? `&pabellon=${pabellonFiltro}` : '') +
-    (canchaFiltro ? `&cancha=${canchaFiltro}` : '')
+    (canchaFiltro ? `&cancha=${canchaFiltro}` : '') +
+    (entrenadorFiltro ? `&entrenador=${entrenadorFiltro}` : '') +
+    (mostrarPartidos ? '&partidos=1' : '')
 
-  // supabase (SDK) se conserva solo para la RPC nombres_perfiles de más
-  // abajo — fuera de alcance de la 120.2, que solo migra la resolución de
-  // identidad.
+  // supabase (SDK) se conserva solo para las RPC nombres_perfiles /
+  // entrenadores_activos de más abajo — fuera de alcance de la 120.2, que
+  // solo migra la resolución de identidad.
   const supabase = await crearClienteSupabaseServidor()
   const usuarioId = await obtenerUsuarioActual()
+  const { data: entrenadoresFiltro } = usuarioId
+    ? await supabase.rpc('entrenadores_activos')
+    : { data: [] as { id: string; nombre: string }[] }
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
@@ -209,9 +228,12 @@ export default async function PaginaCuadrante({
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
       hora: `${inicio}–${fin}`,
+      inicioMinutos: aMinutos(inicio),
+      finMinutos: aMinutos(inicio) + duracionMin,
       duracionMin,
       tipo: 'puntual' as const,
       equipo: (s as any).equipos,
+      entrenadorId,
       entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
       entrenadorRol: rolEntrenadorEquipo(entrenadorId, {
         entrenador_principal_id: (s as any).equipos?.entrenador_principal_id ?? null,
@@ -253,9 +275,12 @@ export default async function PaginaCuadrante({
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
+          inicioMinutos: aMinutos(inicio),
+          finMinutos: aMinutos(inicio) + duracionMin,
           duracionMin,
           tipo: 'recurrente' as const,
           equipo: h.equipos,
+          entrenadorId,
           entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
           entrenadorRol: rolEntrenadorEquipo(entrenadorId, {
             entrenador_principal_id: h.equipos?.entrenador_principal_id ?? null,
@@ -272,178 +297,118 @@ export default async function PaginaCuadrante({
     return todas.filter((e: any) => {
       if (pabellonFiltro && e.cancha?.pabellones?.id !== pabellonFiltro) return false
       if (canchaFiltro && e.cancha?.id !== canchaFiltro) return false
+      if (entrenadorFiltro && e.entrenadorId !== entrenadorFiltro) return false
       return true
     })
   }
 
+  const hrefSemana = (inicio: string) => `/admin/cuadrante?inicio=${inicio}${sufijoFiltros}`
+  const rangoTexto =
+    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
+    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+
+  const dias = diasDeLaSemana.map((fecha) => {
+    const entradas = entradasDelDia(fecha)
+    const esHoy = fecha === hoy
+    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+
+    return {
+      fecha,
+      esHoy,
+      esFinDeSemana: diaSemanaNum === 0 || diaSemanaNum === 6,
+      etiqueta: (
+        <div className="flex items-center gap-2">
+          <span className={`text-sm font-medium font-body ${esHoy ? 'text-club' : 'text-ink'}`}>
+            {NOMBRES_DIA_CORTO[diaSemanaNum]}{' '}
+            {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
+          </span>
+          {esHoy && <StatusBadge label="Hoy" tono="exito" />}
+        </div>
+      ),
+      eventos: entradas.map((e) => {
+        const colorLiga = coloresTipoLiga(e.equipo?.tipo_liga ?? null)
+        return {
+          id: `${e.tipo}-${e.id}`,
+          inicioMinutos: e.inicioMinutos,
+          finMinutos: e.finMinutos,
+          contenido: (
+            <TrainingCard
+              horaInicio={e.hora.split('–')[0]}
+              horaRango={e.hora}
+              equipoNombre={e.equipo?.nombre ?? '—'}
+              equipoHref={e.equipo?.id ? `/admin/equipos/${e.equipo.id}` : undefined}
+              pabellonNombre={e.cancha?.pabellones?.nombre ?? null}
+              canchaNombre={e.cancha?.nombre ?? null}
+              colorFondo={colorLiga.fondo}
+              colorBorde={colorLiga.borde}
+              entrenadorEtiqueta={
+                e.entrenadorRol + (e.entrenadorRol !== 'Sin asignar' ? `: ${e.entrenadorNombre ?? '—'}` : '')
+              }
+              esPuntual={e.tipo === 'puntual'}
+              cancelada={e.cancelada}
+              motivoCancelacion={e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
+              acciones={
+                e.tipo === 'puntual' ? (
+                  <BotonBorrarPuntual
+                    sesionId={e.id}
+                    balonesPerdidos={e.balonesPerdidos ?? 0}
+                    incidenciasAbiertas={e.incidenciasAbiertas ?? 0}
+                  />
+                ) : undefined
+              }
+            />
+          ),
+        }
+      }),
+    }
+  })
+
   return (
-    <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-1">Cuadrante de entrenamientos</h2>
-      <p className="text-sm text-gray-500 mb-4">
-        {new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-        {' – '}
-        {new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-      </p>
+    <div className="flex flex-col gap-6">
+      <PageHeader titulo="Cuadrante" subtitulo="Entrenamientos de todos los equipos, semana a semana" />
 
-      <div className="flex gap-2 mb-3">
-        <Link href={`/admin/cuadrante?inicio=${sumarDias(inicioSemana, -7)}${sufijoFiltros}`} className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-[var(--verde-claro)] transition-colors">
-          ← Semana anterior
-        </Link>
-        <Link href={`/admin/cuadrante${sufijoFiltros ? '?' + sufijoFiltros.slice(1) : ''}`} className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-[var(--verde-claro)] transition-colors">
-          Semana actual
-        </Link>
-        <Link href={`/admin/cuadrante?inicio=${sumarDias(inicioSemana, 7)}${sufijoFiltros}`} className="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-[var(--verde-claro)] transition-colors">
-          Semana siguiente →
-        </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SelectorSemanaCuadrante
+          rangoTexto={rangoTexto}
+          hrefAnterior={hrefSemana(sumarDias(inicioSemana, -7))}
+          hrefSiguiente={hrefSemana(sumarDias(inicioSemana, 7))}
+          hrefHoy={`/admin/cuadrante${sufijoFiltros ? '?' + sufijoFiltros.slice(1) : ''}`}
+        />
+
+        <FiltrosCuadrante
+          basePath="/admin/cuadrante"
+          inicioSemana={inicioSemana}
+          pabellones={pabellonesFiltro ?? []}
+          entrenadores={entrenadoresFiltro ?? []}
+          pabellonFiltro={pabellonFiltro}
+          canchaFiltro={canchaFiltro}
+          entrenadorFiltro={entrenadorFiltro}
+          mostrarPartidos={mostrarPartidos}
+        />
       </div>
 
-      <form method="GET" className="flex flex-wrap items-end gap-2 mb-3">
-        <input type="hidden" name="inicio" value={inicioSemana} />
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">Pabellón</label>
-          <select name="pabellon" defaultValue={pabellonFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
-            <option value="">Todos</option>
-            {pabellonesFiltro?.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">Cancha</label>
-          <select name="cancha" defaultValue={canchaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
-            <option value="">Todas</option>
-            {pabellonesFiltro?.map((p) => (p.canchas as any[])?.map((c) => (
-              <option key={c.id} value={c.id}>{p.nombre} · {c.nombre}</option>
-            )))}
-          </select>
-        </div>
-        <button type="submit" className="text-sm bg-[var(--verde-oscuro)] text-white rounded-lg px-4 py-1.5 hover:bg-[var(--verde)] transition-colors">
-          Filtrar
-        </button>
-        {(pabellonFiltro || canchaFiltro) && (
-          <Link href={`/admin/cuadrante?inicio=${inicioSemana}`} className="text-xs text-gray-500 hover:underline mb-1.5">
-            Quitar filtros
-          </Link>
-        )}
-      </form>
-
-      <div className="flex gap-3 mb-6">
-        <a href="/api/exportar-horarios" className="text-xs text-[var(--verde-oscuro)] hover:underline">
-          ⬇ Exportar la plantilla semanal completa (CSV)
+      <div className="flex flex-wrap gap-2">
+        <a
+          href="/api/exportar-horarios"
+          className="flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
+        >
+          Exportar la plantilla semanal completa (CSV)
         </a>
-        <Link href="/admin/cuadrante/importar" className="text-xs text-[var(--verde-oscuro)] hover:underline">
-          ⬆ Importar horarios planificados desde CSV
+        <Link
+          href="/admin/cuadrante/importar"
+          className="flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
+        >
+          Importar horarios planificados desde CSV
         </Link>
       </div>
 
-      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se ha podido cargar el cuadrante: {error.message}</p>}
+      {error && <p className="text-sm font-body text-danger">No se ha podido cargar el cuadrante: {error.message}</p>}
 
-      <div className="space-y-8">
-        {diasDeLaSemana.map((fecha) => {
-          const entradas = entradasDelDia(fecha)
-          const esHoy = fecha === hoy
+      <LeyendaTiposLiga />
 
-          // Agrupar las entradas de este día por pabellón -> cancha
-          const porPabellon = new Map<string, { nombre: string; canchas: Map<string, any[]> }>()
-          for (const e of entradas) {
-            const pabellon = e.cancha?.pabellones
-            const cancha = e.cancha
-            if (!pabellon || !cancha) continue
-            if (!porPabellon.has(pabellon.id)) porPabellon.set(pabellon.id, { nombre: pabellon.nombre, canchas: new Map() })
-            const entradaPabellon = porPabellon.get(pabellon.id)!
-            if (!entradaPabellon.canchas.has(cancha.nombre)) entradaPabellon.canchas.set(cancha.nombre, [])
-            entradaPabellon.canchas.get(cancha.nombre)!.push(e)
-          }
-          const pabellonesOrdenados = [...porPabellon.entries()].sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es'))
+      <GridCalendar dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
 
-          return (
-            <div key={fecha}>
-              <div className="flex items-center gap-2 mb-2">
-                <p className={`text-sm font-medium ${esHoy ? 'text-[var(--verde-oscuro)]' : 'text-gray-700'}`}>
-                  {NOMBRES_DIA[new Date(`${fecha}T12:00:00`).getDay()]}{' '}
-                  {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-                </p>
-                {esHoy && <span className="text-xs bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-2 py-0.5">Hoy</span>}
-              </div>
-
-              {pabellonesOrdenados.length === 0 ? (
-                <p className="text-sm text-gray-400 mb-2">Sin entrenamientos.</p>
-              ) : (
-                <div className="space-y-3">
-                  {pabellonesOrdenados.map(([pabellonId, pabellon]) => {
-                    const canchasOrdenadas = [...pabellon.canchas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true, sensitivity: 'base' }))
-                    return (
-                      <div key={pabellonId} className="bg-white border border-[#DCEAD1] rounded-xl">
-                        <p className="text-xs font-medium text-gray-600 px-4 pt-3">{pabellon.nombre}</p>
-                        <div className="divide-y">
-                          {canchasOrdenadas.map(([nombreCancha, entradasCancha]) => (
-                            <div key={nombreCancha} className="p-4">
-                              <p className="text-xs text-gray-500 mb-2">{nombreCancha}</p>
-                              <div className="space-y-2">
-                                {entradasCancha
-                                  .sort((a, b) => a.hora.localeCompare(b.hora))
-                                  .map((e) => (
-                                    <div key={`${e.tipo}-${e.id}`} className="flex items-start gap-3 text-sm">
-                                      <div className="w-24 shrink-0">
-                                        <span className="text-gray-500 block">{e.hora}</span>
-                                        {e.duracionMin && (
-                                          <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
-                                            {e.duracionMin} min
-                                          </span>
-                                        )}
-                                      </div>
-                                      <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <Link href={`/admin/equipos/${e.equipo?.id}`} className="font-medium hover:underline">
-                                            {e.equipo?.nombre ?? '—'}
-                                          </Link>
-                                          <span className={`text-xs rounded-md px-1.5 py-0.5 ${claseTipoLiga(e.equipo?.tipo_liga)}`}>
-                                            {etiquetaDe(TIPOS_LIGA, e.equipo?.tipo_liga)}
-                                          </span>
-                                          <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-1.5 py-0.5">
-                                            {etiquetaDe(CATEGORIAS, e.equipo?.categoria)}
-                                          </span>
-                                          <span className={`text-xs rounded-md px-1.5 py-0.5 ${e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'}`}>
-                                            {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
-                                          </span>
-                                          {e.cancelada && (
-                                            <span className="text-xs rounded-md px-1.5 py-0.5 bg-red-50 text-[var(--rojo)]">
-                                              Cancelado
-                                            </span>
-                                          )}
-                                        </div>
-                                        <p className="text-xs text-gray-500 mt-0.5">
-                                          {e.entrenadorRol}
-                                          {e.entrenadorRol !== 'Sin asignar' && `: ${e.entrenadorNombre ?? '—'}`}
-                                        </p>
-                                        {e.cancelada && (
-                                          <p className="text-xs text-gray-500 mt-0.5">
-                                            Motivo: {etiquetaMotivoCancelacion(e.motivoCancelacion)}
-                                          </p>
-                                        )}
-                                      </div>
-                                      {e.tipo === 'puntual' && (
-                                        <BotonBorrarPuntual
-                                          sesionId={e.id}
-                                          balonesPerdidos={e.balonesPerdidos ?? 0}
-                                          incidenciasAbiertas={e.incidenciasAbiertas ?? 0}
-                                        />
-                                      )}
-                                    </div>
-                                  ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      <p className="text-xs text-gray-400 mt-8">
+      <p className="text-xs font-body text-text-secondary">
         Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}
         <Link href="/admin/equipos" className="underline">Equipos</Link>.
       </p>

@@ -2,8 +2,24 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import PageHeader from '@/components/ui/PageHeader'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import StatusBadge from '@/components/ui/StatusBadge'
 
 type Resultado = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }
+
+const TONO_ESTADO = {
+  ok: 'exito',
+  aviso: 'advertencia',
+  error: 'error',
+} as const
+
+const ETIQUETA_ESTADO = {
+  ok: 'OK',
+  aviso: 'Aviso',
+  error: 'Error',
+} as const
 
 export default function PaginaImportarHorarios() {
   const [archivo, setArchivo] = useState<File | null>(null)
@@ -45,7 +61,7 @@ export default function PaginaImportarHorarios() {
     const cabecera = 'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador'
     const ejemplo1 = 'Infantil A ADS;Martes;17:00;18:30;Pabellón Norte;Pista 1;Ana Ruiz'
     const ejemplo2 = 'Cadete Masculino;Jueves;18:00;19:30;Pabellón Sur;Pista única;Marcos Díaz'
-    const contenido = '\uFEFF' + [cabecera, ejemplo1, ejemplo2].join('\r\n')
+    const contenido = '﻿' + [cabecera, ejemplo1, ejemplo2].join('\r\n')
 
     const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -57,42 +73,41 @@ export default function PaginaImportarHorarios() {
   }
 
   return (
-    <div>
-      <Link href="/admin/cuadrante" className="text-xs text-gray-500 hover:underline">← Volver al cuadrante</Link>
-
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-1 mt-2">
-        Importar horarios planificados
-      </h2>
-      <p className="text-sm text-gray-500 mb-6">
-        Sube un CSV con la plantilla semanal. Los equipos, pabellones/canchas y entrenadores
-        deben existir ya en la app — si algún nombre no coincide exactamente, esa fila fallará.
-      </p>
-
-      <div className="bg-white border border-[#DCEAD1] rounded-xl p-4 mb-6">
-        <p className="text-sm font-medium mb-2">Columnas que debe tener el CSV (en este orden, con esos nombres exactos):</p>
-        <code className="text-xs bg-gray-50 rounded-md px-3 py-2 block overflow-x-auto">
-          equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador
-        </code>
-        <p className="text-xs text-gray-500 mt-2">
-          Ejemplo de fila: <code>Infantil A ADS;Martes;17:00;18:30;Pabellón Norte;Pista 1;Ana Ruiz</code>
-        </p>
-        <p className="text-xs text-gray-400 mt-1">
-          Usa punto y coma (;) como separador — es el formato que reconoce Excel en español.
-        </p>
-        <button
-          type="button"
-          onClick={descargarPlantillaEjemplo}
-          className="inline-block mt-3 text-xs text-[var(--verde-oscuro)] border border-[var(--verde)] rounded-full px-3 py-1.5 hover:bg-[var(--verde-claro)] transition-colors"
-        >
-          Descargar plantilla de ejemplo (con 2 filas de muestra)
-        </button>
+    <div className="flex flex-col gap-6">
+      <div>
+        <Link href="/admin/cuadrante" className="text-xs font-body text-text-secondary hover:underline">
+          ← Volver al cuadrante
+        </Link>
+        <div className="mt-2">
+          <PageHeader
+            titulo="Importar horarios"
+            subtitulo="Sube un CSV con la plantilla semanal. Los equipos, pabellones/canchas y entrenadores deben existir ya en la app — si algún nombre no coincide exactamente, esa fila fallará."
+          />
+        </div>
       </div>
 
-      <form onSubmit={importar} className="bg-white border border-[#DCEAD1] rounded-xl p-4 mb-6">
-        <label className="block w-full text-center text-sm border border-dashed border-gray-300 rounded-lg px-3 py-4 mb-3 cursor-pointer hover:bg-[var(--verde-claro)] hover:border-[var(--verde)] text-gray-600 transition-colors">
-          <span aria-hidden="true">📎</span>{' '}
+      <div className="rounded-lg border border-line bg-surface p-4">
+        <p className="text-sm font-medium font-body text-ink mb-2">
+          Columnas que debe tener el CSV (en este orden, con esos nombres exactos):
+        </p>
+        <code className="block overflow-x-auto rounded bg-marfil px-3 py-2 text-xs font-body text-ink">
+          equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador
+        </code>
+        <p className="mt-2 text-xs font-body text-text-secondary">
+          Ejemplo de fila: <code>Infantil A ADS;Martes;17:00;18:30;Pabellón Norte;Pista 1;Ana Ruiz</code>
+        </p>
+        <p className="mt-1 text-xs font-body text-text-secondary">
+          Usa punto y coma (;) como separador — es el formato que reconoce Excel en español.
+        </p>
+        <SecondaryButton type="button" onClick={descargarPlantillaEjemplo} className="mt-3 h-9 px-3 text-xs">
+          Descargar plantilla de ejemplo (con 2 filas de muestra)
+        </SecondaryButton>
+      </div>
+
+      <form onSubmit={importar} className="rounded-lg border border-line bg-surface p-4">
+        <label className="mb-3 block w-full cursor-pointer rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm font-body text-text-secondary hover:border-club hover:bg-marfil">
           {archivo ? (
-            <span className="font-medium text-[var(--verde-oscuro)]">{archivo.name}</span>
+            <span className="font-medium text-club">{archivo.name}</span>
           ) : (
             'Haz clic aquí para elegir el archivo CSV'
           )}
@@ -103,53 +118,43 @@ export default function PaginaImportarHorarios() {
             className="hidden"
           />
         </label>
-        {error && <p className="text-sm text-[var(--rojo)] mb-3">{error}</p>}
-        <button
-          type="submit"
-          disabled={procesando || !archivo}
-          className="bg-[var(--verde-oscuro)] text-white rounded-md px-4 py-2 text-sm font-medium hover:bg-[var(--verde)] transition-colors disabled:opacity-50"
-        >
+        {error && <p className="mb-3 text-sm font-body text-danger">{error}</p>}
+        <PrimaryButton type="submit" disabled={procesando || !archivo} className="h-9 px-4 text-sm">
           {procesando ? 'Procesando…' : 'Importar'}
-        </button>
+        </PrimaryButton>
       </form>
 
       {resultado && (
-        <div>
-          <div className="flex gap-3 mb-4">
-            <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
-              <p className="text-xs text-gray-500">Total de filas</p>
-              <p className="font-display text-2xl font-semibold">{resultado.total}</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-3">
+            <div className="rounded-lg border border-line bg-surface px-4 py-3">
+              <p className="text-xs font-body text-text-secondary">Total de filas</p>
+              <p className="font-display text-2xl font-bold text-ink">{resultado.total}</p>
             </div>
-            <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
-              <p className="text-xs text-gray-500">Creadas correctamente</p>
-              <p className="font-display text-2xl font-semibold text-[var(--verde-oscuro)]">{resultado.ok}</p>
+            <div className="rounded-lg border border-line bg-surface px-4 py-3">
+              <p className="text-xs font-body text-text-secondary">Creadas correctamente</p>
+              <p className="font-display text-2xl font-bold text-club">{resultado.ok}</p>
             </div>
-            <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
-              <p className="text-xs text-gray-500">Creadas con aviso</p>
-              <p className={`font-display text-2xl font-semibold ${resultado.avisos > 0 ? 'text-amber-600' : ''}`}>
-                {resultado.avisos}
-              </p>
+            <div className="rounded-lg border border-line bg-surface px-4 py-3">
+              <p className="text-xs font-body text-text-secondary">Creadas con aviso</p>
+              <p className="font-display text-2xl font-bold text-ink">{resultado.avisos}</p>
             </div>
-            <div className="bg-white border border-[#DCEAD1] rounded-xl px-4 py-3">
-              <p className="text-xs text-gray-500">Con errores</p>
-              <p className={`font-display text-2xl font-semibold ${resultado.errores > 0 ? 'text-[var(--rojo)]' : ''}`}>
+            <div className="rounded-lg border border-line bg-surface px-4 py-3">
+              <p className="text-xs font-body text-text-secondary">Con errores</p>
+              <p className={`font-display text-2xl font-bold ${resultado.errores > 0 ? 'text-danger' : 'text-ink'}`}>
                 {resultado.errores}
               </p>
             </div>
           </div>
 
-          <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
+          <div className="divide-y divide-line rounded-lg border border-line bg-surface">
             {resultado.resultados.map((r) => (
-              <div key={r.fila} className="p-3 flex gap-3 text-sm">
-                <span className="w-16 shrink-0 text-gray-400">Fila {r.fila}</span>
-                <span
-                  className={`w-14 shrink-0 font-medium ${
-                    r.estado === 'ok' ? 'text-[var(--verde-oscuro)]' : r.estado === 'aviso' ? 'text-amber-600' : 'text-[var(--rojo)]'
-                  }`}
-                >
-                  {r.estado === 'ok' ? 'OK' : r.estado === 'aviso' ? 'Aviso' : 'Error'}
+              <div key={r.fila} className="flex items-center gap-3 p-3 text-sm font-body">
+                <span className="w-16 shrink-0 text-text-secondary">Fila {r.fila}</span>
+                <span className="w-16 shrink-0">
+                  <StatusBadge label={ETIQUETA_ESTADO[r.estado]} tono={TONO_ESTADO[r.estado]} />
                 </span>
-                <span className="text-gray-600">{r.mensaje}</span>
+                <span className="text-ink">{r.mensaje}</span>
               </div>
             ))}
           </div>

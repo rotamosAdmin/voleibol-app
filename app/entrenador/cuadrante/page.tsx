@@ -1,16 +1,24 @@
 import { redirect } from 'next/navigation'
+import { Lock } from 'lucide-react'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
-import { TIPOS_LIGA, CATEGORIAS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import PageHeader from '@/components/ui/PageHeader'
+import StatusBadge from '@/components/ui/StatusBadge'
+import GridCalendar from '@/components/ui/GridCalendar'
+import TrainingCard from '@/components/ui/TrainingCard'
+import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
+import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
+import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
 
-const NOMBRES_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -39,7 +47,7 @@ function lunesDeLaSemana(fechaISO: string): string {
 export default async function PaginaCuadranteEntrenador({
   searchParams,
 }: {
-  searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string }>
+  searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
   const sp = await searchParams
   // supabase (SDK) se conserva solo para las RPC de más abajo
@@ -56,15 +64,26 @@ export default async function PaginaCuadranteEntrenador({
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
   const pabellonFiltro = sp.pabellon || ''
   const canchaFiltro = sp.cancha || ''
+  const entrenadorFiltro = sp.entrenador || ''
+  // Los entrenamientos no se planifican en fin de semana — se ocultan por
+  // defecto y solo se muestran (vacíos, hoy) si el usuario marca "Mostrar
+  // partidos", pensado para cuando los partidos (fuera de alcance del
+  // #203) empiecen a aparecer también aquí (issue #203, comprobación
+  // manual).
+  const mostrarPartidos = sp.partidos === '1'
 
   const sufijoFiltros =
     (pabellonFiltro ? `&pabellon=${pabellonFiltro}` : '') +
-    (canchaFiltro ? `&cancha=${canchaFiltro}` : '')
+    (canchaFiltro ? `&cancha=${canchaFiltro}` : '') +
+    (entrenadorFiltro ? `&entrenador=${entrenadorFiltro}` : '') +
+    (mostrarPartidos ? '&partidos=1' : '')
 
   const { data: puntuales, error: errorPuntuales } = await supabase.rpc('cuadrante_entrenamientos_puntuales', {
     p_desde: inicioSemana,
     p_hasta: finSemana,
   })
+
+  const { data: entrenadoresFiltro } = await supabase.rpc('entrenadores_activos')
 
   const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, error: errorHorarios } =
     await conTransaccion(async (client) => {
@@ -236,6 +255,8 @@ export default async function PaginaCuadranteEntrenador({
       sesionId: s.id,
       estadoSesion: (s as any).estado,
       hora: `${inicio}–${fin}`,
+      inicioMinutos: aMinutos(inicio),
+      finMinutos: aMinutos(inicio) + duracionMin,
       duracionMin,
       duracionMinutosEmail: duracionMin,
       fechaHoraISO: (s as any).fecha_hora,
@@ -301,6 +322,8 @@ export default async function PaginaCuadranteEntrenador({
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
+          inicioMinutos: aMinutos(inicio),
+          finMinutos: aMinutos(inicio) + duracionMin,
           duracionMin,
           duracionMinutosEmail,
           fechaHoraISO: construirFechaHora(fecha, inicio),
@@ -325,206 +348,124 @@ export default async function PaginaCuadranteEntrenador({
     return todas.filter((e: any) => {
       if (pabellonFiltro && e.cancha?.pabellones?.id !== pabellonFiltro) return false
       if (canchaFiltro && e.cancha?.id !== canchaFiltro) return false
+      if (entrenadorFiltro && e.entrenadorId !== entrenadorFiltro) return false
       return true
     })
   }
 
+  const hrefSemana = (inicio: string) => `/entrenador/cuadrante?inicio=${inicio}${sufijoFiltros}`
+  const rangoTexto =
+    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
+    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+
+  const dias = diasDeLaSemana.map((fecha) => {
+    const entradas = entradasDelDia(fecha)
+    const esHoy = fecha === hoy
+    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+
+    return {
+      fecha,
+      esHoy,
+      esFinDeSemana: diaSemanaNum === 0 || diaSemanaNum === 6,
+      etiqueta: (
+        <div className="flex items-center gap-2">
+          <span className={`text-sm font-medium font-body ${esHoy ? 'text-club' : 'text-ink'}`}>
+            {NOMBRES_DIA_CORTO[diaSemanaNum]}{' '}
+            {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
+          </span>
+          {esHoy && <StatusBadge label="Hoy" tono="exito" />}
+        </div>
+      ),
+      eventos: entradas.map((e) => {
+        const puedeActuar =
+          usuarioId === e.equipo?.entrenador_principal_id ||
+          usuarioId === e.equipo?.entrenador_secundario_id ||
+          usuarioId === e.entrenadorId
+        const contexto = {
+          equipoNombre: e.equipo?.nombre ?? '—',
+          pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
+          canchaNombre: e.cancha?.nombre ?? null,
+          fechaHora: e.fechaHoraISO,
+          duracionMinutos: e.duracionMinutosEmail ?? null,
+        }
+        const objetivo =
+          e.tipo === 'puntual' || e.sesionId
+            ? ({ modo: 'sesion' as const, sesionId: e.sesionId })
+            : ({ modo: 'ocurrencia' as const, horarioId: e.horarioId, fecha: e.fecha })
+        const colorLiga = coloresTipoLiga(e.equipo?.tipo_liga ?? null)
+
+        return {
+          id: `${e.tipo}-${e.id}`,
+          inicioMinutos: e.inicioMinutos,
+          finMinutos: e.finMinutos,
+          contenido: (
+            <TrainingCard
+              horaInicio={e.hora.split('–')[0]}
+              horaRango={e.hora}
+              equipoNombre={e.equipo?.nombre ?? '—'}
+              pabellonNombre={e.cancha?.pabellones?.nombre ?? null}
+              canchaNombre={e.cancha?.nombre ?? null}
+              colorFondo={colorLiga.fondo}
+              colorBorde={colorLiga.borde}
+              entrenadorEtiqueta={
+                e.entrenadorRol + (e.entrenadorRol !== 'Sin asignar' ? `: ${e.entrenadorNombre ?? '—'}` : '')
+              }
+              esPuntual={e.tipo === 'puntual'}
+              cancelada={e.cancelada}
+              motivoCancelacion={e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
+              acciones={
+                puedeActuar ? (
+                  e.cancelada ? (
+                    e.huecoLibre ? (
+                      <BotonDeshacerCuadrante objetivo={objetivo} contexto={contexto} />
+                    ) : (
+                      <span title="Hueco ocupado" aria-label="Hueco ocupado" className="shrink-0 text-text-secondary">
+                        <Lock size={14} aria-hidden="true" />
+                      </span>
+                    )
+                  ) : (
+                    e.estadoSesion !== 'finalizada' && (
+                      <BotonCancelarCuadrante objetivo={objetivo} contexto={contexto} />
+                    )
+                  )
+                ) : undefined
+              }
+            />
+          ),
+        }
+      }),
+    }
+  })
+
   return (
-    <div className="px-4 py-8 md:py-12">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="font-display uppercase text-xl font-semibold tracking-wide text-[var(--tinta)] mb-1">
-          Cuadrante de entrenamientos
-        </h1>
-        <p className="text-sm text-gray-500 mb-4">
-          {new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-          {' – '}
-          {new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-        </p>
+    <div className="flex flex-col gap-6">
+      <PageHeader titulo="Cuadrante" subtitulo="Entrenamientos de tus equipos, semana a semana" />
 
-        <div className="flex gap-2 mb-3">
-          <a
-            href={`/entrenador/cuadrante?inicio=${sumarDias(inicioSemana, -7)}${sufijoFiltros}`}
-            className="text-sm border border-gray-300 bg-white rounded-full px-3 py-1.5 hover:bg-gray-50"
-          >
-            ← Anterior
-          </a>
-          <a href={`/entrenador/cuadrante${sufijoFiltros ? '?' + sufijoFiltros.slice(1) : ''}`} className="text-sm border border-gray-300 bg-white rounded-full px-3 py-1.5 hover:bg-gray-50">
-            Esta semana
-          </a>
-          <a
-            href={`/entrenador/cuadrante?inicio=${sumarDias(inicioSemana, 7)}${sufijoFiltros}`}
-            className="text-sm border border-gray-300 bg-white rounded-full px-3 py-1.5 hover:bg-gray-50"
-          >
-            Siguiente →
-          </a>
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SelectorSemanaCuadrante
+          rangoTexto={rangoTexto}
+          hrefAnterior={hrefSemana(sumarDias(inicioSemana, -7))}
+          hrefSiguiente={hrefSemana(sumarDias(inicioSemana, 7))}
+          hrefHoy={`/entrenador/cuadrante${sufijoFiltros ? '?' + sufijoFiltros.slice(1) : ''}`}
+        />
 
-        <form method="GET" className="flex flex-wrap items-end gap-2 mb-6">
-          <input type="hidden" name="inicio" value={inicioSemana} />
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Pabellón</label>
-            <select name="pabellon" defaultValue={pabellonFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-              <option value="">Todos</option>
-              {pabellonesFiltro?.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs text-gray-500 mb-1">Cancha</label>
-            <select name="cancha" defaultValue={canchaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-              <option value="">Todas</option>
-              {pabellonesFiltro?.map((p) => (p.canchas as any[])?.map((c) => (
-                <option key={c.id} value={c.id}>{p.nombre} · {c.nombre}</option>
-              )))}
-            </select>
-          </div>
-          <button type="submit" className="text-sm bg-[var(--verde-oscuro)] text-white rounded-lg px-4 py-1.5 hover:bg-[var(--verde)] transition-colors">
-            Filtrar
-          </button>
-          {(pabellonFiltro || canchaFiltro) && (
-            <a href={`/entrenador/cuadrante?inicio=${inicioSemana}`} className="text-xs text-gray-500 hover:underline mb-1.5">
-              Quitar filtros
-            </a>
-          )}
-        </form>
-
-        {error && <p className="text-sm text-[var(--rojo)] mb-4">No se ha podido cargar el cuadrante: {error.message}</p>}
-
-        <div className="space-y-6">
-          {diasDeLaSemana.map((fecha) => {
-            const entradas = entradasDelDia(fecha)
-            const esHoy = fecha === hoy
-
-            const porPabellon = new Map<string, { nombre: string; canchas: Map<string, any[]> }>()
-            for (const e of entradas) {
-              const pabellon = e.cancha?.pabellones
-              const cancha = e.cancha
-              if (!pabellon || !cancha) continue
-              if (!porPabellon.has(pabellon.id)) porPabellon.set(pabellon.id, { nombre: pabellon.nombre, canchas: new Map() })
-              const entradaPabellon = porPabellon.get(pabellon.id)!
-              if (!entradaPabellon.canchas.has(cancha.nombre)) entradaPabellon.canchas.set(cancha.nombre, [])
-              entradaPabellon.canchas.get(cancha.nombre)!.push(e)
-            }
-            const pabellonesOrdenados = [...porPabellon.entries()].sort((a, b) => a[1].nombre.localeCompare(b[1].nombre, 'es'))
-
-            return (
-              <div key={fecha}>
-                <div className="flex items-center gap-2 mb-2">
-                  <p className={`text-sm font-medium ${esHoy ? 'text-[var(--verde-oscuro)]' : 'text-gray-700'}`}>
-                    {NOMBRES_DIA[new Date(`${fecha}T12:00:00`).getDay()]}{' '}
-                    {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-                  </p>
-                  {esHoy && (
-                    <span className="text-xs bg-[var(--verde-oscuro)] text-white rounded-full px-2 py-0.5">Hoy</span>
-                  )}
-                </div>
-
-                {pabellonesOrdenados.length === 0 ? (
-                  <p className="text-sm text-gray-400 mb-2">Sin entrenamientos.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {pabellonesOrdenados.map(([pabellonId, pabellon]) => {
-                      const canchasOrdenadas = [...pabellon.canchas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true, sensitivity: 'base' }))
-                      return (
-                        <div key={pabellonId} className="bg-white border border-[#DCEAD1] rounded-xl">
-                          <p className="text-xs font-medium text-gray-600 px-4 pt-3">{pabellon.nombre}</p>
-                          <div className="divide-y divide-[#EFF5EA]">
-                            {canchasOrdenadas.map(([nombreCancha, entradasCancha]) => (
-                              <div key={nombreCancha} className="p-4">
-                                <p className="text-xs text-gray-500 mb-2">{nombreCancha}</p>
-                                <div className="space-y-2">
-                                  {entradasCancha
-                                    .sort((a, b) => a.hora.localeCompare(b.hora))
-                                    .map((e) => {
-                                      const puedeActuar =
-                                        usuarioId === e.equipo?.entrenador_principal_id ||
-                                        usuarioId === e.equipo?.entrenador_secundario_id ||
-                                        usuarioId === e.entrenadorId
-                                      const contexto = {
-                                        equipoNombre: e.equipo?.nombre ?? '—',
-                                        pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
-                                        canchaNombre: e.cancha?.nombre ?? null,
-                                        fechaHora: e.fechaHoraISO,
-                                        duracionMinutos: e.duracionMinutosEmail ?? null,
-                                      }
-                                      const objetivo =
-                                        e.tipo === 'puntual' || e.sesionId
-                                          ? ({ modo: 'sesion' as const, sesionId: e.sesionId })
-                                          : ({ modo: 'ocurrencia' as const, horarioId: e.horarioId, fecha: e.fecha })
-
-                                      return (
-                                        <div key={`${e.tipo}-${e.id}`} className="flex items-start gap-3 text-sm">
-                                          <div className="w-24 shrink-0">
-                                            <span className="text-gray-500 block">{e.hora}</span>
-                                            {e.duracionMin && (
-                                              <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
-                                                {e.duracionMin} min
-                                              </span>
-                                            )}
-                                          </div>
-                                          <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                              <span className="font-medium">{e.equipo?.nombre ?? '—'}</span>
-                                              <span
-                                                className={`text-xs rounded-md px-1.5 py-0.5 ${claseTipoLiga(e.equipo?.tipo_liga)}`}
-                                              >
-                                                {etiquetaDe(TIPOS_LIGA, e.equipo?.tipo_liga)}
-                                              </span>
-                                              <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-1.5 py-0.5">
-                                                {etiquetaDe(CATEGORIAS, e.equipo?.categoria)}
-                                              </span>
-                                              <span
-                                                className={`text-xs rounded-md px-1.5 py-0.5 ${
-                                                  e.tipo === 'recurrente' ? 'bg-gray-100 text-gray-600' : 'bg-purple-50 text-purple-700'
-                                                }`}
-                                              >
-                                                {e.tipo === 'recurrente' ? 'Planificado' : 'Puntual'}
-                                              </span>
-                                              {e.cancelada && (
-                                                <span className="text-xs rounded-md px-1.5 py-0.5 bg-red-50 text-[var(--rojo)]">
-                                                  Cancelado
-                                                </span>
-                                              )}
-                                            </div>
-                                            <p className="text-xs text-gray-500 mt-0.5">
-                                              {e.entrenadorRol}
-                                              {e.entrenadorRol !== 'Sin asignar' && `: ${e.entrenadorNombre ?? '—'}`}
-                                            </p>
-                                            {e.cancelada && (
-                                              <p className="text-xs text-gray-500 mt-0.5">
-                                                Motivo: {etiquetaMotivoCancelacion(e.motivoCancelacion)}
-                                              </p>
-                                            )}
-                                          </div>
-                                          {puedeActuar && (
-                                            e.cancelada ? (
-                                              e.huecoLibre ? (
-                                                <BotonDeshacerCuadrante objetivo={objetivo} contexto={contexto} />
-                                              ) : (
-                                                <span className="text-[10px] text-gray-400 shrink-0 mt-1">Hueco ocupado</span>
-                                              )
-                                            ) : (
-                                              e.estadoSesion !== 'finalizada' && (
-                                                <BotonCancelarCuadrante objetivo={objetivo} contexto={contexto} />
-                                              )
-                                            )
-                                          )}
-                                        </div>
-                                      )
-                                    })}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+        <FiltrosCuadrante
+          basePath="/entrenador/cuadrante"
+          inicioSemana={inicioSemana}
+          pabellones={pabellonesFiltro ?? []}
+          entrenadores={entrenadoresFiltro ?? []}
+          pabellonFiltro={pabellonFiltro}
+          canchaFiltro={canchaFiltro}
+          entrenadorFiltro={entrenadorFiltro}
+          mostrarPartidos={mostrarPartidos}
+        />
       </div>
+
+      {error && <p className="text-sm font-body text-danger">No se ha podido cargar el cuadrante: {error.message}</p>}
+
+      <LeyendaTiposLiga />
+
+      <GridCalendar dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
     </div>
   )
 }

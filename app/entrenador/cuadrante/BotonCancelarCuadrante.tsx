@@ -2,7 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { X } from 'lucide-react'
 import { MOTIVOS_CANCELACION } from '@/lib/motivosCancelacion'
+import Modal from '@/components/ui/Modal'
+import SecondaryButton from '@/components/ui/SecondaryButton'
 import { cancelarCuadrante } from './actions'
 
 type Objetivo =
@@ -20,11 +23,17 @@ type ContextoEmail = {
 export default function BotonCancelarCuadrante({
   objetivo, contexto, className,
 }: { objetivo: Objetivo; contexto: ContextoEmail; className?: string }) {
-  const [mostrarSelector, setMostrarSelector] = useState(false)
+  const [mostrarModal, setMostrarModal] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+
+  function cerrar() {
+    setMostrarModal(false)
+    setMotivo('')
+    setError(null)
+  }
 
   async function confirmar() {
     if (!motivo) return
@@ -40,46 +49,57 @@ export default function BotonCancelarCuadrante({
       return
     }
 
-    setMostrarSelector(false)
+    setMostrarModal(false)
     router.refresh()
   }
 
-  if (!mostrarSelector) {
-    return (
-      <button
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMostrarSelector(true) }}
-        className={className ?? 'text-xs text-[var(--rojo)] hover:underline shrink-0'}
-      >
-        Cancelar
-      </button>
-    )
-  }
-
   return (
-    <div className="flex flex-col items-end gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-      <div className="flex gap-1">
-        <select
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          className="flex-1 min-w-0 border border-gray-300 rounded-lg px-2 py-1 text-xs bg-white"
-        >
-          <option value="">Motivo…</option>
-          {MOTIVOS_CANCELACION.map((m) => (
-            <option key={m.valor} value={m.valor}>{m.etiqueta}</option>
-          ))}
-        </select>
-        <button
-          onClick={confirmar}
-          disabled={!motivo || procesando}
-          className="text-xs bg-[var(--rojo)] text-white rounded-lg px-2 py-1 hover:opacity-90 disabled:opacity-50"
-        >
-          {procesando ? '…' : 'OK'}
-        </button>
-      </div>
-      <button onClick={() => { setMostrarSelector(false); setMotivo('') }} className="text-[10px] text-gray-500 hover:underline">
-        Volver
+    <>
+      <button
+        type="button"
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMostrarModal(true) }}
+        aria-label="Cancelar"
+        title="Cancelar"
+        className={className ?? 'shrink-0 text-danger hover:opacity-80'}
+      >
+        <X size={16} aria-hidden="true" />
       </button>
-      {error && <p className="text-[10px] text-[var(--rojo)] max-w-[10rem] text-right">{error}</p>}
-    </div>
+
+      {mostrarModal && (
+        <Modal titulo="Cancelar entrenamiento" onCerrar={cerrar}>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm font-body text-text-secondary">
+              {contexto.equipoNombre}
+              {contexto.pabellonNombre && ` · ${contexto.pabellonNombre}`}
+              {contexto.canchaNombre && ` · ${contexto.canchaNombre}`}
+            </p>
+            <select
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
+            >
+              <option value="">Motivo…</option>
+              {MOTIVOS_CANCELACION.map((m) => (
+                <option key={m.valor} value={m.valor}>{m.etiqueta}</option>
+              ))}
+            </select>
+            {error && <p className="text-sm font-body text-danger">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" onClick={cerrar}>
+                Volver
+              </SecondaryButton>
+              <button
+                type="button"
+                onClick={confirmar}
+                disabled={!motivo || procesando}
+                className="h-11 rounded-lg bg-danger px-4 font-medium font-body text-white transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {procesando ? '…' : 'OK'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
