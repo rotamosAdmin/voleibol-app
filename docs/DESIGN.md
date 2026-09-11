@@ -641,6 +641,15 @@ Texto negro
 
 Sin borde.
 
+**Decisión de implementación (issue #226, mockups `CrearEntrenoPuntual_*`):**
+el botón "Crear entrenamiento" de la pantalla de entrenamiento puntual usa el
+botón Primario (verde/blanco), no Acción (amarillo/negro) como dice la regla
+general de esta sección — el mockup aprobado lo muestra en verde, y la propia
+issue da prioridad a la imagen sobre cualquier interpretación del Design
+System. La lista "Para: Crear entrenamiento / Nuevo equipo / Guardar" de
+Acción sigue aplicando al resto de pantallas que no tengan mockup propio que
+la contradiga.
+
 Color verde.
 
 Componentes: `components/ui/PrimaryButton` (con `tono="club"` para el
