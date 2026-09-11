@@ -283,6 +283,7 @@ describe('cargarContextoIncidencia', () => {
 
     const { contexto } = await accionComo('entrenadorPrincipal', () => cargarContextoIncidencia(sesionId, null))
     expect(contexto).not.toBeNull()
+    expect(contexto?.entrenador).toBe('principal@test.local')
   })
 
   it('devuelve contexto null para quien NO tiene permiso de reportar esa sesión', async () => {
@@ -293,6 +294,17 @@ describe('cargarContextoIncidencia', () => {
 
     const { contexto } = await accionComo('entrenadorAjeno', () => cargarContextoIncidencia(sesionId, null))
     expect(contexto).toBeNull()
+  })
+
+  it('devuelve el contexto del partido, con entrenador, para quien tiene permiso de reportarlo', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const partidoId = await crearPartidoDePrueba(equipoId, canchaId, idPrincipal)
+
+    const { contexto } = await accionComo('entrenadorPrincipal', () => cargarContextoIncidencia(null, partidoId))
+    expect(contexto).not.toBeNull()
+    expect(contexto?.entrenador).toBe('principal@test.local')
   })
 
   it('sin sesión ni partido, devuelve la lista de pabellones con sus canchas', async () => {

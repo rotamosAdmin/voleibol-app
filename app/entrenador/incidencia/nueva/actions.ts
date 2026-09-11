@@ -6,10 +6,13 @@ import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
+import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
 
-export type ContextoIncidencia = { titulo: string; lugar: string }
-export type CanchaIncidencia = { id: string; nombre: string }
-export type PabellonIncidencia = { id: string; nombre: string; canchas: CanchaIncidencia[] }
+// Mismas formas que usa el componente presentacional — se reexportan aquí
+// en vez de redeclararlas para que ambos lados de la Server Action (esta
+// función y FormularioIncidencia.tsx) compartan un único origen.
+export type ContextoIncidencia = ContextoEntrenamientoIncidencia
+export type { PabellonIncidencia }
 
 export async function cargarContextoIncidencia(
   sesionId: string | null,
@@ -26,12 +29,22 @@ export async function cargarContextoIncidencia(
       )
       if (!permiso[0]?.puede) return { contexto: null, pabellones: [] }
 
-      const { rows } = await client.query<{ equipo_nombre: string; cancha_nombre: string | null; pabellon_nombre: string | null }>(
-        `select eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+      const { rows } = await client.query<{
+        equipo_nombre: string
+        cancha_nombre: string | null
+        pabellon_nombre: string | null
+        entrenador_real_nombre: string | null
+        entrenador_asignado_nombre: string | null
+      }>(
+        `select
+           eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+           pr.nombre as entrenador_real_nombre, pa2.nombre as entrenador_asignado_nombre
          from sesiones s
          join equipos eq on eq.id = s.equipo_id
          left join canchas ca on ca.id = s.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
+         left join perfiles pr on pr.id = s.entrenador_real_id
+         left join perfiles pa2 on pa2.id = s.entrenador_asignado_id
          where s.id = $1`,
         [sesionId]
       )
@@ -39,8 +52,9 @@ export async function cargarContextoIncidencia(
       if (!d) return { contexto: null, pabellones: [] }
       return {
         contexto: {
-          titulo: d.equipo_nombre ?? 'Entrenamiento',
+          equipo: d.equipo_nombre ?? 'Entrenamiento',
           lugar: `${d.pabellon_nombre ?? ''}${d.cancha_nombre ? ' · ' + d.cancha_nombre : ''}`,
+          entrenador: d.entrenador_real_nombre ?? d.entrenador_asignado_nombre ?? '—',
         },
         pabellones: [],
       }
@@ -58,12 +72,16 @@ export async function cargarContextoIncidencia(
         equipo_nombre: string
         cancha_nombre: string | null
         pabellon_nombre: string | null
+        entrenador_nombre: string | null
       }>(
-        `select p.rival, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+        `select
+           p.rival, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+           pr.nombre as entrenador_nombre
          from partidos p
          join equipos eq on eq.id = p.equipo_id
          left join canchas ca on ca.id = p.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
+         left join perfiles pr on pr.id = p.entrenador_id
          where p.id = $1`,
         [partidoId]
       )
@@ -71,8 +89,9 @@ export async function cargarContextoIncidencia(
       if (!d) return { contexto: null, pabellones: [] }
       return {
         contexto: {
-          titulo: `${d.equipo_nombre ?? 'Partido'} vs ${d.rival}`,
+          equipo: `${d.equipo_nombre ?? 'Partido'} vs ${d.rival}`,
           lugar: `${d.pabellon_nombre ?? ''}${d.cancha_nombre ? ' · ' + d.cancha_nombre : ''}`,
+          entrenador: d.entrenador_nombre ?? '—',
         },
         pabellones: [],
       }
