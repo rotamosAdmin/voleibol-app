@@ -44,13 +44,9 @@ const PABELLON_DOS_CANCHAS = {
 }
 const PABELLONES = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHAS]
 
-// A diferencia de otros formularios de la app (FormularioHorarioEquipo...),
-// aquí "Equipo", "Pabellón" y "Cancha" no envuelven cada label+select en su
-// propio contenedor: son hijos directos del <form>. Por eso
-// `selectJuntoAEtiqueta` (helpers/porEtiqueta.ts), que busca el <select> a
-// través de `parentElement`, no los distingue entre sí — los tres
-// comparten el mismo padre. Se localizan en su lugar a partir del texto de
-// una de sus <option>, único por campo con los datos de prueba de aquí.
+// "Equipo", "Pabellón" y "Cancha" se localizan a partir del texto de una
+// de sus <option>, único por campo con los datos de prueba de aquí —
+// evita depender de la estructura exacta de cada <FormField>.
 function selectConOpcion(textoOpcion: string): HTMLSelectElement {
   const opcion = screen.getByRole('option', { name: textoOpcion })
   const select = opcion.closest('select')
@@ -71,7 +67,7 @@ async function cargarPagina() {
     pabellones: PABELLONES,
   })
   const utils = render(<PaginaEntrenamientoPuntual />)
-  await screen.findByText('Entrenamiento puntual')
+  await screen.findByText('Crear entrenamiento puntual')
   return utils
 }
 

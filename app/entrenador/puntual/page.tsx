@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { ArrowLeft, CalendarPlus, Zap } from 'lucide-react'
+import FormField from '@/components/ui/FormField'
+import PageHeader from '@/components/ui/PageHeader'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
 import {
@@ -184,95 +189,121 @@ export default function PaginaEntrenamientoPuntual() {
   }
 
   if (cargando) {
-    return <div className="flex items-center justify-center py-16 text-sm text-gray-400">Cargando…</div>
+    return <div className="flex items-center justify-center py-16 font-body text-sm text-text-secondary">Cargando…</div>
   }
 
+  const clasesCampo = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none'
+
   return (
-    <div className="flex items-center justify-center px-4 py-8 md:py-14">
-      <form onSubmit={crear} className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-[#DCEAD1] p-6">
-        <h1 className="font-display uppercase text-xl font-semibold tracking-wide text-[var(--tinta)] mb-1">
-          Entrenamiento puntual
-        </h1>
-        <p className="text-xs text-gray-500 mb-5">
-          Para un entrenamiento suelto, fuera del calendario habitual del equipo.
-        </p>
+    <div className="mx-auto max-w-xl px-4 py-8 md:py-12">
+      <Link href="/entrenador" className="mb-4 inline-flex items-center gap-1.5 font-body text-sm font-medium text-club hover:underline">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Volver al menú
+      </Link>
 
-        <label className="block text-xs text-gray-600 mb-1">Equipo</label>
-        <select
-          value={equipoId}
-          onChange={(e) => { setEquipoId(e.target.value); setOtroEquipoId('') }}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-2"
-        >
-          <option value="">Selecciona…</option>
-          {misEquipos.map((eq) => <option key={eq.id} value={eq.id}>{eq.nombre}</option>)}
-          <option value={OTRO_EQUIPO}>Otro equipo del club…</option>
-        </select>
-
-        {equipoId === OTRO_EQUIPO && (
-          <select
-            value={otroEquipoId}
-            onChange={(e) => setOtroEquipoId(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-2"
-          >
-            <option value="">Selecciona el equipo…</option>
-            {todosLosEquipos.map((eq) => <option key={eq.id} value={eq.id}>{eq.nombre}</option>)}
-          </select>
-        )}
-
-        <div className="mb-4" />
-
-        <label className="block text-xs text-gray-600 mb-1">Pabellón</label>
-        <select
-          value={pabellonId}
-          onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-4"
-        >
-          <option value="">Selecciona…</option>
-          {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-        </select>
-
-        {canchasDelPabellon.length > 1 && (
-          <>
-            <label className="block text-xs text-gray-600 mb-1">Cancha</label>
-            <select
-              value={canchaId}
-              onChange={(e) => setCanchaId(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-4"
-            >
-              <option value="">Selecciona…</option>
-              {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
-          </>
-        )}
-
-        <label className="block text-xs text-gray-600 mb-1">Fecha</label>
-        <input
-          type="date"
-          value={fecha}
-          onChange={(e) => setFecha(e.target.value)}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-4"
+      <form onSubmit={crear} className="rounded-lg border border-line bg-surface p-6">
+        <PageHeader
+          titulo="Crear entrenamiento puntual"
+          subtitulo="Indica los datos del entrenamiento puntual. No estará asociado al calendario habitual del equipo."
+          icono={<Zap size={36} className="fill-current text-club" aria-hidden="true" />}
         />
 
-        <div className="flex gap-3 mb-4">
-          <div className="flex-1">
-            <label className="block text-xs text-gray-600 mb-1">Hora inicio</label>
-            <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+        <div className="mt-5 flex flex-col gap-4">
+          <FormField label="Equipo" htmlFor="equipo">
+            <select
+              id="equipo"
+              value={equipoId}
+              onChange={(e) => { setEquipoId(e.target.value); setOtroEquipoId('') }}
+              className={clasesCampo}
+            >
+              <option value="">Selecciona…</option>
+              {misEquipos.map((eq) => <option key={eq.id} value={eq.id}>{eq.nombre}</option>)}
+              <option value={OTRO_EQUIPO}>Otro equipo del club…</option>
+            </select>
+          </FormField>
+
+          {equipoId === OTRO_EQUIPO && (
+            <FormField label="Selecciona el equipo" htmlFor="otro-equipo">
+              <select
+                id="otro-equipo"
+                value={otroEquipoId}
+                onChange={(e) => setOtroEquipoId(e.target.value)}
+                className={clasesCampo}
+              >
+                <option value="">Selecciona el equipo…</option>
+                {todosLosEquipos.map((eq) => <option key={eq.id} value={eq.id}>{eq.nombre}</option>)}
+              </select>
+            </FormField>
+          )}
+
+          <FormField label="Pabellón" htmlFor="pabellon">
+            <select
+              id="pabellon"
+              value={pabellonId}
+              onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }}
+              className={clasesCampo}
+            >
+              <option value="">Selecciona…</option>
+              {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+            </select>
+          </FormField>
+
+          {canchasDelPabellon.length > 1 && (
+            <FormField label="Cancha" htmlFor="cancha">
+              <select
+                id="cancha"
+                value={canchaId}
+                onChange={(e) => setCanchaId(e.target.value)}
+                className={clasesCampo}
+              >
+                <option value="">Selecciona…</option>
+                {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+            </FormField>
+          )}
+
+          <FormField label="Fecha" htmlFor="fecha">
+            <input
+              id="fecha"
+              type="date"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className={clasesCampo}
+            />
+          </FormField>
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Hora inicio" htmlFor="hora-inicio">
+              <input
+                id="hora-inicio"
+                type="time"
+                step={60}
+                value={hora}
+                onChange={(e) => cambiarHoraInicio(e.target.value)}
+                className={clasesCampo}
+              />
+            </FormField>
+            <FormField label="Hora fin" htmlFor="hora-fin">
+              <input
+                id="hora-fin"
+                type="time"
+                step={60}
+                value={horaFin}
+                onChange={(e) => setHoraFin(e.target.value)}
+                className={clasesCampo}
+              />
+            </FormField>
           </div>
-          <div className="flex-1">
-            <label className="block text-xs text-gray-600 mb-1">Hora fin</label>
-            <input type="time" step={60} value={horaFin} onChange={(e) => setHoraFin(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
+
+          {error && <p className="font-body text-sm text-danger">{error}</p>}
+
+          <PrimaryButton type="submit" disabled={creando} className="w-full">
+            <span className="inline-flex items-center justify-center gap-2">
+              <CalendarPlus size={18} aria-hidden="true" />
+              {creando ? 'Creando…' : 'Crear entrenamiento'}
+            </span>
+          </PrimaryButton>
         </div>
-
-        {error && <p className="text-sm text-[var(--rojo)] mb-3">{error}</p>}
-
-        <button
-          type="submit"
-          disabled={creando}
-          className="w-full bg-[var(--verde-oscuro)] text-white rounded-lg py-2.5 text-sm font-medium hover:bg-[var(--verde)] transition-colors disabled:opacity-50"
-        >
-          {creando ? 'Creando…' : 'Crear entrenamiento'}
-        </button>
       </form>
     </div>
   )
