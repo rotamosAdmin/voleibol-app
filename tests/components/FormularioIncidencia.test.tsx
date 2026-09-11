@@ -10,6 +10,11 @@ import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/inci
 // #181) la subida de la foto también se hace en el servidor (dentro de
 // crearIncidencia(), no ejercida aquí — ver tests/lib/incidenciasActions.test.ts),
 // así que este componente ya no instancia ningún cliente de Supabase.
+//
+// Rediseño (issue #225, docs/DESIGN.md §20.8): la anatomía visual pasa a
+// components/ui/IncidentForm.tsx — este archivo cubre la orquestación de
+// FormularioIncidencia (searchParams, actions, enlace "Volver", pantalla de
+// confirmación), no la composición del formulario en sí.
 
 const routerPush = vi.fn()
 let searchParams: URLSearchParams
@@ -33,7 +38,7 @@ const PABELLON_DOS_CANCHAS = {
   ],
 }
 
-describe('FormularioIncidencia — independiente (sin sesión ni partido)', () => {
+describe('FormularioIncidencia — general (sin sesión ni partido)', () => {
   beforeEach(() => {
     searchParams = new URLSearchParams()
     routerPush.mockClear()
@@ -46,7 +51,8 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
     render(<FormularioIncidencia />)
 
-    expect(await screen.findByText('Incidencia general')).toBeInTheDocument()
+    expect(await screen.findByText('Reportar incidencia')).toBeInTheDocument()
+    expect(screen.queryByText('Desde el menú')).not.toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Red' }))
     await usuario.click(screen.getByRole('button', { name: 'Enviar incidencia' }))
@@ -58,7 +64,7 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
     const usuario = userEvent.setup()
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
     render(<FormularioIncidencia />)
-    await screen.findByText('Incidencia general')
+    await screen.findByText('Reportar incidencia')
 
     await usuario.selectOptions(screen.getByRole('combobox'), 'pab-1')
     await usuario.click(screen.getByRole('button', { name: 'Enviar incidencia' }))
@@ -71,7 +77,7 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
     vi.mocked(crearIncidencia).mockResolvedValue({ ok: true, id: 'incidencia-1', avisoFoto: null })
     render(<FormularioIncidencia />)
-    await screen.findByText('Incidencia general')
+    await screen.findByText('Reportar incidencia')
 
     await usuario.selectOptions(screen.getAllByRole('combobox')[0], 'pab-1')
     await usuario.selectOptions(screen.getAllByRole('combobox')[1], 'cancha-2')
@@ -95,7 +101,7 @@ describe('FormularioIncidencia — independiente (sin sesión ni partido)', () =
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({ contexto: null, pabellones: [PABELLON_DOS_CANCHAS] })
     vi.mocked(crearIncidencia).mockResolvedValue({ ok: false, error: 'No se ha podido enviar la incidencia: fallo de red' })
     render(<FormularioIncidencia />)
-    await screen.findByText('Incidencia general')
+    await screen.findByText('Reportar incidencia')
 
     await usuario.selectOptions(screen.getAllByRole('combobox')[0], 'pab-1')
     await usuario.click(screen.getByRole('button', { name: 'Material' }))
@@ -115,14 +121,18 @@ describe('FormularioIncidencia — asociada a una sesión', () => {
 
   it('muestra el contexto de la sesión y no pide pabellón', async () => {
     vi.mocked(cargarContextoIncidencia).mockResolvedValue({
-      contexto: { titulo: 'Alevín A', lugar: 'Benlliure · Pista 1' },
+      contexto: { equipo: 'Alevín A', lugar: 'Benlliure · Pista 1', entrenador: 'Ana' },
       pabellones: [],
     })
     render(<FormularioIncidencia />)
 
-    expect(await screen.findByText('Alevín A · Benlliure · Pista 1')).toBeInTheDocument()
+    expect(await screen.findByText('Reportar incidencia')).toBeInTheDocument()
+    expect(screen.getByText('Desde el entrenamiento de hoy')).toBeInTheDocument()
+    expect(screen.getByText('Alevín A')).toBeInTheDocument()
+    expect(screen.getByText('Benlliure · Pista 1')).toBeInTheDocument()
+    expect(screen.getByText('Entrenador: Ana')).toBeInTheDocument()
     expect(screen.queryByText('Pabellón')).not.toBeInTheDocument()
-    expect(screen.getByText('Reportar incidencia')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Volver al entrenamiento/ })).toHaveAttribute('href', '/entrenador/sesion/sesion-1')
     expect(cargarContextoIncidencia).toHaveBeenCalledWith('sesion-1', null)
   })
 })

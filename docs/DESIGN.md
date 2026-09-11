@@ -704,7 +704,8 @@ La iconografía forma parte del lenguaje visual de la aplicación. Cada acción 
 | Entrenamiento puntual | `Zap` | Verde institucional | Identificar entrenamientos extraordinarios |
 | Cancelar entrenamiento | `Trash2` | Rojo destructivo | Cancelación rápida desde tarjetas y sesión |
 | Reasignar | `ArrowRight` | Verde institucional | Cambiar el entrenador asignado |
-| Reportar incidencia | `TriangleAlert` | Azul informativo | Informar de un problema |
+| Reportar incidencia | `TriangleAlert` | Azul informativo (punto de entrada) / Verde institucional (pantalla propia) | Informar de un problema |
+| Enviar incidencia general | `Send` | Blanco (sobre botón verde) | Confirmar el envío del formulario de incidencia general |
 | Calendario | `CalendarDays` | Verde institucional | Cabeceras de páginas relacionadas con fechas |
 | Ubicación | `MapPin` | Gris oscuro | Pabellón y pista |
 | Entrenador | `User` | Gris oscuro | Entrenador responsable |
@@ -718,6 +719,18 @@ La iconografía forma parte del lenguaje visual de la aplicación. Cada acción 
 - `Trash2` es la única representación visual de una acción destructiva.
 - `ChevronRight` es la única representación de navegación hacia una pantalla.
 - `Zap` solo aparece cuando `isPuntual === true`.
+
+**Decisión de implementación (issue #225, mockups `ReportarIncidencia*`):**
+`TriangleAlert` cambia de color según la pantalla, confirmado con el
+usuario — no es una excepción a la regla de "mismo icono, mismo color en
+todas partes", sino que el color depende de si el icono actúa como **punto
+de entrada** a la acción (`ActionRow` en la Sesión de entrenamiento,
+`text-info`, ya implementado en la #224) o como **cabecera de la propia
+pantalla** de `IncidentForm` (`text-club`, verde, los 4 mockups de la #225).
+El icono del botón "Enviar incidencia" también difiere por mockup pese a
+ser la misma acción: `TriangleAlert` en `mode="training"`, `Send` en
+`mode="general"` — ambos confirmados como criterio de aceptación aprobado,
+no una inconsistencia a corregir.
 
 ---
 
@@ -990,6 +1003,35 @@ No mostrar información de equipo.
 - Botón Enviar incidencia
 
 Ambos modos deben reutilizar el mismo componente `IncidentForm`.
+
+**Decisión de implementación (issue #225):** `components/ui/IncidentForm.tsx`
+contiene la tarjeta completa (cabecera con `PageHeader`, banda de equipo en
+`mode="training"`, campos y botón), no solo los campos — así lo componen los
+4 mockups, con título+banda dentro de la misma tarjeta blanca.
+`app/entrenador/incidencia/nueva/FormularioIncidencia.tsx` se queda solo con
+la orquestación (`searchParams`, llamadas a `actions.ts`, enlace "Volver a…"
+fuera de la tarjeta, pantalla de confirmación tras enviar).
+
+El subtítulo de `PageHeader` ("Desde el entrenamiento de hoy") solo aparece
+en `mode="training"` — `mode="general"` no lleva subtítulo (comprobación
+manual sobre el mockup: sobraba, "Reportar incidencia" ya es suficiente
+título). Al no pasar `subtitulo`, el bloque de título vuelve a tener una
+sola línea y el `flex items-center` de `PageHeader` centra el icono contra
+esa única línea — no hace falta ningún ajuste aparte para que icono y
+título queden alineados.
+
+La banda de `mode="training"` (equipo, `MapPin` + pabellón/pista, `User` +
+entrenador, fondo `bg-club/10`) necesita el nombre del entrenador, que
+`cargarContextoIncidencia()` no seleccionaba todavía — se amplía su query con
+el mismo patrón de `left join perfiles` que ya usa
+`app/entrenador/sesion/[id]/page.tsx` (`entrenador_real_id` con fallback a
+`entrenador_asignado_id`; `entrenador_id` directo en partidos). Cambio mínimo
+de una consulta ya existente, no una Server Action nueva.
+
+El selector de "Cancha" (opcional, solo si el pabellón elegido tiene más de
+una) no aparece en el mockup de `mode="general"` pero se mantiene — es
+comportamiento ya existente antes del rediseño, fuera del alcance visual de
+la #225 (confirmado con el usuario).
 
 ---
 
