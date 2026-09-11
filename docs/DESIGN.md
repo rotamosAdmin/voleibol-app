@@ -708,6 +708,7 @@ La iconografía forma parte del lenguaje visual de la aplicación. Cada acción 
 | Calendario | `CalendarDays` | Verde institucional | Cabeceras de páginas relacionadas con fechas |
 | Ubicación | `MapPin` | Gris oscuro | Pabellón y pista |
 | Entrenador | `User` | Gris oscuro | Entrenador responsable |
+| Equipo | `VolleyballIcon` | Verde institucional | Cabecera de la sesión de entrenamiento |
 
 ### Reglas
 
@@ -989,6 +990,70 @@ No mostrar información de equipo.
 - Botón Enviar incidencia
 
 Ambos modos deben reutilizar el mismo componente `IncidentForm`.
+
+---
+
+## 20.9 TrainingSessionHeader
+
+Cabecera canónica de la **Sesión de entrenamiento**.
+
+Este componente es exclusivo de la pantalla de entrenamiento activo y **no reutiliza `TrainingCard`**, ya que su anatomía y jerarquía visual son diferentes.
+
+### Anatomía obligatoria
+
+| Zona | Regla |
+|------|-------|
+| Fondo | Blanco |
+| Borde | Ninguno (lo aporta la tarjeta contenedora) |
+| Fecha | Inter 14 px · Color secundario |
+| Balón | `VolleyballIcon` 40 px · Verde institucional |
+| Separación | 12 px entre balón y nombre del equipo |
+| Equipo | Oswald · Mayúsculas · Elemento principal |
+| Ubicación | `MapPin` + Pabellón · Pista |
+| Entrenador | `User` + Entrenador principal |
+| Estado | `StatusBadge` alineado con el nombre del equipo |
+
+### Distribución
+
+Dos columnas.
+
+**Columna izquierda**
+
+1. Fecha y hora ("Hoy, 17:00")
+2. Fila con `VolleyballIcon` + nombre del equipo
+3. Pabellón · Pista
+4. Entrenador principal
+
+**Columna derecha**
+
+- `StatusBadge` ("En curso"), alineado verticalmente con el nombre del equipo.
+
+### Iconografía
+
+| Elemento | Icono |
+|----------|-------|
+| Equipo | `VolleyballIcon` |
+| Ubicación | `MapPin` |
+| Entrenador | `User` |
+
+`VolleyballIcon` es un componente propio del proyecto y constituye la única excepción a la librería Lucide. Su geometría procede del archivo institucional `public/Mocks/BalonVoley.svg`.
+
+### Reglas
+
+- No mostrar columna de horas.
+- No mostrar franja lateral de color.
+- No incluir `ChevronRight`.
+- No incluir acciones.
+- El nombre del equipo es el elemento con mayor peso visual del encabezado.
+- La fecha siempre aparece encima del nombre del equipo.
+- El `StatusBadge` nunca se alinea con la fecha, sino con el nombre del equipo.
+- `MapPin` y `User` utilizan `strokeWidth={2.5}`.
+
+### Uso
+
+Se utiliza únicamente en la pantalla **Sesión de entrenamiento**.
+
+No debe emplearse en la pantalla **Hoy** ni en el **Cuadrante**, donde el componente oficial continúa siendo `TrainingCard`.
 
 ---
 

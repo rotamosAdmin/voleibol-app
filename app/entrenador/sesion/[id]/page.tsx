@@ -30,17 +30,20 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
         `select
            s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
            s.estado, s.cancha_id, s.tipo_balon, s.nota_horario_real, s.conflicto_aviso, s.motivo_cancelacion,
-           s.entrenador_asignado_id, s.entrenador_real_id,
-           eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
+           s.entrenador_asignado_id, s.entrenador_real_id, s.horario_planificado_id,
+           eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+           eq.entrenador_principal_id as equipo_entrenador_principal_id,
            eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
            ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
            pr.nombre as entrenador_real_nombre,
+           pa2.nombre as entrenador_asignado_nombre,
            hca.comentario as comentario_cierre_automatico
          from sesiones s
          join equipos eq on eq.id = s.equipo_id
          left join canchas ca on ca.id = s.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
          left join perfiles pr on pr.id = s.entrenador_real_id
+         left join perfiles pa2 on pa2.id = s.entrenador_asignado_id
          left join historial_cierres_automaticos hca on hca.sesion_id = s.id
          where s.id = $1
            and (
@@ -71,14 +74,17 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     motivo_cancelacion: sesionFila.motivo_cancelacion,
     entrenador_asignado_id: sesionFila.entrenador_asignado_id,
     entrenador_real_id: sesionFila.entrenador_real_id,
+    horario_planificado_id: sesionFila.horario_planificado_id,
     comentario_cierre_automatico: sesionFila.comentario_cierre_automatico,
     equipos: {
       nombre: sesionFila.equipo_nombre,
+      tipo_liga: sesionFila.equipo_tipo_liga,
       entrenador_principal_id: sesionFila.equipo_entrenador_principal_id,
       entrenador_secundario_id: sesionFila.equipo_entrenador_secundario_id,
     },
     canchas: { nombre: sesionFila.cancha_nombre, pabellones: { nombre: sesionFila.pabellon_nombre } },
     entrenador_real: sesionFila.entrenador_real_nombre ? { nombre: sesionFila.entrenador_real_nombre } : null,
+    entrenador_asignado: sesionFila.entrenador_asignado_nombre ? { nombre: sesionFila.entrenador_asignado_nombre } : null,
   }
 
   const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === usuarioId

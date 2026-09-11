@@ -6,18 +6,20 @@ import {
   actualizarBalonesRecibidos,
   actualizarBalonesPerdidos,
   reasignarSesion,
-  guardarNotaHorario,
   cancelarEntrenamientoSesion,
   deshacerCancelacionSesion,
   finalizarSesion,
 } from '@/app/entrenador/sesion/[id]/actions'
 
-// Migrado a Server Action en la techdebt #118: el componente llama a las
-// acciones de app/entrenador/sesion/[id]/actions.ts en vez de al SDK de
-// Supabase directamente. Los avisos por email (conflicto resuelto, hueco
-// liberado/ocupado) ahora los dispara la propia Server Action llamando
-// directamente a lib/notificarIncidencia.ts, sin fetch a sus rutas API —
-// dejan de ser observables desde este test de componente.
+// Rediseño de la pantalla de sesión (issue #224, épica #72 Fase 4.4.1) y su
+// corrección posterior: cabecera propia `TrainingSessionHeader` (no
+// `TrainingCard`, exclusivo de Hoy), toda la pantalla en una única tarjeta
+// blanca, y el bloque de "nota de hora real" desaparece del todo. Reasignar/
+// cancelar/deshacer cancelación pasan de flujos inline a `Modal` (mismo
+// patrón que BotonCancelarCuadrante/BotonDeshacerCuadrante de la #203), y se
+// añade un campo de comentario que se envía únicamente al finalizar
+// (persistido en la columna `observaciones`, ya existente pero sin usar
+// hasta ahora). La lógica de negocio (Server Actions) no cambia.
 
 const routerPush = vi.fn()
 const routerRefresh = vi.fn()
@@ -30,7 +32,6 @@ vi.mock('@/app/entrenador/sesion/[id]/actions', () => ({
   actualizarBalonesRecibidos: vi.fn(),
   actualizarBalonesPerdidos: vi.fn(),
   reasignarSesion: vi.fn(),
-  guardarNotaHorario: vi.fn(),
   cancelarEntrenamientoSesion: vi.fn(),
   deshacerCancelacionSesion: vi.fn(),
   finalizarSesion: vi.fn(),
@@ -54,12 +55,14 @@ function sesionBase(overrides: Record<string, unknown> = {}) {
     motivo_cancelacion: null,
     entrenador_asignado_id: 'ent-1',
     entrenador_real_id: 'ent-1',
+    horario_planificado_id: 'hor-1',
     nota_horario_real: null,
     conflicto_aviso: null,
     comentario_cierre_automatico: null,
-    equipos: { nombre: 'Alevín A' },
+    equipos: { nombre: 'Alevín A', tipo_liga: 'federado' },
     canchas: { nombre: 'Pista 1', pabellones: { nombre: 'Benlliure' } },
     entrenador_real: null,
+    entrenador_asignado: { nombre: 'Marta Ruiz' },
     ...overrides,
   }
 }
@@ -96,7 +99,6 @@ describe('PantallaSesion', () => {
     vi.mocked(actualizarBalonesRecibidos).mockReset()
     vi.mocked(actualizarBalonesPerdidos).mockReset()
     vi.mocked(reasignarSesion).mockReset()
-    vi.mocked(guardarNotaHorario).mockReset()
     vi.mocked(cancelarEntrenamientoSesion).mockReset()
     vi.mocked(deshacerCancelacionSesion).mockReset()
     vi.mocked(finalizarSesion).mockReset()
@@ -142,14 +144,20 @@ describe('PantallaSesion', () => {
     expect(screen.getByText(/Este entrenamiento lo lleva ahora Juan Pérez/)).toBeInTheDocument()
   })
 
-  it('reasignación, camino feliz: llama a reasignarSesion y muestra a quien sustituye', async () => {
+  it('muestra el entrenador principal en la cabecera cuando no hay sustitución', () => {
+    renderPantalla()
+
+    expect(screen.getByText('Entrenador principal: Marta Ruiz')).toBeInTheDocument()
+  })
+
+  it('reasignación, camino feliz: abre el modal, llama a reasignarSesion y muestra a quien sustituye', async () => {
     const usuario = userEvent.setup()
     vi.mocked(reasignarSesion).mockResolvedValue({ ok: true })
     renderPantalla()
 
-    await usuario.click(screen.getByRole('button', { name: 'Reasignar entrenamiento' }))
+    await usuario.click(screen.getByRole('button', { name: /Reasignar/ }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'ent-2')
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(screen.getByText('Sustituido por: Juan Pérez')).toBeInTheDocument())
     expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-2')
@@ -164,9 +172,9 @@ describe('PantallaSesion', () => {
       usuarioId: 'ent-2',
     })
 
-    await usuario.click(screen.getByRole('button', { name: 'Cambiar sustitución' }))
+    await usuario.click(screen.getByRole('button', { name: /Reasignar/ }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'ent-3')
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
     expect(routerRefresh).toHaveBeenCalled()
@@ -180,26 +188,11 @@ describe('PantallaSesion', () => {
       usuarioId: 'ent-1',
     })
 
-    await usuario.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await usuario.click(screen.getByRole('button', { name: 'Deshacer reasignación' }))
 
     await waitFor(() => expect(screen.queryByText(/Sustituido por/)).not.toBeInTheDocument())
     expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-1')
     expect(routerPush).not.toHaveBeenCalled()
-  })
-
-  it('nota de hora real: la guarda y muestra confirmación', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(guardarNotaHorario).mockResolvedValue({ ok: true })
-    renderPantalla()
-
-    await usuario.type(
-      screen.getByPlaceholderText('Ej: empezamos a las 18:00 en vez de 20:00'),
-      'Empezamos 30 min tarde'
-    )
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(await screen.findByText('Nota guardada.')).toBeInTheDocument()
-    expect(guardarNotaHorario).toHaveBeenCalledWith('s1', 'Empezamos 30 min tarde')
   })
 
   it('cancelar entrenamiento: exige motivo y llama a cancelarEntrenamientoSesion con el contexto', async () => {
@@ -207,10 +200,10 @@ describe('PantallaSesion', () => {
     vi.mocked(cancelarEntrenamientoSesion).mockResolvedValue({ ok: true })
     renderPantalla()
 
-    await usuario.click(screen.getByRole('button', { name: 'Cancelar este entrenamiento' }))
-    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar entrenamiento' }))
+    expect(screen.getByRole('button', { name: 'OK' })).toBeDisabled()
     await usuario.selectOptions(screen.getByRole('combobox'), 'faltan_jugadores')
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(screen.getByText('Cancelado')).toBeInTheDocument())
     expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO)
@@ -224,9 +217,9 @@ describe('PantallaSesion', () => {
     })
     renderPantalla()
 
-    await usuario.click(screen.getByRole('button', { name: 'Cancelar este entrenamiento' }))
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar entrenamiento' }))
     await usuario.selectOptions(screen.getByRole('combobox'), 'faltan_jugadores')
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     expect(await screen.findByText(/la sesión ya está cancelada/)).toBeInTheDocument()
     expect(screen.queryByText('Cancelado')).not.toBeInTheDocument()
@@ -241,9 +234,9 @@ describe('PantallaSesion', () => {
     })
 
     await usuario.click(screen.getByRole('button', { name: 'Deshacer cancelación' }))
-    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'OK' })).toBeDisabled()
     await usuario.selectOptions(screen.getByRole('combobox'), 'cancelado_por_error')
-    await usuario.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(deshacerCancelacionSesion).toHaveBeenCalledWith('s1', 'cancelado_por_error', CONTEXTO_ESPERADO)
@@ -259,16 +252,30 @@ describe('PantallaSesion', () => {
     expect(screen.getByText(/Otro entrenador ya ha ocupado este hueco\./)).toBeInTheDocument()
   })
 
-  it('finalizar entrenamiento: guarda el estado y redirige a la lista de hoy', async () => {
+  it('finalizar entrenamiento: guarda el estado, envía el comentario y redirige a la lista de hoy', async () => {
     const usuario = userEvent.setup()
     vi.mocked(finalizarSesion).mockResolvedValue({ ok: true })
     renderPantalla({ sesion: sesionBase({ estado: 'en_curso' }) })
 
-    await usuario.click(screen.getByRole('button', { name: 'Finalizar entrenamiento' }))
+    await usuario.type(
+      screen.getByPlaceholderText('Añadir un comentario sobre el entrenamiento…'),
+      'Buen entrenamiento'
+    )
+    await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
     expect(routerRefresh).toHaveBeenCalled()
-    expect(finalizarSesion).toHaveBeenCalledWith('s1')
+    expect(finalizarSesion).toHaveBeenCalledWith('s1', 'Buen entrenamiento')
+  })
+
+  it('finalizar entrenamiento: sin comentario, envía null', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(finalizarSesion).mockResolvedValue({ ok: true })
+    renderPantalla({ sesion: sesionBase({ estado: 'en_curso' }) })
+
+    await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
+
+    await waitFor(() => expect(finalizarSesion).toHaveBeenCalledWith('s1', null))
   })
 
   it('finalizar entrenamiento: si falla, muestra el error y no redirige', async () => {
@@ -276,7 +283,7 @@ describe('PantallaSesion', () => {
     vi.mocked(finalizarSesion).mockResolvedValue({ ok: false, error: 'No se ha podido finalizar: fallo de red' })
     renderPantalla({ sesion: sesionBase({ estado: 'en_curso' }) })
 
-    await usuario.click(screen.getByRole('button', { name: 'Finalizar entrenamiento' }))
+    await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
 
     expect(await screen.findByText(/fallo de red/)).toBeInTheDocument()
     expect(routerPush).not.toHaveBeenCalled()

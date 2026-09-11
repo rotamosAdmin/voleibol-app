@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-10
+**Última sincronización:** 2026-09-11
 
 **Versión del proyecto:** 0.1.0
 
@@ -54,6 +54,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Detección de conflictos horarios (misma cancha, o mismo equipo entrenando a la vez en otra cancha — issue #164; nunca bloquea, solo avisa)
 - Duraciones personalizadas
 - Entrenamientos que cruzan medianoche
+- Comentario opcional del entrenador, guardado (columna `observaciones`) únicamente al finalizar el entrenamiento
 
 ### Archivos principales
 
