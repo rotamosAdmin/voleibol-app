@@ -189,7 +189,7 @@ export async function deshacerCancelacionSesion(
   }
 }
 
-export async function finalizarSesion(sesionId: string): Promise<ResultadoSesion> {
+export async function finalizarSesion(sesionId: string, comentario: string | null = null): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -197,7 +197,10 @@ export async function finalizarSesion(sesionId: string): Promise<ResultadoSesion
     const autorizado = await conTransaccion(async (client) => {
       if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return false
 
-      await client.query("update sesiones set estado = 'finalizada' where id = $1", [sesionId])
+      await client.query("update sesiones set estado = 'finalizada', observaciones = $2 where id = $1", [
+        sesionId,
+        comentario,
+      ])
       return true
     }, usuarioId)
 

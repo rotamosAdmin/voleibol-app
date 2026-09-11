@@ -32,6 +32,27 @@ Antes de implementar:
    - Documentación a actualizar
    - Estrategia de pruebas
 
+### Regla de implementación visual (obligatoria)
+
+Si la Historia de Usuario incluye mockups, éstos forman parte de la especificación funcional.
+
+Claude Code debe:
+
+- Reproducir la composición visual del mockup.
+- Reutilizar los componentes canónicos definidos en `docs/DESIGN.md`.
+- Ampliar componentes mediante `props`, nunca creando variantes visuales.
+- Mantener el mismo orden, jerarquía tipográfica, espaciado e iconografía del mockup.
+
+No está permitido reinterpretar el diseño aunque los mismos datos puedan organizarse de otra manera.
+
+### Validación antes de cerrar la Feature
+
+Comprobar obligatoriamente:
+
+- Desktop coincide visualmente con el mockup.
+- Mobile coincide visualmente con el mockup.
+- Se reutilizan componentes existentes.
+- No se introducen colores, iconos ni estilos fuera del Design System.
 ---
 
 ## techdebt/<id>
