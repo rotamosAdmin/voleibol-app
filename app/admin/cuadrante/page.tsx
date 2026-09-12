@@ -54,11 +54,13 @@ export default async function PaginaCuadrante({
   const pabellonFiltro = sp.pabellon || ''
   const canchaFiltro = sp.cancha || ''
   const entrenadorFiltro = sp.entrenador || ''
-  // Los entrenamientos no se planifican en fin de semana — se ocultan por
-  // defecto y solo se muestran (vacíos, hoy) si el usuario marca "Mostrar
-  // partidos", pensado para cuando los partidos (fuera de alcance del
-  // #203) empiecen a aparecer también aquí (issue #203, comprobación
-  // manual).
+  // Los entrenamientos recurrentes no se planifican en fin de semana, así
+  // que un sábado/domingo sin ningún entrenamiento puntual tampoco se
+  // muestra por defecto — solo aparece si el usuario marca "Mostrar
+  // partidos" (pensado para cuando los partidos, fuera de alcance del
+  // #203, empiecen a aparecer también aquí) o si ese día sí tiene algo real
+  // que mostrar (un entrenamiento puntual sí se puede crear en fin de
+  // semana y debe verse siempre, se marque o no "Mostrar partidos").
   const mostrarPartidos = sp.partidos === '1'
 
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
@@ -406,7 +408,7 @@ export default async function PaginaCuadrante({
 
       <LeyendaTiposLiga />
 
-      <WeekGridDesktop dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
+      <WeekGridDesktop dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana || d.eventos.length > 0)} />
 
       <p className="text-xs font-body text-text-secondary">
         Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}

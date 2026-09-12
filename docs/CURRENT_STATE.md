@@ -185,7 +185,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 **Estado:** Implementado
 
-- Invitación por email
+- Invitación por email (opción de invitar como administrador en vez de entrenador)
 - Activar y desactivar perfiles
 - Restablecimiento de contraseña
 

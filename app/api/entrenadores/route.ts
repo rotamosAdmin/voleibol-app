@@ -4,6 +4,8 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
+const ROLES_VALIDOS = ['admin', 'entrenador'] as const
+type Rol = (typeof ROLES_VALIDOS)[number]
 
 export async function POST(peticion: Request) {
   // 1. Comprobar que quien llama está autenticado
@@ -13,19 +15,26 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  // 2. Leer los datos del nuevo entrenador
-  const { nombre, email } = await peticion.json()
+  // 2. Leer los datos de la nueva persona. `rol` es opcional (por defecto
+  //    'entrenador', igual que la columna en BD) — permite invitar también
+  //    a otro administrador desde el mismo formulario, sin duplicar la ruta.
+  const { nombre, email, rol } = await peticion.json()
 
   if (!nombre?.trim() || !email?.trim()) {
     return NextResponse.json({ error: 'Nombre y email son obligatorios' }, { status: 400 })
+  }
+
+  const rolTrim: Rol = rol === undefined ? 'entrenador' : rol
+  if (!ROLES_VALIDOS.includes(rolTrim)) {
+    return NextResponse.json({ error: 'Rol no válido' }, { status: 400 })
   }
 
   const nombreTrim = nombre.trim()
   const emailTrim = email.trim()
 
   // 3-4. En la misma transacción: comprobar que quien llama es admin y crear
-  //    el perfil (rol 'entrenador' por defecto, sin password_hash todavía);
-  //    luego enviar la invitación. Todo dentro de un único try/catch — un
+  //    el perfil (con el rol pedido, sin password_hash todavía); luego
+  //    enviar la invitación. Todo dentro de un único try/catch — un
   //    fallo sin capturar aquí (BD o envío del email) llegaba a la consola
   //    del navegador como una respuesta vacía ("Unexpected end of JSON
   //    input") en vez de un error legible (issue #180, detectado en prueba
@@ -49,21 +58,21 @@ export async function POST(peticion: Request) {
       }
 
       const { rows } = await client.query<{ id: string }>(
-        'insert into perfiles (nombre, email) values ($1, $2) returning id',
-        [nombreTrim, emailTrim]
+        'insert into perfiles (nombre, email, rol) values ($1, $2, $3) returning id',
+        [nombreTrim, emailTrim, rolTrim]
       )
       return { esAdmin, error: null, perfilId: rows[0].id }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede invitar entrenadores' }, { status: 403 })
+      return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
     }
 
     if (resultado.error || !resultado.perfilId) {
       return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
     }
 
-    await enviarInvitacion(resultado.perfilId, emailTrim, nombreTrim)
+    await enviarInvitacion(resultado.perfilId, emailTrim, nombreTrim, rolTrim)
 
     return NextResponse.json({ ok: true })
   } catch (error) {
@@ -72,9 +81,9 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al invitar entrenador:', error)
+    console.error('Error al invitar:', error)
     return NextResponse.json(
-      { error: 'No se ha podido invitar al entrenador: ' + (error as Error).message },
+      { error: 'No se ha podido invitar: ' + (error as Error).message },
       { status: 500 }
     )
   }

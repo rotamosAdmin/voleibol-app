@@ -85,7 +85,7 @@ voleibol-app/
 │   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
-│   │   ├── entrenadores/        # Invitar, activar/desactivar, restablecer contraseña
+│   │   ├── entrenadores/        # Invitar (entrenador o admin), activar/desactivar, restablecer contraseña
 │   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
@@ -101,7 +101,7 @@ voleibol-app/
 │   │       ├── BotonCancelarCuadrante.tsx # Cliente: selector de motivo + llamada a cancelar_entrenamiento o cancelar_ocurrencia_horario según si la ocurrencia ya tiene sesión generada; tras cancelar, dispara los emails de "conflicto resuelto" (si aplica) y "hueco liberado" — se reutiliza también desde app/entrenador/page.tsx (import fuera de su carpeta) para el botón de la lista de hoy
 │   │       └── BotonDeshacerCuadrante.tsx # Cliente: selector de motivo (2 valores) + llamada a deshacer_cancelacion_entrenamiento o deshacer_cancelacion_ocurrencia; tras deshacer, dispara el email de "hueco ocupado"
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
-│   │   ├── entrenadores/route.ts        # POST — invita un entrenador (admin only, usa service role)
+│   │   ├── entrenadores/route.ts        # POST — invita un entrenador o (con `rol: 'admin'`) otro administrador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
 │   │   ├── importar-horarios/route.ts   # POST — importa horarios planificados desde CSV (admin only)
 │   │   └── cerrar-sesiones-vencidas/route.ts # POST — cierra sesiones vencidas (issue #32); sin sesión de usuario, protegida por Authorization: Bearer CRON_SECRET, pensada para ser invocada por cualquier disparador programado externo (hoy .github/workflows/cerrar-sesiones-vencidas.yml)
@@ -335,7 +335,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin | Invita un entrenador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
+| `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil con el rol pedido (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
