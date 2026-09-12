@@ -152,8 +152,15 @@ Las ramas siguen el formato:
 - bugfix/<id>-descripcion
 - feature/<id>-descripcion
 - techdebt/<id>-descripcion
+- analysis/<id>-descripcion
 
 Al detectar el tipo de rama, consulta `docs/WORKFLOW.md` y sigue exclusivamente el protocolo correspondiente antes de implementar.
+
+`analysis/<id>` es distinto a los otros tres: no implementa código. Parte de una
+issue que describe una necesidad todavía sin desglosar y termina generando una o
+varias issues nuevas de tipo `feature`, `bugfix` o `techdebt` (según corresponda),
+listas para que una rama posterior de ese tipo las implemente siguiendo su propio
+protocolo.
 
 ---
 
