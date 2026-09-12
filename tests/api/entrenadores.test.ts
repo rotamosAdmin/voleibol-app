@@ -45,6 +45,44 @@ describe('POST /api/entrenadores', () => {
     if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
   })
 
+  it('un admin puede invitar a otro admin (rol: "admin")', async () => {
+    const email = `nuevo-admin-${randomUUID()}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Admin de prueba ${randomUUID()}`, email, rol: 'admin' },
+    })
+
+    expect(response.status).toBe(200)
+
+    const { data: perfil } = await admin.from('perfiles').select('id, rol').eq('email', email).maybeSingle()
+    expect(perfil?.rol).toBe('admin')
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].text).toMatch(/administrador/i)
+
+    if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
+  })
+
+  it('rechaza un rol que no sea "admin" ni "entrenador"', async () => {
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: 'Alguien', email: `otro-${randomUUID()}@test.local`, rol: 'superadmin' },
+    })
+
+    expect(response.status).toBe(400)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('un entrenador (no admin) tampoco puede invitar a otro admin', async () => {
+    const response = await peticionComo('entrenadorPrincipal', POST, {
+      method: 'POST',
+      body: { nombre: 'Admin de prueba', email: `otro-${randomUUID()}@test.local`, rol: 'admin' },
+    })
+
+    expect(response.status).toBe(403)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
   it('no se puede invitar con un email ya existente', async () => {
     const emailRepetido = `repetido-${randomUUID()}@test.local`
     const id = await crearPerfilDePrueba(emailRepetido)

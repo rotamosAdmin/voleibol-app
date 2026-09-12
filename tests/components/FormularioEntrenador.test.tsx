@@ -65,15 +65,34 @@ describe('FormularioEntrenador', () => {
     await usuario.click(screen.getByRole('button', { name: 'Invitar entrenador' }))
 
     expect(
-      await screen.findByText('Invitación enviada. El entrenador recibirá un email para crear su contraseña.')
+      await screen.findByText('Invitación enviada. Recibirá un email para crear su contraseña.')
     ).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('/api/entrenadores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: 'Ana Ruiz', email: 'ana.ruiz@email.com' }),
+      body: JSON.stringify({ nombre: 'Ana Ruiz', email: 'ana.ruiz@email.com', rol: 'entrenador' }),
     })
     expect(screen.getByPlaceholderText('Ana Ruiz')).toHaveValue('')
     expect(screen.getByPlaceholderText('ana.ruiz@email.com')).toHaveValue('')
     expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('marcando "Dar de alta como administrador": envía rol admin y cambia el botón', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+    render(<FormularioEntrenador />)
+
+    await rellenarFormulario(usuario)
+    await usuario.click(screen.getByRole('checkbox', { name: /dar de alta como administrador/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Invitar administrador' }))
+
+    expect(
+      await screen.findByText('Invitación enviada. Recibirá un email para crear su contraseña.')
+    ).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith('/api/entrenadores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nombre: 'Ana Ruiz', email: 'ana.ruiz@email.com', rol: 'admin' }),
+    })
   })
 })

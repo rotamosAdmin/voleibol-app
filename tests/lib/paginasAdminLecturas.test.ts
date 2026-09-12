@@ -136,6 +136,42 @@ describe('PaginaCuadranteAdmin', () => {
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
   })
 
+  it('un entrenamiento puntual en sábado se ve sin marcar "Mostrar partidos" (techdebt: días de fin de semana con contenido no deben ocultarse)', async () => {
+    const idPrincipal = (
+      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+
+    // Sábado de "esta semana" en la zona del club, calculado igual que
+    // lunesDeLaSemana()/sumarDias() en la página (lunes + 5 días) — no
+    // depende de qué día sea hoy realmente, para no ser un test frágil
+    // que solo falle si se ejecuta en fin de semana.
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const diasDesdeElLunes = (diaSemana + 6) % 7
+    const lunes = new Date(`${hoy}T12:00:00`)
+    lunes.setDate(lunes.getDate() - diasDesdeElLunes)
+    const sabado = new Date(lunes)
+    sabado.setDate(sabado.getDate() + 5)
+    const fechaSabado = sabado.toISOString().slice(0, 10)
+
+    await admin.from('sesiones').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_real_id: idPrincipal,
+      fecha_hora: construirFechaHora(fechaSabado, '10:00'),
+      duracion_minutos: 90,
+      estado: 'pendiente',
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
   it('un entrenador (no admin) no ve el cuadrante', async () => {
     const elemento = await accionComo('entrenadorAjeno', () =>
       PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })

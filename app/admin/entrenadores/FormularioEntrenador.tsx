@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 export default function FormularioEntrenador() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
+  const [comoAdmin, setComoAdmin] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -23,22 +24,25 @@ export default function FormularioEntrenador() {
     setExito(false)
     setGuardando(true)
 
+    const rol = comoAdmin ? 'admin' : 'entrenador'
+
     const respuesta = await fetch('/api/entrenadores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: nombre.trim(), email: email.trim() }),
+      body: JSON.stringify({ nombre: nombre.trim(), email: email.trim(), rol }),
     })
 
     const resultado = await respuesta.json()
     setGuardando(false)
 
     if (!respuesta.ok) {
-      setError(resultado.error ?? 'No se ha podido invitar al entrenador.')
+      setError(resultado.error ?? `No se ha podido invitar al ${comoAdmin ? 'administrador' : 'entrenador'}.`)
       return
     }
 
     setNombre('')
     setEmail('')
+    setComoAdmin(false)
     setExito(true)
     router.refresh()
   }
@@ -66,18 +70,28 @@ export default function FormularioEntrenador() {
         />
       </div>
 
+      <label className="flex items-center gap-2 text-xs text-gray-600 pb-2">
+        <input
+          type="checkbox"
+          checked={comoAdmin}
+          onChange={(e) => setComoAdmin(e.target.checked)}
+          className="rounded border-gray-300"
+        />
+        Dar de alta como administrador (en vez de entrenador)
+      </label>
+
       <button
         type="submit"
         disabled={guardando}
         className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
       >
-        {guardando ? 'Enviando invitación…' : 'Invitar entrenador'}
+        {guardando ? 'Enviando invitación…' : comoAdmin ? 'Invitar administrador' : 'Invitar entrenador'}
       </button>
 
       {error && <p className="text-sm text-[var(--rojo)] w-full">{error}</p>}
       {exito && (
         <p className="text-sm text-[var(--verde-oscuro)] w-full">
-          Invitación enviada. El entrenador recibirá un email para crear su contraseña.
+          Invitación enviada. Recibirá un email para crear su contraseña.
         </p>
       )}
     </form>
