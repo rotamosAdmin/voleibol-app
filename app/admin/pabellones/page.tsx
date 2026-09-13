@@ -4,8 +4,23 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
 
-type CanchaConBalones = { id: string; nombre: string; pabellon_id: string; balones_v4000: number; balones_v5000: number }
-type PabellonConCanchas = { id: string; nombre: string; direccion: string | null; canchas: CanchaConBalones[] }
+type CanchaConBalones = {
+  id: string
+  nombre: string
+  pabellon_id: string
+  balones_v4000: number
+  balones_v5000: number
+  disponible: boolean
+  cierre_fecha_fin: string | null
+}
+type PabellonConCanchas = {
+  id: string
+  nombre: string
+  direccion: string | null
+  disponible: boolean
+  cierre_fecha_fin: string | null
+  canchas: CanchaConBalones[]
+}
 type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
 
@@ -24,11 +39,11 @@ export default async function PaginaPabellones() {
           }
         }
 
-        const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string; direccion: string | null }>(
-          'select id, nombre, direccion from pabellones order by nombre'
-        )
+        const { rows: pabellonesRows } = await client.query<
+          { id: string; nombre: string; direccion: string | null; disponible: boolean; cierre_fecha_fin: string | null }
+        >('select id, nombre, direccion, disponible, cierre_fecha_fin from pabellones order by nombre')
         const { rows: canchasRows } = await client.query<CanchaConBalones>(
-          'select id, nombre, pabellon_id, balones_v4000, balones_v5000 from canchas'
+          'select id, nombre, pabellon_id, balones_v4000, balones_v5000, disponible, cierre_fecha_fin from canchas'
         )
         const pabellones = pabellonesRows.map((p) => ({
           ...p,
@@ -76,6 +91,10 @@ export default async function PaginaPabellones() {
       ...cancha,
       disponiblesV4000: cancha.balones_v4000 - (perdidosV4000.get(cancha.id) ?? 0),
       disponiblesV5000: cancha.balones_v5000 - (perdidosV5000.get(cancha.id) ?? 0),
+      // Cerrar un pabellón no toca las filas de "canchas" (issue #258,
+      // análisis #257) — la disponibilidad real de cada cancha se calcula
+      // aquí, no se guarda.
+      efectivamenteDisponible: pabellon.disponible && cancha.disponible,
     })),
   }))
 

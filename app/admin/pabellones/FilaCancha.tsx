@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { actualizarCancha, borrarCancha } from './actions'
+import StatusBadge from '@/components/ui/StatusBadge'
+import { actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './actions'
+import FormularioCierre from './FormularioCierre'
 
 type Cancha = {
   id: string
@@ -11,6 +13,9 @@ type Cancha = {
   balones_v5000: number
   disponiblesV4000: number
   disponiblesV5000: number
+  disponible: boolean
+  cierre_fecha_fin: string | null
+  efectivamenteDisponible: boolean
 }
 
 export default function FilaCancha({ cancha }: { cancha: Cancha }) {
@@ -20,7 +25,21 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
   const [v5000, setV5000] = useState(String(cancha.balones_v5000))
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [mostrandoCierre, setMostrandoCierre] = useState(false)
+  const [procesandoCierre, setProcesandoCierre] = useState(false)
   const router = useRouter()
+
+  async function reabrir() {
+    setProcesandoCierre(true)
+    setError(null)
+    const resultado = await reabrirCancha(cancha.id)
+    setProcesandoCierre(false)
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+    router.refresh()
+  }
 
   async function guardar() {
     if (!nombre.trim()) {
@@ -130,6 +149,15 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
         </button>
       </div>
 
+      {!cancha.efectivamenteDisponible && (
+        <div className="mb-1.5">
+          <StatusBadge
+            label={cancha.disponible ? 'Cerrado (pabellón)' : cancha.cierre_fecha_fin ? `Cerrado hasta ${cancha.cierre_fecha_fin}` : 'Cerrado'}
+            tono="error"
+          />
+        </div>
+      )}
+
       <p className={`text-xs ${pocosV4000 ? 'text-[var(--rojo)]' : 'text-gray-500'}`}>
         V4000: {cancha.disponiblesV4000} disponibles <span className="text-gray-400">(de {cancha.balones_v4000})</span>
       </p>
@@ -141,12 +169,35 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
 
       {error && <p className="text-xs text-[var(--rojo)] mt-1">{error}</p>}
 
-      <button
-        onClick={() => setEditando(true)}
-        className="text-xs text-[var(--verde-oscuro)] font-medium hover:underline mt-2"
-      >
-        Editar
-      </button>
+      <div className="flex items-center gap-3 mt-2">
+        <button
+          onClick={() => setEditando(true)}
+          className="text-xs text-[var(--verde-oscuro)] font-medium hover:underline"
+        >
+          Editar
+        </button>
+        {cancha.disponible ? (
+          <button onClick={() => setMostrandoCierre(true)} className="text-xs text-[var(--rojo)] hover:underline">
+            Marcar no disponible
+          </button>
+        ) : (
+          <button onClick={reabrir} disabled={procesandoCierre} className="text-xs text-[var(--verde-oscuro)] hover:underline disabled:opacity-50">
+            Reabrir
+          </button>
+        )}
+      </div>
+
+      {mostrandoCierre && (
+        <FormularioCierre
+          titulo={`Cerrar ${cancha.nombre}`}
+          alConfirmar={(motivo, fechaFin) => cerrarCancha(cancha.id, motivo, fechaFin)}
+          onExito={() => {
+            setMostrandoCierre(false)
+            router.refresh()
+          }}
+          onCerrar={() => setMostrandoCierre(false)}
+        />
+      )}
     </div>
   )
 }

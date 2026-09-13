@@ -1004,6 +1004,44 @@ $$;
 ALTER FUNCTION "public"."entrenadores_activos"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid" DEFAULT NULL::"uuid", "p_cancha_id" "uuid" DEFAULT NULL::"uuid") RETURNS TABLE("equipo_id" "uuid", "equipo_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "origen" "text", "dia_semana" integer, "hora_inicio" time without time zone, "sesion_id" "uuid", "fecha_hora" timestamp with time zone)
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if not es_admin() then
+    raise exception 'Solo un administrador puede consultar esto';
+  end if;
+
+  return query
+  with canchas_afectadas as (
+    select c.id, c.nombre
+    from canchas c
+    where (p_pabellon_id is not null and c.pabellon_id = p_pabellon_id)
+       or (p_cancha_id is not null and c.id = p_cancha_id)
+  )
+  select eq.id, eq.nombre, ca.id, ca.nombre, 'planificado'::text, h.dia_semana, h.hora_inicio, null::uuid, null::timestamptz
+  from horarios_planificados h
+  join canchas_afectadas ca on ca.id = h.cancha_id
+  join equipos eq on eq.id = h.equipo_id
+  where h.vigente_desde <= current_date
+    and (h.vigente_hasta is null or h.vigente_hasta >= current_date)
+
+  union all
+
+  select eq.id, eq.nombre, ca.id, ca.nombre, 'puntual'::text, null::integer, null::time, s.id, s.fecha_hora
+  from sesiones s
+  join canchas_afectadas ca on ca.id = s.cancha_id
+  join equipos eq on eq.id = s.equipo_id
+  where s.fecha_hora > now()
+    and s.estado not in ('cancelada', 'finalizada');
+end;
+$$;
+
+
+ALTER FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1451,7 +1489,12 @@ CREATE TABLE IF NOT EXISTS "public"."canchas" (
     "nombre" "text" DEFAULT 'Pista única'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "balones_v4000" integer DEFAULT 0 NOT NULL,
-    "balones_v5000" integer DEFAULT 0 NOT NULL
+    "balones_v5000" integer DEFAULT 0 NOT NULL,
+    "disponible" boolean DEFAULT true NOT NULL,
+    "cierre_fecha_fin" "date",
+    "cerrado_en" timestamp with time zone,
+    "cerrado_por" "uuid",
+    CONSTRAINT "canchas_disponible_sin_cierre" CHECK ((("disponible" = true AND "cierre_fecha_fin" IS NULL AND "cerrado_en" IS NULL AND "cerrado_por" IS NULL) OR "disponible" = false))
 );
 
 
@@ -1637,7 +1680,12 @@ CREATE TABLE IF NOT EXISTS "public"."pabellones" (
     "nombre" "text" NOT NULL,
     "direccion" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "disponible" boolean DEFAULT true NOT NULL,
+    "cierre_fecha_fin" "date",
+    "cerrado_en" timestamp with time zone,
+    "cerrado_por" "uuid",
+    CONSTRAINT "pabellones_disponible_sin_cierre" CHECK ((("disponible" = true AND "cierre_fecha_fin" IS NULL AND "cerrado_en" IS NULL AND "cerrado_por" IS NULL) OR "disponible" = false))
 );
 
 
@@ -1984,6 +2032,10 @@ ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE CASCADE;
 
 
+ALTER TABLE ONLY "public"."canchas"
+    ADD CONSTRAINT "canchas_cerrado_por_fkey" FOREIGN KEY ("cerrado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
 
 ALTER TABLE ONLY "public"."equipo_jugadores"
     ADD CONSTRAINT "equipo_jugadores_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
@@ -2147,6 +2199,10 @@ ALTER TABLE ONLY "public"."incidencias"
 
 ALTER TABLE ONLY "public"."pabellones"
     ADD CONSTRAINT "pabellones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+ALTER TABLE ONLY "public"."pabellones"
+    ADD CONSTRAINT "pabellones_cerrado_por_fkey" FOREIGN KEY ("cerrado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -2515,6 +2571,12 @@ GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" 
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "anon";
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "anon";
+GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "service_role";
 
 
 

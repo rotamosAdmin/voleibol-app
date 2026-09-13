@@ -19,3 +19,10 @@ export function inputJuntoAEtiqueta(etiquetaTexto: string): HTMLInputElement {
   if (!input) throw new Error(`No se encontró un <input> junto a la etiqueta "${etiquetaTexto}"`)
   return input as HTMLInputElement
 }
+
+export function textareaJuntoAEtiqueta(etiquetaTexto: string): HTMLTextAreaElement {
+  const etiqueta = screen.getByText(etiquetaTexto)
+  const textarea = etiqueta.parentElement?.querySelector('textarea')
+  if (!textarea) throw new Error(`No se encontró un <textarea> junto a la etiqueta "${etiquetaTexto}"`)
+  return textarea as HTMLTextAreaElement
+}
