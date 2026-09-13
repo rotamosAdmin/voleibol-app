@@ -8,6 +8,8 @@ import {
   borrarHorarioEquipo,
   borrarEntrenamientoPuntual,
   comprobarSolapamientoHorarios,
+  añadirJugadorAEquipo,
+  darDeBajaJugador,
 } from '@/app/admin/equipos/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -52,6 +54,21 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
   return data.id as string
+}
+
+// Issue #249: hasta que la #250 aporte el alta de jugador con cuenta propia,
+// una "persona jugador" de prueba es solo personas + persona_roles(rol =
+// 'jugador'), sin usuario/login — igual que en producción hasta que corra
+// esa issue.
+async function crearPersonaJugadorDePrueba(): Promise<string> {
+  const nombre = `Jugador de prueba ${randomUUID()}`
+  const { data: persona, error } = await admin.from('personas').insert({ nombre }).select('id').single()
+  if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+
+  const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'jugador' })
+  if (errorRol) throw new Error(`No se pudo asignar el rol jugador: ${errorRol.message}`)
+
+  return persona.id as string
 }
 
 describe('crearEquipo / actualizarEquipo / borrarEquipo', () => {
@@ -270,6 +287,104 @@ describe('comprobarSolapamientoHorarios', () => {
       expect(resultado.existentes).toHaveLength(1)
       expect(resultado.existentes[0].motivo).toBe('cancha')
     }
+  })
+})
+
+describe('añadirJugadorAEquipo / darDeBajaJugador', () => {
+  it('un admin puede añadir un jugador a un equipo y darlo de baja después', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const personaId = await crearPersonaJugadorDePrueba()
+
+    const añadido = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    expect(añadido).toEqual({ ok: true })
+
+    const { data: alta } = await admin
+      .from('equipo_jugadores')
+      .select('id, fecha_baja')
+      .eq('equipo_id', equipoId)
+      .eq('persona_id', personaId)
+      .single()
+    expect(alta).toBeTruthy()
+    expect(alta?.fecha_baja).toBeNull()
+
+    const baja = await accionComo('admin', () => darDeBajaJugador(alta!.id))
+    expect(baja).toEqual({ ok: true })
+
+    const { data: filaTrasBaja } = await admin
+      .from('equipo_jugadores')
+      .select('fecha_baja')
+      .eq('id', alta!.id)
+      .single()
+    expect(filaTrasBaja?.fecha_baja).not.toBeNull()
+  })
+
+  it('un entrenador (no admin) NO puede añadir ni dar de baja jugadores', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const personaId = await crearPersonaJugadorDePrueba()
+
+    const añadido = await accionComo('entrenadorPrincipal', () => añadirJugadorAEquipo(equipoId, personaId))
+    expect(añadido.ok).toBe(false)
+    if (!añadido.ok) expect(añadido.error).toMatch(/administrador/i)
+
+    const { data: alta, error } = await admin
+      .from('equipo_jugadores')
+      .insert({ equipo_id: equipoId, persona_id: personaId })
+      .select('id')
+      .single()
+    if (error || !alta) throw new Error(`No se pudo sembrar el alta de prueba: ${error?.message}`)
+
+    const baja = await accionComo('entrenadorPrincipal', () => darDeBajaJugador(alta.id))
+    expect(baja.ok).toBe(false)
+    if (!baja.ok) expect(baja.error).toMatch(/administrador/i)
+
+    const { data: sigueActivo } = await admin.from('equipo_jugadores').select('fecha_baja').eq('id', alta.id).single()
+    expect(sigueActivo?.fecha_baja).toBeNull()
+  })
+
+  it('un jugador puede tener histórico en más de un equipo, y volver a un equipo del que ya causó baja', async () => {
+    const equipoA = await crearEquipoDePrueba()
+    const equipoB = await crearEquipoDePrueba()
+    const personaId = await crearPersonaJugadorDePrueba()
+
+    // Convocatoria puntual de categoría superior (issue #249, nota de
+    // contexto): alta activa en dos equipos a la vez.
+    const altaA = await accionComo('admin', () => añadirJugadorAEquipo(equipoA, personaId))
+    expect(altaA).toEqual({ ok: true })
+    const altaB = await accionComo('admin', () => añadirJugadorAEquipo(equipoB, personaId))
+    expect(altaB).toEqual({ ok: true })
+
+    const { data: filaA } = await admin
+      .from('equipo_jugadores')
+      .select('id')
+      .eq('equipo_id', equipoA)
+      .eq('persona_id', personaId)
+      .single()
+
+    const bajaA = await accionComo('admin', () => darDeBajaJugador(filaA!.id))
+    expect(bajaA).toEqual({ ok: true })
+
+    // Vuelve a fichar por el equipo A del que ya había causado baja.
+    const nuevaAltaA = await accionComo('admin', () => añadirJugadorAEquipo(equipoA, personaId))
+    expect(nuevaAltaA).toEqual({ ok: true })
+
+    const { data: historicoEquipoA } = await admin
+      .from('equipo_jugadores')
+      .select('id, fecha_baja')
+      .eq('equipo_id', equipoA)
+      .eq('persona_id', personaId)
+    expect(historicoEquipoA).toHaveLength(2)
+    expect(historicoEquipoA?.filter((f) => f.fecha_baja === null)).toHaveLength(1)
+  })
+
+  it('no permite una segunda alta activa del mismo jugador en el mismo equipo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const personaId = await crearPersonaJugadorDePrueba()
+
+    const primera = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    expect(primera).toEqual({ ok: true })
+
+    const segunda = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    expect(segunda.ok).toBe(false)
   })
 })
 

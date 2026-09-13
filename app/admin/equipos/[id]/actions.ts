@@ -207,6 +207,59 @@ export async function guardarHorarioEquipo(
   }
 }
 
+export async function añadirJugadorAEquipo(equipoId: string, personaId: string): Promise<ResultadoEquipoFicha> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        'insert into equipo_jugadores (persona_id, equipo_id) values ($1, $2)',
+        [personaId, equipoId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    return {
+      ok: false,
+      error:
+        pgError.code === '23505'
+          ? 'Ese jugador ya está de alta en este equipo.'
+          : 'No se ha podido añadir: ' + pgError.message,
+    }
+  }
+}
+
+export async function darDeBajaJugador(equipoJugadorId: string): Promise<ResultadoEquipoFicha> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        'update equipo_jugadores set fecha_baja = current_date where id = $1 and fecha_baja is null',
+        [equipoJugadorId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido dar de baja: ' + (error as Error).message }
+  }
+}
+
 export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
