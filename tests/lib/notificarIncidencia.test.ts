@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import nodemailer from 'nodemailer'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { obtenerClubActual } from '@/lib/club'
 import {
   notificarIncidencia,
   notificarConflictoResuelto,
@@ -104,6 +105,7 @@ describe('notificarIncidencia', () => {
     const enviado = sendMail.mock.calls[0][0]
     expect(enviado.subject).toContain('Nueva incidencia (Red)')
     expect(enviado.html).toContain('Red rota')
+    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
   })
 })
 
@@ -136,6 +138,7 @@ describe('notificarConflictoResuelto', () => {
     expect(enviado.subject).toContain('Conflicto de horario resuelto')
     expect(enviado.html).toContain('Detalle del conflicto')
     expect(enviado.text).toContain(`${perfilAdmin.nombre} (admin)`)
+    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
   })
 })
 
@@ -156,6 +159,7 @@ describe('notificarCambioEntrenadorSesion', () => {
     expect(destinatariosDelUltimoEnvio()).toContain('principal@test.local')
     const enviado = sendMail.mock.calls[0][0]
     expect(enviado.html).toContain('Otro Entrenador')
+    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
   })
 
   it('sin email configurado para el entrenador saliente, no envía nada', async () => {
@@ -198,6 +202,7 @@ describe('notificarHuecoLiberado', () => {
     expect(destinatarios).toEqual(
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
+    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
   })
 })
 
@@ -221,5 +226,6 @@ describe('notificarHuecoOcupado', () => {
     expect(destinatarios).toEqual(
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
+    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
   })
 })

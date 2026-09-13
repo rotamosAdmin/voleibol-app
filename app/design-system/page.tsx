@@ -18,6 +18,7 @@ export default function PaginaDesignSystem() {
 
   return (
     <AppLayout
+      nombreClub="Club Voleibol Collado Villalba"
       nombre="Diseñador"
       tabs={[
         { href: '/design-system', label: 'Design System' },
@@ -29,7 +30,7 @@ export default function PaginaDesignSystem() {
         <section className="flex flex-col gap-4">
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">AppHeader</h2>
           <div className="overflow-hidden rounded-lg border border-line">
-            <AppHeader nombre="Dani" />
+            <AppHeader nombreClub="Club Voleibol Collado Villalba" nombre="Dani" />
           </div>
         </section>
 

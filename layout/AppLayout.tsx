@@ -8,6 +8,7 @@ type Tab = {
 }
 
 type AppLayoutProps = {
+  nombreClub: string
   nombre?: string
   acciones?: ReactNode
   tabs?: Tab[]
@@ -25,10 +26,10 @@ type AppLayoutProps = {
  * cabecera verde institucional, navegación horizontal, contenido marfil.
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
-export default function AppLayout({ nombre, acciones, tabs, sidebar, children }: AppLayoutProps) {
+export default function AppLayout({ nombreClub, nombre, acciones, tabs, sidebar, children }: AppLayoutProps) {
   return (
     <div className="min-h-screen bg-marfil">
-      <AppHeader nombre={nombre} acciones={acciones} />
+      <AppHeader nombreClub={nombreClub} nombre={nombre} acciones={acciones} />
       {tabs && tabs.length > 0 && <TopTabs tabs={tabs} />}
       {sidebar ? (
         <div className="flex">

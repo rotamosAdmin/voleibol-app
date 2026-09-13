@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PaginaLogin from '@/app/login/page'
+import FormularioLogin from '@/app/login/FormularioLogin'
 import { iniciarSesion } from '@/lib/actions/auth'
 
 // Cubre la issue #121 (fase 2 de la #68) y su migración a Server Action en
@@ -39,7 +39,7 @@ describe('PaginaLogin', () => {
   it('credenciales incorrectas: muestra el error y no navega', async () => {
     const usuario = userEvent.setup()
     vi.mocked(iniciarSesion).mockResolvedValue({ ok: false, error: 'Email o contraseña incorrectos.' })
-    render(<PaginaLogin />)
+    render(<FormularioLogin />)
 
     await rellenarYEnviar(usuario)
 
@@ -50,7 +50,7 @@ describe('PaginaLogin', () => {
   it('perfil inactivo: muestra el mismo mensaje genérico que credenciales incorrectas (issue #8)', async () => {
     const usuario = userEvent.setup()
     vi.mocked(iniciarSesion).mockResolvedValue({ ok: false, error: 'Email o contraseña incorrectos.' })
-    render(<PaginaLogin />)
+    render(<FormularioLogin />)
 
     await rellenarYEnviar(usuario)
 
@@ -61,7 +61,7 @@ describe('PaginaLogin', () => {
   it('camino feliz: navega a "/"', async () => {
     const usuario = userEvent.setup()
     vi.mocked(iniciarSesion).mockResolvedValue({ ok: true })
-    render(<PaginaLogin />)
+    render(<FormularioLogin />)
 
     await rellenarYEnviar(usuario)
 

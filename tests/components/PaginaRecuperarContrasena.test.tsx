@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PaginaRecuperarContrasena from '@/app/recuperar-contrasena/page'
+import FormularioRecuperarContrasena from '@/app/recuperar-contrasena/FormularioRecuperarContrasena'
 import { solicitarRecuperacion } from '@/lib/actions/auth'
 
 // Cubre la issue #121 (fase 2 de la #68) y su migración a Server Action en
@@ -31,7 +31,7 @@ describe('PaginaRecuperarContrasena', () => {
   it('llama a solicitarRecuperacion con el email y muestra el mensaje de éxito', async () => {
     const usuario = userEvent.setup()
     vi.mocked(solicitarRecuperacion).mockResolvedValue(undefined)
-    render(<PaginaRecuperarContrasena />)
+    render(<FormularioRecuperarContrasena />)
 
     await rellenarYEnviar(usuario)
 
@@ -42,7 +42,7 @@ describe('PaginaRecuperarContrasena', () => {
   it('si la Server Action falla (p. ej. error de red), muestra igualmente el mismo mensaje de éxito', async () => {
     const usuario = userEvent.setup()
     vi.mocked(solicitarRecuperacion).mockRejectedValue(new Error('network error'))
-    render(<PaginaRecuperarContrasena />)
+    render(<FormularioRecuperarContrasena />)
 
     await rellenarYEnviar(usuario)
 

@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador } from '@/lib/email/transportador'
+import { obtenerClubActual } from '@/lib/club'
 import { crearToken } from './tokens'
 
 /**
@@ -29,9 +30,10 @@ export async function enviarEnlaceRecuperacion(email: string): Promise<void> {
 
   const token = await crearToken(perfilId, 'recuperacion')
   const enlace = `${await origenActual()}/restablecer-contrasena?token=${token}`
+  const club = await obtenerClubActual()
 
   await crearTransportador().sendMail({
-    from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+    from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
     to: trimmed,
     subject: 'Restablece tu contraseña',
     text: `Para crear una nueva contraseña, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi tú no has solicitado esto, ignora este email.`,

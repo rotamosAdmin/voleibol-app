@@ -329,3 +329,22 @@ El bucket `incidencias` (y sus policies de `storage.objects`) solo existe en Pro
 **Impacto**
 
 Permite probar la subida real contra Supabase local en vez de mockear Storage, y evita que un futuro cambio de policy en Producción diverja sin que ningún test lo detecte.
+
+### Reconsiderar un Context Provider para datos del club si el reparto por prop crece
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+La issue #241 (Fase 0 del análisis funcional #239) resolvió cómo llevar nombre/escudo del club (tabla `clubes`, issue #240) a `AppHeader`/`AuthLayout` — usados tanto desde layouts servidor (`admin`/`entrenador`) como desde páginas `'use client'` sueltas (login, recuperar/restablecer-contraseña, aceptar-invitación) — dividiendo cada página cliente en un `page.tsx` servidor (resuelve el club) + un componente cliente hijo con la interactividad, igual que ya hacía `app/admin/layout.tsx`. Se evaluó también un Context Provider sembrado en `app/layout.tsx` y se descartó por ser un patrón nuevo en el repo sin necesidad probada todavía (solo 2 componentes consumidores). Si fases posteriores de la #239 (multi-club) acaban necesitando datos del club — u otro dato por-tenant — en bastantes más componentes cliente repartidos por el árbol, revisar si compensa sustituir el reparto repetido de Server+Client por ese Context Provider único.
+
+**Archivos afectados**
+
+- app/layout.tsx
+- components/ui/AppHeader.tsx
+- layout/AuthLayout.tsx
+- Páginas cliente que en ese momento necesiten el dato (a determinar)
+
+**Impacto**
+
+Evita repetir la división Server+Client en cada página nueva si el número de consumidores crece, y deja constancia de que la alternativa ya se evaluó una vez (issue #241) para no repetir el análisis desde cero.

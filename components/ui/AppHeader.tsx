@@ -1,7 +1,9 @@
 import { ReactNode } from 'react'
 import { Bell } from 'lucide-react'
+import { partirNombreClub } from '@/lib/partirNombreClub'
 
 type AppHeaderProps = {
+  nombreClub: string
   nombre?: string
   acciones?: ReactNode
   /**
@@ -17,7 +19,8 @@ type AppHeaderProps = {
  * Escudo + nombre del club + usuario + notificaciones — ver docs/DESIGN.md
  * §8. Fondo verde oscuro, altura ~72px, sin degradados.
  */
-export default function AppHeader({ nombre, acciones, onNotificaciones }: AppHeaderProps) {
+export default function AppHeader({ nombreClub, nombre, acciones, onNotificaciones }: AppHeaderProps) {
+  const { generico, propio } = partirNombreClub(nombreClub)
   return (
     <header className="flex h-[72px] items-center justify-between gap-3 bg-club px-4 md:px-6">
       <div className="flex items-center gap-3 min-w-0">
@@ -25,11 +28,13 @@ export default function AppHeader({ nombre, acciones, onNotificaciones }: AppHea
           <img src="/escudo.png" alt="Escudo del club" width={40} height={40} className="object-contain" />
         </span>
         <span className="min-w-0 leading-tight text-white">
-          <span className="block truncate font-display text-[11px] uppercase tracking-[0.12em] text-white/80">
-            Club Voleibol
-          </span>
+          {generico && (
+            <span className="block truncate font-display text-[11px] uppercase tracking-[0.12em] text-white/80">
+              {generico}
+            </span>
+          )}
           <span className="block truncate font-display text-base font-bold uppercase tracking-wide">
-            Collado Villalba
+            {propio}
           </span>
         </span>
       </div>

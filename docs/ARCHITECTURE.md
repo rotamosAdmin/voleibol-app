@@ -50,8 +50,10 @@ voleibol-app/
 │   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — obtenerUsuarioActual() es la resolución de identidad de todo el código servidor desde la 120.2 (issue #178); buscarSesionPorToken() la reutiliza proxy.ts.
 │   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — tipo `recuperacion` en uso desde la 120.3 (issue #179), tipo `invitacion` desde la 120.4 (issue #180).
 │   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts, tokens.ts y proxy.ts para no duplicar la consulta.
-│   ├── auth/recuperacion.ts   # enviarEnlaceRecuperacion(): busca el perfil por email, crea el token de recuperación y envía el enlace por email — compartida por solicitarRecuperacion() y enviarEnlaceRestablecerContrasena() (issue #179).
-│   ├── auth/invitacion.ts     # enviarInvitacion(): crea el token de invitación para un perfil ya insertado y envía el enlace por email — llamada por POST /api/entrenadores (issue #180).
+│   ├── auth/recuperacion.ts   # enviarEnlaceRecuperacion(): busca el perfil por email, crea el token de recuperación y envía el enlace por email — compartida por solicitarRecuperacion() y enviarEnlaceRestablecerContrasena() (issue #179). Resuelve el remitente con obtenerClubActual() (issue #241).
+│   ├── auth/invitacion.ts     # enviarInvitacion(): crea el token de invitación para un perfil ya insertado y envía el enlace por email — llamada por POST /api/entrenadores (issue #180). Resuelve el remitente con obtenerClubActual() (issue #241).
+│   ├── club.ts                # obtenerClubActual(): nombre del club único (tabla `clubes`, issue #240) — análoga a auth/sesion.ts::obtenerUsuarioActual() pero sin sesión (siempre una fila). Sustituye el nombre hardcodeado "Collado Villalba" en AppHeader/AuthLayout/generateMetadata() de app/layout.tsx y en el remitente de los emails de auth/ y notificarIncidencia.ts (issue #241, Fase 0 de la #239).
+│   ├── partirNombreClub.ts    # partirNombreClub(nombre): separa el nombre del club en línea genérica ("Club Voleibol") + nombre propio ("Collado Villalba") para AppHeader/AuthLayout — heurística de Fase 0 (issue #241, primeras 2 palabras); revisar si un futuro club no encaja (ver docs/TODO.md).
 │   ├── actions/auth.ts        # Server Actions de autenticación: iniciar sesión, cerrar sesión, recuperación, restablecimiento y aceptación de invitación — todo con el mecanismo propio desde la 120.4 (issue #180). restablecerContrasena()/aceptarInvitacion() comparten el helper interno fijarContrasenaDesdeToken().
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
@@ -69,16 +71,16 @@ voleibol-app/
 ├── components/cuadrante/SelectorSemanaCuadrante.tsx # Cliente: conecta WeekSelector (controlado por callbacks) con la navegación por `?inicio=` de las páginas de cuadrante (Server Components) — épica #72, issue #203.
 ├── components/cuadrante/FiltrosCuadrante.tsx # Cliente: filtros de Pabellón/Cancha/Entrenador + check "Mostrar partidos" del cuadrante — cada cambio navega ya con `router.push()`, sin botón "Filtrar" (issue #203, comprobación manual). El entrenador sale de la RPC `entrenadores_activos()` (ya usada desde app/entrenador/sesion/[id]/page.tsx para el selector de reasignación).
 ├── components/cuadrante/LeyendaTiposLiga.tsx # Leyenda de color por tipo de liga (Federado/ADS/Nacional/Adultos) bajo el cuadrante — issue #203.
-├── layout/AppLayout.tsx          # Estructura maestra (cabecera + navegación + contenido) para las pantallas autenticadas que migren a components/ui — épica #72, issue #96. Admite `tabs` (TopTabs, Entrenador) o `sidebar` (Admin, desde la issue #203) como alternativas mutuamente excluyentes de navegación.
-├── layout/AuthLayout.tsx         # Shell de las 4 pantallas pre-login (panel foto con overlay verde + panel de formulario) — épica #72, issue #202 (Fase 4.1). No es AppLayout: no hay cabecera/navegación de usuario autenticado.
+├── layout/AppLayout.tsx          # Estructura maestra (cabecera + navegación + contenido) para las pantallas autenticadas que migren a components/ui — épica #72, issue #96. Admite `tabs` (TopTabs, Entrenador) o `sidebar` (Admin, desde la issue #203) como alternativas mutuamente excluyentes de navegación. Recibe `nombreClub` (issue #241) de los layouts servidor de admin/entrenador y lo reenvía a AppHeader.
+├── layout/AuthLayout.tsx         # Shell de las 4 pantallas pre-login (panel foto con overlay verde + panel de formulario) — épica #72, issue #202 (Fase 4.1). No es AppLayout: no hay cabecera/navegación de usuario autenticado. Recibe `nombreClub` (issue #241) de cada page.tsx.
 ├── app/
 │   ├── design-system/page.tsx  # Referencia visual interna de components/ui (docs/DESIGN.md) — solo development, 404 en producción. No enlazada desde ninguna pantalla.
-│   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">
+│   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">. generateMetadata() resuelve title/description con obtenerClubActual() (issue #241, antes hardcodeados).
 │   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
-│   ├── login/page.tsx           # Pantalla de inicio de sesión mediante Server Actions, sobre layout/AuthLayout.tsx (issue #202).
-│   ├── recuperar-contrasena/page.tsx # Solicitud de recuperación de contraseña, sobre layout/AuthLayout.tsx (issue #202).
-│   ├── restablecer-contrasena/page.tsx # Restablecimiento de contraseña mediante enlace seguro, sobre layout/AuthLayout.tsx (issue #202).
-│   ├── aceptar-invitacion/page.tsx # Aceptación de invitación de entrenador: fija la contraseña inicial mediante enlace seguro, sobre layout/AuthLayout.tsx (issue #202).
+│   ├── login/page.tsx           # Server Component: resuelve el club (obtenerClubActual(), issue #241) y lo pasa a AuthLayout; el formulario interactivo vive en FormularioLogin.tsx (issue #202/#241).
+│   ├── recuperar-contrasena/page.tsx # Server Component: mismo patrón que login/page.tsx; el formulario vive en FormularioRecuperarContrasena.tsx (issue #202/#241).
+│   ├── restablecer-contrasena/page.tsx # Server Component: lee `token` de `searchParams` y el club (obtenerClubActual(), issue #241), los pasa a AuthLayout/FormularioRestablecerContrasena.tsx (issue #202).
+│   ├── aceptar-invitacion/page.tsx # Server Component: mismo patrón que restablecer-contrasena/page.tsx, con FormularioAceptarInvitacion.tsx (issue #202/#241).
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; AppLayout con AppHeader + navegación lateral (sidebar, sin resaltado de ruta activa) — Design System V2 desde la issue #203
 │   │   ├── page.tsx             # Resumen (contadores)

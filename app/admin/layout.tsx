@@ -3,6 +3,7 @@ import Link from 'next/link'
 import AppLayout from '@/layout/AppLayout'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerClubActual } from '@/lib/club'
 import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 
 const ENLACES = [
@@ -17,6 +18,7 @@ const ENLACES = [
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
+  const club = await obtenerClubActual()
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
@@ -29,6 +31,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   return (
     <AppLayout
+      nombreClub={club.nombre}
       acciones={<BotonCerrarSesionAdmin />}
       sidebar={
         <ul className="space-y-1">

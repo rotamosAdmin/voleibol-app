@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Oswald, Inter } from 'next/font/google'
+import { obtenerClubActual } from '@/lib/club'
 import './globals.css'
 
 const oswald = Oswald({
@@ -15,9 +16,15 @@ const inter = Inter({
   display: 'swap',
 })
 
-export const metadata: Metadata = {
-  title: 'Gestión Club · CV Collado Villalba',
-  description: 'Control de balones, entrenamientos e incidencias del Club Voleibol Collado Villalba',
+// El título antes usaba "CV Collado Villalba" (abreviatura solo del title,
+// la description ya usaba el nombre completo) — issue #241 unifica ambos al
+// nombre completo del club en vez de mantener una segunda abreviatura ad hoc.
+export async function generateMetadata(): Promise<Metadata> {
+  const club = await obtenerClubActual()
+  return {
+    title: `Gestión Club · ${club.nombre}`,
+    description: `Control de balones, entrenamientos e incidencias del ${club.nombre}`,
+  }
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

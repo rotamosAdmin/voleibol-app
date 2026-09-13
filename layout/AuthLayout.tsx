@@ -1,6 +1,8 @@
 import { ReactNode } from 'react'
+import { partirNombreClub } from '@/lib/partirNombreClub'
 
 type AuthLayoutProps = {
+  nombreClub: string
   titulo?: string
   subtitulo?: string
   children: ReactNode
@@ -16,7 +18,8 @@ type AuthLayoutProps = {
  * `bg-club`: si `/login-hero.png` todavía no existe en `public/`, se ve el
  * verde institucional sólido en vez de un icono de imagen rota.
  */
-export default function AuthLayout({ titulo, subtitulo, children }: AuthLayoutProps) {
+export default function AuthLayout({ nombreClub, titulo, subtitulo, children }: AuthLayoutProps) {
+  const { generico, propio } = partirNombreClub(nombreClub)
   return (
     <div className="min-h-screen flex">
       <div
@@ -28,8 +31,8 @@ export default function AuthLayout({ titulo, subtitulo, children }: AuthLayoutPr
           <span className="w-20 h-20 rounded-full bg-white flex items-center justify-center overflow-hidden">
             <img src="/escudo.png" alt="Escudo del club" width={68} height={68} className="object-contain" />
           </span>
-          <p className="font-display uppercase text-xs tracking-[0.15em] text-white/80">Club Voleibol</p>
-          <h1 className="font-display uppercase text-2xl font-bold tracking-wide">Collado Villalba</h1>
+          {generico && <p className="font-display uppercase text-xs tracking-[0.15em] text-white/80">{generico}</p>}
+          <h1 className="font-display uppercase text-2xl font-bold tracking-wide">{propio}</h1>
         </div>
       </div>
 
@@ -38,8 +41,8 @@ export default function AuthLayout({ titulo, subtitulo, children }: AuthLayoutPr
           <span className="w-16 h-16 rounded-full bg-white border border-line flex items-center justify-center overflow-hidden">
             <img src="/escudo.png" alt="Escudo del club" width={54} height={54} className="object-contain" />
           </span>
-          <p className="font-display uppercase text-xs tracking-[0.15em] text-club/70">Club Voleibol</p>
-          <h1 className="font-display uppercase text-lg font-bold tracking-wide text-club">Collado Villalba</h1>
+          {generico && <p className="font-display uppercase text-xs tracking-[0.15em] text-club/70">{generico}</p>}
+          <h1 className="font-display uppercase text-lg font-bold tracking-wide text-club">{propio}</h1>
         </div>
 
         <div className="w-full max-w-sm flex flex-col gap-6">

@@ -3,6 +3,7 @@ import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerClubActual } from '@/lib/club'
 
 const TABS = [
   { href: '/entrenador', label: 'Inicio' },
@@ -12,6 +13,7 @@ const TABS = [
 ]
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
+  const club = await obtenerClubActual()
   const usuarioId = await obtenerUsuarioActual()
 
   let nombre: string | null = null
@@ -30,7 +32,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   }
 
   return (
-    <AppLayout nombre={nombre ?? undefined} acciones={<BotonCerrarSesion />} tabs={TABS}>
+    <AppLayout nombreClub={club.nombre} nombre={nombre ?? undefined} acciones={<BotonCerrarSesion />} tabs={TABS}>
       {children}
     </AppLayout>
   )
