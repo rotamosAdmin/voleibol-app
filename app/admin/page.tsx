@@ -23,7 +23,10 @@ export default async function PaginaResumen() {
           `select
              (select count(*) from equipos)::int as equipos,
              (select count(*) from pabellones)::int as pabellones,
-             (select count(*) from perfiles where rol = 'entrenador' and activo = true)::int as entrenadores,
+             (select count(*)
+                from usuarios u
+                join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'entrenador'
+               where u.activo = true)::int as entrenadores,
              (select count(*) from incidencias where estado = 'abierta')::int as incidencias_abiertas`
         )
         return rows[0]

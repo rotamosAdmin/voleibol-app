@@ -66,12 +66,13 @@ export default async function PaginaEntrenador({
          s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_planificado_id,
          eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-         pr.nombre as entrenador_real_nombre
+         prp.nombre as entrenador_real_nombre
        from sesiones s
        join equipos eq on eq.id = s.equipo_id
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join perfiles pr on pr.id = s.entrenador_real_id
+       left join usuarios pru on pru.id = s.entrenador_real_id
+       left join personas prp on prp.id = pru.persona_id
        where s.equipo_id = any($1::uuid[])
          and s.fecha_hora >= $2 and s.fecha_hora < $3
        order by s.fecha_hora`,

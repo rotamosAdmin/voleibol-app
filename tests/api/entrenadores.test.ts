@@ -34,14 +34,14 @@ describe('POST /api/entrenadores', () => {
     expect(response.status).toBe(200)
 
     const { data: perfil } = await admin
-      .from('perfiles')
-      .select('id, activo, password_hash, club_id')
+      .from('usuarios')
+      .select('id, activo, password_hash, personas(club_id)')
       .eq('email', email)
       .maybeSingle()
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
-    expect(perfil?.club_id).toBeTruthy()
+    expect((perfil as any)?.personas?.club_id).toBeTruthy()
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
@@ -59,8 +59,12 @@ describe('POST /api/entrenadores', () => {
 
     expect(response.status).toBe(200)
 
-    const { data: perfil } = await admin.from('perfiles').select('id, rol').eq('email', email).maybeSingle()
-    expect(perfil?.rol).toBe('admin')
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, personas(persona_roles(rol))')
+      .eq('email', email)
+      .maybeSingle()
+    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['admin'])
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].text).toMatch(/administrador/i)
@@ -129,7 +133,7 @@ describe('POST /api/entrenadores', () => {
     const nombreRepetido = `Nombre repetido ${randomUUID()}`
 
     // Perfil ya existente con ese nombre, creado directamente (no importa
-    // cómo llegó a existir — la ruta comprueba el nombre en `perfiles`,
+    // cómo llegó a existir — la ruta comprueba el nombre en `personas`,
     // no si vino de una invitación previa).
     const id = await crearPerfilDePrueba(`ya-existe-${randomUUID()}@test.local`, { nombre: nombreRepetido })
 

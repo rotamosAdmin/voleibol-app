@@ -40,7 +40,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Tabla | Responsabilidad |
 |---|---|
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real |
-| perfiles | Usuarios y roles |
+| personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento); no toda persona tiene por qué tener usuario (issue #247) |
+| usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
+| persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
@@ -57,17 +59,32 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 
-`perfiles`, `equipos` y `pabellones` tienen `club_id` (FK a `clubes`, `NOT
-NULL`); el resto de tablas heredan el club transitivamente a través de estas
-tres, sin duplicar la FK. Mientras exista un único club, `club_unico_id()`
-(ver "Funciones principales") actúa como `DEFAULT` de esa columna en las
-tres tablas, así que un `INSERT` no necesita indicarla.
+`personas`, `persona_roles`, `equipos` y `pabellones` tienen `club_id` (FK a
+`clubes`, `NOT NULL`); el resto de tablas heredan el club transitivamente a
+través de estas, sin duplicar la FK. Mientras exista un único club,
+`club_unico_id()` (ver "Funciones principales") actúa como `DEFAULT` de esa
+columna, así que un `INSERT` no necesita indicarla.
+
+`usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
+las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
+`equipos`, `incidencias` y el resto de tablas que hoy identifican a "el
+entrenador" o "quien hizo X" (`entrenador_real_id`, `entrenador_asignado_id`,
+`entrenador_principal_id`, `reportado_por`...) referencian `usuarios.id`, no
+`personas.id` — esas columnas siempre identifican a alguien con credenciales
+de acceso.
 
 ---
 
 # Seguridad
 
 ## Roles
+
+Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
+`tesorero`, `responsable_material`, `entrenador`, `familia`, `jugador`. Una
+persona puede tener varias filas (varios roles a la vez) sin duplicarse.
+Hoy solo `admin` y `entrenador` tienen usuario/login y pantallas propias;
+`director_tecnico`, `tesorero` y `responsable_material` están catalogados
+como roles asignables pero sin ninguna pantalla ni permiso todavía.
 
 ### Admin
 
@@ -155,7 +172,7 @@ Principios:
 | Función | Responsabilidad |
 |---|---|
 | cuadrante_entrenamientos_puntuales | Vista semanal entrenador |
-| nombres_perfiles | Resolver nombres visibles |
+| nombres_usuarios | Resolver nombres visibles |
 
 ---
 
@@ -163,7 +180,7 @@ Principios:
 
 | Función | Responsabilidad |
 |---|---|
-| club_unico_id | `DEFAULT` de `club_id` en perfiles/equipos/pabellones mientras exista un único club (issue #240) |
+| club_unico_id | `DEFAULT` de `club_id` en personas/persona_roles/equipos/pabellones mientras exista un único club (issue #240) |
 
 ---
 

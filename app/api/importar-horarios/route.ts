@@ -118,7 +118,10 @@ export async function POST(peticion: Request) {
     const { rows: pabellones } = await client.query<PabellonFila>('select id, nombre from pabellones')
     const { rows: canchas } = await client.query<CanchaFila>('select id, nombre, pabellon_id from canchas')
     const { rows: entrenadores } = await client.query<EntrenadorFila>(
-      "select id, nombre from perfiles where rol = 'entrenador'"
+      `select u.id, p.nombre
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'`
     )
     const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
       `select cancha_id, equipo_id, dia_semana, hora_inicio, duracion_minutos,

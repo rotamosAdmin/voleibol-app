@@ -658,7 +658,8 @@ begin
   return query
   select s.id, p.nombre
   from sesiones s
-  join perfiles p on p.id = s.entrenador_real_id
+  join usuarios u on u.id = s.entrenador_real_id
+  join personas p on p.id = u.persona_id
   where s.horario_planificado_id = p_horario_id
     and s.estado in ('pendiente', 'en_curso')
     and now() < s.fecha_hora
@@ -850,7 +851,8 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
   join equipos eq on eq.id = s.equipo_id
   join canchas c on c.id = s.cancha_id
   join pabellones p on p.id = c.pabellon_id
-  left join perfiles ep on ep.id = eq.entrenador_principal_id
+  left join usuarios epu on epu.id = eq.entrenador_principal_id
+  left join personas ep on ep.id = epu.persona_id
   where s.horario_planificado_id is null
     and s.fecha_hora >= p_desde::timestamptz
     and s.fecha_hora < (p_hasta + 1)::timestamptz;
@@ -990,10 +992,12 @@ CREATE OR REPLACE FUNCTION "public"."entrenadores_activos"() RETURNS TABLE("id" 
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select id, nombre
-  from perfiles
-  where rol = 'entrenador' and activo = true
-  order by nombre;
+  select u.id, p.nombre
+  from usuarios u
+  join personas p on p.id = u.persona_id
+  join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+  where u.activo = true
+  order by p.nombre;
 $$;
 
 
@@ -1005,8 +1009,10 @@ CREATE OR REPLACE FUNCTION "public"."es_admin"() RETURNS boolean
     SET "search_path" TO 'public'
     AS $$
   select exists (
-    select 1 from perfiles
-    where id = app_current_user_id() and rol = 'admin'
+    select 1
+    from usuarios u
+    join persona_roles pr on pr.persona_id = u.persona_id
+    where u.id = app_current_user_id() and pr.rol = 'admin'
   );
 $$;
 
@@ -1061,18 +1067,19 @@ begin
     group by entrenador_asignado_id
   )
   select
-    p.id,
+    u.id,
     p.nombre,
     coalesce(esperadas.total, 0),
     coalesce(registradas.total, 0),
     coalesce(perdidos.total, 0),
     coalesce(reasigna.total, 0)
-  from perfiles p
-  left join esperadas on esperadas.entrenador_id = p.id
-  left join registradas on registradas.entrenador_id = p.id
-  left join perdidos on perdidos.entrenador_id = p.id
-  left join reasigna on reasigna.entrenador_id = p.id
-  where p.rol = 'entrenador'
+  from usuarios u
+  join personas p on p.id = u.persona_id
+  join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+  left join esperadas on esperadas.entrenador_id = u.id
+  left join registradas on registradas.entrenador_id = u.id
+  left join perdidos on perdidos.entrenador_id = u.id
+  left join reasigna on reasigna.entrenador_id = u.id
   order by p.nombre;
 end;
 $$;
@@ -1082,17 +1089,18 @@ ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" 
 
 
 
-CREATE OR REPLACE FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
+CREATE OR REPLACE FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select id, nombre
-  from perfiles
-  where id = any(p_ids);
+  select u.id, p.nombre
+  from usuarios u
+  join personas p on p.id = u.persona_id
+  where u.id = any(p_ids);
 $$;
 
 
-ALTER FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) OWNER TO "postgres";
+ALTER FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") RETURNS boolean
@@ -1407,11 +1415,12 @@ begin
       pab.nombre,
       c.nombre,
       v_sesion.fecha_hora
-    from perfiles p
+    from usuarios u
+    join personas p on p.id = u.persona_id
     join equipos eq on eq.id = v_sesion.equipo_id
     join canchas c on c.id = v_sesion.cancha_id
     left join pabellones pab on pab.id = c.pabellon_id
-    where p.id = v_entrenador_habitual;
+    where u.id = v_entrenador_habitual;
   end if;
 end;
 $$;
@@ -1507,7 +1516,7 @@ ALTER TABLE "public"."historial_cancelaciones" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."historial_intentos_acceso_bloqueado" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "email" "text" NOT NULL,
-    "perfil_id" "uuid",
+    "usuario_id" "uuid",
     "tipo" "text" NOT NULL,
     "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "historial_intentos_acceso_bloqueado_tipo_check" CHECK (("tipo" = ANY (ARRAY['login'::"text", 'recuperacion_contrasena'::"text"])))
@@ -1620,20 +1629,46 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
 ALTER TABLE "public"."partidos" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."perfiles" (
+CREATE TABLE IF NOT EXISTS "public"."usuarios" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "nombre" "text" NOT NULL,
+    "persona_id" "uuid" NOT NULL,
     "email" "text" NOT NULL,
-    "rol" "text" DEFAULT 'entrenador'::"text" NOT NULL,
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "password_hash" "text",
-    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
-    CONSTRAINT "perfiles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'entrenador'::"text"])))
+    "password_hash" "text"
 );
 
 
-ALTER TABLE "public"."perfiles" OWNER TO "postgres";
+ALTER TABLE "public"."usuarios" OWNER TO "postgres";
+
+
+-- Persona: alguien relacionado con el club (datos propios). No toda persona
+-- tiene por qué tener un `usuario` (credenciales de acceso) — techdebt #247.
+CREATE TABLE IF NOT EXISTS "public"."personas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "fecha_nacimiento" "date",
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."personas" OWNER TO "postgres";
+
+
+-- La relación de una persona con el club, catalogada — una misma persona
+-- puede acumular varios roles simultáneos (varias filas) sin duplicarse.
+CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "persona_id" "uuid" NOT NULL,
+    "rol" "text" NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'familia'::"text", 'jugador'::"text"])))
+);
+
+
+ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."sesiones" (
@@ -1668,7 +1703,7 @@ ALTER TABLE "public"."sesiones" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."sesiones_autenticacion" (
     "token_hash" "text" NOT NULL,
-    "perfil_id" "uuid" NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "expira_en" timestamp with time zone NOT NULL
 );
@@ -1679,7 +1714,7 @@ ALTER TABLE "public"."sesiones_autenticacion" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "perfil_id" "uuid" NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
     "tipo" "text" NOT NULL,
     "token_hash" "text" NOT NULL,
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
@@ -1757,13 +1792,28 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
-ALTER TABLE ONLY "public"."perfiles"
-    ADD CONSTRAINT "perfiles_nombre_unico" UNIQUE ("nombre");
+ALTER TABLE ONLY "public"."personas"
+    ADD CONSTRAINT "personas_nombre_unico" UNIQUE ("nombre");
 
 
 
-ALTER TABLE ONLY "public"."perfiles"
-    ADD CONSTRAINT "perfiles_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."personas"
+    ADD CONSTRAINT "personas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."persona_roles"
+    ADD CONSTRAINT "persona_roles_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."persona_roles"
+    ADD CONSTRAINT "persona_roles_persona_rol_club_unico" UNIQUE ("persona_id", "rol", "club_id");
+
+
+
+ALTER TABLE ONLY "public"."usuarios"
+    ADD CONSTRAINT "usuarios_pkey" PRIMARY KEY ("id");
 
 
 
@@ -1775,11 +1825,19 @@ CREATE INDEX "idx_pabellones_club_id" ON "public"."pabellones" USING "btree" ("c
 
 
 
-CREATE INDEX "idx_perfiles_club_id" ON "public"."perfiles" USING "btree" ("club_id");
+CREATE INDEX "idx_personas_club_id" ON "public"."personas" USING "btree" ("club_id");
 
 
 
-CREATE UNIQUE INDEX "perfiles_email_unico" ON "public"."perfiles" USING "btree" ("lower"("email"));
+CREATE INDEX "idx_persona_roles_persona_id" ON "public"."persona_roles" USING "btree" ("persona_id");
+
+
+
+CREATE INDEX "idx_usuarios_persona_id" ON "public"."usuarios" USING "btree" ("persona_id");
+
+
+
+CREATE UNIQUE INDEX "usuarios_email_unico" ON "public"."usuarios" USING "btree" ("lower"("email"));
 
 
 
@@ -1831,17 +1889,17 @@ ALTER TABLE ONLY "public"."equipos"
 
 
 ALTER TABLE ONLY "public"."equipos"
-    ADD CONSTRAINT "equipos_entrenador_principal_id_fkey" FOREIGN KEY ("entrenador_principal_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "equipos_entrenador_principal_id_fkey" FOREIGN KEY ("entrenador_principal_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."equipos"
-    ADD CONSTRAINT "equipos_entrenador_secundario_id_fkey" FOREIGN KEY ("entrenador_secundario_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "equipos_entrenador_secundario_id_fkey" FOREIGN KEY ("entrenador_secundario_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."historial_balones"
-    ADD CONSTRAINT "historial_balones_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."perfiles"("id");
+    ADD CONSTRAINT "historial_balones_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."usuarios"("id");
 
 
 
@@ -1851,12 +1909,12 @@ ALTER TABLE ONLY "public"."historial_balones"
 
 
 ALTER TABLE ONLY "public"."historial_reasignaciones"
-    ADD CONSTRAINT "historial_reasignaciones_entrenador_anterior_id_fkey" FOREIGN KEY ("entrenador_anterior_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_reasignaciones_entrenador_anterior_id_fkey" FOREIGN KEY ("entrenador_anterior_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."historial_reasignaciones"
-    ADD CONSTRAINT "historial_reasignaciones_entrenador_nuevo_id_fkey" FOREIGN KEY ("entrenador_nuevo_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_reasignaciones_entrenador_nuevo_id_fkey" FOREIGN KEY ("entrenador_nuevo_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1866,7 +1924,7 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 
 ALTER TABLE ONLY "public"."historial_reasignaciones"
-    ADD CONSTRAINT "historial_reasignaciones_reasignado_por_fkey" FOREIGN KEY ("reasignado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_reasignaciones_reasignado_por_fkey" FOREIGN KEY ("reasignado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1876,7 +1934,7 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 
 ALTER TABLE ONLY "public"."historial_cancelaciones"
-    ADD CONSTRAINT "historial_cancelaciones_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_cancelaciones_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1901,12 +1959,12 @@ ALTER TABLE ONLY "public"."historial_cancelaciones"
 
 
 ALTER TABLE ONLY "public"."historial_intentos_acceso_bloqueado"
-    ADD CONSTRAINT "historial_intentos_acceso_bloqueado_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "historial_intentos_acceso_bloqueado_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
-    ADD CONSTRAINT "horarios_ocurrencias_canceladas_cancelado_por_fkey" FOREIGN KEY ("cancelado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "horarios_ocurrencias_canceladas_cancelado_por_fkey" FOREIGN KEY ("cancelado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1921,7 +1979,7 @@ ALTER TABLE ONLY "public"."horarios_planificados"
 
 
 ALTER TABLE ONLY "public"."horarios_planificados"
-    ADD CONSTRAINT "horarios_planificados_entrenador_habitual_id_fkey" FOREIGN KEY ("entrenador_habitual_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "horarios_planificados_entrenador_habitual_id_fkey" FOREIGN KEY ("entrenador_habitual_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1946,12 +2004,12 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_reportado_por_fkey" FOREIGN KEY ("reportado_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "incidencias_reportado_por_fkey" FOREIGN KEY ("reportado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_resuelta_por_fkey" FOREIGN KEY ("resuelta_por") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "incidencias_resuelta_por_fkey" FOREIGN KEY ("resuelta_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1971,7 +2029,7 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 ALTER TABLE ONLY "public"."partidos"
-    ADD CONSTRAINT "partidos_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "partidos_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -1980,8 +2038,23 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
-ALTER TABLE ONLY "public"."perfiles"
-    ADD CONSTRAINT "perfiles_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+ALTER TABLE ONLY "public"."personas"
+    ADD CONSTRAINT "personas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."persona_roles"
+    ADD CONSTRAINT "persona_roles_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."persona_roles"
+    ADD CONSTRAINT "persona_roles_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."usuarios"
+    ADD CONSTRAINT "usuarios_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
 
 
 
@@ -1991,12 +2064,12 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_entrenador_asignado_id_fkey" FOREIGN KEY ("entrenador_asignado_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "sesiones_entrenador_asignado_id_fkey" FOREIGN KEY ("entrenador_asignado_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_entrenador_real_id_fkey" FOREIGN KEY ("entrenador_real_id") REFERENCES "public"."perfiles"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "sesiones_entrenador_real_id_fkey" FOREIGN KEY ("entrenador_real_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -2011,12 +2084,12 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 ALTER TABLE ONLY "public"."sesiones_autenticacion"
-    ADD CONSTRAINT "sesiones_autenticacion_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "sesiones_autenticacion_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
 
 
 ALTER TABLE ONLY "public"."tokens_credencial"
-    ADD CONSTRAINT "tokens_credencial_perfil_id_fkey" FOREIGN KEY ("perfil_id") REFERENCES "public"."perfiles"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "tokens_credencial_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
 
 
@@ -2122,7 +2195,15 @@ CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."histor
 
 
 
-CREATE POLICY "Solo el admin gestiona perfiles" ON "public"."perfiles" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+CREATE POLICY "Solo el admin gestiona persona_roles" ON "public"."persona_roles" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo el admin gestiona personas" ON "public"."personas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo el admin gestiona usuarios" ON "public"."usuarios" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2130,7 +2211,15 @@ CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "publi
 
 
 
-CREATE POLICY "Ver el propio perfil o todos si admin" ON "public"."perfiles" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
+CREATE POLICY "Ver el propio usuario o todos si admin" ON "public"."usuarios" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Ver la propia persona o todas si admin" ON "public"."personas" FOR SELECT USING (("public"."es_admin"()) OR (EXISTS ( SELECT 1 FROM "public"."usuarios" WHERE (("usuarios"."persona_id" = "personas"."id") AND ("usuarios"."id" = "public"."app_current_user_id"())))));
+
+
+
+CREATE POLICY "Ver los propios roles o todos si admin" ON "public"."persona_roles" FOR SELECT USING (("public"."es_admin"()) OR (EXISTS ( SELECT 1 FROM "public"."usuarios" WHERE (("usuarios"."persona_id" = "persona_roles"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"())))));
 
 
 
@@ -2174,7 +2263,10 @@ ALTER TABLE "public"."pabellones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."partidos" ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE "public"."perfiles" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
@@ -2184,6 +2276,9 @@ ALTER TABLE "public"."sesiones_autenticacion" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."tokens_credencial" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."usuarios" ENABLE ROW LEVEL SECURITY;
 
 
 GRANT USAGE ON SCHEMA "public" TO "postgres";
@@ -2300,9 +2395,9 @@ GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_
 
 
 
-GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "anon";
-GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."nombres_perfiles"("p_ids" "uuid"[]) TO "service_role";
+GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "anon";
+GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_role";
 
 
 
@@ -2414,9 +2509,19 @@ GRANT ALL ON TABLE "public"."partidos" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."perfiles" TO "anon";
-GRANT ALL ON TABLE "public"."perfiles" TO "authenticated";
-GRANT ALL ON TABLE "public"."perfiles" TO "service_role";
+GRANT ALL ON TABLE "public"."personas" TO "anon";
+GRANT ALL ON TABLE "public"."personas" TO "authenticated";
+GRANT ALL ON TABLE "public"."personas" TO "service_role";
+
+
+GRANT ALL ON TABLE "public"."persona_roles" TO "anon";
+GRANT ALL ON TABLE "public"."persona_roles" TO "authenticated";
+GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
+
+
+GRANT ALL ON TABLE "public"."usuarios" TO "anon";
+GRANT ALL ON TABLE "public"."usuarios" TO "authenticated";
+GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
 
 
 

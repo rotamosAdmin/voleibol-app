@@ -52,7 +52,7 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
 
     await conTransaccion(async (client) => {
       await client.query(
-        `insert into sesiones_autenticacion (token_hash, perfil_id, expira_en)
+        `insert into sesiones_autenticacion (token_hash, usuario_id, expira_en)
          values ($1, $2, now() - interval '1 day')`,
         [tokenHash, perfilId]
       )

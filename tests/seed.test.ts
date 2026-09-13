@@ -10,7 +10,13 @@ describe('usuarios de prueba', () => {
     expect(resultado.ok).toBe(true)
 
     const rol = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ rol: string }>('select rol from perfiles where email = $1', [email])
+      const { rows } = await client.query<{ rol: string }>(
+        `select pr.rol
+           from usuarios u
+           join persona_roles pr on pr.persona_id = u.persona_id
+          where u.email = $1`,
+        [email]
+      )
       return rows[0]?.rol ?? null
     })
     expect(rol).toBe('admin')

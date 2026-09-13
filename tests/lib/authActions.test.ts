@@ -45,9 +45,13 @@ async function crearPerfilDePrueba(
 ): Promise<{ id: string; email: string }> {
   const email = `iniciar-sesion-${randomUUID()}@test.local`
   const id = await conTransaccion(async (client) => {
+    const { rows: personaRows } = await client.query<{ id: string }>(
+      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      [email]
+    )
     const { rows } = await client.query<{ id: string }>(
-      'insert into perfiles (nombre, email, password_hash, activo) values ($1, $1, $2, $3) returning id',
-      [email, passwordHash, activo]
+      'insert into usuarios (persona_id, email, password_hash, activo) values ($1, $2, $3, $4) returning id',
+      [personaRows[0].id, email, passwordHash, activo]
     )
     return rows[0].id
   })
@@ -65,7 +69,7 @@ function tokenDelUltimoEmail(): string {
 async function contarSesiones(perfilId: string): Promise<number> {
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ total: string }>(
-      'select count(*)::text as total from sesiones_autenticacion where perfil_id = $1',
+      'select count(*)::text as total from sesiones_autenticacion where usuario_id = $1',
       [perfilId]
     )
     return Number(rows[0].total)
@@ -159,7 +163,7 @@ describe('restablecerContrasena', () => {
 
     const passwordHash = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ password_hash: string }>(
-        'select password_hash from perfiles where id = $1',
+        'select password_hash from usuarios where id = $1',
         [id]
       )
       return rows[0].password_hash
@@ -195,7 +199,7 @@ describe('restablecerContrasena', () => {
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
     await conTransaccion(async (client) => {
-      await client.query('update perfiles set activo = false where id = $1', [id])
+      await client.query('update usuarios set activo = false where id = $1', [id])
     })
 
     const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
@@ -225,7 +229,7 @@ describe('aceptarInvitacion', () => {
 
     const passwordHash = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ password_hash: string }>(
-        'select password_hash from perfiles where id = $1',
+        'select password_hash from usuarios where id = $1',
         [id]
       )
       return rows[0].password_hash
@@ -273,7 +277,7 @@ describe('aceptarInvitacion', () => {
     await enviarInvitacion(id, email, 'Entrenador de prueba')
     const token = tokenDelUltimoEmail()
     await conTransaccion(async (client) => {
-      await client.query('update perfiles set activo = false where id = $1', [id])
+      await client.query('update usuarios set activo = false where id = $1', [id])
     })
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))

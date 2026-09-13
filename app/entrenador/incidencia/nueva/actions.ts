@@ -38,13 +38,15 @@ export async function cargarContextoIncidencia(
       }>(
         `select
            eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-           pr.nombre as entrenador_real_nombre, pa2.nombre as entrenador_asignado_nombre
+           prp.nombre as entrenador_real_nombre, pa2p.nombre as entrenador_asignado_nombre
          from sesiones s
          join equipos eq on eq.id = s.equipo_id
          left join canchas ca on ca.id = s.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
-         left join perfiles pr on pr.id = s.entrenador_real_id
-         left join perfiles pa2 on pa2.id = s.entrenador_asignado_id
+         left join usuarios pru on pru.id = s.entrenador_real_id
+         left join personas prp on prp.id = pru.persona_id
+         left join usuarios pa2u on pa2u.id = s.entrenador_asignado_id
+         left join personas pa2p on pa2p.id = pa2u.persona_id
          where s.id = $1`,
         [sesionId]
       )
@@ -76,12 +78,13 @@ export async function cargarContextoIncidencia(
       }>(
         `select
            p.rival, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-           pr.nombre as entrenador_nombre
+           prp.nombre as entrenador_nombre
          from partidos p
          join equipos eq on eq.id = p.equipo_id
          left join canchas ca on ca.id = p.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
-         left join perfiles pr on pr.id = p.entrenador_id
+         left join usuarios pru on pru.id = p.entrenador_id
+         left join personas prp on prp.id = pru.persona_id
          where p.id = $1`,
         [partidoId]
       )

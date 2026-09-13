@@ -31,10 +31,12 @@ export default async function PaginaEquipos({
         const { rows } = await client.query(
           `select
              eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
-             pp.nombre as entrenador_principal_nombre, ps.nombre as entrenador_secundario_nombre
+             ppp.nombre as entrenador_principal_nombre, psp.nombre as entrenador_secundario_nombre
            from equipos eq
-           left join perfiles pp on pp.id = eq.entrenador_principal_id
-           left join perfiles ps on ps.id = eq.entrenador_secundario_id
+           left join usuarios pp on pp.id = eq.entrenador_principal_id
+           left join personas ppp on ppp.id = pp.persona_id
+           left join usuarios ps on ps.id = eq.entrenador_secundario_id
+           left join personas psp on psp.id = ps.persona_id
            ${whereSql}
            order by eq.nombre`,
           parametros

@@ -31,16 +31,16 @@ describe('proxy — perfil desactivado a mitad de sesión', () => {
 
   it('a un entrenador desactivado lo redirige a login y le cierra la sesión', async () => {
     const idAjeno = (
-      await admin.from('perfiles').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
+      await admin.from('usuarios').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
     ).data!.id as string
 
-    await admin.from('perfiles').update({ activo: false }).eq('id', idAjeno)
+    await admin.from('usuarios').update({ activo: false }).eq('id', idAjeno)
     try {
       const request = await construirPeticion('entrenadorAjeno')
       const response = await proxy(request)
       expect(response.headers.get('location')).toMatch(/\/login$/)
     } finally {
-      await admin.from('perfiles').update({ activo: true }).eq('id', idAjeno)
+      await admin.from('usuarios').update({ activo: true }).eq('id', idAjeno)
     }
   })
 })
@@ -56,13 +56,13 @@ describe('proxy — rutas públicas', () => {
 describe('proxy — expiración de sesiones_autenticacion', () => {
   it('un token de una sesión ya expirada se trata como no autenticado', async () => {
     const idAjeno = (
-      await admin.from('perfiles').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
+      await admin.from('usuarios').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
     ).data!.id as string
 
     const token = randomUUID()
     await conTransaccion(async (client) => {
       await client.query(
-        `insert into sesiones_autenticacion (token_hash, perfil_id, expira_en)
+        `insert into sesiones_autenticacion (token_hash, usuario_id, expira_en)
          values ($1, $2, now() - interval '1 day')`,
         [hashToken(token), idAjeno]
       )

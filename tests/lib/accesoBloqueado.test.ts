@@ -22,7 +22,7 @@ async function crearUsuarioInactivo(prefijo: string) {
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { data, error } = await admin
-    .from('perfiles')
+    .from('usuarios')
     .select('id')
     .eq('email', USUARIOS_PRUEBA[usuario].email)
     .single()
@@ -41,7 +41,7 @@ describe('comprobarBloqueoTrasLogin', () => {
     const { data: intento } = await admin
       .from('historial_intentos_acceso_bloqueado')
       .select('tipo')
-      .eq('perfil_id', userId)
+      .eq('usuario_id', userId)
       .eq('tipo', 'login')
       .maybeSingle()
     expect(intento).not.toBeNull()
@@ -89,7 +89,7 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
     const { data: intento } = await admin
       .from('historial_intentos_acceso_bloqueado')
       .select('tipo')
-      .eq('perfil_id', userId)
+      .eq('usuario_id', userId)
       .eq('tipo', 'recuperacion_contrasena')
       .maybeSingle()
     expect(intento).not.toBeNull()

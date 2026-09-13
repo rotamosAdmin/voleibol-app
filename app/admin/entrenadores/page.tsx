@@ -12,7 +12,11 @@ export default async function PaginaEntrenadores() {
         if (!adminRows[0]?.es_admin) return { entrenadores: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
 
         const { rows } = await client.query(
-          `select id, nombre, email, activo from perfiles where rol = 'entrenador' order by nombre`
+          `select u.id, p.nombre, u.email, u.activo
+             from usuarios u
+             join personas p on p.id = u.persona_id
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+            order by p.nombre`
         )
         return { entrenadores: rows, error: null as { message: string } | null }
       }, usuarioId)

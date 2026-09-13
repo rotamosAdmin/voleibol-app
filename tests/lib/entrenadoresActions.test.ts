@@ -27,10 +27,11 @@ beforeEach(() => {
 })
 
 // Regresión de la techdebt #151: `actualizarNombreEntrenador`/`alternarActivoEntrenador`
-// solo estaban protegidas por la policy RLS "Solo el admin gestiona perfiles". Al migrar
-// su acceso a `perfiles` a lib/db/ (conexión como "postgres", que Postgres exime de RLS
-// por ser el dueño de la tabla — ver docs/DATABASE.md), esa protección desapareció y hubo
-// que añadir el chequeo de rol explícito en el propio código — este test cubre justo eso.
+// solo estaban protegidas por la policy RLS "Solo el admin gestiona perfiles" (hoy, tras
+// la techdebt #247, "Solo el admin gestiona usuarios"). Al migrar su acceso a lib/db/
+// (conexión como "postgres", que Postgres exime de RLS por ser el dueño de la tabla — ver
+// docs/DATABASE.md), esa protección desapareció y hubo que añadir el chequeo de rol
+// explícito en el propio código — este test cubre justo eso.
 
 function crearEntrenadorDePrueba() {
   return crearPerfilDePrueba(`entrenador-prueba-${randomUUID()}@test.local`)
@@ -44,15 +45,15 @@ describe('actualizarNombreEntrenador', () => {
     const resultado = await accionComo('admin', () => actualizarNombreEntrenador(id, nuevoNombre))
 
     expect(resultado).toEqual({ ok: true })
-    const { data: perfil } = await admin.from('perfiles').select('nombre').eq('id', id).single()
-    expect(perfil?.nombre).toBe(nuevoNombre)
+    const { data: perfil } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
+    expect((perfil as any)?.personas?.nombre).toBe(nuevoNombre)
 
     await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede cambiar el nombre de otro entrenador', async () => {
     const id = await crearEntrenadorDePrueba()
-    const { data: antes } = await admin.from('perfiles').select('nombre').eq('id', id).single()
+    const { data: antes } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
       actualizarNombreEntrenador(id, 'Nombre no autorizado')
@@ -60,8 +61,8 @@ describe('actualizarNombreEntrenador', () => {
 
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
-    const { data: despues } = await admin.from('perfiles').select('nombre').eq('id', id).single()
-    expect(despues?.nombre).toBe(antes?.nombre)
+    const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
+    expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
 
     await borrarUsuarioDePrueba(id)
   })
@@ -74,7 +75,7 @@ describe('alternarActivoEntrenador', () => {
     const resultado = await accionComo('admin', () => alternarActivoEntrenador(id, false))
 
     expect(resultado).toEqual({ ok: true })
-    const { data: perfil } = await admin.from('perfiles').select('activo').eq('id', id).single()
+    const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(false)
 
     await borrarUsuarioDePrueba(id)
@@ -87,7 +88,7 @@ describe('alternarActivoEntrenador', () => {
 
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
-    const { data: perfil } = await admin.from('perfiles').select('activo').eq('id', id).single()
+    const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(true)
 
     await borrarUsuarioDePrueba(id)

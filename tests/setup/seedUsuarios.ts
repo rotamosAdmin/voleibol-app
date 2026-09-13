@@ -17,48 +17,73 @@ export const USUARIOS_PRUEBA = {
 }
 
 /**
- * Borra un perfil de prueba y su usuario de Supabase Auth asociado, si lo
- * tiene. Desde que la 120.2 quitó `perfiles_id_fkey` (issue #178), borrar
- * solo el usuario de Auth ya no arrastra el perfil en cascada — hay que
- * borrar ambos explícitamente para no dejar perfiles huérfanos en la base
- * local entre ejecuciones de test. `admin.auth.admin.deleteUser()` no falla
- * si `id` no existe en `auth.users` (caso normal desde la 120.5, issue #181:
- * casi ningún perfil de prueba pasa ya por Supabase Auth), así que sigue
- * siendo seguro llamarla siempre.
+ * Borra un usuario de prueba (y su persona asociada) y el usuario de
+ * Supabase Auth asociado, si lo tiene. Desde que la 120.2 quitó
+ * `perfiles_id_fkey` (issue #178), borrar solo el usuario de Auth ya no
+ * arrastra el perfil en cascada — hay que borrar ambos explícitamente para
+ * no dejar filas huérfanas en la base local entre ejecuciones de test.
+ * `admin.auth.admin.deleteUser()` no falla si `id` no existe en `auth.users`
+ * (caso normal desde la 120.5, issue #181: casi ningún usuario de prueba
+ * pasa ya por Supabase Auth), así que sigue siendo seguro llamarla siempre.
  */
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
-  await admin.from('perfiles').delete().eq('id', id)
+  await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ persona_id: string }>(
+      'delete from usuarios where id = $1 returning persona_id',
+      [id]
+    )
+    const personaId = rows[0]?.persona_id
+    if (personaId) {
+      // ON DELETE CASCADE se lleva por delante persona_roles. Si alguna otra
+      // tabla de prueba dejó la persona referenciada (RESTRICT), se ignora —
+      // mismo criterio "best effort" que ya tenía esta limpieza.
+      await client.query('delete from personas where id = $1', [personaId]).catch(() => {})
+    }
+  })
   await admin.auth.admin.deleteUser(id)
 }
 
 /**
- * Inserta un perfil de prueba directamente en `perfiles`, sin pasar por
- * Supabase Auth — desde la 120.5 (issue #181) ya no existe el trigger
- * `al_crear_usuario` que antes autocreaba el perfil al invocar
- * `admin.auth.admin.createUser()`, así que este es el mecanismo compartido
- * para sembrar un perfil de prueba (mismo patrón que ya usaban
- * `crearUsuariosDePrueba()` de este fichero y `crearPerfilDePrueba()` de
- * `tests/lib/authActions.test.ts`). Limpiar con `borrarUsuarioDePrueba(id)`.
+ * Inserta una persona + un usuario (+ el rol pedido en `persona_roles`) de
+ * prueba directamente en las tablas, sin pasar por Supabase Auth — desde la
+ * 120.5 (issue #181) ya no existe el trigger `al_crear_usuario` que antes
+ * autocreaba el perfil al invocar `admin.auth.admin.createUser()`, así que
+ * este es el mecanismo compartido para sembrar un usuario de prueba (mismo
+ * patrón que ya usaban `crearUsuariosDePrueba()` de este fichero y
+ * `crearPerfilDePrueba()` de `tests/lib/authActions.test.ts`). Devuelve el
+ * id del usuario (no el de la persona) — es el que usan sesiones/tokens.
+ * Limpiar con `borrarUsuarioDePrueba(id)`.
  */
 export async function crearPerfilDePrueba(
   email: string,
   opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'entrenador' } = {}
 ): Promise<string> {
-  const { data, error } = await admin
-    .from('perfiles')
-    .insert({
-      nombre: opciones.nombre ?? email,
-      email,
-      activo: opciones.activo ?? true,
-      rol: opciones.rol ?? 'entrenador',
-    })
-    .select('id')
-    .single()
-  if (error || !data) throw new Error(`No se pudo crear el perfil de prueba: ${error?.message}`)
-  return data.id as string
+  const nombre = opciones.nombre ?? email
+  const activo = opciones.activo ?? true
+  const rol = opciones.rol ?? 'entrenador'
+
+  return conTransaccion(async (client) => {
+    const { rows: personaRows } = await client.query<{ id: string }>(
+      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      [nombre]
+    )
+    const personaId = personaRows[0].id
+
+    const { rows: usuarioRows } = await client.query<{ id: string }>(
+      'insert into usuarios (persona_id, email, activo) values ($1, $2, $3) returning id',
+      [personaId, email, activo]
+    )
+
+    await client.query('insert into persona_roles (persona_id, rol, club_id) values ($1, $2, club_unico_id())', [
+      personaId,
+      rol,
+    ])
+
+    return usuarioRows[0].id
+  })
 }
 
-// Inserta los perfiles de prueba directamente (password_hash = hashContrasena(...))
+// Inserta los usuarios de prueba directamente (password_hash = hashContrasena(...))
 // en vez de crearlos vía Supabase Auth (admin.auth.admin.createUser()) —
 // mecanismo de identidad propia, issue #177/#178. Idempotente frente a una
 // base local persistida entre ejecuciones (actualiza si el email ya existe,
@@ -70,18 +95,33 @@ export async function crearUsuariosDePrueba() {
       const rol = clave === 'admin' ? 'admin' : 'entrenador'
       const passwordHash = hashContrasena(datos.password)
 
-      const { rows } = await client.query<{ id: string }>('select id from perfiles where email = $1', [datos.email])
+      const { rows } = await client.query<{ id: string; persona_id: string }>(
+        'select id, persona_id from usuarios where email = $1',
+        [datos.email]
+      )
       if (rows[0]) {
-        await client.query('update perfiles set password_hash = $1, rol = $2, activo = true where id = $3', [
+        await client.query('update usuarios set password_hash = $1, activo = true where id = $2', [
           passwordHash,
-          rol,
           rows[0].id,
         ])
+        await client.query(
+          `insert into persona_roles (persona_id, rol, club_id)
+           values ($1, $2, club_unico_id())
+           on conflict (persona_id, rol, club_id) do nothing`,
+          [rows[0].persona_id, rol]
+        )
       } else {
-        await client.query('insert into perfiles (nombre, email, password_hash, rol) values ($1, $2, $3, $4)', [
-          datos.email,
+        const { rows: personaRows } = await client.query<{ id: string }>(
+          'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+          [datos.email]
+        )
+        await client.query('insert into usuarios (persona_id, email, password_hash) values ($1, $2, $3)', [
+          personaRows[0].id,
           datos.email,
           passwordHash,
+        ])
+        await client.query('insert into persona_roles (persona_id, rol, club_id) values ($1, $2, club_unico_id())', [
+          personaRows[0].id,
           rol,
         ])
       }

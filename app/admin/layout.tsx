@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import AppLayout from '@/layout/AppLayout'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
 import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 
@@ -22,12 +22,9 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
-  const perfil = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ rol: string }>('select rol from perfiles where id = $1', [usuarioId])
-    return rows[0] ?? null
-  }, usuarioId)
+  const identidad = await obtenerIdentidad(usuarioId)
 
-  if (perfil?.rol !== 'admin') redirect('/')
+  if (!tieneRol(identidad, 'admin')) redirect('/')
 
   return (
     <AppLayout

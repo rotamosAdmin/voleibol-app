@@ -177,13 +177,15 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
          eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
          eq.entrenador_secundario_id as equipo_entrenador_secundario_id, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-         pas.nombre as entrenador_asignado_nombre, pre.nombre as entrenador_real_nombre
+         pasp.nombre as entrenador_asignado_nombre, prep.nombre as entrenador_real_nombre
        from sesiones s
        join equipos eq on eq.id = s.equipo_id
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join perfiles pas on pas.id = s.entrenador_asignado_id
-       left join perfiles pre on pre.id = s.entrenador_real_id
+       left join usuarios pasu on pasu.id = s.entrenador_asignado_id
+       left join personas pasp on pasp.id = pasu.persona_id
+       left join usuarios preu on preu.id = s.entrenador_real_id
+       left join personas prep on prep.id = preu.persona_id
        where (s.entrenador_asignado_id = $1 or s.entrenador_real_id = $1)
          and s.fecha_hora >= $2 and s.fecha_hora < $3
        order by s.fecha_hora`,

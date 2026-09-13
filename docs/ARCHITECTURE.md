@@ -337,7 +337,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, inserta el perfil con el rol pedido (sin `password_hash`) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
+| `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -476,9 +476,11 @@ Identidad propia (épica #120, cerrada): **login y cierre de sesión**
 (`tokens_credencial` tipo `recuperacion`, sub-issue 120.3, issue #179) e
 **invitación de entrenadores** (`tokens_credencial` tipo `invitacion`,
 sub-issue 120.4, issue #180) usan el mecanismo propio — ver más abajo. El
-perfil de aplicación (`perfiles`, con `rol` y `activo`) ya no depende de
-`auth.users` para su identidad — la FK `perfiles_id_fkey` se retiró en la
-120.2, y el trigger `al_crear_usuario`/`gestionar_nuevo_usuario()` en la
+perfil de aplicación (hoy repartido entre `usuarios` — credenciales, `email`
+y `activo` — y `personas`/`persona_roles`, ver "Separación persona/usuario/rol"
+más abajo; en aquel momento, una única tabla `perfiles` con `rol` y `activo`)
+ya no depende de `auth.users` para su identidad — la FK `perfiles_id_fkey` se
+retiró en la 120.2, y el trigger `al_crear_usuario`/`gestionar_nuevo_usuario()` en la
 120.5 (issue #181, cierre de la épica), una vez confirmado que ningún camino
 de producción lo disparaba ya. `auth.users` en sí sigue existiendo (es
 infraestructura de la plataforma Supabase, no algo que la app pueda retirar)
@@ -630,17 +632,18 @@ usaba) se borró por quedar sin ningún llamador, y con ella
 `tests/components/mocks/crearSupabaseMock.ts`. Detalle de los tests nuevos
 en `tests/lib/incidenciasActions.test.ts`, sección "subida de foto".
 
-**Gestión de entrenadores y acceso a `perfiles`/`historial_intentos_acceso_bloqueado`
+**Gestión de entrenadores y acceso a `perfiles` (hoy `usuarios`/`personas`)/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
 `app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
-consultan esas dos tablas con SQL directo (`lib/db/conTransaccion()`) en vez
+consultan esas tablas con SQL directo (`lib/db/conTransaccion()`) en vez
 de PostgREST. Como esa conexión corre como el
 dueño de las tablas (`postgres`), Postgres la exime de RLS por completo (ver
 `docs/DATABASE.md`, sección "Driver Postgres directo"): `actualizarNombreEntrenador`/
 `alternarActivoEntrenador` (`app/admin/entrenadores/actions.ts`) y la
 invitación de `app/api/entrenadores/route.ts` comprueban ahora `es_admin()`
 explícitamente antes de escribir, sustituyendo la protección que antes daba
-solo la policy `Solo el admin gestiona perfiles`.
+solo la policy `Solo el admin gestiona perfiles` (renombrada a `Solo el admin
+gestiona usuarios` con la techdebt #247).
 
 **Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/equipos/actions.ts`
 y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_planificados`
@@ -752,13 +755,16 @@ lecturas de `page.tsx` — esa asunción dejaba de sostenerse en cuanto
 la #157/119.9), porque no existe ningún mecanismo que fije
 `app.current_user_id` para una petición que llega vía PostgREST. Alcance:
 - **Puertas de acceso** (el cambio de mayor impacto de toda la épica —
-  corren en casi cada petición): `proxy.ts` (chequeo de `perfiles.activo`,
+  corren en casi cada petición): `proxy.ts` (chequeo de `usuarios.activo`,
   issue #8 — un fichero `proxy.ts`, a diferencia del antiguo
   `middleware.ts`, siempre corre en runtime Node.js, nunca en Edge, así que
   `pg` funciona sin configuración adicional — de hecho Next.js rechaza
   declarar `export const runtime` explícitamente aquí), `app/page.tsx`,
-  `app/admin/layout.tsx` y `app/entrenador/layout.tsx` (lectura de
-  `perfiles.rol`/`nombre` para decidir la redirección).
+  `app/admin/layout.tsx` y `app/entrenador/layout.tsx` (desde la techdebt
+  #247, las tres consultan roles vía el helper único `obtenerIdentidad()`/
+  `tieneRol()` de `lib/auth/roles.ts` en vez de repetir cada una su propia
+  query a `perfiles.rol`/`nombre`, que ya no existen como tales — ver
+  "Separación persona/usuario/rol" más abajo).
 - **Páginas de lectura**: `app/entrenador/sesion/[id]/page.tsx` (la consulta
   principal de la sesión, replicando las 2 policies de SELECT de
   `sesiones` — "Entrenador ve sus sesiones o admin ve todas" y "Segundo
@@ -788,6 +794,32 @@ propio sistema, nunca un usuario autenticado concreto, y no dependen de RLS.
 antes le daba la constante `CONSULTA_INCIDENCIA` (eliminada) vía PostgREST.
 Con esto, `crearClienteSupabaseAdmin()` deja de usarse en todo el fichero —
 sigue existiendo solo para Storage.
+
+**Separación persona/usuario/rol (techdebt #247, Fase 1 del análisis
+funcional #239):** la tabla `perfiles` (persona + credenciales + un único
+`rol` en la misma fila) se separa en `usuarios` (credenciales de acceso:
+`email`, `password_hash`, `activo`; conserva el `id` de `perfiles` — las FKs
+existentes, incluidas las `CASCADE` de `sesiones_autenticacion`/
+`tokens_credencial`, no se tocan), `personas` (datos propios: `nombre`,
+`fecha_nacimiento`, `club_id`) y `persona_roles` (una fila por rol asignado a
+una persona — catálogo: `admin`, `director_tecnico`, `tesorero`,
+`responsable_material`, `entrenador`, `familia`, `jugador` — permitiendo
+varios roles simultáneos sin duplicar persona). Las columnas que hoy
+identifican "el entrenador de X" (`entrenador_real_id`,
+`entrenador_asignado_id`, `entrenador_principal_id`...) siguen apuntando a
+`usuarios.id`, no a `personas.id`. `es_admin()` y el resto de funciones
+`SECURITY DEFINER` que leían `perfiles.rol` se reescriben contra
+`usuarios`/`personas`/`persona_roles`; `nombres_perfiles()` se renombra a
+`nombres_usuarios()`. Punto único de lectura de identidad en el servidor:
+`obtenerIdentidad()`/`tieneRol()` (`lib/auth/roles.ts`), que sustituye las
+tres queries `select rol from perfiles where id = $1` que antes repetía cada
+puerta de acceso (`app/page.tsx`, `app/admin/layout.tsx`,
+`app/entrenador/layout.tsx`) — sienta la base para que las issues de rol
+jugador y rol familia de la Fase 1 añadan `/jugador` y `/familia` sin volver
+a tocar el mecanismo. admin y entrenador siguen funcionando exactamente
+igual (mismo login, mismos permisos); `director_tecnico`/`tesorero`/
+`responsable_material` quedan catalogados sin usuario ni pantalla propia
+todavía.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

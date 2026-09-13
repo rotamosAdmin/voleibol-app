@@ -71,7 +71,7 @@ export default async function PaginaCuadrante({
     (entrenadorFiltro ? `&entrenador=${entrenadorFiltro}` : '') +
     (mostrarPartidos ? '&partidos=1' : '')
 
-  // supabase (SDK) se conserva solo para las RPC nombres_perfiles /
+  // supabase (SDK) se conserva solo para las RPC nombres_usuarios /
   // entrenadores_activos de más abajo — fuera de alcance de la 120.2, que
   // solo migra la resolución de identidad.
   const supabase = await crearClienteSupabaseServidor()
@@ -186,8 +186,8 @@ export default async function PaginaCuadrante({
 
   // El nombre de cada entrenador implicado (principal/secundario del
   // equipo, habitual del horario, o real de la sesión/puntual ya
-  // materializada) se resuelve con nombres_perfiles() en vez de un join
-  // embebido a "perfiles" — mismo criterio que app/entrenador/cuadrante
+  // materializada) se resuelve con nombres_usuarios() en vez de un join
+  // embebido a "usuarios" — mismo criterio que app/entrenador/cuadrante
   // (aquí no haría falta por RLS, admin ya tiene acceso completo, pero se
   // mantiene la misma lógica de cálculo de rol en ambas pantallas, issue
   // #71: antes se mostraba siempre el entrenador principal DEL EQUIPO,
@@ -211,7 +211,7 @@ export default async function PaginaCuadrante({
   ]
   const { data: nombresEntrenadores } =
     idsEntrenadores.length > 0
-      ? await supabase.rpc('nombres_perfiles', { p_ids: idsEntrenadores })
+      ? await supabase.rpc('nombres_usuarios', { p_ids: idsEntrenadores })
       : { data: [] as { id: string; nombre: string }[] }
   const nombrePorEntrenadorId = new Map((nombresEntrenadores ?? []).map((p: any) => [p.id, p.nombre]))
 

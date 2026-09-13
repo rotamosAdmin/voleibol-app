@@ -21,7 +21,7 @@ export async function enviarEnlaceRecuperacion(email: string): Promise<void> {
 
   const perfilId = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ id: string }>(
-      'select id from perfiles where email ilike $1 limit 1',
+      'select id from usuarios where email ilike $1 limit 1',
       [trimmed]
     )
     return rows[0]?.id ?? null

@@ -18,7 +18,7 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
 
   await conTransaccion(async (client) => {
     await client.query(
-      'insert into tokens_credencial (perfil_id, tipo, token_hash, expira_en) values ($1, $2, $3, $4)',
+      'insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, $2, $3, $4)',
       [perfilId, tipo, hashToken(token), expiraEn]
     )
   })
@@ -30,19 +30,19 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
 // había consumido ya — marca usado_en dentro del propio UPDATE...RETURNING
 // para que dos consumos concurrentes del mismo token no puedan pasar ambos
 // (el segundo no encuentra ninguna fila que cumpla usado_en is null).
-// Devuelve el perfil_id del token, o null si no es válido.
+// Devuelve el usuario_id del token, o null si no es válido.
 export async function consumirToken(token: string, tipo: TipoTokenCredencial): Promise<string | null> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ perfil_id: string }>(
+    const { rows } = await client.query<{ usuario_id: string }>(
       `update tokens_credencial
           set usado_en = now()
         where token_hash = $1
           and tipo = $2
           and usado_en is null
           and expira_en > now()
-        returning perfil_id`,
+        returning usuario_id`,
       [hashToken(token), tipo]
     )
-    return rows[0]?.perfil_id ?? null
+    return rows[0]?.usuario_id ?? null
   })
 }
