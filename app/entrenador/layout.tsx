@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation'
 import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from './BotonCerrarSesion'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
 
 const TABS = [
@@ -18,17 +18,11 @@ export default async function LayoutEntrenador({ children }: { children: React.R
 
   let nombre: string | null = null
   if (usuarioId) {
-    const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ nombre: string; email: string; rol: string }>(
-        'select nombre, email, rol from perfiles where id = $1',
-        [usuarioId]
-      )
-      return rows[0] ?? null
-    }, usuarioId)
+    const identidad = await obtenerIdentidad(usuarioId)
 
-    if (perfil?.rol === 'admin') redirect('/admin')
+    if (tieneRol(identidad, 'admin')) redirect('/admin')
 
-    nombre = perfil?.nombre ?? perfil?.email ?? null
+    nombre = identidad?.nombre ?? identidad?.email ?? null
   }
 
   return (

@@ -42,10 +42,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       `select
          eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
          eq.entrenador_principal_id, eq.entrenador_secundario_id,
-         pp.nombre as entrenador_principal_nombre, ps.nombre as entrenador_secundario_nombre
+         ppp.nombre as entrenador_principal_nombre, psp.nombre as entrenador_secundario_nombre
        from equipos eq
-       left join perfiles pp on pp.id = eq.entrenador_principal_id
-       left join perfiles ps on ps.id = eq.entrenador_secundario_id
+       left join usuarios pp on pp.id = eq.entrenador_principal_id
+       left join personas ppp on ppp.id = pp.persona_id
+       left join usuarios ps on ps.id = eq.entrenador_secundario_id
+       left join personas psp on psp.id = ps.persona_id
        where eq.id = $1`,
       [id]
     )
@@ -67,11 +69,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     const { rows: horariosRows } = await client.query(
       `select
          h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pe.nombre as entrenador_nombre
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pep.nombre as entrenador_nombre
        from horarios_planificados h
        left join canchas ca on ca.id = h.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join perfiles pe on pe.id = h.entrenador_habitual_id
+       left join usuarios pe on pe.id = h.entrenador_habitual_id
+       left join personas pep on pep.id = pe.persona_id
        where h.equipo_id = $1
        order by h.dia_semana`,
       [id]
@@ -90,11 +93,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     const { rows: puntualesRows } = await client.query(
       `select
          s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.balones_perdidos,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pr.nombre as entrenador_real_nombre
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, prp.nombre as entrenador_real_nombre
        from sesiones s
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join perfiles pr on pr.id = s.entrenador_real_id
+       left join usuarios pr on pr.id = s.entrenador_real_id
+       left join personas prp on prp.id = pr.persona_id
        where s.equipo_id = $1 and s.horario_planificado_id is null
        order by s.fecha_hora desc
        limit 30`,
@@ -123,7 +127,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     const pabellones = pabellonesRows.map((p: any) => ({ ...p, canchas: canchasRows.filter((c: any) => c.pabellon_id === p.id) }))
 
     const { rows: entrenadores } = await client.query(
-      `select id, nombre from perfiles where rol = 'entrenador' and activo = true order by nombre`
+      `select u.id, p.nombre
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+        where u.activo = true
+        order by p.nombre`
     )
 
     return { equipo, horarios, puntuales, pabellones, entrenadores }

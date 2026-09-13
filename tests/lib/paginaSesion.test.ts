@@ -30,7 +30,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {
-  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
   return data.id as string
 }

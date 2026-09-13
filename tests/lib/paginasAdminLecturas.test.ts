@@ -110,7 +110,7 @@ describe('PaginaHorarios (admin, vista plana)', () => {
 describe('PaginaCuadranteAdmin', () => {
   it('un admin ve un entrenamiento puntual de esta semana', async () => {
     const idPrincipal = (
-      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()
@@ -138,7 +138,7 @@ describe('PaginaCuadranteAdmin', () => {
 
   it('un entrenamiento puntual en sábado se ve sin marcar "Mostrar partidos" (techdebt: días de fin de semana con contenido no deben ocultarse)', async () => {
     const idPrincipal = (
-      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()
@@ -183,7 +183,7 @@ describe('PaginaCuadranteAdmin', () => {
 describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
   it('un admin ve la ficha de un equipo, con su entrenador principal y sus horarios', async () => {
     const idPrincipal = (
-      await admin.from('perfiles').select('id').eq('email', 'principal@test.local').single()
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()

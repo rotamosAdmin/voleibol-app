@@ -63,7 +63,7 @@ afterAll(async () => {
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
-  const { data, error } = await admin.from('perfiles').select('id').eq('email', email).single()
+  const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
   if (error || !data) {
     throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
   }

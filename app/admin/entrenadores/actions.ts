@@ -17,7 +17,10 @@ export async function actualizarNombreEntrenador(id: string, nombre: string): Pr
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      await client.query('update perfiles set nombre = $1 where id = $2', [nombre.trim(), id])
+      await client.query(
+        'update personas set nombre = $1 from usuarios where usuarios.persona_id = personas.id and usuarios.id = $2',
+        [nombre.trim(), id]
+      )
       return true
     }, usuarioId)
 
@@ -44,7 +47,7 @@ export async function alternarActivoEntrenador(id: string, activo: boolean): Pro
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      await client.query('update perfiles set activo = $1 where id = $2', [activo, id])
+      await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
       return true
     }, usuarioId)
 

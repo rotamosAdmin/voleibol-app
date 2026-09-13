@@ -41,7 +41,7 @@ describe('consumirToken', () => {
 
     await conTransaccion(async (client) => {
       await client.query(
-        `insert into tokens_credencial (perfil_id, tipo, token_hash, expira_en)
+        `insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en)
          values ($1, 'recuperacion', $2, now() - interval '1 hour')`,
         [perfilId, hashToken(tokenPlano)]
       )

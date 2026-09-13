@@ -22,19 +22,25 @@ export default async function PaginaHorarios() {
           canchas: canchasRows.filter((c: any) => c.pabellon_id === p.id),
         }))
         const { rows: entrenadores } = await client.query(
-          `select id, nombre from perfiles where rol = 'entrenador' and activo = true order by nombre`
+          `select u.id, p.nombre
+             from usuarios u
+             join personas p on p.id = u.persona_id
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+            where u.activo = true
+            order by p.nombre`
         )
         const { rows: horariosRows } = await client.query(
           `select
              h.id, h.dia_semana, h.hora_inicio, h.equipo_id, h.cancha_id, h.entrenador_habitual_id,
              eq.nombre as equipo_nombre,
              ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-             pe.nombre as entrenador_nombre
+             pep.nombre as entrenador_nombre
            from horarios_planificados h
            join equipos eq on eq.id = h.equipo_id
            left join canchas ca on ca.id = h.cancha_id
            left join pabellones pa on pa.id = ca.pabellon_id
-           left join perfiles pe on pe.id = h.entrenador_habitual_id
+           left join usuarios pe on pe.id = h.entrenador_habitual_id
+           left join personas pep on pep.id = pe.persona_id
            order by h.dia_semana, h.hora_inicio`
         )
         const horarios = horariosRows.map((h: any) => ({

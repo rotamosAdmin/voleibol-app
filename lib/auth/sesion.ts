@@ -29,7 +29,7 @@ export async function crearSesion(perfilId: string): Promise<string> {
 
   await conTransaccion(async (client) => {
     await client.query(
-      'insert into sesiones_autenticacion (token_hash, perfil_id, expira_en) values ($1, $2, $3)',
+      'insert into sesiones_autenticacion (token_hash, usuario_id, expira_en) values ($1, $2, $3)',
       [hashToken(token), perfilId, expiraEn]
     )
   })
@@ -57,11 +57,11 @@ export async function destruirSesion(): Promise<void> {
 // reutilice tal cual, hasheando él mismo la cookie que lee de NextRequest.
 export async function buscarSesionPorToken(tokenHash: string): Promise<string | null> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ perfil_id: string }>(
-      'select perfil_id from sesiones_autenticacion where token_hash = $1 and expira_en > now()',
+    const { rows } = await client.query<{ usuario_id: string }>(
+      'select usuario_id from sesiones_autenticacion where token_hash = $1 and expira_en > now()',
       [tokenHash]
     )
-    return rows[0]?.perfil_id ?? null
+    return rows[0]?.usuario_id ?? null
   })
 }
 

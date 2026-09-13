@@ -36,13 +36,15 @@ export default async function PaginaIncidencias({
         const { rows } = await client.query(
           `select
              i.id, i.tipo, i.descripcion, i.foto_url, i.foto_error, i.estado, i.fecha_hora, i.resuelta_en,
-             res.nombre as resuelta_por_nombre, rep.nombre as reportado_por_nombre,
+             resp.nombre as resuelta_por_nombre, repp.nombre as reportado_por_nombre,
              seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
              p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
              gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
            from incidencias i
-           left join perfiles res on res.id = i.resuelta_por
-           left join perfiles rep on rep.id = i.reportado_por
+           left join usuarios res on res.id = i.resuelta_por
+           left join personas resp on resp.id = res.persona_id
+           left join usuarios rep on rep.id = i.reportado_por
+           left join personas repp on repp.id = rep.persona_id
            left join sesiones s on s.id = i.sesion_id
            left join equipos seq on seq.id = s.equipo_id
            left join canchas sca on sca.id = s.cancha_id

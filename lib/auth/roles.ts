@@ -1,0 +1,49 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+
+// Catálogo de roles asignables a una persona (issue #247). `director_tecnico`,
+// `tesorero` y `responsable_material` están catalogados pero sin login ni
+// pantalla propia todavía (decisión de la Fase 0, issue #242, extendida aquí).
+export type Rol =
+  | 'admin'
+  | 'director_tecnico'
+  | 'tesorero'
+  | 'responsable_material'
+  | 'entrenador'
+  | 'familia'
+  | 'jugador'
+
+export type IdentidadUsuario = {
+  usuarioId: string
+  personaId: string
+  nombre: string
+  email: string
+  roles: Rol[]
+}
+
+// Punto único de lectura de identidad + roles de la persona autenticada —
+// sustituye a las queries `select rol from perfiles where id = $1` que antes
+// repetían app/page.tsx, app/admin/layout.tsx y app/entrenador/layout.tsx
+// cada una por su cuenta. Una persona puede acumular varios roles (una fila
+// de persona_roles por cada uno); si no tiene ninguno, `roles` queda vacío.
+export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsuario | null> {
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ persona_id: string; nombre: string; email: string; rol: Rol | null }>(
+      `select p.id as persona_id, p.nombre, u.email, pr.rol
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         left join persona_roles pr on pr.persona_id = p.id
+        where u.id = $1`,
+      [usuarioId]
+    )
+    if (rows.length === 0) return null
+
+    const { persona_id: personaId, nombre, email } = rows[0]
+    const roles = rows.map((fila) => fila.rol).filter((rol): rol is Rol => rol !== null)
+
+    return { usuarioId, personaId, nombre, email, roles }
+  }, usuarioId)
+}
+
+export function tieneRol(identidad: IdentidadUsuario | null, rol: Rol): boolean {
+  return identidad?.roles.includes(rol) ?? false
+}

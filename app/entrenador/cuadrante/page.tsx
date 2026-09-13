@@ -51,7 +51,7 @@ export default async function PaginaCuadranteEntrenador({
 }) {
   const sp = await searchParams
   // supabase (SDK) se conserva solo para las RPC de más abajo
-  // (cuadrante_entrenamientos_puntuales, nombres_perfiles,
+  // (cuadrante_entrenamientos_puntuales, nombres_usuarios,
   // sesion_sigue_en_conflicto, comprobar_conflicto_horario) — fuera de
   // alcance de la 120.2, que solo migra la resolución de identidad.
   const supabase = await crearClienteSupabaseServidor()
@@ -169,11 +169,11 @@ export default async function PaginaCuadranteEntrenador({
 
   // El nombre de cada entrenador implicado (principal/secundario del
   // equipo, habitual del horario, o real de la sesión/puntual ya
-  // materializada) no se puede pedir con un join embebido a "perfiles"
+  // materializada) no se puede pedir con un join embebido a "usuarios"
   // desde la sesión de un entrenador cualquiera: la policy de SELECT de
   // esa tabla solo deja ver la fila propia (o todas si es admin), así que
   // el join devolvía null — "Sin asignar" — para cualquiera que no fuera
-  // precisamente esa persona. nombres_perfiles() (SECURITY DEFINER)
+  // precisamente esa persona. nombres_usuarios() (SECURITY DEFINER)
   // expone solo id+nombre, sin ese límite, igual que ya hace
   // entrenadores_activos() para los selectores de reasignación. Se piden
   // de una vez todos los ids que puedan hacer falta para calcular el rol
@@ -200,7 +200,7 @@ export default async function PaginaCuadranteEntrenador({
   ]
   const { data: nombresEntrenadores } =
     idsEntrenadores.length > 0
-      ? await supabase.rpc('nombres_perfiles', { p_ids: idsEntrenadores })
+      ? await supabase.rpc('nombres_usuarios', { p_ids: idsEntrenadores })
       : { data: [] as { id: string; nombre: string }[] }
   const nombrePorEntrenadorId = new Map((nombresEntrenadores ?? []).map((p: any) => [p.id, p.nombre]))
 

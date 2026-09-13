@@ -36,7 +36,11 @@ function construirContexto(incidencia: any): string {
 
 async function obtenerDestinatariosAdmin(): Promise<string[]> {
   const filas = await conTransaccion(async (client) => {
-    const { rows } = await client.query(`select email from perfiles where rol = 'admin'`)
+    const { rows } = await client.query(
+      `select u.email
+         from usuarios u
+         join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'`
+    )
     return rows
   })
   return filas.map((f) => f.email).filter(Boolean) as string[]
@@ -71,12 +75,13 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
     const { rows } = await client.query(
       `select
          i.tipo, i.descripcion, i.foto_url, i.foto_error, i.fecha_hora,
-         rep.nombre as reportado_por_nombre,
+         repp.nombre as reportado_por_nombre,
          seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
          p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
          gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
        from incidencias i
-       left join perfiles rep on rep.id = i.reportado_por
+       left join usuarios repu on repu.id = i.reportado_por
+       left join personas repp on repp.id = repu.persona_id
        left join sesiones s on s.id = i.sesion_id
        left join equipos seq on seq.id = s.equipo_id
        left join canchas sca on sca.id = s.cancha_id
@@ -204,12 +209,13 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     const { rows } = await client.query(
       `select
          i.tipo, i.descripcion, i.fecha_hora, i.resuelta_en,
-         res.nombre as resuelta_por_nombre,
+         resp.nombre as resuelta_por_nombre,
          seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
          p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
          gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
        from incidencias i
-       left join perfiles res on res.id = i.resuelta_por
+       left join usuarios resu on resu.id = i.resuelta_por
+       left join personas resp on resp.id = resu.persona_id
        left join sesiones s on s.id = i.sesion_id
        left join equipos seq on seq.id = s.equipo_id
        left join canchas sca on sca.id = s.cancha_id
@@ -360,7 +366,7 @@ function formatearFechaHoraCompleta(
 
 async function obtenerEmailPerfil(id: string): Promise<string | null> {
   const fila = await conTransaccion(async (client) => {
-    const { rows } = await client.query('select email from perfiles where id = $1', [id])
+    const { rows } = await client.query('select email from usuarios where id = $1', [id])
     return rows[0] ?? null
   })
   return fila?.email ?? null
@@ -433,7 +439,10 @@ export async function notificarCambioEntrenadorSesion(datos: {
 async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<string[]> {
   const filas = await conTransaccion(async (client) => {
     const { rows } = await client.query(
-      `select email from perfiles where rol = 'entrenador' and activo = true and id != $1`,
+      `select u.email
+         from usuarios u
+         join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'entrenador'
+        where u.activo = true and u.id != $1`,
       [excluirId]
     )
     return rows

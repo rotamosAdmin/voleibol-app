@@ -34,9 +34,9 @@ beforeEach(() => {
 })
 
 async function perfilPorEmail(email: string): Promise<{ id: string; nombre: string }> {
-  const { data, error } = await admin.from('perfiles').select('id, nombre').eq('email', email).single()
+  const { data, error } = await admin.from('usuarios').select('id, personas(nombre)').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
-  return data as { id: string; nombre: string }
+  return { id: (data as any).id, nombre: (data as any).personas.nombre }
 }
 
 async function crearCanchaDePrueba(): Promise<string> {
@@ -164,7 +164,7 @@ describe('notificarCambioEntrenadorSesion', () => {
 
   it('sin email configurado para el entrenador saliente, no envía nada', async () => {
     const id = await crearPerfilDePrueba(`sin-perfil-${randomUUID()}@test.local`)
-    await admin.from('perfiles').update({ email: '' }).eq('id', id)
+    await admin.from('usuarios').update({ email: '' }).eq('id', id)
 
     const resultado = await notificarCambioEntrenadorSesion({
       entrenadorAnteriorId: id,

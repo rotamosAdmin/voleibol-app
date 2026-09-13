@@ -36,7 +36,7 @@ export async function proxy(request: NextRequest) {
   // /aceptar-invitacion dependen de la sesión temporal del enlace).
   if (usuarioId && !esRutaPublica) {
     const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [usuarioId])
+      const { rows } = await client.query<{ activo: boolean }>('select activo from usuarios where id = $1', [usuarioId])
       return rows[0] ?? null
     }, usuarioId)
 

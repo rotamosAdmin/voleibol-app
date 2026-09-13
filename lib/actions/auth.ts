@@ -27,7 +27,7 @@ export async function cerrarSesion(): Promise<void> {
 export async function iniciarSesion(email: string, contrasena: string): Promise<ResultadoAuth> {
   const perfil = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
-      'select id, password_hash from perfiles where email ilike $1 limit 1',
+      'select id, password_hash from usuarios where email ilike $1 limit 1',
       [email.trim()]
     )
     return rows[0] ?? null
@@ -95,7 +95,7 @@ async function fijarContrasenaDesdeToken(
   }
 
   await conTransaccion(async (client) => {
-    await client.query('update perfiles set password_hash = $1 where id = $2', [
+    await client.query('update usuarios set password_hash = $1 where id = $2', [
       hashContrasena(nuevaContrasena),
       perfilId,
     ])

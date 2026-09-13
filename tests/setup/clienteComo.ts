@@ -14,7 +14,7 @@ export async function clienteComo(usuario: keyof typeof USUARIOS_PRUEBA): Promis
   const { email } = USUARIOS_PRUEBA[usuario]
 
   const perfilId = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ id: string }>('select id from perfiles where email = $1', [email])
+    const { rows } = await client.query<{ id: string }>('select id from usuarios where email = $1', [email])
     return rows[0]?.id ?? null
   })
   if (!perfilId) {

@@ -49,12 +49,13 @@ export async function GET() {
               eq.nombre as equipo_nombre,
               c.nombre as cancha_nombre,
               pab.nombre as pabellon_nombre,
-              p.nombre as entrenador_nombre
+              pp.nombre as entrenador_nombre
          from horarios_planificados hr
          left join equipos eq on eq.id = hr.equipo_id
          left join canchas c on c.id = hr.cancha_id
          left join pabellones pab on pab.id = c.pabellon_id
-         left join perfiles p on p.id = hr.entrenador_habitual_id
+         left join usuarios pu on pu.id = hr.entrenador_habitual_id
+         left join personas pp on pp.id = pu.persona_id
         order by hr.dia_semana, hr.hora_inicio`
     )
     return { esAdmin: true as const, horarios }

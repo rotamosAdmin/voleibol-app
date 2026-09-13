@@ -11,14 +11,14 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean> {
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ email: string; activo: boolean }>(
-      'select email, activo from perfiles where id = $1',
+      'select email, activo from usuarios where id = $1',
       [userId]
     )
     const perfil = rows[0]
     if (!perfil || perfil.activo) return false
 
     await client.query(
-      `insert into historial_intentos_acceso_bloqueado (email, perfil_id, tipo) values ($1, $2, 'login')`,
+      `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'login')`,
       [perfil.email, userId]
     )
     return true
@@ -34,7 +34,7 @@ export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean
  */
 export async function perfilEstaBloqueado(userId: string): Promise<boolean> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ activo: boolean }>('select activo from perfiles where id = $1', [
+    const { rows } = await client.query<{ activo: boolean }>('select activo from usuarios where id = $1', [
       userId,
     ])
     return !!rows[0] && !rows[0].activo
@@ -55,14 +55,14 @@ export async function comprobarAccesoBloqueadoPorEmail(email: string): Promise<b
 
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ id: string; activo: boolean }>(
-      'select id, activo from perfiles where email ilike $1 limit 1',
+      'select id, activo from usuarios where email ilike $1 limit 1',
       [trimmed]
     )
     const perfil = rows[0]
     if (!perfil || perfil.activo) return false
 
     await client.query(
-      `insert into historial_intentos_acceso_bloqueado (email, perfil_id, tipo) values ($1, $2, 'recuperacion_contrasena')`,
+      `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'recuperacion_contrasena')`,
       [trimmed, perfil.id]
     )
     return true
