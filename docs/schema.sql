@@ -1429,6 +1429,17 @@ $$;
 ALTER FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."temporada_activa_id"() RETURNS "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select id from temporadas where activa = true limit 1
+$$;
+
+
+ALTER FUNCTION "public"."temporada_activa_id"() OWNER TO "postgres";
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -1458,6 +1469,20 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
 ALTER TABLE "public"."clubes" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."equipo_jugadores" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "persona_id" "uuid" NOT NULL,
+    "equipo_id" "uuid" NOT NULL,
+    "fecha_alta" "date" DEFAULT CURRENT_DATE NOT NULL,
+    "fecha_baja" "date",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "equipo_jugadores_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
+);
+
+
+ALTER TABLE "public"."equipo_jugadores" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."equipos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
@@ -1468,6 +1493,7 @@ CREATE TABLE IF NOT EXISTS "public"."equipos" (
     "entrenador_principal_id" "uuid",
     "entrenador_secundario_id" "uuid",
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "temporada_id" "uuid" DEFAULT "public"."temporada_activa_id"() NOT NULL,
     CONSTRAINT "equipos_categoria_check" CHECK (("categoria" = ANY (ARRAY['alevin'::"text", 'infantil'::"text", 'cadete'::"text", 'juvenil'::"text", 'junior'::"text", 'senior'::"text", 'superliga2'::"text"]))),
     CONSTRAINT "equipos_genero_check" CHECK (("genero" = ANY (ARRAY['masculino'::"text", 'femenino'::"text", 'mixto'::"text"]))),
     CONSTRAINT "equipos_tipo_liga_check" CHECK (("tipo_liga" = ANY (ARRAY['federado'::"text", 'ads'::"text", 'nacional'::"text", 'adultos'::"text"])))
@@ -1751,6 +1777,11 @@ ALTER TABLE ONLY "public"."clubes"
 
 
 
+ALTER TABLE ONLY "public"."equipo_jugadores"
+    ADD CONSTRAINT "equipo_jugadores_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_nombre_unico" UNIQUE ("nombre");
 
@@ -1831,7 +1862,23 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 
+CREATE INDEX "idx_equipo_jugadores_equipo_id" ON "public"."equipo_jugadores" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_equipo_jugadores_persona_id" ON "public"."equipo_jugadores" USING "btree" ("persona_id");
+
+
+
+CREATE UNIQUE INDEX "equipo_jugadores_una_alta_activa" ON "public"."equipo_jugadores" USING "btree" ("persona_id", "equipo_id") WHERE ("fecha_baja" IS NULL);
+
+
+
 CREATE INDEX "idx_equipos_club_id" ON "public"."equipos" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("temporada_id");
 
 
 
@@ -1910,6 +1957,16 @@ ALTER TABLE ONLY "public"."canchas"
 
 
 
+ALTER TABLE ONLY "public"."equipo_jugadores"
+    ADD CONSTRAINT "equipo_jugadores_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."equipo_jugadores"
+    ADD CONSTRAINT "equipo_jugadores_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -1922,6 +1979,11 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_entrenador_secundario_id_fkey" FOREIGN KEY ("entrenador_secundario_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE RESTRICT;
 
 
 
@@ -2153,6 +2215,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."clubes" FOR SELECT USING 
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."equipo_jugadores" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
@@ -2200,6 +2266,10 @@ CREATE POLICY "Solo admin gestiona canchas" ON "public"."canchas" USING ("public
 
 
 CREATE POLICY "Solo admin gestiona clubes" ON "public"."clubes" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona equipo_jugadores" ON "public"."equipo_jugadores" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2271,6 +2341,9 @@ ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."equipo_jugadores" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
@@ -2480,6 +2553,12 @@ GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("
 
 
 
+GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "anon";
+GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."canchas" TO "anon";
 GRANT ALL ON TABLE "public"."canchas" TO "authenticated";
 GRANT ALL ON TABLE "public"."canchas" TO "service_role";
@@ -2489,6 +2568,12 @@ GRANT ALL ON TABLE "public"."canchas" TO "service_role";
 GRANT ALL ON TABLE "public"."clubes" TO "anon";
 GRANT ALL ON TABLE "public"."clubes" TO "authenticated";
 GRANT ALL ON TABLE "public"."clubes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."equipo_jugadores" TO "anon";
+GRANT ALL ON TABLE "public"."equipo_jugadores" TO "authenticated";
+GRANT ALL ON TABLE "public"."equipo_jugadores" TO "service_role";
 
 
 

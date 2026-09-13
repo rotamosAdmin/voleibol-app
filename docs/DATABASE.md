@@ -45,6 +45,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
+| equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249) |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
 | horarios_planificados | Plantillas semanales |
@@ -73,9 +74,26 @@ haber una temporada `activa = true` por club (índice único parcial
 `temporadas_una_activa_por_club`); `fecha_inicio`/`fecha_fin` son
 orientativas (curso escolar, 1 de septiembre a 30 de junio) y no gobiernan
 nada por sí solas — la gestión real de equipos se solapa entre temporadas,
-así que no hay ningún `CHECK` que impida ese solape. Esta issue deja la
-tabla creada y sembrada con la temporada actual; todavía no existe
-`equipos.temporada_id` (issue siguiente de la Fase 1 del análisis #239).
+así que no hay ningún `CHECK` que impida ese solape.
+
+`equipos.temporada_id` (FK a `temporadas`, `NOT NULL`, issue #249) vincula
+cada equipo a su temporada. `temporada_activa_id()` (ver "Funciones
+principales") actúa como `DEFAULT` de esa columna, mismo patrón que
+`club_unico_id()` — un `INSERT` no necesita indicarla mientras exista una
+única temporada activa por club.
+
+`equipo_jugadores` (issue #249) modela la pertenencia de un jugador
+(persona con rol `jugador`) a un equipo, con histórico: `fecha_alta` /
+`fecha_baja` (`NULL` = pertenencia activa). Un jugador puede acumular varias
+filas — distintos equipos y/o temporadas — sin perder el histórico, y puede
+tener altas activas en más de un equipo a la vez (convocatorias puntuales de
+categoría superior); por eso la unicidad de "alta activa" (índice único
+parcial `equipo_jugadores_una_alta_activa`) es por (`persona_id`,
+`equipo_id`), no por persona sola. Los entrenadores no pasan por esta tabla:
+siguen en `equipos.entrenador_principal_id`/`entrenador_secundario_id`. La
+creación de personas con rol `jugador` (alta con cuenta propia por
+invitación) es el alcance de la issue #250, posterior a esta — `equipo_jugadores`
+queda vacía hasta entonces.
 
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
@@ -193,6 +211,14 @@ Principios:
 | Función | Responsabilidad |
 |---|---|
 | club_unico_id | `DEFAULT` de `club_id` en personas/persona_roles/equipos/pabellones mientras exista un único club (issue #240) |
+
+---
+
+## Temporada
+
+| Función | Responsabilidad |
+|---|---|
+| temporada_activa_id | `DEFAULT` de `equipos.temporada_id` mientras exista una única temporada activa por club (issue #249) |
 
 ---
 

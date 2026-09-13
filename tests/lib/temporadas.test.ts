@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { admin } from '../setup/seedUsuarios'
 
@@ -28,5 +29,18 @@ describe('temporadas', () => {
       .insert({ nombre: '2027/2028', fecha_inicio: '2027-09-01', fecha_fin: '2028-06-30', activa: true })
 
     expect(error).not.toBeNull()
+  })
+})
+
+describe('equipos.temporada_id', () => {
+  it('issue #249: un equipo nuevo, creado sin indicar temporada, queda en la temporada activa por defecto', async () => {
+    const { data: temporadaActiva } = await admin.from('temporadas').select('id').eq('activa', true).single()
+    expect(temporadaActiva).toBeTruthy()
+
+    const nombre = `Equipo de prueba ${randomUUID()}`
+    const { data: equipo, error } = await admin.from('equipos').insert({ nombre }).select('temporada_id').single()
+    if (error || !equipo) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
+
+    expect(equipo.temporada_id).toBe(temporadaActiva!.id)
   })
 })

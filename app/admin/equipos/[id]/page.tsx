@@ -7,6 +7,7 @@ import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
 import EditarEntrenadoresEquipo from './EditarEntrenadoresEquipo'
 import FilaEntrenamientoPuntual from './FilaEntrenamientoPuntual'
+import JugadoresEquipo from './JugadoresEquipo'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 function aMinutos(horaHHMM: string): number {
@@ -32,10 +33,13 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
-  const { equipo, horarios, puntuales, pabellones, entrenadores } = await conTransaccion(async (client) => {
+  const { equipo, horarios, puntuales, pabellones, entrenadores, jugadores, jugadoresDisponibles } = await conTransaccion(async (client) => {
     const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
     if (!adminRows[0]?.es_admin) {
-      return { equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[] }
+      return {
+        equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[],
+        jugadores: [] as any[], jugadoresDisponibles: [] as any[],
+      }
     }
 
     const { rows: equipoRows } = await client.query(
@@ -135,7 +139,38 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         order by p.nombre`
     )
 
-    return { equipo, horarios, puntuales, pabellones, entrenadores }
+    const { rows: jugadoresRows } = await client.query(
+      `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, p.nombre
+         from equipo_jugadores ej
+         join personas p on p.id = ej.persona_id
+        where ej.equipo_id = $1
+        order by (ej.fecha_baja is null) desc, p.nombre`,
+      [id]
+    )
+    const jugadores = jugadoresRows.map((j: any) => ({
+      id: j.id,
+      personaId: j.persona_id,
+      nombre: j.nombre,
+      fechaAlta: j.fecha_alta,
+      fechaBaja: j.fecha_baja,
+    }))
+
+    // Personas con rol jugador que hoy no tienen alta activa en este equipo
+    // (pueden estar de alta en otros, o dadas de baja de este mismo — ver
+    // issue #249: la unicidad de alta activa es por persona+equipo).
+    const { rows: jugadoresDisponibles } = await client.query(
+      `select p.id, p.nombre
+         from personas p
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+        where not exists (
+          select 1 from equipo_jugadores ej
+           where ej.persona_id = p.id and ej.equipo_id = $1 and ej.fecha_baja is null
+        )
+        order by p.nombre`,
+      [id]
+    )
+
+    return { equipo, horarios, puntuales, pabellones, entrenadores, jugadores, jugadoresDisponibles }
   }, usuarioId)
 
   if (!equipo) notFound()
@@ -170,6 +205,11 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
             segundoActual={equipo.entrenador_secundario_id}
           />
         </div>
+      </div>
+
+      <p className="text-sm font-medium mb-2">Jugadores</p>
+      <div className="mb-8">
+        <JugadoresEquipo equipoId={equipo.id} jugadores={jugadores ?? []} disponibles={jugadoresDisponibles ?? []} />
       </div>
 
       <p className="text-sm font-medium mb-2">Horario de entrenamiento planificado</p>
