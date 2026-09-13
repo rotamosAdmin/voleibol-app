@@ -14,7 +14,7 @@ export default async function PaginaAceptarInvitacion({
     <AuthLayout
       nombreClub={club.nombre}
       titulo="Crea tu contraseña"
-      subtitulo="Te han invitado como entrenador/a. Elige una contraseña de al menos 6 caracteres para entrar por primera vez."
+      subtitulo={`Te han invitado a Gestión ${club.nombre}. Elige una contraseña de al menos 6 caracteres para entrar por primera vez.`}
     >
       <FormularioAceptarInvitacion token={token ?? ''} />
     </AuthLayout>
