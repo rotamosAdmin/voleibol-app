@@ -76,7 +76,7 @@ voleibol-app/
 ├── app/
 │   ├── design-system/page.tsx  # Referencia visual interna de components/ui (docs/DESIGN.md) — solo development, 404 en producción. No enlazada desde ninguna pantalla.
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">. generateMetadata() resuelve title/description con obtenerClubActual() (issue #241, antes hardcodeados).
-│   ├── page.tsx                # "/" — redirige según rol: admin → /admin, resto → /entrenador
+│   ├── page.tsx                # "/" — redirige según rol: admin → /admin, entrenador → /entrenador, jugador → /jugador (issue #250), resto → /entrenador
 │   ├── login/page.tsx           # Server Component: resuelve el club (obtenerClubActual(), issue #241) y lo pasa a AuthLayout; el formulario interactivo vive en FormularioLogin.tsx (issue #202/#241).
 │   ├── recuperar-contrasena/page.tsx # Server Component: mismo patrón que login/page.tsx; el formulario vive en FormularioRecuperarContrasena.tsx (issue #202/#241).
 │   ├── restablecer-contrasena/page.tsx # Server Component: lee `token` de `searchParams` y el club (obtenerClubActual(), issue #241), los pasa a AuthLayout/FormularioRestablecerContrasena.tsx (issue #202).
@@ -88,12 +88,13 @@ voleibol-app/
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar (entrenador o admin), activar/desactivar, restablecer contraseña
+│   │   ├── jugadores/           # Invitar jugador (issue #250, POST /api/jugadores — ruta propia, no /api/entrenadores), activar/desactivar, restablecer contraseña; alimenta la lista de "jugadores disponibles" para fichar por equipo de admin/equipos/[id]
 │   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   │   └── incidencias/         # Listado, filtros, resolución, visor de fotos
-│   ├── entrenador/              # Sección de entrenador (protegida: rol !== 'admin')
-│   │   ├── layout.tsx           # Comprueba rol (redirige a /admin si es admin); AppLayout con AppHeader (saludo persistente "Hola, [nombre]") + TopTabs (Cuadrante/Entrenamiento puntual/Incidencia general) — Design System V2 desde la issue #203
+│   ├── entrenador/              # Sección de entrenador (protegida: rol 'entrenador' o, en su ausencia, cualquier rol sin pantalla propia — admin y jugador puro se redirigen a la suya, issue #250)
+│   │   ├── layout.tsx           # Comprueba rol (redirige a /admin si es admin, a /jugador si es jugador sin ser también entrenador — issue #250); AppLayout con AppHeader (saludo persistente "Hola, [nombre]") + TopTabs (Cuadrante/Entrenamiento puntual/Incidencia general) — Design System V2 desde la issue #203
 │   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión; cada tarjeta no cancelada/finalizada tiene su propio botón "Cancelar" (sin necesidad de entrar en la sesión); las canceladas de hoy se siguen mostrando (con motivo y botón Deshacer) mientras el hueco no lo haya ocupado otro entrenamiento
 │   │   ├── BotonDeshacerCancelacion.tsx # Cliente: deshace la cancelación de una sesión ya materializada (RPC deshacer_cancelacion_entrenamiento, con motivo obligatorio), usado desde page.tsx; PantallaSesion.tsx tiene su propio flujo equivalente inline. Ambos disparan notificarHuecoOcupado() tras deshacer.
 │   │   ├── sesion/[id]/          # Pantalla de sesión (Design System V2 desde la issue #224): contadores de balones, reasignar, cancelar (con motivo obligatorio, permiso ampliado a principal/secundario del equipo), deshacer cancelación, comentario opcional persistido en `observaciones` al finalizar
@@ -102,6 +103,9 @@ voleibol-app/
 │   │   └── cuadrante/            # Cuadrante semanal del entrenador con cancelación y deshacer de entrenamientos autorizados.
 │   │       ├── BotonCancelarCuadrante.tsx # Cliente: selector de motivo + llamada a cancelar_entrenamiento o cancelar_ocurrencia_horario según si la ocurrencia ya tiene sesión generada; tras cancelar, dispara los emails de "conflicto resuelto" (si aplica) y "hueco liberado" — se reutiliza también desde app/entrenador/page.tsx (import fuera de su carpeta) para el botón de la lista de hoy
 │   │       └── BotonDeshacerCuadrante.tsx # Cliente: selector de motivo (2 valores) + llamada a deshacer_cancelacion_entrenamiento o deshacer_cancelacion_ocurrencia; tras deshacer, dispara el email de "hueco ocupado"
+│   ├── jugador/                 # Sección de jugador (protegida: rol 'jugador', sin ser admin ni entrenador — issue #250, Fase 1 de la #239)
+│   │   ├── layout.tsx           # Comprueba rol (redirige a /admin o /entrenador si corresponde); AppLayout con AppHeader, sin tabs ni sidebar (una única pantalla)
+│   │   └── page.tsx             # Ficha mínima: datos propios + equipo(s) con alta activa (lib/jugador/obtenerFichaJugador.ts, sobre equipo_jugadores de la #249). Sin calendario/entrenamientos todavía (Fase 3)
 │   ├── api/                     # Route Handlers (lógica que necesita more permisos que el RLS del cliente)
 │   │   ├── entrenadores/route.ts        # POST — invita un entrenador o (con `rol: 'admin'`) otro administrador (admin only, usa service role)
 │   │   ├── exportar-horarios/route.ts   # GET — exporta la plantilla semanal a CSV (admin only)
@@ -295,19 +299,21 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
                          ┌───────────────┐
                          │   "/" (app/page.tsx) │
                          └───────┬───────┘
-                    rol='admin'  │  rol≠'admin'
-              ┌──────────────────┴──────────────────┐
-              ▼                                      ▼
-     /admin (layout re-comprueba rol)        /entrenador (layout re-comprueba rol)
-       ├─ /admin                              ├─ /entrenador            (sesiones de hoy)
-       ├─ /admin/equipos[/:id]                ├─ /entrenador/sesion/:id (contadores de balones)
-       ├─ /admin/pabellones                   ├─ /entrenador/puntual    (crear entrenamiento suelto)
-       ├─ /admin/horarios                     ├─ /entrenador/incidencia/nueva
-       ├─ /admin/entrenadores                 └─ /entrenador/cuadrante  (solo lectura)
+        rol='admin'              │     rol='entrenador' (o ningún rol con        rol='jugador' puro
+                                 │      pantalla propia todavía)                  (issue #250)
+              ┌──────────────────┼──────────────────────────────────────┬──────────────────┐
+              ▼                                                          ▼                  ▼
+     /admin (layout re-comprueba rol)                          /entrenador (layout re-comprueba rol)   /jugador (layout re-comprueba rol)
+       ├─ /admin                                                 ├─ /entrenador            (sesiones de hoy)
+       ├─ /admin/equipos[/:id]                                   ├─ /entrenador/sesion/:id (contadores de balones)
+       ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
+       ├─ /admin/horarios                                        ├─ /entrenador/incidencia/nueva
+       ├─ /admin/entrenadores                                    └─ /entrenador/cuadrante  (solo lectura)
+       ├─ /admin/jugadores
        ├─ /admin/cuadrante[/importar]
        ├─ /admin/reasignaciones
        ├─ /admin/estadisticas
-       └─ /admin/incidencias
+       └─ /admin/incidencias                                                                            └─ /jugador (ficha + equipos, sin calendario todavía)
 ```
 
 ## Componentes principales
@@ -338,6 +344,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
 | `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
+| `/api/jugadores` | POST | admin | Invita a un jugador (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='jugador')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "jugadores disponibles" de `app/admin/equipos/[id]/actions.ts` (issue #249). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -820,6 +827,15 @@ a tocar el mecanismo. admin y entrenador siguen funcionando exactamente
 igual (mismo login, mismos permisos); `director_tecnico`/`tesorero`/
 `responsable_material` quedan catalogados sin usuario ni pantalla propia
 todavía.
+
+**Rol jugador (issue #250, Fase 1 de la #239):** añade exactamente esa
+`/jugador` sin tocar `obtenerIdentidad()`/`tieneRol()` — solo la rama nueva
+en `app/page.tsx` y el guard nuevo de `app/entrenador/layout.tsx` (un
+jugador que no sea también entrenador se redirige a `/jugador`;
+`app/admin/layout.tsx` no cambia, ya bastaba con `tieneRol(..., 'admin')`).
+El alta con cuenta propia va por `POST /api/jugadores` (ver tabla de rutas
+API), no por `/api/entrenadores` — mismo mecanismo de invitación
+(`enviarInvitacion()`, `lib/auth/invitacion.ts`) en ruta propia.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

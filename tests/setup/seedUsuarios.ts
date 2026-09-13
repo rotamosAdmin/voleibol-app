@@ -56,7 +56,7 @@ export async function borrarUsuarioDePrueba(id: string): Promise<void> {
  */
 export async function crearPerfilDePrueba(
   email: string,
-  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'entrenador' } = {}
+  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'entrenador' | 'jugador' } = {}
 ): Promise<string> {
   const nombre = opciones.nombre ?? email
   const activo = opciones.activo ?? true

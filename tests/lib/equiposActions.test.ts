@@ -56,10 +56,10 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data.id as string
 }
 
-// Issue #249: hasta que la #250 aporte el alta de jugador con cuenta propia,
-// una "persona jugador" de prueba es solo personas + persona_roles(rol =
-// 'jugador'), sin usuario/login — igual que en producción hasta que corra
-// esa issue.
+// Issue #249: equipo_jugadores solo referencia personas.id, no usuarios.id —
+// una "persona jugador" de prueba mínima para estos tests de pertenencia a
+// equipo no necesita usuario/login (aunque desde la #250 un jugador dado de
+// alta por invitación sí lo tenga, ver tests/api/jugadores.test.ts).
 async function crearPersonaJugadorDePrueba(): Promise<string> {
   const nombre = `Jugador de prueba ${randomUUID()}`
   const { data: persona, error } = await admin.from('personas').insert({ nombre }).select('id').single()

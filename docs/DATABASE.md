@@ -92,8 +92,9 @@ parcial `equipo_jugadores_una_alta_activa`) es por (`persona_id`,
 `equipo_id`), no por persona sola. Los entrenadores no pasan por esta tabla:
 siguen en `equipos.entrenador_principal_id`/`entrenador_secundario_id`. La
 creación de personas con rol `jugador` (alta con cuenta propia por
-invitación) es el alcance de la issue #250, posterior a esta — `equipo_jugadores`
-queda vacía hasta entonces.
+invitación, `POST /api/jugadores`) es el alcance de la issue #250 — desde
+entonces alimenta la lista de "jugadores disponibles" para fichar por equipo
+de `app/admin/equipos/[id]/actions.ts`.
 
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
@@ -112,9 +113,10 @@ de acceso.
 Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
 `tesorero`, `responsable_material`, `entrenador`, `familia`, `jugador`. Una
 persona puede tener varias filas (varios roles a la vez) sin duplicarse.
-Hoy solo `admin` y `entrenador` tienen usuario/login y pantallas propias;
-`director_tecnico`, `tesorero` y `responsable_material` están catalogados
-como roles asignables pero sin ninguna pantalla ni permiso todavía.
+Hoy `admin`, `entrenador` y `jugador` (issue #250) tienen usuario/login y
+pantallas propias; `director_tecnico`, `tesorero`, `responsable_material` y
+`familia` están catalogados como roles asignables pero sin ninguna pantalla
+ni permiso todavía.
 
 ### Admin
 
@@ -122,6 +124,7 @@ Puede gestionar:
 
 - equipos
 - entrenadores
+- jugadores (alta con cuenta propia — issue #250)
 - pabellones
 - horarios
 - incidencias
@@ -135,6 +138,13 @@ Puede:
 - registrar balones
 - cancelar entrenamientos autorizados
 - reportar incidencias
+
+### Jugador
+
+Puede (issue #250):
+
+- consultar su propia ficha (nombre, fecha de nacimiento) y el/los equipo(s)
+  en los que tiene alta activa (`equipo_jugadores`, issue #249)
 
 ---
 

@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-11
+**Última sincronización:** 2026-09-13
 
 **Versión del proyecto:** 0.1.0
 
@@ -39,6 +39,28 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `app/restablecer-contrasena`
 - `lib/actions/auth.ts`
 - `proxy.ts`
+
+---
+
+## Rol jugador
+
+**Estado:** Implementado
+
+### Incluye
+
+- Alta de jugador desde Admin por invitación por email (mismo mecanismo de
+  token de un solo uso que entrenador/admin)
+- Login propio, sin distinción por edad
+- Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
+  nacimiento) y el/los equipo(s) con alta activa
+- Sin calendario/entrenamientos todavía (llega en una fase posterior)
+
+### Archivos principales
+
+- `app/api/jugadores/route.ts`
+- `app/admin/jugadores`
+- `app/jugador`
+- `lib/jugador/obtenerFichaJugador.ts`
 
 ---
 
@@ -188,6 +210,17 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Invitación por email (opción de invitar como administrador en vez de entrenador)
 - Activar y desactivar perfiles
 - Restablecimiento de contraseña
+
+---
+
+## Jugadores
+
+**Estado:** Implementado
+
+- Invitación por email
+- Activar y desactivar perfiles
+- Restablecimiento de contraseña
+- Alimenta la lista de "jugadores disponibles" para fichar por equipo (ficha de equipo, Admin)
 
 ---
 

@@ -12,6 +12,15 @@ export default async function PaginaInicio() {
     redirect('/admin')
   }
 
-  // De momento, si no es admin, lo mandamos a una ruta pendiente de construir
+  if (tieneRol(identidad, 'entrenador')) {
+    redirect('/entrenador')
+  }
+
+  if (tieneRol(identidad, 'jugador')) {
+    redirect('/jugador')
+  }
+
+  // De momento, cualquier otro rol (o ninguno) se manda a una ruta pendiente
+  // de construir
   redirect('/entrenador')
 }
