@@ -5,6 +5,20 @@ Cuando se habla de `<id>`, se refiere al número de Issue en GitHub Projects.
 
 ---
 
+## Crear issues (obligatorio, cualquier tipo)
+
+Toda issue nueva creada con `gh issue create` debe quedar asociada al
+proyecto "Voleibol App" (`gh project list --owner oianer` /
+`gh project item-add 1 --owner oianer --url <url-de-la-issue>`) con
+Status = Backlog (campo `Status`, opción `Backlog` — ver
+`gh project field-list 1 --owner oianer` para los IDs). Sin este paso la
+issue no aparece en el tablero y es fácil perderla de vista.
+
+Esto aplica también a las issues generadas por una rama `analysis/<id>`
+(ver más abajo), no solo a las creadas sueltas.
+
+---
+
 ## bugfix/<id>
 
 Antes de escribir código:
