@@ -46,6 +46,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
 | equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249) |
+| familiares_jugador | Vínculo entre una cuenta familiar y sus hijos jugadores (issue #251) |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
 | horarios_planificados | Plantillas semanales |
@@ -96,6 +97,20 @@ invitación, `POST /api/jugadores`) es el alcance de la issue #250 — desde
 entonces alimenta la lista de "jugadores disponibles" para fichar por equipo
 de `app/admin/equipos/[id]/actions.ts`.
 
+`familiares_jugador` (issue #251) vincula una persona con rol `familia` con
+uno o varios hijos (persona con rol `jugador`): índice único
+`familiares_jugador_una_vez` sobre (`persona_familia_id`,
+`persona_jugador_id`) evita duplicar el mismo vínculo, pero no hay unicidad
+sobre `persona_jugador_id` sola — un jugador podría en teoría tener más de
+un familiar vinculado. Se indexan ambas columnas: `persona_familia_id` es el
+camino caliente de hoy (listar los hijos de una familia al iniciar sesión,
+`lib/familia/obtenerHijosFamilia.ts`); `persona_jugador_id` deja resuelto,
+sin rediseño, "qué familiares hay que notificar dado un jugador" para la
+notificación automática de ausencias prevista en una fase posterior (no
+implementada todavía). La creación de personas con rol `familia` (alta con
+cuenta propia por invitación junto con el vínculo a uno o varios jugadores
+ya existentes, `POST /api/familias`) es el alcance de la issue #251.
+
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
 `equipos`, `incidencias` y el resto de tablas que hoy identifican a "el
@@ -113,10 +128,10 @@ de acceso.
 Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
 `tesorero`, `responsable_material`, `entrenador`, `familia`, `jugador`. Una
 persona puede tener varias filas (varios roles a la vez) sin duplicarse.
-Hoy `admin`, `entrenador` y `jugador` (issue #250) tienen usuario/login y
-pantallas propias; `director_tecnico`, `tesorero`, `responsable_material` y
-`familia` están catalogados como roles asignables pero sin ninguna pantalla
-ni permiso todavía.
+Hoy `admin`, `entrenador`, `jugador` (issue #250) y `familia` (issue #251)
+tienen usuario/login y pantallas propias; `director_tecnico`, `tesorero` y
+`responsable_material` siguen catalogados como roles asignables pero sin
+ninguna pantalla ni permiso todavía.
 
 ### Admin
 
@@ -125,6 +140,7 @@ Puede gestionar:
 - equipos
 - entrenadores
 - jugadores (alta con cuenta propia — issue #250)
+- familias (alta con cuenta propia y vínculo con sus hijos — issue #251)
 - pabellones
 - horarios
 - incidencias
@@ -145,6 +161,17 @@ Puede (issue #250):
 
 - consultar su propia ficha (nombre, fecha de nacimiento) y el/los equipo(s)
   en los que tiene alta activa (`equipo_jugadores`, issue #249)
+
+### Familia
+
+Puede (issue #251):
+
+- consultar los hijos vinculados (`familiares_jugador`) y el/los equipo(s)
+  en los que cada uno tiene alta activa (`equipo_jugadores`, issue #249) —
+  mismo dato que ve el propio jugador, sin acceso a nada de un jugador no
+  vinculado a ella
+- el calendario/entrenamientos no forma parte de esta vista todavía (llega
+  en la Fase 3 del análisis #239)
 
 ---
 

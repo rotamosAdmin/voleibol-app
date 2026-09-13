@@ -13,6 +13,7 @@ const ENLACES = [
   { href: '/admin/cuadrante', etiqueta: 'Cuadrante' },
   { href: '/admin/entrenadores', etiqueta: 'Entrenadores' },
   { href: '/admin/jugadores', etiqueta: 'Jugadores' },
+  { href: '/admin/familias', etiqueta: 'Familias' },
   { href: '/admin/reasignaciones', etiqueta: 'Reasignaciones' },
   { href: '/admin/estadisticas', etiqueta: 'Estadísticas' },
   { href: '/admin/incidencias', etiqueta: 'Incidencias' },

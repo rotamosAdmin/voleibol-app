@@ -20,6 +20,10 @@ export default async function PaginaInicio() {
     redirect('/jugador')
   }
 
+  if (tieneRol(identidad, 'familia')) {
+    redirect('/familia')
+  }
+
   // De momento, cualquier otro rol (o ninguno) se manda a una ruta pendiente
   // de construir
   redirect('/entrenador')

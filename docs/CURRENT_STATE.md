@@ -64,6 +64,29 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
+## Rol familia
+
+**Estado:** Implementado
+
+### Incluye
+
+- Alta de familia desde Admin por invitación por email (mismo mecanismo de
+  token de un solo uso que entrenador/admin/jugador), vinculando en el mismo
+  alta uno o varios jugadores ya existentes (`familiares_jugador`)
+- Login propio
+- Pantalla mínima tras iniciar sesión: hijos vinculados y el/los equipo(s)
+  con alta activa de cada uno; nunca se ve un jugador no vinculado
+- Sin calendario/entrenamientos todavía (llega en la Fase 3 del análisis #239)
+
+### Archivos principales
+
+- `app/api/familias/route.ts`
+- `app/admin/familias`
+- `app/familia`
+- `lib/familia/obtenerHijosFamilia.ts`
+
+---
+
 ## Gestión de entrenamientos
 
 **Estado:** Implementado
@@ -221,6 +244,16 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Activar y desactivar perfiles
 - Restablecimiento de contraseña
 - Alimenta la lista de "jugadores disponibles" para fichar por equipo (ficha de equipo, Admin)
+
+---
+
+## Familias
+
+**Estado:** Implementado
+
+- Invitación por email, vinculando en el mismo alta uno o varios jugadores ya existentes
+- Activar y desactivar perfiles
+- Restablecimiento de contraseña
 
 ---
 
