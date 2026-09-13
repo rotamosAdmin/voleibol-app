@@ -22,12 +22,10 @@ export async function crearEquipo(
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      await client.query('insert into equipos (nombre, tipo_liga, categoria, genero) values ($1, $2, $3, $4)', [
-        nombre.trim(),
-        tipoLiga,
-        categoria,
-        genero,
-      ])
+      await client.query(
+        'insert into equipos (nombre, tipo_liga, categoria, genero, club_id) values ($1, $2, $3, $4, club_unico_id())',
+        [nombre.trim(), tipoLiga, categoria, genero]
+      )
       return true
     }, usuarioId)
 

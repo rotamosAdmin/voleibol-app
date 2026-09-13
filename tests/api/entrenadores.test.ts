@@ -33,10 +33,15 @@ describe('POST /api/entrenadores', () => {
 
     expect(response.status).toBe(200)
 
-    const { data: perfil } = await admin.from('perfiles').select('id, activo, password_hash').eq('email', email).maybeSingle()
+    const { data: perfil } = await admin
+      .from('perfiles')
+      .select('id, activo, password_hash, club_id')
+      .eq('email', email)
+      .maybeSingle()
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
+    expect(perfil?.club_id).toBeTruthy()
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
