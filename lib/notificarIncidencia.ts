@@ -1,5 +1,6 @@
 import { crearTransportador } from './email/transportador'
 import { conTransaccion } from './db/conTransaccion'
+import { obtenerClubActual } from './club'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
@@ -169,9 +170,11 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
     </div>
   `
 
+  const club = await obtenerClubActual()
+
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
       ...destinatariosParaEnvio(destinatarios),
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
       text: textoPlano,
@@ -302,9 +305,11 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     </div>
   `
 
+  const club = await obtenerClubActual()
+
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
       ...destinatariosParaEnvio(destinatarios),
       subject: `Conflicto de horario resuelto — ${contexto}`,
       text: textoPlano,
@@ -408,9 +413,11 @@ export async function notificarCambioEntrenadorSesion(datos: {
     </div>
   `
 
+  const club = await obtenerClubActual()
+
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
       ...destinatariosParaEnvio([destinatario]),
       subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
       text: textoPlano,
@@ -485,9 +492,11 @@ export async function notificarHuecoLiberado(datos: {
     </div>
   `
 
+  const club = await obtenerClubActual()
+
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento libre — ${contexto}`,
       text: textoPlano,
@@ -548,9 +557,11 @@ export async function notificarHuecoOcupado(datos: {
     </div>
   `
 
+  const club = await obtenerClubActual()
+
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión CV Collado Villalba" <${process.env.SMTP_USER}>`,
+      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
       text: textoPlano,

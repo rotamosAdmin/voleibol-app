@@ -6,6 +6,7 @@ import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
+import { obtenerClubActual } from '@/lib/club'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 
@@ -122,6 +123,7 @@ describe('solicitarRecuperacion', () => {
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
+    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
     expect(tokenDelUltimoEmail()).toMatch(/^[0-9a-f]{64}$/)
 
     await borrarUsuarioDePrueba(id)
@@ -214,6 +216,7 @@ describe('aceptarInvitacion', () => {
     const { id, email } = await crearPerfilDePrueba(null)
     await enviarInvitacion(id, email, 'Entrenador de prueba')
     const token = tokenDelUltimoEmail()
+    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
 
