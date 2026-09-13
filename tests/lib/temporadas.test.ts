@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest'
+import { admin } from '../setup/seedUsuarios'
+
+// Feature #248 (Fase 1 del análisis funcional #239): comprueba que el seed
+// de la migración deja exactamente una temporada activa por club, y que el
+// índice único parcial (no un CHECK, porque la restricción es "a lo sumo una
+// fila con activa=true por club_id") impide insertar una segunda.
+
+describe('temporadas', () => {
+  it('existe exactamente una temporada activa por club', async () => {
+    const { data: clubes, error: errorClub } = await admin.from('clubes').select('id')
+    if (errorClub) throw errorClub
+
+    for (const club of clubes ?? []) {
+      const { data, error } = await admin
+        .from('temporadas')
+        .select('id')
+        .eq('club_id', club.id)
+        .eq('activa', true)
+      if (error) throw error
+      expect(data, `club ${club.id} sin exactamente una temporada activa`).toHaveLength(1)
+    }
+  })
+
+  it('rechaza una segunda temporada activa para el mismo club', async () => {
+    const { error } = await admin
+      .from('temporadas')
+      .insert({ nombre: '2027/2028', fecha_inicio: '2027-09-01', fecha_fin: '2028-06-30', activa: true })
+
+    expect(error).not.toBeNull()
+  })
+})

@@ -40,6 +40,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Tabla | Responsabilidad |
 |---|---|
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real |
+| temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
 | personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento); no toda persona tiene por qué tener usuario (issue #247) |
 | usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
@@ -59,11 +60,22 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 
-`personas`, `persona_roles`, `equipos` y `pabellones` tienen `club_id` (FK a
-`clubes`, `NOT NULL`); el resto de tablas heredan el club transitivamente a
-través de estas, sin duplicar la FK. Mientras exista un único club,
-`club_unico_id()` (ver "Funciones principales") actúa como `DEFAULT` de esa
-columna, así que un `INSERT` no necesita indicarla.
+`personas`, `persona_roles`, `equipos`, `pabellones` y `temporadas` tienen
+`club_id` (FK a `clubes`, `NOT NULL`); el resto de tablas heredan el club
+transitivamente a través de estas, sin duplicar la FK. Mientras exista un
+único club, `club_unico_id()` (ver "Funciones principales") actúa como
+`DEFAULT` de esa columna, así que un `INSERT` no necesita indicarla.
+
+`temporadas` (issue #248) agrupa a los equipos de un curso deportivo
+concreto: un mismo nombre de equipo repetido en dos temporadas (jugadoras,
+entrenador...) es un equipo distinto, no el mismo arrastrado. Solo puede
+haber una temporada `activa = true` por club (índice único parcial
+`temporadas_una_activa_por_club`); `fecha_inicio`/`fecha_fin` son
+orientativas (curso escolar, 1 de septiembre a 30 de junio) y no gobiernan
+nada por sí solas — la gestión real de equipos se solapa entre temporadas,
+así que no hay ningún `CHECK` que impida ese solape. Esta issue deja la
+tabla creada y sembrada con la temporada actual; todavía no existe
+`equipos.temporada_id` (issue siguiente de la Fase 1 del análisis #239).
 
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,

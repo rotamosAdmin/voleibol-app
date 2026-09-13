@@ -1712,6 +1712,20 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones_autenticacion" (
 ALTER TABLE "public"."sesiones_autenticacion" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."temporadas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "fecha_inicio" "date" NOT NULL,
+    "fecha_fin" "date" NOT NULL,
+    "activa" boolean DEFAULT true NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."temporadas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "usuario_id" "uuid" NOT NULL,
@@ -1853,6 +1867,19 @@ ALTER TABLE ONLY "public"."sesiones"
 
 ALTER TABLE ONLY "public"."sesiones_autenticacion"
     ADD CONSTRAINT "sesiones_autenticacion_pkey" PRIMARY KEY ("token_hash");
+
+
+
+ALTER TABLE ONLY "public"."temporadas"
+    ADD CONSTRAINT "temporadas_pkey" PRIMARY KEY ("id");
+
+
+
+CREATE INDEX "idx_temporadas_club_id" ON "public"."temporadas" USING "btree" ("club_id");
+
+
+
+CREATE UNIQUE INDEX "temporadas_una_activa_por_club" ON "public"."temporadas" USING "btree" ("club_id") WHERE ("activa" = true);
 
 
 
@@ -2088,6 +2115,11 @@ ALTER TABLE ONLY "public"."sesiones_autenticacion"
 
 
 
+ALTER TABLE ONLY "public"."temporadas"
+    ADD CONSTRAINT "temporadas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
 ALTER TABLE ONLY "public"."tokens_credencial"
     ADD CONSTRAINT "tokens_credencial_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
@@ -2137,6 +2169,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."pabellones" FOR SELECT US
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."temporadas" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
 CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."sesiones" FOR SELECT USING ((EXISTS ( SELECT 1
    FROM "public"."equipos" "eq"
   WHERE (("eq"."id" = "sesiones"."equipo_id") AND ("eq"."entrenador_secundario_id" = "public"."app_current_user_id"())))));
@@ -2176,6 +2212,10 @@ CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_planificados"
 
 
 CREATE POLICY "Solo admin gestiona pabellones" ON "public"."pabellones" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona temporadas" ON "public"."temporadas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2273,6 +2313,9 @@ ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."sesiones_autenticacion" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."temporadas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."tokens_credencial" ENABLE ROW LEVEL SECURITY;
@@ -2543,6 +2586,12 @@ REVOKE UPDATE ON TABLE "public"."sesiones" FROM "authenticated";
 
 GRANT UPDATE("balones_recibidos", "balones_perdidos", "balones_recibidos_confirmado", "nota_horario_real", "estado") ON TABLE "public"."sesiones" TO "anon";
 GRANT UPDATE("balones_recibidos", "balones_perdidos", "balones_recibidos_confirmado", "nota_horario_real", "estado") ON TABLE "public"."sesiones" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."temporadas" TO "anon";
+GRANT ALL ON TABLE "public"."temporadas" TO "authenticated";
+GRANT ALL ON TABLE "public"."temporadas" TO "service_role";
 
 
 
