@@ -11,17 +11,18 @@ import { crearToken } from './tokens'
  * justo después de insertar el perfil. `rol` solo cambia el texto del
  * email: la misma ruta también invita administradores, no solo entrenadores.
  */
-const ROL_TEXTO: Record<'admin' | 'entrenador' | 'jugador', string> = {
+const ROL_TEXTO: Record<'admin' | 'entrenador' | 'jugador' | 'familia', string> = {
   admin: 'administrador/a',
   entrenador: 'entrenador/a',
   jugador: 'jugador/a',
+  familia: 'familiar',
 }
 
 export async function enviarInvitacion(
   perfilId: string,
   email: string,
   nombre: string,
-  rol: 'admin' | 'entrenador' | 'jugador' = 'entrenador'
+  rol: 'admin' | 'entrenador' | 'jugador' | 'familia' = 'entrenador'
 ): Promise<void> {
   const token = await crearToken(perfilId, 'invitacion')
   const enlace = `${await origenActual()}/aceptar-invitacion?token=${token}`
