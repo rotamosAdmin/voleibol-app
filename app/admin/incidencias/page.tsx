@@ -8,6 +8,7 @@ const TIPOS_ETIQUETA: Record<string, string> = {
   material: 'Material',
   otra: 'Otra',
   conflicto_horario: 'Conflicto de horario',
+  cierre_recurso: 'Cierre de instalación',
 }
 
 export default async function PaginaIncidencias({
@@ -104,6 +105,7 @@ export default async function PaginaIncidencias({
             <option value="poste">Poste</option>
             <option value="material">Material</option>
             <option value="otra">Otra</option>
+            <option value="cierre_recurso">Cierre de instalación</option>
           </select>
         </div>
         <div>

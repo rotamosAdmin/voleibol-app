@@ -7,9 +7,20 @@ import {
   crearCancha,
   actualizarCancha,
   borrarCancha,
+  cerrarPabellon,
+  reabrirPabellon,
+  cerrarCancha,
+  reabrirCancha,
 } from '@/app/admin/pabellones/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin } from '../setup/seedUsuarios'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { email } = USUARIOS_PRUEBA[usuario]
+  const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
+  return data.id as string
+}
 
 // Regresión de la techdebt #153 (mismo patrón que #151/#152,
 // tests/lib/entrenadoresActions.test.ts / tests/lib/equiposActions.test.ts):
@@ -159,5 +170,146 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
 
     const { data: sigueAhi } = await admin.from('canchas').select('nombre').eq('id', canchaId).single()
     expect(sigueAhi?.nombre).toBe(nombre)
+  })
+})
+
+// Issue #258 (Fase 2 del análisis #239): marcar/reabrir disponibilidad,
+// generando (al cerrar) una incidencia automática con el resumen de equipos
+// afectados.
+describe('cerrarPabellon / reabrirPabellon', () => {
+  it('un admin puede cerrar un pabellón: queda no disponible y genera una incidencia con el motivo y los equipos afectados', async () => {
+    const adminId = await idDe('admin')
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+    const equipoId = randomUUID()
+    const { error: errorEquipo } = await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    if (errorEquipo) throw errorEquipo
+    const { error: errorHorario } = await admin
+      .from('horarios_planificados')
+      .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '18:00' })
+    if (errorHorario) throw errorHorario
+
+    const resultado = await accionComo('admin', () => cerrarPabellon(pabellonId, 'Obras planificadas', '2026-12-01'))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('pabellones')
+      .select('disponible, cierre_fecha_fin, cerrado_en, cerrado_por')
+      .eq('id', pabellonId)
+      .single()
+    expect(fila?.disponible).toBe(false)
+    expect(fila?.cierre_fecha_fin).toBe('2026-12-01')
+    expect(fila?.cerrado_en).toBeTruthy()
+    expect(fila?.cerrado_por).toBe(adminId)
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('tipo, descripcion, pabellon_id, cancha_id, estado, reportado_por')
+      .eq('pabellon_id', pabellonId)
+      .eq('tipo', 'cierre_recurso')
+      .single()
+    expect(incidencia?.estado).toBe('abierta')
+    expect(incidencia?.cancha_id).toBeNull()
+    expect(incidencia?.reportado_por).toBe(adminId)
+    expect(incidencia?.descripcion).toContain('Obras planificadas')
+    expect(incidencia?.descripcion).toContain('Equipo de prueba')
+  })
+
+  it('reabrir limpia el cierre pero no toca la incidencia ya generada', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+
+    const cerrado = await accionComo('admin', () => cerrarPabellon(pabellonId, 'Techo caído', null))
+    expect(cerrado).toEqual({ ok: true })
+
+    const { data: incidenciaAntes } = await admin
+      .from('incidencias')
+      .select('id, estado')
+      .eq('pabellon_id', pabellonId)
+      .eq('tipo', 'cierre_recurso')
+      .single()
+
+    const reabierto = await accionComo('admin', () => reabrirPabellon(pabellonId))
+    expect(reabierto).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('pabellones')
+      .select('disponible, cierre_fecha_fin, cerrado_en, cerrado_por')
+      .eq('id', pabellonId)
+      .single()
+    expect(fila).toEqual({ disponible: true, cierre_fecha_fin: null, cerrado_en: null, cerrado_por: null })
+
+    const { data: incidenciaDespues } = await admin.from('incidencias').select('estado').eq('id', incidenciaAntes!.id).single()
+    expect(incidenciaDespues?.estado).toBe('abierta')
+  })
+
+  it('un entrenador (no admin) NO puede cerrar ni reabrir un pabellón', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+
+    const cerrado = await accionComo('entrenadorPrincipal', () => cerrarPabellon(pabellonId, 'Intento no autorizado', null))
+    expect(cerrado.ok).toBe(false)
+    if (!cerrado.ok) expect(cerrado.error).toMatch(/administrador/i)
+
+    const { data: sigueDisponible } = await admin.from('pabellones').select('disponible').eq('id', pabellonId).single()
+    expect(sigueDisponible?.disponible).toBe(true)
+
+    const reabierto = await accionComo('entrenadorPrincipal', () => reabrirPabellon(pabellonId))
+    expect(reabierto.ok).toBe(false)
+    if (!reabierto.ok) expect(reabierto.error).toMatch(/administrador/i)
+  })
+})
+
+describe('cerrarCancha / reabrirCancha', () => {
+  it('un admin puede cerrar una cancha: la incidencia lleva pabellon_id (heredado) y cancha_id', async () => {
+    const adminId = await idDe('admin')
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+
+    const resultado = await accionComo('admin', () => cerrarCancha(canchaId, 'Suelo dañado', null))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('canchas')
+      .select('disponible, cerrado_por')
+      .eq('id', canchaId)
+      .single()
+    expect(fila?.disponible).toBe(false)
+    expect(fila?.cerrado_por).toBe(adminId)
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('pabellon_id, cancha_id, descripcion')
+      .eq('cancha_id', canchaId)
+      .eq('tipo', 'cierre_recurso')
+      .single()
+    expect(incidencia?.pabellon_id).toBe(pabellonId)
+    expect(incidencia?.descripcion).toContain('Suelo dañado')
+  })
+
+  it('reabrir una cancha la deja de nuevo disponible', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+
+    await accionComo('admin', () => cerrarCancha(canchaId, 'Motivo', null))
+    const reabierta = await accionComo('admin', () => reabrirCancha(canchaId))
+    expect(reabierta).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('canchas')
+      .select('disponible, cierre_fecha_fin, cerrado_en, cerrado_por')
+      .eq('id', canchaId)
+      .single()
+    expect(fila).toEqual({ disponible: true, cierre_fecha_fin: null, cerrado_en: null, cerrado_por: null })
+  })
+
+  it('un entrenador (no admin) NO puede cerrar ni reabrir una cancha', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+
+    const cerrada = await accionComo('entrenadorPrincipal', () => cerrarCancha(canchaId, 'Intento no autorizado', null))
+    expect(cerrada.ok).toBe(false)
+    if (!cerrada.ok) expect(cerrada.error).toMatch(/administrador/i)
+
+    const { data: sigueDisponible } = await admin.from('canchas').select('disponible').eq('id', canchaId).single()
+    expect(sigueDisponible?.disponible).toBe(true)
   })
 })

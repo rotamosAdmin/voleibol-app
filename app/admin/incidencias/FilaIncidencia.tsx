@@ -89,7 +89,9 @@ export default function FilaIncidencia({ incidencia }: { incidencia: Incidencia 
         </div>
 
         <p className="text-sm font-medium">{incidencia.contexto}</p>
-        {incidencia.descripcion && <p className="text-sm text-gray-600 mt-0.5">{incidencia.descripcion}</p>}
+        {incidencia.descripcion && (
+          <p className="text-sm text-gray-600 mt-0.5 whitespace-pre-line">{incidencia.descripcion}</p>
+        )}
 
         {incidencia.fotoError && (
           <p className="text-xs text-amber-700 bg-amber-50 rounded-md px-2 py-1 mt-1.5 inline-block">

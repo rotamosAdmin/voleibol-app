@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaPabellon from '@/app/admin/pabellones/FilaPabellon'
-import { actualizarPabellon, borrarPabellon } from '@/app/admin/pabellones/actions'
+import {
+  actualizarPabellon,
+  borrarPabellon,
+  cerrarPabellon,
+  reabrirPabellon,
+} from '@/app/admin/pabellones/actions'
+import { textareaJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
 // actualizarPabellon()/borrarPabellon() (app/admin/pabellones/actions.ts) en
@@ -19,6 +25,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/pabellones/actions', () => ({
   actualizarPabellon: vi.fn(),
   borrarPabellon: vi.fn(),
+  cerrarPabellon: vi.fn(),
+  reabrirPabellon: vi.fn(),
 }))
 
 const CANCHA = {
@@ -28,13 +36,27 @@ const CANCHA = {
   balones_v5000: 0,
   disponiblesV4000: 8,
   disponiblesV5000: 0,
+  disponible: true,
+  cierre_fecha_fin: null,
+  efectivamenteDisponible: true,
 }
 
-function crearPabellon(overrides: Partial<{ id: string; nombre: string; direccion: string | null; canchas: typeof CANCHA[] }> = {}) {
+function crearPabellon(
+  overrides: Partial<{
+    id: string
+    nombre: string
+    direccion: string | null
+    disponible: boolean
+    cierre_fecha_fin: string | null
+    canchas: typeof CANCHA[]
+  }> = {}
+) {
   return {
     id: 'pabellon-1',
     nombre: 'Pabellón Norte',
     direccion: 'Calle Mayor, 1',
+    disponible: true,
+    cierre_fecha_fin: null,
     canchas: [] as (typeof CANCHA)[],
     ...overrides,
   }
@@ -45,6 +67,8 @@ describe('FilaPabellon', () => {
     routerRefresh.mockClear()
     vi.mocked(actualizarPabellon).mockReset()
     vi.mocked(borrarPabellon).mockReset()
+    vi.mocked(cerrarPabellon).mockReset()
+    vi.mocked(reabrirPabellon).mockReset()
   })
 
   it('renderiza sus FilaCancha hijas y el FormularioCancha para añadir otra cancha', () => {
@@ -130,5 +154,51 @@ describe('FilaPabellon', () => {
       )
     ).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('disponible: muestra "Marcar no disponible", sin badge de cerrado', () => {
+    render(<FilaPabellon pabellon={crearPabellon()} />)
+
+    expect(screen.getByRole('button', { name: 'Marcar no disponible' })).toBeInTheDocument()
+    expect(screen.queryByText(/Cerrado/)).not.toBeInTheDocument()
+  })
+
+  it('cerrar sin motivo: muestra el error y no llama a la Server Action', async () => {
+    const usuario = userEvent.setup()
+    render(<FilaPabellon pabellon={crearPabellon()} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Marcar no disponible' }))
+    const dialogo = screen.getByRole('dialog')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Marcar no disponible' }))
+
+    expect(await screen.findByText('Indica el motivo del cierre.')).toBeInTheDocument()
+    expect(cerrarPabellon).not.toHaveBeenCalled()
+  })
+
+  it('cerrar con motivo: llama a cerrarPabellon(id, motivo, fechaFin) y refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(cerrarPabellon).mockResolvedValue({ ok: true })
+    render(<FilaPabellon pabellon={crearPabellon()} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Marcar no disponible' }))
+    const dialogo = screen.getByRole('dialog')
+    await usuario.type(textareaJuntoAEtiqueta('Motivo del cierre'), 'Obras planificadas')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Marcar no disponible' }))
+
+    expect(routerRefresh).toHaveBeenCalled()
+    expect(cerrarPabellon).toHaveBeenCalledWith('pabellon-1', 'Obras planificadas', null)
+  })
+
+  it('no disponible: muestra el badge "Cerrado" y el botón "Reabrir", que llama a reabrirPabellon(id)', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(reabrirPabellon).mockResolvedValue({ ok: true })
+    render(<FilaPabellon pabellon={crearPabellon({ disponible: false, cierre_fecha_fin: '2026-12-01' })} />)
+
+    expect(screen.getByText('Cerrado hasta 2026-12-01')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Reabrir' }))
+
+    expect(routerRefresh).toHaveBeenCalled()
+    expect(reabrirPabellon).toHaveBeenCalledWith('pabellon-1')
   })
 })

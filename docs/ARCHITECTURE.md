@@ -85,7 +85,7 @@ voleibol-app/
 │   │   ├── layout.tsx          # Comprueba rol; AppLayout con AppHeader + navegación lateral (sidebar, sin resaltado de ruta activa) — Design System V2 desde la issue #203
 │   │   ├── page.tsx             # Resumen (contadores)
 │   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
-│   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000)
+│   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000); disponibilidad a dos niveles con incidencia automática al cerrar (issue #258)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
 │   │   ├── entrenadores/        # Invitar (entrenador o admin), activar/desactivar, restablecer contraseña
 │   │   ├── jugadores/           # Invitar jugador (issue #250, POST /api/jugadores — ruta propia, no /api/entrenadores), activar/desactivar, restablecer contraseña; alimenta la lista de "jugadores disponibles" para fichar por equipo de admin/equipos/[id]
@@ -376,7 +376,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Módulo | Fichero | Funciones | Sustituye a |
 |---|---|---|---|
 | Auth | `lib/actions/auth.ts` (primer fichero del repo con este patrón) | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena` | `login`, `recuperar-contrasena`, `restablecer-contrasena`, `BotonCerrarSesion`/`BotonCerrarSesionAdmin` |
-| Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha` | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha` |
+| Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha`, `cerrarPabellon`, `reabrirPabellon`, `cerrarCancha`, `reabrirCancha` (issue #258 — cerrar calcula afectados con `equipos_sesiones_afectados_por_cierre()` e inserta la incidencia en la misma transacción) | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha`, `FormularioCierre` |
 | Equipos | `app/admin/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
 | Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) — `FormularioHorario`/`FilaHorario` también llaman a `comprobarSolapamientoHorarios` del módulo equipos (issue #164), sin duplicarla, solo para el aviso "mismo equipo, otra cancha" (esta pantalla sigue sin comprobar colisión de cancha, a diferencia de la ficha de equipo) | `FormularioHorario`, `FilaHorario` |

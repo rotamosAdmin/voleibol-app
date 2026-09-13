@@ -263,6 +263,11 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 - CRUD completo
 - Tipo de balón asociado a cada cancha
+- Disponibilidad a dos niveles independientes (pabellón y cancha, issue
+  #258): marcar un cierre (planificado con fecha de fin, o
+  indefinido/repentino sin ella) genera automáticamente una incidencia con
+  los equipos y sesiones futuras afectados; reabrir es una acción explícita
+  del admin y no toca esa incidencia
 
 ---
 

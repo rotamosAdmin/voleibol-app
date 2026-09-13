@@ -119,6 +119,24 @@ entrenador" o "quien hizo X" (`entrenador_real_id`, `entrenador_asignado_id`,
 `personas.id` — esas columnas siempre identifican a alguien con credenciales
 de acceso.
 
+`pabellones` y `canchas` (issue #258) tienen disponibilidad a dos niveles
+independientes: `disponible` (`boolean`, `DEFAULT true`), `cierre_fecha_fin`
+(`date`, `NULL` = cierre indefinido/repentino) y `cerrado_en`/`cerrado_por`
+(auditoría de quién cerró y cuándo). Cerrar un pabellón NO propaga
+`disponible = false` a sus canchas — la disponibilidad real de una cancha se
+calcula como `pabellon.disponible AND cancha.disponible`, sin tocar cada fila
+de `canchas` — así que reabrir el pabellón no exige revertir cada cancha una
+a una. Reabrir es una acción explícita del admin que limpia los cuatro
+campos (`CHECK pabellones_disponible_sin_cierre` / `canchas_disponible_sin_cierre`
+exige que, si `disponible = true`, los otros tres campos sean `NULL`). Cerrar
+un recurso inserta automáticamente una incidencia general (`incidencias.tipo
+= 'cierre_recurso'`, `pabellon_id` siempre relleno — también en un cierre de
+cancha, con `cancha_id` además — por `incidencia_tiene_ubicacion`) cuya
+`descripcion` es un snapshot de texto (motivo + equipos/sesiones afectados
+en ese momento, sin recalcularse después) construido con
+`equipos_sesiones_afectados_por_cierre()`. Su resolución es manual, igual
+que el resto de incidencias — reabrir el recurso no la toca.
+
 ---
 
 # Seguridad
@@ -256,6 +274,14 @@ Principios:
 | Función | Responsabilidad |
 |---|---|
 | temporada_activa_id | `DEFAULT` de `equipos.temporada_id` mientras exista una única temporada activa por club (issue #249) |
+
+---
+
+## Disponibilidad
+
+| Función | Responsabilidad |
+|---|---|
+| equipos_sesiones_afectados_por_cierre | Admin only. Dado un pabellón o una cancha, devuelve los equipos con horario planificado vigente y las sesiones puntuales futuras en las canchas afectadas (issue #258) |
 
 ---
 
