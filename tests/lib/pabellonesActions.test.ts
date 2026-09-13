@@ -50,10 +50,11 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
 
     const { data: fila } = await admin
       .from('pabellones')
-      .select('id, canchas(id, nombre)')
+      .select('id, club_id, canchas(id, nombre)')
       .eq('nombre', nombre)
       .single()
     expect(fila).toBeTruthy()
+    expect(fila?.club_id).toBeTruthy()
     expect(fila?.canchas).toHaveLength(2)
 
     const editado = await accionComo('admin', () => actualizarPabellon(fila!.id, nombre, 'Calle Nueva 456'))

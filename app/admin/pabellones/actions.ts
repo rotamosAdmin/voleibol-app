@@ -24,7 +24,7 @@ export async function crearPabellon(
       if (!rows[0]?.es_admin) return false
 
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
-        'insert into pabellones (nombre, direccion) values ($1, $2) returning id',
+        'insert into pabellones (nombre, direccion, club_id) values ($1, $2, club_unico_id()) returning id',
         [nombre.trim(), direccion.trim() || null]
       )
       const pabellonId = pabellonCreado[0].id

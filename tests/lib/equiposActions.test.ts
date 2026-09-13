@@ -61,8 +61,9 @@ describe('crearEquipo / actualizarEquipo / borrarEquipo', () => {
     const creado = await accionComo('admin', () => crearEquipo(nombre, 'federado', 'senior', 'masculino'))
     expect(creado).toEqual({ ok: true })
 
-    const { data: fila } = await admin.from('equipos').select('id').eq('nombre', nombre).single()
+    const { data: fila } = await admin.from('equipos').select('id, club_id').eq('nombre', nombre).single()
     expect(fila).toBeTruthy()
+    expect(fila?.club_id).toBeTruthy()
 
     const editado = await accionComo('admin', () =>
       actualizarEquipo(fila!.id, nombre, 'ads', 'junior', 'femenino')

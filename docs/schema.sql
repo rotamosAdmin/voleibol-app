@@ -417,6 +417,17 @@ $$;
 ALTER FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."club_unico_id"() RETURNS "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select id from clubes limit 1
+$$;
+
+
+ALTER FUNCTION "public"."club_unico_id"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1427,6 +1438,17 @@ CREATE TABLE IF NOT EXISTS "public"."canchas" (
 ALTER TABLE "public"."canchas" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."clubes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "escudo_url" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."clubes" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."equipos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
@@ -1436,6 +1458,7 @@ CREATE TABLE IF NOT EXISTS "public"."equipos" (
     "genero" "text",
     "entrenador_principal_id" "uuid",
     "entrenador_secundario_id" "uuid",
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     CONSTRAINT "equipos_categoria_check" CHECK (("categoria" = ANY (ARRAY['alevin'::"text", 'infantil'::"text", 'cadete'::"text", 'juvenil'::"text", 'junior'::"text", 'senior'::"text", 'superliga2'::"text"]))),
     CONSTRAINT "equipos_genero_check" CHECK (("genero" = ANY (ARRAY['masculino'::"text", 'femenino'::"text", 'mixto'::"text"]))),
     CONSTRAINT "equipos_tipo_liga_check" CHECK (("tipo_liga" = ANY (ARRAY['federado'::"text", 'ads'::"text", 'nacional'::"text", 'adultos'::"text"])))
@@ -1567,7 +1590,8 @@ CREATE TABLE IF NOT EXISTS "public"."pabellones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
     "direccion" "text",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL
 );
 
 
@@ -1604,6 +1628,7 @@ CREATE TABLE IF NOT EXISTS "public"."perfiles" (
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "password_hash" "text",
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     CONSTRAINT "perfiles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'entrenador'::"text"])))
 );
 
@@ -1672,6 +1697,11 @@ ALTER TABLE ONLY "public"."canchas"
 
 
 
+ALTER TABLE ONLY "public"."clubes"
+    ADD CONSTRAINT "clubes_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_nombre_unico" UNIQUE ("nombre");
 
@@ -1737,6 +1767,18 @@ ALTER TABLE ONLY "public"."perfiles"
 
 
 
+CREATE INDEX "idx_equipos_club_id" ON "public"."equipos" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_pabellones_club_id" ON "public"."pabellones" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_perfiles_club_id" ON "public"."perfiles" USING "btree" ("club_id");
+
+
+
 CREATE UNIQUE INDEX "perfiles_email_unico" ON "public"."perfiles" USING "btree" ("lower"("email"));
 
 
@@ -1780,6 +1822,11 @@ CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AF
 
 ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."equipos"
+    ADD CONSTRAINT "equipos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
 
 
@@ -1913,6 +1960,11 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."pabellones"
+    ADD CONSTRAINT "pabellones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
 ALTER TABLE ONLY "public"."partidos"
     ADD CONSTRAINT "partidos_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
 
@@ -1925,6 +1977,11 @@ ALTER TABLE ONLY "public"."partidos"
 
 ALTER TABLE ONLY "public"."partidos"
     ADD CONSTRAINT "partidos_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."perfiles"
+    ADD CONSTRAINT "perfiles_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
 
 
@@ -1987,6 +2044,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."canchas" FOR SELECT USING
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."clubes" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
@@ -2026,6 +2087,10 @@ CREATE POLICY "Solo admin crea o borra partidos" ON "public"."partidos" FOR INSE
 
 
 CREATE POLICY "Solo admin gestiona canchas" ON "public"."canchas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona clubes" ON "public"."clubes" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2074,6 +2139,9 @@ CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencia
 
 
 ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
@@ -2164,6 +2232,12 @@ GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p
 GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "anon";
+GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "service_role";
 
 
 
@@ -2271,6 +2345,12 @@ GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("
 GRANT ALL ON TABLE "public"."canchas" TO "anon";
 GRANT ALL ON TABLE "public"."canchas" TO "authenticated";
 GRANT ALL ON TABLE "public"."canchas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."clubes" TO "anon";
+GRANT ALL ON TABLE "public"."clubes" TO "authenticated";
+GRANT ALL ON TABLE "public"."clubes" TO "service_role";
 
 
 

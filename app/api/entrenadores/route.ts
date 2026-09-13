@@ -58,7 +58,7 @@ export async function POST(peticion: Request) {
       }
 
       const { rows } = await client.query<{ id: string }>(
-        'insert into perfiles (nombre, email, rol) values ($1, $2, $3) returning id',
+        'insert into perfiles (nombre, email, rol, club_id) values ($1, $2, $3, club_unico_id()) returning id',
         [nombreTrim, emailTrim, rolTrim]
       )
       return { esAdmin, error: null, perfilId: rows[0].id }

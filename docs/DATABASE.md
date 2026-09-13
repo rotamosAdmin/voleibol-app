@@ -39,6 +39,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 
 | Tabla | Responsabilidad |
 |---|---|
+| clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real |
 | perfiles | Usuarios y roles |
 | equipos | Equipos del club |
 | pabellones | Instalaciones |
@@ -55,6 +56,12 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
+
+`perfiles`, `equipos` y `pabellones` tienen `club_id` (FK a `clubes`, `NOT
+NULL`); el resto de tablas heredan el club transitivamente a través de estas
+tres, sin duplicar la FK. Mientras exista un único club, `club_unico_id()`
+(ver "Funciones principales") actúa como `DEFAULT` de esa columna en las
+tres tablas, así que un `INSERT` no necesita indicarla.
 
 ---
 
@@ -149,6 +156,14 @@ Principios:
 |---|---|
 | cuadrante_entrenamientos_puntuales | Vista semanal entrenador |
 | nombres_perfiles | Resolver nombres visibles |
+
+---
+
+## Club
+
+| Función | Responsabilidad |
+|---|---|
+| club_unico_id | `DEFAULT` de `club_id` en perfiles/equipos/pabellones mientras exista un único club (issue #240) |
 
 ---
 
