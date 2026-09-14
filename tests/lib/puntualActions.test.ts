@@ -221,4 +221,32 @@ describe('crearEntrenamientoPuntual', () => {
     )
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })
+
+  // Issue #260: primera comprobación "dura" (bloqueante) de horario de la
+  // app — no crea ni la sesión ni ninguna incidencia asociada.
+  it('se bloquea si la cancha no está disponible', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({
+      id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}`, disponible: false,
+    })
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearEntrenamientoPuntual({
+        equipoId,
+        canchaId,
+        fechaHora: new Date(Date.now() + 60 * 60_000).toISOString(),
+        duracionMinutos: 90,
+        tipoBalon: 'v4000',
+      })
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/no está disponible/i)
+
+    const { data: sinCrear } = await admin.from('sesiones').select('id').eq('cancha_id', canchaId).maybeSingle()
+    expect(sinCrear).toBeNull()
+  })
 })
