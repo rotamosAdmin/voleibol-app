@@ -14,6 +14,16 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (valor) => valor)
 // "Independencia de Supabase"). Todavía no sustituye a ningún llamador:
 // convive con lib/supabaseServer.ts/supabaseAdmin.ts hasta que las
 // siguientes sub-issues de la #119 migren módulo a módulo.
+//
+// `max` explícito (bugfix #264): `pool` es un singleton por proceso, y en
+// despliegue serverless (Vercel) cada instancia concurrente es su propio
+// proceso con su propio Pool — sin techo, cada una podría abrir hasta el
+// default de `pg` (10) contra el pooler remoto de Supabase, multiplicando
+// conexiones con el número de instancias activas. 5 da margen de sobra por
+// instancia (`conTransaccion` solo retiene un cliente a la vez) sin dejar
+// que el efecto de multiplicación crezca sin control. Si el uso real algún
+// día necesita más margen, es este único número el que hay que subir.
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  max: 5,
 })

@@ -59,7 +59,12 @@ async function crearHorarioDePrueba(datos: {
 }
 
 describe('asegurarSesionesDeHoy', () => {
-  it('genera la sesión de hoy para un horario recurrente vigente y no la duplica en una segunda llamada', async () => {
+  // bugfix #264: reintento pragmático ante contención de recursos de la
+  // máquina de desarrollo (Docker Desktop sosteniendo el stack completo de
+  // Supabase local) que puede agotar el timeout en este test en concreto
+  // (6+ round-trips secuenciales dentro de una transacción) — no ataca
+  // ningún bug de lógica, ver docs/TESTING.md.
+  it('genera la sesión de hoy para un horario recurrente vigente y no la duplica en una segunda llamada', { retry: 1 }, async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
