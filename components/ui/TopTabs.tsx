@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { useHrefActivo } from '@/lib/design/useHrefActivo'
 
 type Tab = {
   href: string
@@ -14,18 +14,11 @@ type TopTabsProps = {
 
 /**
  * Navegación horizontal con indicador inferior verde — ver docs/DESIGN.md
- * §9. Sin píldoras.
+ * §9 y §21. Sin píldoras. Solo visible en desktop (≥ md) — en móvil la
+ * navegación equivalente es BottomNav; layout/AppLayout decide cuál montar.
  */
 export default function TopTabs({ tabs }: TopTabsProps) {
-  const pathname = usePathname()
-  // El href activo es el más específico que encaje (mayor longitud), no
-  // "el primero que haga match" — si no, un tab raíz como '/entrenador'
-  // (issue #203, comprobación manual: hacía falta un tab "Inicio" para
-  // volver) se quedaría también marcado activo en '/entrenador/cuadrante',
-  // porque esa ruta también empieza por '/entrenador/'.
-  const hrefActivo = [...tabs]
-    .sort((a, b) => b.href.length - a.href.length)
-    .find((tab) => pathname === tab.href || pathname.startsWith(`${tab.href}/`))?.href
+  const hrefActivo = useHrefActivo(tabs.map((tab) => tab.href))
 
   return (
     <nav className="flex gap-6 border-b border-line bg-surface px-4 md:px-6">

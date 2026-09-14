@@ -78,6 +78,22 @@ No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
 únicamente `lucide-react`.
 
+## Componentes contractuales
+
+Cuando DESIGN.md defina la anatomía de un componente canónico (TrainingCard, PageHeader, BottomNav, etc.), Claude Code no puede reinterpretar su composición.
+
+Debe respetar:
+
+- iconos
+- orden
+- tamaños
+- grosor del trazo
+- espaciados
+- alineaciones
+- jerarquía tipográfica
+
+Si existe un mockup, el mockup prevalece sobre cualquier criterio de diseño.
+
 ### Consistencia de iconografía
 
 Si un icono está definido en `docs/DESIGN.md`, debe reutilizarse exactamente en todas las pantallas.

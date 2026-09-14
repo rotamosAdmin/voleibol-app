@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { Home, CalendarDays, Zap, TriangleAlert } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -10,6 +11,27 @@ const TABS = [
   { href: '/entrenador/cuadrante', label: 'Cuadrante' },
   { href: '/entrenador/puntual', label: 'Entrenamiento puntual' },
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general' },
+]
+
+// BottomNav (docs/DESIGN.md §21, issue #228): mismas rutas que TABS, con
+// etiqueta corta e icono para la columna estrecha de móvil — no un menú
+// "Más" todavía (se añade cuando haya más funcionalidades que agrupar en
+// él, confirmado con el usuario). Zap y TriangleAlert son los mismos
+// iconos que ya identifican "entrenamiento puntual" e "incidencia" en el
+// resto de la app (docs/DESIGN.md §16.1), no los Clock3/Ellipsis
+// genéricos que citaba la issue antes de acordar este alcance.
+//
+// Los iconos van ya renderizados (elemento, no la referencia al
+// componente): este layout es un Server Component, y pasar un componente
+// Lucide como dato de prop a través de AppLayout hasta BottomNav
+// ('use client') revienta con "Only plain objects can be passed to Client
+// Components" — como elemento (JSX) sí es serializable, igual que
+// `acciones={<BotonCerrarSesion />}` más abajo.
+const TABS_MOBILE = [
+  { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
+  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
+  { href: '/entrenador/puntual', label: 'Entreno extra', icon: <Zap size={20} strokeWidth={2.25} /> },
+  { href: '/entrenador/incidencia/nueva', label: 'Incidencias', icon: <TriangleAlert size={20} strokeWidth={2.25} /> },
 ]
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
@@ -27,7 +49,13 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   }
 
   return (
-    <AppLayout nombreClub={club.nombre} nombre={nombre ?? undefined} acciones={<BotonCerrarSesion />} tabs={TABS}>
+    <AppLayout
+      nombreClub={club.nombre}
+      nombre={nombre ?? undefined}
+      acciones={<BotonCerrarSesion />}
+      tabs={TABS}
+      tabsMobile={TABS_MOBILE}
+    >
       {children}
     </AppLayout>
   )
