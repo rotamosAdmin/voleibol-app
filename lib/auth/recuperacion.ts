@@ -12,8 +12,9 @@ import { crearToken } from './tokens'
  *
  * Compartida por `solicitarRecuperacion()` (lib/actions/auth.ts, que
  * comprueba el bloqueo del perfil antes de llamar) y
- * `enviarEnlaceRestablecerContrasena()` (app/admin/entrenadores/actions.ts,
- * que no lo comprueba — issue #179).
+ * `enviarEnlaceRestablecerContrasenaPersona()` (app/admin/personas/actions.ts,
+ * antes app/admin/entrenadores/actions.ts — issue #276 — que no lo
+ * comprueba — issue #179).
  */
 export async function enviarEnlaceRecuperacion(email: string): Promise<void> {
   const trimmed = email.trim()

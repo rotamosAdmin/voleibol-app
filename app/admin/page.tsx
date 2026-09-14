@@ -6,7 +6,7 @@ const ACCESOS = [
   { href: '/admin/equipos', etiqueta: 'Equipos', descripcion: 'Alta, edición y entrenadores de cada equipo' },
   { href: '/admin/pabellones', etiqueta: 'Pabellones y canchas', descripcion: 'Instalaciones y balones asignados' },
   { href: '/admin/cuadrante', etiqueta: 'Cuadrante', descripcion: 'Vista semanal de todos los entrenamientos' },
-  { href: '/admin/entrenadores', etiqueta: 'Entrenadores', descripcion: 'Altas, contraseñas y estado de cada cuenta' },
+  { href: '/admin/personas', etiqueta: 'Personas', descripcion: 'Entrenadores, deportistas y familias del club' },
   { href: '/admin/estadisticas', etiqueta: 'Estadísticas', descripcion: 'Balones perdidos, cumplimiento y reasignaciones' },
   { href: '/admin/incidencias', etiqueta: 'Incidencias', descripcion: 'Ver y resolver lo reportado por los entrenadores' },
 ]

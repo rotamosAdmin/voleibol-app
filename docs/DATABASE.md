@@ -41,7 +41,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 |---|---|
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real |
 | temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
-| personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento); no toda persona tiene por qué tener usuario (issue #247) |
+| personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) |
 | usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
@@ -110,6 +110,13 @@ notificación automática de ausencias prevista en una fase posterior (no
 implementada todavía). La creación de personas con rol `familia` (alta con
 cuenta propia por invitación junto con el vínculo a uno o varios jugadores
 ya existentes, `POST /api/familias`) es el alcance de la issue #251.
+
+`personas.telefono` (`text`, `NULL`, issue #276) se añadió porque el
+mockup contractual del Módulo Personas (`F051`/`F052`/`F053`) muestra una
+columna "Teléfono" que no tenía ninguna fuente de datos hasta entonces — ni
+`personas` ni `usuarios` la tenían. Se edita desde `/admin/personas`
+(`actualizarDatosPersona()`, junto con el nombre); no se pide en el
+formulario de alta, solo en la edición posterior.
 
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,

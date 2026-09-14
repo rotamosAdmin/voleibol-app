@@ -4,11 +4,21 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 
-export type ResultadoJugadores = { ok: true } | { ok: false; error: string }
+export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
-export async function actualizarNombreJugador(id: string, nombre: string): Promise<ResultadoJugadores> {
+/**
+ * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreJugador`/
+ * `actualizarNombreFamilia` (issue #276): las tres eran idénticas salvo el
+ * nombre — `usuarios.id` ya identifica a la persona sin ambigüedad, no hace
+ * falta una función por rol. Amplía además a `telefono` (nuevo, migración
+ * `add-telefono-personas`).
+ */
+export async function actualizarDatosPersona(
+  id: string,
+  datos: { nombre: string; telefono: string }
+): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -18,8 +28,9 @@ export async function actualizarNombreJugador(id: string, nombre: string): Promi
       if (!rows[0]?.es_admin) return false
 
       await client.query(
-        'update personas set nombre = $1 from usuarios where usuarios.persona_id = personas.id and usuarios.id = $2',
-        [nombre.trim(), id]
+        `update personas set nombre = $1, telefono = $2
+           from usuarios where usuarios.persona_id = personas.id and usuarios.id = $3`,
+        [datos.nombre.trim(), datos.telefono.trim() || null, id]
       )
       return true
     }, usuarioId)
@@ -38,7 +49,8 @@ export async function actualizarNombreJugador(id: string, nombre: string): Promi
   }
 }
 
-export async function alternarActivoJugador(id: string, activo: boolean): Promise<ResultadoJugadores> {
+/** Sustituye a `alternarActivoEntrenador`/`alternarActivoJugador`/`alternarActivoFamilia` (issue #276). */
+export async function alternarActivoPersona(id: string, activo: boolean): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -58,7 +70,8 @@ export async function alternarActivoJugador(id: string, activo: boolean): Promis
   }
 }
 
-export async function enviarEnlaceRestablecerContrasenaJugador(email: string): Promise<ResultadoJugadores> {
+/** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Jugador,Familia}` (issue #276). */
+export async function enviarEnlaceRestablecerContrasenaPersona(email: string): Promise<ResultadoPersonas> {
   try {
     await enviarEnlaceRecuperacion(email)
     return { ok: true }

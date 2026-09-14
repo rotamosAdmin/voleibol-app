@@ -1,0 +1,170 @@
+'use client'
+
+import { ReactNode, useMemo, useState } from 'react'
+import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react'
+
+export type DataTableColumna<T> = {
+  id: string
+  etiqueta: string
+  render: (fila: T) => ReactNode
+  ordenable?: boolean
+  valorOrden?: (fila: T) => string | number
+}
+
+type DataTableProps<T> = {
+  columnas: DataTableColumna<T>[]
+  filas: T[]
+  claveFila: (fila: T) => string
+  accionesPorFila?: (fila: T) => ReactNode
+  /**
+   * Tarjeta de una fila para la vista móvil (`md:hidden`) — si no se pasa,
+   * la tabla queda envuelta en `overflow-x-auto` como única adaptación
+   * móvil (suficiente para tablas futuras sin mockup de tarjeta propio).
+   */
+  renderMobile?: (fila: T) => ReactNode
+  estadoVacio: ReactNode
+  pageSize?: number
+}
+
+/**
+ * Tabla administrativa — ver docs/DESIGN.md §12 (cabecera marfil/12px
+ * semibold, filas 44–52px, hover suave, acciones a la derecha, nunca
+ * convertida en tarjetas por defecto). Construida por primera vez en la
+ * issue #276 (épica #24, F-005.1) — referencia para #206/#207 (épica #72).
+ *
+ * Ordenación y paginación son enteramente client-side (los listados de
+ * este proyecto son de escala de club, no miles de filas) — sin llamada a
+ * servidor. En móvil monta a la vez la tabla (oculta por CSS) y la lista de
+ * tarjetas de `renderMobile`, igual que `WeekGridDesktop`/`WeekGridMobile`:
+ * decisión por CSS (`hidden md:table` / `md:hidden`), nunca por
+ * `matchMedia`, para no parpadear al hidratar.
+ */
+export default function DataTable<T>({
+  columnas,
+  filas,
+  claveFila,
+  accionesPorFila,
+  renderMobile,
+  estadoVacio,
+  pageSize = 10,
+}: DataTableProps<T>) {
+  const [orden, setOrden] = useState<{ columnaId: string; direccion: 'asc' | 'desc' } | null>(null)
+  const [pagina, setPagina] = useState(0)
+
+  const filasOrdenadas = useMemo(() => {
+    if (!orden) return filas
+    const columna = columnas.find((c) => c.id === orden.columnaId)
+    if (!columna?.valorOrden) return filas
+    const factor = orden.direccion === 'asc' ? 1 : -1
+    return [...filas].sort((a, b) => {
+      const va = columna.valorOrden!(a)
+      const vb = columna.valorOrden!(b)
+      if (va < vb) return -1 * factor
+      if (va > vb) return 1 * factor
+      return 0
+    })
+  }, [filas, orden, columnas])
+
+  const totalPaginas = Math.max(1, Math.ceil(filasOrdenadas.length / pageSize))
+  const paginaActual = Math.min(pagina, totalPaginas - 1)
+  const filasPagina = filasOrdenadas.slice(paginaActual * pageSize, paginaActual * pageSize + pageSize)
+
+  function alternarOrden(columnaId: string) {
+    setPagina(0)
+    setOrden((actual) => {
+      if (actual?.columnaId !== columnaId) return { columnaId, direccion: 'asc' }
+      if (actual.direccion === 'asc') return { columnaId, direccion: 'desc' }
+      return null
+    })
+  }
+
+  if (filas.length === 0) {
+    return <div className="rounded-lg border border-line bg-surface p-8 text-center">{estadoVacio}</div>
+  }
+
+  return (
+    <div className="rounded-lg border border-line bg-surface">
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full text-left text-sm font-body">
+          <thead className="bg-marfil">
+            <tr>
+              {columnas.map((columna) => (
+                <th key={columna.id} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                  {columna.ordenable ? (
+                    <button
+                      type="button"
+                      onClick={() => alternarOrden(columna.id)}
+                      className="flex items-center gap-1 hover:text-ink"
+                    >
+                      {columna.etiqueta}
+                      {orden?.columnaId === columna.id ? (
+                        orden.direccion === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />
+                      ) : (
+                        <ChevronsUpDown size={14} className="text-line" />
+                      )}
+                    </button>
+                  ) : (
+                    columna.etiqueta
+                  )}
+                </th>
+              ))}
+              {accionesPorFila && <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-secondary">Acciones</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {filasPagina.map((fila) => (
+              <tr key={claveFila(fila)} className="h-[52px] hover:bg-marfil/50">
+                {columnas.map((columna) => (
+                  <td key={columna.id} className="px-4 py-2 align-middle text-ink">
+                    {columna.render(fila)}
+                  </td>
+                ))}
+                {accionesPorFila && (
+                  <td className="px-4 py-2 align-middle">
+                    <div className="flex items-center justify-end gap-2">{accionesPorFila(fila)}</div>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {renderMobile && (
+        <div className="flex flex-col gap-3 p-3 md:hidden">
+          {filasPagina.map((fila) => (
+            <div key={claveFila(fila)}>{renderMobile(fila)}</div>
+          ))}
+        </div>
+      )}
+
+      {totalPaginas > 1 && (
+        <div className="flex items-center justify-between border-t border-line px-4 py-3">
+          <p className="text-sm font-body text-text-secondary">
+            Página {paginaActual + 1} de {totalPaginas}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPagina((p) => Math.max(0, p - 1))}
+              disabled={paginaActual === 0}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink disabled:opacity-40"
+              aria-label="Página anterior"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPagina((p) => Math.min(totalPaginas - 1, p + 1))}
+              disabled={paginaActual >= totalPaginas - 1}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink disabled:opacity-40"
+              aria-label="Página siguiente"
+            >
+              <ChevronRightIcon size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

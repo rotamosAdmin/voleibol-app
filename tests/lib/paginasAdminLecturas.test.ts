@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import PaginaResumen from '@/app/admin/page'
 import PaginaEquipos from '@/app/admin/equipos/page'
-import PaginaEntrenadores from '@/app/admin/entrenadores/page'
+import PaginaPersonas from '@/app/admin/personas/page'
 import PaginaIncidencias from '@/app/admin/incidencias/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaHorarios from '@/app/admin/horarios/page'
@@ -60,9 +60,9 @@ describe('PaginaEquipos (admin)', () => {
   })
 })
 
-describe('PaginaEntrenadores (admin)', () => {
+describe('PaginaPersonas (admin, issue #276)', () => {
   it('un admin ve el listado de entrenadores', async () => {
-    const elemento = await accionComo('admin', () => PaginaEntrenadores())
+    const elemento = await accionComo('admin', () => PaginaPersonas())
     expect(contieneTexto(elemento, 'principal@test.local')).toBe(true)
   })
 })

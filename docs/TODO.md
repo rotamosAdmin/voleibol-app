@@ -95,7 +95,7 @@ Impedir que un entrenador autenticado pueda invocar la Server Action de envío d
 
 **Archivos afectados**
 
-- app/admin/entrenadores/actions.ts
+- app/admin/personas/actions.ts
 
 **Impacto**
 
@@ -329,6 +329,30 @@ Garantizar que dos creaciones simultáneas no puedan reservar el mismo hueco hor
 Aumenta la robustez bajo concurrencia.
 
 ## Deuda técnica
+
+### Revisar el alcance de la issue #207 (Fase 4.6 de la épica #72) tras la #276
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+La issue #207 ("Rediseño front · Fase 4.6 Entrenadores, Pabellones y
+Horarios") todavía planea migrar `app/admin/entrenadores` a `DataTable`. La
+issue #276 (épica #24, F-005.1 · Módulo Personas) construyó `DataTable` por
+primera vez y retiró esa ruta entera, consolidándola en `/admin/personas`
+(que ya usa `DataTable`). Hay que reajustar el alcance de la #207 en
+GitHub — quitar la parte de Entrenadores y dejar solo Pabellones y
+Horarios — para que no quede una tarea fantasma sobre una ruta que ya no
+existe.
+
+**Archivos afectados**
+
+- Ninguno (ajuste de la propia issue en GitHub, no de código)
+
+**Impacto**
+
+Evita que una futura rama `feature/207-...` intente migrar una ruta que ya
+no existe.
 
 ### Unificar los selectores de horarios
 

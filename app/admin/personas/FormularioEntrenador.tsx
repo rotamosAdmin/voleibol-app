@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 
 export default function FormularioEntrenador() {
   const [nombre, setNombre] = useState('')
@@ -48,52 +50,48 @@ export default function FormularioEntrenador() {
   }
 
   return (
-    <form onSubmit={invitar} className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end">
-      <div>
-        <label className="block text-xs text-gray-600 mb-1">Nombre</label>
+    <form onSubmit={invitar} className="flex flex-col gap-3">
+      <FormField label="Nombre" htmlFor="entrenador-nombre">
         <input
+          id="entrenador-nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Ana Ruiz"
-          className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
         />
-      </div>
+      </FormField>
 
-      <div>
-        <label className="block text-xs text-gray-600 mb-1">Email</label>
+      <FormField label="Email" htmlFor="entrenador-email">
         <input
+          id="entrenador-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="ana.ruiz@email.com"
-          className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
         />
-      </div>
+      </FormField>
 
-      <label className="flex items-center gap-2 text-xs text-gray-600 pb-2">
+      <label className="flex items-center gap-2 text-sm font-body text-ink">
         <input
           type="checkbox"
           checked={comoAdmin}
           onChange={(e) => setComoAdmin(e.target.checked)}
-          className="rounded border-gray-300"
+          className="rounded border-line"
         />
         Dar de alta como administrador (en vez de entrenador)
       </label>
 
-      <button
-        type="submit"
-        disabled={guardando}
-        className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
-      >
-        {guardando ? 'Enviando invitación…' : comoAdmin ? 'Invitar administrador' : 'Invitar entrenador'}
-      </button>
-
-      {error && <p className="text-sm text-[var(--rojo)] w-full">{error}</p>}
+      {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && (
-        <p className="text-sm text-[var(--verde-oscuro)] w-full">
+        <p className="text-sm font-body text-success">
           Invitación enviada. Recibirá un email para crear su contraseña.
         </p>
       )}
+
+      <PrimaryButton type="submit" disabled={guardando} className="self-end">
+        {guardando ? 'Enviando invitación…' : comoAdmin ? 'Invitar administrador' : 'Invitar entrenador'}
+      </PrimaryButton>
     </form>
   )
 }

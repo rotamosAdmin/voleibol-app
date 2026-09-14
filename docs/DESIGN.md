@@ -719,6 +719,9 @@ La iconografía forma parte del lenguaje visual de la aplicación. Cada acción 
 | Ubicación | `MapPin` | Gris oscuro | Pabellón y pista |
 | Entrenador | `User` | Gris oscuro | Entrenador responsable |
 | Equipo | `VolleyballIcon` | Verde institucional | Cabecera de la sesión de entrenamiento |
+| Editar | `Pencil` | Gris secundario | Fila de `DataTable` — abre el modal de edición |
+| Restablecer contraseña | `KeyRound` | Gris secundario | Fila de `DataTable` — envía el enlace de restablecimiento |
+| Activar / Desactivar | `Trash2` / `RotateCcw` | Rojo destructivo / Verde éxito | Fila de `DataTable` — alterna `usuarios.activo`; mismo `Trash2` que "Cancelar entrenamiento" (acción destructiva reversible por el propio icono `RotateCcw`, no un segundo `Trash2`) |
 
 ### Reglas
 
@@ -1106,7 +1109,100 @@ Se utiliza únicamente en la pantalla **Sesión de entrenamiento**.
 
 No debe emplearse en la pantalla **Hoy** ni en el **Cuadrante**, donde el componente oficial continúa siendo `TrainingCard`.
 
+---
 
+## 20.10 AdminPageHeader
+
+Cabecera de las pantallas de listado del Administrador — construida en la
+issue #276 (épica #24, F-005.1 · Módulo Personas), mockup
+`F051_Personas_*.png`. Envuelve `PageHeader` (§20.1): título, subtítulo y
+borde inferior son los mismos, con el buscador y el botón de alta
+contextual pasados como `acciones`.
+
+### Anatomía
+
+- Título (Oswald, mayúsculas) + subtítulo, igual que `PageHeader`.
+- Buscador con icono `Search`, placeholder contextual según la pantalla
+  (p. ej. "Buscar entrenador…").
+- Botón de alta contextual (tono `accion`, amarillo — DESIGN.md §14):
+  etiqueta según el contexto ("+ Nuevo entrenador"/"+ Nuevo deportista"/
+  "+ Nueva familia").
+
+### Reglas
+
+- Sin desplegable de "Estado" en la cabecera, pese a que el mockup lo
+  muestra en desktop/tablet junto al buscador (decisión confirmada con el
+  usuario en la issue #276): el único filtro de Estado vive en
+  `FilterBar`, para no tener dos controles gobernando el mismo filtro.
+
+---
+
+## 20.11 SegmentTabs
+
+Control segmentado tipo píldora — issue #276, mockup
+`F055_SegmentTabs.png`. Cambia estado local dentro de la misma pantalla
+(p. ej. las pestañas Entrenadores/Deportistas/Familias de
+`/admin/personas`), a diferencia de `TopTabs` (§9), que navega por `href`.
+
+### Reglas
+
+- Pestaña activa: fondo verde institucional sólido, texto blanco.
+- Pestañas inactivas: fondo blanco, borde gris, texto secundario.
+- Forma de píldora (`rounded-full`), nunca el indicador inferior de
+  `TopTabs`.
+
+---
+
+## 20.12 FilterBar
+
+Barra de filtros por pestaña — issue #276, mockup `F055_FilterBar.png` /
+`F051_Personas_*.png`. Cada pantalla decide sus propios filtros (columnas
+distintas por pestaña, ver la propia issue #276): Entrenadores y Familias
+usan Equipo/Temporada/Estado; Deportistas usa Temporada/Categoría/Equipo/
+Estado.
+
+### Anatomía
+
+- Un `<select>` por filtro, con su etiqueta encima.
+- Contador de resultados a la derecha ("N resultados").
+
+### Reglas
+
+- Cada cambio se aplica al momento, sin botón "Filtrar" (mismo criterio
+  que `FiltrosCuadrante`, §11).
+- No incluye "Ordenar por" ni "Limpiar filtros" salvo que una pantalla
+  concreta los necesite de verdad — el mockup de componente (F055) los
+  muestra como variante posible, no como parte obligatoria.
+
+---
+
+## 20.13 DataTable
+
+Tabla administrativa — issue #276 (primera implementación; referencia
+para las Fases 4.5/4.6 de la épica #72, issues #206/#207), mockup
+`F055_DataTable.png`. Ver también DESIGN.md §12.
+
+### Anatomía
+
+| Zona | Regla |
+|-------|-------|
+| Cabecera | Fondo marfil, texto 12px semibold, ordenable por columna (`ChevronUp`/`ChevronDown`/`ChevronsUpDown`) |
+| Filas | 44–52px de alto, hover suave |
+| Acciones | Alineadas a la derecha, iconos sin fondo ni contenedor |
+| Paginación | Client-side, pie de tabla con página actual y flechas |
+| Móvil (`md:hidden`) | Tarjetas (una por fila) en vez de tabla — nunca scroll horizontal de una tabla completa |
+
+### Reglas
+
+- Nunca convertir la tabla en tarjetas en desktop (§12).
+- La vista de tarjetas móvil se monta a la vez que la tabla, oculta por
+  CSS (`hidden md:table` / `md:hidden`) — mismo patrón que
+  `WeekGridDesktop`/`WeekGridMobile` (§11) y `TopTabs`/`BottomNav` (§21):
+  nunca decidir por `matchMedia` para no parpadear al hidratar.
+- Ordenación y paginación son enteramente client-side — sin llamada a
+  servidor; pensado para listados de escala de club, no miles de filas.
+
+---
 
 # 21. Navegación responsive
 
