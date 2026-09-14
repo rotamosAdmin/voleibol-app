@@ -1737,7 +1737,8 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
     "email" "text" NOT NULL,
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "password_hash" "text"
+    "password_hash" "text",
+    "ultimo_login_en" timestamp with time zone
 );
 
 

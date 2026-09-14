@@ -76,6 +76,16 @@ async function contarSesiones(perfilId: string): Promise<number> {
   })
 }
 
+async function ultimoLoginDe(perfilId: string): Promise<Date | null> {
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ ultimo_login_en: string | null }>(
+      'select ultimo_login_en from usuarios where id = $1',
+      [perfilId]
+    )
+    return rows[0].ultimo_login_en ? new Date(rows[0].ultimo_login_en) : null
+  })
+}
+
 describe('iniciarSesion', () => {
   it('con contraseña incorrecta devuelve credenciales inválidas y no crea sesión', async () => {
     const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
@@ -84,6 +94,7 @@ describe('iniciarSesion', () => {
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
     expect(await contarSesiones(id)).toBe(0)
+    expect(await ultimoLoginDe(id)).toBeNull()
 
     await borrarUsuarioDePrueba(id)
   })
@@ -95,6 +106,7 @@ describe('iniciarSesion', () => {
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
     expect(await contarSesiones(id)).toBe(0)
+    expect(await ultimoLoginDe(id)).toBeNull()
 
     await borrarUsuarioDePrueba(id)
   })
@@ -106,6 +118,21 @@ describe('iniciarSesion', () => {
 
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('con credenciales correctas actualiza ultimo_login_en (issue #275)', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    expect(await ultimoLoginDe(id)).toBeNull()
+
+    const antes = new Date()
+    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(email, PASSWORD_CORRECTA))
+
+    expect(resultado).toEqual({ ok: true })
+    const ultimoLogin = await ultimoLoginDe(id)
+    expect(ultimoLogin).not.toBeNull()
+    expect(ultimoLogin!.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000)
 
     await borrarUsuarioDePrueba(id)
   })

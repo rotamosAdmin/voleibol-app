@@ -49,6 +49,13 @@ export async function iniciarSesion(email: string, contrasena: string): Promise<
   }
 
   await crearSesion(perfil.id)
+
+  // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
+  // no sirve porque destruirSesion() borra la fila al hacer logout.
+  await conTransaccion(async (client) => {
+    await client.query('update usuarios set ultimo_login_en = now() where id = $1', [perfil.id])
+  }, perfil.id)
+
   return { ok: true }
 }
 
