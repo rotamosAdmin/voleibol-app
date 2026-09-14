@@ -574,8 +574,9 @@ Acciones alineadas a la derecha.
 
 No convertir tablas en tarjetas.
 
-Componente `DataTable`: se construye en la Fase 4.5 de la épica #72
-(issue #206), no en esta issue.
+Componente `DataTable`: construido en la issue #276 (épica #24,
+F-005.1 · Módulo Personas), no en la Fase 4.5 de la épica #72
+(issue #206) como se planeó originalmente — ver detalle en §20.13.
 
 ---
 
