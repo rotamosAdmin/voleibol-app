@@ -74,6 +74,10 @@ Y, a partir de la Fase 4.2/4.5 de la épica #72: TrainingCard, GridCalendar,
 DataTable, Modal (issue #203 — diálogo para selectores que no caben inline
 en una tarjeta estrecha).
 
+Y, desde la issue #276 (épica #24, F-005.1 · Módulo Personas — construyó
+`DataTable` por primera vez, antes de lo previsto en la Fase 4.5):
+AdminPageHeader, SegmentTabs, FilterBar.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
 únicamente `lucide-react`.

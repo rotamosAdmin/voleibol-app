@@ -35,7 +35,7 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
     }
 
     if (seleccionados.length === 0) {
-      setError('Selecciona al menos un jugador para vincular a la familia.')
+      setError('Selecciona al menos un deportista para vincular a la familia.')
       return
     }
 
@@ -65,36 +65,29 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
   }
 
   return (
-    <form
-      onSubmit={invitar}
-      className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-4"
-    >
-      <div className="w-full sm:w-auto">
-        <FormField label="Nombre" htmlFor="familia-nombre">
-          <input
-            id="familia-nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            placeholder="Marta García"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
-      </div>
+    <form onSubmit={invitar} className="flex flex-col gap-3">
+      <FormField label="Nombre" htmlFor="familia-nombre">
+        <input
+          id="familia-nombre"
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          placeholder="Marta García"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+        />
+      </FormField>
 
-      <div className="w-full sm:w-auto">
-        <FormField label="Email" htmlFor="familia-email">
-          <input
-            id="familia-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="marta.garcia@email.com"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
-      </div>
+      <FormField label="Email" htmlFor="familia-email">
+        <input
+          id="familia-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="marta.garcia@email.com"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+        />
+      </FormField>
 
-      <div className="flex w-full flex-col gap-2 sm:w-auto">
+      <div className="flex flex-col gap-2">
         <SecondaryButton type="button" onClick={() => setModalAbierto(true)}>
           Seleccionar hijos
         </SecondaryButton>
@@ -107,23 +100,23 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
         )}
       </div>
 
-      <PrimaryButton type="submit" disabled={guardando}>
-        {guardando ? 'Enviando invitación…' : 'Invitar familia'}
-      </PrimaryButton>
-
-      {error && <p className="w-full text-sm font-body text-danger">{error}</p>}
+      {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && (
-        <p className="w-full text-sm font-body text-success">
+        <p className="text-sm font-body text-success">
           Invitación enviada. Recibirá un email para crear su contraseña.
         </p>
       )}
+
+      <PrimaryButton type="submit" disabled={guardando} className="self-end">
+        {guardando ? 'Enviando invitación…' : 'Invitar familia'}
+      </PrimaryButton>
 
       {modalAbierto && (
         <Modal titulo="Seleccionar hijos" onCerrar={() => setModalAbierto(false)}>
           <div className="flex flex-col gap-2">
             {jugadoresDisponibles.length === 0 && (
               <p className="text-sm font-body text-text-secondary">
-                Todavía no hay ningún jugador dado de alta para vincular.
+                Todavía no hay ningún deportista dado de alta para vincular.
               </p>
             )}
             <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">

@@ -59,7 +59,7 @@ voleibol-app/
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── lib/design/                 # Design tokens (colores, espaciado, tipografía, radios) — épica #72, issue #96. Fuente única de verdad de docs/DESIGN.md; los colores se replican en @theme (app/globals.css) para las utilidades de Tailwind.
 ├── lib/design/useHrefActivo.ts # Hook `usePathname()` + "href más específico que encaje" — issue #228, extraído de TopTabs para que TopTabs y BottomNav compartan la misma lógica de ruta activa (docs/DESIGN.md §21) sin duplicarla.
-├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, BottomNav, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector, TrainingCard, WeekGridDesktop, WeekGrid, WeekGridMobile, DiaColumnaCuadrante, Modal, ActionRow, CounterField, TrainingSessionHeader, VolleyballIcon) — épica #72, issues #96, #203, #219, #224 y #228. Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1) y, desde la issue #203 (Fase 4.2), desde app/entrenador/layout.tsx, app/admin/layout.tsx y las 3 pantallas de cuadrante — el resto de app/admin y app/entrenador sigue sin migrar (llega con el resto de las Fases 4.x de la épica).
+├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, BottomNav, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector, TrainingCard, WeekGridDesktop, WeekGrid, WeekGridMobile, DiaColumnaCuadrante, Modal, ActionRow, CounterField, TrainingSessionHeader, VolleyballIcon, AdminPageHeader, SegmentTabs, FilterBar, DataTable) — épica #72 (issues #96, #203, #219, #224, #228) y épica #24 (issue #276, que construyó AdminPageHeader/SegmentTabs/FilterBar/DataTable antes de lo previsto en la Fase 4.5 de la épica #72). Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1), desde la issue #203 (Fase 4.2) en app/entrenador/layout.tsx/app/admin/layout.tsx y las 3 pantallas de cuadrante, y desde la issue #276 en app/admin/personas — el resto de app/admin y app/entrenador sigue sin migrar (llega con el resto de las Fases 4.x de la épica #72).
 ├── components/ui/BottomNav.tsx # Navegación inferior fija de móvil (issue #228, docs/DESIGN.md §21) — sustituye a TopTabs por debajo de md en Entrenador; mismas rutas, etiqueta corta e icono por acceso (Home/CalendarDays/Zap/TriangleAlert). Usa lib/design/useHrefActivo.ts, igual que TopTabs.
 ├── components/ui/TrainingSessionHeader.tsx # Cabecera de la pantalla de sesión (issue #224) — distinta de TrainingCard (exclusiva de la lista de Hoy): balón + equipo a gran tamaño, sin eje horario ni ChevronRight. VolleyballIcon.tsx es SVG propio (geometría calcada de public/Mocks/BalonVoley.svg, `fill="currentColor"`) porque lucide-react no tiene icono de balón de voleibol.
 ├── components/ui/ActionRow.tsx # Fila de dos acciones secundarias de igual peso visual (reasignar/incidencia) — issue #224, docs/DESIGN.md §20.5.
@@ -89,8 +89,7 @@ voleibol-app/
 │   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000); disponibilidad a dos niveles con incidencia automática al cerrar (issue #258)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
-│   │   ├── entrenadores/        # Invitar (entrenador o admin), activar/desactivar, restablecer contraseña
-│   │   ├── jugadores/           # Invitar jugador (issue #250, POST /api/jugadores — ruta propia, no /api/entrenadores), activar/desactivar, restablecer contraseña; alimenta la lista de "jugadores disponibles" para fichar por equipo de admin/equipos/[id]
+│   │   ├── personas/            # Módulo Personas (issue #276, épica #24 F-005.1): pestañas Entrenadores/Deportistas/Familias sobre AdminPageHeader+SegmentTabs+FilterBar+DataTable — sustituye a las antiguas entrenadores/, jugadores/ y familias/; alta contextual reutiliza POST /api/entrenadores, /api/jugadores y /api/familias sin tocarlas; alimenta también la lista de "jugadores disponibles" para fichar por equipo de admin/equipos/[id]
 │   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   ├── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
@@ -172,9 +171,9 @@ tienen necesidades de entorno incompatibles entre sí:
   `SupabaseClient` — y por eso no necesitan el mock de `next/headers` que sí
   exige invocar un Route Handler o una Server Action; excepciones propias:
   `tests/lib/conTransaccion.test.ts` (techdebt #149, habla con Postgres
-  directamente vía `lib/db/pool.ts`) y `tests/lib/entrenadoresActions.test.ts`
-  (techdebt #151, invoca directamente una Server Action de
-  `app/admin/entrenadores/actions.ts` con el helper `accionComo()` de
+  directamente vía `lib/db/pool.ts`) y `tests/lib/personasActions.test.ts`
+  (techdebt #151, issue #276, invoca directamente una Server Action de
+  `app/admin/personas/actions.ts` con el helper `accionComo()` de
   `tests/setup/peticionComo.ts` — sí necesita el mock de `next/headers`
   porque esas acciones leen la sesión con `crearClienteSupabaseServidor()`))
   hablan por red con un Supabase **local real**
@@ -310,8 +309,7 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
        ├─ /admin/equipos[/:id]                                   ├─ /entrenador/sesion/:id (contadores de balones)
        ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
        ├─ /admin/horarios                                        ├─ /entrenador/incidencia/nueva
-       ├─ /admin/entrenadores                                    └─ /entrenador/cuadrante  (solo lectura)
-       ├─ /admin/jugadores
+       ├─ /admin/personas (Entrenadores/Deportistas/Familias)     └─ /entrenador/cuadrante  (solo lectura)
        ├─ /admin/cuadrante[/importar]
        ├─ /admin/reasignaciones
        ├─ /admin/estadisticas
@@ -383,7 +381,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) — `FormularioHorario`/`FilaHorario` también llaman a `comprobarSolapamientoHorarios` del módulo equipos (issue #164), sin duplicarla, solo para el aviso "mismo equipo, otra cancha" (esta pantalla sigue sin comprobar colisión de cancha, a diferencia de la ficha de equipo) | `FormularioHorario`, `FilaHorario` |
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
-| Entrenadores | `app/admin/entrenadores/actions.ts` | `actualizarNombreEntrenador`, `alternarActivoEntrenador` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151), `enviarEnlaceRestablecerContrasena` (mecanismo propio desde la 120.3, issue #179) | `FilaEntrenador` (`FormularioEntrenador` seguía fuera de alcance: usa `fetch()` a `/api/entrenadores`, nunca el SDK) |
+| Personas | `app/admin/personas/actions.ts` | `actualizarDatosPersona`, `alternarActivoPersona` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151) y `enviarEnlaceRestablecerContrasenaPersona` (mecanismo propio desde la 120.3, issue #179) — issue #276 (épica #24), sustituye a los antiguos `app/admin/{entrenadores,jugadores,familias}/actions.ts` (idénticos salvo el nombre: `usuarios.id` ya identifica a la persona sin necesidad de una función por rol) | `PersonasExplorer` (`FormularioEntrenador`/`FormularioJugador`/`FormularioFamilia` siguen fuera de alcance: usan `fetch()` a `/api/entrenadores`/`/api/jugadores`/`/api/familias`, nunca el SDK) |
 | Incidencias (admin) | `app/admin/incidencias/actions.ts` | `actualizarEstadoIncidencia` (vía `lib/db/`, techdebt #156) | `FilaIncidencia` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156; `crearIncidencia` también sube la foto a Storage desde la sub-issue 120.5, issue #181 — ver sección "Autenticación") | `FormularioIncidencia` |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
@@ -643,16 +641,16 @@ en `tests/lib/incidenciasActions.test.ts`, sección "subida de foto".
 
 **Gestión de entrenadores y acceso a `perfiles` (hoy `usuarios`/`personas`)/`historial_intentos_acceso_bloqueado`
 vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
-`app/api/entrenadores/route.ts` y `app/admin/entrenadores/actions.ts`
-consultan esas tablas con SQL directo (`lib/db/conTransaccion()`) en vez
-de PostgREST. Como esa conexión corre como el
-dueño de las tablas (`postgres`), Postgres la exime de RLS por completo (ver
-`docs/DATABASE.md`, sección "Driver Postgres directo"): `actualizarNombreEntrenador`/
-`alternarActivoEntrenador` (`app/admin/entrenadores/actions.ts`) y la
-invitación de `app/api/entrenadores/route.ts` comprueban ahora `es_admin()`
-explícitamente antes de escribir, sustituyendo la protección que antes daba
-solo la policy `Solo el admin gestiona perfiles` (renombrada a `Solo el admin
-gestiona usuarios` con la techdebt #247).
+`app/api/entrenadores/route.ts` y (desde la issue #276) `app/admin/personas/actions.ts`
+(antes `app/admin/entrenadores/actions.ts`) consultan esas tablas con SQL
+directo (`lib/db/conTransaccion()`) en vez de PostgREST. Como esa conexión
+corre como el dueño de las tablas (`postgres`), Postgres la exime de RLS por
+completo (ver `docs/DATABASE.md`, sección "Driver Postgres directo"):
+`actualizarDatosPersona`/`alternarActivoPersona` (`app/admin/personas/actions.ts`)
+y la invitación de `app/api/entrenadores/route.ts` comprueban ahora
+`es_admin()` explícitamente antes de escribir, sustituyendo la protección
+que antes daba solo la policy `Solo el admin gestiona perfiles` (renombrada
+a `Solo el admin gestiona usuarios` con la techdebt #247).
 
 **Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/equipos/actions.ts`
 y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_planificados`
@@ -785,7 +783,7 @@ la #157/119.9), porque no existe ningún mecanismo que fije
   `es_admin()` ya satisface ambas policies), `app/admin/page.tsx`,
   `app/admin/pabellones/page.tsx`, `app/admin/horarios/page.tsx`,
   `app/admin/equipos/page.tsx`, `app/admin/equipos/[id]/page.tsx`,
-  `app/admin/entrenadores/page.tsx` y `app/admin/incidencias/page.tsx` —
+  `app/admin/personas/page.tsx` y `app/admin/incidencias/page.tsx` —
   todas las páginas admin repiten `es_admin()` explícito aunque ya estén
   detrás del guard de `admin/layout.tsx`, mismo criterio que
   estadísticas/reasignaciones (#156).

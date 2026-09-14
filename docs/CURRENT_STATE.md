@@ -58,7 +58,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 ### Archivos principales
 
 - `app/api/jugadores/route.ts`
-- `app/admin/jugadores`
+- `app/admin/personas` (pestaña Deportistas)
 - `app/jugador`
 - `lib/jugador/obtenerFichaJugador.ts`
 
@@ -81,7 +81,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 ### Archivos principales
 
 - `app/api/familias/route.ts`
-- `app/admin/familias`
+- `app/admin/personas` (pestaña Familias)
 - `app/familia`
 - `lib/familia/obtenerHijosFamilia.ts`
 
@@ -228,34 +228,31 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
-## Entrenadores
+## Personas
 
 **Estado:** Implementado
 
-- Invitación por email (opción de invitar como administrador en vez de entrenador)
-- Activar y desactivar perfiles
-- Restablecimiento de contraseña
+Módulo único (`/admin/personas`, issue #276, épica #24 F-005.1) que
+sustituye a las antiguas pantallas separadas de Entrenadores, Jugadores y
+Familias:
 
----
-
-## Jugadores
-
-**Estado:** Implementado
-
-- Invitación por email
-- Activar y desactivar perfiles
-- Restablecimiento de contraseña
-- Alimenta la lista de "jugadores disponibles" para fichar por equipo (ficha de equipo, Admin)
-
----
-
-## Familias
-
-**Estado:** Implementado
-
-- Invitación por email, vinculando en el mismo alta uno o varios jugadores ya existentes
-- Activar y desactivar perfiles
-- Restablecimiento de contraseña
+- Pestañas Entrenadores / Deportistas / Familias (mismo buscador, cambia el
+  placeholder según la pestaña activa) sobre una tabla común (`DataTable`)
+  con columnas propias por pestaña y filtros propios por pestaña
+  (`FilterBar`: Equipo/Temporada/Estado en Entrenadores y Familias;
+  Temporada/Categoría/Equipo/Estado en Deportistas)
+- Alta contextual por pestaña ("+ Nuevo entrenador"/"+ Nuevo deportista"/
+  "+ Nueva familia"), reutilizando sin cambios los flujos de invitación por
+  email ya existentes (`POST /api/entrenadores`, `/api/jugadores`,
+  `/api/familias` — invitación de familia vincula en el mismo alta uno o
+  varios deportistas ya existentes)
+- Editar nombre/teléfono, activar/desactivar perfiles y reenviar el enlace
+  de restablecimiento de contraseña, para cualquiera de las tres pestañas
+- Columna "Incidencias" con dato real solo en Entrenadores (vía
+  `incidencias.reportado_por`) — Deportistas y Familias muestran "—", sin
+  relación incidencia↔jugador/familia todavía
+- Alimenta la lista de "jugadores disponibles" para fichar por equipo
+  (ficha de equipo, Admin)
 
 ---
 

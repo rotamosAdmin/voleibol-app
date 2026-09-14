@@ -1,0 +1,53 @@
+import { ReactNode } from 'react'
+
+type FilterBarFiltro = {
+  id: string
+  etiqueta: string
+  icono?: ReactNode
+  opciones: readonly { value: string; label: string }[]
+}
+
+type FilterBarProps = {
+  filtros: readonly FilterBarFiltro[]
+  valores: Record<string, string>
+  onCambiar: (id: string, valor: string) => void
+  resultados?: number
+}
+
+/**
+ * Barra de filtros por pestaña — issue #276, mockup `F055_FilterBar.png` /
+ * `F051_Personas_*.png`. Solo el subconjunto que usan las pantallas de
+ * Personas (selects + contador de resultados): la variante ampliada del
+ * mockup de componente (con "Ordenar por"/"Limpiar filtros") no la pide
+ * ninguna pantalla todavía — no se añade sin un uso real.
+ */
+export default function FilterBar({ filtros, valores, onCambiar, resultados }: FilterBarProps) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-line bg-surface p-4">
+      <div className="flex flex-wrap gap-4">
+        {filtros.map((filtro) => (
+          <div key={filtro.id} className="flex flex-col gap-1">
+            <span className="flex items-center gap-1.5 text-sm font-medium font-body text-ink">
+              {filtro.icono}
+              {filtro.etiqueta}
+            </span>
+            <select
+              value={valores[filtro.id] ?? ''}
+              onChange={(e) => onCambiar(filtro.id, e.target.value)}
+              className="h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+            >
+              {filtro.opciones.map((opcion) => (
+                <option key={opcion.value} value={opcion.value}>
+                  {opcion.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+      {resultados !== undefined && (
+        <p className="text-sm font-body text-text-secondary">{resultados} resultados</p>
+      )}
+    </div>
+  )
+}
