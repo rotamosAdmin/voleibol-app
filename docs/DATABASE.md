@@ -250,6 +250,17 @@ Principios:
 | cancelar_ocurrencia_horario | Cancelar entrenamiento futuro |
 | deshacer_cancelacion_ocurrencia | Restaurar ocurrencia |
 
+`horarios_planificados.fusionado_con_id` (issue #259) enlaza, en ambos
+sentidos, dos horarios del mismo equipo que se solapan en otra cancha del
+mismo pabellón (motivo `'equipo'` de `comprobar_conflicto_horario`, issue
+#164) cuando el admin decide que son en realidad un único entrenamiento
+repartido en dos pistas. No fusiona `canchas`/`pabellones` como recurso: cada
+horario conserva su propio `cancha_id`, son dos pistas físicamente
+independientes que solo se presentan juntas. Solo se ofrece la fusión cuando
+hay exactamente un conflicto `'equipo'` — con más de uno se mantiene el aviso
+de solo lectura. El efecto de la fusión sobre la generación de sesiones, el
+cuadrante y el reparto de balones es la issue #261, no esta.
+
 ---
 
 ## Cuadrante

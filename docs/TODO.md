@@ -276,6 +276,35 @@ Evita introducir cambios innecesarios en la lógica de estadísticas.
 
 ---
 
+### Sugerir dividir canchas fusionadas al recolocar entrenamientos por incidencia
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Cuando la futura gestión de incidencias de pabellones/canchas (indisponibilidad,
+recolocación de entrenamientos) busque huecos libres, debe tener en cuenta que
+un horario marcado como fusionado (issue #259, columna
+`horarios_planificados.fusionado_con_id`) son dos pistas físicamente
+independientes presentadas como un único entrenamiento — no una fusión real de
+la infraestructura. Por tanto, dividirlas de nuevo para liberar una de las dos
+como hueco nuevo debe ser una de las soluciones que la aplicación proponga,
+no solo mover entrenamientos enteros a otro pabellón/franja.
+
+**Archivos afectados**
+
+- Futura pantalla/lógica de gestión de incidencias de pabellones/canchas (sin
+  implementar todavía)
+- horarios_planificados / sesiones (relación de fusión ya existente desde #259)
+
+**Impacto**
+
+Evita que la recolocación automática de entrenamientos ignore una fuente de
+huecos disponible (dividir una fusión existente) precisamente porque el modelo
+de datos no distingue "fusión de presentación" de "fusión física".
+
+---
+
 ### Resolver la condición de carrera en entrenamientos puntuales
 
 **Prioridad:** Baja

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorarioEquipo from '@/app/admin/equipos/[id]/FormularioHorarioEquipo'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/equipos/[id]/actions'
@@ -49,6 +49,14 @@ function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHA
 
 async function abrirFormulario(usuario: ReturnType<typeof userEvent.setup>) {
   await usuario.click(screen.getByRole('button', { name: /Añadir horario planificado/ }))
+}
+
+// El formulario ya tiene su propio botón "Cancelar" (cierra el formulario) —
+// hay que acotar la búsqueda al modal de fusión para no toparse con esa
+// ambigüedad al pedir el "Cancelar" del modal (issue #259).
+function botonDelModalFusion(nombre: string): HTMLElement {
+  const cabecera = screen.getByText('Coincide con otro horario del equipo')
+  return within(cabecera.parentElement as HTMLElement).getByRole('button', { name: nombre })
 }
 
 // Rellena los campos obligatorios salvo hora/horaFin, que cada test decide
@@ -171,7 +179,70 @@ describe('FormularioHorarioEquipo', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('issue #164: si el propio equipo ya tiene otro horario en otra cancha, avisa sin bloquear — confirmado, crea igual', async () => {
+  const CONFLICTO_EQUIPO_UNICO = {
+    id: 'horario-otra-cancha',
+    dia_semana: 1,
+    hora_inicio: '18:30:00',
+    duracion_minutos: 60,
+    vigente_desde: '2000-01-01',
+    vigente_hasta: null,
+    equipos: { nombre: 'Alevín A' },
+    motivo: 'equipo' as const,
+  }
+
+  async function prepararConflictoEquipoUnico(usuario: ReturnType<typeof userEvent.setup>) {
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [CONFLICTO_EQUIPO_UNICO] })
+  }
+
+  it('issue #259: con exactamente un conflicto de equipo, pregunta con el modal de fusión y "Son entrenamientos independientes" crea sin fusionar', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararConflictoEquipoUnico(usuario)
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+
+    expect(await screen.findByText('Coincide con otro horario del equipo')).toBeInTheDocument()
+    await usuario.click(botonDelModalFusion('Son entrenamientos independientes'))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: null }))
+  })
+
+  it('issue #259: elegir "Es un único entrenamiento en dos pistas" crea con fusionarConId a la pareja', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararConflictoEquipoUnico(usuario)
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(
+      expect.objectContaining({ fusionarConId: 'horario-otra-cancha' })
+    )
+  })
+
+  it('issue #259: cancelar el modal de fusión no crea nada', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararConflictoEquipoUnico(usuario)
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Cancelar'))
+
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('issue #164: con más de un conflicto de equipo simultáneo, la fusión es ambigua y se mantiene el aviso de confirm()', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
     renderFormulario()
@@ -183,16 +254,8 @@ describe('FormularioHorarioEquipo', () => {
     vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
       ok: true,
       existentes: [
-        {
-          id: 'horario-otra-cancha',
-          dia_semana: 1,
-          hora_inicio: '18:30:00',
-          duracion_minutos: 60,
-          vigente_desde: '2000-01-01',
-          vigente_hasta: null,
-          equipos: { nombre: 'Alevín A' },
-          motivo: 'equipo',
-        },
+        CONFLICTO_EQUIPO_UNICO,
+        { ...CONFLICTO_EQUIPO_UNICO, id: 'horario-otra-cancha-2', equipos: { nombre: 'Alevín A' } },
       ],
     })
     vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
@@ -201,39 +264,8 @@ describe('FormularioHorarioEquipo', () => {
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('en otra cancha que se solapa'))
-    expect(crearHorarioEquipo).toHaveBeenCalled()
-  })
-
-  it('issue #164: si el propio equipo ya tiene otro horario en otra cancha y se cancela la confirmación, no crea nada', async () => {
-    const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
-    renderFormulario()
-    await abrirFormulario(usuario)
-    await elegirPabellonYEntrenador(usuario, 'pab-1')
-    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
-    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:30' } })
-
-    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({
-      ok: true,
-      existentes: [
-        {
-          id: 'horario-otra-cancha',
-          dia_semana: 1,
-          hora_inicio: '18:30:00',
-          duracion_minutos: 60,
-          vigente_desde: '2000-01-01',
-          vigente_hasta: null,
-          equipos: { nombre: 'Alevín A' },
-          motivo: 'equipo',
-        },
-      ],
-    })
-
-    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
-
-    await waitFor(() => expect(confirm).toHaveBeenCalled())
-    expect(crearHorarioEquipo).not.toHaveBeenCalled()
-    expect(routerRefresh).not.toHaveBeenCalled()
+    expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: null }))
   })
 
   it('camino feliz: crea el horario con los datos del formulario y refresca', async () => {

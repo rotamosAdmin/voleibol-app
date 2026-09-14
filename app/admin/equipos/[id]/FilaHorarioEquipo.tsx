@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
+import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
+import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
@@ -103,6 +105,7 @@ export default function FilaHorarioEquipo({
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
+  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -168,9 +171,21 @@ export default function FilaHorarioEquipo({
     }
 
     // Issue #164: el propio equipo ya tiene otro horario planificado a la
-    // vez en otra cancha — no bloquea, solo se pide confirmación.
+    // vez en otra cancha — no bloquea. Issue #259: con exactamente un
+    // conflicto se pregunta si es un único entrenamiento fusionado; con más
+    // de uno la fusión sería ambigua y se mantiene el aviso de siempre.
     const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
-    if (conflictosEquipo.length > 0) {
+    let fusionarConId: string | null = null
+    if (conflictosEquipo.length === 1) {
+      const decision = await pedirDecisionFusion(conflictosEquipo[0])
+      if (decision.decision === 'cancelar') {
+        setProcesando(false)
+        return
+      }
+      if (decision.decision === 'fusionar') {
+        fusionarConId = decision.horarioParejaId
+      }
+    } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo.map((c: any) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
       const seguro = confirm(
         `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`
@@ -202,6 +217,7 @@ export default function FilaHorarioEquipo({
       duracionMinutos: duracionNum,
       canchaId,
       entrenadorId,
+      fusionarConId,
     })
 
     if (!resultado.ok) {
@@ -284,6 +300,7 @@ export default function FilaHorarioEquipo({
         {conflicto && (
           <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
         )}
+        {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
       </div>
     )
   }

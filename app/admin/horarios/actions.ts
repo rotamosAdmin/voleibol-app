@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { fusionarHorarios, actualizarFusionHorario } from '@/lib/db/fusionHorarios'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
@@ -12,6 +13,8 @@ type DatosHorario = {
   diaSemana: number
   horaInicio: string
   entrenadorId: string
+  // Issue #259: ver la misma opción en app/admin/equipos/[id]/actions.ts.
+  fusionarConId?: string | null
 }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
@@ -25,11 +28,16 @@ export async function crearHorario(datos: DatosHorario): Promise<ResultadoHorari
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      await client.query(
+      const { rows: nuevo } = await client.query<{ id: string }>(
         `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, entrenador_habitual_id)
-         values ($1, $2, $3, $4, $5)`,
+         values ($1, $2, $3, $4, $5)
+         returning id`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.entrenadorId]
       )
+
+      if (datos.fusionarConId) {
+        await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
+      }
       return true
     }, usuarioId)
 
@@ -55,6 +63,8 @@ export async function guardarHorario(horarioId: string, datos: DatosHorario): Pr
           where id = $6`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.entrenadorId, horarioId]
       )
+
+      await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
       return true
     }, usuarioId)
 

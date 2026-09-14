@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
+import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
@@ -86,6 +88,7 @@ export default function FormularioHorarioEquipo({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
+  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -160,9 +163,21 @@ export default function FormularioHorarioEquipo({
 
     // Issue #164: el propio equipo ya tiene otro horario planificado a la
     // vez en otra cancha — no bloquea (un equipo puede desdoblarse en dos
-    // pistas a propósito), solo se pide confirmación.
+    // pistas a propósito). Issue #259: si es exactamente un conflicto, se
+    // pregunta si es en realidad un único entrenamiento fusionado en dos
+    // pistas; con más de uno la fusión sería ambigua y se mantiene el aviso.
     const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
-    if (conflictosEquipo.length > 0) {
+    let fusionarConId: string | null = null
+    if (conflictosEquipo.length === 1) {
+      const decision = await pedirDecisionFusion(conflictosEquipo[0])
+      if (decision.decision === 'cancelar') {
+        setGuardando(false)
+        return
+      }
+      if (decision.decision === 'fusionar') {
+        fusionarConId = decision.horarioParejaId
+      }
+    } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo
         .map((c: any) => `${nombreDia(c.dia_semana)} de ${c.hora_inicio.slice(0, 5)} a ${
           minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
@@ -184,6 +199,7 @@ export default function FormularioHorarioEquipo({
       horaInicio: hora,
       duracionMinutos: duracionNum,
       entrenadorId,
+      fusionarConId,
     })
 
     setGuardando(false)
@@ -284,6 +300,7 @@ export default function FormularioHorarioEquipo({
         </p>
       )}
       {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+      {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
     </form>
   )
 }

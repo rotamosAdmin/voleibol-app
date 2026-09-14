@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { nombreDia } from '@/lib/diasSemana'
 import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
+import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
+import ModalFusionCanchas from './ModalFusionCanchas'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 import { crearHorario } from './actions'
 
@@ -46,6 +48,7 @@ export default function FormularioHorario({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
+  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -61,11 +64,14 @@ export default function FormularioHorario({
 
     // Issue #164: el propio equipo ya tiene otro horario planificado a la
     // vez en otra cancha — no bloquea (un equipo puede desdoblarse en dos
-    // pistas a propósito), solo se pide confirmación. Este formulario no
-    // comprueba (ni antes lo hacía) el conflicto de cancha — ver
-    // FormularioHorarioEquipo.tsx para ese caso, que sí bloquea.
+    // pistas a propósito). Issue #259: con exactamente un conflicto se
+    // pregunta si es un único entrenamiento fusionado; con más de uno la
+    // fusión sería ambigua y se mantiene el aviso de siempre. Este
+    // formulario no comprueba (ni antes lo hacía) el conflicto de cancha —
+    // ver FormularioHorarioEquipo.tsx para ese caso, que sí bloquea.
     const diaSemanaNum = Number(diaSemana)
     const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, undefined, equipoId)
+    let fusionarConId: string | null = null
     if (resultadoConsulta.ok) {
       const inicioNuevo = aMinutos(horaInicio)
       const finNuevo = inicioNuevo + DURACION_POR_DEFECTO
@@ -75,7 +81,16 @@ export default function FormularioHorario({
         const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_POR_DEFECTO)
         return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
       })
-      if (conflictosEquipo.length > 0) {
+      if (conflictosEquipo.length === 1) {
+        const decision = await pedirDecisionFusion(conflictosEquipo[0])
+        if (decision.decision === 'cancelar') {
+          setGuardando(false)
+          return
+        }
+        if (decision.decision === 'fusionar') {
+          fusionarConId = decision.horarioParejaId
+        }
+      } else if (conflictosEquipo.length > 1) {
         const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
         const seguro = confirm(
           `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente este?`
@@ -93,6 +108,7 @@ export default function FormularioHorario({
       diaSemana: Number(diaSemana),
       horaInicio,
       entrenadorId,
+      fusionarConId,
     })
 
     setGuardando(false)
@@ -125,6 +141,7 @@ export default function FormularioHorario({
         </button>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
+      {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
     </form>
   )
 }
