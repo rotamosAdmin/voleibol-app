@@ -232,6 +232,103 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
   })
 })
 
+describe('fusión de canchas (issue #259)', () => {
+  it('crearHorarioEquipo con fusionarConId enlaza el nuevo horario y su pareja en ambos sentidos', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja)
+
+    const creado = await accionComo('admin', () =>
+      crearHorarioEquipo({
+        equipoId,
+        canchaId,
+        diaSemana: 2,
+        horaInicio: '18:00',
+        duracionMinutos: 90,
+        entrenadorId: idPrincipal,
+        fusionarConId: parejaId,
+      })
+    )
+    expect(creado.ok).toBe(true)
+
+    const { data: nuevo } = await admin
+      .from('horarios_planificados')
+      .select('id, fusionado_con_id')
+      .eq('equipo_id', equipoId)
+      .eq('cancha_id', canchaId)
+      .single()
+    expect(nuevo?.fusionado_con_id).toBe(parejaId)
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.fusionado_con_id).toBe(nuevo!.id)
+  })
+
+  it('guardarHorarioEquipo con fusionarConId null limpia una fusión existente en ambos lados', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+
+    await admin.from('horarios_planificados').update({ fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 2,
+        horaInicio: '18:00',
+        duracionMinutos: 90,
+        canchaId,
+        entrenadorId: idPrincipal,
+        fusionarConId: null,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: fila } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id')
+      .eq('id', horarioId)
+      .single()
+    expect(fila?.fusionado_con_id).toBeNull()
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.fusionado_con_id).toBeNull()
+  })
+
+  it('borrarHorarioEquipo de un horario fusionado limpia el enlace del lado contrario (ON DELETE SET NULL)', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+
+    await admin.from('horarios_planificados').update({ fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const borrado = await accionComo('admin', () => borrarHorarioEquipo(horarioId))
+    expect(borrado).toEqual({ ok: true })
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.fusionado_con_id).toBeNull()
+  })
+})
+
 describe('comprobarSolapamientoHorarios', () => {
   it('issue #164: sin equipoId, no devuelve horarios del mismo equipo en otra cancha (comportamiento preexistente)', async () => {
     const canchaId = await crearCanchaDePrueba()

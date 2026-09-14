@@ -76,6 +76,7 @@ describe('FormularioHorario', () => {
       diaSemana: 2,
       horaInicio: '18:00',
       entrenadorId: 'ent-1',
+      fusionarConId: null,
     })
   })
 
@@ -90,6 +91,44 @@ describe('FormularioHorario', () => {
     await waitFor(() => expect(selectJuntoAEtiqueta('Equipo')).toHaveValue(''))
     expect(selectJuntoAEtiqueta('Día')).toHaveValue('')
     expect(inputJuntoAEtiqueta('Hora')).toHaveValue('')
+  })
+
+  const CONFLICTO_EQUIPO = {
+    id: 'horario-pareja',
+    dia_semana: 2,
+    hora_inicio: '18:00:00',
+    duracion_minutos: 90,
+    vigente_desde: '2000-01-01',
+    vigente_hasta: null,
+    equipos: { nombre: 'Otro equipo' },
+    motivo: 'equipo' as const,
+  }
+
+  it('issue #259: con exactamente un conflicto de equipo, pregunta con el modal de fusión', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await completarCampos(usuario)
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [CONFLICTO_EQUIPO] })
+    vi.mocked(crearHorario).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Es un único entrenamiento en dos pistas' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(crearHorario).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: 'horario-pareja' }))
+  })
+
+  it('issue #259: cancelar el modal de fusión no crea nada', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await completarCampos(usuario)
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [CONFLICTO_EQUIPO] })
+
+    await usuario.click(screen.getByRole('button', { name: 'Añadir horario' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Cancelar' }))
+
+    expect(crearHorario).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
   })
 
   it('si la Server Action devuelve error, lo muestra y no refresca ni vacía el formulario', async () => {

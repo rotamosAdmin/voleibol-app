@@ -1620,6 +1620,11 @@ CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
 ALTER TABLE "public"."historial_reasignaciones" OWNER TO "postgres";
 
 
+-- fusionado_con_id (issue #259): otro horario_planificado del mismo equipo,
+-- en otra cancha del mismo pabellón, con el que este se presenta como un
+-- único entrenamiento. NO fusiona canchas/pabellones como recurso físico —
+-- cada horario conserva su propio cancha_id; son dos pistas independientes
+-- que siguen pudiendo tratarse por separado (ver docs/TODO.md).
 CREATE TABLE IF NOT EXISTS "public"."horarios_planificados" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "equipo_id" "uuid" NOT NULL,
@@ -1631,7 +1636,9 @@ CREATE TABLE IF NOT EXISTS "public"."horarios_planificados" (
     "vigente_hasta" "date",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "duracion_minutos" integer DEFAULT 90 NOT NULL,
-    CONSTRAINT "horarios_planificados_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6)))
+    "fusionado_con_id" "uuid",
+    CONSTRAINT "horarios_planificados_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6))),
+    CONSTRAINT "horarios_planificados_fusion_no_autorreferencia" CHECK (("fusionado_con_id" IS NULL OR "fusionado_con_id" <> "id"))
 );
 
 
@@ -2164,6 +2171,11 @@ ALTER TABLE ONLY "public"."horarios_planificados"
 
 ALTER TABLE ONLY "public"."horarios_planificados"
     ADD CONSTRAINT "horarios_planificados_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_fusionado_con_id_fkey" FOREIGN KEY ("fusionado_con_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
 
 
 

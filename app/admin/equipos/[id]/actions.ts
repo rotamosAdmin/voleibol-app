@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { fusionarHorarios, actualizarFusionHorario } from '@/lib/db/fusionHorarios'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
@@ -149,6 +150,9 @@ export async function crearHorarioEquipo(datos: {
   horaInicio: string
   duracionMinutos: number
   entrenadorId: string
+  // Issue #259: id del horario planificado (mismo equipo, otra cancha del
+  // mismo pabellón) con el que este se fusiona en un único entrenamiento.
+  fusionarConId?: string | null
 }): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -158,11 +162,16 @@ export async function crearHorarioEquipo(datos: {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      await client.query(
+      const { rows: nuevo } = await client.query<{ id: string }>(
         `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
-         values ($1, $2, $3, $4, $5, $6)`,
+         values ($1, $2, $3, $4, $5, $6)
+         returning id`,
         [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.entrenadorId]
       )
+
+      if (datos.fusionarConId) {
+        await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
+      }
       return true
     }, usuarioId)
 
@@ -181,6 +190,7 @@ export async function guardarHorarioEquipo(
     duracionMinutos: number
     canchaId: string
     entrenadorId: string
+    fusionarConId?: string | null
   }
 ): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
@@ -197,6 +207,8 @@ export async function guardarHorarioEquipo(
           where id = $6`,
         [datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.canchaId, datos.entrenadorId, horarioId]
       )
+
+      await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
       return true
     }, usuarioId)
 

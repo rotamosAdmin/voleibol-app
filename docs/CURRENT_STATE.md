@@ -96,7 +96,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Sesiones planificadas
 - Entrenamientos puntuales
 - Generación automática diaria
-- Detección de conflictos horarios (misma cancha, o mismo equipo entrenando a la vez en otra cancha — issue #164; nunca bloquea, solo avisa)
+- Detección de conflictos horarios (misma cancha, siempre solo aviso; o mismo equipo entrenando a la vez en otra cancha del mismo pabellón — issue #164 — donde, si es exactamente un conflicto, se pregunta si es un único entrenamiento fusionado en dos pistas o dos independientes — issue #259, decisión persistida en `horarios_planificados.fusionado_con_id`, sin efecto todavía en la generación de sesiones ni en el cuadrante — issue #261)
 - Duraciones personalizadas
 - Entrenamientos que cruzan medianoche
 - Comentario opcional del entrenador, guardado (columna `observaciones`) únicamente al finalizar el entrenamiento

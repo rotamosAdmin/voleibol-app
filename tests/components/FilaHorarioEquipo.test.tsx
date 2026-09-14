@@ -80,6 +80,14 @@ function botonDelModal(nombre: string): HTMLElement {
   return within(cabecera.parentElement as HTMLElement).getByRole('button', { name: nombre })
 }
 
+// La fila ya tiene su propio botón "Cancelar" (sale de edición) — hay que
+// acotar la búsqueda al modal de fusión para no toparse con esa ambigüedad
+// (issue #259).
+function botonDelModalFusion(nombre: string): HTMLElement {
+  const cabecera = screen.getByText('Coincide con otro horario del equipo')
+  return within(cabecera.parentElement as HTMLElement).getByRole('button', { name: nombre })
+}
+
 describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
   beforeEach(() => {
     routerRefresh.mockClear()
@@ -135,6 +143,7 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
       duracionMinutos: 90,
       canchaId: 'cancha-1',
       entrenadorId: 'ent-nuevo',
+      fusionarConId: null,
     })
     expect(sincronizarEntrenadorSesionPlanificadaHoy).toHaveBeenCalledWith('horario-1', true)
   })
@@ -169,6 +178,75 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
     expect(await screen.findByText('No se ha podido comprobar disponibilidad: fallo de red')).toBeInTheDocument()
     expect(comprobarReasignacionSesionPlanificadaHoy).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
+  })
+})
+
+describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
+  const CONFLICTO_EQUIPO = {
+    id: 'horario-pareja',
+    dia_semana: 1,
+    hora_inicio: '18:00:00',
+    duracion_minutos: 90,
+    vigente_desde: '2000-01-01',
+    vigente_hasta: null,
+    equipos: { nombre: 'Equipo actual' },
+    motivo: 'equipo' as const,
+  }
+
+  beforeEach(() => {
+    routerRefresh.mockClear()
+    vi.mocked(guardarHorarioEquipo).mockReset().mockResolvedValue({ ok: true })
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockReset().mockResolvedValue([])
+  })
+
+  it('con exactamente un conflicto de equipo, "Es un único entrenamiento en dos pistas" guarda con fusionarConId', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({ ok: true, existentes: [CONFLICTO_EQUIPO] })
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(guardarHorarioEquipo).toHaveBeenCalledWith(
+      'horario-1',
+      expect.objectContaining({ fusionarConId: 'horario-pareja' })
+    )
+  })
+
+  it('cancelar el modal de fusión no guarda nada', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({ ok: true, existentes: [CONFLICTO_EQUIPO] })
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Cancelar'))
+
+    expect(guardarHorarioEquipo).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('con más de un conflicto de equipo, no ofrece fusión y mantiene el aviso de confirm()', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({
+      ok: true,
+      existentes: [CONFLICTO_EQUIPO, { ...CONFLICTO_EQUIPO, id: 'horario-pareja-2' }],
+    })
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(confirm).toHaveBeenCalled()
+    expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
+    expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', expect.objectContaining({ fusionarConId: null }))
   })
 })
 
