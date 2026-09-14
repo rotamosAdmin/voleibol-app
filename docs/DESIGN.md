@@ -1106,6 +1106,46 @@ Se utiliza únicamente en la pantalla **Sesión de entrenamiento**.
 
 No debe emplearse en la pantalla **Hoy** ni en el **Cuadrante**, donde el componente oficial continúa siendo `TrainingCard`.
 
+
+
+# 21. Navegación responsive
+
+La navegación principal depende del dispositivo, no de la pantalla.
+
+## Desktop (≥ md)
+
+Se utiliza siempre `TopTabs`.
+
+Estructura:
+
+AppHeader
+TopTabs
+Contenido
+
+## Mobile (< md)
+
+Se utiliza siempre `BottomNav`.
+
+Estructura:
+
+AppHeader
+Contenido
+BottomNav (fija)
+
+TopTabs no debe renderizarse en móvil.
+
+## Ámbito
+
+| Módulo | Desktop | Mobile |
+|---------|----------|---------|
+| Entrenador | TopTabs | BottomNav |
+| Jugador | TopTabs | BottomNav |
+| Coordinador | TopTabs | BottomNav |
+| Administrador | Sidebar | Sidebar |
+
+La lógica de rutas es única.
+Solo cambia la representación visual.
+
 ---
 
 ## Regla de implementación
@@ -1113,3 +1153,78 @@ No debe emplearse en la pantalla **Hoy** ni en el **Cuadrante**, donde el compon
 Si una Historia de Usuario hace referencia a un componente canónico, Claude Code debe implementar exactamente esta composición.
 
 No está permitido reinterpretar su disposición visual aunque se reutilicen los mismos datos.
+
+---
+
+# 21. Navegación responsive
+
+La navegación principal depende del dispositivo, no de la pantalla.
+
+## Desktop (≥ md)
+
+Se utiliza siempre `TopTabs` (§9).
+
+Estructura:
+
+1. AppHeader
+2. TopTabs
+3. Contenido
+
+## Mobile (< md)
+
+Se utiliza siempre `BottomNav`.
+
+Estructura:
+
+1. AppHeader
+2. Contenido
+3. BottomNav (fija al borde inferior)
+
+`TopTabs` no debe renderizarse en móvil.
+
+## Ámbito
+
+| Módulo | Desktop | Mobile |
+|---------|----------|---------|
+| Entrenador | TopTabs | BottomNav |
+| Administrador | Sidebar | Sidebar |
+
+La fila de Entrenador es la única implementada por ahora (issue #228). Los
+módulos de Jugador y Familia (`app/jugador`, ver `docs/CURRENT_STATE.md`)
+todavía no tienen navegación propia — una única pantalla sin tabs ni
+sidebar — así que no forman parte de esta tabla hasta que la tengan.
+
+La lógica de ruta activa es única (`lib/design/useHrefActivo.ts`, extraída
+de la implementación original de `TopTabs`): el href más específico que
+encaje con la ruta actual, no el primero que haga match por orden de
+aparición. Solo cambia la representación visual — `TopTabs` y `BottomNav`
+la reutilizan igual.
+
+**Decisión de implementación (issue #228):** `BottomNav` no repite los 4
+tabs de escritorio con las mismas etiquetas — usa un texto más corto por
+columna (p. ej. "Entreno extra" en vez de "Entrenamiento puntual",
+"Incidencias" en vez de "Incidencia general") para que ninguno se parta en
+dos líneas en una columna de ~90px, pero apunta exactamente a las mismas 4
+rutas que `TopTabs` ya usa en Entrenador — nunca rutas nuevas ni un menú
+"Más" todavía (confirmado con el usuario: se añade cuando haya más
+funcionalidades que agrupar en él, no antes). El icono de cada acceso
+reutiliza el mismo icono ya asignado a esa acción en el resto de la app
+(§16.1) — `Zap` para entrenamiento puntual, `TriangleAlert` para
+incidencia — en vez de un icono genérico sin relación con la acción real
+a la que apunta.
+
+`layout/AppLayout.tsx` monta `TopTabs` y `BottomNav` a la vez cuando la
+pantalla los necesita, uno oculto por CSS (`hidden md:block` /
+`md:hidden`) según el ancho — igual que ya hace `WeekGrid` con
+`WeekGridDesktop`/`WeekGridMobile` (§11) — nunca por JS (`matchMedia`): el
+servidor no conoce el viewport, así que decidir por JS parpadearía al
+hidratar. `sidebar` (Admin) sigue siendo excluyente con ambas: si se pasa
+`sidebar`, ni `TopTabs` ni `BottomNav` se montan, aunque también se pase
+`tabsMobile` por error.
+
+Componente `components/ui/BottomNav.tsx`: fondo blanco, borde superior de
+1px, 64px de alto, 4 columnas iguales, fija (`fixed bottom-0`), respeta
+`env(safe-area-inset-bottom)`. Cada acceso: icono Lucide de 20px
+(`strokeWidth={2.25}`) sobre el texto (Inter 11px medium, centrado).
+Activo en verde institucional (`text-club`); inactivo en `text-secondary`.
+Sin píldoras, sin fondo en el icono, sin sombras.
