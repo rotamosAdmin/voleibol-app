@@ -88,8 +88,8 @@ function detectarSeparador(texto: string): string {
 }
 
 type EquipoFila = { id: string; nombre: string }
-type PabellonFila = { id: string; nombre: string }
-type CanchaFila = { id: string; nombre: string; pabellon_id: string }
+type PabellonFila = { id: string; nombre: string; disponible: boolean }
+type CanchaFila = { id: string; nombre: string; pabellon_id: string; disponible: boolean }
 type EntrenadorFila = { id: string; nombre: string }
 type HorarioExistenteFila = {
   cancha_id: string
@@ -115,8 +115,8 @@ export async function POST(peticion: Request) {
     // vez (a diferencia de supabase-js, donde cada llamada usaba su propia
     // conexión HTTP) — las 5 lecturas van secuenciales, no en Promise.all.
     const { rows: equipos } = await client.query<EquipoFila>('select id, nombre from equipos')
-    const { rows: pabellones } = await client.query<PabellonFila>('select id, nombre from pabellones')
-    const { rows: canchas } = await client.query<CanchaFila>('select id, nombre, pabellon_id from canchas')
+    const { rows: pabellones } = await client.query<PabellonFila>('select id, nombre, disponible from pabellones')
+    const { rows: canchas } = await client.query<CanchaFila>('select id, nombre, pabellon_id, disponible from canchas')
     const { rows: entrenadores } = await client.query<EntrenadorFila>(
       `select u.id, p.nombre
          from usuarios u
@@ -243,6 +243,20 @@ export async function POST(peticion: Request) {
     const entrenador = buscarEntrenador(nombreEntrenador)
     if (!entrenador) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: `No existe ningún entrenador llamado "${nombreEntrenador}".` })
+      continue
+    }
+
+    // Issue #260: primera comprobación "dura" (bloqueante) de horario de la
+    // app — el resto de solapamientos de más abajo solo avisan o rechazan
+    // por colisión, nunca por el estado del recurso en sí. pabellon.disponible
+    // AND cancha.disponible, igual que el resto de puntos de escritura
+    // (issue #258, no se propaga de pabellón a cancha).
+    if (!pabellon.disponible) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `El pabellón "${nombrePabellon}" no está disponible (cerrado).` })
+      continue
+    }
+    if (!cancha.disponible) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `La cancha "${nombreCancha}" no está disponible (cerrada).` })
       continue
     }
 

@@ -232,6 +232,72 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
   })
 })
 
+describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilidad (issue #260)', () => {
+  async function crearCanchaNoDisponibleDePrueba(): Promise<string> {
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({
+      id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}`, disponible: false,
+    })
+    return canchaId
+  }
+
+  async function crearCanchaEnPabellonNoDisponibleDePrueba(): Promise<string> {
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}`, disponible: false })
+    await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+    return canchaId
+  }
+
+  it('crearHorarioEquipo se bloquea si la cancha no está disponible', async () => {
+    const canchaId = await crearCanchaNoDisponibleDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+
+    const creado = await accionComo('admin', () =>
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal })
+    )
+    expect(creado.ok).toBe(false)
+    if (!creado.ok) expect(creado.error).toMatch(/no está disponible/i)
+
+    const { data: sinCrear } = await admin.from('horarios_planificados').select('id').eq('equipo_id', equipoId).maybeSingle()
+    expect(sinCrear).toBeNull()
+  })
+
+  it('crearHorarioEquipo se bloquea si el pabellón no está disponible aunque la cancha sí lo esté', async () => {
+    const canchaId = await crearCanchaEnPabellonNoDisponibleDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+
+    const creado = await accionComo('admin', () =>
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal })
+    )
+    expect(creado.ok).toBe(false)
+    if (!creado.ok) expect(creado.error).toMatch(/no está disponible/i)
+  })
+
+  it('guardarHorarioEquipo se bloquea si se mueve el horario a una cancha no disponible', async () => {
+    const canchaOrigen = await crearCanchaDePrueba()
+    const canchaDestino = await crearCanchaNoDisponibleDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaOrigen)
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 3, horaInicio: '19:00', duracionMinutos: 60, canchaId: canchaDestino, entrenadorId: idPrincipal,
+      })
+    )
+    expect(editado.ok).toBe(false)
+    if (!editado.ok) expect(editado.error).toMatch(/no está disponible/i)
+
+    const { data: filaSinCambiar } = await admin.from('horarios_planificados').select('cancha_id').eq('id', horarioId).single()
+    expect(filaSinCambiar?.cancha_id).toBe(canchaOrigen)
+  })
+})
+
 describe('fusión de canchas (issue #259)', () => {
   it('crearHorarioEquipo con fusionarConId enlaza el nuevo horario y su pareja en ambos sentidos', async () => {
     const canchaId = await crearCanchaDePrueba()

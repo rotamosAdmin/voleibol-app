@@ -137,6 +137,17 @@ en ese momento, sin recalcularse después) construido con
 `equipos_sesiones_afectados_por_cierre()`. Su resolución es manual, igual
 que el resto de incidencias — reabrir el recurso no la toca.
 
+**Issue #260:** crear o editar un horario planificado, un entrenamiento
+puntual, o importar un CSV de horarios, sobre una cancha no disponible
+(`pabellon.disponible = false` o `cancha.disponible = false`) está
+bloqueado — es la primera comprobación "dura" de horario de la app; el
+resto de solapamientos (issue #164, colisión de cancha en el cuadrante)
+solo avisan. La comprobación se hace en código de aplicación
+(`lib/db/comprobarDisponibilidadCancha.ts`), no en una función SQL, porque
+lee directamente las mismas dos columnas sin más lógica. No depende de
+`cierre_fecha_fin`: al no auto-expirar el cierre (reabrir es manual), el
+estado `disponible` en el momento de guardar es la única fuente de verdad.
+
 ---
 
 # Seguridad

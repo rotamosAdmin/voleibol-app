@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -100,7 +101,10 @@ export async function crearEntrenamientoPuntual(datos: {
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const incidenciaConflictoId = await conTransaccion(async (client) => {
+    const resultado = await conTransaccion(async (client) => {
+      const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
+      if (errorDisponibilidad) return { errorDisponibilidad, incidenciaConflictoId: null }
+
       const { rows: disponiblesRows } = await client.query<{ disponibles: number }>(
         'select balones_disponibles_cancha($1, $2) as disponibles',
         [datos.canchaId, datos.tipoBalon]
@@ -123,8 +127,10 @@ export async function crearEntrenamientoPuntual(datos: {
         `select id from incidencias where sesion_id = $1 and tipo = 'conflicto_horario' limit 1`,
         [nuevaSesionId]
       )
-      return incidenciaRows[0]?.id ?? null
+      return { errorDisponibilidad: null, incidenciaConflictoId: incidenciaRows[0]?.id ?? null }
     }, usuarioId)
+
+    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
 
     // Si al crear el entrenamiento se ha detectado un solapamiento, la RPC ya
     // ha dejado creada una incidencia de tipo conflicto_horario — hay que
@@ -132,8 +138,8 @@ export async function crearEntrenamientoPuntual(datos: {
     // incidencia (no bloquea la creación si falla). Ya en el servidor, se
     // llama directamente a notificarIncidencia() en vez de hacer fetch a
     // /api/notificar-incidencia.
-    if (incidenciaConflictoId) {
-      notificarIncidencia(incidenciaConflictoId).catch(() => {})
+    if (resultado.incidenciaConflictoId) {
+      notificarIncidencia(resultado.incidenciaConflictoId).catch(() => {})
     }
 
     return { ok: true }

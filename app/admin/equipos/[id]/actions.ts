@@ -2,6 +2,7 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fusionarHorarios, actualizarFusionHorario } from '@/lib/db/fusionHorarios'
+import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
@@ -158,9 +159,12 @@ export async function crearHorarioEquipo(datos: {
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
+    const resultado = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!rows[0]?.es_admin) return { esAdmin: false as const }
+
+      const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
+      if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
       const { rows: nuevo } = await client.query<{ id: string }>(
         `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
@@ -172,10 +176,11 @@ export async function crearHorarioEquipo(datos: {
       if (datos.fusionarConId) {
         await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
       }
-      return true
+      return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido crear: ' + (error as Error).message }
@@ -197,9 +202,12 @@ export async function guardarHorarioEquipo(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
+    const resultado = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!rows[0]?.es_admin) return { esAdmin: false as const }
+
+      const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
+      if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
       await client.query(
         `update horarios_planificados
@@ -209,10 +217,11 @@ export async function guardarHorarioEquipo(
       )
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
-      return true
+      return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

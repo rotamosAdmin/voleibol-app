@@ -80,6 +80,32 @@ describe('POST /api/importar-horarios', () => {
     }
   })
 
+  it('issue #260: una fila cuya cancha no está disponible se rechaza', async () => {
+    const datos = await crearDatosDeImportacion()
+    try {
+      const { error: errorCierre } = await admin
+        .from('canchas').update({ disponible: false }).eq('pabellon_id', datos.pabellonId)
+      if (errorCierre) throw new Error(`No se pudo cerrar la cancha de prueba: ${errorCierre.message}`)
+
+      const csv =
+        CABECERA_CSV + '\n' +
+        `${datos.nombreEquipo};Lunes;10:00;11:00;${datos.nombrePabellon};${datos.nombreCancha};${datos.nombreEntrenador}`
+
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { contenidoCSV: csv } })
+
+      expect(response.status).toBe(200)
+      const cuerpo = await response.json()
+      expect(cuerpo).toMatchObject({ total: 1, ok: 0, errores: 1 })
+      expect(cuerpo.resultados[0].mensaje).toMatch(/no está disponible/i)
+
+      const { data: horarios } = await admin
+        .from('horarios_planificados').select('id').eq('equipo_id', datos.equipoId)
+      expect(horarios).toHaveLength(0)
+    } finally {
+      await limpiarDatosDeImportacion(datos)
+    }
+  })
+
   it('un entrenador (no admin) NO puede importar', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
