@@ -119,6 +119,12 @@ entrenador" o "quien hizo X" (`entrenador_real_id`, `entrenador_asignado_id`,
 `personas.id` — esas columnas siempre identifican a alguien con credenciales
 de acceso.
 
+`usuarios.ultimo_login_en` (`timestamptz`, `NULL` hasta el primer login,
+issue #275) se actualiza dentro de `iniciarSesion()` (`lib/actions/auth.ts`)
+en el mismo momento en que se llama a `crearSesion()`. Es la única fuente
+fiable de "última actividad" por persona: `sesiones_autenticacion` no sirve
+porque `destruirSesion()` borra físicamente la fila al hacer logout.
+
 `pabellones` y `canchas` (issue #258) tienen disponibilidad a dos niveles
 independientes: `disponible` (`boolean`, `DEFAULT true`), `cierre_fecha_fin`
 (`date`, `NULL` = cierre indefinido/repentino) y `cerrado_en`/`cerrado_por`
