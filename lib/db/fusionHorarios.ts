@@ -59,3 +59,49 @@ export async function actualizarFusionHorario(
     ])
   }
 }
+
+/**
+ * Issue #261: mientras dos horarios estén fusionados se comportan como un
+ * único entrenamiento, así que comparten `entrenador_habitual_id` — se
+ * llama después de cualquier cambio a ese campo (y después de
+ * `fusionarHorarios`/`actualizarFusionHorario`, para que ya vea el enlace
+ * actualizado) y, si el horario tiene pareja, replica el valor sin volver a
+ * preguntar (la pregunta de "quién se queda" solo ocurre una vez, al
+ * fusionar por primera vez — ver `lib/decisionFusionHorarios.ts`).
+ */
+export async function sincronizarEntrenadorFusion(
+  client: PoolClient,
+  horarioId: string,
+  entrenadorId: string
+): Promise<void> {
+  const { rows } = await client.query<{ fusionado_con_id: string | null }>(
+    'select fusionado_con_id from horarios_planificados where id = $1',
+    [horarioId]
+  )
+  const parejaId = rows[0]?.fusionado_con_id ?? null
+  if (!parejaId) return
+
+  await client.query('update horarios_planificados set entrenador_habitual_id = $1 where id = $2', [
+    entrenadorId,
+    parejaId,
+  ])
+}
+
+/**
+ * Issue #261: deshace una fusión (issue #259) — única forma de que dos
+ * horarios que se comportaban como un único entrenamiento vuelvan a ser
+ * independientes. El entrenador se queda tal cual estaba en cada uno (ya
+ * sincronizado mientras estuvieron fusionados), así que a partir de aquí
+ * cada horario vuelve a ser editable por separado, entrenador incluido.
+ */
+export async function dividirFusionHorario(client: PoolClient, horarioId: string): Promise<void> {
+  const { rows } = await client.query<{ fusionado_con_id: string | null }>(
+    'select fusionado_con_id from horarios_planificados where id = $1',
+    [horarioId]
+  )
+  const parejaId = rows[0]?.fusionado_con_id ?? null
+  if (!parejaId) return
+
+  await client.query('update horarios_planificados set fusionado_con_id = null where id = $1', [horarioId])
+  await client.query('update horarios_planificados set fusionado_con_id = null where id = $1', [parejaId])
+}

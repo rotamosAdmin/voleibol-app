@@ -70,3 +70,52 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
     ).resolves.toBeTruthy()
   })
 })
+
+describe('PaginaEntrenador — entrenamiento fusionado (issue #261)', () => {
+  it('las dos sesiones de hoy de un par fusionado (issue #259) se muestran como una única tarjeta con las canchas combinadas', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const pabellonId = randomUUID()
+    const canchaAId = randomUUID()
+    const canchaBId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
+    await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { data: horarioA } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId, cancha_id: canchaAId, dia_semana: diaSemana, hora_inicio: '18:00',
+        entrenador_habitual_id: idPrincipal, vigente_desde: hoy,
+      })
+      .select('id')
+      .single()
+    const { data: horarioB } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId, cancha_id: canchaBId, dia_semana: diaSemana, hora_inicio: '18:00',
+        entrenador_habitual_id: idPrincipal, vigente_desde: hoy,
+      })
+      .select('id')
+      .single()
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioB!.id }).eq('id', horarioA!.id)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioA!.id }).eq('id', horarioB!.id)
+
+    const elemento = await accionComo('entrenadorPrincipal', () =>
+      PaginaEntrenador({ searchParams: Promise.resolve({}) })
+    )
+
+    expect(
+      contieneTexto(elemento, 'Pista A + Pista B') || contieneTexto(elemento, 'Pista B + Pista A')
+    ).toBe(true)
+
+    // asegurarSesionesDeHoy() sigue materializando las 2 sesiones reales
+    // (una por cancha) aunque se muestren como una única tarjeta.
+    const { data: sesionesGeneradas } = await admin.from('sesiones').select('id').eq('equipo_id', equipoId)
+    expect(sesionesGeneradas?.length).toBe(2)
+  })
+})

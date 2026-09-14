@@ -6,6 +6,7 @@ import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
+import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
@@ -56,12 +57,13 @@ function seSolapanHorarios(
 }
 
 export default function FormularioHorarioEquipo({
-  equipoId, pabellones, entrenadores, entrenadorPrincipalId,
+  equipoId, pabellones, entrenadores, entrenadorPrincipalId, entrenadorSecundarioId,
 }: {
   equipoId: string
   pabellones: Pabellon[]
   entrenadores: Entrenador[]
   entrenadorPrincipalId: string | null
+  entrenadorSecundarioId: string | null
 }) {
   const [mostrar, setMostrar] = useState(false)
   const [diaSemana, setDiaSemana] = useState('')
@@ -88,7 +90,7 @@ export default function FormularioHorarioEquipo({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
+  const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -168,14 +170,16 @@ export default function FormularioHorarioEquipo({
     // pistas; con más de uno la fusión sería ambigua y se mantiene el aviso.
     const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
     let fusionarConId: string | null = null
+    let entrenadorIdFinal = entrenadorId
     if (conflictosEquipo.length === 1) {
-      const decision = await pedirDecisionFusion(conflictosEquipo[0])
+      const decision = await pedirDecisionFusion(conflictosEquipo[0], entrenadorId)
       if (decision.decision === 'cancelar') {
         setGuardando(false)
         return
       }
       if (decision.decision === 'fusionar') {
         fusionarConId = decision.horarioParejaId
+        entrenadorIdFinal = decision.entrenadorId
       }
     } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo
@@ -198,7 +202,7 @@ export default function FormularioHorarioEquipo({
       diaSemana: Number(diaSemana),
       horaInicio: hora,
       duracionMinutos: duracionNum,
-      entrenadorId,
+      entrenadorId: entrenadorIdFinal,
       fusionarConId,
     })
 
@@ -301,6 +305,14 @@ export default function FormularioHorarioEquipo({
       )}
       {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
       {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
+      {propuestaEntrenador && (
+        <ModalEntrenadorFusion
+          propuesta={propuestaEntrenador}
+          equipo={{ entrenador_principal_id: entrenadorPrincipalId, entrenador_secundario_id: entrenadorSecundarioId }}
+          entrenadores={entrenadores}
+          onDecision={decidirEntrenadorFusion}
+        />
+      )}
     </form>
   )
 }

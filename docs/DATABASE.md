@@ -269,8 +269,39 @@ repartido en dos pistas. No fusiona `canchas`/`pabellones` como recurso: cada
 horario conserva su propio `cancha_id`, son dos pistas físicamente
 independientes que solo se presentan juntas. Solo se ofrece la fusión cuando
 hay exactamente un conflicto `'equipo'` — con más de uno se mantiene el aviso
-de solo lectura. El efecto de la fusión sobre la generación de sesiones, el
-cuadrante y el reparto de balones es la issue #261, no esta.
+de solo lectura.
+
+**Issue #261:** mientras estén fusionados, los dos horarios se comportan
+como un único entrenamiento en todos los sentidos salvo el físico:
+
+- **Entrenador único:** comparten `entrenador_habitual_id`. Si al fusionar
+  ya difería, `lib/decisionFusionHorarios.ts` (hook compartido por los 4
+  formularios de horarios) encadena una segunda pregunta
+  (`ModalEntrenadorFusion`) para resolver cuál de los dos — o un tercero — se
+  queda; `lib/db/fusionHorarios.ts#sincronizarEntrenadorFusion` escribe ese
+  valor en ambos y, en cada edición posterior mientras sigan fusionados,
+  replica automáticamente cualquier cambio de entrenador sin volver a
+  preguntar. `dividirFusionHorario` (acción "Dividir", única vía de vuelta a
+  horarios independientes) limpia `fusionado_con_id` en los dos lados sin
+  tocar el entrenador, que se queda como estaba.
+- **Sin conflicto falso:** `comprobar_conflicto_al_generar_sesion()` (ver
+  Triggers) excluye la incidencia `conflicto_horario` de issue #164 entre
+  las dos sesiones de un par fusionado — son, por definición, el mismo
+  entrenamiento.
+- **Una sola sesión de cara al entrenador:** `asegurarSesionesDeHoy()` sigue
+  generando 2 filas de `sesiones` (una por cancha, con balones de inventario
+  propio), pero `app/entrenador/page.tsx` y `app/entrenador/sesion/[id]/`
+  las presentan como una única tarjeta/pantalla — balones combinados
+  (suma de ambas, los deltas +1/-1 se aplican solo a la sesión por la que
+  se entró) y cancelar/finalizar/reasignar replicados a las dos en la misma
+  transacción. Igual en el cuadrante (admin y entrenador) y en la ficha de
+  equipo/`/admin/horarios`: una sola tarjeta/fila con la cancha mostrada como
+  "Cancha 1 + Cancha 2".
+- **Las dos pistas nunca desaparecen:** se mantienen siempre 2 filas reales
+  de `horarios_planificados`/`sesiones` — nunca se colapsan en una — para no
+  perder la identidad de cada cancha (ver "Sugerir dividir canchas
+  fusionadas..." en `docs/TODO.md`, que sigue pendiente y es un caso
+  distinto de "Dividir").
 
 ---
 

@@ -100,7 +100,7 @@ export default async function PaginaCuadranteEntrenador({
 
       const { rows: horariosRows } = await client.query(
         `select
-           h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id,
+           h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
            eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
            eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
            ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
@@ -117,6 +117,7 @@ export default async function PaginaCuadranteEntrenador({
         vigente_desde: h.vigente_desde,
         vigente_hasta: h.vigente_hasta,
         entrenador_habitual_id: h.entrenador_habitual_id,
+        fusionado_con_id: h.fusionado_con_id,
         equipos: {
           nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria,
           entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
@@ -283,6 +284,10 @@ export default async function PaginaCuadranteEntrenador({
     const recurrentesDelDia = (horarios ?? [])
       .filter((h: any) => h.dia_semana === diaSemanaNum)
       .filter((h: any) => h.vigente_desde <= fecha && (!h.vigente_hasta || h.vigente_hasta >= fecha))
+      // Issue #261: un par fusionado (issue #259) se presenta como una
+      // única entrada — el horario con el id "menor" hace de principal, la
+      // pareja solo aporta su cancha y el objetivo de cancelación/deshacer.
+      .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
       .map((h: any) => {
         const inicio = h.hora_inicio.slice(0, 5)
         const duracionMin = h.duracion_minutos ?? 90
@@ -319,6 +324,23 @@ export default async function PaginaCuadranteEntrenador({
         const duracionMinutosEmail = sesionMaterializada
           ? sesionMaterializada.duracion_minutos ?? duracionMin
           : duracionMin
+        const parejaHorario = h.fusionado_con_id
+          ? (horarios ?? []).find((otro: any) => otro.id === h.fusionado_con_id)
+          : null
+        const canchaNombre = parejaHorario
+          ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
+          : h.canchas?.nombre ?? null
+        // Issue #261: el objetivo de cancelar/deshacer de la pareja, para
+        // que las acciones actúen sobre las dos pistas del entrenamiento
+        // fusionado a la vez (misma sesión, por debajo dos filas reales).
+        let objetivoPareja: { modo: 'sesion'; sesionId: string } | { modo: 'ocurrencia'; horarioId: string; fecha: string } | null = null
+        if (parejaHorario) {
+          const clavePareja = `${parejaHorario.id}_${fecha}`
+          const sesionParejaMaterializada = sesionesPorOcurrencia.get(clavePareja)
+          objetivoPareja = sesionParejaMaterializada
+            ? { modo: 'sesion', sesionId: sesionParejaMaterializada.id }
+            : { modo: 'ocurrencia', horarioId: parejaHorario.id, fecha }
+        }
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
@@ -333,6 +355,7 @@ export default async function PaginaCuadranteEntrenador({
           entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
           entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
           cancha: h.canchas,
+          canchaNombre,
           cancelada,
           motivoCancelacion,
           huecoLibre,
@@ -340,6 +363,7 @@ export default async function PaginaCuadranteEntrenador({
           estadoSesion: sesionMaterializada?.estado ?? null,
           horarioId: h.id,
           fecha,
+          objetivoPareja,
         }
       })
 
@@ -404,7 +428,7 @@ export default async function PaginaCuadranteEntrenador({
               horaRango={e.hora}
               equipoNombre={e.equipo?.nombre ?? '—'}
               pabellonNombre={e.cancha?.pabellones?.nombre ?? null}
-              canchaNombre={e.cancha?.nombre ?? null}
+              canchaNombre={e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={
@@ -417,7 +441,7 @@ export default async function PaginaCuadranteEntrenador({
                 puedeActuar ? (
                   e.cancelada ? (
                     e.huecoLibre ? (
-                      <BotonDeshacerCuadrante objetivo={objetivo} contexto={contexto} />
+                      <BotonDeshacerCuadrante objetivo={objetivo} objetivoPareja={e.objetivoPareja ?? null} contexto={contexto} />
                     ) : (
                       <span title="Hueco ocupado" aria-label="Hueco ocupado" className="shrink-0 text-text-secondary">
                         <Lock size={14} aria-hidden="true" />
@@ -425,7 +449,7 @@ export default async function PaginaCuadranteEntrenador({
                     )
                   ) : (
                     e.estadoSesion !== 'finalizada' && (
-                      <BotonCancelarCuadrante objetivo={objetivo} contexto={contexto} />
+                      <BotonCancelarCuadrante objetivo={objetivo} objetivoPareja={e.objetivoPareja ?? null} contexto={contexto} />
                     )
                   )
                 ) : undefined

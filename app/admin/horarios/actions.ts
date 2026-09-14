@@ -1,7 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fusionarHorarios, actualizarFusionHorario } from '@/lib/db/fusionHorarios'
+import { fusionarHorarios, actualizarFusionHorario, sincronizarEntrenadorFusion, dividirFusionHorario } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -41,6 +41,7 @@ export async function crearHorario(datos: DatosHorario): Promise<ResultadoHorari
 
       if (datos.fusionarConId) {
         await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
+        await sincronizarEntrenadorFusion(client, nuevo[0].id, datos.entrenadorId)
       }
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
@@ -73,6 +74,7 @@ export async function guardarHorario(horarioId: string, datos: DatosHorario): Pr
       )
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
+      await sincronizarEntrenadorFusion(client, horarioId, datos.entrenadorId)
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 
@@ -81,6 +83,26 @@ export async function guardarHorario(horarioId: string, datos: DatosHorario): Pr
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
+}
+
+export async function dividirHorario(horarioId: string): Promise<ResultadoHorarios> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await dividirFusionHorario(client, horarioId)
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido dividir: ' + (error as Error).message }
   }
 }
 

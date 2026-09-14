@@ -72,7 +72,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
     const { rows: horariosRows } = await client.query(
       `select
-         h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id,
+         h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id, h.fusionado_con_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pep.nombre as entrenador_nombre
        from horarios_planificados h
        left join canchas ca on ca.id = h.cancha_id
@@ -90,6 +90,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       duracion_minutos: h.duracion_minutos,
       cancha_id: h.cancha_id,
       entrenador_habitual_id: h.entrenador_habitual_id,
+      fusionado_con_id: h.fusionado_con_id,
       canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
       perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
     }))
@@ -217,18 +218,31 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         {(!horarios || horarios.length === 0) && (
           <p className="p-4 text-sm text-gray-400">Este equipo todavía no tiene horarios planificados configurados.</p>
         )}
-        {horarios?.map((h: any) => (
-          <FilaHorarioEquipo
-            key={h.id}
-            horario={h}
-            equipoId={equipo.id}
-            pabellones={pabellonesOrdenados as any}
-            entrenadores={entrenadores ?? []}
-            nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}
-            nombreCancha={h.canchas?.nombre ?? ''}
-            nombreEntrenador={h.perfiles?.nombre ?? 'Sin entrenador'}
-          />
-        ))}
+        {/* Issue #261: un par fusionado (issue #259) se presenta como una
+            única fila — el horario con el id "menor" hace de principal
+            (editable) y la pareja solo aporta el nombre de su cancha. */}
+        {horarios
+          ?.filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+          .map((h: any) => {
+            const pareja = h.fusionado_con_id ? horarios.find((otro: any) => otro.id === h.fusionado_con_id) : null
+            return (
+              <FilaHorarioEquipo
+                key={h.id}
+                horario={h}
+                equipoId={equipo.id}
+                equipo={{
+                  entrenador_principal_id: equipo.entrenador_principal_id,
+                  entrenador_secundario_id: equipo.entrenador_secundario_id,
+                }}
+                pabellones={pabellonesOrdenados as any}
+                entrenadores={entrenadores ?? []}
+                nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}
+                nombreCancha={h.canchas?.nombre ?? ''}
+                nombreEntrenador={h.perfiles?.nombre ?? 'Sin entrenador'}
+                horarioPareja={pareja ? { nombreCancha: pareja.canchas?.nombre ?? '' } : null}
+              />
+            )
+          })}
       </div>
 
       <div className="mb-8">
@@ -237,6 +251,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           pabellones={pabellonesOrdenados as any}
           entrenadores={entrenadores ?? []}
           entrenadorPrincipalId={equipo.entrenador_principal_id}
+          entrenadorSecundarioId={equipo.entrenador_secundario_id}
         />
         <Link href="/admin/cuadrante" className="block text-xs text-gray-400 mt-2 hover:underline">
           Ver el cuadrante completo del día →

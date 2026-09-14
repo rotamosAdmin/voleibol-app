@@ -466,7 +466,10 @@ begin
      where id = v_conflicto.id;
   end loop;
 
-  -- Issue #164: el propio equipo ya entrena a la vez en OTRA cancha.
+  -- Issue #164: el propio equipo ya entrena a la vez en OTRA cancha. Issue
+  -- #261: si las dos sesiones vienen de un par de horarios fusionados
+  -- (issue #259) son, por definición, el mismo entrenamiento repartido en
+  -- dos pistas — no un conflicto real, así que se excluyen.
   for v_conflicto in
     select s.id
     from sesiones s
@@ -476,6 +479,13 @@ begin
       and s.estado <> 'cancelada'
       and s.fecha_hora < new.fecha_hora + make_interval(mins => coalesce(new.duracion_minutos, 90))
       and new.fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+      and not exists (
+        select 1
+        from horarios_planificados hn
+        join horarios_planificados hs on hs.id = s.horario_planificado_id
+        where hn.id = new.horario_planificado_id
+          and hn.fusionado_con_id = hs.id
+      )
   loop
     v_hay_conflicto := true;
 

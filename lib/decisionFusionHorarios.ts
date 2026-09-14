@@ -4,10 +4,24 @@ export type ConflictoEquipoHorario = {
   id: string
   dia_semana: number
   hora_inicio: string
+  // Issue #261: entrenador habitual del horario con el que se propone
+  // fusionar — se usa para detectar si hace falta resolver quién se queda
+  // como responsable único antes de fusionar.
+  entrenador_habitual_id: string | null
 }
 
+// Lo que devuelve el modal ModalFusionCanchas — sin cambios respecto a la
+// issue #259.
 export type DecisionFusionHorarios =
   | { decision: 'fusionar'; horarioParejaId: string }
+  | { decision: 'independiente' }
+  | { decision: 'cancelar' }
+
+// Lo que resuelve pedirDecisionFusion() al llamante — issue #261: si se
+// fusiona, ya incluye el entrenador único resuelto (igual al que ya tenía
+// el llamante si no hacía falta preguntar).
+export type ResultadoFusionHorarios =
+  | { decision: 'fusionar'; horarioParejaId: string; entrenadorId: string }
   | { decision: 'independiente' }
   | { decision: 'cancelar' }
 
@@ -15,6 +29,12 @@ export type PropuestaFusionHorarios = {
   horarioParejaId: string
   diaSemana: number
   horaInicio: string
+}
+
+export type PropuestaEntrenadorFusion = {
+  horarioParejaId: string
+  entrenadorActualId: string
+  entrenadorParejaId: string
 }
 
 /**
@@ -31,23 +51,60 @@ export type PropuestaFusionHorarios = {
  * igual que ya hacen con `seSolapanHorarios()` (duplicada a propósito en las
  * cuatro, no es este hook quien filtra el resultado de
  * `comprobarSolapamientoHorarios`).
+ *
+ * Issue #261: si se decide fusionar y los dos horarios tienen entrenador
+ * habitual distinto, encadena automáticamente una segunda pregunta (quién
+ * de los dos, o un tercero, se queda como responsable único) antes de
+ * resolver la promesa — el llamante recibe siempre un único `entrenadorId`
+ * ya decidido, sin tener que orquestar el segundo paso.
  */
 export function useDecisionFusionHorarios() {
   const [propuesta, setPropuesta] = useState<PropuestaFusionHorarios | null>(null)
+  const [propuestaEntrenador, setPropuestaEntrenador] = useState<PropuestaEntrenadorFusion | null>(null)
   const resolverRef = useRef<((decision: DecisionFusionHorarios) => void) | null>(null)
+  const resolverEntrenadorRef = useRef<((entrenadorId: string | null) => void) | null>(null)
 
   const pedirDecisionFusion = useCallback(
-    (conflictoEquipo: ConflictoEquipoHorario): Promise<DecisionFusionHorarios> => {
+    (conflictoEquipo: ConflictoEquipoHorario, entrenadorActualId: string): Promise<ResultadoFusionHorarios> => {
       return new Promise((resolve) => {
         setPropuesta({
           horarioParejaId: conflictoEquipo.id,
           diaSemana: conflictoEquipo.dia_semana,
           horaInicio: conflictoEquipo.hora_inicio,
         })
-        resolverRef.current = (decision) => {
+        resolverRef.current = async (decision) => {
           setPropuesta(null)
           resolverRef.current = null
-          resolve(decision)
+
+          if (decision.decision !== 'fusionar') {
+            resolve(decision)
+            return
+          }
+
+          const entrenadorParejaId = conflictoEquipo.entrenador_habitual_id
+          if (!entrenadorParejaId || entrenadorParejaId === entrenadorActualId) {
+            resolve({ decision: 'fusionar', horarioParejaId: decision.horarioParejaId, entrenadorId: entrenadorActualId })
+            return
+          }
+
+          const entrenadorResuelto = await new Promise<string | null>((resolveEntrenador) => {
+            setPropuestaEntrenador({
+              horarioParejaId: decision.horarioParejaId,
+              entrenadorActualId,
+              entrenadorParejaId,
+            })
+            resolverEntrenadorRef.current = (id) => {
+              setPropuestaEntrenador(null)
+              resolverEntrenadorRef.current = null
+              resolveEntrenador(id)
+            }
+          })
+
+          if (!entrenadorResuelto) {
+            resolve({ decision: 'cancelar' })
+            return
+          }
+          resolve({ decision: 'fusionar', horarioParejaId: decision.horarioParejaId, entrenadorId: entrenadorResuelto })
         }
       })
     },
@@ -58,5 +115,9 @@ export function useDecisionFusionHorarios() {
     resolverRef.current?.(decision)
   }, [])
 
-  return { propuesta, pedirDecisionFusion, decidirFusion }
+  const decidirEntrenadorFusion = useCallback((entrenadorId: string | null) => {
+    resolverEntrenadorRef.current?.(entrenadorId)
+  }, [])
+
+  return { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion }
 }

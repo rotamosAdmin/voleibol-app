@@ -102,6 +102,7 @@ describe('FormularioHorario', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Otro equipo' },
     motivo: 'equipo' as const,
+    entrenador_habitual_id: 'ent-1',
   }
 
   it('issue #259: con exactamente un conflicto de equipo, pregunta con el modal de fusión', async () => {

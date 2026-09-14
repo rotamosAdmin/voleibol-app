@@ -291,6 +291,12 @@ la infraestructura. Por tanto, dividirlas de nuevo para liberar una de las dos
 como hueco nuevo debe ser una de las soluciones que la aplicación proponga,
 no solo mover entrenamientos enteros a otro pabellón/franja.
 
+El mecanismo de división ya existe (issue #261: `dividirFusionHorario`,
+botón "Dividir" en la ficha de equipo y en `/admin/horarios`) — lo que falta
+aquí es que la futura gestión de incidencias lo **sugiera automáticamente**
+como una opción más al buscar huecos, no que el admin tenga que acordarse de
+dividir manualmente antes de intentar recolocar.
+
 **Archivos afectados**
 
 - Futura pantalla/lógica de gestión de incidencias de pabellones/canchas (sin

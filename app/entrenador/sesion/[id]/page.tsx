@@ -26,11 +26,15 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       // abajo calcule esPrincipalDelEquipo) — se mantiene el mismo
       // comportamiento exacto, no se "corrige" como efecto colateral de la
       // migración.
+      // Issue #261: h.fusionado_con_id deja saber si el horario de esta
+      // sesión está fusionado (issue #259) con otro — de ahí se busca la
+      // sesión "pareja" de hoy más abajo, para presentarlas como una única
+      // sesión.
       const { rows } = await client.query(
         `select
            s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
            s.estado, s.cancha_id, s.tipo_balon, s.nota_horario_real, s.conflicto_aviso, s.motivo_cancelacion,
-           s.entrenador_asignado_id, s.entrenador_real_id, s.horario_planificado_id,
+           s.entrenador_asignado_id, s.entrenador_real_id, s.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
            eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
            eq.entrenador_principal_id as equipo_entrenador_principal_id,
            eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
@@ -42,6 +46,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
          join equipos eq on eq.id = s.equipo_id
          left join canchas ca on ca.id = s.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
+         left join horarios_planificados h on h.id = s.horario_planificado_id
          left join usuarios pru on pru.id = s.entrenador_real_id
          left join personas prp on prp.id = pru.persona_id
          left join usuarios pa2u on pa2u.id = s.entrenador_asignado_id
@@ -54,39 +59,69 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
            )`,
         [id, usuarioId]
       )
-      return rows[0] ?? null
+      const fila = rows[0]
+      if (!fila) return null
+
+      // Sesión de la otra pista del mismo entrenamiento fusionado, generada
+      // para el mismo día — puede no existir todavía si el otro horario no
+      // se ha materializado (se generan de forma perezosa); en ese caso se
+      // trata como una sesión normal, sin fusión visible.
+      let filaPareja: typeof fila | null = null
+      if (fila.horario_fusionado_con_id) {
+        const { rows: filasPareja } = await client.query(
+          `select s.id, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
+                  s.estado, s.cancha_id, s.tipo_balon, ca.nombre as cancha_nombre
+             from sesiones s
+             left join canchas ca on ca.id = s.cancha_id
+            where s.horario_planificado_id = $1
+              and (s.fecha_hora at time zone 'Europe/Madrid')::date = ($2::timestamptz at time zone 'Europe/Madrid')::date`,
+          [fila.horario_fusionado_con_id, fila.fecha_hora]
+        )
+        filaPareja = filasPareja[0] ?? null
+      }
+
+      return { fila, filaPareja }
     }, usuarioId),
     supabase.rpc('entrenadores_activos'),
   ])
 
   if (!sesionFila) notFound()
+  const { fila: filaPrincipal, filaPareja } = sesionFila
 
   const sesion = {
-    id: sesionFila.id,
-    fecha_hora: sesionFila.fecha_hora,
-    duracion_minutos: sesionFila.duracion_minutos,
-    balones_recibidos: sesionFila.balones_recibidos,
-    balones_recibidos_confirmado: sesionFila.balones_recibidos_confirmado,
-    balones_perdidos: sesionFila.balones_perdidos,
-    estado: sesionFila.estado,
-    cancha_id: sesionFila.cancha_id,
-    tipo_balon: sesionFila.tipo_balon,
-    nota_horario_real: sesionFila.nota_horario_real,
-    conflicto_aviso: sesionFila.conflicto_aviso,
-    motivo_cancelacion: sesionFila.motivo_cancelacion,
-    entrenador_asignado_id: sesionFila.entrenador_asignado_id,
-    entrenador_real_id: sesionFila.entrenador_real_id,
-    horario_planificado_id: sesionFila.horario_planificado_id,
-    comentario_cierre_automatico: sesionFila.comentario_cierre_automatico,
+    id: filaPrincipal.id,
+    fecha_hora: filaPrincipal.fecha_hora,
+    duracion_minutos: filaPrincipal.duracion_minutos,
+    balones_recibidos: filaPrincipal.balones_recibidos,
+    balones_recibidos_confirmado: filaPrincipal.balones_recibidos_confirmado,
+    balones_perdidos: filaPrincipal.balones_perdidos,
+    estado: filaPrincipal.estado,
+    cancha_id: filaPrincipal.cancha_id,
+    tipo_balon: filaPrincipal.tipo_balon,
+    nota_horario_real: filaPrincipal.nota_horario_real,
+    conflicto_aviso: filaPrincipal.conflicto_aviso,
+    motivo_cancelacion: filaPrincipal.motivo_cancelacion,
+    entrenador_asignado_id: filaPrincipal.entrenador_asignado_id,
+    entrenador_real_id: filaPrincipal.entrenador_real_id,
+    horario_planificado_id: filaPrincipal.horario_planificado_id,
+    comentario_cierre_automatico: filaPrincipal.comentario_cierre_automatico,
     equipos: {
-      nombre: sesionFila.equipo_nombre,
-      tipo_liga: sesionFila.equipo_tipo_liga,
-      entrenador_principal_id: sesionFila.equipo_entrenador_principal_id,
-      entrenador_secundario_id: sesionFila.equipo_entrenador_secundario_id,
+      nombre: filaPrincipal.equipo_nombre,
+      tipo_liga: filaPrincipal.equipo_tipo_liga,
+      entrenador_principal_id: filaPrincipal.equipo_entrenador_principal_id,
+      entrenador_secundario_id: filaPrincipal.equipo_entrenador_secundario_id,
     },
-    canchas: { nombre: sesionFila.cancha_nombre, pabellones: { nombre: sesionFila.pabellon_nombre } },
-    entrenador_real: sesionFila.entrenador_real_nombre ? { nombre: sesionFila.entrenador_real_nombre } : null,
-    entrenador_asignado: sesionFila.entrenador_asignado_nombre ? { nombre: sesionFila.entrenador_asignado_nombre } : null,
+    canchas: {
+      nombre: filaPareja ? `${filaPrincipal.cancha_nombre} + ${filaPareja.cancha_nombre}` : filaPrincipal.cancha_nombre,
+      pabellones: { nombre: filaPrincipal.pabellon_nombre },
+    },
+    entrenador_real: filaPrincipal.entrenador_real_nombre ? { nombre: filaPrincipal.entrenador_real_nombre } : null,
+    entrenador_asignado: filaPrincipal.entrenador_asignado_nombre ? { nombre: filaPrincipal.entrenador_asignado_nombre } : null,
+    // Issue #261: id de la sesión de la otra pista del entrenamiento
+    // fusionado (o null si no está fusionado, o la pareja no existe
+    // todavía) — PantallaSesion/actions.ts la usan para que cancelar,
+    // finalizar, reasignar y los balones actúen sobre las dos a la vez.
+    sesion_pareja_id: filaPareja?.id ?? null,
   }
 
   const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === usuarioId
@@ -99,12 +134,17 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
   // Solo pasa a "en_curso" cuando la abre quien realmente la va a llevar
   // (entrenador_real_id). Si la abre el segundo entrenador solo para
   // consultarla, no debe cambiar de estado — el principal ni se ha
-  // enterado todavía.
+  // enterado todavía. Issue #261: si está fusionada, la pareja pasa a
+  // en_curso a la vez — se comportan como una única sesión.
   if (sesion.estado === 'pendiente' && usuarioId === sesion.entrenador_real_id) {
     await conTransaccion(async (client) => {
       await client.query("update sesiones set estado = 'en_curso' where id = $1", [sesion.id])
+      if (filaPareja) {
+        await client.query("update sesiones set estado = 'en_curso' where id = $1", [filaPareja.id])
+      }
     }, usuarioId)
     sesion.estado = 'en_curso'
+    if (filaPareja) filaPareja.estado = 'en_curso'
   }
 
   if (!sesion.balones_recibidos_confirmado && sesion.estado !== 'finalizada' && sesion.estado !== 'cancelada') {
@@ -120,6 +160,34 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       sesion.balones_recibidos = disponibles
     }
   }
+
+  // Issue #261: la pareja tiene su propio cancha_id/tipo_balon (inventario
+  // por pista) — el mismo auto-ajuste se aplica por separado a su lado.
+  if (
+    filaPareja &&
+    !filaPareja.balones_recibidos_confirmado &&
+    filaPareja.estado !== 'finalizada' &&
+    filaPareja.estado !== 'cancelada'
+  ) {
+    const { data: disponiblesPareja } = await supabase.rpc('balones_disponibles_cancha', {
+      p_cancha_id: filaPareja.cancha_id,
+      p_tipo_balon: filaPareja.tipo_balon,
+    })
+
+    if (typeof disponiblesPareja === 'number' && disponiblesPareja !== filaPareja.balones_recibidos) {
+      await conTransaccion(async (client) => {
+        await client.query('select actualizar_balones_automatico($1, $2)', [filaPareja!.id, disponiblesPareja])
+      }, usuarioId)
+      filaPareja.balones_recibidos = disponiblesPareja
+    }
+  }
+
+  // Balones combinados (issue #261): el total de las dos pistas es lo que
+  // ve y ajusta el entrenador — balones_recibidos/perdidos de la sesión
+  // principal siguen siendo los que absorben los deltas +1/-1 (ver
+  // actions.ts), ya con el auto-ajuste anterior aplicado a cada lado.
+  sesion.balones_recibidos = (sesion.balones_recibidos ?? 0) + (filaPareja?.balones_recibidos ?? 0)
+  ;(sesion as any).balones_perdidos = (filaPrincipal.balones_perdidos ?? 0) + (filaPareja?.balones_perdidos ?? 0)
 
   let huecoLibre = false
   if (sesion.estado === 'cancelada') {

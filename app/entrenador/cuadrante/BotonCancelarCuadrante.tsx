@@ -21,8 +21,8 @@ type ContextoEmail = {
 }
 
 export default function BotonCancelarCuadrante({
-  objetivo, contexto, className,
-}: { objetivo: Objetivo; contexto: ContextoEmail; className?: string }) {
+  objetivo, objetivoPareja, contexto, className,
+}: { objetivo: Objetivo; objetivoPareja?: Objetivo | null; contexto: ContextoEmail; className?: string }) {
   const [mostrarModal, setMostrarModal] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [procesando, setProcesando] = useState(false)
@@ -40,7 +40,7 @@ export default function BotonCancelarCuadrante({
     setProcesando(true)
     setError(null)
 
-    const resultado = await cancelarCuadrante(objetivo, motivo, contexto)
+    const resultado = await cancelarCuadrante(objetivo, motivo, contexto, objetivoPareja)
 
     setProcesando(false)
 

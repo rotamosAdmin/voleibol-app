@@ -12,6 +12,10 @@ type FilaSesionHoy = {
   estado: string
   motivo_cancelacion: string | null
   horario_planificado_id: string | null
+  // Issue #261: fusionado_con_id del horario_planificado de esta sesión (si
+  // tiene uno, issue #259) — permite a app/entrenador/page.tsx agrupar las
+  // dos sesiones de un par fusionado en una única tarjeta.
+  horario_fusionado_con_id: string | null
   entrenador_asignado_id: string | null
   entrenador_real_id: string | null
   equipo_nombre: string
@@ -38,6 +42,7 @@ function reformatearSesion(fila: FilaSesionHoy) {
     estado: fila.estado,
     motivo_cancelacion: fila.motivo_cancelacion,
     horario_planificado_id: fila.horario_planificado_id,
+    horario_fusionado_con_id: fila.horario_fusionado_con_id,
     entrenador_asignado_id: fila.entrenador_asignado_id,
     entrenador_real_id: fila.entrenador_real_id,
     equipos: {
@@ -173,7 +178,8 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
     const { rows: sesionesDeHoy } = await client.query<FilaSesionHoy>(
       `select
          s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, s.motivo_cancelacion,
-         s.horario_planificado_id, s.entrenador_asignado_id, s.entrenador_real_id,
+         s.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
+         s.entrenador_asignado_id, s.entrenador_real_id,
          eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
          eq.entrenador_secundario_id as equipo_entrenador_secundario_id, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
@@ -182,6 +188,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
        join equipos eq on eq.id = s.equipo_id
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
+       left join horarios_planificados h on h.id = s.horario_planificado_id
        left join usuarios pasu on pasu.id = s.entrenador_asignado_id
        left join personas pasp on pasp.id = pasu.persona_id
        left join usuarios preu on preu.id = s.entrenador_real_id

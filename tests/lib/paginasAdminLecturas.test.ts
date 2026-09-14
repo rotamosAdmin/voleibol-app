@@ -178,6 +178,52 @@ describe('PaginaCuadranteAdmin', () => {
     )
     expect(contieneTexto(elemento, 'Solo un administrador')).toBe(true)
   })
+
+  it('issue #261: un par de horarios fusionados (issue #259) se ve como una única tarjeta con las dos canchas combinadas', async () => {
+    const idPrincipal = (
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+    const pabellonId = randomUUID()
+    const canchaAId = randomUUID()
+    const canchaBId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
+    await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { data: horarioA } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId, cancha_id: canchaAId, dia_semana: diaSemana, hora_inicio: '18:00',
+        entrenador_habitual_id: idPrincipal, vigente_desde: hoy,
+      })
+      .select('id')
+      .single()
+    const { data: horarioB } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId, cancha_id: canchaBId, dia_semana: diaSemana, hora_inicio: '18:00',
+        entrenador_habitual_id: idPrincipal, vigente_desde: hoy,
+      })
+      .select('id')
+      .single()
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioB!.id }).eq('id', horarioA!.id)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioA!.id }).eq('id', horarioB!.id)
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    // El horario "principal" del par (id menor, orden no determinista al
+    // generarse con UUIDs aleatorios) puede quedar en cualquiera de los dos
+    // lados de la combinación.
+    expect(
+      contieneTexto(elemento, 'Pista A + Pista B') || contieneTexto(elemento, 'Pista B + Pista A')
+    ).toBe(true)
+  })
 })
 
 describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
@@ -201,5 +247,43 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
       PaginaDetalleEquipo({ params: Promise.resolve({ id: equipoId }) })
     )
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
+  it('issue #261: un horario fusionado (issue #259) pasa la cancha de la pareja a FilaHorarioEquipo', async () => {
+    const idPrincipal = (
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+    const pabellonId = randomUUID()
+    const canchaAId = randomUUID()
+    const canchaBId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
+    await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+
+    const { data: horarioA } = await admin
+      .from('horarios_planificados')
+      .insert({ equipo_id: equipoId, cancha_id: canchaAId, dia_semana: 2, hora_inicio: '18:00', entrenador_habitual_id: idPrincipal })
+      .select('id')
+      .single()
+    const { data: horarioB } = await admin
+      .from('horarios_planificados')
+      .insert({ equipo_id: equipoId, cancha_id: canchaBId, dia_semana: 2, hora_inicio: '18:00', entrenador_habitual_id: idPrincipal })
+      .select('id')
+      .single()
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioB!.id }).eq('id', horarioA!.id)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioA!.id }).eq('id', horarioB!.id)
+
+    const elemento = await accionComo('admin', () =>
+      PaginaDetalleEquipo({ params: Promise.resolve({ id: equipoId }) })
+    )
+    // Solo una fila (la del horario "principal", id menor) recibe la
+    // cancha de la pareja — la combinación visual ("Pista A + Pista B") la
+    // construye FilaHorarioEquipo al renderizar, no la página.
+    expect(contieneTexto(elemento, 'Pista A')).toBe(true)
+    expect(contieneTexto(elemento, 'Pista B')).toBe(true)
   })
 })

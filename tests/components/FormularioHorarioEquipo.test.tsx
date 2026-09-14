@@ -43,6 +43,7 @@ function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHA
       pabellones={pabellones}
       entrenadores={ENTRENADORES}
       entrenadorPrincipalId={null}
+      entrenadorSecundarioId={null}
     />
   )
 }
@@ -168,6 +169,7 @@ describe('FormularioHorarioEquipo', () => {
           vigente_hasta: null,
           equipos: { nombre: 'Alevín A' },
           motivo: 'cancha',
+          entrenador_habitual_id: 'ent-1',
         },
       ],
     })
@@ -188,6 +190,7 @@ describe('FormularioHorarioEquipo', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Alevín A' },
     motivo: 'equipo' as const,
+    entrenador_habitual_id: 'ent-1',
   }
 
   async function prepararConflictoEquipoUnico(usuario: ReturnType<typeof userEvent.setup>) {
