@@ -64,6 +64,7 @@ export default async function PaginaEntrenador({
     const { rows } = await client.query(
       `select
          s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_planificado_id,
+         h.fusionado_con_id as horario_fusionado_con_id,
          eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          prp.nombre as entrenador_real_nombre
@@ -71,6 +72,7 @@ export default async function PaginaEntrenador({
        join equipos eq on eq.id = s.equipo_id
        left join canchas ca on ca.id = s.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
+       left join horarios_planificados h on h.id = s.horario_planificado_id
        left join usuarios pru on pru.id = s.entrenador_real_id
        left join personas prp on prp.id = pru.persona_id
        where s.equipo_id = any($1::uuid[])
@@ -92,6 +94,7 @@ export default async function PaginaEntrenador({
       estado: fila.estado,
       motivo_cancelacion: fila.motivo_cancelacion,
       horario_planificado_id: fila.horario_planificado_id,
+      horario_fusionado_con_id: fila.horario_fusionado_con_id,
       equipos: { nombre: fila.equipo_nombre, tipo_liga: fila.equipo_tipo_liga },
       canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
       entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
@@ -115,6 +118,21 @@ export default async function PaginaEntrenador({
     if (!mostrarTodas) {
       sesionesComoSegundo = sesionesComoSegundo.filter((s: any) => s.estado !== 'finalizada')
     }
+  }
+
+  // Issue #261: dos sesiones de hoy cuyo horario está fusionado (issue #259)
+  // se presentan como una única tarjeta — se elige como "principal" la de
+  // id menor (regla estable, no depende del orden de la consulta) y se le
+  // añade el nombre de la cancha de la pareja para mostrar "Pista 1 + Pista 2".
+  function agruparFusionadas(lista: any[]) {
+    const resultado: any[] = []
+    for (const s of lista) {
+      const parejaId = s.horario_fusionado_con_id
+      const pareja = parejaId ? lista.find((o: any) => o.horario_planificado_id === parejaId) : null
+      if (pareja && s.id > pareja.id) continue // la pareja (id menor) ya la representa
+      resultado.push(pareja ? { ...s, _canchaPareja: pareja.canchas?.nombre ?? null } : s)
+    }
+    return resultado
   }
 
   function tarjetaSesion(sesion: any, esComoSegundo = false) {
@@ -150,6 +168,9 @@ export default async function PaginaEntrenador({
     const horaFin = fin.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
     const colorLiga = coloresTipoLiga(sesion.equipos?.tipo_liga ?? null)
+    const canchaNombre = sesion._canchaPareja
+      ? `${sesion.canchas?.nombre ?? ''} + ${sesion._canchaPareja}`
+      : sesion.canchas?.nombre ?? null
 
     const notaExtra = (
       <>
@@ -197,7 +218,7 @@ export default async function PaginaEntrenador({
         colorFondo={colorLiga.fondo}
         colorBorde={colorLiga.borde}
         pabellonNombre={sesion.canchas?.pabellones?.nombre ?? null}
-        canchaNombre={sesion.canchas?.nombre ?? null}
+        canchaNombre={canchaNombre}
         entrenadorEtiqueta={`Entrenador: ${nombreEntrenadorReal}`}
         esPuntual={!sesion.horario_planificado_id}
         cancelada={cancelada}
@@ -245,6 +266,9 @@ export default async function PaginaEntrenador({
     )
   }
 
+  const listaAgrupada = agruparFusionadas(listaAMostrar)
+  const sesionesComoSegundoAgrupadas = agruparFusionadas(sesionesComoSegundo)
+
   if (listaAMostrar.length === 0 && !mostrarSegundo) {
     return (
       <div className="px-4 py-8 md:py-12">
@@ -272,9 +296,9 @@ export default async function PaginaEntrenador({
                 Ver todos los entrenamientos de hoy
               </Link>
             )}
-            {sesionesComoSegundo.length > 0 && (
+            {sesionesComoSegundoAgrupadas.length > 0 && (
               <Link href="/entrenador?segundo=1" className="text-sm font-medium text-club underline">
-                Ver tus entrenamientos como segundo entrenador ({sesionesComoSegundo.length})
+                Ver tus entrenamientos como segundo entrenador ({sesionesComoSegundoAgrupadas.length})
               </Link>
             )}
           </div>
@@ -299,8 +323,8 @@ export default async function PaginaEntrenador({
           }
         />
 
-        {listaAMostrar.length > 0 && (
-          <div className="mt-6 space-y-3">{listaAMostrar.map((s) => tarjetaSesion(s))}</div>
+        {listaAgrupada.length > 0 && (
+          <div className="mt-6 space-y-3">{listaAgrupada.map((s) => tarjetaSesion(s))}</div>
         )}
 
         {!mostrarTodas && hayFinalizadosOcultos && (
@@ -317,12 +341,12 @@ export default async function PaginaEntrenador({
           </Link>
         )}
 
-        {sesionesComoSegundo.length > 0 && !mostrarSegundo && (
+        {sesionesComoSegundoAgrupadas.length > 0 && !mostrarSegundo && (
           <Link
             href={`/entrenador?segundo=1${mostrarTodas ? '&todas=1' : ''}`}
             className="mt-6 block rounded-lg border border-dashed border-club py-3 text-center text-sm font-medium text-club hover:bg-white transition-colors"
           >
-            Ver también tus entrenamientos como segundo entrenador ({sesionesComoSegundo.length})
+            Ver también tus entrenamientos como segundo entrenador ({sesionesComoSegundoAgrupadas.length})
           </Link>
         )}
 
@@ -334,10 +358,10 @@ export default async function PaginaEntrenador({
             <p className="mb-3 text-xs text-text-secondary">
               Equipos donde ayudas o sustituyes al entrenador principal.
             </p>
-            {sesionesComoSegundo.length === 0 ? (
+            {sesionesComoSegundoAgrupadas.length === 0 ? (
               <p className="text-sm text-text-secondary">No hay nada que mostrar aquí hoy.</p>
             ) : (
-              <div className="space-y-3">{sesionesComoSegundo.map((s) => tarjetaSesion(s, true))}</div>
+              <div className="space-y-3">{sesionesComoSegundoAgrupadas.map((s) => tarjetaSesion(s, true))}</div>
             )}
           </div>
         )}

@@ -51,7 +51,8 @@ describe('BotonDeshacerCuadrante', () => {
     expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
       { modo: 'sesion', sesionId: 's1' },
       'cancelado_por_error',
-      CONTEXTO
+      CONTEXTO,
+      undefined
     )
   })
 
@@ -72,7 +73,8 @@ describe('BotonDeshacerCuadrante', () => {
     expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
       { modo: 'ocurrencia', horarioId: 'h1', fecha: '2026-09-12' },
       'cancelado_por_error',
-      CONTEXTO
+      CONTEXTO,
+      undefined
     )
   })
 

@@ -56,6 +56,7 @@ function sesionBase(overrides: Record<string, unknown> = {}) {
     entrenador_asignado_id: 'ent-1',
     entrenador_real_id: 'ent-1',
     horario_planificado_id: 'hor-1',
+    sesion_pareja_id: null,
     nota_horario_real: null,
     conflicto_aviso: null,
     comentario_cierre_automatico: null,
@@ -160,7 +161,7 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(screen.getByText('Sustituido por: Juan Pérez')).toBeInTheDocument())
-    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-2')
+    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-2', null)
     expect(routerPush).not.toHaveBeenCalled()
   })
 
@@ -191,7 +192,7 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'Deshacer reasignación' }))
 
     await waitFor(() => expect(screen.queryByText(/Sustituido por/)).not.toBeInTheDocument())
-    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-1')
+    expect(reasignarSesion).toHaveBeenCalledWith('s1', 'ent-1', null)
     expect(routerPush).not.toHaveBeenCalled()
   })
 
@@ -206,7 +207,7 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(screen.getByText('Cancelado')).toBeInTheDocument())
-    expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO)
+    expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO, null)
   })
 
   it('cancelar entrenamiento: si la Server Action falla, muestra el error', async () => {
@@ -239,7 +240,7 @@ describe('PantallaSesion', () => {
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(deshacerCancelacionSesion).toHaveBeenCalledWith('s1', 'cancelado_por_error', CONTEXTO_ESPERADO)
+    expect(deshacerCancelacionSesion).toHaveBeenCalledWith('s1', 'cancelado_por_error', CONTEXTO_ESPERADO, null)
   })
 
   it('deshacer cancelación: no se ofrece si el hueco ya ha sido ocupado por otro entrenamiento', () => {
@@ -265,7 +266,7 @@ describe('PantallaSesion', () => {
 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
     expect(routerRefresh).toHaveBeenCalled()
-    expect(finalizarSesion).toHaveBeenCalledWith('s1', 'Buen entrenamiento')
+    expect(finalizarSesion).toHaveBeenCalledWith('s1', 'Buen entrenamiento', null)
   })
 
   it('finalizar entrenamiento: sin comentario, envía null', async () => {
@@ -275,7 +276,7 @@ describe('PantallaSesion', () => {
 
     await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
 
-    await waitFor(() => expect(finalizarSesion).toHaveBeenCalledWith('s1', null))
+    await waitFor(() => expect(finalizarSesion).toHaveBeenCalledWith('s1', null, null))
   })
 
   it('finalizar entrenamiento: si falla, muestra el error y no redirige', async () => {
@@ -306,5 +307,38 @@ describe('PantallaSesion', () => {
     renderPantalla({ sesion: sesionBase({ estado: 'finalizada', comentario_cierre_automatico: null }) })
 
     expect(screen.queryByText(/finalizada automáticamente/)).not.toBeInTheDocument()
+  })
+})
+
+describe('PantallaSesion — entrenamiento fusionado (issue #261)', () => {
+  beforeEach(() => {
+    routerPush.mockClear()
+    routerRefresh.mockClear()
+    vi.mocked(cancelarEntrenamientoSesion).mockReset()
+    vi.mocked(finalizarSesion).mockReset()
+    vi.mocked(reasignarSesion).mockReset()
+  })
+
+  it('cancelar, finalizar y reasignar pasan sesion_pareja_id a la Server Action para que actúen sobre las dos sesiones', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(finalizarSesion).mockResolvedValue({ ok: true })
+    renderPantalla({ sesion: sesionBase({ estado: 'en_curso', sesion_pareja_id: 's2' }) })
+
+    await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
+
+    await waitFor(() => expect(finalizarSesion).toHaveBeenCalledWith('s1', null, 's2'))
+  })
+
+  it('cancelar un entrenamiento fusionado pasa sesion_pareja_id', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(cancelarEntrenamientoSesion).mockResolvedValue({ ok: true })
+    renderPantalla({ sesion: sesionBase({ sesion_pareja_id: 's2' }) })
+
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar entrenamiento' }))
+    await usuario.selectOptions(screen.getByRole('combobox'), 'faltan_jugadores')
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
+
+    await waitFor(() => expect(screen.getByText('Cancelado')).toBeInTheDocument())
+    expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO, 's2')
   })
 })

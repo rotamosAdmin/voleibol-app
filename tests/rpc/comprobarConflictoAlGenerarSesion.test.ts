@@ -164,6 +164,92 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     expect(incidencia?.estado).toBe('abierta')
   })
 
+  it('issue #261: si el par de horarios está fusionado (issue #259), NO avisa aunque el equipo entrene a la vez en otra cancha', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const equipoId = await crearEquipoDePrueba(principalId)
+    // Dos canchas de prueba propias — CANCHA_SEED_ID se comparte con el
+    // resto de tests de este fichero (y con ejecuciones anteriores, sin
+    // limpieza entre ellas) y puede tener sesiones "pendiente" que se
+    // solapan en el tiempo por pura coincidencia de reloj, disparando un
+    // conflicto de "misma cancha" ajeno por completo a la fusión que
+    // este test quiere comprobar.
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const fechaHora = new Date().toISOString()
+
+    const horarioId = randomUUID()
+    const { error: errorHorario } = await admin.from('horarios_planificados').insert({
+      id: horarioId,
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      entrenador_habitual_id: principalId,
+      dia_semana: 1,
+      hora_inicio: '10:00',
+      duracion_minutos: 90,
+    })
+    expect(errorHorario).toBeNull()
+
+    const otroHorarioId = randomUUID()
+    const { error: errorOtroHorario } = await admin.from('horarios_planificados').insert({
+      id: otroHorarioId,
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      entrenador_habitual_id: principalId,
+      dia_semana: 1,
+      hora_inicio: '10:00',
+      duracion_minutos: 90,
+    })
+    expect(errorOtroHorario).toBeNull()
+
+    // Fusión en ambos sentidos, igual que lib/db/fusionHorarios.ts.
+    await admin.from('horarios_planificados').update({ fusionado_con_id: otroHorarioId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', otroHorarioId)
+
+    // Sesión de la OTRA mitad del par fusionado, ya generada.
+    const sesionExistenteId = randomUUID()
+    await admin.from('sesiones').insert({
+      id: sesionExistenteId,
+      horario_planificado_id: otroHorarioId,
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      fecha_hora: fechaHora,
+      estado: 'pendiente',
+      duracion_minutos: 90,
+    })
+
+    const sesionNuevaId = randomUUID()
+    const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
+      client.query(
+        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
+         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
+        [sesionNuevaId, horarioId, equipoId, canchaId, principalId, fechaHora]
+      )
+    )
+    expect(errorNueva).toBeNull()
+
+    const { data: sesionNueva } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionNuevaId)
+      .single()
+    expect(sesionNueva?.conflicto_aviso).toBeNull()
+
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .select('conflicto_aviso')
+      .eq('id', sesionExistenteId)
+      .single()
+    expect(sesionExistente?.conflicto_aviso).toBeNull()
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('id')
+      .eq('sesion_id', sesionNuevaId)
+      .eq('tipo', 'conflicto_horario')
+      .maybeSingle()
+    expect(incidencia).toBeNull()
+  })
+
   it('una sesión que nace ya cancelada no genera ningún conflicto ni incidencia', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const equipoId = await crearEquipoDePrueba(principalId)

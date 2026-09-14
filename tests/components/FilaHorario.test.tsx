@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaHorario from '@/app/admin/horarios/FilaHorario'
-import { guardarHorario, borrarHorario } from '@/app/admin/horarios/actions'
+import { guardarHorario, borrarHorario, dividirHorario } from '@/app/admin/horarios/actions'
 import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
@@ -34,6 +34,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/horarios/actions', () => ({
   guardarHorario: vi.fn(),
   borrarHorario: vi.fn(),
+  dividirHorario: vi.fn(),
 }))
 
 vi.mock('@/lib/actions/horarios', () => ({
@@ -63,13 +64,22 @@ const HORARIO = {
   equipo_id: 'equipo-1',
   cancha_id: 'cancha-1',
   entrenador_habitual_id: 'ent-actual',
-  equipos: { nombre: 'Alevín A' },
+  fusionado_con_id: null,
+  equipos: { nombre: 'Alevín A', entrenador_principal_id: 'ent-actual', entrenador_secundario_id: null },
   canchas: { nombre: 'Pista 1', pabellones: { nombre: 'Benlliure' } },
   perfiles: { nombre: 'Marta Ruiz' },
 }
 
-function renderFila() {
-  return render(<FilaHorario horario={HORARIO as any} equipos={EQUIPOS} pabellones={[PABELLON]} entrenadores={ENTRENADORES} />)
+function renderFila(props: Partial<Parameters<typeof FilaHorario>[0]> = {}) {
+  return render(
+    <FilaHorario
+      horario={HORARIO as any}
+      equipos={EQUIPOS}
+      pabellones={[PABELLON]}
+      entrenadores={ENTRENADORES}
+      {...props}
+    />
+  )
 }
 
 function botonDelModal(nombre: string): HTMLElement {
@@ -258,6 +268,7 @@ describe('FilaHorario — fusión de canchas (issue #259)', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Otro equipo' },
     motivo: 'equipo' as const,
+    entrenador_habitual_id: 'ent-actual',
   }
 
   beforeEach(() => {
@@ -295,6 +306,57 @@ describe('FilaHorario — fusión de canchas (issue #259)', () => {
 
     expect(guardarHorario).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('issue #261: si la pareja tiene otro entrenador, pregunta quién se queda antes de guardar', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({
+      ok: true,
+      existentes: [{ ...CONFLICTO_EQUIPO, entrenador_habitual_id: 'ent-nuevo' }],
+    })
+    vi.mocked(comprobarReasignacionSesionPlanificadaHoy).mockResolvedValue([])
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
+
+    await screen.findByText('¿Quién lleva el entrenamiento fusionado?')
+    await usuario.click(screen.getByRole('button', { name: /Pedro Gómez/ }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(guardarHorario).toHaveBeenCalledWith(
+      'horario-1',
+      expect.objectContaining({ fusionarConId: 'horario-pareja', entrenadorId: 'ent-nuevo' })
+    )
+  })
+})
+
+describe('FilaHorario — par fusionado (issue #261)', () => {
+  beforeEach(() => {
+    routerRefresh.mockClear()
+    vi.mocked(dividirHorario).mockReset()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+  })
+
+  it('con horarioPareja, muestra "Pista 1 + Pista 2" y el botón Dividir', () => {
+    renderFila({ horario: { ...HORARIO, fusionado_con_id: 'horario-pareja' } as any, horarioPareja: { nombreCancha: 'Pista 2' } })
+
+    expect(screen.getByText(/Pista 1 \+ Pista 2/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dividir' })).toBeInTheDocument()
+  })
+
+  it('Dividir pide confirmación, llama a la Server Action y refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(dividirHorario).mockResolvedValue({ ok: true })
+    renderFila({ horario: { ...HORARIO, fusionado_con_id: 'horario-pareja' } as any, horarioPareja: { nombreCancha: 'Pista 2' } })
+
+    await usuario.click(screen.getByRole('button', { name: 'Dividir' }))
+
+    expect(confirm).toHaveBeenCalled()
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(dividirHorario).toHaveBeenCalledWith('horario-1')
   })
 })
 

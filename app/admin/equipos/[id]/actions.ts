@@ -1,7 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fusionarHorarios, actualizarFusionHorario } from '@/lib/db/fusionHorarios'
+import { fusionarHorarios, actualizarFusionHorario, sincronizarEntrenadorFusion, dividirFusionHorario } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -84,6 +84,10 @@ export type HorarioExistente = {
   // (bloquea, comportamiento preexistente). 'equipo': mismo equipo en OTRA
   // cancha (issue #164) — no bloquea, solo avisa.
   motivo: 'cancha' | 'equipo'
+  // Issue #261: entrenador habitual de este horario candidato — necesario
+  // para detectar si, al fusionar (issue #259), hace falta resolver un
+  // entrenador único con ModalEntrenadorFusion.
+  entrenador_habitual_id: string | null
 }
 
 export async function comprobarSolapamientoHorarios(
@@ -114,9 +118,10 @@ export async function comprobarSolapamientoHorarios(
         vigente_hasta: string | null
         equipo_nombre: string | null
         motivo: 'cancha' | 'equipo'
+        entrenador_habitual_id: string | null
       }>(
         `select hr.id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
-                eq.nombre as equipo_nombre,
+                eq.nombre as equipo_nombre, hr.entrenador_habitual_id,
                 case when hr.cancha_id = $1 then 'cancha' else 'equipo' end as motivo
            from horarios_planificados hr
            left join equipos eq on eq.id = hr.equipo_id
@@ -135,6 +140,7 @@ export async function comprobarSolapamientoHorarios(
         vigente_hasta: fila.vigente_hasta,
         equipos: fila.equipo_nombre !== null ? { nombre: fila.equipo_nombre } : null,
         motivo: fila.motivo,
+        entrenador_habitual_id: fila.entrenador_habitual_id,
       }))
     }, usuarioId)
 
@@ -175,6 +181,7 @@ export async function crearHorarioEquipo(datos: {
 
       if (datos.fusionarConId) {
         await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
+        await sincronizarEntrenadorFusion(client, nuevo[0].id, datos.entrenadorId)
       }
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
@@ -217,6 +224,7 @@ export async function guardarHorarioEquipo(
       )
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
+      await sincronizarEntrenadorFusion(client, horarioId, datos.entrenadorId)
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 
@@ -225,6 +233,26 @@ export async function guardarHorarioEquipo(
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
+}
+
+export async function dividirHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await dividirFusionHorario(client, horarioId)
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido dividir: ' + (error as Error).message }
   }
 }
 

@@ -8,7 +8,8 @@ import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
-import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo } from './actions'
+import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
+import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
@@ -64,18 +65,26 @@ type Horario = {
   duracion_minutos: number
   cancha_id: string
   entrenador_habitual_id: string | null
+  fusionado_con_id: string | null
 }
 
 export default function FilaHorarioEquipo({
-  horario, equipoId, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
+  horario, equipoId, equipo, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
+  horarioPareja,
 }: {
   horario: Horario
   equipoId: string
+  equipo: { entrenador_principal_id: string | null; entrenador_secundario_id: string | null }
   pabellones: Pabellon[]
   entrenadores: Entrenador[]
   nombreCancha: string
   nombrePabellon: string
   nombreEntrenador: string
+  // Issue #261: si este horario está fusionado (issue #259), la otra mitad
+  // del par — solo para la vista NO editable ("Cancha 1 + Cancha 2") y el
+  // botón "Dividir". Editar sigue operando sobre `horario` (esta mitad);
+  // el entrenador se sincroniza solo si cambia (ver actions.ts).
+  horarioPareja?: { nombreCancha: string } | null
 }) {
   const [editando, setEditando] = useState(false)
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
@@ -105,7 +114,7 @@ export default function FilaHorarioEquipo({
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
-  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
+  const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
@@ -174,16 +183,25 @@ export default function FilaHorarioEquipo({
     // vez en otra cancha — no bloquea. Issue #259: con exactamente un
     // conflicto se pregunta si es un único entrenamiento fusionado; con más
     // de uno la fusión sería ambigua y se mantiene el aviso de siempre.
-    const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
-    let fusionarConId: string | null = null
+    // Issue #261: la pareja con la que este horario YA está fusionado no es
+    // un conflicto nuevo que preguntar — sigue apareciendo aquí porque el
+    // solapamiento 'equipo' es real, pero repreguntar en cada guardado sería
+    // absurdo. Por defecto se conserva la fusión existente tal cual
+    // (`dividirHorarioEquipo` es la única vía para deshacerla).
+    const conflictosEquipo = conflictos
+      .filter((c: any) => c.motivo === 'equipo')
+      .filter((c: any) => c.id !== horario.fusionado_con_id)
+    let fusionarConId: string | null = horario.fusionado_con_id
+    let entrenadorIdFinal = entrenadorId
     if (conflictosEquipo.length === 1) {
-      const decision = await pedirDecisionFusion(conflictosEquipo[0])
+      const decision = await pedirDecisionFusion(conflictosEquipo[0], entrenadorId)
       if (decision.decision === 'cancelar') {
         setProcesando(false)
         return
       }
       if (decision.decision === 'fusionar') {
         fusionarConId = decision.horarioParejaId
+        entrenadorIdFinal = decision.entrenadorId
       }
     } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo.map((c: any) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
@@ -196,11 +214,11 @@ export default function FilaHorarioEquipo({
       }
     }
 
-    const entrenadorCambio = entrenadorId !== (horario.entrenador_habitual_id ?? '')
+    const entrenadorCambio = entrenadorIdFinal !== (horario.entrenador_habitual_id ?? '')
 
     let deshacerReasignacion = false
     if (entrenadorCambio) {
-      const decision = await pedirDecision(horario.id, entrenadorId)
+      const decision = await pedirDecision(horario.id, entrenadorIdFinal)
       if (!decision.aplicar) {
         // El admin ha cancelado el cambio del todo: no se guarda nada y se
         // vuelve a la vista normal de la fila, no se queda en edición.
@@ -216,7 +234,7 @@ export default function FilaHorarioEquipo({
       horaInicio: hora,
       duracionMinutos: duracionNum,
       canchaId,
-      entrenadorId,
+      entrenadorId: entrenadorIdFinal,
       fusionarConId,
     })
 
@@ -228,6 +246,12 @@ export default function FilaHorarioEquipo({
 
     if (entrenadorCambio) {
       await sincronizarEntrenadorSesionDeHoy(horario.id, deshacerReasignacion)
+      // Issue #261: si sigue fusionado, la sesión de hoy de la pareja
+      // también debe reflejar el mismo entrenador (se comportan como una
+      // única sesión).
+      if (fusionarConId) {
+        await sincronizarEntrenadorSesionDeHoy(fusionarConId, deshacerReasignacion)
+      }
     }
 
     setProcesando(false)
@@ -235,12 +259,35 @@ export default function FilaHorarioEquipo({
     router.refresh()
   }
 
+  async function dividir() {
+    if (!confirm('¿Dividir este entrenamiento fusionado? Las dos pistas volverán a ser independientes, cada una con su propio entrenador editable por separado.')) return
+    setProcesando(true)
+    setError(null)
+
+    const resultado = await dividirHorarioEquipo(horario.id)
+
+    setProcesando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+
+    router.refresh()
+  }
+
   async function borrar() {
-    if (!confirm('¿Borrar este horario planificado? Las sesiones ya registradas no se ven afectadas.')) return
+    const mensaje = horario.fusionado_con_id
+      ? '¿Borrar este entrenamiento fusionado? Se borrarán las DOS pistas. Las sesiones ya registradas no se ven afectadas.'
+      : '¿Borrar este horario planificado? Las sesiones ya registradas no se ven afectadas.'
+    if (!confirm(mensaje)) return
     setProcesando(true)
     setError(null)
 
     const resultado = await borrarHorarioEquipo(horario.id)
+    if (resultado.ok && horario.fusionado_con_id) {
+      await borrarHorarioEquipo(horario.fusionado_con_id)
+    }
 
     setProcesando(false)
 
@@ -301,6 +348,14 @@ export default function FilaHorarioEquipo({
           <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
         )}
         {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
+        {propuestaEntrenador && (
+          <ModalEntrenadorFusion
+            propuesta={propuestaEntrenador}
+            equipo={equipo}
+            entrenadores={entrenadores}
+            onDecision={decidirEntrenadorFusion}
+          />
+        )}
       </div>
     )
   }
@@ -308,6 +363,13 @@ export default function FilaHorarioEquipo({
   const horaInicio = horario.hora_inicio.slice(0, 5)
   const duracionMin = horario.duracion_minutos ?? 90
   const horaFinTexto = minutosAHora(aMinutos(horaInicio) + duracionMin)
+  // Issue #261: un par fusionado se presenta como un único entrenamiento —
+  // "Cancha 1 + Cancha 2" deja claro que son dos pistas a la vez, sin
+  // hacerlas desaparecer (siguen siendo horarios/canchas independientes por
+  // debajo, ver lib/db/fusionHorarios.ts).
+  const nombreCanchaTexto = horarioPareja
+    ? `${nombreCancha} + ${horarioPareja.nombreCancha}`
+    : nombreCancha
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">
@@ -317,10 +379,13 @@ export default function FilaHorarioEquipo({
           {duracionMin} min
         </span>
       </div>
-      <span className="text-gray-500 flex-1">{nombrePabellon}{nombreCancha ? ` · ${nombreCancha}` : ''}</span>
+      <span className="text-gray-500 flex-1">{nombrePabellon}{nombreCanchaTexto ? ` · ${nombreCanchaTexto}` : ''}</span>
       <span className="text-gray-700">{nombreEntrenador}</span>
       <div className="flex gap-2 shrink-0 ml-3">
         <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">Editar</button>
+        {horarioPareja && (
+          <button onClick={dividir} disabled={procesando} className="text-xs text-gray-600 hover:underline disabled:opacity-50">Dividir</button>
+        )}
         <button onClick={borrar} disabled={procesando} className="text-xs text-[var(--rojo)] hover:underline disabled:opacity-50">Borrar</button>
       </div>
     </div>

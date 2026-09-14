@@ -29,6 +29,11 @@ async function puedeEditarSesion(client: PoolClient, sesionId: string, usuarioId
   return fila.es_admin || fila.entrenador_real_id === usuarioId
 }
 
+// Issue #261: el delta (+1/-1) de balones se aplica solo a `sesionId` (la
+// sesión "principal" de la pantalla) — el total mostrado en pantalla es la
+// suma de las dos filas subyacentes, calculado en page.tsx en cada carga;
+// no hace falta escribir nada en la pareja porque su propio valor no ha
+// cambiado.
 export async function actualizarBalonesRecibidos(
   sesionId: string,
   valor: number,
@@ -92,9 +97,13 @@ export async function actualizarBalonesPerdidos(
   }
 }
 
+// Issue #261: si la sesión está fusionada (issue #259), reasigna también la
+// pareja en la misma transacción — un entrenamiento fusionado tiene un
+// único entrenador, nunca dos sesiones con `entrenador_real_id` distinto.
 export async function reasignarSesion(
   sesionId: string,
-  nuevoEntrenadorId: string | null
+  nuevoEntrenadorId: string | null,
+  sesionParejaId?: string | null
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -102,6 +111,9 @@ export async function reasignarSesion(
   try {
     await conTransaccion(async (client) => {
       await client.query('select reasignar_sesion($1, $2)', [sesionId, nuevoEntrenadorId])
+      if (sesionParejaId) {
+        await client.query('select reasignar_sesion($1, $2)', [sesionParejaId, nuevoEntrenadorId])
+      }
     }, usuarioId)
 
     return { ok: true }
@@ -129,10 +141,14 @@ export async function guardarNotaHorario(sesionId: string, nota: string): Promis
   }
 }
 
+// Issue #261: si está fusionada, cancela también la pareja en la misma
+// transacción — las dos pistas son un único entrenamiento, así que se
+// cancelan (o no) juntas.
 export async function cancelarEntrenamientoSesion(
   sesionId: string,
   motivo: string,
-  contexto: ContextoEmailSesion
+  contexto: ContextoEmailSesion,
+  sesionParejaId?: string | null
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -145,6 +161,13 @@ export async function cancelarEntrenamientoSesion(
         'select * from cancelar_entrenamiento($1, $2)',
         [sesionId, motivo]
       )
+      if (sesionParejaId) {
+        const { rows: filasPareja } = await client.query<{ incidencia_id: string }>(
+          'select * from cancelar_entrenamiento($1, $2)',
+          [sesionParejaId, motivo]
+        )
+        rows.push(...filasPareja)
+      }
       return rows
     }, usuarioId)
 
@@ -166,10 +189,13 @@ export async function cancelarEntrenamientoSesion(
   }
 }
 
+// Issue #261: si está fusionada, deshace la cancelación también de la
+// pareja en la misma transacción.
 export async function deshacerCancelacionSesion(
   sesionId: string,
   motivo: string,
-  contexto: ContextoEmailSesion
+  contexto: ContextoEmailSesion,
+  sesionParejaId?: string | null
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -177,6 +203,9 @@ export async function deshacerCancelacionSesion(
   try {
     await conTransaccion(async (client) => {
       await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, motivo])
+      if (sesionParejaId) {
+        await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionParejaId, motivo])
+      }
     }, usuarioId)
 
     // Avisa al resto de entrenadores de que el hueco que se había dado por
@@ -189,7 +218,13 @@ export async function deshacerCancelacionSesion(
   }
 }
 
-export async function finalizarSesion(sesionId: string, comentario: string | null = null): Promise<ResultadoSesion> {
+// Issue #261: si está fusionada, finaliza también la pareja en la misma
+// transacción — el entrenador solo tiene que "arrancar" una única sesión.
+export async function finalizarSesion(
+  sesionId: string,
+  comentario: string | null = null,
+  sesionParejaId?: string | null
+): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -201,6 +236,12 @@ export async function finalizarSesion(sesionId: string, comentario: string | nul
         sesionId,
         comentario,
       ])
+      if (sesionParejaId) {
+        await client.query("update sesiones set estado = 'finalizada', observaciones = $2 where id = $1", [
+          sesionParejaId,
+          comentario,
+        ])
+      }
       return true
     }, usuarioId)
 

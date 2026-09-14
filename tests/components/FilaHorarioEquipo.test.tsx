@@ -6,6 +6,7 @@ import {
   comprobarSolapamientoHorarios,
   guardarHorarioEquipo,
   borrarHorarioEquipo,
+  dividirHorarioEquipo,
 } from '@/app/admin/equipos/[id]/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
@@ -36,6 +37,7 @@ vi.mock('@/app/admin/equipos/[id]/actions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
   guardarHorarioEquipo: vi.fn(),
   borrarHorarioEquipo: vi.fn(),
+  dividirHorarioEquipo: vi.fn(),
 }))
 
 vi.mock('@/lib/actions/horarios', () => ({
@@ -54,18 +56,23 @@ const HORARIO = {
   duracion_minutos: 90,
   cancha_id: 'cancha-1',
   entrenador_habitual_id: 'ent-actual',
+  fusionado_con_id: null,
 }
 
-function renderFila() {
+const EQUIPO = { entrenador_principal_id: 'ent-actual', entrenador_secundario_id: null }
+
+function renderFila(props: Partial<Parameters<typeof FilaHorarioEquipo>[0]> = {}) {
   return render(
     <FilaHorarioEquipo
       horario={HORARIO}
       equipoId="equipo-1"
+      equipo={EQUIPO}
       pabellones={[PABELLON]}
       entrenadores={[ENTRENADOR_ACTUAL, ENTRENADOR_NUEVO]}
       nombreCancha="Pista 1"
       nombrePabellon="Benlliure"
       nombreEntrenador="Marta Ruiz"
+      {...props}
     />
   )
 }
@@ -191,6 +198,10 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Equipo actual' },
     motivo: 'equipo' as const,
+    // Mismo entrenador que HORARIO — sin conflicto de entrenador (issue
+    // #261) al fusionar, así que estos tests siguen probando solo la
+    // decisión de fusión, no ModalEntrenadorFusion (cubierto aparte).
+    entrenador_habitual_id: 'ent-actual',
   }
 
   beforeEach(() => {
@@ -231,6 +242,30 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
+  it('issue #261: si la pareja tiene otro entrenador, pregunta quién se queda antes de guardar', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({
+      ok: true,
+      existentes: [{ ...CONFLICTO_EQUIPO, entrenador_habitual_id: 'ent-nuevo' }],
+    })
+    renderFila()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await screen.findByText('Coincide con otro horario del equipo')
+    await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
+
+    await screen.findByText('¿Quién lleva el entrenamiento fusionado?')
+    await usuario.click(screen.getByRole('button', { name: /Pedro Gómez/ }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(guardarHorarioEquipo).toHaveBeenCalledWith(
+      'horario-1',
+      expect.objectContaining({ fusionarConId: 'horario-pareja', entrenadorId: 'ent-nuevo' })
+    )
+  })
+
   it('con más de un conflicto de equipo, no ofrece fusión y mantiene el aviso de confirm()', async () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
@@ -247,6 +282,44 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     expect(confirm).toHaveBeenCalled()
     expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
     expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', expect.objectContaining({ fusionarConId: null }))
+  })
+})
+
+describe('FilaHorarioEquipo — par fusionado (issue #261)', () => {
+  beforeEach(() => {
+    routerRefresh.mockClear()
+    vi.mocked(dividirHorarioEquipo).mockReset()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+  })
+
+  it('con horarioPareja, muestra "Cancha 1 + Cancha 2" y el botón Dividir', () => {
+    renderFila({
+      horario: { ...HORARIO, fusionado_con_id: 'horario-pareja' },
+      horarioPareja: { nombreCancha: 'Pista 2' },
+    })
+
+    expect(screen.getByText(/Pista 1 \+ Pista 2/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dividir' })).toBeInTheDocument()
+  })
+
+  it('Dividir pide confirmación, llama a la Server Action y refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(dividirHorarioEquipo).mockResolvedValue({ ok: true })
+    renderFila({
+      horario: { ...HORARIO, fusionado_con_id: 'horario-pareja' },
+      horarioPareja: { nombreCancha: 'Pista 2' },
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Dividir' }))
+
+    expect(confirm).toHaveBeenCalled()
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(dividirHorarioEquipo).toHaveBeenCalledWith('horario-1')
+  })
+
+  it('sin horarioPareja, no muestra el botón Dividir', () => {
+    renderFila()
+    expect(screen.queryByRole('button', { name: 'Dividir' })).not.toBeInTheDocument()
   })
 })
 

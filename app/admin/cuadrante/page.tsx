@@ -96,7 +96,7 @@ export default async function PaginaCuadrante({
 
         const { rows: horariosRows } = await client.query(
           `select
-             h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id,
+             h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
              eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
              eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
@@ -113,6 +113,7 @@ export default async function PaginaCuadrante({
           vigente_desde: h.vigente_desde,
           vigente_hasta: h.vigente_hasta,
           entrenador_habitual_id: h.entrenador_habitual_id,
+          fusionado_con_id: h.fusionado_con_id,
           equipos: {
             id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria,
             entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
@@ -255,6 +256,10 @@ export default async function PaginaCuadrante({
     const recurrentesDelDia = (horarios ?? [])
       .filter((h: any) => h.dia_semana === diaSemanaNum)
       .filter((h: any) => h.vigente_desde <= fecha && (!h.vigente_hasta || h.vigente_hasta >= fecha))
+      // Issue #261: un par fusionado (issue #259) se presenta como una
+      // única entrada — el horario con el id "menor" hace de principal, la
+      // pareja solo aporta el nombre de su cancha.
+      .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
       .map((h: any) => {
         const inicio = h.hora_inicio.slice(0, 5)
         const duracionMin = h.duracion_minutos ?? 90
@@ -274,6 +279,12 @@ export default async function PaginaCuadrante({
         const entrenadorId = sesionMaterializada
           ? sesionMaterializada.entrenador_real_id ?? null
           : h.entrenador_habitual_id ?? null
+        const parejaHorario = h.fusionado_con_id
+          ? (horarios ?? []).find((otro: any) => otro.id === h.fusionado_con_id)
+          : null
+        const canchaNombre = parejaHorario
+          ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
+          : h.canchas?.nombre ?? null
         return {
           id: h.id,
           hora: `${inicio}–${fin}`,
@@ -289,6 +300,7 @@ export default async function PaginaCuadrante({
             entrenador_secundario_id: h.equipos?.entrenador_secundario_id ?? null,
           }),
           cancha: h.canchas,
+          canchaNombre,
           cancelada,
           motivoCancelacion,
         }
@@ -340,7 +352,7 @@ export default async function PaginaCuadrante({
               equipoNombre={e.equipo?.nombre ?? '—'}
               equipoHref={e.equipo?.id ? `/admin/equipos/${e.equipo.id}` : undefined}
               pabellonNombre={e.cancha?.pabellones?.nombre ?? null}
-              canchaNombre={e.cancha?.nombre ?? null}
+              canchaNombre={e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={

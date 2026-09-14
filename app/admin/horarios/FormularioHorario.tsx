@@ -6,12 +6,13 @@ import { nombreDia } from '@/lib/diasSemana'
 import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from './ModalFusionCanchas'
+import ModalEntrenadorFusion from './ModalEntrenadorFusion'
 import SelectoresHorario, { ValoresHorario } from './SelectoresHorario'
 import { crearHorario } from './actions'
 
 type Cancha = { id: string; nombre: string }
 type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
-type Equipo = { id: string; nombre: string }
+type Equipo = { id: string; nombre: string; entrenador_principal_id?: string | null; entrenador_secundario_id?: string | null }
 type Entrenador = { id: string; nombre: string }
 
 const VACIO: ValoresHorario = { equipoId: '', canchaId: '', diaSemana: '', horaInicio: '', entrenadorId: '' }
@@ -48,7 +49,7 @@ export default function FormularioHorario({
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
-  const { propuesta, pedirDecisionFusion, decidirFusion } = useDecisionFusionHorarios()
+  const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -72,6 +73,7 @@ export default function FormularioHorario({
     const diaSemanaNum = Number(diaSemana)
     const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, undefined, equipoId)
     let fusionarConId: string | null = null
+    let entrenadorIdFinal = entrenadorId
     if (resultadoConsulta.ok) {
       const inicioNuevo = aMinutos(horaInicio)
       const finNuevo = inicioNuevo + DURACION_POR_DEFECTO
@@ -82,13 +84,14 @@ export default function FormularioHorario({
         return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
       })
       if (conflictosEquipo.length === 1) {
-        const decision = await pedirDecisionFusion(conflictosEquipo[0])
+        const decision = await pedirDecisionFusion(conflictosEquipo[0], entrenadorId)
         if (decision.decision === 'cancelar') {
           setGuardando(false)
           return
         }
         if (decision.decision === 'fusionar') {
           fusionarConId = decision.horarioParejaId
+          entrenadorIdFinal = decision.entrenadorId
         }
       } else if (conflictosEquipo.length > 1) {
         const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
@@ -107,7 +110,7 @@ export default function FormularioHorario({
       canchaId,
       diaSemana: Number(diaSemana),
       horaInicio,
-      entrenadorId,
+      entrenadorId: entrenadorIdFinal,
       fusionarConId,
     })
 
@@ -142,6 +145,17 @@ export default function FormularioHorario({
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
       {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
+      {propuestaEntrenador && (
+        <ModalEntrenadorFusion
+          propuesta={propuestaEntrenador}
+          equipo={{
+            entrenador_principal_id: equipos.find((eq) => eq.id === valores.equipoId)?.entrenador_principal_id ?? null,
+            entrenador_secundario_id: equipos.find((eq) => eq.id === valores.equipoId)?.entrenador_secundario_id ?? null,
+          }}
+          entrenadores={entrenadores}
+          onDecision={decidirEntrenadorFusion}
+        />
+      )}
     </form>
   )
 }

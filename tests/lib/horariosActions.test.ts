@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
-import { crearHorario, guardarHorario, borrarHorario } from '@/app/admin/horarios/actions'
+import { crearHorario, guardarHorario, borrarHorario, dividirHorario } from '@/app/admin/horarios/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
   sincronizarEntrenadorSesionPlanificadaHoy,
@@ -304,6 +304,134 @@ describe('fusión de canchas (issue #259)', () => {
       .eq('id', parejaId)
       .single()
     expect(pareja?.fusionado_con_id).toBeNull()
+  })
+
+  it('issue #261: crearHorario con fusionarConId escribe el entrenador resuelto también en la pareja', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    // La pareja lleva un entrenador distinto del que se va a resolver.
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja, idSecundario)
+
+    const creado = await accionComo('admin', () =>
+      crearHorario({
+        equipoId,
+        canchaId,
+        diaSemana: 2,
+        horaInicio: '18:00',
+        entrenadorId: idPrincipal,
+        fusionarConId: parejaId,
+      })
+    )
+    expect(creado).toEqual({ ok: true })
+
+    const { data: nuevo } = await admin
+      .from('horarios_planificados')
+      .select('entrenador_habitual_id')
+      .eq('equipo_id', equipoId)
+      .eq('cancha_id', canchaId)
+      .single()
+    expect(nuevo?.entrenador_habitual_id).toBe(idPrincipal)
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('entrenador_habitual_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.entrenador_habitual_id).toBe(idPrincipal)
+  })
+
+  it('issue #261: guardarHorario de un horario ya fusionado propaga el cambio de entrenador a la pareja sin desfusionar', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja, idPrincipal)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    await admin.from('horarios_planificados').update({ fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const editado = await accionComo('admin', () =>
+      guardarHorario(horarioId, {
+        equipoId,
+        canchaId,
+        diaSemana: 2,
+        horaInicio: '18:00',
+        entrenadorId: idSecundario,
+        fusionarConId: parejaId,
+      })
+    )
+    expect(editado).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('horarios_planificados')
+      .select('entrenador_habitual_id, fusionado_con_id')
+      .eq('id', horarioId)
+      .single()
+    expect(fila?.entrenador_habitual_id).toBe(idSecundario)
+    expect(fila?.fusionado_con_id).toBe(parejaId)
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('entrenador_habitual_id, fusionado_con_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.entrenador_habitual_id).toBe(idSecundario)
+    expect(pareja?.fusionado_con_id).toBe(horarioId)
+  })
+
+  it('issue #261: dividirHorario deshace la fusión en ambos lados sin tocar el entrenador de ninguno', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja, idPrincipal)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    await admin.from('horarios_planificados').update({ fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const dividido = await accionComo('admin', () => dividirHorario(horarioId))
+    expect(dividido).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id, entrenador_habitual_id')
+      .eq('id', horarioId)
+      .single()
+    expect(fila?.fusionado_con_id).toBeNull()
+    expect(fila?.entrenador_habitual_id).toBe(idPrincipal)
+
+    const { data: pareja } = await admin
+      .from('horarios_planificados')
+      .select('fusionado_con_id, entrenador_habitual_id')
+      .eq('id', parejaId)
+      .single()
+    expect(pareja?.fusionado_con_id).toBeNull()
+    expect(pareja?.entrenador_habitual_id).toBe(idPrincipal)
+  })
+
+  it('un entrenador (no admin) NO puede dividir una fusión', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja, idPrincipal)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId, idPrincipal)
+
+    await admin.from('horarios_planificados').update({ fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const dividido = await accionComo('entrenadorPrincipal', () => dividirHorario(horarioId))
+    expect(dividido.ok).toBe(false)
+    if (!dividido.ok) expect(dividido.error).toMatch(/administrador/i)
+
+    const { data: fila } = await admin.from('horarios_planificados').select('fusionado_con_id').eq('id', horarioId).single()
+    expect(fila?.fusionado_con_id).toBe(parejaId)
   })
 })
 

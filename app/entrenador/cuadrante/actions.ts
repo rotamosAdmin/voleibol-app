@@ -1,5 +1,6 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -18,10 +19,30 @@ export type ContextoEmailCuadrante = {
   duracionMinutos: number | null
 }
 
+// Issue #261: objetivoPareja es la otra pista de un entrenamiento fusionado
+// (issue #259) — se cancela/deshace a la vez que objetivo, en la misma
+// transacción, porque las dos son un único entrenamiento.
+async function cancelarObjetivo(
+  client: PoolClient,
+  objetivo: ObjetivoCancelacion,
+  motivo: string
+): Promise<{ incidencia_id: string }[]> {
+  if (objetivo.modo === 'sesion') {
+    const { rows } = await client.query<{ incidencia_id: string }>(
+      'select * from cancelar_entrenamiento($1, $2)',
+      [objetivo.sesionId, motivo]
+    )
+    return rows
+  }
+  await client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [objetivo.horarioId, objetivo.fecha, motivo])
+  return []
+}
+
 export async function cancelarCuadrante(
   objetivo: ObjetivoCancelacion,
   motivo: string,
-  contexto: ContextoEmailCuadrante
+  contexto: ContextoEmailCuadrante,
+  objetivoPareja?: ObjetivoCancelacion | null
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -33,15 +54,11 @@ export async function cancelarCuadrante(
     // fija app.current_user_id, sin duplicar el chequeo aquí (mismo patrón
     // que borrarEntrenamientoPuntual, techdebt #152).
     const incidenciasResueltas = await conTransaccion(async (client) => {
-      if (objetivo.modo === 'sesion') {
-        const { rows } = await client.query<{ incidencia_id: string }>(
-          'select * from cancelar_entrenamiento($1, $2)',
-          [objetivo.sesionId, motivo]
-        )
-        return rows
+      const rows = await cancelarObjetivo(client, objetivo, motivo)
+      if (objetivoPareja) {
+        rows.push(...(await cancelarObjetivo(client, objetivoPareja, motivo)))
       }
-      await client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [objetivo.horarioId, objetivo.fecha, motivo])
-      return []
+      return rows
     }, usuarioId)
 
     // Si al cancelar se ha resuelto algún conflicto de horario, avisa al
@@ -66,10 +83,19 @@ export async function cancelarCuadrante(
   }
 }
 
+async function deshacerObjetivo(client: PoolClient, objetivo: ObjetivoCancelacion, motivo: string): Promise<void> {
+  if (objetivo.modo === 'sesion') {
+    await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [objetivo.sesionId, motivo])
+  } else {
+    await client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [objetivo.horarioId, objetivo.fecha, motivo])
+  }
+}
+
 export async function deshacerCancelacionCuadrante(
   objetivo: ObjetivoCancelacion,
   motivo: string,
-  contexto: ContextoEmailCuadrante
+  contexto: ContextoEmailCuadrante,
+  objetivoPareja?: ObjetivoCancelacion | null
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -79,10 +105,9 @@ export async function deshacerCancelacionCuadrante(
     // deshacer_cancelacion_ocurrencia() son SECURITY DEFINER y ya comprueban
     // permisos internamente.
     await conTransaccion(async (client) => {
-      if (objetivo.modo === 'sesion') {
-        await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [objetivo.sesionId, motivo])
-      } else {
-        await client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [objetivo.horarioId, objetivo.fecha, motivo])
+      await deshacerObjetivo(client, objetivo, motivo)
+      if (objetivoPareja) {
+        await deshacerObjetivo(client, objetivoPareja, motivo)
       }
     }, usuarioId)
 

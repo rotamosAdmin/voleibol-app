@@ -14,7 +14,9 @@ export default async function PaginaHorarios() {
           return { equipos: [] as any[], pabellones: [] as any[], entrenadores: [] as any[], horarios: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 
-        const { rows: equipos } = await client.query('select id, nombre from equipos order by nombre')
+        const { rows: equipos } = await client.query(
+          'select id, nombre, entrenador_principal_id, entrenador_secundario_id from equipos order by nombre'
+        )
         const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
         const { rows: canchasRows } = await client.query('select id, nombre, pabellon_id from canchas')
         const pabellones = pabellonesRows.map((p: any) => ({
@@ -31,8 +33,9 @@ export default async function PaginaHorarios() {
         )
         const { rows: horariosRows } = await client.query(
           `select
-             h.id, h.dia_semana, h.hora_inicio, h.equipo_id, h.cancha_id, h.entrenador_habitual_id,
-             eq.nombre as equipo_nombre,
+             h.id, h.dia_semana, h.hora_inicio, h.equipo_id, h.cancha_id, h.entrenador_habitual_id, h.fusionado_con_id,
+             eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
+             eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
              pep.nombre as entrenador_nombre
            from horarios_planificados h
@@ -50,7 +53,12 @@ export default async function PaginaHorarios() {
           equipo_id: h.equipo_id,
           cancha_id: h.cancha_id,
           entrenador_habitual_id: h.entrenador_habitual_id,
-          equipos: { nombre: h.equipo_nombre },
+          fusionado_con_id: h.fusionado_con_id,
+          equipos: {
+            nombre: h.equipo_nombre,
+            entrenador_principal_id: h.equipo_entrenador_principal_id,
+            entrenador_secundario_id: h.equipo_entrenador_secundario_id,
+          },
           canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
           perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
         }))
@@ -84,15 +92,26 @@ export default async function PaginaHorarios() {
           </p>
         )}
 
-        {horarios?.map((horario) => (
-          <FilaHorario
-            key={horario.id}
-            horario={horario as any}
-            equipos={equipos ?? []}
-            pabellones={pabellonesOrdenados}
-            entrenadores={entrenadores ?? []}
-          />
-        ))}
+        {/* Issue #261: un par fusionado (issue #259) se presenta como una
+            única fila — el horario con el id "menor" hace de principal
+            (editable) y la pareja solo aporta el nombre de su cancha. */}
+        {horarios
+          ?.filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+          .map((horario: any) => {
+            const pareja = horario.fusionado_con_id
+              ? horarios!.find((otro: any) => otro.id === horario.fusionado_con_id)
+              : null
+            return (
+              <FilaHorario
+                key={horario.id}
+                horario={horario as any}
+                equipos={equipos ?? []}
+                pabellones={pabellonesOrdenados}
+                entrenadores={entrenadores ?? []}
+                horarioPareja={pareja ? { nombreCancha: (pareja as any).canchas?.nombre ?? '' } : null}
+              />
+            )
+          })}
       </div>
     </div>
   )
