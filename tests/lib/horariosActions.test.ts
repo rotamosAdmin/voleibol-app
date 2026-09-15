@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { crearHorario, guardarHorario, borrarHorario, dividirHorario } from '@/app/admin/horarios/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
@@ -7,6 +7,10 @@ import {
 } from '@/lib/actions/horarios'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #154 (119.6, mismo patrón que #151/#152/#153,
 // tests/lib/equiposActions.test.ts): `horarios_planificados` solo estaba
@@ -29,6 +33,7 @@ async function crearCanchaDePrueba(): Promise<string> {
 
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
 
   return canchaId
 }
@@ -37,7 +42,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {
@@ -127,6 +132,7 @@ describe('crearHorario / guardarHorario bloqueados por disponibilidad (issue #26
     await admin.from('canchas').insert({
       id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}`, disponible: false,
     })
+    limpieza.pabellon(pabellonId)
     return canchaId
   }
 

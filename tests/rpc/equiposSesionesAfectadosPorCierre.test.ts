@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Issue #258 (Fase 2 del análisis #239): la función que calcula, para un
 // cierre de pabellón o de cancha, qué equipos se quedan sin dónde entrenar.
@@ -15,10 +16,14 @@ async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   return data.id as string
 }
 
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
 async function crearPabellonConCanchas(n: number): Promise<{ pabellonId: string; canchaIds: string[] }> {
   const pabellonId = randomUUID()
   const { error } = await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   if (error) throw error
+  limpieza.pabellon(pabellonId)
 
   const canchaIds: string[] = []
   for (let i = 0; i < n; i++) {
@@ -36,7 +41,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 describe('equipos_sesiones_afectados_por_cierre', () => {

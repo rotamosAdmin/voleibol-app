@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Regresión de la techdebt #150: registrar_resolucion_incidencia() solo
 // llama a app_current_user_id() en la rama "manual" (case when v_origen =
@@ -23,6 +24,9 @@ async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
 
 const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
 /** Incidencia general de prueba (sin sesión ni partido, ligada a un pabellón). */
 async function crearIncidenciaDePrueba(): Promise<string> {
   const id = randomUUID()
@@ -34,7 +38,7 @@ async function crearIncidenciaDePrueba(): Promise<string> {
     estado: 'abierta',
   })
   if (error) throw error
-  return id
+  return limpieza.incidencia(id)
 }
 
 describe('registrar_resolucion_incidencia (origen manual)', () => {

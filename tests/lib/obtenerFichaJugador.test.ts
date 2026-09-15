@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 async function crearPersonaJugadorDePrueba(fechaNacimiento: string | null = null): Promise<string> {
   const nombre = `Jugador de prueba ${randomUUID()}`
@@ -21,7 +25,7 @@ async function crearPersonaJugadorDePrueba(fechaNacimiento: string | null = null
 async function crearEquipoDePrueba(nombre: string): Promise<string> {
   const { data, error } = await admin.from('equipos').insert({ nombre }).select('id').single()
   if (error || !data) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
-  return data.id as string
+  return limpieza.equipo(data.id as string)
 }
 
 describe('obtenerFichaJugador', () => {

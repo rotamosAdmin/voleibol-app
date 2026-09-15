@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import PaginaEntrenador from '@/app/entrenador/page'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #173: el bloque "como segundo entrenador" leía
 // `equipos`/`sesiones` vía PostgREST (protegido en producción por la policy
@@ -19,6 +23,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -41,6 +46,7 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
       entrenador_principal_id: idPrincipal,
       entrenador_secundario_id: idSecundario,
     })
+    limpieza.equipo(equipoId)
 
     // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() en UTC — la propia
     // página filtra "hoy" en esa zona, y ambos días no siempre coinciden
@@ -72,7 +78,17 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
 })
 
 describe('PaginaEntrenador — entrenamiento fusionado (issue #261)', () => {
-  it('las dos sesiones de hoy de un par fusionado (issue #259) se muestran como una única tarjeta con las canchas combinadas', async () => {
+  // Techdebt #296: este test crea horarios_planificados con
+  // entrenador_habitual_id = principal@test.local y dia_semana = hoy —
+  // PaginaEntrenador llama a asegurarSesionesDeHoy(idPrincipal), que barre
+  // TODOS los horarios de ese entrenador compartido sin acotar por equipo.
+  // Ahora que la limpieza al terminar cada test SÍ borra de verdad, en
+  // ejecución paralela puede coincidir que otro fichero borre su propia
+  // cancha justo entre el SELECT y el INSERT de esa función para uno de SUS
+  // horarios, y la inserción de esa sesión ajena falle por FK — abortando la
+  // carga de página entera. Reintentar es pragmático, igual que el bugfix
+  // #264: no es un bug de lógica de este test.
+  it('las dos sesiones de hoy de un par fusionado (issue #259) se muestran como una única tarjeta con las canchas combinadas', { retry: 1 }, async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const pabellonId = randomUUID()
     const canchaAId = randomUUID()
@@ -80,10 +96,12 @@ describe('PaginaEntrenador — entrenamiento fusionado (issue #261)', () => {
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
     await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+    limpieza.pabellon(pabellonId)
 
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
 
     const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
     const { data: horarioA } = await admin

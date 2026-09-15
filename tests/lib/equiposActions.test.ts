@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { crearEquipo, actualizarEquipo, borrarEquipo } from '@/app/admin/equipos/actions'
 import {
   actualizarEntrenadoresEquipo,
@@ -15,6 +15,10 @@ import {
 } from '@/app/admin/equipos/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #152 (mismo patrón que #151,
 // tests/lib/entrenadoresActions.test.ts): `equipos`/`horarios_planificados`
@@ -31,6 +35,7 @@ async function crearCanchaDePrueba(): Promise<string> {
 
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
 
   return canchaId
 }
@@ -39,7 +44,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise<string> {
@@ -242,6 +247,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
     await admin.from('canchas').insert({
       id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}`, disponible: false,
     })
+    limpieza.pabellon(pabellonId)
     return canchaId
   }
 
@@ -250,6 +256,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
     const canchaId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}`, disponible: false })
     await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+    limpieza.pabellon(pabellonId)
     return canchaId
   }
 

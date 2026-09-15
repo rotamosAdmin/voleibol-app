@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -11,6 +12,9 @@ import { ejecutarComo } from '../setup/ejecutarComo'
 // dependen de solapamientos de horario (todos salvo el último de este
 // fichero, que necesita una cancha propia).
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 /** Id de perfil (= id de auth.users) de un usuario de prueba, buscado por
  *  su email con el cliente admin (salta RLS). */
@@ -35,7 +39,7 @@ async function crearEquipoDePrueba(
     entrenador_secundario_id: opciones.entrenadorSecundarioId ?? null,
   })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 /** Sesión de prueba insertada directamente con el cliente admin (salta RLS). */
@@ -81,6 +85,7 @@ async function crearCanchaDePrueba(): Promise<string> {
     .insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
   if (errorCancha) throw errorCancha
 
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 

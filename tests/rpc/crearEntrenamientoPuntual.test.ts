@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
 // a propósito: cada fichero es autocontenido, como pide la historia.)
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 /** Id de perfil (= id de auth.users) de un usuario de prueba, buscado por
  *  su email con el cliente admin (salta RLS). */
@@ -36,6 +40,7 @@ async function crearCanchaDePrueba(): Promise<string> {
     .insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
   if (errorCancha) throw errorCancha
 
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -44,7 +49,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 // --- Tests -------------------------------------------------------------

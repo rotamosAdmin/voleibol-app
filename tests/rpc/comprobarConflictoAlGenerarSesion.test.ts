@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Regresión de la techdebt #150: comprobar_conflicto_al_generar_sesion()
 // (trigger AFTER INSERT ON sesiones, solo si horario_planificado_id IS NOT
@@ -13,6 +14,9 @@ import { ejecutarComo } from '../setup/ejecutarComo'
 // identidad sin el fallback a auth.uid(), techdebt #157).
 
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
@@ -29,7 +33,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
     .from('equipos')
     .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function crearCanchaDePrueba(): Promise<string> {
@@ -37,6 +41,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 

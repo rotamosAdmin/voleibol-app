@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { cancelarCuadrante, deshacerCancelacionCuadrante, type ContextoEmailCuadrante } from '@/app/entrenador/cuadrante/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #155 (119.7, mismo patrón que #151/#152/#153/#154):
 // cancelar_entrenamiento()/cancelar_ocurrencia_horario()/
@@ -30,6 +34,7 @@ async function crearCanchaDePrueba(): Promise<string> {
 
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
 
   return canchaId
 }
@@ -40,7 +45,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
     .from('equipos')
     .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {

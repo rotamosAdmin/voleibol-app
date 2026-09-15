@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import PaginaResumen from '@/app/admin/page'
 import PaginaEquipos from '@/app/admin/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
@@ -12,6 +12,10 @@ import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #173: estas páginas admin leían sus datos vía
 // PostgREST — sin el fallback de app_current_user_id() a auth.uid(), tanto
@@ -24,6 +28,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -45,7 +50,8 @@ describe('PaginaResumen (dashboard admin)', () => {
 describe('PaginaEquipos (admin)', () => {
   it('un admin ve el equipo creado', async () => {
     const nombre = `Equipo de prueba ${randomUUID()}`
-    await admin.from('equipos').insert({ nombre })
+    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
+    limpieza.equipo(equipo!.id)
 
     const elemento = await accionComo('admin', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, nombre)).toBe(true)
@@ -53,7 +59,8 @@ describe('PaginaEquipos (admin)', () => {
 
   it('un entrenador (no admin) no ve el listado', async () => {
     const nombre = `Equipo de prueba ${randomUUID()}`
-    await admin.from('equipos').insert({ nombre })
+    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
+    limpieza.equipo(equipo!.id)
 
     const elemento = await accionComo('entrenadorAjeno', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, nombre)).toBe(false)
@@ -71,6 +78,7 @@ describe('PaginaIncidencias (admin)', () => {
   it('un admin ve una incidencia general', async () => {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
     const descripcion = `Incidencia de prueba ${randomUUID()}`
     await admin.from('incidencias').insert({
       pabellon_id: pabellonId,
@@ -100,7 +108,8 @@ describe('PaginaPabellones (admin)', () => {
 describe('PaginaHorarios (admin, vista plana)', () => {
   it('un admin ve el equipo en el desplegable de horarios', async () => {
     const nombre = `Equipo de prueba ${randomUUID()}`
-    await admin.from('equipos').insert({ nombre })
+    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
+    limpieza.equipo(equipo!.id)
 
     const elemento = await accionComo('admin', () => PaginaHorarios())
     expect(contieneTexto(elemento, nombre)).toBe(true)
@@ -116,6 +125,7 @@ describe('PaginaCuadranteAdmin', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
 
     // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() a secas — la
     // página calcula "esta semana" en esa zona, y ambos días no siempre
@@ -144,6 +154,7 @@ describe('PaginaCuadranteAdmin', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
 
     // Sábado de "esta semana" en la zona del club, calculado igual que
     // lunesDeLaSemana()/sumarDias() en la página (lunes + 5 días) — no
@@ -189,10 +200,12 @@ describe('PaginaCuadranteAdmin', () => {
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
     await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+    limpieza.pabellon(pabellonId)
 
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
 
     const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
     const { data: horarioA } = await admin
@@ -235,6 +248,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
@@ -259,10 +273,12 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     await admin.from('canchas').insert({ id: canchaAId, pabellon_id: pabellonId, nombre: 'Pista A' })
     await admin.from('canchas').insert({ id: canchaBId, pabellon_id: pabellonId, nombre: 'Pista B' })
+    limpieza.pabellon(pabellonId)
 
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
 
     const { data: horarioA } = await admin
       .from('horarios_planificados')

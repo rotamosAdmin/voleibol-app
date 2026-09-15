@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Feature #248 (Fase 1 del análisis funcional #239): comprueba que el seed
 // de la migración deja exactamente una temporada activa por club, y que el
@@ -38,8 +42,9 @@ describe('equipos.temporada_id', () => {
     expect(temporadaActiva).toBeTruthy()
 
     const nombre = `Equipo de prueba ${randomUUID()}`
-    const { data: equipo, error } = await admin.from('equipos').insert({ nombre }).select('temporada_id').single()
+    const { data: equipo, error } = await admin.from('equipos').insert({ nombre }).select('id, temporada_id').single()
     if (error || !equipo) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
+    limpieza.equipo(equipo.id as string)
 
     expect(equipo.temporada_id).toBe(temporadaActiva!.id)
   })

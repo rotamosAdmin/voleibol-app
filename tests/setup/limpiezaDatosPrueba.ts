@@ -1,0 +1,128 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+
+// Techdebt #296: los tests de tests/lib, tests/rpc y tests/api insertan
+// equipos, pabellones/canchas e incidencias directamente contra Supabase
+// local sin borrarlos después — a diferencia de tests/setup/seedUsuarios.ts,
+// que sí borra los usuarios de prueba que crea. Con 34 ficheros haciéndolo,
+// la base local acumulaba miles de filas basura (más de 6000 equipos, más de
+// 5000 pabellones, casi 1000 incidencias) hasta hacer ilegible el cuadrante
+// al probar la app a mano. Estas funciones son el equivalente de
+// `borrarUsuarioDePrueba` para esas tres tablas.
+
+/**
+ * Borra un equipo de prueba, junto con todo lo que impediría borrarlo por FK
+ * ON DELETE RESTRICT (sesiones, partidos, horarios_planificados,
+ * equipo_jugadores). El resto de dependientes (historial_balones,
+ * historial_reasignaciones, historial_cancelaciones, incidencias con
+ * sesion_id/partido_id, equipo_jugador_posiciones,
+ * horarios_ocurrencias_canceladas) caen solos vía ON DELETE CASCADE al
+ * borrar sesiones/partidos/horarios_planificados/equipo_jugadores.
+ *
+ * Se borra `horarios_planificados` ANTES que `sesiones`/`partidos`, y se
+ * reintenta ante un 23503 (foreign_key_violation): varios ficheros de test
+ * comparten el entrenador de prueba `principal@test.local` como
+ * `entrenador_habitual_id`/`entrenador_principal_id`, y funciones como
+ * `asegurarSesionesDeHoy()` barren TODOS sus horarios sin acotar por equipo
+ * — bajo ejecución en paralelo (`maxWorkers`), otro fichero puede regenerar
+ * una sesión para este equipo justo entre el borrado de `sesiones` y el de
+ * `equipos`. Borrar el horario primero corta la fuente antes de tiempo;
+ * el reintento cubre el resto de la ventana de carrera.
+ */
+export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
+  const intentosMaximos = 3
+  for (let intento = 1; intento <= intentosMaximos; intento++) {
+    try {
+      await conTransaccion(async (client) => {
+        await client.query('delete from horarios_planificados where equipo_id = $1', [equipoId])
+        await client.query('delete from sesiones where equipo_id = $1', [equipoId])
+        await client.query('delete from partidos where equipo_id = $1', [equipoId])
+        await client.query('delete from equipo_jugadores where equipo_id = $1', [equipoId])
+        await client.query('delete from equipos where id = $1', [equipoId])
+      })
+      return
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23503' || intento === intentosMaximos) throw error
+    }
+  }
+}
+
+/**
+ * Borra un pabellón de prueba y sus canchas. `incidencias.pabellon_id` y
+ * `incidencias.cancha_id` son ON DELETE SET NULL (no CASCADE): sin este
+ * borrado explícito quedarían huérfanas en vez de desaparecer, que es
+ * exactamente el síntoma que motivó la #296. `canchas` sí cae en cascada al
+ * borrar el pabellón (canchas_pabellon_id_fkey ON DELETE CASCADE), pero sus
+ * dependientes con RESTRICT (sesiones, partidos, horarios_planificados) hay
+ * que borrarlos antes o el DELETE del pabellón falla.
+ */
+export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> {
+  const intentosMaximos = 3
+  for (let intento = 1; intento <= intentosMaximos; intento++) {
+    try {
+      await conTransaccion(async (client) => {
+        const { rows } = await client.query<{ id: string }>('select id from canchas where pabellon_id = $1', [
+          pabellonId,
+        ])
+        const canchaIds = rows.map((r) => r.id)
+        await client.query('delete from incidencias where pabellon_id = $1 or cancha_id = any($2::uuid[])', [
+          pabellonId,
+          canchaIds,
+        ])
+        await client.query('delete from horarios_planificados where cancha_id = any($1::uuid[])', [canchaIds])
+        await client.query('delete from sesiones where cancha_id = any($1::uuid[])', [canchaIds])
+        await client.query('delete from partidos where cancha_id = any($1::uuid[])', [canchaIds])
+        await client.query('delete from pabellones where id = $1', [pabellonId])
+      })
+      return
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23503' || intento === intentosMaximos) throw error
+    }
+  }
+}
+
+/** Borra una incidencia de prueba creada suelta (no ligada a una sesión/partido que ya la arrastre en cascada). */
+export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
+  await conTransaccion(async (client) => {
+    await client.query('delete from incidencias where id = $1', [incidenciaId])
+  })
+}
+
+/**
+ * Registro de limpieza para un fichero de test: cada `crearXDePrueba()`
+ * anota el id que acaba de crear (normalmente envolviendo su `return`), y un
+ * único `afterAll` (o `afterEach`, si el fichero crea datos nuevos en cada
+ * `it` y prefiere no acumularlos hasta el final) llama a `limpiar()`.
+ *
+ * Uso típico:
+ *   const limpieza = registroDeLimpieza()
+ *   afterAll(() => limpieza.limpiar())
+ *   async function crearEquipoDePrueba() {
+ *     const id = randomUUID()
+ *     await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+ *     return limpieza.equipo(id)
+ *   }
+ */
+export function registroDeLimpieza() {
+  const equipos: string[] = []
+  const pabellones: string[] = []
+  const incidencias: string[] = []
+  return {
+    equipo(id: string): string {
+      equipos.push(id)
+      return id
+    },
+    pabellon(id: string): string {
+      pabellones.push(id)
+      return id
+    },
+    incidencia(id: string): string {
+      incidencias.push(id)
+      return id
+    },
+    async limpiar(): Promise<void> {
+      for (const id of incidencias.splice(0)) await borrarIncidenciaDePrueba(id)
+      for (const id of equipos.splice(0)) await borrarEquipoDePrueba(id)
+      for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
+    },
+  }
+}

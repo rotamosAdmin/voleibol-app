@@ -115,3 +115,48 @@ Si estos timeouts intermitentes vuelven a aparecer con más frecuencia de
 la que el `retry` puede absorber, no asumir que esto ya está resuelto —
 hay que repasar el diagnóstico desde cero, probablemente mirando la carga
 general de la máquina de desarrollo en ese momento, no solo el código.
+
+---
+
+## Limpieza de datos de prueba y una carrera nueva (techdebt #296)
+
+Desde la #296, los tests de `tests/lib`, `tests/rpc` y `tests/api` borran al
+terminar (`afterAll`) los `equipos`/`pabellones`/`incidencias` que crean —
+antes se acumulaban para siempre en la base local, hasta hacerla ilegible
+(más de 6000 equipos, más de 5000 pabellones, casi 1000 incidencias). Ver
+`tests/setup/limpiezaDatosPrueba.ts` (`borrarEquipoDePrueba`,
+`borrarPabellonDePrueba`, `registroDeLimpieza`).
+
+Ese borrado, ahora real, expone una carrera que antes era imposible: varios
+ficheros crean `horarios_planificados` con `entrenador_habitual_id =
+principal@test.local` (el entrenador de pruebas compartido) y `dia_semana`
+igual al día real de hoy — `asegurarSesionesDeHoy()`
+(`lib/generarSesiones.ts`), que se apoya en `entrenador_habitual_id` sin
+acotar por equipo, puede leer el horario de OTRO fichero en su `SELECT` y
+fallar al `INSERT` la sesión si ese fichero borra su propia cancha/equipo
+justo en medio (`maxWorkers: 3` del proyecto `integracion`, arriba). En
+producción esto no puede ocurrir: `ON DELETE RESTRICT` bloquea borrar una
+cancha/equipo mientras tenga un horario vigente — solo la limpieza de test
+lo hace, a propósito, saltándose ese RESTRICT en su propio orden de borrado.
+
+Por eso la corrección vive en el lado de test, no en `generarSesiones.ts`:
+`borrarEquipoDePrueba`/`borrarPabellonDePrueba` reintentan ante un 23503
+(foreign_key_violation), y `tests/lib/generarSesiones.test.ts` — el fichero
+que de verdad ejercita el barrido, llamando a `asegurarSesionesDeHoy()`
+directamente — usa un entrenador de usar-y-tirar propio
+(`crearPerfilDePrueba`/`borrarUsuarioDePrueba` de `seedUsuarios.ts`, mismo
+patrón que ya usaba `politicasLecturaAutenticados.test.ts`) en vez de
+`principal@test.local`, así que ningún otro fichero puede crearle horarios
+que ese barrido recoja: la carrera queda eliminada de raíz para ese
+fichero, no solo mitigada.
+
+`tests/lib/paginaEntrenadorHome.test.ts` sigue expuesta en un test
+concreto ("las dos sesiones de hoy de un par fusionado"): necesita cargar
+`PaginaEntrenador` autenticada como `entrenadorPrincipal` de verdad
+(`accionComo`, que solo soporta los 4 usuarios fijos de
+`USUARIOS_PRUEBA`), así que no puede aislarse con un entrenador propio sin
+tocar también `accionComo`/`clienteComo` — fuera de alcance de la #296. Ese
+`it` lleva `{ retry: 1 }` con el mismo criterio pragmático que el bugfix
+#264. Si vuelve a fallar con más frecuencia de la que el retry absorbe, la
+solución de fondo es la misma: dejar de compartir `principal@test.local`
+como `entrenador_habitual_id` entre ficheros no relacionados.
