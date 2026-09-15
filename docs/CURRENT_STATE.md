@@ -262,10 +262,10 @@ Familias:
   relación incidencia↔jugador/familia todavía
 - Alimenta la lista de "jugadores disponibles" para fichar por equipo
   (ficha de equipo, Admin)
-- En Entrenadores, tanto la fila/tarjeta (`ChevronRight`, prop `filaHref`
-  de `DataTable`) como el lápiz de acciones rápidas llevan a la ficha
-  dedicada — el lápiz ya no abre ningún modal ahí, solo en Deportistas y
-  Familias (sin ficha todavía), que siguen usando
+- En Entrenadores y Deportistas, tanto la fila/tarjeta (`ChevronRight`,
+  prop `filaHref` de `DataTable`) como el lápiz de acciones rápidas llevan
+  a la ficha dedicada — el lápiz ya no abre ningún modal ahí, solo en
+  Familias (sin ficha todavía), que sigue usando
   `ModalEditarDatosPersonales` directamente desde la lista
 
 ### Ficha de entrenador
@@ -295,6 +295,35 @@ esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
 - Disponibilidad e "Información adicional" (especialidad/titulación/
   experiencia/observaciones) del mockup quedan fuera de alcance: no hay
   tabla que las respalde todavía
+
+### Ficha de deportista
+
+**Estado:** Implementado (issue #300, épica #24 F-005.3)
+
+`/admin/personas/deportistas/[id]` — navegable desde la fila de la pestaña
+Deportistas (fila completa o el lápiz de acciones rápidas). Sin cambios de
+esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
+la ficha de Entrenador):
+
+- `PersonHeader` (teléfono, email de login, dirección, equipo actual con
+  enlace a su ficha, fecha de nacimiento, DNI, dorsal, posición); su botón
+  "Editar" abre `ModalEditarDatosPersonales` sin cambios, única vía de
+  edición para un deportista
+- Navegación por pestañas (`SegmentTabs`, diverge deliberadamente del
+  `InfoBlock` apilado de Entrenador — análisis #286): **Información**
+  (Datos personales con un único campo "Email" —el de login, sin desdoblar
+  login/contacto como sí hace Entrenador—, Información deportiva del
+  equipo con alta más reciente si hay varias, preview de Historial
+  deportivo con "Ver todo", Relación familiar, Administración) /
+  **Equipos** (todos los equipos con alta activa) / **Historial** (tabla
+  completa temporada/equipo/categoría/dorsal vía `equipo_jugadores` +
+  `equipos` + `temporadas`, orden descendente) / **Familia** (tutores vía
+  `familiares_jugador` con teléfono/email, y hermanos/familiares —
+  enlazados a su propia ficha solo si tienen `usuario` propio)
+- Licencia federativa, datos físicos (altura, diestro/zurdo), Rendimiento
+  (sin sistema de estadísticas individuales) y la nota "Observaciones" del
+  mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco
+  hay columna de parentesco (Madre/Padre) en `familiares_jugador`
 
 ---
 
