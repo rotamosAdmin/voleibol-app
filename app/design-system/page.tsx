@@ -11,8 +11,10 @@ import FormField from '@/components/ui/FormField'
 import WeekSelector from '@/components/ui/WeekSelector'
 import PersonHeader from '@/components/ui/PersonHeader'
 import DataCard from '@/components/ui/DataCard'
+import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
+import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import { CalendarDays, Shield, FileText } from 'lucide-react'
+import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus } from 'lucide-react'
 
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
@@ -167,6 +169,53 @@ export default function PaginaDesignSystem() {
             <div className="w-full max-w-xs">
               <DataCard variante="pequena" foto={null} iniciales="SV" estadoLabel="Activa" tono="exito" nombre="Sofía Vargas" subtitulo="Alevín B · 12 años" href="#" />
             </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">InfoBlock</h2>
+          <div className="flex flex-col gap-4">
+            <div className="max-w-2xl">
+              <InfoBlock icono={<User size={18} aria-hidden="true" />} titulo="Datos personales" columnas={2}>
+                <InfoBlockCampo icono={<CalendarDays size={16} aria-hidden="true" />} etiqueta="Fecha de nacimiento">
+                  12/03/1985 (40 años)
+                </InfoBlockCampo>
+                <InfoBlockCampo icono={<FileText size={16} aria-hidden="true" />} etiqueta="DNI">
+                  12345678A
+                </InfoBlockCampo>
+                <InfoBlockCampo icono={<Shield size={16} aria-hidden="true" />} etiqueta="Rol">
+                  Entrenador
+                </InfoBlockCampo>
+              </InfoBlock>
+            </div>
+            <div className="max-w-sm">
+              <InfoBlock icono={<TriangleAlert size={18} aria-hidden="true" />} titulo="Incidencias recientes" accion={{ label: 'Ver todas', href: '#' }}>
+                <div className="flex items-center justify-between gap-2 font-body text-sm">
+                  <span className="text-ink">Material en mal estado</span>
+                  <StatusBadge label="Abierta" tono="advertencia" />
+                </div>
+              </InfoBlock>
+            </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">EmptyState</h2>
+          <div className="flex flex-col gap-4">
+            <EmptyState
+              icono={<UserSearch size={48} className="text-club" aria-hidden="true" />}
+              titulo="No se han encontrado personas"
+              descripcion="No hay resultados que coincidan con los filtros seleccionados. Puedes modificar los filtros o añadir una nueva persona."
+              secundario={{ label: 'Modificar filtros', icono: <Filter size={18} aria-hidden="true" /> }}
+              primario={{ label: 'Añadir persona', icono: <Plus size={18} aria-hidden="true" /> }}
+            />
+            <EmptyState
+              compacta
+              icono={<FileText size={32} className="text-club" aria-hidden="true" />}
+              titulo="Sin datos disponibles"
+              descripcion="No hay información para mostrar en este momento."
+              secundario={{ label: 'Modificar filtros', icono: <Filter size={18} aria-hidden="true" /> }}
+            />
           </div>
         </section>
       </div>
