@@ -13,7 +13,8 @@ export default async function PaginaPersonas() {
         }
 
         const { rows: entrenadores } = await client.query<Entrenador>(
-          `select u.id, p.nombre, p.telefono, u.email, u.activo, u.ultimo_login_en,
+          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+                  u.email, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas,
                   coalesce(inc.total, 0)::int as incidencias
@@ -34,7 +35,8 @@ export default async function PaginaPersonas() {
         )
 
         const { rows: deportistas } = await client.query<Deportista>(
-          `select u.id, p.nombre, p.telefono, u.email, u.activo, u.ultimo_login_en,
+          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+                  u.email, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.categorias, '{}') as categorias,
                   coalesce(eq.temporadas, '{}') as temporadas
@@ -54,7 +56,8 @@ export default async function PaginaPersonas() {
         )
 
         const { rows: familias } = await client.query<Familia>(
-          `select u.id, p.nombre, p.telefono, u.email, u.activo, u.ultimo_login_en,
+          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+                  u.email, u.activo, u.ultimo_login_en,
                   coalesce(hi.hijos, '{}') as hijos,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas

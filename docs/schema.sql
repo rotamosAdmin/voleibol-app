@@ -1753,7 +1753,11 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "fecha_nacimiento" "date",
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "telefono" "text"
+    "telefono" "text",
+    "dni" "text",
+    "email" "text",
+    "direccion" "text",
+    "foto_url" "text"
 );
 
 

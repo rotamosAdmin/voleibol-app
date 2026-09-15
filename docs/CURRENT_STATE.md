@@ -246,8 +246,11 @@ Familias:
   email ya existentes (`POST /api/entrenadores`, `/api/jugadores`,
   `/api/familias` — invitación de familia vincula en el mismo alta uno o
   varios deportistas ya existentes)
-- Editar nombre/teléfono, activar/desactivar perfiles y reenviar el enlace
-  de restablecimiento de contraseña, para cualquiera de las tres pestañas
+- Editar nombre/teléfono/DNI/email de contacto/dirección, subir foto de
+  perfil (issue #280 — bucket de Storage `personas`, mismo patrón
+  server-side que las fotos de incidencias), activar/desactivar perfiles y
+  reenviar el enlace de restablecimiento de contraseña, para cualquiera de
+  las tres pestañas
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `incidencias.reportado_por`) — Deportistas y Familias muestran "—", sin
   relación incidencia↔jugador/familia todavía

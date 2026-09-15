@@ -372,18 +372,19 @@ Eliminar la duplicación entre `SelectoresHorario` y los selectores inline utili
 
 Reduce la duplicación de código y garantiza un comportamiento idéntico en todas las pantallas de gestión de horarios. No existe ningún bug conocido asociado a esta deuda técnica.
 
-### Configurar el bucket de Storage "incidencias" en Supabase local
+### Configurar los buckets de Storage "incidencias" y "personas" en Supabase local
 
 **Prioridad:** Deuda técnica
 
 **Objetivo**
 
-El bucket `incidencias` (y sus policies de `storage.objects`) solo existe en Producción, creado a mano desde el dashboard — Supabase local no lo tiene, así que no se puede escribir un test de integración real para la subida de fotos (issue #181 tuvo que mockear `crearClienteSupabaseAdmin()` en `tests/lib/incidenciasActions.test.ts`). Declarar el bucket en `supabase/config.toml` (o crearlo en `supabase/seed.sql`) y replicar las dos policies de Producción (`Autenticados pueden subir fotos de incidencias`, `Cualquiera puede ver fotos de incidencias` — aunque conviene revisar si la primera debe seguir exigiendo `auth.role() = 'authenticated'`, ya inalcanzable para cualquier cliente de la app desde la subida server-side de la 120.5).
+Los buckets `incidencias` y `personas` (issue #280, fotos de perfil) y sus policies de `storage.objects` solo existen en Producción, creados a mano desde el dashboard — Supabase local no los tiene, así que no se puede escribir un test de integración real para ninguna de las dos subidas de foto (issue #181 tuvo que mockear `crearClienteSupabaseAdmin()` en `tests/lib/incidenciasActions.test.ts`, y la #280 hace lo mismo en `tests/lib/personasActions.test.ts`). Declarar ambos buckets en `supabase/config.toml` (o crearlos en `supabase/seed.sql`) y replicar sus policies de Producción (`incidencias`: `Autenticados pueden subir fotos de incidencias`, `Cualquiera puede ver fotos de incidencias`; `personas`: equivalentes — aunque conviene revisar si la de INSERT debe seguir exigiendo `auth.role() = 'authenticated'`, ya inalcanzable para cualquier cliente de la app desde la subida server-side de la 120.5).
 
 **Archivos afectados**
 
 - supabase/config.toml o supabase/seed.sql
 - tests/lib/incidenciasActions.test.ts
+- tests/lib/personasActions.test.ts
 
 **Impacto**
 
