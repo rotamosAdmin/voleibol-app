@@ -54,10 +54,18 @@ Explicación breve del beneficio o del riesgo que resuelve.
 
 Implementar la gestión completa de partidos utilizando la tabla `partidos` ya existente, incluyendo alta, edición, listado y gestión de balones.
 
+Issue #281 (épica #24, F-005.5): al construir el acta del partido, contemplar
+el dorsal de juego — distinto del `equipo_jugadores.dorsal_camiseta` fijo
+(docs/DATABASE.md), puede variar por partido (p. ej. una cinta adhesiva que
+convierte visualmente el 7 en 17) aunque muchas veces coincida con el de
+camiseta. Necesitará su propia tabla (algo como `partido_dorsales` con
+`partido_id` + `equipo_jugador_id` + `dorsal`), que no existe todavía.
+
 **Archivos afectados**
 
 - app/admin/partidos/*
 - app/entrenador/partido/*
+- Nueva migración para el dorsal de juego por partido (issue #281)
 
 **Impacto**
 

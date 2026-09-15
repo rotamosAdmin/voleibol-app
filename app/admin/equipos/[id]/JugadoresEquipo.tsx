@@ -6,7 +6,9 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import FormField from '@/components/ui/FormField'
+import { POSICIONES } from '@/lib/posicionesJugador'
 import { añadirJugadorAEquipo, darDeBajaJugador } from './actions'
+import ModalDorsalPosiciones, { type PosicionJugador } from './ModalDorsalPosiciones'
 
 export type Jugador = {
   id: string
@@ -14,6 +16,12 @@ export type Jugador = {
   nombre: string
   fechaAlta: string
   fechaBaja: string | null
+  dorsalCamiseta: number | null
+  posiciones: PosicionJugador[]
+}
+
+function etiquetaPosicion(valor: string): string {
+  return POSICIONES.find((p) => p.valor === valor)?.etiqueta ?? valor
 }
 
 export type PersonaJugador = { id: string; nombre: string }
@@ -39,6 +47,7 @@ export default function JugadoresEquipo({
   const [personaId, setPersonaId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  const [editando, setEditando] = useState<Jugador | null>(null)
   const router = useRouter()
 
   const activos = jugadores.filter((j) => !j.fechaBaja)
@@ -92,29 +101,67 @@ export default function JugadoresEquipo({
             Este equipo todavía no tiene jugadores dados de alta.
           </p>
         )}
-        {[...activos, ...historicos].map((j) => (
-          <div key={j.id} className="p-4 flex justify-between items-center gap-3">
-            <span className="text-sm font-body text-ink">{j.nombre}</span>
-            <div className="flex items-center gap-3 shrink-0">
-              {j.fechaBaja ? (
-                <StatusBadge tono="neutral" label={`Baja el ${formatearFecha(j.fechaBaja)}`} />
-              ) : (
-                <>
-                  <StatusBadge tono="exito" label={`Alta el ${formatearFecha(j.fechaAlta)}`} />
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => darDeBaja(j.id)}
-                    disabled={procesando}
-                    className="h-auto px-3 py-1.5 text-xs"
-                  >
-                    Dar de baja
-                  </SecondaryButton>
-                </>
-              )}
+        {[...activos, ...historicos].map((j) => {
+          const posicionPrincipal = j.posiciones.find((p) => p.esPrincipal)
+          const otrasPosiciones = j.posiciones.filter((p) => !p.esPrincipal)
+          return (
+            <div key={j.id} className="p-4 flex justify-between items-center gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-body text-ink">
+                  {j.dorsalCamiseta !== null && <span className="font-medium">#{j.dorsalCamiseta} · </span>}
+                  {j.nombre}
+                </span>
+                {j.posiciones.length > 0 && (
+                  <span className="text-xs font-body text-text-secondary">
+                    {posicionPrincipal && etiquetaPosicion(posicionPrincipal.posicion)}
+                    {otrasPosiciones.length > 0 &&
+                      (posicionPrincipal ? ' · ' : '') + otrasPosiciones.map((p) => etiquetaPosicion(p.posicion)).join(', ')}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                {j.fechaBaja ? (
+                  <StatusBadge tono="neutral" label={`Baja el ${formatearFecha(j.fechaBaja)}`} />
+                ) : (
+                  <>
+                    <StatusBadge tono="exito" label={`Alta el ${formatearFecha(j.fechaAlta)}`} />
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => setEditando(j)}
+                      disabled={procesando}
+                      className="h-auto px-3 py-1.5 text-xs"
+                    >
+                      Editar
+                    </SecondaryButton>
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => darDeBaja(j.id)}
+                      disabled={procesando}
+                      className="h-auto px-3 py-1.5 text-xs"
+                    >
+                      Dar de baja
+                    </SecondaryButton>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
+
+      {editando && (
+        <ModalDorsalPosiciones
+          equipoJugadorId={editando.id}
+          nombre={editando.nombre}
+          dorsalCamiseta={editando.dorsalCamiseta}
+          posiciones={editando.posiciones}
+          onCerrar={() => setEditando(null)}
+          onGuardado={() => {
+            setEditando(null)
+            router.refresh()
+          }}
+        />
+      )}
 
       {disponibles.length > 0 && (
         <form onSubmit={añadir} className="bg-surface border border-line rounded-lg p-4 flex flex-wrap gap-3 items-end">

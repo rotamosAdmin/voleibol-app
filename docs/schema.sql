@@ -1529,11 +1529,25 @@ CREATE TABLE IF NOT EXISTS "public"."equipo_jugadores" (
     "fecha_alta" "date" DEFAULT CURRENT_DATE NOT NULL,
     "fecha_baja" "date",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "dorsal_camiseta" integer,
     CONSTRAINT "equipo_jugadores_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
 );
 
 
 ALTER TABLE "public"."equipo_jugadores" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."equipo_jugador_posiciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "equipo_jugador_id" "uuid" NOT NULL,
+    "posicion" "text" NOT NULL,
+    "es_principal" boolean DEFAULT false NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "equipo_jugador_posiciones_posicion_check" CHECK (("posicion" = ANY (ARRAY['colocador'::"text", 'central'::"text", 'receptor_atacante'::"text", 'opuesto'::"text", 'libero'::"text"])))
+);
+
+
+ALTER TABLE "public"."equipo_jugador_posiciones" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."equipos" (
@@ -1864,6 +1878,11 @@ ALTER TABLE ONLY "public"."equipo_jugadores"
 
 
 
+ALTER TABLE ONLY "public"."equipo_jugador_posiciones"
+    ADD CONSTRAINT "equipo_jugador_posiciones_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_nombre_unico" UNIQUE ("nombre");
 
@@ -1958,6 +1977,18 @@ CREATE INDEX "idx_equipo_jugadores_persona_id" ON "public"."equipo_jugadores" US
 
 
 CREATE UNIQUE INDEX "equipo_jugadores_una_alta_activa" ON "public"."equipo_jugadores" USING "btree" ("persona_id", "equipo_id") WHERE ("fecha_baja" IS NULL);
+
+
+
+CREATE INDEX "idx_equipo_jugador_posiciones_equipo_jugador_id" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id");
+
+
+
+CREATE UNIQUE INDEX "equipo_jugador_posiciones_sin_repetir" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id", "posicion");
+
+
+
+CREATE UNIQUE INDEX "equipo_jugador_posiciones_una_principal" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id") WHERE ("es_principal" = true);
 
 
 
@@ -2067,6 +2098,11 @@ ALTER TABLE ONLY "public"."equipo_jugadores"
 
 ALTER TABLE ONLY "public"."equipo_jugadores"
     ADD CONSTRAINT "equipo_jugadores_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."equipo_jugador_posiciones"
+    ADD CONSTRAINT "equipo_jugador_posiciones_equipo_jugador_id_fkey" FOREIGN KEY ("equipo_jugador_id") REFERENCES "public"."equipo_jugadores"("id") ON DELETE CASCADE;
 
 
 
@@ -2341,6 +2377,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipo_jugadores" FOR SEL
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."equipo_jugador_posiciones" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
@@ -2396,6 +2436,10 @@ CREATE POLICY "Solo admin gestiona clubes" ON "public"."clubes" USING ("public".
 
 
 CREATE POLICY "Solo admin gestiona equipo_jugadores" ON "public"."equipo_jugadores" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona equipo_jugador_posiciones" ON "public"."equipo_jugador_posiciones" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2474,6 +2518,9 @@ ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipo_jugadores" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."equipo_jugador_posiciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
@@ -2713,6 +2760,12 @@ GRANT ALL ON TABLE "public"."clubes" TO "service_role";
 GRANT ALL ON TABLE "public"."equipo_jugadores" TO "anon";
 GRANT ALL ON TABLE "public"."equipo_jugadores" TO "authenticated";
 GRANT ALL ON TABLE "public"."equipo_jugadores" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "anon";
+GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "service_role";
 
 
 

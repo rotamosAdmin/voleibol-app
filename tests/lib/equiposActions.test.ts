@@ -11,6 +11,7 @@ import {
   comprobarSolapamientoHorarios,
   añadirJugadorAEquipo,
   darDeBajaJugador,
+  guardarDorsalYPosicionesJugador,
 } from '@/app/admin/equipos/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -658,6 +659,96 @@ describe('añadirJugadorAEquipo / darDeBajaJugador', () => {
 
     const segunda = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
     expect(segunda.ok).toBe(false)
+  })
+})
+
+describe('guardarDorsalYPosicionesJugador (issue #281)', () => {
+  async function crearAltaDePrueba(): Promise<string> {
+    const equipoId = await crearEquipoDePrueba()
+    const personaId = await crearPersonaJugadorDePrueba()
+    const { data: alta, error } = await admin
+      .from('equipo_jugadores')
+      .insert({ equipo_id: equipoId, persona_id: personaId })
+      .select('id')
+      .single()
+    if (error || !alta) throw new Error(`No se pudo sembrar el alta de prueba: ${error?.message}`)
+    return alta.id as string
+  }
+
+  it('un admin puede fijar el dorsal de camiseta y las posiciones, con una marcada como principal', async () => {
+    const equipoJugadorId = await crearAltaDePrueba()
+
+    const guardado = await accionComo('admin', () =>
+      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [
+        { posicion: 'central', esPrincipal: true },
+        { posicion: 'opuesto', esPrincipal: false },
+      ])
+    )
+    expect(guardado).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('equipo_jugadores')
+      .select('dorsal_camiseta')
+      .eq('id', equipoJugadorId)
+      .single()
+    expect(fila?.dorsal_camiseta).toBe(7)
+
+    const { data: posiciones } = await admin
+      .from('equipo_jugador_posiciones')
+      .select('posicion, es_principal')
+      .eq('equipo_jugador_id', equipoJugadorId)
+      .order('posicion')
+    expect(posiciones).toEqual([
+      { posicion: 'central', es_principal: true },
+      { posicion: 'opuesto', es_principal: false },
+    ])
+  })
+
+  it('un segundo guardado reemplaza por completo las posiciones anteriores', async () => {
+    const equipoJugadorId = await crearAltaDePrueba()
+
+    await accionComo('admin', () =>
+      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [{ posicion: 'central', esPrincipal: true }])
+    )
+    const segundo = await accionComo('admin', () =>
+      guardarDorsalYPosicionesJugador(equipoJugadorId, 17, [{ posicion: 'libero', esPrincipal: true }])
+    )
+    expect(segundo).toEqual({ ok: true })
+
+    const { data: posiciones } = await admin
+      .from('equipo_jugador_posiciones')
+      .select('posicion')
+      .eq('equipo_jugador_id', equipoJugadorId)
+    expect(posiciones).toEqual([{ posicion: 'libero' }])
+  })
+
+  it('un entrenador (no admin) NO puede guardar dorsal ni posiciones', async () => {
+    const equipoJugadorId = await crearAltaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [{ posicion: 'central', esPrincipal: true }])
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
+
+    const { data: fila } = await admin
+      .from('equipo_jugadores')
+      .select('dorsal_camiseta')
+      .eq('id', equipoJugadorId)
+      .single()
+    expect(fila?.dorsal_camiseta).toBeNull()
+  })
+
+  it('no permite la misma posición repetida en la misma asignación a equipo', async () => {
+    const equipoJugadorId = await crearAltaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      guardarDorsalYPosicionesJugador(equipoJugadorId, null, [
+        { posicion: 'central', esPrincipal: true },
+        { posicion: 'central', esPrincipal: false },
+      ])
+    )
+    expect(resultado.ok).toBe(false)
   })
 })
 

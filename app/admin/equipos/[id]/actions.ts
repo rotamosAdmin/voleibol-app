@@ -286,6 +286,51 @@ export async function añadirJugadorAEquipo(equipoId: string, personaId: string)
   }
 }
 
+export async function guardarDorsalYPosicionesJugador(
+  equipoJugadorId: string,
+  dorsalCamiseta: number | null,
+  posiciones: { posicion: string; esPrincipal: boolean }[]
+): Promise<ResultadoEquipoFicha> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        'update equipo_jugadores set dorsal_camiseta = $1 where id = $2',
+        [dorsalCamiseta, equipoJugadorId]
+      )
+
+      // Reemplazo completo en vez de diff: la lista es corta (como mucho
+      // las 5 posiciones del catálogo) y así no hace falta distinguir altas
+      // de bajas de posiciones fila a fila.
+      await client.query('delete from equipo_jugador_posiciones where equipo_jugador_id = $1', [equipoJugadorId])
+      for (const p of posiciones) {
+        await client.query(
+          'insert into equipo_jugador_posiciones (equipo_jugador_id, posicion, es_principal) values ($1, $2, $3)',
+          [equipoJugadorId, p.posicion, p.esPrincipal]
+        )
+      }
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    return {
+      ok: false,
+      error:
+        pgError.code === '23505'
+          ? 'No puede haber una posición repetida ni más de una posición principal.'
+          : 'No se ha podido guardar: ' + pgError.message,
+    }
+  }
+}
+
 export async function darDeBajaJugador(equipoJugadorId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }

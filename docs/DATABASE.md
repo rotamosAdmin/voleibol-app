@@ -45,7 +45,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
-| equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249) |
+| equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |
+| equipo_jugador_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, una jugadora o jugador puede ser polivalente (issue #281) |
 | familiares_jugador | Vínculo entre una cuenta familiar y sus hijos jugadores (issue #251) |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
@@ -67,6 +68,21 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 transitivamente a través de estas, sin duplicar la FK. Mientras exista un
 único club, `club_unico_id()` (ver "Funciones principales") actúa como
 `DEFAULT` de esa columna, así que un `INSERT` no necesita indicarla.
+
+`equipo_jugadores.dorsal_camiseta` (issue #281) es el dorsal fijo de la
+camiseta por asignación a equipo — el que se muestra como principal en la
+ficha de la jugadora o jugador. Es distinto del dorsal de juego que puede
+figurar en el acta de un partido concreto (p. ej. una cinta adhesiva que
+convierte visualmente el 7 en 17): ese dato es por partido, no por
+asignación a equipo, y queda sin modelar hasta que `partidos` tenga
+interfaz/acta propia (ver `docs/TODO.md`).
+
+`equipo_jugador_posiciones.posicion` (issue #281) usa el mismo criterio que
+`persona_roles.rol`: la base guarda un código neutro en minúscula
+(`colocador`, `central`, `receptor_atacante`, `opuesto`, `libero`) y el
+texto inclusivo que ve la persona usuaria es cosa de la UI
+(`lib/posicionesJugador.ts`). Como máximo una posición puede ser
+`es_principal = true` por asignación a equipo (índice único parcial).
 
 `temporadas` (issue #248) agrupa a los equipos de un curso deportivo
 concreto: un mismo nombre de equipo repetido en dos temporadas (jugadoras,
