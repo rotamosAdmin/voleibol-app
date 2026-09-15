@@ -121,6 +121,24 @@ Cabeceras, fechas e iconografía institucional deben utilizar exclusivamente los
 
 ---
 
+## EMPTY STATES
+
+Todos los estados sin datos deben reutilizar exclusivamente el componente `EmptyState`.
+
+Nunca diseñar un estado vacío específico para una pantalla.
+
+El componente debe admitir:
+
+- icono
+- título
+- descripción
+- botón primario (opcional)
+- botón secundario (opcional)
+
+Referencia visual obligatoria: public/Mocks/users/components/`F055_EmptyState.png`.
+
+---
+
 ## Ejecución de SQL y migraciones
 
 Regla dura, sin excepciones implícitas: **Claude Code NUNCA ejecuta scripts SQL ni

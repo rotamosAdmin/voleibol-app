@@ -243,7 +243,8 @@ Familias:
   placeholder según la pestaña activa) sobre una tabla común (`DataTable`)
   con columnas propias por pestaña y filtros propios por pestaña
   (`FilterBar`: Equipo/Temporada/Estado en Entrenadores y Familias;
-  Temporada/Categoría/Equipo/Estado en Deportistas)
+  Temporada/Categoría/Equipo/Estado en Deportistas) — su vista móvil/tablet
+  usa `DataCard` en variante compacta (issue #283, épica #24 F-005.5)
 - Alta contextual por pestaña ("+ Nuevo entrenador"/"+ Nuevo deportista"/
   "+ Nueva familia"), reutilizando sin cambios los flujos de invitación por
   email ya existentes (`POST /api/entrenadores`, `/api/jugadores`,
