@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import PaginaSesion from '@/app/entrenador/sesion/[id]/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #171 (ampliación tras detectar, al auditar que no
 // quedara ningún .from()/.rpc() de escritura suelto, que
@@ -17,6 +21,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -26,7 +31,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
     .from('equipos')
     .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { GET } from '@/app/api/exportar-horarios/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
+import { borrarEquipoDePrueba, borrarPabellonDePrueba } from '../setup/limpiezaDatosPrueba'
 
 describe('GET /api/exportar-horarios', () => {
   it('un admin puede exportar el CSV, con los horarios vigentes como filas', async () => {
@@ -41,9 +42,8 @@ describe('GET /api/exportar-horarios', () => {
       expect(csv).toContain(nombreEquipo)
       expect(csv).toContain('17:00')
     } finally {
-      await admin.from('horarios_planificados').delete().eq('equipo_id', equipo.id)
-      await admin.from('equipos').delete().eq('id', equipo.id)
-      await admin.from('pabellones').delete().eq('id', pabellon.id) // cascada: borra también la cancha
+      await borrarEquipoDePrueba(equipo.id)
+      await borrarPabellonDePrueba(pabellon.id)
     }
   })
 

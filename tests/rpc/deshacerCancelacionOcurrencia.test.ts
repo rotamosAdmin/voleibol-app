@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
 // a propósito: cada fichero es autocontenido, como pide la historia.)
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 /** Pabellón + cancha nuevos, con IDs aleatorios. Esta función comprueba
  *  solapamientos reales (comprobar_conflicto_horario), así que cada test
@@ -24,6 +28,7 @@ async function crearCanchaDePrueba(): Promise<string> {
     .insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
   if (errorCancha) throw errorCancha
 
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -50,7 +55,7 @@ async function crearEquipoDePrueba(
     entrenador_secundario_id: opciones.entrenadorSecundarioId ?? null,
   })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 /** Horario planificado (recurrente) de prueba, lunes 10:00, vigente desde 2020. */

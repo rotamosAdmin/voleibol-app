@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
   crearPabellon,
   actualizarPabellon,
@@ -14,6 +14,10 @@ import {
 } from '@/app/admin/pabellones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
@@ -36,6 +40,7 @@ async function crearPabellonDePrueba(): Promise<{ id: string; nombre: string }> 
   const nombre = `Pabellón de prueba ${id}`
   const { error } = await admin.from('pabellones').insert({ id, nombre })
   if (error) throw error
+  limpieza.pabellon(id)
   return { id, nombre }
 }
 
@@ -110,6 +115,7 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
       .select('id')
       .single()
     if (errorEquipo || !equipo) throw new Error(`No se pudo crear el equipo de prueba: ${errorEquipo?.message}`)
+    limpieza.equipo(equipo.id as string)
 
     const { error: errorHorario } = await admin
       .from('horarios_planificados')
@@ -184,6 +190,7 @@ describe('cerrarPabellon / reabrirPabellon', () => {
     const equipoId = randomUUID()
     const { error: errorEquipo } = await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
     if (errorEquipo) throw errorEquipo
+    limpieza.equipo(equipoId)
     const { error: errorHorario } = await admin
       .from('horarios_planificados')
       .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '18:00' })

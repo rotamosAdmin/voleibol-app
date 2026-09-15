@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { cerrarSesionesVencidas, COMENTARIO_CIERRE_AUTOMATICO } from '@/lib/cerrarSesionesVencidas'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 async function crearCanchaDePrueba(): Promise<string> {
   const pabellonId = randomUUID()
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -15,7 +20,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 // fechaFinHaceMinutos: minutos ya transcurridos desde que terminó la sesión

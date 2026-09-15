@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Regresión de la techdebt #173. La lectura de `sesiones` (para saber si un
 // horario ya materializado hoy está cancelado y quién lo lleva de hecho)
@@ -19,6 +23,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -48,6 +53,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
@@ -70,6 +76,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const equipoId = randomUUID()
     const fechaLunes = fechaLunesDeEstaSemana()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, entrenador_principal_id: idPrincipal })
+    limpieza.equipo(equipoId)
     const horarioId = (
       await admin
         .from('horarios_planificados')

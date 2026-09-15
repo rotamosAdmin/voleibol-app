@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Regresión de la techdebt #150: registrar_cambio_balones() solo llama a
 // app_current_user_id() en la rama "manual" (case when v_origen =
@@ -18,6 +19,9 @@ import { ejecutarComo } from '../setup/ejecutarComo'
 
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
 
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
@@ -31,7 +35,7 @@ async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function crearSesionDePrueba(datos: {

@@ -1,8 +1,31 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+
+// Techdebt #296: entrenador propio de este fichero, en vez de reutilizar
+// principal@test.local — asegurarSesionesDeHoy() barre TODOS los
+// horarios_planificados de un entrenador sin acotar por equipo, así que
+// compartir un entrenador con otros ficheros expone una carrera real: si
+// otro fichero borra su propia cancha/equipo justo entre el SELECT y el
+// INSERT de uno de SUS horarios (limpieza al terminar cada test, ver
+// tests/setup/limpiezaDatosPrueba.ts), la sesión ajena falla por FK y
+// aborta la llamada entera de este test. Con un entrenador exclusivo,
+// ningún otro fichero puede crear horarios que este barrido recoja.
+let idEntrenador: string
+beforeAll(async () => {
+  idEntrenador = await crearPerfilDePrueba(`generar-sesiones-${randomUUID()}@test.local`, {
+    nombre: 'Entrenador de prueba (generarSesiones)',
+  })
+})
+afterAll(async () => {
+  await limpieza.limpiar()
+  await borrarUsuarioDePrueba(idEntrenador)
+})
 
 // Regresión de la techdebt #171 (pendiente desde la #155/119.7):
 // asegurarSesionesDeHoy() corre en cada carga de app/entrenador/page.tsx —
@@ -16,6 +39,7 @@ async function crearCanchaDePrueba(): Promise<string> {
   const canchaId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
   return canchaId
 }
 
@@ -25,7 +49,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
     .from('equipos')
     .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {
@@ -65,12 +89,11 @@ describe('asegurarSesionesDeHoy', () => {
   // (6+ round-trips secuenciales dentro de una transacción) — no ataca
   // ningún bug de lógica, ver docs/TESTING.md.
   it('genera la sesión de hoy para un horario recurrente vigente y no la duplica en una segunda llamada', { retry: 1 }, async () => {
-    const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
-    const equipoId = await crearEquipoDePrueba(idPrincipal)
-    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idPrincipal })
+    const equipoId = await crearEquipoDePrueba(idEntrenador)
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idEntrenador })
 
-    const primeraLlamada = await asegurarSesionesDeHoy(idPrincipal)
+    const primeraLlamada = await asegurarSesionesDeHoy(idEntrenador)
 
     const { data: trasPrimera } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
     expect(trasPrimera?.length).toBe(1)
@@ -82,24 +105,23 @@ describe('asegurarSesionesDeHoy', () => {
     expect(nuestraSesion.entrenador_real?.nombre).toBeTruthy()
     expect(nuestraSesion.estado).toBe('pendiente')
 
-    await asegurarSesionesDeHoy(idPrincipal)
+    await asegurarSesionesDeHoy(idEntrenador)
 
     const { data: trasSegunda } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
     expect(trasSegunda?.length).toBe(1)
   })
 
   it('si la ocurrencia de hoy tenía una cancelación pendiente, la sesión nace cancelada y el override se retira', async () => {
-    const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
-    const equipoId = await crearEquipoDePrueba(idPrincipal)
-    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idPrincipal })
+    const equipoId = await crearEquipoDePrueba(idEntrenador)
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idEntrenador })
     const { fechaISO } = fechaHoyEnZonaClub()
 
     await admin
       .from('horarios_ocurrencias_canceladas')
       .insert({ horario_planificado_id: horarioId, fecha: fechaISO, motivo: 'problema_pabellon' })
 
-    await asegurarSesionesDeHoy(idPrincipal)
+    await asegurarSesionesDeHoy(idEntrenador)
 
     const { data: sesion } = await admin
       .from('sesiones')
@@ -118,11 +140,10 @@ describe('asegurarSesionesDeHoy', () => {
   })
 
   it('si al generarse la sesión hay conflicto con otra ya existente, crea la incidencia con el reportado_por correcto', async () => {
-    const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
-    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const equipoId = await crearEquipoDePrueba(idEntrenador)
     const horaInicio = '11:00'
-    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idPrincipal, horaInicio })
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idEntrenador, horaInicio })
 
     // Sesión puntual ya existente que ocupa el mismo hueco (cancha + horario)
     // en el que se va a generar la sesión recurrente de hoy.
@@ -135,7 +156,7 @@ describe('asegurarSesionesDeHoy', () => {
       estado: 'pendiente',
     })
 
-    await asegurarSesionesDeHoy(idPrincipal)
+    await asegurarSesionesDeHoy(idEntrenador)
 
     const { data: sesionGenerada } = await admin
       .from('sesiones')
@@ -151,7 +172,7 @@ describe('asegurarSesionesDeHoy', () => {
       .eq('tipo', 'conflicto_horario')
       .maybeSingle()
     expect(incidencia?.estado).toBe('abierta')
-    expect(incidencia?.reportado_por).toBe(idPrincipal)
+    expect(incidencia?.reportado_por).toBe(idEntrenador)
   })
 
   it('un entrenador sin horarios habituales de hoy no genera nada y devuelve solo lo que ya tuviera asignado', async () => {

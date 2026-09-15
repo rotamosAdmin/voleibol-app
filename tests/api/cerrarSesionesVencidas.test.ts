@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest'
 import { POST } from '@/app/api/cerrar-sesiones-vencidas/route'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 const SECRETO = 'secreto-de-prueba'
 
@@ -43,6 +47,8 @@ describe('POST /api/cerrar-sesiones-vencidas', () => {
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.pabellon(pabellonId)
+    limpieza.equipo(equipoId)
 
     const fechaHora = new Date(Date.now() - (90 + 75) * 60_000).toISOString()
     const { data: sesion } = await admin

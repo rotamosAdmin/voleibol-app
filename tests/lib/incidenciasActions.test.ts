@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import { actualizarEstadoIncidencia } from '@/app/admin/incidencias/actions'
 import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // La subida de la foto (issue #181) usa crearClienteSupabaseAdmin() —
 // Storage local no tiene el bucket "incidencias" configurado (a diferencia
@@ -39,6 +43,7 @@ async function crearCanchaDePrueba(): Promise<string> {
 
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
 
   return canchaId
 }
@@ -49,7 +54,7 @@ async function crearEquipoDePrueba(entrenadorPrincipalId: string): Promise<strin
     .from('equipos')
     .insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: entrenadorPrincipalId })
   if (error) throw error
-  return id
+  return limpieza.equipo(id)
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {
@@ -171,6 +176,7 @@ describe('crearIncidencia', () => {
   it('cualquier entrenador autenticado puede reportar una incidencia general (sin sesión ni partido)', async () => {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón general ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
 
     const resultado = await accionComo('entrenadorAjeno', () =>
       crearIncidencia({
@@ -208,6 +214,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
   async function crearIncidenciaGeneralConFoto(datos: { foto: File | null; fotoErrorPrevio: string | null }) {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
 
     return accionComo('entrenadorAjeno', () =>
       crearIncidencia({
@@ -321,6 +328,7 @@ describe('actualizarEstadoIncidencia', () => {
   async function crearIncidenciaGeneralDePrueba(): Promise<string> {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
     const { data, error } = await admin
       .from('incidencias')
       .insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion: 'Prueba' })

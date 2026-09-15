@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { describe, it, expect, afterAll } from 'vitest'
 import { admin, borrarUsuarioDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Regresión de la techdebt #157 (cierre de la #119): estas policies usan
 // app_current_user_id() IS NOT NULL (antes auth.role() = 'authenticated',
@@ -38,6 +39,8 @@ function clienteAnonimo() {
 let clienteAutenticadoAjenoPromesa: Promise<SupabaseClient> | null = null
 let idUsuarioAdHoc: string | null = null
 
+const limpieza = registroDeLimpieza()
+
 function clienteAutenticadoAjeno(): Promise<SupabaseClient> {
   if (!clienteAutenticadoAjenoPromesa) {
     clienteAutenticadoAjenoPromesa = (async () => {
@@ -59,6 +62,7 @@ function clienteAutenticadoAjeno(): Promise<SupabaseClient> {
 
 afterAll(async () => {
   if (idUsuarioAdHoc) await borrarUsuarioDePrueba(idUsuarioAdHoc)
+  await limpieza.limpiar()
 })
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
@@ -109,6 +113,7 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
     const id = randomUUID()
     const { error: errorInsert } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
     expect(errorInsert).toBeNull()
+    limpieza.equipo(id)
 
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado.from('equipos').select('id').eq('id', id)
@@ -123,6 +128,7 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
   it('horarios_planificados: ni autenticado ni anónimo ven la fila', async () => {
     const equipoId = randomUUID()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.equipo(equipoId)
 
     const horarioId = randomUUID()
     const { error: errorInsert } = await admin.from('horarios_planificados').insert({
@@ -154,6 +160,7 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
   it('horarios_ocurrencias_canceladas: ni autenticado ni anónimo ven la fila', async () => {
     const equipoId = randomUUID()
     await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.equipo(equipoId)
 
     const horarioId = randomUUID()
     await admin.from('horarios_planificados').insert({

@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { POST } from '@/app/api/importar-horarios/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { borrarEquipoDePrueba, borrarPabellonDePrueba } from '../setup/limpiezaDatosPrueba'
 
 // CSV mínimo, con cabecera válida y una fila que no puede llegar a
 // insertarse (equipo inexistente) — suficiente para comprobar el control de
@@ -49,12 +50,9 @@ async function crearDatosDeImportacion() {
 
 type DatosImportacion = Awaited<ReturnType<typeof crearDatosDeImportacion>>
 
-// Orden importante: horarios_planificados.equipo_id y .cancha_id son ON DELETE
-// RESTRICT, así que hay que borrar los horarios antes que equipo/pabellón.
 async function limpiarDatosDeImportacion(datos: DatosImportacion) {
-  await admin.from('horarios_planificados').delete().eq('equipo_id', datos.equipoId)
-  await admin.from('equipos').delete().eq('id', datos.equipoId)
-  await admin.from('pabellones').delete().eq('id', datos.pabellonId) // cascada: borra también la cancha
+  await borrarEquipoDePrueba(datos.equipoId)
+  await borrarPabellonDePrueba(datos.pabellonId)
   await borrarUsuarioDePrueba(datos.entrenadorUserId)
 }
 
@@ -197,7 +195,7 @@ describe('POST /api/importar-horarios', () => {
       expect(horarios).toHaveLength(2)
     } finally {
       await limpiarDatosDeImportacion(datos)
-      await admin.from('pabellones').delete().eq('id', otroPabellon.id) // cascada: borra también su cancha
+      await borrarPabellonDePrueba(otroPabellon.id)
     }
   })
 
