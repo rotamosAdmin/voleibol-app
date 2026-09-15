@@ -9,6 +9,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import FormField from '@/components/ui/FormField'
 import WeekSelector from '@/components/ui/WeekSelector'
+import PersonHeader from '@/components/ui/PersonHeader'
 
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
@@ -77,6 +78,42 @@ export default function PaginaDesignSystem() {
         <section className="flex flex-col gap-4">
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">WeekSelector</h2>
           <WeekSelector rangoTexto="31 AGO – 6 SEP 2025" onAnterior={() => {}} onSiguiente={() => {}} onHoy={() => {}} />
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">PersonHeader</h2>
+          <PersonHeader
+            foto={null}
+            iniciales="SV"
+            onCambiarFoto={() => {}}
+            estadoLabel="Activa"
+            activo
+            nombre="Sofía Vargas"
+            subtitulo="Alevín B · 12 años"
+            telefono="610 556 667"
+            email="sofia.vargas@email.com"
+            direccion="C/ Las Rozas, 12, Collado Villalba (Madrid)"
+            equipoNombre="Alevín B"
+            equipoHref="/admin/equipos/demo"
+            fechaNacimiento="03/06/2013 (12 años)"
+            dni="12345678A"
+            dorsal={12}
+            posicion="Receptora / Atacante"
+            onEditar={() => {}}
+            onMenu={() => {}}
+          />
+          <PersonHeader
+            foto={null}
+            iniciales="DR"
+            estadoLabel="Activo"
+            activo
+            nombre="Daniel Ruiz"
+            subtitulo="Entrenador"
+            telefono="611 222 333"
+            email="daniel.ruiz@email.com"
+            onEditar={() => {}}
+            onMenu={() => {}}
+          />
         </section>
       </div>
     </AppLayout>

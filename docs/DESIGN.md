@@ -1205,6 +1205,44 @@ para las Fases 4.5/4.6 de la épica #72, issues #206/#207), mockup
 
 ---
 
+## 20.14 PersonHeader
+
+Cabecera de ficha de persona (deportista, entrenador, etc.) — issue #282
+(épica #24, F-005.5), mockup `F055_PersonHeader.png`. Solo implementa la
+pestaña "Datos personales": Rendimiento/Entrenamientos/Material/
+Documentación no tienen Feature que las respalde todavía y no se
+renderizan, ni como placeholder.
+
+### Anatomía obligatoria
+
+| Zona | Regla |
+|-------|-------|
+| Foto | Círculo con iniciales de respaldo si no hay `foto`; botón `Camera` superpuesto solo si se pasa `onCambiarFoto` |
+| Estado | `StatusBadge` (`exito`/`neutral` según `activo`) |
+| Identidad | Nombre (Oswald, mayúsculas) + subtítulo ya compuesto por quien llama (categoría/edad, rol…) |
+| Contacto | Teléfono (`Phone`, enlace `tel:`), email (`Mail`, enlace `mailto:`), dirección (`MapPin`, texto) |
+| Información deportiva | Equipo (`VolleyballIcon`), fecha de nacimiento (`CalendarDays`), DNI (`FileText`) en columna central; dorsal (caja verde, `VolleyballIcon`) y posición (`Users`) en columna propia |
+| Acciones | `Editar` (`Pencil`) y menú de opciones (`MoreHorizontal`), arriba a la derecha |
+
+### Reglas
+
+- Todos los campos de contacto e información deportiva son opcionales — una
+  ficha de Entrenador o Familia no tiene dorsal ni posición, y reutiliza el
+  mismo componente sin variantes.
+- Fila "Equipo": si se pasa `equipoHref`, navega ahí con `ChevronRight`
+  (mismo criterio que `TrainingCard#equipoHref`); sin `equipoHref` es texto
+  plano, sin icono de navegación — no prometer un destino que no existe.
+- Móvil: ninguna otra fila lleva `ChevronRight` (confirmado con el usuario)
+  porque ninguna despliega ni navega a nada — el mockup lo dibuja en todas
+  las filas, pero ese icono está reservado (CLAUDE.md) para "entrar en una
+  pantalla o sesión", así que solo la fila que realmente navega (Equipo) lo
+  lleva.
+- Sin consumidor real todavía: ninguna ficha de Entrenador/Deportista/
+  Familia existe aún (F-005.2/3/4), así que hoy solo se muestra con datos
+  de prueba en `/design-system`.
+
+---
+
 # 21. Navegación responsive
 
 La navegación principal depende del dispositivo, no de la pantalla.
