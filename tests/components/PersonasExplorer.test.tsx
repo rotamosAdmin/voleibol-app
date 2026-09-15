@@ -224,9 +224,10 @@ describe('PersonasExplorer — acciones de fila', () => {
 
     expect(actualizarDatosPersona).toHaveBeenCalledWith('ent-1', {
       nombre: 'Roberto García',
+      email: 'roberto@test.local',
       telefono: '600123123',
       dni: '',
-      email: '',
+      emailContacto: '',
       direccion: '',
     })
     expect(routerRefresh).toHaveBeenCalled()
@@ -245,10 +246,34 @@ describe('PersonasExplorer — acciones de fila', () => {
 
     expect(actualizarDatosPersona).toHaveBeenCalledWith('ent-1', {
       nombre: 'Roberto García',
+      email: 'roberto@test.local',
       telefono: '600123123',
       dni: '12345678A',
-      email: 'contacto@email.com',
+      emailContacto: 'contacto@email.com',
       direccion: 'C/ Las Rozas, 12',
+    })
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('editar precarga y permite cambiar el email de login (issue #297)', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    renderExplorer()
+
+    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
+    expect(screen.getByDisplayValue('roberto@test.local')).toBeInTheDocument()
+
+    await usuario.clear(screen.getByLabelText('Email'))
+    await usuario.type(screen.getByLabelText('Email'), 'nuevo@test.local')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('ent-1', {
+      nombre: 'Roberto García',
+      email: 'nuevo@test.local',
+      telefono: '600123123',
+      dni: '',
+      emailContacto: '',
+      direccion: '',
     })
     expect(routerRefresh).toHaveBeenCalled()
   })

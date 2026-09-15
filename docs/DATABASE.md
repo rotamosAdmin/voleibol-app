@@ -138,13 +138,23 @@ formulario de alta, solo en la edición posterior.
 #280) siguen el mismo criterio que `telefono`: los añaden los mockups
 contractuales F055 (`PersonHeader`/`DataCard`) y se editan solo desde
 `/admin/personas` (`actualizarDatosPersona()`), no en el alta. `email` es
-un contacto propio de la persona, independiente del email de login de
-`usuarios` — no toda persona tiene `usuarios` (techdebt #247), y ninguna de
-las cuatro columnas lleva validación de formato ni `UNIQUE`. `foto_url` se
-rellena subiendo la imagen a un bucket de Storage nuevo (`personas`) desde
-el servidor con `crearClienteSupabaseAdmin()`, mismo patrón que
+un contacto opcional propio de la persona, independiente del email de login
+de `usuarios` — no toda persona tiene `usuarios` (techdebt #247), y ninguna
+de las cuatro columnas lleva validación de formato ni `UNIQUE`. `foto_url`
+se rellena subiendo la imagen a un bucket de Storage nuevo (`personas`)
+desde el servidor con `crearClienteSupabaseAdmin()`, mismo patrón que
 `incidencias` (sub-issue 120.5, issue #181) — ver más abajo, sección
 "Supabase SDK", sobre por qué ese bucket no existe en Supabase local.
+
+`actualizarDatosPersona()` edita además `usuarios.email` (el de login,
+issue #297): antes de la #280 era el único email editable desde
+`/admin/personas`; la #280 añadió el contacto opcional de arriba pero dejó
+sin forma de cambiar el de login, que es el que de verdad hace falta poder
+corregir (p. ej. si alguien se equivocó al invitar). A diferencia del
+contacto, `usuarios.email` es `NOT NULL` con índice único case-insensitive
+(`usuarios_email_unico`, `lower(email)`) — la función valida que no llegue
+vacío y traduce la violación de unicidad (`23505` sobre ese índice) a un
+mensaje legible, mismo criterio que `POST /api/entrenadores` al invitar.
 
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
