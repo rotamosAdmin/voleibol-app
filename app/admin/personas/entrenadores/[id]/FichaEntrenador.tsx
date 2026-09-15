@@ -76,8 +76,11 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
         <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
           {entrenador.telefono ?? '—'}
         </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email">
+        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de login">
           {entrenador.email}
+        </InfoBlockCampo>
+        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de contacto (opcional)">
+          {entrenador.email_contacto ?? '—'}
         </InfoBlockCampo>
         <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Dirección">
           {entrenador.direccion ?? '—'}

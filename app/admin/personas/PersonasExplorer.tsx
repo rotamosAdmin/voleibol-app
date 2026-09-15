@@ -166,7 +166,14 @@ export default function PersonasExplorer({
       <>
         <button
           type="button"
-          onClick={() => setEdicion(persona)}
+          onClick={() => {
+            // Entrenadores tiene ficha dedicada (issue #297) — el lápiz lleva
+            // ahí igual que la fila, en vez de editar en un modal sobre la
+            // lista; los campos solo se editan ya desde la ficha. Deportistas
+            // y Familias aún no tienen ficha, siguen con el modal.
+            if (pestana === 'entrenadores') router.push(`/admin/personas/entrenadores/${persona.id}`)
+            else setEdicion(persona)
+          }}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
           aria-label="Editar"
         >

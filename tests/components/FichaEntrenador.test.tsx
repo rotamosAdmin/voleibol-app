@@ -53,11 +53,20 @@ describe('FichaEntrenador', () => {
     expect(screen.getAllByText('Activo').length).toBeGreaterThan(0)
   })
 
-  it('el Email de Datos personales es el de login, no el de contacto (issue #297)', () => {
+  it('muestra el email de login y el de contacto por separado, cada uno bajo su etiqueta', () => {
     render(<FichaEntrenador datos={DATOS_BASE} />)
 
+    expect(screen.getByText('Email de login')).toBeInTheDocument()
     expect(screen.getAllByText('roberto.login@email.com').length).toBeGreaterThan(0)
-    expect(screen.queryByText('roberto@email.com')).not.toBeInTheDocument()
+    expect(screen.getByText('Email de contacto (opcional)')).toBeInTheDocument()
+    expect(screen.getByText('roberto@email.com')).toBeInTheDocument()
+  })
+
+  it('sin email de contacto, la fila muestra "—"', () => {
+    render(<FichaEntrenador datos={{ ...DATOS_BASE, entrenador: { ...DATOS_BASE.entrenador, email_contacto: null } }} />)
+
+    const fila = screen.getByText('Email de contacto (opcional)').closest('div')
+    expect(fila).toHaveTextContent('—')
   })
 
   it('lista los equipos actuales con enlace a su ficha', () => {
