@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import JugadoresEquipo from '@/app/admin/equipos/[id]/JugadoresEquipo'
-import { añadirJugadorAEquipo, darDeBajaJugador } from '@/app/admin/equipos/[id]/actions'
+import { añadirJugadorAEquipo, darDeBajaJugador, guardarDorsalYPosicionesJugador } from '@/app/admin/equipos/[id]/actions'
 
 const routerRefresh = vi.fn()
 
@@ -13,11 +13,28 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/equipos/[id]/actions', () => ({
   añadirJugadorAEquipo: vi.fn(),
   darDeBajaJugador: vi.fn(),
+  guardarDorsalYPosicionesJugador: vi.fn(),
 }))
 
 const JUGADORES = [
-  { id: 'ej-1', personaId: 'per-1', nombre: 'Ana López', fechaAlta: '2026-09-01', fechaBaja: null },
-  { id: 'ej-2', personaId: 'per-2', nombre: 'Bea Ruiz', fechaAlta: '2025-09-01', fechaBaja: '2026-06-30' },
+  {
+    id: 'ej-1',
+    personaId: 'per-1',
+    nombre: 'Ana López',
+    fechaAlta: '2026-09-01',
+    fechaBaja: null,
+    dorsalCamiseta: 7,
+    posiciones: [{ posicion: 'central', esPrincipal: true }],
+  },
+  {
+    id: 'ej-2',
+    personaId: 'per-2',
+    nombre: 'Bea Ruiz',
+    fechaAlta: '2025-09-01',
+    fechaBaja: '2026-06-30',
+    dorsalCamiseta: null,
+    posiciones: [],
+  },
 ]
 
 const DISPONIBLES = [{ id: 'per-3', nombre: 'Carla Díaz' }]
@@ -33,6 +50,7 @@ describe('JugadoresEquipo', () => {
     routerRefresh.mockClear()
     vi.mocked(añadirJugadorAEquipo).mockReset()
     vi.mocked(darDeBajaJugador).mockReset()
+    vi.mocked(guardarDorsalYPosicionesJugador).mockReset()
     vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
@@ -42,6 +60,28 @@ describe('JugadoresEquipo', () => {
     expect(screen.getByText('Alta el 01/09/2026')).toBeInTheDocument()
     expect(screen.getByText('Bea Ruiz')).toBeInTheDocument()
     expect(screen.getByText('Baja el 30/06/2026')).toBeInTheDocument()
+  })
+
+  it('muestra el dorsal de camiseta y la posición principal de un jugador', () => {
+    renderComponente()
+    expect(screen.getByText('#7', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Central')).toBeInTheDocument()
+  })
+
+  it('editar dorsal y posiciones abre el modal, guarda y refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(guardarDorsalYPosicionesJugador).mockResolvedValue({ ok: true })
+    renderComponente()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.getByText('Dorsal y posiciones — Ana López')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(guardarDorsalYPosicionesJugador).toHaveBeenCalledWith('ej-1', 7, [
+      { posicion: 'central', esPrincipal: true },
+    ])
+    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('solo ofrece "Dar de baja" a los jugadores activos', () => {

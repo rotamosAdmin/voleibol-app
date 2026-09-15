@@ -141,19 +141,30 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     )
 
     const { rows: jugadoresRows } = await client.query(
-      `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, p.nombre
+      `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, ej.dorsal_camiseta, p.nombre
          from equipo_jugadores ej
          join personas p on p.id = ej.persona_id
         where ej.equipo_id = $1
         order by (ej.fecha_baja is null) desc, p.nombre`,
       [id]
     )
+    const idsJugadores = jugadoresRows.map((j: any) => j.id)
+    const { rows: posicionesRows } = idsJugadores.length > 0
+      ? await client.query<{ equipo_jugador_id: string; posicion: string; es_principal: boolean }>(
+          'select equipo_jugador_id, posicion, es_principal from equipo_jugador_posiciones where equipo_jugador_id = any($1::uuid[])',
+          [idsJugadores]
+        )
+      : { rows: [] as any[] }
     const jugadores = jugadoresRows.map((j: any) => ({
       id: j.id,
       personaId: j.persona_id,
       nombre: j.nombre,
       fechaAlta: j.fecha_alta,
       fechaBaja: j.fecha_baja,
+      dorsalCamiseta: j.dorsal_camiseta,
+      posiciones: posicionesRows
+        .filter((p) => p.equipo_jugador_id === j.id)
+        .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal })),
     }))
 
     // Personas con rol jugador que hoy no tienen alta activa en este equipo

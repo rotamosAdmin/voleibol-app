@@ -225,6 +225,9 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - CRUD completo
 - Horarios planificados
 - Entrenadores principales y secundarios
+- Alta/baja de jugadores por equipo, con dorsal de camiseta y posiciones de
+  juego editables por jugador (issue #281, épica #24 F-005.5) — una jugadora
+  o jugador puede tener varias posiciones, una marcada como principal
 
 ---
 
