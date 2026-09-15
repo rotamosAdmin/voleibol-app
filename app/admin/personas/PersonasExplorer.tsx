@@ -7,6 +7,7 @@ import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import DataCard, { type DataCardDato } from '@/components/ui/DataCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
@@ -257,42 +258,28 @@ export default function PersonasExplorer({
   }
 
   function tarjetaMovil(persona: Persona, subtitulo: string, etiquetaEquipos: string, incidencias: number | null) {
+    const datos: DataCardDato[] = [{ icono: <Users size={16} />, etiqueta: 'Equipos', valor: etiquetaEquipos }]
+    if (persona.telefono) datos.push({ icono: <Phone size={16} />, etiqueta: 'Teléfono', valor: persona.telefono })
+    if (incidencias !== null) {
+      datos.push({
+        icono: <TriangleAlert size={16} className={incidencias > 0 ? 'text-danger' : undefined} />,
+        etiqueta: 'Incidencias',
+        valor: incidencias === 0 ? 'Sin incidencias' : `${incidencias} incidencia${incidencias > 1 ? 's' : ''}`,
+      })
+    }
+
     return (
-      <div className="rounded-lg border border-line bg-surface p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-info/10 text-sm font-medium text-info">
-              {iniciales(persona.nombre)}
-            </div>
-            <div>
-              <p className="font-medium text-ink">{persona.nombre}</p>
-              {subtitulo && <p className="text-xs text-text-secondary">{subtitulo}</p>}
-            </div>
-          </div>
-          <StatusBadge label={persona.activo ? 'Activo' : 'Inactivo'} tono={persona.activo ? 'exito' : 'neutral'} />
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
-          {persona.telefono && (
-            <span className="flex items-center gap-1">
-              <Phone size={14} />
-              {persona.telefono}
-            </span>
-          )}
-          <span className="flex items-center gap-1">
-            <Users size={14} />
-            {etiquetaEquipos}
-          </span>
-          {incidencias !== null && (
-            <span className={`flex items-center gap-1 ${incidencias > 0 ? 'text-danger' : ''}`}>
-              <TriangleAlert size={14} />
-              {incidencias === 0 ? 'Sin incidencias' : `${incidencias} incidencia${incidencias > 1 ? 's' : ''}`}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3 flex items-center justify-end gap-1 border-t border-line pt-2">{accionesFila(persona)}</div>
-      </div>
+      <DataCard
+        variante="compacta"
+        foto={persona.foto_url}
+        iniciales={iniciales(persona.nombre)}
+        estadoLabel={persona.activo ? 'Activo' : 'Inactivo'}
+        tono={persona.activo ? 'exito' : 'neutral'}
+        nombre={persona.nombre}
+        subtitulo={subtitulo}
+        datos={datos}
+        acciones={accionesFila(persona)}
+      />
     )
   }
 
