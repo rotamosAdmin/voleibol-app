@@ -250,16 +250,51 @@ Familias:
   email ya existentes (`POST /api/entrenadores`, `/api/jugadores`,
   `/api/familias` — invitación de familia vincula en el mismo alta uno o
   varios deportistas ya existentes)
-- Editar nombre/teléfono/DNI/email de contacto/dirección, subir foto de
-  perfil (issue #280 — bucket de Storage `personas`, mismo patrón
-  server-side que las fotos de incidencias), activar/desactivar perfiles y
-  reenviar el enlace de restablecimiento de contraseña, para cualquiera de
-  las tres pestañas
+- Editar nombre/email de login/teléfono/DNI/email de contacto/dirección,
+  subir foto de perfil (issue #280 — bucket de Storage `personas`, mismo
+  patrón server-side que las fotos de incidencias), activar/desactivar
+  perfiles y reenviar el enlace de restablecimiento de contraseña, para
+  cualquiera de las tres pestañas. El email de login (`usuarios.email`) y
+  el de contacto (`personas.email`) son campos distintos: el de login es
+  obligatorio y único (valida duplicados); el de contacto es opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `incidencias.reportado_por`) — Deportistas y Familias muestran "—", sin
   relación incidencia↔jugador/familia todavía
 - Alimenta la lista de "jugadores disponibles" para fichar por equipo
   (ficha de equipo, Admin)
+- En Entrenadores, tanto la fila/tarjeta (`ChevronRight`, prop `filaHref`
+  de `DataTable`) como el lápiz de acciones rápidas llevan a la ficha
+  dedicada — el lápiz ya no abre ningún modal ahí, solo en Deportistas y
+  Familias (sin ficha todavía), que siguen usando
+  `ModalEditarDatosPersonales` directamente desde la lista
+
+### Ficha de entrenador
+
+**Estado:** Implementado (issue #297, épica #24 F-005.2)
+
+`/admin/personas/entrenadores/[id]` — navegable desde la fila de la pestaña
+Entrenadores (fila completa o el lápiz de acciones rápidas). Sin cambios de
+esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
+`app/admin/equipos/[id]`, sin función dedicada en `lib/`):
+
+- `PersonHeader` con los datos de contacto (el email mostrado ahí es el de
+  login, `usuarios.email`); su botón "Editar" abre
+  `ModalEditarDatosPersonales` — edita solo Datos personales, nunca toda la
+  ficha, y es la única vía de edición para un entrenador: el lápiz de la
+  lista ya no abre el modal, redirige aquí
+- Tres `InfoBlock` apilados (sin pestañas, decisión del análisis #285):
+  "Datos personales" (Nombre, DNI, Teléfono, "Email de login", "Email de
+  contacto (opcional)" — fila propia además de en el header, con "—" si no
+  tiene, issue #297 corrige el alcance de la #280 — y Dirección),
+  "Información deportiva" (equipos actuales vía
+  `entrenador_principal_id`/`entrenador_secundario_id` con enlace a su
+  ficha de equipo, más historial de reasignaciones vía
+  `historial_reasignaciones`) y "Administración" (Estado, Invitación —
+  fecha del último token `tokens_credencial` tipo `invitacion` —, Acceso a
+  la aplicación como alias de `usuarios.activo`, Última actividad)
+- Disponibilidad e "Información adicional" (especialidad/titulación/
+  experiencia/observaciones) del mockup quedan fuera de alcance: no hay
+  tabla que las respalde todavía
 
 ---
 

@@ -26,9 +26,10 @@ function selectDeFiltro(etiqueta: string): HTMLSelectElement {
 }
 
 const routerRefresh = vi.fn()
+const routerPush = vi.fn()
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: routerRefresh }),
+  useRouter: () => ({ refresh: routerRefresh, push: routerPush }),
 }))
 
 vi.mock('@/app/admin/personas/actions', () => ({
@@ -131,6 +132,7 @@ function renderExplorer() {
 
 beforeEach(() => {
   routerRefresh.mockClear()
+  routerPush.mockClear()
   vi.mocked(actualizarDatosPersona).mockReset()
   vi.mocked(alternarActivoPersona).mockReset()
   vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockReset()
@@ -211,31 +213,46 @@ describe('PersonasExplorer — alta contextual', () => {
 })
 
 describe('PersonasExplorer — acciones de fila', () => {
-  it('editar precarga nombre/teléfono y guarda con actualizarDatosPersona', async () => {
+  it('en Entrenadores, el lápiz navega a la ficha en vez de abrir el modal (issue #297)', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    expect(screen.getByDisplayValue('Roberto García')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('600123123')).toBeInTheDocument()
+
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/entrenadores/ent-1')
+    expect(screen.queryByText('Editar datos personales')).not.toBeInTheDocument()
+    expect(actualizarDatosPersona).not.toHaveBeenCalled()
+  })
+
+  it('en Deportistas (sin ficha todavía), el lápiz abre el modal, precarga nombre/teléfono y guarda con actualizarDatosPersona', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+
+    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
+    expect(screen.getByDisplayValue('Lucía García')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('600999888')).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('ent-1', {
-      nombre: 'Roberto García',
-      telefono: '600123123',
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
+      nombre: 'Lucía García',
+      email: 'lucia@test.local',
+      telefono: '600999888',
       dni: '',
-      email: '',
+      emailContacto: '',
       direccion: '',
     })
     expect(routerRefresh).toHaveBeenCalled()
+    expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('editar permite rellenar dni/email de contacto/dirección y guardarlos', async () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     await usuario.type(screen.getByLabelText('DNI'), '12345678A')
@@ -243,12 +260,37 @@ describe('PersonasExplorer — acciones de fila', () => {
     await usuario.type(screen.getByLabelText('Dirección'), 'C/ Las Rozas, 12')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('ent-1', {
-      nombre: 'Roberto García',
-      telefono: '600123123',
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
+      nombre: 'Lucía García',
+      email: 'lucia@test.local',
+      telefono: '600999888',
       dni: '12345678A',
-      email: 'contacto@email.com',
+      emailContacto: 'contacto@email.com',
       direccion: 'C/ Las Rozas, 12',
+    })
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('editar precarga y permite cambiar el email de login (issue #297)', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+
+    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
+    expect(screen.getByDisplayValue('lucia@test.local')).toBeInTheDocument()
+
+    await usuario.clear(screen.getByLabelText('Email'))
+    await usuario.type(screen.getByLabelText('Email'), 'nuevo@test.local')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
+      nombre: 'Lucía García',
+      email: 'nuevo@test.local',
+      telefono: '600999888',
+      dni: '',
+      emailContacto: '',
+      direccion: '',
     })
     expect(routerRefresh).toHaveBeenCalled()
   })
@@ -258,13 +300,14 @@ describe('PersonasExplorer — acciones de fila', () => {
     vi.mocked(subirFotoPersona).mockResolvedValue({ ok: true })
     vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
     await usuario.upload(screen.getByLabelText('Foto de perfil'), foto)
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(subirFotoPersona).toHaveBeenCalledWith('ent-1', foto)
+    expect(subirFotoPersona).toHaveBeenCalledWith('dep-1', foto)
     expect(actualizarDatosPersona).toHaveBeenCalled()
     expect(routerRefresh).toHaveBeenCalled()
   })
@@ -273,6 +316,7 @@ describe('PersonasExplorer — acciones de fila', () => {
     const usuario = userEvent.setup()
     vi.mocked(subirFotoPersona).mockResolvedValue({ ok: false, error: 'No se ha podido subir la foto: fallo de red' })
     renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })

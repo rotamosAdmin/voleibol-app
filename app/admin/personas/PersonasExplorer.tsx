@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { User, Users, Home, Pencil, KeyRound, Trash2, RotateCcw, Phone, TriangleAlert, Camera, X } from 'lucide-react'
+import { User, Users, Home, Pencil, KeyRound, Trash2, RotateCcw, Phone, TriangleAlert } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -10,13 +10,13 @@ import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import DataCard, { type DataCardDato } from '@/components/ui/DataCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Modal from '@/components/ui/Modal'
-import FormField from '@/components/ui/FormField'
-import PrimaryButton from '@/components/ui/PrimaryButton'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
+import { formatoFecha } from '@/lib/formatoFecha'
 import FormularioEntrenador from './FormularioEntrenador'
 import FormularioJugador from './FormularioJugador'
 import FormularioFamilia from './FormularioFamilia'
-import { actualizarDatosPersona, alternarActivoPersona, enviarEnlaceRestablecerContrasenaPersona, subirFotoPersona } from './actions'
+import ModalEditarDatosPersonales from './ModalEditarDatosPersonales'
+import { alternarActivoPersona, enviarEnlaceRestablecerContrasenaPersona } from './actions'
 
 export type Entrenador = {
   id: string
@@ -84,18 +84,6 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-function formatoFecha(iso: string | null) {
-  if (!iso) return 'Nunca'
-  return new Intl.DateTimeFormat('es-ES', {
-    timeZone: 'Europe/Madrid',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso))
-}
-
 function coincideBusqueda(nombre: string, email: string, busqueda: string) {
   if (!busqueda.trim()) return true
   const q = busqueda.trim().toLowerCase()
@@ -119,20 +107,9 @@ export default function PersonasExplorer({
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
   const [modalAltaAbierto, setModalAltaAbierto] = useState(false)
-  const [edicion, setEdicion] = useState<{
-    id: string
-    nombre: string
-    telefono: string
-    dni: string
-    email: string
-    direccion: string
-    foto: File | null
-  } | null>(null)
-  const [guardandoEdicion, setGuardandoEdicion] = useState(false)
-  const [errorEdicion, setErrorEdicion] = useState<string | null>(null)
+  const [edicion, setEdicion] = useState<Persona | null>(null)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
   const [enlaceEnviadoId, setEnlaceEnviadoId] = useState<string | null>(null)
-  const previsualizacionFoto = useMemo(() => (edicion?.foto ? URL.createObjectURL(edicion.foto) : null), [edicion?.foto])
 
   function cambiarPestana(id: string) {
     setPestana(id as Pestana)
@@ -190,16 +167,12 @@ export default function PersonasExplorer({
         <button
           type="button"
           onClick={() => {
-            setEdicion({
-              id: persona.id,
-              nombre: persona.nombre,
-              telefono: persona.telefono ?? '',
-              dni: persona.dni ?? '',
-              email: persona.email_contacto ?? '',
-              direccion: persona.direccion ?? '',
-              foto: null,
-            })
-            setErrorEdicion(null)
+            // Entrenadores tiene ficha dedicada (issue #297) — el lápiz lleva
+            // ahí igual que la fila, en vez de editar en un modal sobre la
+            // lista; los campos solo se editan ya desde la ficha. Deportistas
+            // y Familias aún no tienen ficha, siguen con el modal.
+            if (pestana === 'entrenadores') router.push(`/admin/personas/entrenadores/${persona.id}`)
+            else setEdicion(persona)
           }}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
           aria-label="Editar"
@@ -257,7 +230,7 @@ export default function PersonasExplorer({
     )
   }
 
-  function tarjetaMovil(persona: Persona, subtitulo: string, etiquetaEquipos: string, incidencias: number | null) {
+  function tarjetaMovil(persona: Persona, subtitulo: string, etiquetaEquipos: string, incidencias: number | null, href?: string) {
     const datos: DataCardDato[] = [{ icono: <Users size={16} />, etiqueta: 'Equipos', valor: etiquetaEquipos }]
     if (persona.telefono) datos.push({ icono: <Phone size={16} />, etiqueta: 'Teléfono', valor: persona.telefono })
     if (incidencias !== null) {
@@ -277,43 +250,11 @@ export default function PersonasExplorer({
         tono={persona.activo ? 'exito' : 'neutral'}
         nombre={persona.nombre}
         subtitulo={subtitulo}
+        href={href}
         datos={datos}
         acciones={accionesFila(persona)}
       />
     )
-  }
-
-  async function guardarEdicion() {
-    if (!edicion) return
-    if (!edicion.nombre.trim()) {
-      setErrorEdicion('El nombre no puede quedar vacío.')
-      return
-    }
-    setGuardandoEdicion(true)
-
-    if (edicion.foto) {
-      const resultadoFoto = await subirFotoPersona(edicion.id, edicion.foto)
-      if (!resultadoFoto.ok) {
-        setGuardandoEdicion(false)
-        setErrorEdicion(resultadoFoto.error)
-        return
-      }
-    }
-
-    const resultado = await actualizarDatosPersona(edicion.id, {
-      nombre: edicion.nombre,
-      telefono: edicion.telefono,
-      dni: edicion.dni,
-      email: edicion.email,
-      direccion: edicion.direccion,
-    })
-    setGuardandoEdicion(false)
-    if (!resultado.ok) {
-      setErrorEdicion(resultado.error)
-      return
-    }
-    setEdicion(null)
-    router.refresh()
   }
 
   function alCerrarAlta() {
@@ -429,7 +370,16 @@ export default function PersonasExplorer({
           filas={entrenadoresFiltrados}
           claveFila={(e) => e.id}
           accionesPorFila={accionesFila}
-          renderMobile={(e) => tarjetaMovil(e, e.equipos.join(', '), `${e.equipos.length} equipo${e.equipos.length === 1 ? '' : 's'}`, e.incidencias)}
+          filaHref={(e) => `/admin/personas/entrenadores/${e.id}`}
+          renderMobile={(e) =>
+            tarjetaMovil(
+              e,
+              e.equipos.join(', '),
+              `${e.equipos.length} equipo${e.equipos.length === 1 ? '' : 's'}`,
+              e.incidencias,
+              `/admin/personas/entrenadores/${e.id}`
+            )
+          }
           estadoVacio={<p className="text-sm font-body text-text-secondary">No hay entrenadores que coincidan con la búsqueda o los filtros.</p>}
         />
       )}
@@ -461,95 +411,14 @@ export default function PersonasExplorer({
       )}
 
       {edicion && (
-        <Modal titulo="Editar persona" onCerrar={() => setEdicion(null)}>
-          <div className="flex flex-col gap-3">
-            <FormField label="Nombre" htmlFor="edicion-nombre">
-              <input
-                id="edicion-nombre"
-                value={edicion.nombre}
-                onChange={(e) => setEdicion({ ...edicion, nombre: e.target.value })}
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
-            <FormField label="Teléfono" htmlFor="edicion-telefono">
-              <input
-                id="edicion-telefono"
-                value={edicion.telefono}
-                onChange={(e) => setEdicion({ ...edicion, telefono: e.target.value })}
-                placeholder="600 123 123"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
-            <FormField label="DNI" htmlFor="edicion-dni">
-              <input
-                id="edicion-dni"
-                value={edicion.dni}
-                onChange={(e) => setEdicion({ ...edicion, dni: e.target.value })}
-                placeholder="12345678A"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
-            <FormField label="Email de contacto" htmlFor="edicion-email">
-              <input
-                id="edicion-email"
-                type="email"
-                value={edicion.email}
-                onChange={(e) => setEdicion({ ...edicion, email: e.target.value })}
-                placeholder="contacto@email.com"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
-            <FormField label="Dirección" htmlFor="edicion-direccion">
-              <input
-                id="edicion-direccion"
-                value={edicion.direccion}
-                onChange={(e) => setEdicion({ ...edicion, direccion: e.target.value })}
-                placeholder="C/ Las Rozas, 12, Collado Villalba (Madrid)"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
-            <FormField label="Foto de perfil" htmlFor="edicion-foto">
-              {previsualizacionFoto ? (
-                <div className="relative inline-block">
-                  <img
-                    src={previsualizacionFoto}
-                    alt="Previsualización de la foto de perfil"
-                    className="h-20 w-20 rounded-full border border-line object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setEdicion({ ...edicion, foto: null })}
-                    className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white"
-                    aria-label="Quitar foto"
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <label
-                  htmlFor="edicion-foto"
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-line px-3 py-3 text-sm font-body text-text-secondary transition-colors hover:bg-marfil"
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-ink text-white">
-                    <Camera size={14} aria-hidden="true" />
-                  </span>
-                  Cambiar foto
-                  <input
-                    id="edicion-foto"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setEdicion({ ...edicion, foto: e.target.files?.[0] ?? null })}
-                    className="hidden"
-                  />
-                </label>
-              )}
-            </FormField>
-            {errorEdicion && <p className="text-sm font-body text-danger">{errorEdicion}</p>}
-            <PrimaryButton type="button" onClick={guardarEdicion} disabled={guardandoEdicion} className="self-end">
-              {guardandoEdicion ? 'Guardando…' : 'Guardar'}
-            </PrimaryButton>
-          </div>
-        </Modal>
+        <ModalEditarDatosPersonales
+          persona={edicion}
+          onCerrar={() => setEdicion(null)}
+          onGuardado={() => {
+            setEdicion(null)
+            router.refresh()
+          }}
+        />
       )}
     </div>
   )

@@ -1,0 +1,91 @@
+import { notFound } from 'next/navigation'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import FichaEntrenador, { type DatosFichaEntrenador } from './FichaEntrenador'
+
+export default async function PaginaFichaEntrenador({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) notFound()
+
+  const datos = await conTransaccion(async (client) => {
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) return null
+
+    const { rows: entrenadorRows } = await client.query(
+      `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+              u.email, u.activo, u.ultimo_login_en,
+              coalesce(inc.total, 0)::int as incidencias
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+         left join lateral (
+           select count(*) as total from incidencias i where i.reportado_por = u.id
+         ) inc on true
+        where u.id = $1`,
+      [id]
+    )
+    const entrenador = entrenadorRows[0]
+    if (!entrenador) return null
+
+    const { rows: equipos } = await client.query<{ id: string; nombre: string }>(
+      `select e.id, e.nombre
+         from equipos e
+        where e.entrenador_principal_id = $1 or e.entrenador_secundario_id = $1
+        order by e.nombre`,
+      [id]
+    )
+
+    const { rows: historial } = await client.query(
+      `select h.id, h.fecha_hora, e.nombre as equipo_nombre,
+              pa.nombre as anterior_nombre, pn.nombre as nuevo_nombre
+         from historial_reasignaciones h
+         left join equipos e on e.id = h.equipo_id
+         left join usuarios ua on ua.id = h.entrenador_anterior_id
+         left join personas pa on pa.id = ua.persona_id
+         left join usuarios un on un.id = h.entrenador_nuevo_id
+         left join personas pn on pn.id = un.persona_id
+        where h.entrenador_anterior_id = $1 or h.entrenador_nuevo_id = $1
+        order by h.fecha_hora desc
+        limit 20`,
+      [id]
+    )
+
+    const { rows: invitacionRows } = await client.query<{ creado_en: string }>(
+      `select creado_en from tokens_credencial
+        where usuario_id = $1 and tipo = 'invitacion'
+        order by creado_en desc
+        limit 1`,
+      [id]
+    )
+
+    return {
+      entrenador: {
+        id: entrenador.id as string,
+        nombre: entrenador.nombre as string,
+        email: entrenador.email as string,
+        telefono: entrenador.telefono as string | null,
+        dni: entrenador.dni as string | null,
+        email_contacto: entrenador.email_contacto as string | null,
+        direccion: entrenador.direccion as string | null,
+        foto_url: entrenador.foto_url as string | null,
+        activo: entrenador.activo as boolean,
+        ultimo_login_en: entrenador.ultimo_login_en as string | null,
+        incidencias: entrenador.incidencias as number,
+      },
+      equipos,
+      historial: historial.map((h: any) => ({
+        id: h.id as string,
+        fechaHora: h.fecha_hora as string,
+        equipoNombre: h.equipo_nombre as string | null,
+        anteriorNombre: h.anterior_nombre as string | null,
+        nuevoNombre: h.nuevo_nombre as string | null,
+      })),
+      invitacionEnviadaEn: invitacionRows[0]?.creado_en ?? null,
+    } satisfies DatosFichaEntrenador
+  }, usuarioId)
+
+  if (!datos) notFound()
+
+  return <FichaEntrenador datos={datos} />
+}

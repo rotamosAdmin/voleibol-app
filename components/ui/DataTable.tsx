@@ -1,6 +1,7 @@
 'use client'
 
 import { ReactNode, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react'
 
 export type DataTableColumna<T> = {
@@ -16,6 +17,13 @@ type DataTableProps<T> = {
   filas: T[]
   claveFila: (fila: T) => string
   accionesPorFila?: (fila: T) => ReactNode
+  /**
+   * Si se indica, toda la fila navega ahí (issue #297) — mismo patrón que
+   * `DataCard`/`PersonHeader#equipoHref`: `ChevronRight` al final de la
+   * fila. Las acciones de `accionesPorFila` detienen la propagación del
+   * click para no disparar la navegación al usarlas.
+   */
+  filaHref?: (fila: T) => string | undefined
   /**
    * Tarjeta de una fila para la vista móvil (`md:hidden`) — si no se pasa,
    * la tabla queda envuelta en `overflow-x-auto` como única adaptación
@@ -44,10 +52,12 @@ export default function DataTable<T>({
   filas,
   claveFila,
   accionesPorFila,
+  filaHref,
   renderMobile,
   estadoVacio,
   pageSize = 10,
 }: DataTableProps<T>) {
+  const router = useRouter()
   const [orden, setOrden] = useState<{ columnaId: string; direccion: 'asc' | 'desc' } | null>(null)
   const [pagina, setPagina] = useState(0)
 
@@ -109,23 +119,36 @@ export default function DataTable<T>({
                 </th>
               ))}
               {accionesPorFila && <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-secondary">Acciones</th>}
+              {filaHref && <th className="px-2 py-3" aria-hidden="true" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {filasPagina.map((fila) => (
-              <tr key={claveFila(fila)} className="h-[52px] hover:bg-marfil/50">
-                {columnas.map((columna) => (
-                  <td key={columna.id} className="px-4 py-2 align-middle text-ink">
-                    {columna.render(fila)}
-                  </td>
-                ))}
-                {accionesPorFila && (
-                  <td className="px-4 py-2 align-middle">
-                    <div className="flex items-center justify-end gap-2">{accionesPorFila(fila)}</div>
-                  </td>
-                )}
-              </tr>
-            ))}
+            {filasPagina.map((fila) => {
+              const href = filaHref?.(fila)
+              return (
+                <tr
+                  key={claveFila(fila)}
+                  onClick={href ? () => router.push(href) : undefined}
+                  className={`h-[52px] hover:bg-marfil/50 ${href ? 'cursor-pointer' : ''}`}
+                >
+                  {columnas.map((columna) => (
+                    <td key={columna.id} className="px-4 py-2 align-middle text-ink">
+                      {columna.render(fila)}
+                    </td>
+                  ))}
+                  {accionesPorFila && (
+                    <td className="px-4 py-2 align-middle" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-2">{accionesPorFila(fila)}</div>
+                    </td>
+                  )}
+                  {filaHref && (
+                    <td className="px-2 py-2 align-middle">
+                      {href && <ChevronRightIcon size={18} className="text-club" aria-hidden="true" />}
+                    </td>
+                  )}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

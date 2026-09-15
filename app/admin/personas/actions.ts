@@ -14,17 +14,23 @@ const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreJugador`/
  * `actualizarNombreFamilia` (issue #276): las tres eran idénticas salvo el
  * nombre — `usuarios.id` ya identifica a la persona sin ambigüedad, no hace
- * falta una función por rol. Amplía además a `telefono` (issue #276) y a
- * `dni`/`email`/`direccion` (issue #280, migración
- * `add-datos-ampliados-personas`) — este `email` es el contacto propio de
- * la persona, independiente del email de login de `usuarios`.
+ * falta una función por rol. Amplía además a `telefono` (issue #276), a
+ * `dni`/`emailContacto`/`direccion` (issue #280, migración
+ * `add-datos-ampliados-personas`) y a `email` — el de login de `usuarios`
+ * (issue #297: antes de la #280 era el único email editable desde aquí; la
+ * #280 añadió `personas.email` como contacto opcional pero dejó sin forma
+ * de editar el de login, que es el que de verdad hace falta poder cambiar).
+ * `emailContacto` puede quedar vacío; `email` no, es el que usa para entrar.
  */
 export async function actualizarDatosPersona(
   id: string,
-  datos: { nombre: string; telefono: string; dni: string; email: string; direccion: string }
+  datos: { nombre: string; email: string; telefono: string; dni: string; emailContacto: string; direccion: string }
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const emailTrim = datos.email.trim()
+  if (!emailTrim) return { ok: false, error: 'El email no puede quedar vacío.' }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -38,25 +44,27 @@ export async function actualizarDatosPersona(
           datos.nombre.trim(),
           datos.telefono.trim() || null,
           datos.dni.trim() || null,
-          datos.email.trim() || null,
+          datos.emailContacto.trim() || null,
           datos.direccion.trim() || null,
           id,
         ]
       )
+      await client.query('update usuarios set email = $1 where id = $2', [emailTrim, id])
       return true
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ya existe otra persona con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + pgError.message,
+    const pgError = error as { code?: string; message?: string; constraint?: string }
+    let mensaje = 'No se ha podido guardar: ' + pgError.message
+    if (pgError.code === '23505') {
+      mensaje =
+        pgError.constraint === 'usuarios_email_unico'
+          ? 'Ya existe otra cuenta con ese email. Elige uno distinto.'
+          : 'Ya existe otra persona con ese nombre. Elige uno distinto.'
     }
+    return { ok: false, error: mensaje }
   }
 }
 

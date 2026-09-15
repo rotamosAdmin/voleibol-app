@@ -41,7 +41,7 @@ beforeEach(() => {
   storageGetPublicUrl.mockReset().mockReturnValue({ data: { publicUrl: 'https://storage.test/personas/foto.jpg' } })
 })
 
-const SIN_DATOS_AMPLIADOS = { dni: '', email: '', direccion: '' }
+const SIN_DATOS_AMPLIADOS = { dni: '', emailContacto: '', direccion: '' }
 
 // Regresión de la techdebt #151 (heredada por la issue #276, que consolida
 // las 3 pantallas de entrenadores/jugadores/familias en Personas):
@@ -52,17 +52,23 @@ const SIN_DATOS_AMPLIADOS = { dni: '', email: '', direccion: '' }
 // hace falta el chequeo de rol explícito en el propio código — este test
 // cubre justo eso.
 
-function crearPersonaDePrueba() {
-  return crearPerfilDePrueba(`persona-prueba-${randomUUID()}@test.local`)
+function emailDePrueba() {
+  return `persona-prueba-${randomUUID()}@test.local`
+}
+
+async function crearPersonaDePrueba() {
+  const email = emailDePrueba()
+  const id = await crearPerfilDePrueba(email)
+  return { id, email }
 }
 
 describe('actualizarDatosPersona', () => {
   it('un admin puede cambiar el nombre y el teléfono de otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id, email } = await crearPersonaDePrueba()
     const nuevoNombre = `Nombre nuevo ${randomUUID()}`
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: nuevoNombre, telefono: '600123123', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(id, { nombre: nuevoNombre, email, telefono: '600123123', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado).toEqual({ ok: true })
@@ -74,14 +80,15 @@ describe('actualizarDatosPersona', () => {
   })
 
   it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id, email } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
       actualizarDatosPersona(id, {
         nombre: 'Nombre sin cambios',
+        email,
         telefono: '',
         dni: '12345678A',
-        email: 'contacto@email.com',
+        emailContacto: 'contacto@email.com',
         direccion: 'C/ Las Rozas, 12, Collado Villalba (Madrid)',
       })
     )
@@ -99,12 +106,59 @@ describe('actualizarDatosPersona', () => {
     await borrarUsuarioDePrueba(id)
   })
 
+  it('un admin puede cambiar el email de login de otra persona (issue #297)', async () => {
+    const { id } = await crearPersonaDePrueba()
+    const nuevoEmail = emailDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: nuevoEmail, telefono: '', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado).toEqual({ ok: true })
+    const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
+    expect(perfil?.email).toBe(nuevoEmail)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('no permite dejar vacío el email de login', async () => {
+    const { id, email } = await crearPersonaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: '  ', telefono: '', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/email.*vacío/i)
+    const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
+    expect(perfil?.email).toBe(email)
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('no permite cambiar el email de login a uno ya usado por otro usuario', async () => {
+    const otra = await crearPersonaDePrueba()
+    const { id, email } = await crearPersonaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: otra.email, telefono: '', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/ya existe/i)
+    const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
+    expect(perfil?.email).toBe(email)
+
+    await borrarUsuarioDePrueba(id)
+    await borrarUsuarioDePrueba(otra.id)
+  })
+
   it('un entrenador (no admin) NO puede cambiar el nombre de otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id, email } = await crearPersonaDePrueba()
     const { data: antes } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre no autorizado', telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(id, { nombre: 'Nombre no autorizado', email, telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
@@ -118,7 +172,7 @@ describe('actualizarDatosPersona', () => {
 
 describe('subirFotoPersona', () => {
   it('un admin puede subir la foto de perfil de otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id } = await crearPersonaDePrueba()
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
 
     const resultado = await accionComo('admin', () => subirFotoPersona(id, foto))
@@ -133,7 +187,7 @@ describe('subirFotoPersona', () => {
 
   it('si Storage falla al subir, no guarda foto_url y devuelve el error', async () => {
     storageUpload.mockResolvedValue({ error: { message: 'fallo de red' } })
-    const id = await crearPersonaDePrueba()
+    const { id } = await crearPersonaDePrueba()
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
 
     const resultado = await accionComo('admin', () => subirFotoPersona(id, foto))
@@ -147,7 +201,7 @@ describe('subirFotoPersona', () => {
   })
 
   it('un entrenador (no admin) NO puede subir la foto de perfil de otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id } = await crearPersonaDePrueba()
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
 
     const resultado = await accionComo('entrenadorPrincipal', () => subirFotoPersona(id, foto))
@@ -161,7 +215,7 @@ describe('subirFotoPersona', () => {
 
 describe('alternarActivoPersona', () => {
   it('un admin puede desactivar a otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () => alternarActivoPersona(id, false))
 
@@ -173,7 +227,7 @@ describe('alternarActivoPersona', () => {
   })
 
   it('un entrenador (no admin) NO puede desactivar a otra persona', async () => {
-    const id = await crearPersonaDePrueba()
+    const { id } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () => alternarActivoPersona(id, false))
 
