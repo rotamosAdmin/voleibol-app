@@ -118,6 +118,18 @@ columna "Teléfono" que no tenía ninguna fuente de datos hasta entonces — ni
 (`actualizarDatosPersona()`, junto con el nombre); no se pide en el
 formulario de alta, solo en la edición posterior.
 
+`personas.dni`/`email`/`direccion`/`foto_url` (todas `text`, `NULL`, issue
+#280) siguen el mismo criterio que `telefono`: los añaden los mockups
+contractuales F055 (`PersonHeader`/`DataCard`) y se editan solo desde
+`/admin/personas` (`actualizarDatosPersona()`), no en el alta. `email` es
+un contacto propio de la persona, independiente del email de login de
+`usuarios` — no toda persona tiene `usuarios` (techdebt #247), y ninguna de
+las cuatro columnas lleva validación de formato ni `UNIQUE`. `foto_url` se
+rellena subiendo la imagen a un bucket de Storage nuevo (`personas`) desde
+el servidor con `crearClienteSupabaseAdmin()`, mismo patrón que
+`incidencias` (sub-issue 120.5, issue #181) — ver más abajo, sección
+"Supabase SDK", sobre por qué ese bucket no existe en Supabase local.
+
 `usuarios.persona_id` (FK a `personas`, `NOT NULL`, `ON DELETE CASCADE`) une
 las credenciales de acceso con la persona a la que pertenecen. `sesiones`,
 `equipos`, `incidencias` y el resto de tablas que hoy identifican a "el
@@ -395,15 +407,23 @@ petición que llegue vía PostgREST— devuelve `NULL`.
 ## Supabase SDK
 
 Ya no se usa para autenticación (épica #120 cerrada) ni desde el navegador
-para nada — solo queda Storage (subida de fotos de incidencias), y desde la
-sub-issue 120.5 (issue #181) esa subida se hace en el servidor con
-`crearClienteSupabaseAdmin()` (service role), no con el cliente del
-navegador: la policy de INSERT de `storage.objects` para el bucket
-`incidencias` exige `auth.role() = 'authenticated'`, algo que ningún
-cliente del navegador puede satisfacer ya sin una sesión real de Supabase
-Auth. Aparte de Storage, el SDK sigue instanciándose en el servidor
-(`crearClienteSupabaseServidor()`) para las RPC de lectura todavía sin
-migrar a `lib/db/` — ver `docs/ARCHITECTURE.md`, sección "Server Actions".
+para nada — solo queda Storage (subida de fotos de incidencias y, desde la
+issue #280, fotos de perfil de persona), y desde la sub-issue 120.5 (issue
+#181) esa subida se hace en el servidor con `crearClienteSupabaseAdmin()`
+(service role), no con el cliente del navegador: la policy de INSERT de
+`storage.objects` para el bucket `incidencias` exige `auth.role() =
+'authenticated'`, algo que ningún cliente del navegador puede satisfacer ya
+sin una sesión real de Supabase Auth. El bucket `personas` (issue #280)
+sigue el mismo patrón. Aparte de Storage, el SDK sigue instanciándose en el
+servidor (`crearClienteSupabaseServidor()`) para las RPC de lectura todavía
+sin migrar a `lib/db/` — ver `docs/ARCHITECTURE.md`, sección "Server
+Actions".
+
+Ni `incidencias` ni `personas` (buckets de Storage) existen en Supabase
+local — se crean a mano en el dashboard de Producción, fuera de cualquier
+control de versiones (ver `docs/TODO.md`, "Configurar el bucket de Storage
+'incidencias' en Supabase local"). Por eso los tests mockean
+`crearClienteSupabaseAdmin()` en vez de subir de verdad.
 
 ---
 

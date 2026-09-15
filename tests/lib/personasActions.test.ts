@@ -5,6 +5,7 @@ import {
   actualizarDatosPersona,
   alternarActivoPersona,
   enviarEnlaceRestablecerContrasenaPersona,
+  subirFotoPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
@@ -22,9 +23,25 @@ vi.mock('@/lib/origenPeticion', () => ({
 const sendMail = vi.fn().mockResolvedValue(undefined)
 vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
 
+// subirFotoPersona() (issue #280) usa crearClienteSupabaseAdmin(), igual que
+// crearIncidencia() (issue #181) — Storage local no tiene el bucket "personas"
+// configurado (a diferencia de Producción, ver docs/TODO.md), así que se
+// mockea aquí en vez de subir de verdad.
+const storageUpload = vi.fn()
+const storageGetPublicUrl = vi.fn()
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: { from: () => ({ upload: storageUpload, getPublicUrl: storageGetPublicUrl }) },
+  }),
+}))
+
 beforeEach(() => {
   sendMail.mockClear()
+  storageUpload.mockReset().mockResolvedValue({ error: null })
+  storageGetPublicUrl.mockReset().mockReturnValue({ data: { publicUrl: 'https://storage.test/personas/foto.jpg' } })
 })
+
+const SIN_DATOS_AMPLIADOS = { dni: '', email: '', direccion: '' }
 
 // Regresión de la techdebt #151 (heredada por la issue #276, que consolida
 // las 3 pantallas de entrenadores/jugadores/familias en Personas):
@@ -45,7 +62,7 @@ describe('actualizarDatosPersona', () => {
     const nuevoNombre = `Nombre nuevo ${randomUUID()}`
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: nuevoNombre, telefono: '600123123' })
+      actualizarDatosPersona(id, { nombre: nuevoNombre, telefono: '600123123', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado).toEqual({ ok: true })
@@ -56,18 +73,87 @@ describe('actualizarDatosPersona', () => {
     await borrarUsuarioDePrueba(id)
   })
 
+  it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
+    const id = await crearPersonaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(id, {
+        nombre: 'Nombre sin cambios',
+        telefono: '',
+        dni: '12345678A',
+        email: 'contacto@email.com',
+        direccion: 'C/ Las Rozas, 12, Collado Villalba (Madrid)',
+      })
+    )
+
+    expect(resultado).toEqual({ ok: true })
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('personas(dni, email, direccion)')
+      .eq('id', id)
+      .single()
+    expect((perfil as any)?.personas?.dni).toBe('12345678A')
+    expect((perfil as any)?.personas?.email).toBe('contacto@email.com')
+    expect((perfil as any)?.personas?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
+
+    await borrarUsuarioDePrueba(id)
+  })
+
   it('un entrenador (no admin) NO puede cambiar el nombre de otra persona', async () => {
     const id = await crearPersonaDePrueba()
     const { data: antes } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre no autorizado', telefono: '' })
+      actualizarDatosPersona(id, { nombre: 'Nombre no autorizado', telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
     expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
+
+    await borrarUsuarioDePrueba(id)
+  })
+})
+
+describe('subirFotoPersona', () => {
+  it('un admin puede subir la foto de perfil de otra persona', async () => {
+    const id = await crearPersonaDePrueba()
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await accionComo('admin', () => subirFotoPersona(id, foto))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(storageUpload).toHaveBeenCalledTimes(1)
+    const { data: perfil } = await admin.from('usuarios').select('personas(foto_url)').eq('id', id).single()
+    expect((perfil as any)?.personas?.foto_url).toBe('https://storage.test/personas/foto.jpg')
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('si Storage falla al subir, no guarda foto_url y devuelve el error', async () => {
+    storageUpload.mockResolvedValue({ error: { message: 'fallo de red' } })
+    const id = await crearPersonaDePrueba()
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await accionComo('admin', () => subirFotoPersona(id, foto))
+
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/fallo de red/)
+    const { data: perfil } = await admin.from('usuarios').select('personas(foto_url)').eq('id', id).single()
+    expect((perfil as any)?.personas?.foto_url).toBeNull()
+
+    await borrarUsuarioDePrueba(id)
+  })
+
+  it('un entrenador (no admin) NO puede subir la foto de perfil de otra persona', async () => {
+    const id = await crearPersonaDePrueba()
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => subirFotoPersona(id, foto))
+
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
 
     await borrarUsuarioDePrueba(id)
   })
