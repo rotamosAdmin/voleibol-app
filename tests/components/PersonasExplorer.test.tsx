@@ -104,7 +104,7 @@ const FAMILIAS: Familia[] = [
   {
     id: 'fam-1',
     nombre: 'Familia García',
-    telefono: null,
+    telefono: '600999888',
     dni: null,
     email_contacto: null,
     direccion: null,
@@ -224,21 +224,33 @@ describe('PersonasExplorer — acciones de fila', () => {
     expect(actualizarDatosPersona).not.toHaveBeenCalled()
   })
 
-  it('en Deportistas (sin ficha todavía), el lápiz abre el modal, precarga nombre/teléfono y guarda con actualizarDatosPersona', async () => {
+  it('en Deportistas, el lápiz navega a la ficha en vez de abrir el modal (issue #300)', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
     await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    expect(screen.getByDisplayValue('Lucía García')).toBeInTheDocument()
+
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/deportistas/dep-1')
+    expect(screen.queryByText('Editar datos personales')).not.toBeInTheDocument()
+    expect(actualizarDatosPersona).not.toHaveBeenCalled()
+  })
+
+  it('en Familias (sin ficha todavía), el lápiz abre el modal, precarga nombre/teléfono y guarda con actualizarDatosPersona', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
+
+    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
+    expect(screen.getByDisplayValue('Familia García')).toBeInTheDocument()
     expect(screen.getByDisplayValue('600999888')).toBeInTheDocument()
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
-      nombre: 'Lucía García',
-      email: 'lucia@test.local',
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
+      nombre: 'Familia García',
+      email: 'familia@test.local',
       telefono: '600999888',
       dni: '',
       emailContacto: '',
@@ -252,7 +264,7 @@ describe('PersonasExplorer — acciones de fila', () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     await usuario.type(screen.getByLabelText('DNI'), '12345678A')
@@ -260,9 +272,9 @@ describe('PersonasExplorer — acciones de fila', () => {
     await usuario.type(screen.getByLabelText('Dirección'), 'C/ Las Rozas, 12')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
-      nombre: 'Lucía García',
-      email: 'lucia@test.local',
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
+      nombre: 'Familia García',
+      email: 'familia@test.local',
       telefono: '600999888',
       dni: '12345678A',
       emailContacto: 'contacto@email.com',
@@ -275,17 +287,17 @@ describe('PersonasExplorer — acciones de fila', () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    expect(screen.getByDisplayValue('lucia@test.local')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('familia@test.local')).toBeInTheDocument()
 
     await usuario.clear(screen.getByLabelText('Email'))
     await usuario.type(screen.getByLabelText('Email'), 'nuevo@test.local')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('dep-1', {
-      nombre: 'Lucía García',
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
+      nombre: 'Familia García',
       email: 'nuevo@test.local',
       telefono: '600999888',
       dni: '',
@@ -300,14 +312,14 @@ describe('PersonasExplorer — acciones de fila', () => {
     vi.mocked(subirFotoPersona).mockResolvedValue({ ok: true })
     vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
     await usuario.upload(screen.getByLabelText('Foto de perfil'), foto)
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(subirFotoPersona).toHaveBeenCalledWith('dep-1', foto)
+    expect(subirFotoPersona).toHaveBeenCalledWith('fam-1', foto)
     expect(actualizarDatosPersona).toHaveBeenCalled()
     expect(routerRefresh).toHaveBeenCalled()
   })
@@ -316,7 +328,7 @@ describe('PersonasExplorer — acciones de fila', () => {
     const usuario = userEvent.setup()
     vi.mocked(subirFotoPersona).mockResolvedValue({ ok: false, error: 'No se ha podido subir la foto: fallo de red' })
     renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })

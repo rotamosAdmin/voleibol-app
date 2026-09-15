@@ -1,0 +1,142 @@
+import { notFound } from 'next/navigation'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import FichaDeportista, { type DatosFichaDeportista } from './FichaDeportista'
+
+export default async function PaginaFichaDeportista({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) notFound()
+
+  const datos = await conTransaccion(async (client) => {
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) return null
+
+    const { rows: deportistaRows } = await client.query(
+      `select u.id, p.id as persona_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
+              p.direccion, p.foto_url, p.fecha_nacimiento,
+              u.email, u.activo, u.ultimo_login_en
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+        where u.id = $1`,
+      [id]
+    )
+    const deportista = deportistaRows[0]
+    if (!deportista) return null
+
+    const personaId = deportista.persona_id as string
+
+    const { rows: activosRows } = await client.query(
+      `select ej.id as equipo_jugador_id, ej.dorsal_camiseta, ej.fecha_alta,
+              e.id as equipo_id, e.nombre as equipo_nombre, e.categoria,
+              t.nombre as temporada_nombre
+         from equipo_jugadores ej
+         join equipos e on e.id = ej.equipo_id
+         join temporadas t on t.id = e.temporada_id
+        where ej.persona_id = $1 and ej.fecha_baja is null
+        order by ej.fecha_alta desc`,
+      [personaId]
+    )
+
+    const { rows: historialRows } = await client.query(
+      `select ej.id as equipo_jugador_id, ej.dorsal_camiseta, ej.fecha_alta,
+              e.nombre as equipo_nombre, e.categoria, t.nombre as temporada_nombre
+         from equipo_jugadores ej
+         join equipos e on e.id = ej.equipo_id
+         join temporadas t on t.id = e.temporada_id
+        where ej.persona_id = $1
+        order by ej.fecha_alta desc`,
+      [personaId]
+    )
+
+    const idsEquipoJugador = Array.from(new Set([...activosRows, ...historialRows].map((r: any) => r.equipo_jugador_id as string)))
+    const { rows: posicionesRows } =
+      idsEquipoJugador.length > 0
+        ? await client.query<{ equipo_jugador_id: string; posicion: string; es_principal: boolean }>(
+            'select equipo_jugador_id, posicion, es_principal from equipo_jugador_posiciones where equipo_jugador_id = any($1::uuid[])',
+            [idsEquipoJugador]
+          )
+        : { rows: [] as { equipo_jugador_id: string; posicion: string; es_principal: boolean }[] }
+
+    function posicionesDe(equipoJugadorId: string) {
+      return posicionesRows
+        .filter((p) => p.equipo_jugador_id === equipoJugadorId)
+        .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal }))
+    }
+
+    const { rows: tutoresRows } = await client.query<{ nombre: string; telefono: string | null; email: string | null }>(
+      `select p2.nombre, p2.telefono, p2.email
+         from familiares_jugador fj
+         join personas p2 on p2.id = fj.persona_familia_id
+        where fj.persona_jugador_id = $1
+        order by p2.nombre`,
+      [personaId]
+    )
+
+    const { rows: hermanosRows } = await client.query<{ persona_id: string; nombre: string; usuario_id: string | null }>(
+      `select distinct p2.id as persona_id, p2.nombre, u2.id as usuario_id
+         from familiares_jugador fj1
+         join familiares_jugador fj2 on fj2.persona_familia_id = fj1.persona_familia_id and fj2.persona_jugador_id <> fj1.persona_jugador_id
+         join personas p2 on p2.id = fj2.persona_jugador_id
+         left join usuarios u2 on u2.persona_id = p2.id
+        where fj1.persona_jugador_id = $1
+        order by p2.nombre`,
+      [personaId]
+    )
+
+    const { rows: invitacionRows } = await client.query<{ creado_en: string }>(
+      `select creado_en from tokens_credencial
+        where usuario_id = $1 and tipo = 'invitacion'
+        order by creado_en desc
+        limit 1`,
+      [id]
+    )
+
+    const equipoActual = activosRows[0]
+
+    return {
+      deportista: {
+        id: deportista.id as string,
+        nombre: deportista.nombre as string,
+        email: deportista.email as string,
+        telefono: deportista.telefono as string | null,
+        dni: deportista.dni as string | null,
+        email_contacto: deportista.email_contacto as string | null,
+        direccion: deportista.direccion as string | null,
+        foto_url: deportista.foto_url as string | null,
+        fecha_nacimiento: deportista.fecha_nacimiento as string | null,
+        activo: deportista.activo as boolean,
+        ultimo_login_en: deportista.ultimo_login_en as string | null,
+      },
+      equipoActual: equipoActual
+        ? {
+            id: equipoActual.equipo_id as string,
+            nombre: equipoActual.equipo_nombre as string,
+            categoria: equipoActual.categoria as string | null,
+            temporadaNombre: equipoActual.temporada_nombre as string,
+            dorsal: equipoActual.dorsal_camiseta as number | null,
+            posiciones: posicionesDe(equipoActual.equipo_jugador_id as string),
+          }
+        : null,
+      equiposActivos: activosRows.map((r: any) => ({
+        id: r.equipo_id as string,
+        nombre: r.equipo_nombre as string,
+      })),
+      historial: historialRows.map((r: any) => ({
+        id: r.equipo_jugador_id as string,
+        equipoNombre: r.equipo_nombre as string,
+        categoria: r.categoria as string | null,
+        temporadaNombre: r.temporada_nombre as string,
+        dorsal: r.dorsal_camiseta as number | null,
+      })),
+      tutores: tutoresRows,
+      hermanos: hermanosRows.map((h) => ({ id: h.usuario_id, nombre: h.nombre })),
+      invitacionEnviadaEn: invitacionRows[0]?.creado_en ?? null,
+    } satisfies DatosFichaDeportista
+  }, usuarioId)
+
+  if (!datos) notFound()
+
+  return <FichaDeportista datos={datos} />
+}

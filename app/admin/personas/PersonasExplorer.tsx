@@ -167,11 +167,13 @@ export default function PersonasExplorer({
         <button
           type="button"
           onClick={() => {
-            // Entrenadores tiene ficha dedicada (issue #297) — el lápiz lleva
-            // ahí igual que la fila, en vez de editar en un modal sobre la
-            // lista; los campos solo se editan ya desde la ficha. Deportistas
-            // y Familias aún no tienen ficha, siguen con el modal.
+            // Entrenadores (issue #297) y Deportistas (issue #300) tienen
+            // ficha dedicada — el lápiz lleva ahí igual que la fila, en vez
+            // de editar en un modal sobre la lista; los campos solo se
+            // editan ya desde la ficha. Familias aún no tiene ficha, sigue
+            // con el modal.
             if (pestana === 'entrenadores') router.push(`/admin/personas/entrenadores/${persona.id}`)
+            else if (pestana === 'deportistas') router.push(`/admin/personas/deportistas/${persona.id}`)
             else setEdicion(persona)
           }}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
@@ -389,7 +391,8 @@ export default function PersonasExplorer({
           filas={deportistasFiltrados}
           claveFila={(d) => d.id}
           accionesPorFila={accionesFila}
-          renderMobile={(d) => tarjetaMovil(d, d.equipos.join(', '), d.equipos.join(', ') || '—', null)}
+          filaHref={(d) => `/admin/personas/deportistas/${d.id}`}
+          renderMobile={(d) => tarjetaMovil(d, d.equipos.join(', '), d.equipos.join(', ') || '—', null, `/admin/personas/deportistas/${d.id}`)}
           estadoVacio={<p className="text-sm font-body text-text-secondary">No hay deportistas que coincidan con la búsqueda o los filtros.</p>}
         />
       )}
