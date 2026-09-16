@@ -15,7 +15,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
   if (tieneRol(identidad, 'admin')) redirect('/admin')
   if (tieneRol(identidad, 'entrenador')) redirect('/entrenador')
   if (tieneRol(identidad, 'jugador')) redirect('/jugador')
-  if (!tieneRol(identidad, 'familia')) redirect('/')
+  if (!tieneRol(identidad, 'tutor')) redirect('/')
 
   return (
     <AppLayout nombreClub={club.nombre} nombre={identidad?.nombre ?? undefined} acciones={<BotonCerrarSesion />}>

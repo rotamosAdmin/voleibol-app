@@ -68,7 +68,8 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     const { rows: tutoresRows } = await client.query<{ nombre: string; telefono: string | null; email: string | null }>(
       `select p2.nombre, p2.telefono, p2.email
          from familiares_jugador fj
-         join personas p2 on p2.id = fj.persona_familia_id
+         join familia_tutores ft on ft.familia_id = fj.familia_id
+         join personas p2 on p2.id = ft.persona_id
         where fj.persona_jugador_id = $1
         order by p2.nombre`,
       [personaId]
@@ -77,7 +78,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     const { rows: hermanosRows } = await client.query<{ persona_id: string; nombre: string; usuario_id: string | null }>(
       `select distinct p2.id as persona_id, p2.nombre, u2.id as usuario_id
          from familiares_jugador fj1
-         join familiares_jugador fj2 on fj2.persona_familia_id = fj1.persona_familia_id and fj2.persona_jugador_id <> fj1.persona_jugador_id
+         join familiares_jugador fj2 on fj2.familia_id = fj1.familia_id and fj2.persona_jugador_id <> fj1.persona_jugador_id
          join personas p2 on p2.id = fj2.persona_jugador_id
          left join usuarios u2 on u2.persona_id = p2.id
         where fj1.persona_jugador_id = $1

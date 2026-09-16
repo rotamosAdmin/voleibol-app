@@ -7,7 +7,7 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
-async function crearPersonaDePrueba(rol: 'familia' | 'jugador', fechaNacimiento: string | null = null): Promise<string> {
+async function crearPersonaDePrueba(rol: 'tutor' | 'jugador', fechaNacimiento: string | null = null): Promise<string> {
   const nombre = `Persona de prueba ${randomUUID()}`
   const { data: persona, error } = await admin
     .from('personas')
@@ -22,10 +22,24 @@ async function crearPersonaDePrueba(rol: 'familia' | 'jugador', fechaNacimiento:
   return persona.id as string
 }
 
-async function vincular(personaFamiliaId: string, personaJugadorId: string): Promise<void> {
+// Crea la familia de un tutor (issue #302: la unidad familiar es su propia
+// tabla, separada del rol de la persona) y devuelve su familia_id.
+async function crearFamiliaDePrueba(personaTutorId: string): Promise<string> {
+  const { data: familia, error } = await admin.from('familias').insert({}).select('id').single()
+  if (error || !familia) throw new Error(`No se pudo crear la familia de prueba: ${error?.message}`)
+
+  const { error: errorTutor } = await admin
+    .from('familia_tutores')
+    .insert({ familia_id: familia.id, persona_id: personaTutorId, es_contacto_principal: true })
+  if (errorTutor) throw new Error(`No se pudo vincular el tutor a la familia: ${errorTutor.message}`)
+
+  return familia.id as string
+}
+
+async function vincular(familiaId: string, personaJugadorId: string): Promise<void> {
   const { error } = await admin
     .from('familiares_jugador')
-    .insert({ persona_familia_id: personaFamiliaId, persona_jugador_id: personaJugadorId })
+    .insert({ familia_id: familiaId, persona_jugador_id: personaJugadorId })
   if (error) throw new Error(`No se pudo vincular: ${error.message}`)
 }
 
@@ -37,7 +51,8 @@ async function crearEquipoDePrueba(nombre: string): Promise<string> {
 
 describe('obtenerHijosFamilia', () => {
   it('una familia vinculada a dos jugadores ve ambos con sus equipos activos', async () => {
-    const familiaId = await crearPersonaDePrueba('familia')
+    const tutorId = await crearPersonaDePrueba('tutor')
+    const familiaId = await crearFamiliaDePrueba(tutorId)
     const hijoA = await crearPersonaDePrueba('jugador', '2012-03-10')
     const hijoB = await crearPersonaDePrueba('jugador', '2014-07-22')
     const equipoA = await crearEquipoDePrueba(`Equipo A ${randomUUID()}`)
@@ -48,7 +63,7 @@ describe('obtenerHijosFamilia', () => {
     await admin.from('equipo_jugadores').insert({ persona_id: hijoA, equipo_id: equipoA })
     await admin.from('equipo_jugadores').insert({ persona_id: hijoB, equipo_id: equipoB })
 
-    const hijos = await obtenerHijosFamilia(familiaId)
+    const hijos = await obtenerHijosFamilia(tutorId)
 
     expect(hijos.map((h) => h.id).sort()).toEqual([hijoA, hijoB].sort())
     expect(hijos.find((h) => h.id === hijoA)?.equipos.map((e) => e.id)).toEqual([equipoA])
@@ -56,23 +71,42 @@ describe('obtenerHijosFamilia', () => {
   })
 
   it('no ve un jugador que no está vinculado a ella', async () => {
-    const familiaId = await crearPersonaDePrueba('familia')
+    const tutorId = await crearPersonaDePrueba('tutor')
+    const familiaId = await crearFamiliaDePrueba(tutorId)
     const hijoVinculado = await crearPersonaDePrueba('jugador')
     const jugadorAjeno = await crearPersonaDePrueba('jugador')
 
     await vincular(familiaId, hijoVinculado)
 
-    const hijos = await obtenerHijosFamilia(familiaId)
+    const hijos = await obtenerHijosFamilia(tutorId)
 
     expect(hijos.map((h) => h.id)).toEqual([hijoVinculado])
     expect(hijos.map((h) => h.id)).not.toContain(jugadorAjeno)
   })
 
   it('sin ningún hijo vinculado, devuelve la lista vacía', async () => {
-    const familiaId = await crearPersonaDePrueba('familia')
+    const tutorId = await crearPersonaDePrueba('tutor')
+    await crearFamiliaDePrueba(tutorId)
 
-    const hijos = await obtenerHijosFamilia(familiaId)
+    const hijos = await obtenerHijosFamilia(tutorId)
 
     expect(hijos).toEqual([])
+  })
+
+  it('dos tutores de la misma familia ven los mismos hijos', async () => {
+    const tutorAId = await crearPersonaDePrueba('tutor')
+    const familiaId = await crearFamiliaDePrueba(tutorAId)
+    const tutorBId = await crearPersonaDePrueba('tutor')
+    const { error } = await admin.from('familia_tutores').insert({ familia_id: familiaId, persona_id: tutorBId })
+    if (error) throw new Error(`No se pudo vincular el segundo tutor: ${error.message}`)
+    const hijo = await crearPersonaDePrueba('jugador')
+
+    await vincular(familiaId, hijo)
+
+    const hijosDeA = await obtenerHijosFamilia(tutorAId)
+    const hijosDeB = await obtenerHijosFamilia(tutorBId)
+
+    expect(hijosDeA.map((h) => h.id)).toEqual([hijo])
+    expect(hijosDeB.map((h) => h.id)).toEqual([hijo])
   })
 })

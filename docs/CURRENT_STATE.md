@@ -64,18 +64,23 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
-## Rol familia
+## Rol tutor
 
 **Estado:** Implementado
 
 ### Incluye
 
-- Alta de familia desde Admin por invitación por email (mismo mecanismo de
-  token de un solo uso que entrenador/admin/jugador), vinculando en el mismo
-  alta uno o varios jugadores ya existentes (`familiares_jugador`)
+- Alta de tutor desde Admin por invitación por email (mismo mecanismo de
+  token de un solo uso que entrenador/admin/jugador). El alta crea también
+  la unidad familiar (`familias`) del tutor, lo vincula como su contacto
+  principal (`familia_tutores`) y vincula uno o varios jugadores ya
+  existentes a esa familia (`familiares_jugador`, issue #302)
 - Login propio
-- Pantalla mínima tras iniciar sesión: hijos vinculados y el/los equipo(s)
-  con alta activa de cada uno; nunca se ve un jugador no vinculado
+- Pantalla mínima tras iniciar sesión: hijos vinculados a su familia y
+  el/los equipo(s) con alta activa de cada uno; nunca se ve un jugador no
+  vinculado a la familia del tutor
+- El rol se llamaba `familia` hasta la issue #302 — renombrado a `tutor`
+  para no confundirlo con la unidad familiar, que ahora es su propia tabla
 - Sin calendario/entrenamientos todavía (llega en la Fase 3 del análisis #239)
 
 ### Archivos principales
@@ -353,8 +358,9 @@ la ficha de Entrenador):
   **Equipos** (todos los equipos con alta activa) / **Historial** (tabla
   completa temporada/equipo/categoría/dorsal vía `equipo_jugadores` +
   `equipos` + `temporadas`, orden descendente) / **Familia** (tutores vía
-  `familiares_jugador` con teléfono/email, y hermanos/familiares —
-  enlazados a su propia ficha solo si tienen `usuario` propio)
+  `familia_tutores` + `familiares_jugador` con teléfono/email, y
+  hermanos/familiares — enlazados a su propia ficha solo si tienen
+  `usuario` propio)
 - Licencia federativa, datos físicos (altura, diestro/zurdo), Rendimiento
   (sin sistema de estadísticas individuales) y la nota "Observaciones" del
   mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco
