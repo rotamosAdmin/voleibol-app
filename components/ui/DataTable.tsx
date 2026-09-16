@@ -94,7 +94,16 @@ export default function DataTable<T>({
 
   return (
     <div className="rounded-lg border border-line bg-surface">
-      <div className="hidden overflow-x-auto md:block">
+      {/*
+        Sin `renderMobile`, la tabla es la única adaptación móvil que hay
+        (scroll horizontal) y debe seguir visible por debajo de `md` — solo
+        se oculta ahí cuando SÍ hay tarjetas (`renderMobile`) que la
+        sustituyan. Bug real detectado en la issue #263 (verificación visual
+        de Temporadas): con `hidden md:block` incondicional, la pestaña
+        "Historial" de FichaDeportista (issue #300, sin `renderMobile`) se
+        queda sin nada que mostrar en móvil.
+      */}
+      <div className={renderMobile ? 'hidden overflow-x-auto md:block' : 'overflow-x-auto'}>
         <table className="w-full text-left text-sm font-body">
           <thead className="bg-marfil">
             <tr>

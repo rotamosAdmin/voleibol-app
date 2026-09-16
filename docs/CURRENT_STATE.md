@@ -231,6 +231,41 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
+## Temporadas
+
+**Estado:** Implementado (issue #263, Fase 1 del análisis funcional #239)
+
+`/admin/temporadas` — administra la tabla `temporadas` (existente desde
+#248/#249, sin pantalla propia hasta esta issue):
+
+- Listado (`DataTable`): nombre, fecha de inicio, fecha de fin, nº de
+  equipos vinculados y estado (`StatusBadge` "Activa"/"Inactiva")
+- Alta en un `Modal` con `FormularioTemporada` — sin borrado, nunca (issue
+  #239)
+- Activar una temporada distinta (icono `Check`, solo visible en las
+  inactivas): desactiva la anteriormente activa y activa la indicada en la
+  misma transacción, respetando el índice único parcial
+  `temporadas_una_activa_por_club` — a partir de ahí es el `DEFAULT`
+  (`temporada_activa_id()`) de los equipos que se creen desde ese momento;
+  los equipos ya existentes no cambian de `temporada_id`
+- Detalle (`/admin/temporadas/[id]`): equipos con esa `temporada_id`
+  (nombre/categoría/género, enlazando a `app/admin/equipos/[id]`) más
+  agregados (nº equipos, nº jugadores distintos con alta activa, nº
+  entrenadores distintos)
+- Edición de nombre/fechas orientativas desde la propia ficha
+  (`EditarTemporada`, botón "Editar" junto al título) — mismo criterio que
+  Entrenadores/Deportistas: el lápiz de la fila del listado ya no abre un
+  modal de edición sobre sí misma, lleva a la ficha igual que la fila
+- Nuevo enlace "Temporadas" en el sidebar de Admin, icono de cabecera
+  `CalendarDays` (regla de iconografía de fechas de `docs/DESIGN.md`)
+
+Nota de diseño evolutivo (issue #263, todavía sin implementar): "cierres" de
+temporada que generen una memoria deportiva global del club — el modelo de
+activar/desactivar de esta issue se dejó deliberadamente sin ningún estado
+"cerrada" para no bloquear esa fase futura.
+
+---
+
 ## Personas
 
 **Estado:** Implementado

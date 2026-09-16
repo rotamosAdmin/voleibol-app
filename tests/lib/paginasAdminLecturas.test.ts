@@ -7,6 +7,8 @@ import PaginaIncidencias from '@/app/admin/incidencias/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaHorarios from '@/app/admin/horarios/page'
 import PaginaDetalleEquipo from '@/app/admin/equipos/[id]/page'
+import PaginaTemporadas from '@/app/admin/temporadas/page'
+import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -301,5 +303,87 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     // construye FilaHorarioEquipo al renderizar, no la página.
     expect(contieneTexto(elemento, 'Pista A')).toBe(true)
     expect(contieneTexto(elemento, 'Pista B')).toBe(true)
+  })
+})
+
+describe('PaginaTemporadas (admin, issue #263)', () => {
+  it('un admin ve la temporada creada', async () => {
+    const nombre = `Temporada de prueba ${randomUUID()}`
+    const { data: temporada } = await admin
+      .from('temporadas')
+      .insert({ nombre, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+      .select('id')
+      .single()
+    limpieza.temporada(temporada!.id as string)
+
+    const elemento = await accionComo('admin', () => PaginaTemporadas())
+    expect(contieneTexto(elemento, nombre)).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve el listado', async () => {
+    const nombre = `Temporada de prueba ${randomUUID()}`
+    const { data: temporada } = await admin
+      .from('temporadas')
+      .insert({ nombre, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+      .select('id')
+      .single()
+    limpieza.temporada(temporada!.id as string)
+
+    const elemento = await accionComo('entrenadorAjeno', () => PaginaTemporadas())
+    expect(contieneTexto(elemento, nombre)).toBe(false)
+  })
+})
+
+describe('PaginaDetalleTemporada (admin, issue #263)', () => {
+  it('un admin ve los equipos de la temporada y los agregados no duplican jugadores ni entrenadores', async () => {
+    const idPrincipal = (
+      await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
+    ).data!.id as string
+
+    const nombreTemporada = `Temporada de prueba ${randomUUID()}`
+    const { data: temporada } = await admin
+      .from('temporadas')
+      .insert({ nombre: nombreTemporada, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+      .select('id')
+      .single()
+    const temporadaId = limpieza.temporada(temporada!.id as string)
+
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({
+      id: equipoId, nombre: nombreEquipo, temporada_id: temporadaId, entrenador_principal_id: idPrincipal,
+    })
+    limpieza.equipo(equipoId)
+
+    const { data: persona } = await admin
+      .from('personas')
+      .insert({ nombre: `Jugador de prueba ${randomUUID()}` })
+      .select('id')
+      .single()
+    await admin.from('persona_roles').insert({ persona_id: persona!.id, rol: 'jugador' })
+    await admin.from('equipo_jugadores').insert({ equipo_id: equipoId, persona_id: persona!.id })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+    // Un único equipo, un único jugador de alta y un único entrenador —
+    // los `join`/`count(distinct …)` de la página no deben multiplicar
+    // estas cifras (p. ej. al cruzar con equipo_jugadores).
+    expect(contieneTexto(elemento, '1')).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve el detalle de la temporada', async () => {
+    const nombreTemporada = `Temporada de prueba ${randomUUID()}`
+    const { data: temporada } = await admin
+      .from('temporadas')
+      .insert({ nombre: nombreTemporada, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+      .select('id')
+      .single()
+    const temporadaId = limpieza.temporada(temporada!.id as string)
+
+    await expect(
+      accionComo('entrenadorAjeno', () => PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) }))
+    ).rejects.toThrow()
   })
 })

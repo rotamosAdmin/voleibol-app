@@ -9,6 +9,7 @@ import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 const ENLACES = [
   { href: '/admin', etiqueta: 'Resumen' },
   { href: '/admin/equipos', etiqueta: 'Equipos' },
+  { href: '/admin/temporadas', etiqueta: 'Temporadas' },
   { href: '/admin/pabellones', etiqueta: 'Pabellones y canchas' },
   { href: '/admin/cuadrante', etiqueta: 'Cuadrante' },
   { href: '/admin/personas', etiqueta: 'Personas' },
