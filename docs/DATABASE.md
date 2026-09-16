@@ -265,6 +265,11 @@ del driver Postgres directo (`lib/db/`), que corre como dueño de las tablas
 y por tanto no está sujeto a RLS — ni `anon` ni `authenticated` (PostgREST)
 deben ver una fila.
 
+`pgmigrations` (tabla de bookkeeping de `node-pg-migrate`, fuera del dump de
+`docs/schema.sql` por no ser parte del modelo de datos de la app) sigue el
+mismo patrón: RLS activo sin policies. `node-pg-migrate` corre como dueño de
+la tabla, así que no le afecta; PostgREST no debe ver ninguna fila.
+
 **RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
 issue #181, cierre de la épica #120):** como esa conexión corre como dueño
 de las tablas, ninguna policy la afecta nunca, ni siquiera en tablas que sí
