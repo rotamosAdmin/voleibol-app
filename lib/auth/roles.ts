@@ -9,7 +9,7 @@ export type Rol =
   | 'tesorero'
   | 'responsable_material'
   | 'entrenador'
-  | 'familia'
+  | 'tutor'
   | 'jugador'
 
 export type IdentidadUsuario = {

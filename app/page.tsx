@@ -20,7 +20,7 @@ export default async function PaginaInicio() {
     redirect('/jugador')
   }
 
-  if (tieneRol(identidad, 'familia')) {
+  if (tieneRol(identidad, 'tutor')) {
     redirect('/familia')
   }
 

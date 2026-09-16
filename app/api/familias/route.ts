@@ -7,11 +7,13 @@ const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros
 const ERROR_SIN_HIJOS = 'Selecciona al menos un jugador para vincular a la familia.'
 const ERROR_JUGADOR_INVALIDO = 'Uno de los jugadores seleccionados ya no es válido.'
 
-// Alta de familia con cuenta propia (issue #251, Fase 1 del análisis #239) —
-// mismo patrón que POST /api/jugadores (persona + usuario + persona_roles +
-// enviarInvitacion), añadiendo el vínculo con uno o varios jugadores ya
-// existentes en familiares_jugador. Alimenta app/familia (vista mínima de
-// hijos vinculados).
+// Alta de tutor con cuenta propia (issue #251, Fase 1 del análisis #239;
+// modelo de familia como unidad desde la issue #302) — mismo patrón que
+// POST /api/jugadores (persona + usuario + persona_roles + enviarInvitacion),
+// añadiendo una fila en familias, el vínculo del tutor como su contacto
+// principal (familia_tutores) y el vínculo con uno o varios jugadores ya
+// existentes (familiares_jugador, colgado de la familia, no del tutor).
+// Alimenta app/familia (vista mínima de hijos vinculados).
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 
@@ -72,14 +74,24 @@ export async function POST(peticion: Request) {
       )
 
       await client.query(
-        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'familia', club_unico_id())",
+        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'tutor', club_unico_id())",
         [personaId]
+      )
+
+      const { rows: familiaRows } = await client.query<{ id: string }>(
+        'insert into familias (club_id) values (club_unico_id()) returning id'
+      )
+      const familiaId = familiaRows[0].id
+
+      await client.query(
+        'insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)',
+        [familiaId, personaId]
       )
 
       for (const jugadorId of jugadorIds) {
         await client.query(
-          'insert into familiares_jugador (persona_familia_id, persona_jugador_id) values ($1, $2)',
-          [personaId, jugadorId]
+          'insert into familiares_jugador (familia_id, persona_jugador_id) values ($1, $2)',
+          [familiaId, jugadorId]
         )
       }
 
@@ -94,7 +106,7 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
     }
 
-    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'familia')
+    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'tutor')
 
     return NextResponse.json({ ok: true })
   } catch (error) {

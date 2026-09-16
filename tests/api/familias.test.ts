@@ -60,19 +60,26 @@ describe('POST /api/familias', () => {
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['familia'])
+    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['tutor'])
+
+    const { data: tutorLink } = await admin
+      .from('familia_tutores')
+      .select('familia_id, es_contacto_principal')
+      .eq('persona_id', perfil!.persona_id)
+      .single()
+    expect(tutorLink?.es_contacto_principal).toBe(true)
 
     const { data: vinculos } = await admin
       .from('familiares_jugador')
       .select('persona_jugador_id')
-      .eq('persona_familia_id', perfil!.persona_id)
+      .eq('familia_id', tutorLink!.familia_id)
     expect(vinculos?.map((v) => v.persona_jugador_id).sort()).toEqual(
       [personaA!.persona_id, personaB!.persona_id].sort()
     )
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
-    expect(sendMail.mock.calls[0][0].text).toMatch(/familiar/i)
+    expect(sendMail.mock.calls[0][0].text).toMatch(/tutor/i)
 
     if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
     await borrarUsuarioDePrueba(jugadorAId)
@@ -127,7 +134,7 @@ describe('POST /api/familias', () => {
     expect(response.status).toBe(401)
   })
 
-  it('invitar → fijar contraseña → la identidad resuelve solo el rol familia (no admin ni jugador)', async () => {
+  it('invitar → fijar contraseña → la identidad resuelve solo el rol tutor (no admin ni jugador)', async () => {
     const jugadorId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
     const { data: persona } = await admin.from('usuarios').select('persona_id').eq('id', jugadorId).single()
 
@@ -146,10 +153,10 @@ describe('POST /api/familias', () => {
     expect(resultado).toEqual({ ok: true })
 
     const identidad = await obtenerIdentidad(perfil!.id)
-    expect(identidad?.roles).toEqual(['familia'])
+    expect(identidad?.roles).toEqual(['tutor'])
     expect(tieneRol(identidad, 'admin')).toBe(false)
     expect(tieneRol(identidad, 'jugador')).toBe(false)
-    expect(tieneRol(identidad, 'familia')).toBe(true)
+    expect(tieneRol(identidad, 'tutor')).toBe(true)
 
     await borrarUsuarioDePrueba(perfil!.id)
     await borrarUsuarioDePrueba(jugadorId)

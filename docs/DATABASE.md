@@ -47,7 +47,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | equipos | Equipos del club |
 | equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |
 | equipo_jugador_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, una jugadora o jugador puede ser polivalente (issue #281) |
-| familiares_jugador | Vínculo entre una cuenta familiar y sus hijos jugadores (issue #251) |
+| familias | Unidad familiar (issue #302), separada del rol de sus tutores |
+| familia_tutores | Vínculo entre una familia y sus tutores (personas con rol `tutor`), con contacto principal (issue #302) |
+| familiares_jugador | Vínculo entre una familia y sus hijos jugadores (issue #251, reapuntado a `familias` en la #302) |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
 | horarios_planificados | Plantillas semanales |
@@ -63,8 +65,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 
-`personas`, `persona_roles`, `equipos`, `pabellones` y `temporadas` tienen
-`club_id` (FK a `clubes`, `NOT NULL`); el resto de tablas heredan el club
+`personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas` y
+`familias` tienen `club_id` (FK a `clubes`, `NOT NULL`); el resto de tablas heredan el club
 transitivamente a través de estas, sin duplicar la FK. Mientras exista un
 único club, `club_unico_id()` (ver "Funciones principales") actúa como
 `DEFAULT` de esa columna, así que un `INSERT` no necesita indicarla.
@@ -113,19 +115,37 @@ invitación, `POST /api/jugadores`) es el alcance de la issue #250 — desde
 entonces alimenta la lista de "jugadores disponibles" para fichar por equipo
 de `app/admin/equipos/[id]/actions.ts`.
 
-`familiares_jugador` (issue #251) vincula una persona con rol `familia` con
-uno o varios hijos (persona con rol `jugador`): índice único
-`familiares_jugador_una_vez` sobre (`persona_familia_id`,
+`familias` (issue #302) modela la unidad familiar por separado del rol de
+la persona que la compone: antes `familiares_jugador` vinculaba
+directamente una persona con rol `familia` a sus hijos, así que dos
+tutores de la misma familia con cuenta propia tenían que vincularse cada
+uno por su lado al mismo hijo para ver lo mismo. `familia_tutores` vincula
+una familia con una o varias personas con rol `tutor` (antes `familia`,
+renombrado en la misma issue para no confundir el rol con la unidad);
+índice único parcial `familia_tutores_un_contacto_principal` sobre
+`familia_id` garantiza como máximo un `es_contacto_principal = true` por
+familia, y el único `familia_tutores_familia_persona_unico` evita duplicar
+el mismo vínculo. Una persona puede seguir acumulando varios roles a la vez
+(`persona_roles` ya lo soporta) — un tutor puede ser también jugador de un
+equipo.
+
+`familiares_jugador` (issue #251) vincula una familia con uno o varios
+hijos (persona con rol `jugador`) colgando de `familia_id`, no de un tutor
+concreto: índice único `familiares_jugador_una_vez` sobre (`familia_id`,
 `persona_jugador_id`) evita duplicar el mismo vínculo, pero no hay unicidad
 sobre `persona_jugador_id` sola — un jugador podría en teoría tener más de
-un familiar vinculado. Se indexan ambas columnas: `persona_familia_id` es el
-camino caliente de hoy (listar los hijos de una familia al iniciar sesión,
+una familia vinculada. Se indexan ambas columnas: `familia_id` es el camino
+caliente de hoy (listar los hijos de una familia al iniciar sesión,
+resolviendo antes la familia del tutor vía `familia_tutores`,
 `lib/familia/obtenerHijosFamilia.ts`); `persona_jugador_id` deja resuelto,
 sin rediseño, "qué familiares hay que notificar dado un jugador" para la
 notificación automática de ausencias prevista en una fase posterior (no
-implementada todavía). La creación de personas con rol `familia` (alta con
-cuenta propia por invitación junto con el vínculo a uno o varios jugadores
-ya existentes, `POST /api/familias`) es el alcance de la issue #251.
+implementada todavía). La creación de personas con rol `tutor` (alta con
+cuenta propia por invitación, que crea la familia, el tutor como su
+contacto principal y el vínculo a uno o varios jugadores ya existentes,
+`POST /api/familias`) es el alcance de la issue #251, reapuntada a la
+unidad familiar en la #302. Sin datos reales en producción a fecha de la
+#302, la migración no hizo backfill: cualquier vínculo previo se vació.
 
 `personas.telefono` (`text`, `NULL`, issue #276) se añadió porque el
 mockup contractual del Módulo Personas (`F051`/`F052`/`F053`) muestra una

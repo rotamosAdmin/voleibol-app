@@ -1573,13 +1573,37 @@ ALTER TABLE "public"."equipos" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."familiares_jugador" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "persona_familia_id" "uuid" NOT NULL,
+    "familia_id" "uuid" NOT NULL,
     "persona_jugador_id" "uuid" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
 
 ALTER TABLE "public"."familiares_jugador" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."familias" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "observaciones" "text",
+    "activo" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."familias" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."familia_tutores" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "familia_id" "uuid" NOT NULL,
+    "persona_id" "uuid" NOT NULL,
+    "es_contacto_principal" boolean DEFAULT false NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."familia_tutores" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."historial_balones" (
@@ -1787,7 +1811,7 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
     "rol" "text" NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'familia'::"text", 'jugador'::"text"])))
+    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'jugador'::"text"])))
 );
 
 
@@ -1899,6 +1923,21 @@ ALTER TABLE ONLY "public"."familiares_jugador"
 
 
 
+ALTER TABLE ONLY "public"."familias"
+    ADD CONSTRAINT "familias_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."familia_tutores"
+    ADD CONSTRAINT "familia_tutores_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."familia_tutores"
+    ADD CONSTRAINT "familia_tutores_familia_persona_unico" UNIQUE ("familia_id", "persona_id");
+
+
+
 ALTER TABLE ONLY "public"."historial_balones"
     ADD CONSTRAINT "historial_balones_pkey" PRIMARY KEY ("id");
 
@@ -2001,7 +2040,7 @@ CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("te
 
 
 
-CREATE INDEX "idx_familiares_jugador_persona_familia_id" ON "public"."familiares_jugador" USING "btree" ("persona_familia_id");
+CREATE INDEX "idx_familiares_jugador_familia_id" ON "public"."familiares_jugador" USING "btree" ("familia_id");
 
 
 
@@ -2009,7 +2048,11 @@ CREATE INDEX "idx_familiares_jugador_persona_jugador_id" ON "public"."familiares
 
 
 
-CREATE UNIQUE INDEX "familiares_jugador_una_vez" ON "public"."familiares_jugador" USING "btree" ("persona_familia_id", "persona_jugador_id");
+CREATE UNIQUE INDEX "familiares_jugador_una_vez" ON "public"."familiares_jugador" USING "btree" ("familia_id", "persona_jugador_id");
+
+
+
+CREATE UNIQUE INDEX "familia_tutores_un_contacto_principal" ON "public"."familia_tutores" USING "btree" ("familia_id") WHERE ("es_contacto_principal");
 
 
 
@@ -2128,12 +2171,27 @@ ALTER TABLE ONLY "public"."equipos"
 
 
 ALTER TABLE ONLY "public"."familiares_jugador"
-    ADD CONSTRAINT "familiares_jugador_persona_familia_id_fkey" FOREIGN KEY ("persona_familia_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "familiares_jugador_familia_id_fkey" FOREIGN KEY ("familia_id") REFERENCES "public"."familias"("id") ON DELETE CASCADE;
 
 
 
 ALTER TABLE ONLY "public"."familiares_jugador"
     ADD CONSTRAINT "familiares_jugador_persona_jugador_id_fkey" FOREIGN KEY ("persona_jugador_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."familias"
+    ADD CONSTRAINT "familias_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."familia_tutores"
+    ADD CONSTRAINT "familia_tutores_familia_id_fkey" FOREIGN KEY ("familia_id") REFERENCES "public"."familias"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."familia_tutores"
+    ADD CONSTRAINT "familia_tutores_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
 
 
 
@@ -2386,7 +2444,15 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING
 
 
 
+CREATE POLICY "Lectura para autenticados" ON "public"."familia_tutores" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."familiares_jugador" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
+CREATE POLICY "Lectura para autenticados" ON "public"."familias" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
@@ -2460,7 +2526,15 @@ CREATE POLICY "Solo admin gestiona equipos" ON "public"."equipos" USING ("public
 
 
 
+CREATE POLICY "Solo admin gestiona familia_tutores" ON "public"."familia_tutores" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
 CREATE POLICY "Solo admin gestiona familiares_jugador" ON "public"."familiares_jugador" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo admin gestiona familias" ON "public"."familias" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -2539,7 +2613,13 @@ ALTER TABLE "public"."equipo_jugador_posiciones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."familia_tutores" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."familiares_jugador" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."familias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."historial_balones" ENABLE ROW LEVEL SECURITY;
@@ -2772,9 +2852,21 @@ GRANT ALL ON TABLE "public"."equipos" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."familia_tutores" TO "anon";
+GRANT ALL ON TABLE "public"."familia_tutores" TO "authenticated";
+GRANT ALL ON TABLE "public"."familia_tutores" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."familiares_jugador" TO "anon";
 GRANT ALL ON TABLE "public"."familiares_jugador" TO "authenticated";
 GRANT ALL ON TABLE "public"."familiares_jugador" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."familias" TO "anon";
+GRANT ALL ON TABLE "public"."familias" TO "authenticated";
+GRANT ALL ON TABLE "public"."familias" TO "service_role";
 
 
 

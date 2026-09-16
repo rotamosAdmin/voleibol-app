@@ -16,15 +16,19 @@ export type HijoFamilia = {
 }
 
 /**
- * Hijos vinculados a una cuenta familiar (issue #251) y los equipos en los
- * que cada uno tiene alta activa — mismo criterio que
- * `lib/jugador/obtenerFichaJugador.ts`. El JOIN contra `familiares_jugador`
- * es la comprobación explícita que exige la issue: una familia nunca ve un
- * jugador que no esté vinculado a ella, sin depender de RLS (decorativo
- * sobre `lib/db/`, ver docs/DATABASE.md). `personaFamiliaId` viene siempre
- * de la identidad ya resuelta en el servidor (`obtenerIdentidad()`).
+ * Hijos vinculados a la familia de un tutor (issue #251; unidad familiar
+ * desde la issue #302) y los equipos en los que cada uno tiene alta activa
+ * — mismo criterio que `lib/jugador/obtenerFichaJugador.ts`. El JOIN
+ * resuelve primero la familia del tutor vía `familia_tutores` y de ahí sus
+ * hijos vía `familiares_jugador`: es la comprobación explícita que exige la
+ * issue (un tutor nunca ve un jugador que no esté vinculado a su familia),
+ * sin depender de RLS (decorativo sobre `lib/db/`, ver docs/DATABASE.md).
+ * Como los hijos cuelgan de la familia y no del tutor, dos tutores de la
+ * misma familia ven siempre los mismos sin depender de que cada uno se haya
+ * vinculado por su cuenta. `personaTutorId` viene siempre de la identidad ya
+ * resuelta en el servidor (`obtenerIdentidad()`).
  */
-export async function obtenerHijosFamilia(personaFamiliaId: string): Promise<HijoFamilia[]> {
+export async function obtenerHijosFamilia(personaTutorId: string): Promise<HijoFamilia[]> {
   return conTransaccion(async (client) => {
     const { rows: hijosRows } = await client.query<{
       id: string
@@ -32,11 +36,12 @@ export async function obtenerHijosFamilia(personaFamiliaId: string): Promise<Hij
       fecha_nacimiento: string | null
     }>(
       `select p.id, p.nombre, p.fecha_nacimiento
-         from familiares_jugador fj
+         from familia_tutores ft
+         join familiares_jugador fj on fj.familia_id = ft.familia_id
          join personas p on p.id = fj.persona_jugador_id
-        where fj.persona_familia_id = $1
+        where ft.persona_id = $1
         order by p.nombre`,
-      [personaFamiliaId]
+      [personaTutorId]
     )
 
     const hijos: HijoFamilia[] = []
