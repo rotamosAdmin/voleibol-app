@@ -7,6 +7,7 @@ import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 
 // Mismo mecanismo que tests/api/jugadores.test.ts (issue #250) — la
 // invitación de familia (issue #251) reutiliza enviarInvitacion(), en ruta
@@ -160,5 +161,79 @@ describe('POST /api/familias', () => {
 
     await borrarUsuarioDePrueba(perfil!.id)
     await borrarUsuarioDePrueba(jugadorId)
+  })
+
+  // Issue #304: vincular como tutor a una persona ya existente (p. ej. un
+  // deportista) en vez de invitar siempre a alguien nuevo, conservando su
+  // usuario/login actual.
+  it('un admin puede vincular como tutor a un jugador ya existente, sin crear una segunda persona', async () => {
+    const jugadorUsuarioId = await crearPerfilDePrueba(`ya-jugador-${randomUUID()}@test.local`, { rol: 'jugador' })
+    const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
+    const { data: jugadorPersona } = await admin.from('usuarios').select('persona_id').eq('id', jugadorUsuarioId).single()
+    const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { personaId: jugadorPersona!.persona_id, jugadorIds: [hijoPersona!.persona_id] },
+    })
+
+    expect(response.status).toBe(200)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', jugadorPersona!.persona_id)
+    expect(roles?.map((r) => r.rol).sort()).toEqual(['jugador', 'tutor'])
+
+    const { data: tutorLink } = await admin
+      .from('familia_tutores')
+      .select('familia_id, es_contacto_principal')
+      .eq('persona_id', jugadorPersona!.persona_id)
+      .single()
+    expect(tutorLink?.es_contacto_principal).toBe(true)
+
+    await conTransaccion((client) => client.query('delete from familias where id = $1', [tutorLink!.familia_id]))
+    await borrarUsuarioDePrueba(jugadorUsuarioId)
+    await borrarUsuarioDePrueba(hijoUsuarioId)
+  })
+
+  it('vincular como tutor a una persona sin usuario propio es rechazado', async () => {
+    const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
+    const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
+
+    const personaSinUsuarioId = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+        [`Sin usuario ${randomUUID()}`]
+      )
+      return rows[0].id
+    })
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { personaId: personaSinUsuarioId, jugadorIds: [hijoPersona!.persona_id] },
+    })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/no tiene aún acceso|todavía no tiene acceso/i)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await conTransaccion((client) => client.query('delete from personas where id = $1', [personaSinUsuarioId]))
+    await borrarUsuarioDePrueba(hijoUsuarioId)
+  })
+
+  it('vincular como tutor a una persona que ya no existe es rechazado', async () => {
+    const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
+    const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { personaId: randomUUID(), jugadorIds: [hijoPersona!.persona_id] },
+    })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/ya no existe/i)
+
+    await borrarUsuarioDePrueba(hijoUsuarioId)
   })
 })

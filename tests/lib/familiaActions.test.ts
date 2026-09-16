@@ -1,10 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
-import { marcarContactoPrincipal, actualizarObservacionesFamilia } from '@/app/admin/personas/familias/[id]/actions'
+import { describe, it, expect, afterAll } from 'vitest'
+import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoJugador } from '@/app/admin/personas/familias/[id]/actions'
 import { alternarActivoFamilia } from '@/app/admin/personas/actions'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function crearEquipoDePrueba(): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  if (error) throw error
+  return limpieza.equipo(id)
+}
 
 async function personaIdDe(usuarioId: string): Promise<string> {
   const { data } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
@@ -98,6 +109,42 @@ describe('actualizarObservacionesFamilia', () => {
 
     const { data: familia } = await admin.from('familias').select('observaciones').eq('id', familiaId).single()
     expect(familia?.observaciones).toBeNull()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUnoUsuarioId, tutorDosUsuarioId)
+  })
+})
+
+describe('ficharComoJugador', () => {
+  it('un admin puede fichar a un tutor sin rol jugador, añadiendo el rol y el alta en el equipo', async () => {
+    const { familiaId, tutorUnoUsuarioId, tutorUnoPersonaId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
+    const equipoId = await crearEquipoDePrueba()
+
+    const resultado = await accionComo('admin', () => ficharComoJugador(tutorUnoPersonaId, equipoId))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', tutorUnoPersonaId)
+    expect(roles?.map((r) => r.rol).sort()).toEqual(['jugador', 'tutor'])
+
+    const { data: alta } = await admin
+      .from('equipo_jugadores')
+      .select('persona_id, fecha_baja')
+      .eq('persona_id', tutorUnoPersonaId)
+      .eq('equipo_id', equipoId)
+      .single()
+    expect(alta?.fecha_baja).toBeNull()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUnoUsuarioId, tutorDosUsuarioId)
+  })
+
+  it('un entrenador (no admin) no puede fichar como jugador', async () => {
+    const { familiaId, tutorUnoUsuarioId, tutorUnoPersonaId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
+    const equipoId = await crearEquipoDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => ficharComoJugador(tutorUnoPersonaId, equipoId))
+    expect(resultado.ok).toBe(false)
+
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', tutorUnoPersonaId)
+    expect(roles?.map((r) => r.rol)).toEqual(['tutor'])
 
     await borrarFamiliaDePrueba(familiaId, tutorUnoUsuarioId, tutorDosUsuarioId)
   })

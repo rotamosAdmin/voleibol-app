@@ -127,6 +127,45 @@ describe('POST /api/familias/[id]/tutores', () => {
     await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
   })
 
+  // Issue #304: vincular como segundo tutor a una persona ya existente en el
+  // club, en vez de invitar siempre a alguien nuevo.
+  it('un admin puede vincular como tutor a una persona ya existente, sin crear una segunda persona', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    const otroJugadorUsuarioId = await crearPerfilDePrueba(`ya-jugador-${randomUUID()}@test.local`, { rol: 'jugador' })
+    const otroJugadorPersonaId = await personaIdDe(otroJugadorUsuarioId)
+
+    const response = await invitarTutorComo('admin', familiaId, { personaId: otroJugadorPersonaId })
+    expect(response.status).toBe(200)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', otroJugadorPersonaId)
+    expect(roles?.map((r) => r.rol).sort()).toEqual(['jugador', 'tutor'])
+
+    const { data: vinculo } = await admin
+      .from('familia_tutores')
+      .select('familia_id, es_contacto_principal')
+      .eq('persona_id', otroJugadorPersonaId)
+      .single()
+    expect(vinculo?.familia_id).toBe(familiaId)
+    expect(vinculo?.es_contacto_principal).toBe(false)
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, otroJugadorUsuarioId)
+  })
+
+  it('vincular como tutor a quien ya lo es de esa familia es rechazado', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    const tutorPersonaId = await personaIdDe(tutorUsuarioId)
+
+    const response = await invitarTutorComo('admin', familiaId, { personaId: tutorPersonaId })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/ya es tutora/i)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
+  })
+
   it('sin sesión no se puede añadir un tutor', async () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
 

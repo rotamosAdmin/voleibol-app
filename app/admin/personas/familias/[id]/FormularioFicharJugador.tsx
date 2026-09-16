@@ -1,0 +1,77 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import { ficharComoJugador } from './actions'
+
+export type EquipoDisponible = { id: string; nombre: string; temporadaNombre: string }
+
+export default function FormularioFicharJugador({
+  personaId,
+  equiposDisponibles,
+  onCerrar,
+}: {
+  personaId: string
+  equiposDisponibles: EquipoDisponible[]
+  onCerrar: () => void
+}) {
+  const [equipoId, setEquipoId] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const router = useRouter()
+
+  async function fichar(evento: React.FormEvent) {
+    evento.preventDefault()
+
+    if (!equipoId) {
+      setError('Selecciona un equipo.')
+      return
+    }
+
+    setError(null)
+    setGuardando(true)
+
+    const resultado = await ficharComoJugador(personaId, equipoId)
+    setGuardando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+
+    router.refresh()
+    onCerrar()
+  }
+
+  if (equiposDisponibles.length === 0) {
+    return <p className="text-sm font-body text-text-secondary">Todavía no hay ningún equipo dado de alta.</p>
+  }
+
+  return (
+    <form onSubmit={fichar} className="flex flex-col gap-3">
+      <FormField label="Equipo" htmlFor="fichar-equipo">
+        <select
+          id="fichar-equipo"
+          value={equipoId}
+          onChange={(e) => setEquipoId(e.target.value)}
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club focus:outline-none"
+        >
+          <option value="">Selecciona…</option>
+          {equiposDisponibles.map((equipo) => (
+            <option key={equipo.id} value={equipo.id}>
+              {equipo.nombre} ({equipo.temporadaNombre})
+            </option>
+          ))}
+        </select>
+      </FormField>
+
+      {error && <p className="text-sm font-body text-danger">{error}</p>}
+
+      <PrimaryButton type="submit" disabled={guardando} className="self-end">
+        {guardando ? 'Fichando…' : 'Fichar como jugador'}
+      </PrimaryButton>
+    </form>
+  )
+}

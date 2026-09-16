@@ -37,6 +37,43 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
   }
 }
 
+/**
+ * Ficha como jugador de un equipo a una persona que hoy es tutora pero no
+ * jugadora (issue #304, sentido inverso de vincular una persona existente) —
+ * añade el rol `jugador` (si no lo tenía ya) y da de alta en `equipo_jugadores`
+ * en la misma transacción, mismo insert que `añadirJugadorAEquipo` de la
+ * ficha de equipo. A partir de aquí ya aparece en el selector "Añadir
+ * jugador" de cualquier otro equipo, sin duplicar ese mecanismo.
+ */
+export async function ficharComoJugador(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        `insert into persona_roles (persona_id, rol, club_id) values ($1, 'jugador', club_unico_id())
+         on conflict (persona_id, rol, club_id) do nothing`,
+        [personaId]
+      )
+      await client.query('insert into equipo_jugadores (persona_id, equipo_id) values ($1, $2)', [personaId, equipoId])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    return {
+      ok: false,
+      error: pgError.code === '23505' ? 'Ya está de alta en ese equipo.' : 'No se ha podido fichar: ' + pgError.message,
+    }
+  }
+}
+
 export async function actualizarObservacionesFamilia(familiaId: string, observaciones: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }

@@ -15,6 +15,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import FormularioEntrenador from './FormularioEntrenador'
 import FormularioJugador from './FormularioJugador'
 import FormularioFamilia from './FormularioFamilia'
+import { type PersonaVinculable } from './SelectorPersonaExistente'
 import { alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from './actions'
 
 export type Entrenador = {
@@ -78,6 +79,7 @@ type PersonasExplorerProps = {
   deportistasIniciales: Deportista[]
   familiasIniciales: Familia[]
   jugadoresDisponibles: { id: string; nombre: string }[]
+  personasVinculables: PersonaVinculable[]
   error: string | null
 }
 
@@ -115,6 +117,7 @@ export default function PersonasExplorer({
   deportistasIniciales,
   familiasIniciales,
   jugadoresDisponibles,
+  personasVinculables,
   error,
 }: PersonasExplorerProps) {
   const router = useRouter()
@@ -423,7 +426,7 @@ export default function PersonasExplorer({
         { id: 'temporada', etiqueta: 'Temporada', opciones: opcionesDe(familiasIniciales.flatMap((f) => f.temporadas), 'Todas') },
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
       ],
-      formulario: <FormularioFamilia jugadoresDisponibles={jugadoresDisponibles} />,
+      formulario: <FormularioFamilia jugadoresDisponibles={jugadoresDisponibles} personasVinculables={personasVinculables} />,
     },
   } as const
 
