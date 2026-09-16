@@ -210,6 +210,49 @@ describe('RLS en pgmigrations (issue #306) — sin policies, ni autenticado ni a
   })
 })
 
+describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícito, ni autenticado ni anónimo ven filas', () => {
+  it('historial_cierres_automaticos: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('historial_cierres_automaticos')
+      .select('id')
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('historial_cierres_automaticos')
+      .select('id')
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+
+  it('sesiones_autenticacion: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('sesiones_autenticacion')
+      .select('token_hash')
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('sesiones_autenticacion')
+      .select('token_hash')
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+
+  it('tokens_credencial: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado.from('tokens_credencial').select('id')
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('tokens_credencial').select('id')
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+})
+
 describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)', () => {
   // club_unico_id no se llama por `.rpc()` en ningún sitio ni aparece en
   // ninguna expresión USING/WITH CHECK de una policy de RLS (solo como

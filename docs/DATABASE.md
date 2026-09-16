@@ -260,15 +260,23 @@ Puede (issue #251):
 **Estado:** Activo en todas las tablas.
 
 `sesiones_autenticacion`, `tokens_credencial` e `historial_cierres_automaticos`
-no tienen ninguna policy (RLS activo sin excepciones): son de uso exclusivo
-del driver Postgres directo (`lib/db/`), que corre como dueño de las tablas
-y por tanto no está sujeto a RLS — ni `anon` ni `authenticated` (PostgREST)
-deben ver una fila.
+son de uso exclusivo del driver Postgres directo (`lib/db/`), que corre como
+dueño de las tablas y por tanto no está sujeto a RLS — ni `anon` ni
+`authenticated` (PostgREST) deben ver una fila.
 
 `pgmigrations` (tabla de bookkeeping de `node-pg-migrate`, fuera del dump de
 `docs/schema.sql` por no ser parte del modelo de datos de la app) sigue el
-mismo patrón: RLS activo sin policies. `node-pg-migrate` corre como dueño de
-la tabla, así que no le afecta; PostgREST no debe ver ninguna fila.
+mismo patrón: `node-pg-migrate` corre como dueño de la tabla, así que no le
+afecta; PostgREST no debe ver ninguna fila.
+
+Las 4 tienen una policy `"Sin acceso vía PostgREST"` (`FOR ALL TO anon,
+authenticated USING (false)`, migración
+`1789582083495_denegar-explicitamente-postgrest-tablas-sin-policy`) en vez
+de depender de la ausencia de policies: RLS activo sin ninguna policy ya
+bloqueaba a `anon`/`authenticated` por defecto, pero el linter de Supabase
+lo marcaba como `INFO` (`rls_enabled_no_policy`, issue #309) al no poder
+distinguir "acceso cero a propósito" de un olvido. La policy explícita deja
+la intención por escrito sin cambiar ningún comportamiento observable.
 
 **RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
 issue #181, cierre de la épica #120):** como esa conexión corre como dueño
