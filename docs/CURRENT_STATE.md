@@ -404,6 +404,22 @@ contacto principal, en vez de los de una única persona.
   (`familia_tutores` + `familiares_jugador`) desde la propia issue #302, sin
   cambios adicionales en la #303
 
+**Rol adicional a una persona existente (issue #304).** Tanto "+ Nueva
+familia" (`FormularioFamilia`) como "+ Añadir tutor" (`FormularioAnadirTutor`,
+ficha de familia) tienen un `SegmentTabs` "Nueva persona"/"Persona existente":
+en modo "Persona existente", `SelectorPersonaExistente` busca (filtro en
+cliente por nombre/email) entre las personas del club con usuario propio y,
+al elegir una, `POST /api/familias`/`POST /api/familias/[id]/tutores` reciben
+`personaId` en vez de `nombre`/`email` — no crean una segunda persona/usuario
+ni envían invitación, solo añaden el rol `tutor` (si no lo tenía) y el
+vínculo `familia_tutores`. En sentido inverso, cada tutor sin rol `jugador`
+en el bloque "Tutores" de la ficha de familia tiene la acción "Fichar como
+jugador": `FormularioFicharJugador` pide un equipo y `ficharComoJugador()`
+añade el rol `jugador` y la alta en `equipo_jugadores` en la misma
+transacción — a partir de ahí ya aparece en el selector "Añadir jugador" de
+cualquier ficha de equipo (`app/admin/equipos/[id]/JugadoresEquipo.tsx`), sin
+duplicar ese mecanismo.
+
 ---
 
 ## Pabellones y canchas

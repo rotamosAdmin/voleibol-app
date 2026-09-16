@@ -2,17 +2,29 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { User, Search } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import Modal from '@/components/ui/Modal'
+import SegmentTabs from '@/components/ui/SegmentTabs'
+import SelectorPersonaExistente, { type PersonaVinculable } from './SelectorPersonaExistente'
 
 type Jugador = { id: string; nombre: string }
 
-export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresDisponibles: Jugador[] }) {
+export default function FormularioFamilia({
+  jugadoresDisponibles,
+  personasVinculables,
+}: {
+  jugadoresDisponibles: Jugador[]
+  personasVinculables: PersonaVinculable[]
+}) {
+  const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
+  const [personaExistente, setPersonaExistente] = useState<PersonaVinculable | null>(null)
+  const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [seleccionados, setSeleccionados] = useState<string[]>([])
   const [modalAbierto, setModalAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -26,11 +38,21 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
     setSeleccionados((actual) => (actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id]))
   }
 
+  function cambiarModo(id: string) {
+    setModo(id as 'nueva' | 'existente')
+    setError(null)
+  }
+
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (!nombre.trim() || !email.trim()) {
+    if (modo === 'nueva' && (!nombre.trim() || !email.trim())) {
       setError('Completa nombre y email.')
+      return
+    }
+
+    if (modo === 'existente' && !personaExistente) {
+      setError('Busca y selecciona una persona.')
       return
     }
 
@@ -43,10 +65,15 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
     setExito(false)
     setGuardando(true)
 
+    const cuerpo =
+      modo === 'existente'
+        ? { personaId: personaExistente!.id, jugadorIds: seleccionados }
+        : { nombre: nombre.trim(), email: email.trim(), jugadorIds: seleccionados }
+
     const respuesta = await fetch('/api/familias', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: nombre.trim(), email: email.trim(), jugadorIds: seleccionados }),
+      body: JSON.stringify(cuerpo),
     })
 
     const resultado = await respuesta.json()
@@ -59,6 +86,7 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
 
     setNombre('')
     setEmail('')
+    setPersonaExistente(null)
     setSeleccionados([])
     setExito(true)
     router.refresh()
@@ -66,26 +94,50 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
 
   return (
     <form onSubmit={invitar} className="flex flex-col gap-3">
-      <FormField label="Nombre" htmlFor="familia-nombre">
-        <input
-          id="familia-nombre"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          placeholder="Marta García"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
+      <SegmentTabs
+        activa={modo}
+        onCambiar={cambiarModo}
+        opciones={[
+          { id: 'nueva', etiqueta: 'Nueva persona', icono: <User size={16} aria-hidden="true" /> },
+          { id: 'existente', etiqueta: 'Persona existente', icono: <Search size={16} aria-hidden="true" /> },
+        ]}
+      />
 
-      <FormField label="Email" htmlFor="familia-email">
-        <input
-          id="familia-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="marta.garcia@email.com"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
+      {modo === 'nueva' ? (
+        <>
+          <FormField label="Nombre" htmlFor="familia-nombre">
+            <input
+              id="familia-nombre"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              placeholder="Marta García"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            />
+          </FormField>
+
+          <FormField label="Email" htmlFor="familia-email">
+            <input
+              id="familia-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="marta.garcia@email.com"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            />
+          </FormField>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <SecondaryButton type="button" onClick={() => setSelectorAbierto(true)}>
+            {personaExistente ? 'Cambiar persona' : 'Buscar persona'}
+          </SecondaryButton>
+          {personaExistente && (
+            <p className="text-sm font-body text-ink">
+              <span className="font-medium">{personaExistente.nombre}</span> · {personaExistente.email}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <SecondaryButton type="button" onClick={() => setModalAbierto(true)}>
@@ -103,13 +155,26 @@ export default function FormularioFamilia({ jugadoresDisponibles }: { jugadoresD
       {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && (
         <p className="text-sm font-body text-success">
-          Invitación enviada. Recibirá un email para crear su contraseña.
+          {modo === 'existente'
+            ? 'Familia creada. Ya puede acceder con su cuenta actual.'
+            : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
         </p>
       )}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
-        {guardando ? 'Enviando invitación…' : 'Invitar familia'}
+        {guardando ? 'Guardando…' : modo === 'existente' ? 'Vincular familia' : 'Invitar familia'}
       </PrimaryButton>
+
+      {selectorAbierto && (
+        <SelectorPersonaExistente
+          personas={personasVinculables}
+          onSeleccionar={(persona) => {
+            setPersonaExistente(persona)
+            setSelectorAbierto(false)
+          }}
+          onCerrar={() => setSelectorAbierto(false)}
+        />
+      )}
 
       {modalAbierto && (
         <Modal titulo="Seleccionar hijos" onCerrar={() => setModalAbierto(false)}>

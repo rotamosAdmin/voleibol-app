@@ -5,6 +5,9 @@ import { enviarInvitacion } from '@/lib/auth/invitacion'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
 const ERROR_FAMILIA_INEXISTENTE = 'Esa familia ya no existe.'
+const ERROR_PERSONA_INEXISTENTE = 'Esa persona ya no existe.'
+const ERROR_PERSONA_SIN_USUARIO = 'Esa persona todavía no tiene acceso propio a la aplicación.'
+const ERROR_YA_ES_TUTOR = 'Esa persona ya es tutora de esta familia.'
 
 /**
  * Añade un segundo (o sucesivo) tutor a una familia ya existente (issue
@@ -13,6 +16,10 @@ const ERROR_FAMILIA_INEXISTENTE = 'Esa familia ya no existe.'
  * familia nueva ni vincular jugadores: solo la fila en `familia_tutores`,
  * siempre con `es_contacto_principal = false` (quien ya lo sea no cambia;
  * marcar a otro como principal es una acción aparte, ver `marcarContactoPrincipal`).
+ *
+ * Desde la issue #304: `personaId` en vez de `nombre`/`email` vincula como
+ * tutor a una persona ya existente en el club, conservando su login actual
+ * (mismo criterio que `POST /api/familias`).
  */
 export async function POST(peticion: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id: familiaId } = await params
@@ -22,14 +29,15 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, email } = await peticion.json()
+  const { nombre, email, personaId } = await peticion.json()
+  const vinculaPersonaExistente = !!personaId
 
-  if (!nombre?.trim() || !email?.trim()) {
+  if (!vinculaPersonaExistente && (!nombre?.trim() || !email?.trim())) {
     return NextResponse.json({ error: 'Nombre y email son obligatorios' }, { status: 400 })
   }
 
-  const nombreTrim = nombre.trim()
-  const emailTrim = email.trim()
+  const nombreTrim = nombre?.trim()
+  const emailTrim = email?.trim()
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -42,51 +50,76 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         return { esAdmin, error: ERROR_FAMILIA_INEXISTENTE, nuevoUsuarioId: null }
       }
 
-      const { rows: existentes } = await client.query(
-        `select 1 from personas where nombre ilike $1
-         union all
-         select 1 from usuarios where email ilike $2
-         limit 1`,
-        [nombreTrim, emailTrim]
-      )
-      if (existentes.length > 0) {
-        return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null }
+      let tutorPersonaId: string
+      let nuevoUsuarioId: string | null = null
+
+      if (vinculaPersonaExistente) {
+        const { rows: personaRows } = await client.query<{ id: string; usuario_id: string | null }>(
+          `select p.id, u.id as usuario_id from personas p left join usuarios u on u.persona_id = p.id where p.id = $1`,
+          [personaId]
+        )
+        const fila = personaRows[0]
+        if (!fila) return { esAdmin, error: ERROR_PERSONA_INEXISTENTE, nuevoUsuarioId: null }
+        if (!fila.usuario_id) return { esAdmin, error: ERROR_PERSONA_SIN_USUARIO, nuevoUsuarioId: null }
+
+        const { rows: yaTutor } = await client.query(
+          'select 1 from familia_tutores where familia_id = $1 and persona_id = $2',
+          [familiaId, fila.id]
+        )
+        if (yaTutor.length > 0) return { esAdmin, error: ERROR_YA_ES_TUTOR, nuevoUsuarioId: null }
+
+        tutorPersonaId = fila.id
+      } else {
+        const { rows: existentes } = await client.query(
+          `select 1 from personas where nombre ilike $1
+           union all
+           select 1 from usuarios where email ilike $2
+           limit 1`,
+          [nombreTrim, emailTrim]
+        )
+        if (existentes.length > 0) {
+          return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null }
+        }
+
+        const { rows: personaRows } = await client.query<{ id: string }>(
+          'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+          [nombreTrim]
+        )
+        tutorPersonaId = personaRows[0].id
+
+        const { rows: usuarioRows } = await client.query<{ id: string }>(
+          'insert into usuarios (persona_id, email) values ($1, $2) returning id',
+          [tutorPersonaId, emailTrim]
+        )
+        nuevoUsuarioId = usuarioRows[0].id
       }
 
-      const { rows: personaRows } = await client.query<{ id: string }>(
-        'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
-        [nombreTrim]
-      )
-      const personaId = personaRows[0].id
-
-      const { rows: usuarioRows } = await client.query<{ id: string }>(
-        'insert into usuarios (persona_id, email) values ($1, $2) returning id',
-        [personaId, emailTrim]
-      )
-
       await client.query(
-        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'tutor', club_unico_id())",
-        [personaId]
+        `insert into persona_roles (persona_id, rol, club_id) values ($1, 'tutor', club_unico_id())
+         on conflict (persona_id, rol, club_id) do nothing`,
+        [tutorPersonaId]
       )
 
       await client.query(
         'insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, false)',
-        [familiaId, personaId]
+        [familiaId, tutorPersonaId]
       )
 
-      return { esAdmin, error: null, nuevoUsuarioId: usuarioRows[0].id }
+      return { esAdmin, error: null, nuevoUsuarioId }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
       return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
     }
 
-    if (resultado.error || !resultado.nuevoUsuarioId) {
+    if (resultado.error) {
       const status = resultado.error === ERROR_FAMILIA_INEXISTENTE ? 404 : 400
-      return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status })
+      return NextResponse.json({ error: resultado.error }, { status })
     }
 
-    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'tutor')
+    if (resultado.nuevoUsuarioId) {
+      await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'tutor')
+    }
 
     return NextResponse.json({ ok: true })
   } catch (error) {

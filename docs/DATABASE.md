@@ -226,12 +226,16 @@ estado `disponible` en el momento de guardar es la única fuente de verdad.
 ## Roles
 
 Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
-`tesorero`, `responsable_material`, `entrenador`, `familia`, `jugador`. Una
-persona puede tener varias filas (varios roles a la vez) sin duplicarse.
-Hoy `admin`, `entrenador`, `jugador` (issue #250) y `familia` (issue #251)
-tienen usuario/login y pantallas propias; `director_tecnico`, `tesorero` y
-`responsable_material` siguen catalogados como roles asignables pero sin
-ninguna pantalla ni permiso todavía.
+`tesorero`, `responsable_material`, `entrenador`, `tutor`, `jugador` (`tutor`
+antes `familia`, renombrado en la issue #302 para no confundir el rol con la
+unidad familiar). Una persona puede tener varias filas (varios roles a la
+vez) sin duplicarse — desde la issue #304, `/admin/personas` permite añadir
+un rol adicional a una persona ya existente (p. ej. fichar como jugador a un
+tutor, o vincular como tutor a un deportista) en vez de crear siempre una
+persona/usuario nueva. Hoy `admin`, `entrenador`, `jugador` (issue #250) y
+`tutor` (issue #251) tienen usuario/login y pantallas propias;
+`director_tecnico`, `tesorero` y `responsable_material` siguen catalogados
+como roles asignables pero sin ninguna pantalla ni permiso todavía.
 
 ### Admin
 

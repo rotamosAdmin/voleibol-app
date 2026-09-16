@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaFamilia, { type DatosFichaFamilia } from '@/app/admin/personas/familias/[id]/FichaFamilia'
-import { marcarContactoPrincipal, actualizarObservacionesFamilia } from '@/app/admin/personas/familias/[id]/actions'
+import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoJugador } from '@/app/admin/personas/familias/[id]/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/personas/familias/[id]/actions', () => ({
   marcarContactoPrincipal: vi.fn(),
   actualizarObservacionesFamilia: vi.fn(),
+  ficharComoJugador: vi.fn(),
 }))
 
 const DATOS_BASE: DatosFichaFamilia = {
@@ -26,6 +27,7 @@ const DATOS_BASE: DatosFichaFamilia = {
       esContactoPrincipal: true,
       activo: true,
       ultimoLoginEn: null,
+      esJugador: false,
     },
     {
       personaId: 'p2',
@@ -36,15 +38,19 @@ const DATOS_BASE: DatosFichaFamilia = {
       esContactoPrincipal: false,
       activo: true,
       ultimoLoginEn: null,
+      esJugador: true,
     },
   ],
   hijos: [{ id: 'h1', nombre: 'Lucía García' }],
+  personasVinculables: [],
+  equiposDisponibles: [],
 }
 
 beforeEach(() => {
   routerRefresh.mockReset()
   vi.mocked(marcarContactoPrincipal).mockReset().mockResolvedValue({ ok: true })
   vi.mocked(actualizarObservacionesFamilia).mockReset().mockResolvedValue({ ok: true })
+  vi.mocked(ficharComoJugador).mockReset().mockResolvedValue({ ok: true })
 })
 
 describe('FichaFamilia', () => {
@@ -121,5 +127,30 @@ describe('FichaFamilia', () => {
     await usuario.click(screen.getByRole('button', { name: '+ Añadir tutor' }))
     expect(screen.getByText('Añadir tutor')).toBeInTheDocument()
     expect(screen.getByLabelText('Nombre')).toBeInTheDocument()
+  })
+
+  it('un tutor que ya es jugador muestra el badge en vez del botón para ficharlo', () => {
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    expect(screen.getAllByText('Jugador').length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('button', { name: 'Fichar como jugador' }).length).toBeGreaterThan(0)
+  })
+
+  it('ficha a un tutor como jugador de un equipo seleccionado', async () => {
+    const usuario = userEvent.setup()
+    const datos: DatosFichaFamilia = {
+      ...DATOS_BASE,
+      equiposDisponibles: [{ id: 'e1', nombre: 'Alevín A', temporadaNombre: '2026/2027' }],
+    }
+    render(<FichaFamilia datos={datos} />)
+
+    await usuario.click(screen.getAllByRole('button', { name: 'Fichar como jugador' })[0])
+    const dialogo = screen.getByRole('dialog', { name: 'Fichar a Marta García como jugador' })
+
+    await usuario.selectOptions(within(dialogo).getByLabelText('Equipo'), 'e1')
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Fichar como jugador' }))
+
+    expect(ficharComoJugador).toHaveBeenCalledWith('p1', 'e1')
+    expect(routerRefresh).toHaveBeenCalled()
   })
 })

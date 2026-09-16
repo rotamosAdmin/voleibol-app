@@ -134,9 +134,25 @@ export default async function PaginaPersonas() {
             order by p.nombre`
         )
 
-        return { entrenadores, deportistas, familias, jugadoresDisponibles, error: null as { message: string } | null }
+        // Personas con usuario propio, para vincular como tutor de una familia
+        // nueva sin invitar a alguien duplicado (issue #304).
+        const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
+          `select p.id, p.nombre, u.email
+             from personas p
+             join usuarios u on u.persona_id = p.id
+            order by p.nombre`
+        )
+
+        return { entrenadores, deportistas, familias, jugadoresDisponibles, personasVinculables, error: null as { message: string } | null }
       }, usuarioId)
-    : { entrenadores: [] as Entrenador[], deportistas: [] as Deportista[], familias: [] as Familia[], jugadoresDisponibles: [] as { id: string; nombre: string }[], error: null as { message: string } | null }
+    : {
+        entrenadores: [] as Entrenador[],
+        deportistas: [] as Deportista[],
+        familias: [] as Familia[],
+        jugadoresDisponibles: [] as { id: string; nombre: string }[],
+        personasVinculables: [] as { id: string; nombre: string; email: string }[],
+        error: null as { message: string } | null,
+      }
 
   return (
     <PersonasExplorer
@@ -144,6 +160,7 @@ export default async function PaginaPersonas() {
       deportistasIniciales={datos.deportistas}
       familiasIniciales={datos.familias}
       jugadoresDisponibles={datos.jugadoresDisponibles ?? []}
+      personasVinculables={datos.personasVinculables ?? []}
       error={datos.error?.message ?? null}
     />
   )

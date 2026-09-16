@@ -123,6 +123,7 @@ function renderExplorer() {
       deportistasIniciales={DEPORTISTAS}
       familiasIniciales={FAMILIAS}
       jugadoresDisponibles={[]}
+      personasVinculables={[]}
       error={null}
     />
   )

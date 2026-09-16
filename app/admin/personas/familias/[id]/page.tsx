@@ -29,9 +29,13 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       es_contacto_principal: boolean
       activo: boolean
       ultimo_login_en: string | null
+      es_jugador: boolean
     }>(
       `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email,
-              ft.es_contacto_principal, u.activo, u.ultimo_login_en
+              ft.es_contacto_principal, u.activo, u.ultimo_login_en,
+              exists (
+                select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'jugador'
+              ) as es_jugador
          from familia_tutores ft
          join personas p on p.id = ft.persona_id
          join usuarios u on u.persona_id = p.id
@@ -50,6 +54,30 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       [id]
     )
 
+    // Personas con usuario propio que todavía no son tutoras de esta familia,
+    // para vincular como segundo/sucesivo tutor sin invitar a alguien
+    // duplicado (issue #304).
+    const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
+      `select p.id, p.nombre, u.email
+         from personas p
+         join usuarios u on u.persona_id = p.id
+        where not exists (
+          select 1 from familia_tutores ft where ft.familia_id = $1 and ft.persona_id = p.id
+        )
+        order by p.nombre`,
+      [id]
+    )
+
+    // Equipos del club, para fichar como jugador a un tutor que todavía no
+    // tiene ese rol (issue #304) — mismo insert en equipo_jugadores que
+    // `añadirJugadorAEquipo` de la ficha de equipo.
+    const { rows: equiposRows } = await client.query<{ id: string; nombre: string; temporada_nombre: string }>(
+      `select e.id, e.nombre, t.nombre as temporada_nombre
+         from equipos e
+         join temporadas t on t.id = e.temporada_id
+        order by t.nombre desc, e.nombre`
+    )
+
     return {
       familia: {
         id: familia.id,
@@ -66,8 +94,11 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         esContactoPrincipal: t.es_contacto_principal,
         activo: t.activo,
         ultimoLoginEn: t.ultimo_login_en,
+        esJugador: t.es_jugador,
       })),
       hijos: hijosRows.map((h) => ({ id: h.usuario_id, nombre: h.nombre })),
+      personasVinculables,
+      equiposDisponibles: equiposRows.map((e) => ({ id: e.id, nombre: e.nombre, temporadaNombre: e.temporada_nombre })),
     } satisfies DatosFichaFamilia
   }, usuarioId)
 

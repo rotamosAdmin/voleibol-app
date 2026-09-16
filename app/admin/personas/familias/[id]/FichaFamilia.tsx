@@ -14,6 +14,8 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import FormularioAnadirTutor from './FormularioAnadirTutor'
+import FormularioFicharJugador, { type EquipoDisponible } from './FormularioFicharJugador'
+import { type PersonaVinculable } from '../../SelectorPersonaExistente'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia } from './actions'
 
 export type DatosFichaFamilia = {
@@ -32,8 +34,11 @@ export type DatosFichaFamilia = {
     esContactoPrincipal: boolean
     activo: boolean
     ultimoLoginEn: string | null
+    esJugador: boolean
   }[]
   hijos: { id: string | null; nombre: string }[]
+  personasVinculables: PersonaVinculable[]
+  equiposDisponibles: EquipoDisponible[]
 }
 
 function iniciales(nombre: string) {
@@ -42,9 +47,10 @@ function iniciales(nombre: string) {
 
 export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
   const router = useRouter()
-  const { familia, tutores, hijos } = datos
+  const { familia, tutores, hijos, personasVinculables, equiposDisponibles } = datos
   const [modalTutorAbierto, setModalTutorAbierto] = useState(false)
   const [marcandoId, setMarcandoId] = useState<string | null>(null)
+  const [fichando, setFichando] = useState<{ personaId: string; nombre: string } | null>(null)
   const [editandoObs, setEditandoObs] = useState(false)
   const [observaciones, setObservaciones] = useState(familia.observaciones ?? '')
   const [guardandoObs, setGuardandoObs] = useState(false)
@@ -89,6 +95,22 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
           </button>
         ),
     },
+    {
+      id: 'jugador',
+      etiqueta: 'Jugador',
+      render: (t) =>
+        t.esJugador ? (
+          <StatusBadge label="Jugador" tono="info" />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setFichando({ personaId: t.personaId, nombre: t.nombre })}
+            className="font-body text-sm text-info hover:underline"
+          >
+            Fichar como jugador
+          </button>
+        ),
+    },
   ]
 
   return (
@@ -128,15 +150,28 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
               nombre={t.nombre}
               subtitulo={[t.telefono, t.email].filter(Boolean).join(' · ')}
               acciones={
-                !t.esContactoPrincipal && (
-                  <button
-                    type="button"
-                    disabled={marcandoId === t.personaId}
-                    onClick={() => alMarcarPrincipal(t.personaId)}
-                    className="font-body text-sm text-info hover:underline disabled:opacity-50"
-                  >
-                    Marcar como principal
-                  </button>
+                (!t.esContactoPrincipal || !t.esJugador) && (
+                  <div className="flex flex-wrap items-center justify-end gap-3">
+                    {!t.esContactoPrincipal && (
+                      <button
+                        type="button"
+                        disabled={marcandoId === t.personaId}
+                        onClick={() => alMarcarPrincipal(t.personaId)}
+                        className="font-body text-sm text-info hover:underline disabled:opacity-50"
+                      >
+                        Marcar como principal
+                      </button>
+                    )}
+                    {!t.esJugador && (
+                      <button
+                        type="button"
+                        onClick={() => setFichando({ personaId: t.personaId, nombre: t.nombre })}
+                        className="font-body text-sm text-info hover:underline"
+                      >
+                        Fichar como jugador
+                      </button>
+                    )}
+                  </div>
                 )
               }
             />
@@ -220,7 +255,21 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
 
       {modalTutorAbierto && (
         <Modal titulo="Añadir tutor" onCerrar={() => setModalTutorAbierto(false)}>
-          <FormularioAnadirTutor familiaId={familia.id} onCerrar={() => setModalTutorAbierto(false)} />
+          <FormularioAnadirTutor
+            familiaId={familia.id}
+            personasVinculables={personasVinculables}
+            onCerrar={() => setModalTutorAbierto(false)}
+          />
+        </Modal>
+      )}
+
+      {fichando && (
+        <Modal titulo={`Fichar a ${fichando.nombre} como jugador`} onCerrar={() => setFichando(null)}>
+          <FormularioFicharJugador
+            personaId={fichando.personaId}
+            equiposDisponibles={equiposDisponibles}
+            onCerrar={() => setFichando(null)}
+          />
         </Modal>
       )}
     </div>
