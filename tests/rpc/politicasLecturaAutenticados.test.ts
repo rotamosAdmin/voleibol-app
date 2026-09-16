@@ -197,6 +197,19 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
   })
 })
 
+describe('RLS en pgmigrations (issue #306) — sin policies, ni autenticado ni anónimo ven filas', () => {
+  it('pgmigrations: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado.from('pgmigrations').select('name')
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('pgmigrations').select('name')
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+})
+
 describe('policy "Cualquier autenticado puede reportar una incidencia" — vía PostgREST, sin fallback', () => {
   it('un usuario anónimo no puede insertar una incidencia general', async () => {
     const { error } = await clienteAnonimo().from('incidencias').insert({
