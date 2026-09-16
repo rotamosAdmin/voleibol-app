@@ -1,0 +1,125 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import FichaFamilia, { type DatosFichaFamilia } from '@/app/admin/personas/familias/[id]/FichaFamilia'
+import { marcarContactoPrincipal, actualizarObservacionesFamilia } from '@/app/admin/personas/familias/[id]/actions'
+
+const routerRefresh = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: routerRefresh }),
+}))
+
+vi.mock('@/app/admin/personas/familias/[id]/actions', () => ({
+  marcarContactoPrincipal: vi.fn(),
+  actualizarObservacionesFamilia: vi.fn(),
+}))
+
+const DATOS_BASE: DatosFichaFamilia = {
+  familia: { id: 'f1', nombre: 'Familia García López', activo: true, observaciones: null },
+  tutores: [
+    {
+      personaId: 'p1',
+      usuarioId: 'u1',
+      nombre: 'Marta García',
+      telefono: '600 123 123',
+      email: 'marta@email.com',
+      esContactoPrincipal: true,
+      activo: true,
+      ultimoLoginEn: null,
+    },
+    {
+      personaId: 'p2',
+      usuarioId: 'u2',
+      nombre: 'Antonio López',
+      telefono: '600 456 456',
+      email: 'antonio@email.com',
+      esContactoPrincipal: false,
+      activo: true,
+      ultimoLoginEn: null,
+    },
+  ],
+  hijos: [{ id: 'h1', nombre: 'Lucía García' }],
+}
+
+beforeEach(() => {
+  routerRefresh.mockReset()
+  vi.mocked(marcarContactoPrincipal).mockReset().mockResolvedValue({ ok: true })
+  vi.mocked(actualizarObservacionesFamilia).mockReset().mockResolvedValue({ ok: true })
+})
+
+describe('FichaFamilia', () => {
+  it('muestra el nombre agregado, el estado y el recuento de tutores/hijos en el header', () => {
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    expect(screen.getAllByText('Familia García López').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Activa').length).toBeGreaterThan(0)
+    expect(screen.getByText('2 tutores · 1 hijo')).toBeInTheDocument()
+  })
+
+  it('lista los tutores con su teléfono y email, marcando al contacto principal', () => {
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    expect(screen.getAllByText('Marta García').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Antonio López').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Principal').length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('button', { name: 'Marcar como principal' }).length).toBeGreaterThan(0)
+  })
+
+  it('marca a otro tutor como contacto principal al pulsar el botón', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    // DataTable monta a la vez la tabla (oculta por CSS) y las tarjetas
+    // móviles de renderMobile — ambas están en el DOM en jsdom, así que hay
+    // dos botones con el mismo texto.
+    await usuario.click(screen.getAllByRole('button', { name: 'Marcar como principal' })[0])
+
+    expect(marcarContactoPrincipal).toHaveBeenCalledWith('f1', 'p2')
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('lista los hijos con enlace a su ficha de deportista', () => {
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    const enlace = screen.getByRole('link', { name: /Lucía García/ })
+    expect(enlace).toHaveAttribute('href', '/admin/personas/deportistas/h1')
+  })
+
+  it('sin hijos, muestra el EmptyState correspondiente', () => {
+    render(<FichaFamilia datos={{ ...DATOS_BASE, hijos: [] }} />)
+
+    expect(screen.getByText('Sin hijos vinculados')).toBeInTheDocument()
+  })
+
+  it('sin observaciones, muestra el EmptyState con botón para añadir', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    expect(screen.getByText('Sin observaciones')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+  })
+
+  it('guarda las observaciones editadas', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaFamilia datos={{ ...DATOS_BASE, familia: { ...DATOS_BASE.familia, observaciones: 'Nota inicial' } }} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    const textarea = screen.getByPlaceholderText('Notas sobre esta familia…')
+    await usuario.clear(textarea)
+    await usuario.type(textarea, 'Nota actualizada')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarObservacionesFamilia).toHaveBeenCalledWith('f1', 'Nota actualizada')
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('abre el modal de añadir tutor al pulsar la acción del bloque Tutores', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaFamilia datos={DATOS_BASE} />)
+
+    await usuario.click(screen.getByRole('button', { name: '+ Añadir tutor' }))
+    expect(screen.getByText('Añadir tutor')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre')).toBeInTheDocument()
+  })
+})

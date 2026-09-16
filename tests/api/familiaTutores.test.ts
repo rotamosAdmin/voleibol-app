@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import nodemailer from 'nodemailer'
+import { POST } from '@/app/api/familias/[id]/tutores/route'
+import { clienteComo } from '../setup/clienteComo'
+import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+
+// Añadir un segundo tutor a una familia ya existente (issue #303) — mismo
+// mecanismo de invitación que tests/api/familias.test.ts (issue #302), pero
+// sin crear una familia nueva: solo la fila en familia_tutores, siempre
+// como contacto no principal.
+vi.mock('nodemailer', () => ({
+  default: { createTransport: vi.fn() },
+}))
+vi.mock('@/lib/origenPeticion', () => ({
+  origenActual: async () => 'https://club.test',
+}))
+
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+
+beforeEach(() => {
+  sendMail.mockClear()
+})
+
+async function personaIdDe(usuarioId: string): Promise<string> {
+  const { data } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
+  return data!.persona_id
+}
+
+async function crearFamiliaDePrueba() {
+  const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
+  const tutorUsuarioId = await crearPerfilDePrueba(`tutor-${randomUUID()}@test.local`, { rol: 'tutor' })
+  const hijoPersonaId = await personaIdDe(hijoUsuarioId)
+  const tutorPersonaId = await personaIdDe(tutorUsuarioId)
+
+  const familiaId = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string }>('insert into familias (club_id) values (club_unico_id()) returning id')
+    const id = rows[0].id
+    await client.query('insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)', [
+      id,
+      tutorPersonaId,
+    ])
+    await client.query('insert into familiares_jugador (familia_id, persona_jugador_id) values ($1, $2)', [id, hijoPersonaId])
+    return id
+  })
+
+  return { familiaId, tutorUsuarioId, hijoUsuarioId }
+}
+
+async function borrarFamiliaDePrueba(familiaId: string, ...usuarioIds: string[]) {
+  for (const id of usuarioIds) await borrarUsuarioDePrueba(id)
+  await conTransaccion(async (client) => {
+    await client.query('delete from familias where id = $1', [familiaId])
+  })
+}
+
+function construirPeticionTutor(body: unknown): Request {
+  return new Request('http://localhost/api/test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+async function invitarTutorComo(usuario: 'admin' | 'entrenadorPrincipal', familiaId: string, body: unknown) {
+  const token = await clienteComo(usuario)
+  return almacenCookiePeticion.run(construirCookieSesion(token), () =>
+    POST(construirPeticionTutor(body), { params: Promise.resolve({ id: familiaId }) })
+  )
+}
+
+describe('POST /api/familias/[id]/tutores', () => {
+  it('un admin puede añadir un segundo tutor a una familia existente, sin marcarlo como contacto principal', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    const email = `segundo-tutor-${randomUUID()}@test.local`
+
+    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, email })
+    expect(response.status).toBe(200)
+
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, persona_id, personas(persona_roles(rol))')
+      .eq('email', email)
+      .maybeSingle()
+    expect(perfil).not.toBeNull()
+    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['tutor'])
+
+    const { data: vinculo } = await admin
+      .from('familia_tutores')
+      .select('familia_id, es_contacto_principal')
+      .eq('persona_id', perfil!.persona_id)
+      .single()
+    expect(vinculo?.familia_id).toBe(familiaId)
+    expect(vinculo?.es_contacto_principal).toBe(false)
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(email)
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, perfil!.id)
+  })
+
+  it('una familia inexistente devuelve 404', async () => {
+    const response = await invitarTutorComo('admin', randomUUID(), {
+      nombre: 'Tutor de prueba',
+      email: `otro-${randomUUID()}@test.local`,
+    })
+
+    expect(response.status).toBe(404)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('un entrenador (no admin) no puede añadir un tutor', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+
+    const response = await invitarTutorComo('entrenadorPrincipal', familiaId, {
+      nombre: 'Tutor de prueba',
+      email: `otro-${randomUUID()}@test.local`,
+    })
+
+    expect(response.status).toBe(403)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
+  })
+
+  it('sin sesión no se puede añadir un tutor', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+
+    const response = await peticionSinSesion(
+      (request) => POST(request, { params: Promise.resolve({ id: familiaId }) }),
+      { method: 'POST', body: { nombre: 'Tutor de prueba', email: `otro-${randomUUID()}@test.local` } }
+    )
+
+    expect(response.status).toBe(401)
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
+  })
+})
