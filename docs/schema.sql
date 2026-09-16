@@ -58,6 +58,7 @@ ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p
 
 CREATE OR REPLACE FUNCTION "public"."app_current_user_id"() RETURNS "uuid"
     LANGUAGE "sql" STABLE
+    SET "search_path" TO 'public'
     AS $$
   select nullif(current_setting('app.current_user_id', true), '')::uuid
 $$;
@@ -2584,8 +2585,7 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "service_role";
 
 
@@ -2596,151 +2596,136 @@ GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "anon";
-GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."club_unico_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
 
 
+REVOKE ALL ON FUNCTION "public"."entrenadores_activos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "anon";
-GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "anon";
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "anon";
-GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."es_admin"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "anon";
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "anon";
-GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "anon";
-GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "anon";
-GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."registrar_cambio_balones"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "anon";
-GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "anon";
-GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "anon";
-GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."temporada_activa_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "service_role";
 
 

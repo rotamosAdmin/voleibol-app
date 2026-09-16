@@ -144,7 +144,7 @@ de las cuatro columnas lleva validación de formato ni `UNIQUE`. `foto_url`
 se rellena subiendo la imagen a un bucket de Storage nuevo (`personas`)
 desde el servidor con `crearClienteSupabaseAdmin()`, mismo patrón que
 `incidencias` (sub-issue 120.5, issue #181) — ver más abajo, sección
-"Supabase SDK", sobre por qué ese bucket no existe en Supabase local.
+"Supabase SDK", sobre el estado de ese bucket en Supabase local.
 
 `actualizarDatosPersona()` edita además `usuarios.email` (el de login,
 issue #297): antes de la #280 era el único email editable desde
@@ -293,6 +293,61 @@ Principios:
   hace. Si una tabla tiene una policy pensada para "solo el admin" o "solo
   el propio usuario", esa misma condición debe replicarse explícitamente en
   el código antes de escribir.
+
+**GRANT EXECUTE en funciones RPC (issue #308, avisos Supabase):** por
+defecto Supabase concede `EXECUTE` a `anon` y `authenticated` en toda
+función nueva de `public`. La mayoría de las funciones `SECURITY DEFINER`
+de esta app solo se invocan por SQL directo dentro de `lib/db/` (dueño de
+tablas) — nunca vía PostgREST — así que ese grant por defecto es superficie
+de ataque innecesaria y se revoca explícitamente (migración
+`1789572393799_revocar-execute-rpc-funciones-internas`). Solo mantienen
+`EXECUTE` en `anon` las que sí se siguen llamando vía `.rpc()` desde el
+servidor con la anon key, tras comprobar ya la sesión propia de la app:
+`balones_disponibles_cancha`, `comprobar_conflicto_horario`,
+`cuadrante_entrenamientos_puntuales`, `entrenadores_activos`,
+`nombres_usuarios`, `sesion_sigue_en_conflicto` (siguen apareciendo en el
+linter de Supabase como riesgo aceptado a propósito, no un olvido).
+`authenticated` no se concede nunca: ese rol de Supabase Auth no existe en
+el modelo de identidad propia de la app, así que conservarlo sería un
+grant muerto. Al crear una función `SECURITY DEFINER` nueva, revisar si de
+verdad necesita ser alcanzable vía `.rpc()` y, si no, revocarle `EXECUTE`
+de `anon`/`authenticated` en la misma migración que la crea.
+
+**Trampa: revocar de `anon`/`authenticated` no basta — hay que revocar de
+`PUBLIC` (issue #308).** Postgres concede `EXECUTE` a `PUBLIC` por defecto
+al crear cualquier función, y todo rol — `anon` y `authenticated`
+incluidos — es miembro implícito de `PUBLIC`. `docs/schema.sql` nunca tuvo
+un `REVOKE ALL ... FROM PUBLIC` para ninguna función, así que un
+`REVOKE EXECUTE ... FROM anon, authenticated` sin más deja el acceso
+intacto por la vía de `PUBLIC` (comprobado con
+`information_schema.routine_privileges` tras aplicar la primera versión de
+esta migración: `anon`/`authenticated` seguían listados como `PUBLIC`).
+Migración de corrección:
+`1789578073310_revocar-execute-public-funciones-security-definer`. Al
+restringir una función `SECURITY DEFINER`, revocar siempre `EXECUTE` de
+`PUBLIC` explícitamente — revocar solo de roles concretos no es
+suficiente.
+
+**Segunda trampa: una función usada dentro de una policy de RLS necesita
+`EXECUTE` aunque nadie la llame vía `.rpc()` (issue #308).** `es_admin()` y
+`puede_reportar_incidencia()` no aparecían en ningún grep de `.rpc(` sobre
+`app/`/`lib/`, pero sí se invocan dentro de expresiones `USING`/`WITH
+CHECK` de policies (`docs/schema.sql`: 16 policies con `es_admin()`, la de
+`incidencias` con `puede_reportar_incidencia()`). Postgres evalúa esas
+expresiones con el rol que ejecuta la consulta — para cualquier tabla con
+RLS leída vía PostgREST eso es `anon` o `authenticated` — así que ese rol
+necesita `EXECUTE` sobre la función para que la policy pueda evaluarse,
+aunque el resultado sea siempre `false` (sin identidad propia). Revocarles
+`EXECUTE` no las protege de nada (siguen sin devolver datos reales) pero sí
+rompe el contrato de `tests/rpc/politicasLecturaAutenticados.test.ts`:
+un cliente PostgREST debe ver 0 filas, nunca un error de permisos
+(`42501 permission denied for function es_admin`). Migración de
+corrección: `1789578346840_restaurar-execute-funciones-usadas-en-rls`
+(restaura `EXECUTE` en `anon`/`authenticated`, no en `PUBLIC`). Antes de
+revocar `EXECUTE` de una función `SECURITY DEFINER`, comprobar también que
+no aparezca dentro de ninguna expresión `USING`/`WITH CHECK` de
+`docs/schema.sql` — no basta con buscar llamadas `.rpc()` en el código de
+la app.
 
 ---
 
@@ -450,11 +505,27 @@ servidor (`crearClienteSupabaseServidor()`) para las RPC de lectura todavía
 sin migrar a `lib/db/` — ver `docs/ARCHITECTURE.md`, sección "Server
 Actions".
 
-Ni `incidencias` ni `personas` (buckets de Storage) existen en Supabase
-local — se crean a mano en el dashboard de Producción, fuera de cualquier
-control de versiones (ver `docs/TODO.md`, "Configurar el bucket de Storage
-'incidencias' en Supabase local"). Por eso los tests mockean
-`crearClienteSupabaseAdmin()` en vez de subir de verdad.
+Ambos buckets se crearon a mano en el dashboard de Producción, fuera de
+cualquier control de versiones — la migración
+`1789579454309_corregir-listado-publico-buckets-storage` (issue #308) crea
+ahora el registro de `storage.buckets` que faltaba en Supabase local
+(`ON CONFLICT DO NOTHING`, sin efecto en Producción, donde ya existía).
+Sigue faltando en local la policy de INSERT de `personas` (la de
+`incidencias` sí llegó con la baseline congelada de
+`supabase/migrations/`) y los tests siguen mockeando
+`crearClienteSupabaseAdmin()` en vez de subir de verdad — ver
+`docs/TODO.md`, "Configurar los buckets de Storage...".
+
+**`public_bucket_allows_listing` (issue #308, avisos Supabase):** ambos
+buckets son públicos — Supabase sirve
+`/storage/v1/object/public/<bucket>/<ruta>` sin comprobar RLS, así que no
+necesitan ninguna policy de SELECT sobre `storage.objects` para que
+`getPublicUrl()` funcione. La policy `"Cualquiera puede ver fotos de
+<bucket>"` (`USING (bucket_id = '<bucket>')`) que sí tenían permitía
+además **listar** todos los ficheros del bucket — nadie en la app hace
+`.list()` ni lee con un cliente anon/authenticated, así que esa policy
+solo era superficie de enumeración innecesaria. La migración de arriba la
+retira (`DROP POLICY IF EXISTS`) en ambos buckets.
 
 ---
 

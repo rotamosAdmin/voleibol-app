@@ -210,6 +210,56 @@ describe('RLS en pgmigrations (issue #306) — sin policies, ni autenticado ni a
   })
 })
 
+describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)', () => {
+  // club_unico_id no se llama por `.rpc()` en ningún sitio ni aparece en
+  // ninguna expresión USING/WITH CHECK de una policy de RLS (solo como
+  // DEFAULT de columna, evaluado por lib/db/, dueño de las tablas) — la
+  // migración 1789572393799_revocar-execute-rpc-funciones-internas +
+  // 1789578073310_revocar-execute-public-funciones-security-definer le
+  // revocan EXECUTE de anon/authenticated/PUBLIC sin ningún efecto
+  // colateral. Si vuelve a ser alcanzable, es que algo ha reabierto la
+  // superficie que cerró la issue #308.
+  it('club_unico_id: ni autenticado ni anónimo pueden invocarla vía PostgREST', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('club_unico_id')
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('club_unico_id')
+    expect(errorAuth).not.toBeNull()
+  })
+
+  // entrenadores_activos sí se sigue llamando vía `.rpc()` con la anon key
+  // desde el servidor (tras comprobar la sesión propia de la app), así que
+  // debe seguir siendo ejecutable por anon a propósito; authenticated es un
+  // grant muerto en este modelo de identidad propia y se revoca igual.
+  it('entrenadores_activos: anónimo sí puede invocarla (a propósito), autenticado no', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('entrenadores_activos')
+    expect(errorAnon).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('entrenadores_activos')
+    expect(errorAuth).not.toBeNull()
+  })
+
+  // es_admin no se llama vía `.rpc()`, pero SÍ dentro de expresiones
+  // USING/WITH CHECK de 16 policies de RLS (docs/schema.sql) — Postgres
+  // evalúa esas expresiones con el rol que hace la consulta, así que
+  // anon/authenticated necesitan EXECUTE para que la policy pueda
+  // evaluarse (aunque el resultado siempre sea "false" para ellos, sin
+  // identidad propia). Revocarla rompía el contrato de este fichero
+  // (0 filas, nunca un error 42501) — ver
+  // 1789578346840_restaurar-execute-funciones-usadas-en-rls. Queda como
+  // riesgo aceptado a propósito en el linter de Supabase, no un olvido.
+  it('es_admin: sigue siendo invocable por anónimo y autenticado (lo exige RLS)', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('es_admin')
+    expect(errorAnon).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('es_admin')
+    expect(errorAuth).toBeNull()
+  })
+})
+
 describe('policy "Cualquier autenticado puede reportar una incidencia" — vía PostgREST, sin fallback', () => {
   it('un usuario anónimo no puede insertar una incidencia general', async () => {
     const { error } = await clienteAnonimo().from('incidencias').insert({
