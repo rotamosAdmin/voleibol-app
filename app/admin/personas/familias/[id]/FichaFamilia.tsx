@@ -1,0 +1,228 @@
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { ArrowLeft, Users, Home, ChevronRight, FileText } from 'lucide-react'
+import PersonHeader from '@/components/ui/PersonHeader'
+import InfoBlock from '@/components/ui/InfoBlock'
+import EmptyState from '@/components/ui/EmptyState'
+import StatusBadge from '@/components/ui/StatusBadge'
+import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import DataCard from '@/components/ui/DataCard'
+import Modal from '@/components/ui/Modal'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import FormularioAnadirTutor from './FormularioAnadirTutor'
+import { marcarContactoPrincipal, actualizarObservacionesFamilia } from './actions'
+
+export type DatosFichaFamilia = {
+  familia: {
+    id: string
+    nombre: string
+    activo: boolean
+    observaciones: string | null
+  }
+  tutores: {
+    personaId: string
+    usuarioId: string
+    nombre: string
+    telefono: string | null
+    email: string
+    esContactoPrincipal: boolean
+    activo: boolean
+    ultimoLoginEn: string | null
+  }[]
+  hijos: { id: string | null; nombre: string }[]
+}
+
+function iniciales(nombre: string) {
+  return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+}
+
+export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
+  const router = useRouter()
+  const { familia, tutores, hijos } = datos
+  const [modalTutorAbierto, setModalTutorAbierto] = useState(false)
+  const [marcandoId, setMarcandoId] = useState<string | null>(null)
+  const [editandoObs, setEditandoObs] = useState(false)
+  const [observaciones, setObservaciones] = useState(familia.observaciones ?? '')
+  const [guardandoObs, setGuardandoObs] = useState(false)
+
+  const contactoPrincipal = tutores.find((t) => t.esContactoPrincipal) ?? tutores[0] ?? null
+
+  async function alMarcarPrincipal(personaId: string) {
+    setMarcandoId(personaId)
+    const resultado = await marcarContactoPrincipal(familia.id, personaId)
+    setMarcandoId(null)
+    if (resultado.ok) router.refresh()
+  }
+
+  async function alGuardarObservaciones() {
+    setGuardandoObs(true)
+    const resultado = await actualizarObservacionesFamilia(familia.id, observaciones)
+    setGuardandoObs(false)
+    if (resultado.ok) {
+      setEditandoObs(false)
+      router.refresh()
+    }
+  }
+
+  const columnasTutores: DataTableColumna<DatosFichaFamilia['tutores'][number]>[] = [
+    { id: 'nombre', etiqueta: 'Nombre', render: (t) => t.nombre },
+    { id: 'telefono', etiqueta: 'Teléfono', render: (t) => t.telefono ?? '—' },
+    { id: 'email', etiqueta: 'Email', render: (t) => t.email },
+    {
+      id: 'principal',
+      etiqueta: 'Contacto principal',
+      render: (t) =>
+        t.esContactoPrincipal ? (
+          <StatusBadge label="Principal" tono="exito" />
+        ) : (
+          <button
+            type="button"
+            disabled={marcandoId === t.personaId}
+            onClick={() => alMarcarPrincipal(t.personaId)}
+            className="font-body text-sm text-info hover:underline disabled:opacity-50"
+          >
+            Marcar como principal
+          </button>
+        ),
+    },
+  ]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link href="/admin/personas" className="flex w-fit items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Volver a la lista
+      </Link>
+
+      <PersonHeader
+        foto={null}
+        iniciales={iniciales(familia.nombre)}
+        estadoLabel={familia.activo ? 'Activa' : 'Inactiva'}
+        activo={familia.activo}
+        nombre={familia.nombre}
+        subtitulo={`${tutores.length} tutor${tutores.length === 1 ? '' : 'es'} · ${hijos.length} hijo${hijos.length === 1 ? '' : 's'}`}
+        telefono={contactoPrincipal?.telefono}
+        email={contactoPrincipal?.email}
+      />
+
+      <InfoBlock
+        icono={<Users size={18} aria-hidden="true" />}
+        titulo="Tutores"
+        accion={{ label: '+ Añadir tutor', onClick: () => setModalTutorAbierto(true) }}
+      >
+        <DataTable
+          columnas={columnasTutores}
+          filas={tutores}
+          claveFila={(t) => t.personaId}
+          renderMobile={(t) => (
+            <DataCard
+              variante="compacta"
+              foto={null}
+              iniciales={iniciales(t.nombre)}
+              estadoLabel={t.esContactoPrincipal ? 'Principal' : 'Tutor'}
+              tono={t.esContactoPrincipal ? 'exito' : 'neutral'}
+              nombre={t.nombre}
+              subtitulo={[t.telefono, t.email].filter(Boolean).join(' · ')}
+              acciones={
+                !t.esContactoPrincipal && (
+                  <button
+                    type="button"
+                    disabled={marcandoId === t.personaId}
+                    onClick={() => alMarcarPrincipal(t.personaId)}
+                    className="font-body text-sm text-info hover:underline disabled:opacity-50"
+                  >
+                    Marcar como principal
+                  </button>
+                )
+              }
+            />
+          )}
+          estadoVacio={<p className="text-sm font-body text-text-secondary">Esta familia no tiene ningún tutor vinculado.</p>}
+        />
+      </InfoBlock>
+
+      <InfoBlock icono={<Home size={18} aria-hidden="true" />} titulo="Hijos">
+        {hijos.length === 0 ? (
+          <EmptyState
+            compacta
+            icono={<Home size={32} className="text-club" />}
+            titulo="Sin hijos vinculados"
+            descripcion="Esta familia todavía no tiene ningún deportista vinculado."
+          />
+        ) : (
+          <div className="flex flex-col divide-y divide-line">
+            {hijos.map((hijo) =>
+              hijo.id ? (
+                <Link
+                  key={hijo.id}
+                  href={`/admin/personas/deportistas/${hijo.id}`}
+                  className="flex items-center justify-between gap-2 py-2 font-body text-sm text-info hover:underline"
+                >
+                  {hijo.nombre}
+                  <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                </Link>
+              ) : (
+                <p key={hijo.nombre} className="py-2 font-body text-sm text-ink">
+                  {hijo.nombre}
+                </p>
+              )
+            )}
+          </div>
+        )}
+      </InfoBlock>
+
+      <InfoBlock icono={<FileText size={18} aria-hidden="true" />} titulo="Observaciones">
+        {editandoObs ? (
+          <div className="flex flex-col gap-3">
+            <textarea
+              value={observaciones}
+              onChange={(e) => setObservaciones(e.target.value)}
+              rows={3}
+              className="rounded-lg border border-line p-3 text-sm font-body focus:border-club focus:outline-none"
+              placeholder="Notas sobre esta familia…"
+            />
+            <div className="flex justify-end gap-2">
+              <SecondaryButton
+                type="button"
+                onClick={() => {
+                  setObservaciones(familia.observaciones ?? '')
+                  setEditandoObs(false)
+                }}
+              >
+                Cancelar
+              </SecondaryButton>
+              <PrimaryButton type="button" disabled={guardandoObs} onClick={alGuardarObservaciones}>
+                {guardandoObs ? 'Guardando…' : 'Guardar'}
+              </PrimaryButton>
+            </div>
+          </div>
+        ) : familia.observaciones ? (
+          <div className="flex items-start justify-between gap-3">
+            <p className="font-body text-sm text-ink">{familia.observaciones}</p>
+            <button type="button" onClick={() => setEditandoObs(true)} className="shrink-0 font-body text-sm text-info hover:underline">
+              Editar
+            </button>
+          </div>
+        ) : (
+          <EmptyState
+            compacta
+            icono={<FileText size={32} className="text-club" />}
+            titulo="Sin observaciones"
+            descripcion="Todavía no hay ninguna nota sobre esta familia."
+            primario={{ label: 'Añadir', onClick: () => setEditandoObs(true) }}
+          />
+        )}
+      </InfoBlock>
+
+      {modalTutorAbierto && (
+        <Modal titulo="Añadir tutor" onCerrar={() => setModalTutorAbierto(false)}>
+          <FormularioAnadirTutor familiaId={familia.id} onCerrar={() => setModalTutorAbierto(false)} />
+        </Modal>
+      )}
+    </div>
+  )
+}

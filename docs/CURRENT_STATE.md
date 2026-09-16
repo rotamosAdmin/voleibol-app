@@ -294,19 +294,25 @@ Familias:
   subir foto de perfil (issue #280 — bucket de Storage `personas`, mismo
   patrón server-side que las fotos de incidencias), activar/desactivar
   perfiles y reenviar el enlace de restablecimiento de contraseña, para
-  cualquiera de las tres pestañas. El email de login (`usuarios.email`) y
-  el de contacto (`personas.email`) son campos distintos: el de login es
+  Entrenadores y Deportistas. El email de login (`usuarios.email`) y el de
+  contacto (`personas.email`) son campos distintos: el de login es
   obligatorio y único (valida duplicados); el de contacto es opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
-  `incidencias.reportado_por`) — Deportistas y Familias muestran "—", sin
-  relación incidencia↔jugador/familia todavía
+  `incidencias.reportado_por`) — Deportistas muestra "—", sin relación
+  incidencia↔jugador todavía
 - Alimenta la lista de "jugadores disponibles" para fichar por equipo
   (ficha de equipo, Admin)
-- En Entrenadores y Deportistas, tanto la fila/tarjeta (`ChevronRight`,
-  prop `filaHref` de `DataTable`) como el lápiz de acciones rápidas llevan
-  a la ficha dedicada — el lápiz ya no abre ningún modal ahí, solo en
-  Familias (sin ficha todavía), que sigue usando
-  `ModalEditarDatosPersonales` directamente desde la lista
+- En las tres pestañas, tanto la fila/tarjeta (`ChevronRight`, prop
+  `filaHref` de `DataTable`) como el lápiz de acciones rápidas llevan a la
+  ficha dedicada — el lápiz ya no abre ningún modal en ninguna pestaña
+- Familias: fila agrupada por unidad familiar (issue #303, F-005.4), no una
+  por tutor — columnas Familia (nombre agregado "Familia
+  &lt;apellidos de los tutores&gt;", ver `lib/familia/nombreFamilia.ts`),
+  Hijos, Equipos, Contacto principal, Estado. Activar/desactivar
+  (`alternarActivoFamilia`) alterna `familias.activo` **y en cascada**
+  `usuarios.activo` de todos sus tutores en la misma transacción — no hay
+  botón de restablecer contraseña en la fila (puede haber varios tutores,
+  cada uno con su propio login; eso se hace desde la ficha)
 
 ### Ficha de entrenador
 
@@ -365,6 +371,38 @@ la ficha de Entrenador):
   (sin sistema de estadísticas individuales) y la nota "Observaciones" del
   mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco
   hay columna de parentesco (Madre/Padre) en `familiares_jugador`
+
+### Ficha de familia
+
+**Estado:** Implementado (issue #303, épica #24 F-005.4)
+
+`/admin/personas/familias/[id]` — navegable desde la fila de la pestaña
+Familias (fila completa o el lápiz de acciones rápidas). Familia ya no se
+trata como una persona con un único nombre/email (issue #302: unidad
+`familias` + `familia_tutores`, separada del rol `tutor` de cada persona
+que la compone), así que no reutiliza `PersonHeader` tal cual: sus props
+(`nombre`, `subtitulo`, `telefono`, `email`) se rellenan con el nombre
+agregado, el recuento de tutores/hijos y los datos del tutor marcado como
+contacto principal, en vez de los de una única persona.
+
+- `InfoBlock` "Tutores" (`DataTable`: nombre, teléfono, email, contacto
+  principal con botón "Marcar como principal" — `marcarContactoPrincipal()`
+  desmarca al resto en la misma transacción, por el índice único parcial
+  `familia_tutores_un_contacto_principal`) con acción "+ Añadir tutor"
+  (`POST /api/familias/[id]/tutores`, mismo mecanismo de invitación que
+  `POST /api/familias` pero sin crear familia nueva, `es_contacto_principal
+  = false` siempre)
+- `InfoBlock` "Hijos" (enlace a su ficha de deportista, igual que el bloque
+  de hermanos de la ficha de Deportista)
+- `InfoBlock` "Observaciones" (`familias.observaciones`, issue #302),
+  editable in situ (`actualizarObservacionesFamilia()`)
+- Tarjetas de totales, pestañas Historial/Incidencias/Documentación, DNI
+  del responsable, dirección y teléfono adicional del mockup F054 quedan
+  fuera de alcance: no hay tabla que los respalde
+- `app/admin/personas/deportistas/[id]/FichaDeportista.tsx` (bloque
+  "Relación familiar"/"Familia") ya leía tutores vía el modelo nuevo
+  (`familia_tutores` + `familiares_jugador`) desde la propia issue #302, sin
+  cambios adicionales en la #303
 
 ---
 

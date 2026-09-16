@@ -15,8 +15,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import FormularioEntrenador from './FormularioEntrenador'
 import FormularioJugador from './FormularioJugador'
 import FormularioFamilia from './FormularioFamilia'
-import ModalEditarDatosPersonales from './ModalEditarDatosPersonales'
-import { alternarActivoPersona, enviarEnlaceRestablecerContrasenaPersona } from './actions'
+import { alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from './actions'
 
 export type Entrenador = {
   id: string
@@ -50,23 +49,29 @@ export type Deportista = {
   temporadas: string[]
 }
 
-export type Familia = {
-  id: string
+export type TutorFamilia = {
   nombre: string
   telefono: string | null
-  dni: string | null
-  email_contacto: string | null
-  direccion: string | null
-  foto_url: string | null
   email: string
+  esContactoPrincipal: boolean
+}
+
+export type Familia = {
+  id: string
+  /** Agregado — "Familia <apellidos de los tutores>" (ver lib/familia/nombreFamilia.ts). */
+  nombre: string
   activo: boolean
-  ultimo_login_en: string | null
+  tutores: TutorFamilia[]
+  contactoPrincipal: TutorFamilia | null
   hijos: string[]
   equipos: string[]
   temporadas: string[]
 }
 
-type Persona = Entrenador | Deportista | Familia
+// Familia queda fuera de esta unión (issue #303): ya no es una fila por
+// persona con email/estado propios, sino una unidad con varios tutores — se
+// gestiona con sus propias funciones de filtrado/columnas/acciones más abajo.
+type Persona = Entrenador | Deportista
 
 type PersonasExplorerProps = {
   entrenadoresIniciales: Entrenador[]
@@ -90,6 +95,16 @@ function coincideBusqueda(nombre: string, email: string, busqueda: string) {
   return nombre.toLowerCase().includes(q) || email.toLowerCase().includes(q)
 }
 
+function coincideBusquedaFamilia(familia: Familia, busqueda: string) {
+  if (!busqueda.trim()) return true
+  const q = busqueda.trim().toLowerCase()
+  return (
+    familia.nombre.toLowerCase().includes(q) ||
+    familia.hijos.some((h) => h.toLowerCase().includes(q)) ||
+    familia.tutores.some((t) => t.nombre.toLowerCase().includes(q) || t.email.toLowerCase().includes(q))
+  )
+}
+
 function opcionesDe(valores: (string | null)[], etiquetaTodos: string) {
   const unicos = Array.from(new Set(valores.filter((v): v is string => !!v))).sort()
   return [{ value: TODOS, label: etiquetaTodos }, ...unicos.map((v) => ({ value: v, label: v }))]
@@ -107,7 +122,6 @@ export default function PersonasExplorer({
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
   const [modalAltaAbierto, setModalAltaAbierto] = useState(false)
-  const [edicion, setEdicion] = useState<Persona | null>(null)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
   const [enlaceEnviadoId, setEnlaceEnviadoId] = useState<string | null>(null)
 
@@ -146,7 +160,7 @@ export default function PersonasExplorer({
     () =>
       familiasIniciales.filter(
         (f) =>
-          coincideBusqueda(f.nombre, f.email, busqueda) &&
+          coincideBusquedaFamilia(f, busqueda) &&
           (filtros.equipo === TODOS || f.equipos.includes(filtros.equipo)) &&
           (filtros.temporada === TODOS || f.temporadas.includes(filtros.temporada)) &&
           (filtros.estado === TODOS || (filtros.estado === 'activo') === f.activo)
@@ -170,11 +184,9 @@ export default function PersonasExplorer({
             // Entrenadores (issue #297) y Deportistas (issue #300) tienen
             // ficha dedicada — el lápiz lleva ahí igual que la fila, en vez
             // de editar en un modal sobre la lista; los campos solo se
-            // editan ya desde la ficha. Familias aún no tiene ficha, sigue
-            // con el modal.
+            // editan ya desde la ficha.
             if (pestana === 'entrenadores') router.push(`/admin/personas/entrenadores/${persona.id}`)
-            else if (pestana === 'deportistas') router.push(`/admin/personas/deportistas/${persona.id}`)
-            else setEdicion(persona)
+            else router.push(`/admin/personas/deportistas/${persona.id}`)
           }}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
           aria-label="Editar"
@@ -215,6 +227,89 @@ export default function PersonasExplorer({
           {persona.activo ? <Trash2 size={16} /> : <RotateCcw size={16} />}
         </button>
       </>
+    )
+  }
+
+  // Familia ya no es una persona con email/estado propios (issue #303): el
+  // lápiz siempre lleva a la ficha nueva, y activar/desactivar alterna
+  // familias.activo en cascada sobre todos sus tutores — no tiene sentido
+  // "restablecer contraseña" en la fila cuando puede haber varios tutores.
+  function accionesFilaFamilia(familia: Familia) {
+    const enviando = procesandoId === familia.id
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => router.push(`/admin/personas/familias/${familia.id}`)}
+          className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
+          aria-label="Editar"
+        >
+          <Pencil size={16} />
+        </button>
+        <button
+          type="button"
+          disabled={enviando}
+          onClick={async () => {
+            setProcesandoId(familia.id)
+            const resultado = await alternarActivoFamilia(familia.id, !familia.activo)
+            setProcesandoId(null)
+            if (resultado.ok) router.refresh()
+          }}
+          className={`rounded-lg p-1.5 hover:bg-marfil disabled:opacity-50 ${familia.activo ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
+          aria-label={familia.activo ? 'Desactivar' : 'Reactivar'}
+          title={familia.activo ? 'Desactivar' : 'Reactivar'}
+        >
+          {familia.activo ? <Trash2 size={16} /> : <RotateCcw size={16} />}
+        </button>
+      </>
+    )
+  }
+
+  function celdaFamilia(familia: Familia) {
+    return (
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-info/10 text-xs font-medium text-info">
+          {iniciales(familia.nombre)}
+        </div>
+        <div>
+          <p className="font-medium text-ink">{familia.nombre}</p>
+          {familia.hijos.length > 0 && <p className="text-xs text-text-secondary">{familia.hijos.join(', ')}</p>}
+        </div>
+      </div>
+    )
+  }
+
+  function celdaContactoPrincipal(familia: Familia) {
+    if (!familia.contactoPrincipal) return <span className="text-text-secondary">—</span>
+    return (
+      <div>
+        <p className="font-medium text-ink">{familia.contactoPrincipal.nombre}</p>
+        <p className="text-xs text-text-secondary">
+          {[familia.contactoPrincipal.telefono, familia.contactoPrincipal.email].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+    )
+  }
+
+  function tarjetaMovilFamilia(familia: Familia) {
+    const datos: DataCardDato[] = [{ icono: <Users size={16} />, etiqueta: 'Hijos', valor: familia.hijos.join(', ') || '—' }]
+    if (familia.contactoPrincipal) {
+      datos.push({ icono: <Phone size={16} />, etiqueta: 'Contacto principal', valor: familia.contactoPrincipal.nombre })
+    }
+
+    return (
+      <DataCard
+        variante="compacta"
+        foto={null}
+        iniciales={iniciales(familia.nombre)}
+        estadoLabel={familia.activo ? 'Activa' : 'Inactiva'}
+        tono={familia.activo ? 'exito' : 'neutral'}
+        nombre={familia.nombre}
+        subtitulo={familia.equipos.join(', ')}
+        href={`/admin/personas/familias/${familia.id}`}
+        datos={datos}
+        acciones={accionesFilaFamilia(familia)}
+      />
     )
   }
 
@@ -285,12 +380,11 @@ export default function PersonasExplorer({
   ]
 
   const columnasFamilias: DataTableColumna<Familia>[] = [
-    { id: 'nombre', etiqueta: 'Nombre', ordenable: true, valorOrden: (f) => f.nombre, render: (f) => celdaNombre(f, f.hijos.join(', ')) },
+    { id: 'nombre', etiqueta: 'Familia', ordenable: true, valorOrden: (f) => f.nombre, render: (f) => celdaFamilia(f) },
     { id: 'hijos', etiqueta: 'Hijos', ordenable: true, valorOrden: (f) => f.hijos.join(', '), render: (f) => f.hijos.join(', ') || '—' },
-    { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (f) => f.telefono ?? '', render: (f) => f.telefono ?? '—' },
-    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (f) => (f.activo ? 1 : 0), render: (f) => <StatusBadge label={f.activo ? 'Activo' : 'Inactivo'} tono={f.activo ? 'exito' : 'neutral'} /> },
-    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (f) => f.ultimo_login_en ?? '', render: (f) => formatoFecha(f.ultimo_login_en) },
-    { id: 'incidencias', etiqueta: 'Incidencias', render: () => <span className="text-text-secondary">—</span> },
+    { id: 'equipos', etiqueta: 'Equipos', ordenable: true, valorOrden: (f) => f.equipos.join(', '), render: (f) => f.equipos.join(', ') || '—' },
+    { id: 'contacto', etiqueta: 'Contacto principal', ordenable: true, valorOrden: (f) => f.contactoPrincipal?.nombre ?? '', render: (f) => celdaContactoPrincipal(f) },
+    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (f) => (f.activo ? 1 : 0), render: (f) => <StatusBadge label={f.activo ? 'Activa' : 'Inactiva'} tono={f.activo ? 'exito' : 'neutral'} /> },
   ]
 
   const contenidoPorPestana = {
@@ -401,8 +495,9 @@ export default function PersonasExplorer({
           columnas={columnasFamilias}
           filas={familiasFiltradas}
           claveFila={(f) => f.id}
-          accionesPorFila={accionesFila}
-          renderMobile={(f) => tarjetaMovil(f, f.hijos.join(', '), f.hijos.join(', ') || '—', null)}
+          accionesPorFila={accionesFilaFamilia}
+          filaHref={(f) => `/admin/personas/familias/${f.id}`}
+          renderMobile={tarjetaMovilFamilia}
           estadoVacio={<p className="text-sm font-body text-text-secondary">No hay familias que coincidan con la búsqueda o los filtros.</p>}
         />
       )}
@@ -411,17 +506,6 @@ export default function PersonasExplorer({
         <Modal titulo={actual.botonLabel} onCerrar={alCerrarAlta}>
           {actual.formulario}
         </Modal>
-      )}
-
-      {edicion && (
-        <ModalEditarDatosPersonales
-          persona={edicion}
-          onCerrar={() => setEdicion(null)}
-          onGuardado={() => {
-            setEdicion(null)
-            router.refresh()
-          }}
-        />
       )}
     </div>
   )

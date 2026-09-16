@@ -131,6 +131,39 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
   }
 }
 
+/**
+ * Activa/desactiva una unidad familiar completa (issue #303): a diferencia
+ * de `alternarActivoPersona`, una familia puede tener varios tutores (cada
+ * uno con su propio `usuarios.id`), así que no hay un único id de usuario
+ * que alternar — se actualiza `familias.activo` y, en cascada, el `activo`
+ * de todos los tutores vinculados, en la misma transacción.
+ */
+export async function alternarActivoFamilia(familiaId: string, activo: boolean): Promise<ResultadoPersonas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query('update familias set activo = $1 where id = $2', [activo, familiaId])
+      await client.query(
+        `update usuarios set activo = $1
+           from familia_tutores ft
+          where ft.persona_id = usuarios.persona_id and ft.familia_id = $2`,
+        [activo, familiaId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+  }
+}
+
 /** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Jugador,Familia}` (issue #276). */
 export async function enviarEnlaceRestablecerContrasenaPersona(email: string): Promise<ResultadoPersonas> {
   try {

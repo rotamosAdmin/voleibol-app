@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
-import { actualizarDatosPersona, alternarActivoPersona, enviarEnlaceRestablecerContrasenaPersona, subirFotoPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona, subirFotoPersona } from '@/app/admin/personas/actions'
 // DataTable monta a la vez la tabla de escritorio y las tarjetas de móvil
 // (ocultas por CSS, no por JS — docs/DESIGN.md, mismo patrón que
 // WeekGridDesktop/WeekGridMobile), así que jsdom (que no aplica `hidden
@@ -35,6 +35,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   alternarActivoPersona: vi.fn(),
+  alternarActivoFamilia: vi.fn(),
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   subirFotoPersona: vi.fn(),
 }))
@@ -100,18 +101,15 @@ const DEPORTISTAS: Deportista[] = [
   },
 ]
 
+const TUTOR_PRINCIPAL = { nombre: 'Marta García', telefono: '600999888', email: 'marta@test.local', esContactoPrincipal: true }
+
 const FAMILIAS: Familia[] = [
   {
     id: 'fam-1',
     nombre: 'Familia García',
-    telefono: '600999888',
-    dni: null,
-    email_contacto: null,
-    direccion: null,
-    foto_url: null,
-    email: 'familia@test.local',
     activo: true,
-    ultimo_login_en: null,
+    tutores: [TUTOR_PRINCIPAL],
+    contactoPrincipal: TUTOR_PRINCIPAL,
     hijos: ['Lucía García'],
     equipos: ['Infantil B'],
     temporadas: ['2025/2026'],
@@ -135,6 +133,7 @@ beforeEach(() => {
   routerPush.mockClear()
   vi.mocked(actualizarDatosPersona).mockReset()
   vi.mocked(alternarActivoPersona).mockReset()
+  vi.mocked(alternarActivoFamilia).mockReset()
   vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockReset()
   vi.mocked(subirFotoPersona).mockReset()
 })
@@ -236,108 +235,37 @@ describe('PersonasExplorer — acciones de fila', () => {
     expect(actualizarDatosPersona).not.toHaveBeenCalled()
   })
 
-  it('en Familias (sin ficha todavía), el lápiz abre el modal, precarga nombre/teléfono y guarda con actualizarDatosPersona', async () => {
+  it('en Familias, el lápiz navega a la ficha en vez de abrir ningún modal (issue #303)', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
     renderExplorer()
     await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    expect(screen.getByDisplayValue('Familia García')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('600999888')).toBeInTheDocument()
 
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
-      nombre: 'Familia García',
-      email: 'familia@test.local',
-      telefono: '600999888',
-      dni: '',
-      emailContacto: '',
-      direccion: '',
-    })
-    expect(routerRefresh).toHaveBeenCalled()
-    expect(routerPush).not.toHaveBeenCalled()
-  })
-
-  it('editar permite rellenar dni/email de contacto/dirección y guardarlos', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
-    renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
-
-    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    await usuario.type(screen.getByLabelText('DNI'), '12345678A')
-    await usuario.type(screen.getByLabelText('Email de contacto'), 'contacto@email.com')
-    await usuario.type(screen.getByLabelText('Dirección'), 'C/ Las Rozas, 12')
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
-      nombre: 'Familia García',
-      email: 'familia@test.local',
-      telefono: '600999888',
-      dni: '12345678A',
-      emailContacto: 'contacto@email.com',
-      direccion: 'C/ Las Rozas, 12',
-    })
-    expect(routerRefresh).toHaveBeenCalled()
-  })
-
-  it('editar precarga y permite cambiar el email de login (issue #297)', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
-    renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
-
-    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    expect(screen.getByDisplayValue('familia@test.local')).toBeInTheDocument()
-
-    await usuario.clear(screen.getByLabelText('Email'))
-    await usuario.type(screen.getByLabelText('Email'), 'nuevo@test.local')
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('fam-1', {
-      nombre: 'Familia García',
-      email: 'nuevo@test.local',
-      telefono: '600999888',
-      dni: '',
-      emailContacto: '',
-      direccion: '',
-    })
-    expect(routerRefresh).toHaveBeenCalled()
-  })
-
-  it('editar con una foto seleccionada llama primero a subirFotoPersona', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(subirFotoPersona).mockResolvedValue({ ok: true })
-    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
-    renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
-
-    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
-    await usuario.upload(screen.getByLabelText('Foto de perfil'), foto)
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(subirFotoPersona).toHaveBeenCalledWith('fam-1', foto)
-    expect(actualizarDatosPersona).toHaveBeenCalled()
-    expect(routerRefresh).toHaveBeenCalled()
-  })
-
-  it('si falla la subida de la foto, no guarda el resto de datos y muestra el error', async () => {
-    const usuario = userEvent.setup()
-    vi.mocked(subirFotoPersona).mockResolvedValue({ ok: false, error: 'No se ha podido subir la foto: fallo de red' })
-    renderExplorer()
-    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
-
-    await usuario.click(tabla().getAllByRole('button', { name: 'Editar' })[0])
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
-    await usuario.upload(screen.getByLabelText('Foto de perfil'), foto)
-    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
-
-    expect(screen.getByText('No se ha podido subir la foto: fallo de red')).toBeInTheDocument()
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/familias/fam-1')
+    expect(screen.queryByText('Editar datos personales')).not.toBeInTheDocument()
     expect(actualizarDatosPersona).not.toHaveBeenCalled()
-    expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('en Familias, no hay botón de restablecer contraseña en la fila (puede haber varios tutores, issue #303)', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
+
+    expect(tabla().queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
+  })
+
+  it('en Familias, la papelera desactiva la unidad familiar completa vía alternarActivoFamilia (issue #303)', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(alternarActivoFamilia).mockResolvedValue({ ok: true })
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
+
+    await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
+
+    expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', false)
+    expect(alternarActivoPersona).not.toHaveBeenCalled()
+    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('la papelera desactiva a una persona activa', async () => {
