@@ -31,13 +31,20 @@ jobs:
           version: '2.117.0'
 
       - name: Levantar Supabase local
-        # Excluye servicios que la suite de tests no ejercita (Storage se
-        # llama vía mocks en los tests de componentes; Realtime, Studio,
-        # Edge Functions y Analytics no los usa ni la app ni los tests).
-        # Mailpit NO se excluye: GoTrue lo necesita como relay SMTP para
-        # completar auth.admin.inviteUserByEmail (tests/api/entrenadores.test.ts).
-        # Local (`supabase start` sin -x) sigue levantando todo.
-        run: npx supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector
+        # Excluye servicios que la suite de tests no ejercita. Storage
+        # (storage-api) YA NO se excluye desde la issue #308:
+        # tests/rpc/bucketsPublicosStorage.test.ts sube objetos de verdad
+        # contra Storage local (antes solo se mockeaba
+        # crearClienteSupabaseAdmin() en los tests de acciones) — sin el
+        # contenedor, Kong no puede resolver el nombre del servicio y las
+        # llamadas fallan con "name resolution failed". imgproxy sí se
+        # sigue excluyendo: ningún test hace transformación de imágenes.
+        # Realtime, Studio, Edge Functions y Analytics tampoco los usa ni
+        # la app ni los tests. Mailpit NO se excluye: GoTrue lo necesita
+        # como relay SMTP para completar auth.admin.inviteUserByEmail
+        # (tests/api/entrenadores.test.ts). Local (`supabase start` sin
+        # -x) sigue levantando todo.
+        run: npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector
 
       - name: Aplicar migraciones de node-pg-migrate
         # supabase start solo reproduce supabase/migrations/* (congelado en
