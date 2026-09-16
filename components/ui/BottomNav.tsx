@@ -21,11 +21,22 @@ type BottomNavProps = {
  * las dos montar. Reutiliza la misma lógica de ruta activa que TopTabs
  * (useHrefActivo) para no duplicar estado de navegación.
  */
+// Columnas por nº de items — solo Entrenador usa 4 hoy (docs/DESIGN.md
+// §BottomNavigation); jugador/tutor con doble rol (issue #305) usa 2. Mapa
+// de clases literales porque Tailwind no genera `grid-cols-${n}` dinámico.
+const COLUMNAS: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+}
+
 export default function BottomNav({ items }: BottomNavProps) {
   const hrefActivo = useHrefActivo(items.map((item) => item.href))
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 grid h-16 grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+    <nav
+      className={`fixed inset-x-0 bottom-0 z-10 grid h-16 ${COLUMNAS[items.length] ?? 'grid-cols-4'} border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]`}
+    >
       {items.map((item) => {
         const activo = item.href === hrefActivo
         return (

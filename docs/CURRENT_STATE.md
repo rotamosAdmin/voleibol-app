@@ -54,6 +54,13 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
   nacimiento) y el/los equipo(s) con alta activa
 - Sin calendario/entrenamientos todavía (llega en una fase posterior)
+- Vista de inicio con doble rol (issue #305): una persona jugador y tutor a
+  la vez ya no es expulsada de `/familia` al entrar en `/jugador` ni
+  viceversa — ambas rutas siguen siendo independientes, pero cuando detectan
+  el rol doble muestran tabs ("Mis equipos"/"Familia", `TopTabs` en desktop y
+  `BottomNav` en móvil) para moverse entre las dos. `app/page.tsx` sigue
+  aterrizando en `/jugador` por defecto (prioridad `jugador` > `tutor`) sin
+  preferencia persistida — decisión acordada con el usuario
 
 ### Archivos principales
 
@@ -82,6 +89,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - El rol se llamaba `familia` hasta la issue #302 — renombrado a `tutor`
   para no confundirlo con la unidad familiar, que ahora es su propia tabla
 - Sin calendario/entrenamientos todavía (llega en la Fase 3 del análisis #239)
+- Vista de inicio con doble rol (tutor + jugador a la vez): ver nota de la
+  issue #305 en "Rol jugador" — mismas tabs, misma regla de aterrizaje
 
 ### Archivos principales
 
