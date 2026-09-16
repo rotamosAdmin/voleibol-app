@@ -2412,6 +2412,18 @@ CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."ses
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_cierres_automaticos" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."sesiones_autenticacion" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."tokens_credencial" TO "anon", "authenticated" USING (false);
+
+
+
 CREATE POLICY "Solo admin actualiza o resuelve incidencias" ON "public"."incidencias" FOR UPDATE USING ("public"."es_admin"());
 
 
