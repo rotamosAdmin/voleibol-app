@@ -88,6 +88,41 @@ export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<vo
 }
 
 /**
+ * Borra una temporada de prueba (issue #263). `equipos.temporada_id` es
+ * `NOT NULL` con `ON DELETE RESTRICT`. Los equipos que la propia llamadora
+ * registró ya se han borrado antes (`limpiar()` ejecuta `equipos` antes que
+ * `temporadas`) — pero un test que active esta temporada de prueba (para
+ * probar `activarTemporada`) la convierte, mientras dura esa ventana, en el
+ * `DEFAULT` de `equipos.temporada_id` para TODO equipo nuevo, incluidos los
+ * que cree cualquier otro fichero de test corriendo en paralelo
+ * (`maxWorkers`) sin indicar temporada explícita — verificado en la práctica
+ * (fallo real de la suite completa, no solo teórico). Cualquier equipo que
+ * siga apuntando aquí a estas alturas no es de esta llamadora (la suya ya se
+ * borró), así que reasignarlo a la temporada activa real antes de borrar es
+ * seguro: su propio test seguirá pudiendo borrarlo después sin que le
+ * importe a qué temporada apunte. El reintento ante 23503 (mismo patrón que
+ * `borrarEquipoDePrueba`/`borrarPabellonDePrueba`) cubre el resto —
+ * la ventana microscópica entre la reasignación y el borrado, dentro de la
+ * misma transacción.
+ */
+export async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
+  const intentosMaximos = 3
+  for (let intento = 1; intento <= intentosMaximos; intento++) {
+    try {
+      await conTransaccion(async (client) => {
+        await client.query('update equipos set temporada_id = temporada_activa_id() where temporada_id = $1', [
+          temporadaId,
+        ])
+        await client.query('delete from temporadas where id = $1', [temporadaId])
+      })
+      return
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23503' || intento === intentosMaximos) throw error
+    }
+  }
+}
+
+/**
  * Registro de limpieza para un fichero de test: cada `crearXDePrueba()`
  * anota el id que acaba de crear (normalmente envolviendo su `return`), y un
  * único `afterAll` (o `afterEach`, si el fichero crea datos nuevos en cada
@@ -106,6 +141,7 @@ export function registroDeLimpieza() {
   const equipos: string[] = []
   const pabellones: string[] = []
   const incidencias: string[] = []
+  const temporadas: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -119,10 +155,15 @@ export function registroDeLimpieza() {
       incidencias.push(id)
       return id
     },
+    temporada(id: string): string {
+      temporadas.push(id)
+      return id
+    },
     async limpiar(): Promise<void> {
       for (const id of incidencias.splice(0)) await borrarIncidenciaDePrueba(id)
       for (const id of equipos.splice(0)) await borrarEquipoDePrueba(id)
       for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
+      for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
     },
   }
 }
