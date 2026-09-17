@@ -9,7 +9,7 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
-import WeekGridDesktop from '@/components/ui/WeekGridDesktop'
+import WeekGrid from '@/components/ui/WeekGrid'
 import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
@@ -401,16 +401,16 @@ export default async function PaginaCuadrante({
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <a
           href="/api/exportar-horarios"
-          className="flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
+          className="flex h-9 w-full items-center justify-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil sm:w-auto sm:justify-start"
         >
           Exportar la plantilla semanal completa (CSV)
         </a>
         <Link
           href="/admin/cuadrante/importar"
-          className="flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
+          className="flex h-9 w-full items-center justify-center rounded-lg border border-line bg-surface px-3 text-sm font-medium font-body text-ink hover:bg-marfil sm:w-auto sm:justify-start"
         >
           Importar horarios planificados desde CSV
         </Link>
@@ -420,7 +420,7 @@ export default async function PaginaCuadrante({
 
       <LeyendaTiposLiga />
 
-      <WeekGridDesktop dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana || d.eventos.length > 0)} />
+      <WeekGrid dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana || d.eventos.length > 0)} />
 
       <p className="text-xs font-body text-text-secondary">
         Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}

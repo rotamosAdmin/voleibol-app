@@ -67,7 +67,7 @@ export default function FiltrosCuadrante({
         <select
           value={pabellonFiltro}
           onChange={(e) => navegar({ pabellon: e.target.value, cancha: '' })}
-          className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
+          className="h-9 w-full max-w-[200px] rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
         >
           <option value="">Todos</option>
           {pabellones.map((p) => (
@@ -81,7 +81,7 @@ export default function FiltrosCuadrante({
         <select
           value={canchaFiltro}
           onChange={(e) => navegar({ cancha: e.target.value })}
-          className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
+          className="h-9 w-full max-w-[200px] rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
         >
           <option value="">Todas</option>
           {canchasDisponibles.map((c) => (
@@ -95,7 +95,7 @@ export default function FiltrosCuadrante({
         <select
           value={entrenadorFiltro}
           onChange={(e) => navegar({ entrenador: e.target.value })}
-          className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
+          className="h-9 w-full max-w-[200px] rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink"
         >
           <option value="">Todos</option>
           {entrenadores.map((en) => (

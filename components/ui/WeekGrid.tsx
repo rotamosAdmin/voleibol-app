@@ -17,9 +17,10 @@ type WeekGridProps = {
  * hidratar. Con la carga semanal real de un club (decenas de
  * entrenamientos, no miles), montar ambas vistas a la vez es barato.
  *
- * Solo usado desde app/entrenador/cuadrante — app/admin/cuadrante sigue
- * usando WeekGridDesktop directamente (fuera de alcance de la #219, ver
- * docs/DESIGN.md §11).
+ * Usado desde app/entrenador/cuadrante y, desde la issue #321, también
+ * desde app/admin/cuadrante — Admin no tenía tratamiento móvil hasta esa
+ * issue (antes quedaba fuera de alcance de la #219, ver docs/DESIGN.md
+ * §11: Admin no mostraba ninguna navegación utilizable en móvil).
  */
 export default function WeekGrid({ dias }: WeekGridProps) {
   return (

@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { Bell } from 'lucide-react'
+import { Bell, Menu } from 'lucide-react'
 import { partirNombreClub } from '@/lib/partirNombreClub'
 
 type AppHeaderProps = {
@@ -13,16 +13,22 @@ type AppHeaderProps = {
    * incluye "Notificaciones" en la anatomía de la cabecera).
    */
   onNotificaciones?: () => void
+  /**
+   * Pliega/expande el `AdminSidebar` (issue #321) — solo lo pasa
+   * `AppLayout` cuando hay `sidebar`, y solo tiene sentido en
+   * desktop/tablet (oculto en móvil, donde Admin no muestra sidebar).
+   */
+  onToggleSidebar?: () => void
 }
 
 /**
  * Escudo + nombre del club + usuario + notificaciones — ver docs/DESIGN.md
  * §8. Fondo verde oscuro, altura ~72px, sin degradados.
  */
-export default function AppHeader({ nombreClub, nombre, acciones, onNotificaciones }: AppHeaderProps) {
+export default function AppHeader({ nombreClub, nombre, acciones, onNotificaciones, onToggleSidebar }: AppHeaderProps) {
   const { generico, propio } = partirNombreClub(nombreClub)
   return (
-    <header className="flex h-[72px] items-center justify-between gap-3 bg-club px-4 md:px-6">
+    <header className="flex h-[72px] items-center gap-3 bg-club px-4 md:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
           <img src="/escudo.png" alt="Escudo del club" width={40} height={40} className="object-contain" />
@@ -39,7 +45,18 @@ export default function AppHeader({ nombreClub, nombre, acciones, onNotificacion
         </span>
       </div>
 
-      <div className="flex items-center gap-3">
+      {onToggleSidebar && (
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label="Plegar u expandir el menú"
+          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 md:flex"
+        >
+          <Menu size={20} />
+        </button>
+      )}
+
+      <div className="flex flex-1 items-center justify-end gap-3">
         {nombre && <span className="hidden text-sm font-body text-white sm:block">Hola, {nombre}</span>}
         {onNotificaciones && (
           <button
