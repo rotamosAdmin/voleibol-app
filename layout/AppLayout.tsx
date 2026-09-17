@@ -1,4 +1,6 @@
-import { ReactNode } from 'react'
+'use client'
+
+import { ReactNode, useState } from 'react'
 import AppHeader from '@/components/ui/AppHeader'
 import TopTabs from '@/components/ui/TopTabs'
 import BottomNav from '@/components/ui/BottomNav'
@@ -32,8 +34,11 @@ type AppLayoutProps = {
   tabsMobile?: TabMobile[]
   /**
    * Navegación lateral del panel de Administrador — ver docs/DESIGN.md §9.
-   * Alternativa a `tabs`/`tabsMobile` (Entrenador): Admin nunca usa
-   * TopTabs ni BottomNav, en desktop ni en móvil.
+   * Desktop/tablet: sidebar plegable (issue #321), nunca TopTabs. Móvil:
+   * ya no es excluyente con `tabsMobile` — el sidebar se oculta y
+   * `tabsMobile` monta BottomNav, igual que Entrenador (antes Admin no
+   * usaba BottomNav en ningún breakpoint; ese comportamiento cambió con
+   * la issue #321).
    */
   sidebar?: ReactNode
   children: ReactNode
@@ -45,11 +50,17 @@ type AppLayoutProps = {
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
 export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobile, sidebar, children }: AppLayoutProps) {
-  const conBottomNav = !sidebar && !!tabsMobile && tabsMobile.length > 0
+  const [sidebarColapsado, setSidebarColapsado] = useState(false)
+  const conBottomNav = !!tabsMobile && tabsMobile.length > 0
 
   return (
     <div className="min-h-screen bg-marfil">
-      <AppHeader nombreClub={nombreClub} nombre={nombre} acciones={acciones} />
+      <AppHeader
+        nombreClub={nombreClub}
+        nombre={nombre}
+        acciones={acciones}
+        onToggleSidebar={sidebar ? () => setSidebarColapsado((v) => !v) : undefined}
+      />
       {tabs && tabs.length > 0 && (
         <div className="hidden md:block">
           <TopTabs tabs={tabs} />
@@ -57,8 +68,15 @@ export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobi
       )}
       {sidebar ? (
         <div className="flex">
-          <aside className="w-56 shrink-0 border-r border-line bg-surface p-4">{sidebar}</aside>
-          <main className="flex-1 p-4 md:p-6">{children}</main>
+          <aside
+            data-colapsado={sidebarColapsado}
+            className={`group/sidebar hidden shrink-0 overflow-hidden border-r border-line bg-surface p-4 transition-[width] md:block ${
+              sidebarColapsado ? 'w-16' : 'w-56'
+            }`}
+          >
+            {sidebar}
+          </aside>
+          <main className={`min-w-0 flex-1 p-4 md:p-6 ${conBottomNav ? 'pb-24 md:pb-6' : ''}`}>{children}</main>
         </div>
       ) : (
         <main className={`p-4 md:p-6 ${conBottomNav ? 'pb-24' : ''}`}>{children}</main>

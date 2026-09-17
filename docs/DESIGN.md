@@ -133,6 +133,10 @@ Contiene:
 * Nombre del club
 * Notificaciones
 * Perfil
+* Botón hamburguesa (`Menu`, junto al escudo) — solo en Administración,
+  solo desktop/tablet: pliega/expande `AdminSidebar` (ver más abajo). No
+  aparece en móvil (Admin no muestra sidebar ahí) ni en Entrenador (no
+  tiene sidebar en ningún breakpoint).
 
 ## TopNavigation
 
@@ -163,6 +167,16 @@ Sidebar claro de administración.
 * Separador derecho gris.
 * Elemento activo verde suave.
 * Nunca utilizar sidebar oscuro.
+
+**Plegado (desktop/tablet, issue #321):** el botón hamburguesa de
+`AppHeader` alterna entre expandido (ancho completo, icono + etiqueta) y
+un carril de solo iconos (~64px, se ocultan las etiquetas) — mismo fondo,
+separador y estado activo que expandido, nunca un tercer estilo. No hay
+mockup que cubra este estado; es una decisión de implementación, no
+contractual.
+
+**Móvil (`<768px`):** no se muestra — Admin usa `BottomNav` (Inicio /
+Personas / Equipos / Más) igual que Entrenador. Ver "Más" más abajo.
 
 ---
 
@@ -255,6 +269,25 @@ Siempre claro.
 
 Nunca verde.
 
+Desktop/tablet únicamente — ver "AdminSidebar" en §6 (plegado) y "Más" a
+continuación para el equivalente en móvil.
+
+## Más (móvil, issue #321)
+
+Mockup: `F056_Admin_Mobile_More.png`.
+
+Pantalla del cuarto acceso de `BottomNav` en Administración. Reúne el
+resto de enlaces del sidebar que no caben en las 4 columnas del
+`BottomNav` (Inicio/Personas/Equipos ya están ahí).
+
+Fila: icono en círculo verde suave + título + descripción + `ChevronRight`.
+Solo módulos reales de la app — el mockup incluye además Configuración,
+Documentación, Comunicaciones, Material, Instalaciones y Ayuda, sin tabla
+ni funcionalidad detrás (delimitado en el análisis #320): esos quedan
+fuera hasta que exista el módulo real que representen. "Cerrar sesión"
+cierra la lista, misma fila sin `ChevronRight` (ejecuta la acción, no
+entra en una pantalla).
+
 ---
 
 # 9. Responsive
@@ -271,18 +304,19 @@ Nunca verde.
 
 ### Desktop
 
-* Sidebar fijo
+* Sidebar plegable (issue #321), expandido por defecto
 * Tablas
 
 ### Tablet
 
-* Sidebar visible
+* Sidebar visible (plegable igual que desktop)
 * Contenido compacto
 
 ### Mobile
 
-* Sin sidebar
-* BottomNavigation
+* Sin sidebar (Admin incluido, desde la issue #321 — antes no tenía
+  ninguna navegación pensada para móvil)
+* BottomNavigation (con pantalla "Más" en Admin, ver §8)
 * Tablas → DataCards
 
 Nunca permitir scroll horizontal.

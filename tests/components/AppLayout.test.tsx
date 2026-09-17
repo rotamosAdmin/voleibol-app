@@ -1,12 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { Home } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 
 // Cubre la issue #228: AppLayout decide qué navegación montar según el
 // breakpoint por CSS (hidden md:block / md:hidden), no por JS — mismo
 // patrón que WeekGrid con WeekGridDesktop/WeekGridMobile (docs/DESIGN.md
-// §11) — y BottomNav nunca sustituye al sidebar de Admin.
+// §11). Desde la issue #321, sidebar y tabsMobile ya no son excluyentes:
+// en Admin el sidebar se oculta en móvil (hidden md:block) y tabsMobile
+// monta BottomNav ahí — antes tabsMobile se ignoraba por completo cuando
+// había sidebar, ese comportamiento cambió a propósito con esta issue.
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/entrenador',
@@ -41,14 +44,43 @@ describe('AppLayout', () => {
     expect(screen.getAllByRole('link', { name: 'Inicio' })).toHaveLength(1)
   })
 
-  it('con sidebar, ignora tabsMobile: nunca aparece BottomNav en el panel de Admin', () => {
+  it('con sidebar y tabsMobile (Admin, issue #321), monta ambos: sidebar oculto en móvil, BottomNav oculto en desktop', () => {
     render(
       <AppLayout nombreClub="Club Voleibol Collado Villalba" sidebar={<p>Menú lateral</p>} tabsMobile={TABS_MOBILE}>
         <p>Contenido</p>
       </AppLayout>,
     )
 
-    expect(screen.queryByRole('link', { name: 'Inicio' })).not.toBeInTheDocument()
-    expect(screen.getByText('Menú lateral')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Inicio' })).toBeInTheDocument()
+    const aside = screen.getByText('Menú lateral').closest('aside')
+    expect(aside).toHaveClass('hidden', 'md:block')
+    expect(screen.getByRole('link', { name: 'Inicio' }).closest('nav')?.parentElement).toHaveClass('md:hidden')
+  })
+
+  it('con sidebar, el botón hamburguesa del header pliega el sidebar a modo icono', () => {
+    render(
+      <AppLayout nombreClub="Club Voleibol Collado Villalba" sidebar={<p>Menú lateral</p>}>
+        <p>Contenido</p>
+      </AppLayout>,
+    )
+
+    const aside = screen.getByText('Menú lateral').closest('aside')!
+    expect(aside).toHaveClass('w-56')
+    expect(aside).toHaveAttribute('data-colapsado', 'false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plegar u expandir el menú' }))
+
+    expect(aside).toHaveClass('w-16')
+    expect(aside).toHaveAttribute('data-colapsado', 'true')
+  })
+
+  it('sin sidebar, no muestra el botón hamburguesa', () => {
+    render(
+      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS} tabsMobile={TABS_MOBILE}>
+        <p>Contenido</p>
+      </AppLayout>,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Plegar u expandir el menú' })).not.toBeInTheDocument()
   })
 })

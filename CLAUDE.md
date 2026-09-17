@@ -40,7 +40,9 @@ aplicación deportiva editorial.
 - Bordes visibles de 1px.
 - Sin sombras salvo modales y popovers.
 - Navegación mediante tabs con línea inferior en Entrenador; sidebar en
-  Admin (confirmado como parte del alcance del rediseño, no un tab más).
+  Admin (confirmado como parte del alcance del rediseño, no un tab más) en
+  desktop/tablet. En móvil (issue #321, épica #24) Admin usa `BottomNav` +
+  pantalla "Más", igual que Entrenador — el sidebar no aparece ahí.
 - El verde identifica; el amarillo representa acciones de competición.
 
 ### Al crear una pantalla nueva
@@ -77,6 +79,10 @@ en una tarjeta estrecha).
 Y, desde la issue #276 (épica #24, F-005.1 · Módulo Personas — construyó
 `DataTable` por primera vez, antes de lo previsto en la Fase 4.5):
 AdminPageHeader, SegmentTabs, FilterBar.
+
+Y, desde la issue #321 (épica #24, F-005.6 · Navegación responsive de
+Administración): `AdminSidebar` (ya no pendiente); `BottomNav` reutilizado
+tal cual en Admin (antes solo Entrenador).
 
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:

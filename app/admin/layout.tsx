@@ -1,21 +1,37 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
+import { Home, Users, ShieldCheck, CalendarDays, MapPin, ArrowRight, BarChart3, TriangleAlert, Ellipsis } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import AdminSidebar from '@/components/ui/AdminSidebar'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
 import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 
+// Iconos: mismos que ya identifican cada módulo en el resto de la app
+// (docs/DESIGN.md §6 AdminSidebar, issue #321) — Reasignaciones/Incidencias
+// son los fijados en CLAUDE.md, el resto reutiliza el icono ya usado en la
+// ficha/página de ese módulo (Equipos, Temporadas, Cuadrante,
+// Estadísticas) para no introducir una segunda asociación icono-concepto.
 const ENLACES = [
-  { href: '/admin', etiqueta: 'Resumen' },
-  { href: '/admin/equipos', etiqueta: 'Equipos' },
-  { href: '/admin/temporadas', etiqueta: 'Temporadas' },
-  { href: '/admin/pabellones', etiqueta: 'Pabellones y canchas' },
-  { href: '/admin/cuadrante', etiqueta: 'Cuadrante' },
-  { href: '/admin/personas', etiqueta: 'Personas' },
-  { href: '/admin/reasignaciones', etiqueta: 'Reasignaciones' },
-  { href: '/admin/estadisticas', etiqueta: 'Estadísticas' },
-  { href: '/admin/incidencias', etiqueta: 'Incidencias' },
+  { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} /> },
+  { href: '/admin/equipos', label: 'Equipos', icon: <ShieldCheck size={20} strokeWidth={1.75} /> },
+  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
+  { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} /> },
+  { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
+  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} /> },
+  { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} /> },
+  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} /> },
+  { href: '/admin/incidencias', label: 'Incidencias', icon: <TriangleAlert size={20} strokeWidth={1.75} /> },
+]
+
+// BottomNav de Admin (issue #321) — mismo patrón que Entrenador
+// (app/entrenador/layout.tsx): accesos directos + "Más" con el resto de
+// ENLACES que no caben en las 4 columnas de móvil.
+const TABS_MOBILE = [
+  { href: '/admin', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
+  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={2.25} /> },
+  { href: '/admin/equipos', label: 'Equipos', icon: <ShieldCheck size={20} strokeWidth={2.25} /> },
+  { href: '/admin/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} /> },
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
@@ -31,20 +47,8 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     <AppLayout
       nombreClub={club.nombre}
       acciones={<BotonCerrarSesionAdmin />}
-      sidebar={
-        <ul className="space-y-1">
-          {ENLACES.map((enlace) => (
-            <li key={enlace.href}>
-              <Link
-                href={enlace.href}
-                className="block rounded-lg px-3 py-2 text-sm font-body text-ink hover:bg-marfil"
-              >
-                {enlace.etiqueta}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      }
+      sidebar={<AdminSidebar items={ENLACES} />}
+      tabsMobile={TABS_MOBILE}
     >
       {children}
     </AppLayout>

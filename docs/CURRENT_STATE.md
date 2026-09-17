@@ -232,6 +232,22 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 # Administración
 
+## Navegación
+
+**Estado:** Implementado (issue #321, épica #24 F-005.6)
+
+- Desktop/tablet (`≥768px`): `AdminSidebar` plegable mediante botón
+  hamburguesa en `AppHeader` (icono `Menu`, junto al escudo) — expandido
+  por defecto, carril de solo iconos al plegar.
+- Móvil (`<768px`): sin sidebar — `BottomNav` (Inicio/Personas/Equipos/Más)
+  igual que Entrenador. `/admin/mas` reúne el resto de enlaces (Temporadas,
+  Pabellones y canchas, Cuadrante, Reasignaciones, Estadísticas,
+  Incidencias) + Cerrar sesión.
+- `/admin/cuadrante` pasó de `WeekGridDesktop` a `WeekGrid` (el mismo
+  contenedor responsive que ya usaba Entrenador desde la #219): antes no
+  tenía tratamiento móvil porque Admin no tenía navegación pensada para
+  ese breakpoint.
+
 ## Equipos
 
 **Estado:** Implementado
