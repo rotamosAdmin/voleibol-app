@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import PaginaEntrenador from '@/app/entrenador/page'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
@@ -53,13 +53,24 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
     // (por ejemplo entre las 22:00 y las 00:00 UTC en verano). Con new
     // Date() la sesión de prueba caía a veces fuera del rango de "hoy" que
     // usa el componente, dando lugar a un test intermitente en CI.
+    //
+    // Bugfix #323: la hora también tiene que anclarse al instante real de
+    // ejecución (construirFechaHora + horaAhoraEnZonaClub), no a una hora
+    // fija como "09:00" — cerrarSesionesVencidas() (issue #32) cierra
+    // automáticamente, en TODO el sistema y sin acotar por test, cualquier
+    // sesión pendiente cuyo fin quedó hace más de 60 minutos. Con una hora
+    // fija, cualquier CI que corriera lo bastante tarde encontraba la
+    // sesión ya "vencida" y una ejecución en paralelo de
+    // tests/lib/cerrarSesionesVencidas.test.ts la marcaba finalizada antes
+    // de que este test la leyera, ocultándola (PaginaEntrenador no muestra
+    // finalizadas por defecto).
     const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
     await admin.from('sesiones').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
       entrenador_asignado_id: idPrincipal,
       entrenador_real_id: idPrincipal,
-      fecha_hora: `${hoyISO}T09:00:00.000Z`,
+      fecha_hora: construirFechaHora(hoyISO, horaAhoraEnZonaClub()),
       duracion_minutos: 90,
       estado: 'pendiente',
     })

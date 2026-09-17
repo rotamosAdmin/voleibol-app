@@ -44,6 +44,17 @@ export function desfaseZonaClub(referencia: Date = new Date()): string {
   return `${signo}${horas.padStart(2, '0')}:${(minutos ?? '00').padStart(2, '0')}`
 }
 
+/** Hora actual "HH:MM" en la zona del club — p. ej. para anclar un timestamp de prueba al instante real de ejecución en vez de a una hora fija. */
+export function horaAhoraEnZonaClub(referencia: Date = new Date()): string {
+  const formateador = new Intl.DateTimeFormat('en-GB', {
+    timeZone: ZONA_CLUB,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+  return formateador.format(referencia)
+}
+
 /**
  * Combina una fecha (YYYY-MM-DD) con una hora "HH:MM" y devuelve un ISO
  * string con el desfase correcto, listo para guardar en una columna
