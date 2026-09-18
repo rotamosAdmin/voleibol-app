@@ -8,8 +8,13 @@ type AdminPageHeaderProps = {
   buscarValor: string
   buscarPlaceholder: string
   onBuscarChange: (valor: string) => void
-  botonLabel: string
-  onBotonClick: () => void
+  /**
+   * Botón de alta contextual — opcional (issue #333, bandeja de Operaciones):
+   * una pantalla sin flujo de alta propio (la creación de tarea/alerta/
+   * solicitud llega en #334-336) pasa solo el buscador, sin botón.
+   */
+  botonLabel?: string
+  onBotonClick?: () => void
 }
 
 /**
@@ -47,9 +52,11 @@ export default function AdminPageHeader({
               className="h-11 w-full min-w-[220px] rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club focus:outline-none"
             />
           </div>
-          <PrimaryButton tono="accion" onClick={onBotonClick}>
-            + {botonLabel}
-          </PrimaryButton>
+          {botonLabel && onBotonClick && (
+            <PrimaryButton tono="accion" onClick={onBotonClick}>
+              + {botonLabel}
+            </PrimaryButton>
+          )}
         </div>
       }
     />

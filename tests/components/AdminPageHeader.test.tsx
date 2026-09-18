@@ -54,4 +54,18 @@ describe('AdminPageHeader', () => {
     await usuario.click(screen.getByRole('button', { name: /Nuevo entrenador/ }))
     expect(onBotonClick).toHaveBeenCalled()
   })
+
+  // Issue #333: la bandeja de Operaciones no tiene flujo de alta propio —
+  // botonLabel/onBotonClick son opcionales, sin botón cuando faltan.
+  it('sin botonLabel/onBotonClick, no muestra ningún botón de alta', () => {
+    render(
+      <AdminPageHeader
+        titulo="Operaciones"
+        buscarValor=""
+        buscarPlaceholder="Buscar…"
+        onBuscarChange={() => {}}
+      />
+    )
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
 })

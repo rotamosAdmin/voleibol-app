@@ -4,6 +4,7 @@ import PaginaResumen from '@/app/admin/page'
 import PaginaEquipos from '@/app/admin/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
 import PaginaIncidencias from '@/app/admin/incidencias/page'
+import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaHorarios from '@/app/admin/horarios/page'
 import PaginaDetalleEquipo from '@/app/admin/equipos/[id]/page'
@@ -93,6 +94,30 @@ describe('PaginaIncidencias (admin)', () => {
       PaginaIncidencias({ searchParams: Promise.resolve({}) })
     )
     expect(contieneTexto(elemento, descripcion)).toBe(true)
+  })
+})
+
+describe('PaginaOperaciones (admin, issue #333)', () => {
+  it('un admin ve una operación (creada vía trigger desde una incidencia, issue #332)', async () => {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
+    const descripcion = `Incidencia de prueba ${randomUUID()}`
+    await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
+
+    const elemento = await accionComo('admin', () => PaginaOperaciones())
+    expect(contieneTexto(elemento, descripcion)).toBe(true)
+  })
+
+  it('un entrenador (no admin) no ve el listado', async () => {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
+    const descripcion = `Incidencia de prueba ${randomUUID()}`
+    await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
+
+    const elemento = await accionComo('entrenadorAjeno', () => PaginaOperaciones())
+    expect(contieneTexto(elemento, descripcion)).toBe(false)
   })
 })
 

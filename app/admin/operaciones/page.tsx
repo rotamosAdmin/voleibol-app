@@ -1,0 +1,97 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
+
+/**
+ * Bandeja central de Operaciones (issue #333, Fase 4 del análisis #239) —
+ * unifica incidencia/tarea/alerta/solicitud sobre la cabecera "operaciones"
+ * (issue #331). Hoy solo existen filas tipo 'incidencia' (sincronizadas
+ * desde "incidencias" vía trigger, issue #332); tarea/alerta/solicitud
+ * llegarán con su propio código de escritura en las issues #334-336 sin
+ * tener que tocar este listado.
+ */
+export default async function PaginaOperaciones() {
+  const usuarioId = await obtenerUsuarioActual()
+
+  const datos = usuarioId
+    ? await conTransaccion(async (client) => {
+        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!adminRows[0]?.es_admin) {
+          return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'Solo un administrador puede ver esto' }
+        }
+
+        const { rows } = await client.query(
+          `select
+             o.id, o.tipo, o.estado, o.prioridad, o.area_responsable, o.responsable_id, o.fecha_hora, o.descripcion,
+             respp.nombre as responsable_nombre,
+             creap.nombre as creador_nombre,
+             pp.nombre as persona_nombre,
+             eq.nombre as equipo_nombre,
+             seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
+             pa.rival as partido_rival, peq.nombre as partido_equipo_nombre,
+             gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
+           from operaciones o
+           left join usuarios respu on respu.id = o.responsable_id
+           left join personas respp on respp.id = respu.persona_id
+           left join usuarios creau on creau.id = o.creador_id
+           left join personas creap on creap.id = creau.persona_id
+           left join personas pp on pp.id = o.persona_id
+           left join equipos eq on eq.id = o.equipo_id
+           left join sesiones s on s.id = o.sesion_id
+           left join eventos se on se.id = s.evento_id
+           left join equipos seq on seq.id = se.equipo_id
+           left join canchas sca on sca.id = se.cancha_id
+           left join pabellones spa on spa.id = sca.pabellon_id
+           left join partidos pa on pa.id = o.partido_id
+           left join equipos peq on peq.id = pa.equipo_id
+           left join pabellones gpa on gpa.id = o.pabellon_id
+           left join canchas gca on gca.id = o.cancha_id
+           order by o.fecha_hora desc`
+        )
+
+        const operaciones: OperacionRow[] = rows.map((fila: any) => {
+          let contexto = '—'
+          if (fila.persona_nombre) {
+            contexto = fila.persona_nombre
+          } else if (fila.equipo_nombre) {
+            contexto = fila.equipo_nombre
+          } else if (fila.sesion_equipo_nombre) {
+            contexto = `${fila.sesion_equipo_nombre} · ${fila.sesion_pabellon_nombre ?? ''}${fila.sesion_cancha_nombre ? ' · ' + fila.sesion_cancha_nombre : ''} (entrenamiento)`
+          } else if (fila.partido_equipo_nombre) {
+            contexto = `${fila.partido_equipo_nombre} vs ${fila.partido_rival} (partido)`
+          } else if (fila.general_pabellon_nombre) {
+            contexto = `${fila.general_pabellon_nombre}${fila.general_cancha_nombre ? ' · ' + fila.general_cancha_nombre : ''}`
+          }
+
+          return {
+            id: fila.id,
+            tipo: fila.tipo,
+            estado: fila.estado,
+            prioridad: fila.prioridad,
+            areaResponsable: fila.area_responsable,
+            responsableId: fila.responsable_id,
+            responsableNombre: fila.responsable_nombre,
+            creadorNombre: fila.creador_nombre,
+            fechaHora: fila.fecha_hora,
+            descripcion: fila.descripcion,
+            contexto,
+          }
+        })
+
+        // "Hoy todo cae en Admin" (decisión del análisis #290): el
+        // selector de responsable ofrece las personas con rol admin, único
+        // rol con acceso operativo real por ahora.
+        const { rows: responsablesRows } = await client.query<ResponsableDisponible>(
+          `select u.id, p.nombre
+             from usuarios u
+             join personas p on p.id = u.persona_id
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'admin'
+            order by p.nombre`
+        )
+
+        return { operaciones, responsables: responsablesRows, error: null as string | null }
+      }, usuarioId)
+    : { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'No autenticado' }
+
+  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} />
+}

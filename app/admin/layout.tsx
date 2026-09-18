@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, Users, ShieldCheck, CalendarDays, MapPin, ArrowRight, BarChart3, TriangleAlert, Ellipsis } from 'lucide-react'
+import { Home, Users, ShieldCheck, CalendarDays, MapPin, ArrowRight, BarChart3, TriangleAlert, Inbox, Ellipsis } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -19,6 +19,7 @@ const ENLACES = [
   { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} /> },
   { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} /> },
+  { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} /> },
   { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} /> },
   { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} /> },
   { href: '/admin/incidencias', label: 'Incidencias', icon: <TriangleAlert size={20} strokeWidth={1.75} /> },

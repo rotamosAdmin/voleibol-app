@@ -460,6 +460,39 @@ duplicar ese mecanismo.
 
 ---
 
+## Operaciones
+
+**Estado:** Implementado (issue #333, épica #24/análisis #239 Fase 4)
+
+`/admin/operaciones` — bandeja central que unifica incidencia/tarea/alerta/
+solicitud sobre la tabla `operaciones` (issue #331):
+
+- Listado (`DataTable`) filtrable por tipo (`SegmentTabs`: Todas/Incidencia/
+  Tarea/Alerta/Solicitud) y por estado/área responsable/prioridad
+  (`FilterBar`), más buscador libre por descripción/contexto
+  (`AdminPageHeader`)
+- Reasignar responsable/área en un modal (`ArrowRight`, icono de
+  "Reasignar" ya usado en Sesión), con el historial de reasignaciones de
+  esa operación (`historial_operaciones_responsable`, issue #331 — sin
+  función que la usara hasta esta issue)
+- Estado vacío con `EmptyState` (bandeja sin operaciones, o sin resultados
+  para el tipo/filtros elegidos)
+- Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil)
+
+Hoy solo existen filas `tipo = 'incidencia'` (sincronizadas desde
+`incidencias` vía trigger, issue #332): `prioridad`/`responsable_id` están
+siempre `NULL` y `area_responsable` siempre `'Administración'` hasta que
+tarea/alerta/solicitud tengan su propio código de escritura (issues
+#334-336) — el filtro de área ya está preparado para restringir por rol
+cuando existan más roles con acceso operativo real (decisión del análisis
+#290: hoy todo cae en Admin).
+
+### Archivos principales
+
+- `app/admin/operaciones`
+
+---
+
 ## Pabellones y canchas
 
 **Estado:** Implementado
