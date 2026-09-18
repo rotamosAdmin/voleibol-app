@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
-import { actualizarEstadoIncidencia } from '@/app/admin/incidencias/actions'
 import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -30,12 +29,14 @@ beforeEach(() => {
 })
 
 // Regresión de la techdebt #156 (119.8, mismo patrón que #151-155): tras pasar
-// actualizarEstadoIncidencia/cargarContextoIncidencia/crearIncidencia de
-// supabase.from()/.rpc() a SQL directo vía lib/db/conTransaccion(), este test
-// cubre que el chequeo de permisos (es_admin() para resolver, y
-// puede_reportar_incidencia() replicado a mano para leer/crear, ya que no es
-// una RPC sino la condición de una policy de INSERT) sigue dando el mismo
-// resultado caso a caso — sesión, partido y general — que antes vía RLS.
+// cargarContextoIncidencia/crearIncidencia de supabase.from()/.rpc() a SQL
+// directo vía lib/db/conTransaccion(), este test cubre que el chequeo de
+// permisos (puede_reportar_incidencia() replicado a mano para leer/crear, ya
+// que no es una RPC sino la condición de una policy de INSERT) sigue dando
+// el mismo resultado caso a caso — sesión, partido y general — que antes vía
+// RLS. actualizarEstadoIncidencia() se cubre en tests/lib/operacionesActions.test.ts
+// desde que la issue #333 retiró /admin/incidencias y trasladó esa acción a
+// app/admin/operaciones/actions.ts.
 
 async function crearCanchaDePrueba(): Promise<string> {
   const pabellonId = randomUUID()
@@ -347,57 +348,5 @@ describe('cargarContextoIncidencia', () => {
     expect(contexto).toBeNull()
     const idsCanchas = pabellones.flatMap((p) => p.canchas.map((c) => c.id))
     expect(idsCanchas).toContain(canchaId)
-  })
-})
-
-describe('actualizarEstadoIncidencia', () => {
-  async function crearIncidenciaGeneralDePrueba(): Promise<string> {
-    const pabellonId = randomUUID()
-    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
-    limpieza.pabellon(pabellonId)
-    const { data, error } = await admin
-      .from('incidencias')
-      .insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion: 'Prueba' })
-      .select('id')
-      .single()
-    if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
-    return data.id as string
-  }
-
-  it('un admin puede cambiar el estado de una incidencia', async () => {
-    const incidenciaId = await crearIncidenciaGeneralDePrueba()
-
-    const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(incidenciaId, 'resuelta'))
-    expect(resultado).toEqual({ ok: true })
-
-    const { data } = await admin.from('incidencias').select('estado, resuelta_por, operacion_id').eq('id', incidenciaId).single()
-    expect(data?.estado).toBe('resuelta')
-    expect(data?.resuelta_por).not.toBeNull()
-
-    // Techdebt #332: registrar_resolucion_incidencia() propaga la resolución
-    // a la fila de "operaciones" correspondiente.
-    const { data: operacion } = await admin
-      .from('operaciones')
-      .select('estado, resuelta_por, resuelta_en')
-      .eq('id', data?.operacion_id)
-      .single()
-    expect(operacion?.estado).toBe('resuelta')
-    expect(operacion?.resuelta_por).toBe(data?.resuelta_por)
-    expect(operacion?.resuelta_en).not.toBeNull()
-  })
-
-  it('un entrenador (no admin) NO puede cambiar el estado de una incidencia', async () => {
-    const incidenciaId = await crearIncidenciaGeneralDePrueba()
-
-    const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoIncidencia(incidenciaId, 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
-
-    const { data } = await admin.from('incidencias').select('estado').eq('id', incidenciaId).single()
-    expect(data?.estado).toBe('abierta')
-  })
-
-  it('sin sesión de usuario devuelve "No autenticado"', async () => {
-    const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })
 })

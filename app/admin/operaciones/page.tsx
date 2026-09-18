@@ -5,7 +5,10 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
 /**
  * Bandeja central de Operaciones (issue #333, Fase 4 del análisis #239) —
  * unifica incidencia/tarea/alerta/solicitud sobre la cabecera "operaciones"
- * (issue #331). Hoy solo existen filas tipo 'incidencia' (sincronizadas
+ * (issue #331), sustituyendo por completo a la antigua `/admin/incidencias`
+ * (decisión del usuario: un único elemento de menú, no uno por tipo de
+ * operación — la gestión de incidencias, con fotos y subtipo incluidos,
+ * vive ya aquí). Hoy solo existen filas tipo 'incidencia' (sincronizadas
  * desde "incidencias" vía trigger, issue #332); tarea/alerta/solicitud
  * llegarán con su propio código de escritura en las issues #334-336 sin
  * tener que tocar este listado.
@@ -23,18 +26,23 @@ export default async function PaginaOperaciones() {
         const { rows } = await client.query(
           `select
              o.id, o.tipo, o.estado, o.prioridad, o.area_responsable, o.responsable_id, o.fecha_hora, o.descripcion,
+             o.resuelta_en,
              respp.nombre as responsable_nombre,
              creap.nombre as creador_nombre,
+             resp2.nombre as resuelta_por_nombre,
              pp.nombre as persona_nombre,
              eq.nombre as equipo_nombre,
              seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
              pa.rival as partido_rival, peq.nombre as partido_equipo_nombre,
-             gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
+             gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre,
+             i.tipo as incidencia_subtipo, i.foto_url, i.foto_error
            from operaciones o
            left join usuarios respu on respu.id = o.responsable_id
            left join personas respp on respp.id = respu.persona_id
            left join usuarios creau on creau.id = o.creador_id
            left join personas creap on creap.id = creau.persona_id
+           left join usuarios resu2 on resu2.id = o.resuelta_por
+           left join personas resp2 on resp2.id = resu2.persona_id
            left join personas pp on pp.id = o.persona_id
            left join equipos eq on eq.id = o.equipo_id
            left join sesiones s on s.id = o.sesion_id
@@ -46,6 +54,11 @@ export default async function PaginaOperaciones() {
            left join equipos peq on peq.id = pa.equipo_id
            left join pabellones gpa on gpa.id = o.pabellon_id
            left join canchas gca on gca.id = o.cancha_id
+           -- Solo para tipo='incidencia': operaciones.id == incidencias.id
+           -- (crear_operacion_para_incidencia() los iguala al crear la
+           -- fila) — foto_url/foto_error y el subtipo fino (red/poste/...)
+           -- no tienen equivalente en "operaciones" (docs/DATABASE.md).
+           left join incidencias i on i.id = o.id
            order by o.fecha_hora desc`
         )
 
@@ -75,6 +88,11 @@ export default async function PaginaOperaciones() {
             fechaHora: fila.fecha_hora,
             descripcion: fila.descripcion,
             contexto,
+            resueltaEn: fila.resuelta_en,
+            resueltaPorNombre: fila.resuelta_por_nombre,
+            incidenciaSubtipo: fila.incidencia_subtipo,
+            fotoUrl: fila.foto_url,
+            fotoError: fila.foto_error,
           }
         })
 

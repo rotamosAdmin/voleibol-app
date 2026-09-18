@@ -3,7 +3,6 @@ import { describe, it, expect, afterAll } from 'vitest'
 import PaginaResumen from '@/app/admin/page'
 import PaginaEquipos from '@/app/admin/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
-import PaginaIncidencias from '@/app/admin/incidencias/page'
 import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaHorarios from '@/app/admin/horarios/page'
@@ -74,26 +73,6 @@ describe('PaginaPersonas (admin, issue #276)', () => {
   it('un admin ve el listado de entrenadores', async () => {
     const elemento = await accionComo('admin', () => PaginaPersonas())
     expect(contieneTexto(elemento, 'principal@test.local')).toBe(true)
-  })
-})
-
-describe('PaginaIncidencias (admin)', () => {
-  it('un admin ve una incidencia general', async () => {
-    const pabellonId = randomUUID()
-    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
-    limpieza.pabellon(pabellonId)
-    const descripcion = `Incidencia de prueba ${randomUUID()}`
-    await admin.from('incidencias').insert({
-      pabellon_id: pabellonId,
-      tipo: 'otra',
-      descripcion,
-      estado: 'abierta',
-    })
-
-    const elemento = await accionComo('admin', () =>
-      PaginaIncidencias({ searchParams: Promise.resolve({}) })
-    )
-    expect(contieneTexto(elemento, descripcion)).toBe(true)
   })
 })
 

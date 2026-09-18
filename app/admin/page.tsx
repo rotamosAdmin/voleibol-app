@@ -8,7 +8,7 @@ const ACCESOS = [
   { href: '/admin/cuadrante', etiqueta: 'Cuadrante', descripcion: 'Vista semanal de todos los entrenamientos' },
   { href: '/admin/personas', etiqueta: 'Personas', descripcion: 'Entrenadores, deportistas y familias del club' },
   { href: '/admin/estadisticas', etiqueta: 'Estadísticas', descripcion: 'Balones perdidos, cumplimiento y reasignaciones' },
-  { href: '/admin/incidencias', etiqueta: 'Incidencias', descripcion: 'Ver y resolver lo reportado por los entrenadores' },
+  { href: '/admin/operaciones', etiqueta: 'Operaciones', descripcion: 'Incidencias, tareas, alertas y solicitudes en un único sitio' },
 ]
 
 export default async function PaginaResumen() {
@@ -19,7 +19,7 @@ export default async function PaginaResumen() {
         const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
         if (!adminRows[0]?.es_admin) return null
 
-        const { rows } = await client.query<{ equipos: number; pabellones: number; entrenadores: number; incidencias_abiertas: number }>(
+        const { rows } = await client.query<{ equipos: number; pabellones: number; entrenadores: number; operaciones_abiertas: number }>(
           `select
              (select count(*) from equipos)::int as equipos,
              (select count(*) from pabellones)::int as pabellones,
@@ -27,7 +27,7 @@ export default async function PaginaResumen() {
                 from usuarios u
                 join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'entrenador'
                where u.activo = true)::int as entrenadores,
-             (select count(*) from incidencias where estado = 'abierta')::int as incidencias_abiertas`
+             (select count(*) from operaciones where estado = 'abierta')::int as operaciones_abiertas`
         )
         return rows[0]
       }, usuarioId)
@@ -36,7 +36,11 @@ export default async function PaginaResumen() {
   const equipos = conteos?.equipos ?? 0
   const pabellones = conteos?.pabellones ?? 0
   const entrenadores = conteos?.entrenadores ?? 0
-  const incidenciasAbiertas = conteos?.incidencias_abiertas ?? 0
+  // Cuenta sobre "operaciones", no sobre "incidencias" (issue #333): hoy
+  // solo hay filas tipo 'incidencia', pero así el contador ya cubre
+  // tarea/alerta/solicitud sin tocar este dashboard cuando lleguen
+  // (issues #334-336).
+  const operacionesAbiertas = conteos?.operaciones_abiertas ?? 0
 
   return (
     <div>
@@ -59,9 +63,9 @@ export default async function PaginaResumen() {
           <p className="font-display text-3xl font-semibold text-[var(--tinta)]">{entrenadores ?? 0}</p>
         </div>
         <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
-          <p className="text-xs text-gray-500 mb-1">Incidencias abiertas</p>
-          <p className={`font-display text-3xl font-semibold ${(incidenciasAbiertas ?? 0) > 0 ? 'text-[var(--rojo)]' : 'text-[var(--tinta)]'}`}>
-            {incidenciasAbiertas ?? 0}
+          <p className="text-xs text-gray-500 mb-1">Operaciones abiertas</p>
+          <p className={`font-display text-3xl font-semibold ${operacionesAbiertas > 0 ? 'text-[var(--rojo)]' : 'text-[var(--tinta)]'}`}>
+            {operacionesAbiertas}
           </p>
         </div>
       </div>

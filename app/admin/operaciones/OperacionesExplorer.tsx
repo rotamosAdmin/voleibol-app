@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { TriangleAlert, ListChecks, Bell, Send, Inbox, ArrowRight, Building2, Users, Flag } from 'lucide-react'
+import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -11,7 +11,7 @@ import DataCard, { type DataCardDato } from '@/components/ui/DataCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import { formatoFecha } from '@/lib/formatoFecha'
-import ModalReasignarOperacion from './ModalReasignarOperacion'
+import ModalOperacion from './ModalOperacion'
 
 export type OperacionRow = {
   id: string
@@ -25,6 +25,12 @@ export type OperacionRow = {
   fechaHora: string
   descripcion: string | null
   contexto: string
+  resueltaEn: string | null
+  resueltaPorNombre: string | null
+  /** Solo para tipo='incidencia' (docs/DATABASE.md: sin equivalente en "operaciones" para el resto de tipos). */
+  incidenciaSubtipo: string | null
+  fotoUrl: string | null
+  fotoError: string | null
 }
 
 export type ResponsableDisponible = { id: string; nombre: string }
@@ -42,6 +48,18 @@ const SIN_PRIORIDAD = 'sin-prioridad'
 // — "hoy todo cae en Admin" (decisión del análisis #290), el filtro ya deja
 // preparada la restricción por rol cuando existan más roles con acceso real.
 export const AREAS = ['Dirección', 'Dirección Técnica', 'Administración', 'Tesorería', 'Material', 'Comunicación', 'Mantenimiento'] as const
+
+// Subtipo fino de una incidencia (incidencias.tipo) — trasladado de la
+// antigua /admin/incidencias (issue #333). Distinto de operaciones.tipo,
+// que es solo el discriminador grueso incidencia/tarea/alerta/solicitud.
+export const SUBTIPOS_INCIDENCIA: Record<string, string> = {
+  red: 'Red',
+  poste: 'Poste',
+  material: 'Material',
+  otra: 'Otra',
+  conflicto_horario: 'Conflicto de horario',
+  cierre_recurso: 'Cierre de instalación',
+}
 
 const TIPO_INFO: Record<OperacionRow['tipo'], { etiqueta: string; icono: ReactNode; tono: 'error' | 'info' | 'advertencia' | 'neutral' }> = {
   // TriangleAlert es el icono contractual de incidencias (docs/DESIGN.md) —
@@ -82,18 +100,25 @@ function opcionesPrioridad(valores: (string | null)[]) {
 
 function celdaTipo(op: OperacionRow) {
   const info = TIPO_INFO[op.tipo]
+  const subtipo = op.tipo === 'incidencia' && op.incidenciaSubtipo ? SUBTIPOS_INCIDENCIA[op.incidenciaSubtipo] ?? op.incidenciaSubtipo : null
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium font-body ${TONOS_TIPO[info.tono]}`}>
-      {info.icono}
-      {info.etiqueta}
-    </span>
+    <div>
+      <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium font-body ${TONOS_TIPO[info.tono]}`}>
+        {info.icono}
+        {info.etiqueta}
+      </span>
+      {subtipo && <p className="mt-1 text-xs text-text-secondary">{subtipo}</p>}
+    </div>
   )
 }
 
 export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error }: OperacionesExplorerProps) {
   const router = useRouter()
   const [tipo, setTipo] = useState<string>(TODOS)
-  const [filtros, setFiltros] = useState<Record<string, string>>({ estado: TODOS, prioridad: TODOS, area: TODOS })
+  // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
+  // /admin/incidencias): una bandeja de trabajo pendiente debe abrir
+  // mostrando lo pendiente, no todo el histórico ya resuelto.
+  const [filtros, setFiltros] = useState<Record<string, string>>({ estado: 'abierta', prioridad: TODOS, area: TODOS, subtipo: TODOS })
   const [busqueda, setBusqueda] = useState('')
   const [operacionSeleccionada, setOperacionSeleccionada] = useState<OperacionRow | null>(null)
 
@@ -105,6 +130,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
           (filtros.estado === TODOS || o.estado === filtros.estado) &&
           (filtros.area === TODOS || o.areaResponsable === filtros.area) &&
           (filtros.prioridad === TODOS || (filtros.prioridad === SIN_PRIORIDAD ? !o.prioridad : o.prioridad === filtros.prioridad)) &&
+          (filtros.subtipo === TODOS || o.incidenciaSubtipo === filtros.subtipo) &&
           coincideBusqueda(o, busqueda)
       ),
     [operacionesIniciales, tipo, filtros, busqueda]
@@ -117,7 +143,10 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
       etiqueta: 'Descripción',
       render: (o) => (
         <div className="max-w-xs">
-          <p className="truncate font-medium text-ink">{o.descripcion || '—'}</p>
+          <p className="flex items-center gap-1.5 truncate font-medium text-ink">
+            {o.descripcion || '—'}
+            {o.fotoUrl && <Camera size={14} className="shrink-0 text-text-secondary" aria-label="Con foto adjunta" />}
+          </p>
           <p className="truncate text-xs text-text-secondary">{o.contexto}</p>
         </div>
       ),
@@ -153,21 +182,24 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
         type="button"
         onClick={() => setOperacionSeleccionada(op)}
         className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-club"
-        aria-label="Reasignar"
-        title="Reasignar responsable/área"
+        aria-label="Gestionar operación"
+        title="Ver detalle, resolver o reasignar"
       >
-        <ArrowRight size={16} />
+        <Eye size={16} />
       </button>
     )
   }
 
   function tarjetaMovil(op: OperacionRow) {
     const info = TIPO_INFO[op.tipo]
+    const subtipo = op.tipo === 'incidencia' && op.incidenciaSubtipo ? SUBTIPOS_INCIDENCIA[op.incidenciaSubtipo] ?? op.incidenciaSubtipo : null
     const datos: DataCardDato[] = [
       { icono: <Building2 size={16} />, etiqueta: 'Área', valor: op.areaResponsable },
       { icono: <Users size={16} />, etiqueta: 'Responsable', valor: op.responsableNombre ?? 'Sin asignar' },
     ]
+    if (subtipo) datos.push({ icono: <TriangleAlert size={16} />, etiqueta: 'Subtipo', valor: subtipo })
     if (op.prioridad) datos.push({ icono: <Flag size={16} />, etiqueta: 'Prioridad', valor: op.prioridad })
+    if (op.fotoUrl) datos.push({ icono: <Camera size={16} />, etiqueta: 'Foto', valor: 'Adjunta' })
 
     return (
       <DataCard
@@ -196,6 +228,17 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
     },
     { id: 'area', etiqueta: 'Área responsable', opciones: [{ value: TODOS, label: 'Todas' }, ...AREAS.map((a) => ({ value: a, label: a }))] },
     { id: 'prioridad', etiqueta: 'Prioridad', opciones: opcionesPrioridad(operacionesIniciales.map((o) => o.prioridad)) },
+    // Solo tiene sentido dentro del tipo Incidencia — un filtro de subtipo
+    // vacío en el resto de tipos no aportaría nada (issue #333).
+    ...(tipo === 'incidencia'
+      ? [
+          {
+            id: 'subtipo',
+            etiqueta: 'Subtipo',
+            opciones: [{ value: TODOS, label: 'Todos' }, ...Object.entries(SUBTIPOS_INCIDENCIA).map(([value, label]) => ({ value, label }))],
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -243,7 +286,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
       )}
 
       {operacionSeleccionada && (
-        <ModalReasignarOperacion
+        <ModalOperacion
           operacion={operacionSeleccionada}
           responsablesDisponibles={responsablesDisponibles}
           onCerrar={() => setOperacionSeleccionada(null)}

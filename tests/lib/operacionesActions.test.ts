@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { reasignarOperacion, obtenerHistorialOperacion } from '@/app/admin/operaciones/actions'
+import { reasignarOperacion, obtenerHistorialOperacion, actualizarEstadoIncidencia } from '@/app/admin/operaciones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
@@ -103,5 +103,49 @@ describe('obtenerHistorialOperacion', () => {
 
     const historial = await accionComo('entrenadorPrincipal', () => obtenerHistorialOperacion(operacionId))
     expect(historial).toEqual([])
+  })
+})
+
+// Trasladado de tests/lib/incidenciasActions.test.ts (issue #333: la
+// pantalla dedicada /admin/incidencias desaparece, actualizarEstadoIncidencia
+// se traslada a app/admin/operaciones/actions.ts). `operacionId` sirve
+// también como id de la incidencia — crear_operacion_para_incidencia() los
+// iguala al crearla.
+describe('actualizarEstadoIncidencia', () => {
+  it('un admin puede cambiar el estado de una incidencia, y se propaga a "operaciones"', async () => {
+    const operacionId = await crearOperacionDePrueba()
+
+    const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('incidencias').select('estado, resuelta_por').eq('id', operacionId).single()
+    expect(data?.estado).toBe('resuelta')
+    expect(data?.resuelta_por).not.toBeNull()
+
+    // Techdebt #332: registrar_resolucion_incidencia() propaga la
+    // resolución a la fila de "operaciones" correspondiente.
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('estado, resuelta_por, resuelta_en')
+      .eq('id', operacionId)
+      .single()
+    expect(operacion?.estado).toBe('resuelta')
+    expect(operacion?.resuelta_por).toBe(data?.resuelta_por)
+    expect(operacion?.resuelta_en).not.toBeNull()
+  })
+
+  it('un entrenador (no admin) NO puede cambiar el estado de una incidencia', async () => {
+    const operacionId = await crearOperacionDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('incidencias').select('estado').eq('id', operacionId).single()
+    expect(data?.estado).toBe('abierta')
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })
 })

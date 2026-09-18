@@ -216,7 +216,9 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Incidencias de entrenamiento
 - Incidencias generales
 - Adjuntar fotografías
-- Resolución manual
+- Resolución manual — desde `/admin/operaciones` (issue #333; sin pantalla
+  propia de administración: se retiró en favor de la bandeja central, ver
+  "Operaciones" en la sección Administración)
 - Resolución automática de conflictos
 
 ---
@@ -465,19 +467,32 @@ duplicar ese mecanismo.
 **Estado:** Implementado (issue #333, épica #24/análisis #239 Fase 4)
 
 `/admin/operaciones` — bandeja central que unifica incidencia/tarea/alerta/
-solicitud sobre la tabla `operaciones` (issue #331):
+solicitud sobre la tabla `operaciones` (issue #331), sustituyendo por
+completo a la antigua pantalla `/admin/incidencias` (retirada: un único
+elemento de menú para toda la bandeja, no uno por tipo de operación):
 
 - Listado (`DataTable`) filtrable por tipo (`SegmentTabs`: Todas/Incidencia/
-  Tarea/Alerta/Solicitud) y por estado/área responsable/prioridad
-  (`FilterBar`), más buscador libre por descripción/contexto
-  (`AdminPageHeader`)
-- Reasignar responsable/área en un modal (`ArrowRight`, icono de
-  "Reasignar" ya usado en Sesión), con el historial de reasignaciones de
-  esa operación (`historial_operaciones_responsable`, issue #331 — sin
-  función que la usara hasta esta issue)
+  Tarea/Alerta/Solicitud), por estado/área responsable/prioridad
+  (`FilterBar`, abiertas por defecto) y, solo dentro de Incidencia, por
+  subtipo (red/poste/material/otra/conflicto de horario/cierre de
+  instalación — antes el filtro "Tipo" de `/admin/incidencias`), más
+  buscador libre por descripción/contexto (`AdminPageHeader`)
+- `ModalOperacion` (icono `Eye`, "Gestionar operación") reúne, por fila:
+  - Detalle: descripción, contexto, y — solo para incidencias — foto
+    adjunta (miniatura con vista ampliada) y subtipo
+  - Marcar resuelta/reabrir (solo incidencias; `actualizarEstadoIncidencia`,
+    trasladada desde la antigua `/admin/incidencias`) — sigue escribiendo
+    sobre `incidencias.estado`, que se propaga a `operaciones.estado` por
+    trigger (issue #332); tarea/alerta/solicitud (issues #334-336) no
+    tienen todavía una forma propia de resolverse
+  - Reasignar responsable/área, con el historial de reasignaciones de esa
+    operación (`historial_operaciones_responsable`, issue #331 — sin
+    función que la usara hasta esta issue)
 - Estado vacío con `EmptyState` (bandeja sin operaciones, o sin resultados
   para el tipo/filtros elegidos)
-- Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil)
+- Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil); el
+  dashboard de Resumen (`/admin`) cuenta "Operaciones abiertas" sobre
+  `operaciones`, no ya "Incidencias abiertas" sobre `incidencias`
 
 Hoy solo existen filas `tipo = 'incidencia'` (sincronizadas desde
 `incidencias` vía trigger, issue #332): `prioridad`/`responsable_id` están

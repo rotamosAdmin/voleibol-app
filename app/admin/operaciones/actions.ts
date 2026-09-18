@@ -16,6 +16,39 @@ export type HistorialResponsableOperacion = {
 }
 
 /**
+ * Marca abierta/resuelta una operación de tipo 'incidencia' — trasladada
+ * desde `app/admin/incidencias/actions.ts` (issue #333: la pantalla
+ * dedicada desaparece, toda su gestión vive ya en la bandeja). Escribe
+ * sobre `incidencias.estado`, no sobre `operaciones.estado`: esa tabla
+ * sigue siendo la fuente de escritura real (docs/DATABASE.md) —
+ * `registrar_resolucion_incidencia()` propaga el cambio a "operaciones" por
+ * trigger. `id` es el id de la operación, pero también el de la incidencia
+ * (mismo valor: `crear_operacion_para_incidencia()` los iguala al crear la
+ * fila). Tarea/alerta/solicitud (issues #334-336) no tienen todavía una
+ * tabla propia ni una forma de resolverse — este botón solo se ofrece para
+ * `tipo === 'incidencia'` en `ModalOperacion`.
+ */
+export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+  }
+}
+
+/**
  * Reasigna área/responsable de una operación y deja constancia en
  * `historial_operaciones_responsable` (issue #331/#333) — tabla existente
  * desde la #331 sin ninguna función que la usara todavía. Mismo patrón que
