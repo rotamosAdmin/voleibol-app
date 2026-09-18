@@ -1,0 +1,78 @@
+import { redirect } from 'next/navigation'
+import { CalendarDays } from 'lucide-react'
+import PageHeader from '@/components/ui/PageHeader'
+import EmptyState from '@/components/ui/EmptyState'
+import WeekGrid from '@/components/ui/WeekGrid'
+import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
+import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
+import { obtenerSemanaEntrenamientos, lunesDeLaSemana, sumarDias } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+export default async function PaginaCalendarioJugador({
+  searchParams,
+}: {
+  searchParams: Promise<{ inicio?: string }>
+}) {
+  const sp = await searchParams
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
+
+  const identidad = await obtenerIdentidad(usuarioId)
+  if (!identidad) redirect('/login')
+
+  const ficha = await obtenerFichaJugador(identidad.personaId)
+  if (!ficha) redirect('/login')
+
+  const equipoIds = ficha.equipos.map((e) => e.id)
+
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
+  const finSemana = sumarDias(inicioSemana, 6)
+  const hrefSemana = (inicio: string) => `/jugador/calendario?inicio=${inicio}`
+  const rangoTexto =
+    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
+    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+
+  const { dias, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId)
+  const hayEntrenamientos = dias.some((d) => d.eventos.length > 0)
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader titulo="Calendario" subtitulo="Entrenamientos de tus equipos, semana a semana" />
+
+      {equipoIds.length === 0 ? (
+        <EmptyState
+          icono={<CalendarDays size={48} className="text-club" />}
+          titulo="Sin equipo todavía"
+          descripcion="Todavía no perteneces a ningún equipo, así que no hay entrenamientos que mostrar aquí."
+        />
+      ) : (
+        <>
+          <SelectorSemanaCuadrante
+            rangoTexto={rangoTexto}
+            hrefAnterior={hrefSemana(sumarDias(inicioSemana, -7))}
+            hrefSiguiente={hrefSemana(sumarDias(inicioSemana, 7))}
+            hrefHoy="/jugador/calendario"
+          />
+
+          {error && <p className="text-sm font-body text-danger">No se ha podido cargar el calendario: {error}</p>}
+
+          <LeyendaTiposLiga />
+
+          {hayEntrenamientos ? (
+            <WeekGrid dias={dias} />
+          ) : (
+            <EmptyState
+              icono={<CalendarDays size={48} className="text-club" />}
+              titulo="Sin entrenamientos esta semana"
+              descripcion="No hay entrenamientos previstos para tu equipo en estos días."
+            />
+          )}
+        </>
+      )}
+    </div>
+  )
+}
