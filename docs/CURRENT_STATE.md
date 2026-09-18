@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-13
+**Última sincronización:** 2026-09-18
 
 **Versión del proyecto:** 0.1.0
 
@@ -53,14 +53,22 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Login propio, sin distinción por edad
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
   nacimiento) y el/los equipo(s) con alta activa
-- Sin calendario/entrenamientos todavía (llega en una fase posterior)
+- Calendario (`/jugador/calendario`, issue #328, Fase 3 del análisis #239):
+  vista semanal de los entrenamientos de tus equipos (`WeekGrid`/
+  `TrainingCard`, mismo criterio que Cuadrante), sin acciones — solo lectura.
+  Sigue leyendo `horarios_planificados` (el patrón recurrente, siempre
+  disponible) y superpone el estado real desde `eventos`/`sesiones` cuando ya
+  existe sesión materializada, porque `eventos` solo tiene fila para HOY y
+  solo si el entrenador ya visitó su Inicio (`lib/generarSesiones.ts`) — los
+  días futuros no tendrían datos si se leyera `eventos` a secas
 - Vista de inicio con doble rol (issue #305): una persona jugador y tutor a
   la vez ya no es expulsada de `/familia` al entrar en `/jugador` ni
-  viceversa — ambas rutas siguen siendo independientes, pero cuando detectan
-  el rol doble muestran tabs ("Mis equipos"/"Familia", `TopTabs` en desktop y
-  `BottomNav` en móvil) para moverse entre las dos. `app/page.tsx` sigue
-  aterrizando en `/jugador` por defecto (prioridad `jugador` > `tutor`) sin
-  preferencia persistida — decisión acordada con el usuario
+  viceversa — ambas rutas siguen siendo independientes. `TopTabs`
+  (desktop)/`BottomNav` (móvil) muestran siempre "Mis equipos"/"Calendario"
+  (issue #328) y añaden "Familia" solo si detectan el rol doble, para moverse
+  entre las dos. `app/page.tsx` sigue aterrizando en `/jugador` por defecto
+  (prioridad `jugador` > `tutor`) sin preferencia persistida — decisión
+  acordada con el usuario
 
 ### Archivos principales
 
@@ -68,6 +76,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `app/admin/personas` (pestaña Deportistas)
 - `app/jugador`
 - `lib/jugador/obtenerFichaJugador.ts`
+- `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/familia/calendario`)
 
 ---
 
@@ -88,7 +97,10 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   vinculado a la familia del tutor
 - El rol se llamaba `familia` hasta la issue #302 — renombrado a `tutor`
   para no confundirlo con la unidad familiar, que ahora es su propia tabla
-- Sin calendario/entrenamientos todavía (llega en la Fase 3 del análisis #239)
+- Calendario (`/familia/calendario`, issue #328, Fase 3 del análisis #239):
+  igual que el calendario de jugador, pero de los equipos de todos los hijos
+  vinculados (deduplicados si comparten equipo) — mismo criterio de lectura
+  desde `horarios_planificados` con superposición de `eventos`/`sesiones`
 - Vista de inicio con doble rol (tutor + jugador a la vez): ver nota de la
   issue #305 en "Rol jugador" — mismas tabs, misma regla de aterrizaje
 
@@ -98,6 +110,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `app/admin/personas` (pestaña Familias)
 - `app/familia`
 - `lib/familia/obtenerHijosFamilia.ts`
+- `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/jugador/calendario`)
 
 ---
 
