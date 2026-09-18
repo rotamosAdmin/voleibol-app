@@ -83,3 +83,52 @@ describe('registrar_resolucion_incidencia (origen manual)', () => {
     expect(incidencia?.resuelta_en).toBeNull()
   })
 })
+
+// Techdebt #332: cobertura de los dos triggers nuevos sobre "incidencias"
+// que mantienen "operaciones" sincronizada.
+describe('sincronización con operaciones (techdebt #332)', () => {
+  it('crear_operacion_para_incidencia() crea la cabecera al insertar la incidencia', async () => {
+    const incidenciaId = await crearIncidenciaDePrueba()
+
+    const { data: incidencia } = await admin
+      .from('incidencias')
+      .select('operacion_id, tipo, descripcion, estado, pabellon_id')
+      .eq('id', incidenciaId)
+      .single()
+    expect(incidencia?.operacion_id).not.toBeNull()
+
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('id, tipo, descripcion, estado, pabellon_id, area_responsable')
+      .eq('id', incidencia?.operacion_id)
+      .single()
+    expect(operacion?.id).toBe(incidenciaId)
+    expect(operacion?.tipo).toBe('incidencia')
+    expect(operacion?.descripcion).toBe(incidencia?.descripcion)
+    expect(operacion?.estado).toBe(incidencia?.estado)
+    expect(operacion?.pabellon_id).toBe(incidencia?.pabellon_id)
+    expect(operacion?.area_responsable).toBe('Administración')
+  })
+
+  it('borrar_operacion_de_incidencia() borra la cabecera al borrar la incidencia (sin quedar huérfana)', async () => {
+    const id = randomUUID()
+    const { error } = await admin.from('incidencias').insert({
+      id,
+      pabellon_id: PABELLON_SEED_ID,
+      tipo: 'otra',
+      descripcion: 'Incidencia de prueba para borrar',
+      estado: 'abierta',
+    })
+    if (error) throw error
+
+    const { data: antes } = await admin.from('incidencias').select('operacion_id').eq('id', id).single()
+    const operacionId = antes?.operacion_id
+    expect(operacionId).not.toBeNull()
+
+    const { error: errorBorrado } = await admin.from('incidencias').delete().eq('id', id)
+    expect(errorBorrado).toBeNull()
+
+    const { data: operacion } = await admin.from('operaciones').select('id').eq('id', operacionId).maybeSingle()
+    expect(operacion).toBeNull()
+  })
+})

@@ -56,8 +56,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | eventos | Cabecera común a cualquier actividad del calendario (issue #325, Fase 3 del análisis #239 — completada); hoy solo `sesiones` cuelga de ella vía `evento_id` (`UNIQUE`, 1:1). Es la única fuente de verdad para `tipo`/`equipo_id`/`pabellon_id`/`cancha_id`/`fecha_hora`/`duracion_minutos`/`horario_planificado_id`/`motivo_cancelacion`/`conflicto_aviso`/`estado` (del calendario) — `crear_entrenamiento_puntual()` y `generarSesiones.ts` crean el evento explícitamente antes de la sesión; ya no hay ningún trigger que lo haga por ellos |
 | sesiones | Lo específico de la ejecución de un entrenamiento: `entrenador_asignado_id`/`entrenador_real_id`, balones, `tipo_balon`, `observaciones`, `nota_horario_real`, y su propio `estado` (pendiente/en_curso/finalizada/cancelada, distinto del estado del calendario en `eventos`) |
 | partidos | Modelo preparado (sin interfaz) |
-| operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239 — solo base de datos, sin flujos migrados todavía); hoy solo `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, nullable — la #332 la exigirá `NOT NULL` cuando el código empiece a rellenarla en cada insert nuevo) |
-| incidencias | Incidencias con fotografías; `tipo`/`estado`/`descripcion`/`reportado_por`/fechas siguen viviendo aquí hasta que la issue #332 los traslade a `operaciones` — `operacion_id` es por ahora una copia histórica sin más código que la lea |
+| operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239); hoy solo `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, `NOT NULL` desde la #332). Se mantiene al día mediante triggers en `incidencias` (dual-write, issue #332) — mismo patrón que `eventos` durante la Fase 3a de la #325 — así que sigue siendo una copia, no la fuente de escritura real |
+| incidencias | Incidencias con fotografías; `estado`/`descripcion`/`reportado_por`/fechas siguen siendo la fuente de escritura real (issue #332 no las trasladó, solo las sincroniza hacia `operaciones`) — `foto_url`/`foto_error` no tienen equivalente en `operaciones`. `incidencias.tipo` (red/poste/material/otra/conflicto_horario/cierre_recurso) NO se sincroniza ni se lee de `operaciones.tipo` — son conceptos distintos aunque compartan nombre de columna: `operaciones.tipo` es solo el discriminador grueso de la bandeja central (`incidencia`/`tarea`/`alerta`/`solicitud`, siempre `'incidencia'` para toda fila colgada de aquí). `operacion_id` ya no es nullable: `crear_operacion_para_incidencia()` (trigger `BEFORE INSERT`) lo rellena en cada fila nueva; `borrar_operacion_de_incidencia()` (trigger `AFTER DELETE`) borra la operación al borrarse la incidencia (`operacion_id` es `ON DELETE SET NULL` hacia `operaciones`, no al revés — sin este trigger quedaría huérfana) |
 | historial_balones | Auditoría de balones |
 | historial_operaciones_responsable | Auditoría de cambios de responsable/área de una operación (issue #331); estructura sin usar todavía, no existe ninguna función que reasigne responsable |
 | historial_reasignaciones | Auditoría de cambios de entrenador |
@@ -390,9 +390,14 @@ restringida a `tipo = 'incidencia'` — es la única vía de escritura real que
 existe hoy; `puede_reportar_incidencia()` sigue evaluando solo
 `sesion_id`/`partido_id`, sin conocer `operaciones`. Cuando tarea/alerta/
 solicitud (issues #333-#336) tengan código propio que inserte, necesitarán
-su propia policy de inserción — no ampliar esta. Ningún código de app
-escribe ni lee `operaciones` todavía (issue #332): estas policies son
-preparación, igual de decorativas sobre `lib/db/` que el resto.
+su propia policy de inserción — no ampliar esta. Desde la issue #332,
+`operaciones` sí se escribe (triggers `crear_operacion_para_incidencia()`,
+`registrar_resolucion_incidencia()` y `borrar_operacion_de_incidencia()`
+sobre `incidencias`, los tres `SECURITY DEFINER`, mismo criterio que el
+resto de funciones de escritura — no pasan por estas policies) y se lee (`admin/incidencias`, `notificarIncidencia.ts`,
+vía `lib/db/`). Sigue siendo tan decorativa como el resto de `lib/db/`: nada
+de esto pasa por PostgREST todavía, así que estas tres policies no han sido
+ejercitadas de verdad por ningún cliente autenticado.
 
 ---
 

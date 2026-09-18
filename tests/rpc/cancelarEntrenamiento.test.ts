@@ -164,10 +164,21 @@ describe('cancelar_entrenamiento', () => {
 
     const { data: incidenciaActualizada } = await admin
       .from('incidencias')
-      .select('estado')
+      .select('estado, operacion_id')
       .eq('id', incidencia!.id)
       .single()
 
     expect(incidenciaActualizada?.estado).toBe('resuelta')
+
+    // Techdebt #332: cancelar_entrenamiento() no cambia — es
+    // registrar_resolucion_incidencia() quien propaga la resolución a la
+    // fila de "operaciones" correspondiente en cada UPDATE de estado.
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('estado, resuelta_en')
+      .eq('id', incidenciaActualizada?.operacion_id)
+      .single()
+    expect(operacion?.estado).toBe('resuelta')
+    expect(operacion?.resuelta_en).not.toBeNull()
   })
 })
