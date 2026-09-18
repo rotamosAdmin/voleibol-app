@@ -56,8 +56,10 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | eventos | Cabecera común a cualquier actividad del calendario (issue #325, Fase 3 del análisis #239 — completada); hoy solo `sesiones` cuelga de ella vía `evento_id` (`UNIQUE`, 1:1). Es la única fuente de verdad para `tipo`/`equipo_id`/`pabellon_id`/`cancha_id`/`fecha_hora`/`duracion_minutos`/`horario_planificado_id`/`motivo_cancelacion`/`conflicto_aviso`/`estado` (del calendario) — `crear_entrenamiento_puntual()` y `generarSesiones.ts` crean el evento explícitamente antes de la sesión; ya no hay ningún trigger que lo haga por ellos |
 | sesiones | Lo específico de la ejecución de un entrenamiento: `entrenador_asignado_id`/`entrenador_real_id`, balones, `tipo_balon`, `observaciones`, `nota_horario_real`, y su propio `estado` (pendiente/en_curso/finalizada/cancelada, distinto del estado del calendario en `eventos`) |
 | partidos | Modelo preparado (sin interfaz) |
-| incidencias | Incidencias con fotografías |
+| operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239 — solo base de datos, sin flujos migrados todavía); hoy solo `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, nullable — la #332 la exigirá `NOT NULL` cuando el código empiece a rellenarla en cada insert nuevo) |
+| incidencias | Incidencias con fotografías; `tipo`/`estado`/`descripcion`/`reportado_por`/fechas siguen viviendo aquí hasta que la issue #332 los traslade a `operaciones` — `operacion_id` es por ahora una copia histórica sin más código que la lea |
 | historial_balones | Auditoría de balones |
+| historial_operaciones_responsable | Auditoría de cambios de responsable/área de una operación (issue #331); estructura sin usar todavía, no existe ninguna función que reasigne responsable |
 | historial_reasignaciones | Auditoría de cambios de entrenador |
 | historial_cancelaciones | Auditoría de cancelaciones |
 | historial_cierres_automaticos | Auditoría de cierres automáticos de sesión (issue #32) |
@@ -381,6 +383,16 @@ revocar `EXECUTE` de una función `SECURITY DEFINER`, comprobar también que
 no aparezca dentro de ninguna expresión `USING`/`WITH CHECK` de
 `docs/schema.sql` — no basta con buscar llamadas `.rpc()` en el código de
 la app.
+
+**`operaciones` (issue #331):** replica literalmente las tres policies de
+`incidencias` (insertar/actualizar/leer), con la comprobación de inserción
+restringida a `tipo = 'incidencia'` — es la única vía de escritura real que
+existe hoy; `puede_reportar_incidencia()` sigue evaluando solo
+`sesion_id`/`partido_id`, sin conocer `operaciones`. Cuando tarea/alerta/
+solicitud (issues #333-#336) tengan código propio que inserte, necesitarán
+su propia policy de inserción — no ampliar esta. Ningún código de app
+escribe ni lee `operaciones` todavía (issue #332): estas policies son
+preparación, igual de decorativas sobre `lib/db/` que el resto.
 
 ---
 

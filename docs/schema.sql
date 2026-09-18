@@ -1739,6 +1739,21 @@ CREATE TABLE IF NOT EXISTS "public"."historial_intentos_acceso_bloqueado" (
 ALTER TABLE "public"."historial_intentos_acceso_bloqueado" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."historial_operaciones_responsable" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "operacion_id" "uuid",
+    "area_anterior" "text",
+    "area_nueva" "text",
+    "responsable_anterior_id" "uuid",
+    "responsable_nuevo_id" "uuid",
+    "cambiado_por" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."historial_operaciones_responsable" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "sesion_id" "uuid",
@@ -1806,6 +1821,7 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "foto_error" "text",
     "resuelta_en" timestamp with time zone,
     "resuelta_por" "uuid",
+    "operacion_id" "uuid",
     CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
     CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
     CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
@@ -1813,6 +1829,35 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
 
 
 ALTER TABLE "public"."incidencias" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."operaciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "tipo" "text" NOT NULL,
+    "estado" "text" DEFAULT 'abierta'::"text" NOT NULL,
+    "prioridad" "text",
+    "area_responsable" "text" NOT NULL,
+    "responsable_id" "uuid",
+    "creador_id" "uuid",
+    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "resuelta_en" timestamp with time zone,
+    "resuelta_por" "uuid",
+    "descripcion" "text",
+    "persona_id" "uuid",
+    "equipo_id" "uuid",
+    "sesion_id" "uuid",
+    "partido_id" "uuid",
+    "pabellon_id" "uuid",
+    "cancha_id" "uuid",
+    CONSTRAINT "operacion_incidencia_max_un_origen" CHECK (("tipo" <> 'incidencia'::"text" OR NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
+    CONSTRAINT "operacion_incidencia_tiene_ubicacion" CHECK (("tipo" <> 'incidencia'::"text" OR (("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL) OR ("cancha_id" IS NOT NULL)))),
+    CONSTRAINT "operaciones_area_responsable_check" CHECK (("area_responsable" = ANY (ARRAY['Dirección'::"text", 'Dirección Técnica'::"text", 'Administración'::"text", 'Tesorería'::"text", 'Material'::"text", 'Comunicación'::"text", 'Mantenimiento'::"text"]))),
+    CONSTRAINT "operaciones_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"]))),
+    CONSTRAINT "operaciones_tipo_check" CHECK (("tipo" = ANY (ARRAY['incidencia'::"text", 'tarea'::"text", 'alerta'::"text", 'solicitud'::"text"])))
+);
+
+
+ALTER TABLE "public"."operaciones" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."pabellones" (
@@ -2057,6 +2102,21 @@ ALTER TABLE ONLY "public"."horarios_planificados"
 
 ALTER TABLE ONLY "public"."incidencias"
     ADD CONSTRAINT "incidencias_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_operacion_id_key" UNIQUE ("operacion_id");
+
+
+
+ALTER TABLE ONLY "public"."historial_operaciones_responsable"
+    ADD CONSTRAINT "historial_operaciones_responsable_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2427,6 +2487,76 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."incidencias"
+    ADD CONSTRAINT "incidencias_operacion_id_fkey" FOREIGN KEY ("operacion_id") REFERENCES "public"."operaciones"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_operaciones_responsable"
+    ADD CONSTRAINT "historial_operaciones_responsable_operacion_id_fkey" FOREIGN KEY ("operacion_id") REFERENCES "public"."operaciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_operaciones_responsable"
+    ADD CONSTRAINT "historial_operaciones_responsable_responsable_anterior_id_fkey" FOREIGN KEY ("responsable_anterior_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_operaciones_responsable"
+    ADD CONSTRAINT "historial_operaciones_responsable_responsable_nuevo_id_fkey" FOREIGN KEY ("responsable_nuevo_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."historial_operaciones_responsable"
+    ADD CONSTRAINT "historial_operaciones_responsable_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_creador_id_fkey" FOREIGN KEY ("creador_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_responsable_id_fkey" FOREIGN KEY ("responsable_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_resuelta_por_fkey" FOREIGN KEY ("resuelta_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones"
+    ADD CONSTRAINT "operaciones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."pabellones"
     ADD CONSTRAINT "pabellones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -2506,6 +2636,10 @@ CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "p
 
 
 CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK ((("public"."app_current_user_id"() IS NOT NULL) AND ("reportado_por" = "public"."app_current_user_id"()) AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
+
+
+
+CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."operaciones" FOR INSERT WITH CHECK ((("public"."app_current_user_id"() IS NOT NULL) AND ("creador_id" = "public"."app_current_user_id"()) AND ("tipo" = 'incidencia'::"text") AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
 
 
 
@@ -2596,6 +2730,10 @@ CREATE POLICY "Solo admin actualiza o resuelve incidencias" ON "public"."inciden
 
 
 
+CREATE POLICY "Solo admin actualiza o resuelve operaciones" ON "public"."operaciones" FOR UPDATE USING ("public"."es_admin"());
+
+
+
 CREATE POLICY "Solo admin borra partidos" ON "public"."partidos" FOR DELETE USING ("public"."es_admin"());
 
 
@@ -2668,6 +2806,10 @@ CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."histor
 
 
 
+CREATE POLICY "Solo admin ve el historial de responsables de operaciones" ON "public"."historial_operaciones_responsable" FOR SELECT USING ("public"."es_admin"());
+
+
+
 CREATE POLICY "Solo el admin gestiona persona_roles" ON "public"."persona_roles" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
@@ -2697,6 +2839,10 @@ CREATE POLICY "Ver los propios roles o todos si admin" ON "public"."persona_role
 
 
 CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
+
+
+
+CREATE POLICY "Ver operaciones propias o todas si admin" ON "public"."operaciones" FOR SELECT USING ((("creador_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
@@ -2736,6 +2882,9 @@ ALTER TABLE "public"."historial_cancelaciones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."historial_intentos_acceso_bloqueado" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."historial_operaciones_responsable" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
 
 
@@ -2746,6 +2895,9 @@ ALTER TABLE "public"."horarios_planificados" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."operaciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."pabellones" ENABLE ROW LEVEL SECURITY;
@@ -3014,6 +3166,18 @@ GRANT ALL ON TABLE "public"."horarios_planificados" TO "service_role";
 GRANT ALL ON TABLE "public"."incidencias" TO "anon";
 GRANT ALL ON TABLE "public"."incidencias" TO "authenticated";
 GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."operaciones" TO "anon";
+GRANT ALL ON TABLE "public"."operaciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."operaciones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "anon";
+GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "service_role";
 
 
 
