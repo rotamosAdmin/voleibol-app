@@ -10,8 +10,9 @@ type AdminPageHeaderProps = {
   onBuscarChange: (valor: string) => void
   /**
    * Botón de alta contextual — opcional (issue #333, bandeja de Operaciones):
-   * una pantalla sin flujo de alta propio (la creación de tarea/alerta/
-   * solicitud llega en #334-336) pasa solo el buscador, sin botón.
+   * una pantalla sin flujo de alta propio pasa solo el buscador, sin botón.
+   * Tarea (issue #334) ya lo usa; alerta/solicitud (issues #335-336)
+   * seguirán sin él hasta tener su propio flujo de creación.
    */
   botonLabel?: string
   onBotonClick?: () => void

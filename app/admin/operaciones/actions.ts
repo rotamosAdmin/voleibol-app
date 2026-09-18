@@ -96,6 +96,79 @@ export async function reasignarOperacion(
   }
 }
 
+/**
+ * Crea una operación de tipo 'tarea' (issue #334, Fase 4 del análisis
+ * #239) — primer tipo además de incidencia que escribe en "operaciones"
+ * directamente (incidencia sigue insertando en `incidencias`, propagada
+ * por `crear_operacion_para_incidencia()`). Admin-only vía `es_admin()` en
+ * código, mismo criterio que el resto de escrituras de este fichero;
+ * `creador_id` queda fijado al admin que la crea, sin campo propio en el
+ * formulario (el "quién la crea" del issue es implícito, no seleccionable).
+ */
+export async function crearTarea(datos: {
+  descripcion: string
+  areaResponsable: string
+  prioridad: string | null
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  if (!datos.descripcion.trim()) return { ok: false, error: 'Describe la tarea.' }
+
+  try {
+    return await conTransaccion(async (client) => {
+      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!adminRows[0]?.es_admin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+
+      const { rows } = await client.query<{ id: string }>(
+        `insert into operaciones (tipo, area_responsable, prioridad, descripcion, creador_id)
+         values ('tarea', $1, $2, $3, $4)
+         returning id`,
+        [datos.areaResponsable, datos.prioridad, datos.descripcion.trim(), usuarioId]
+      )
+      return { ok: true, id: rows[0].id }
+    }, usuarioId)
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido crear la tarea: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Marca abierta/resuelta una operación que NO es de tipo 'incidencia'
+ * (issue #334: tarea es el primer tipo que resuelve directamente sobre
+ * "operaciones", a diferencia de `actualizarEstadoIncidencia()`, que
+ * escribe en `incidencias` y deja que `registrar_resolucion_incidencia()`
+ * propague el cambio). Replica en código la misma lógica de esa función
+ * para `resuelta_en`/`resuelta_por`, ya que aquí no hay trigger que la
+ * aplique. Alerta/solicitud (issues #335-336) podrán reutilizarla tal cual.
+ */
+export async function actualizarEstadoOperacion(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        `update operaciones
+            set estado = $1,
+                resuelta_en = case when $1 = 'resuelta' then now() else null end,
+                resuelta_por = case when $1 = 'resuelta' then $2::uuid else null end
+          where id = $3`,
+        [nuevoEstado, usuarioId, id]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+  }
+}
+
 export async function obtenerHistorialOperacion(operacionId: string): Promise<HistorialResponsableOperacion[]> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return []

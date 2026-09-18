@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { reasignarOperacion, obtenerHistorialOperacion, actualizarEstadoIncidencia } from '@/app/admin/operaciones/actions'
+import {
+  reasignarOperacion,
+  obtenerHistorialOperacion,
+  actualizarEstadoIncidencia,
+  crearTarea,
+  actualizarEstadoOperacion,
+} from '@/app/admin/operaciones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
@@ -146,6 +152,115 @@ describe('actualizarEstadoIncidencia', () => {
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+// Feature #334 (Fase 4, análisis #290): primer tipo de operación además de
+// incidencia, con inserción y resolución propias directamente sobre
+// "operaciones" — a diferencia de crearIncidencia/actualizarEstadoIncidencia,
+// que pasan por "incidencias" y se propagan por trigger.
+describe('crearTarea', () => {
+  it('un admin puede crear una tarea, con creador_id fijado a quien la crea', async () => {
+    const resultado = await accionComo('admin', () =>
+      crearTarea({ descripcion: 'Comprar una red nueva', areaResponsable: 'Material', prioridad: 'Alta' })
+    )
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    limpieza.operacion(resultado.id)
+
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { data } = await admin
+      .from('operaciones')
+      .select('tipo, estado, area_responsable, prioridad, descripcion, creador_id')
+      .eq('id', resultado.id)
+      .single()
+    expect(data?.tipo).toBe('tarea')
+    expect(data?.estado).toBe('abierta')
+    expect(data?.area_responsable).toBe('Material')
+    expect(data?.prioridad).toBe('Alta')
+    expect(data?.descripcion).toBe('Comprar una red nueva')
+    expect(data?.creador_id).toBe(idAdmin)
+  })
+
+  it('sin prioridad, la deja en null', async () => {
+    const resultado = await accionComo('admin', () =>
+      crearTarea({ descripcion: 'Revisar el material de la sala', areaResponsable: 'Material', prioridad: null })
+    )
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    limpieza.operacion(resultado.id)
+
+    const { data } = await admin.from('operaciones').select('prioridad').eq('id', resultado.id).single()
+    expect(data?.prioridad).toBeNull()
+  })
+
+  it('con descripción vacía, devuelve error y no crea nada', async () => {
+    const resultado = await accionComo('admin', () => crearTarea({ descripcion: '   ', areaResponsable: 'Material', prioridad: null }))
+    expect(resultado).toEqual({ ok: false, error: 'Describe la tarea.' })
+  })
+
+  it('un entrenador (no admin) NO puede crear una tarea', async () => {
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      crearTarea({ descripcion: 'Comprar una red nueva', areaResponsable: 'Material', prioridad: null })
+    )
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      crearTarea({ descripcion: 'Comprar una red nueva', areaResponsable: 'Material', prioridad: null })
+    )
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('actualizarEstadoOperacion', () => {
+  async function crearTareaDePrueba(): Promise<string> {
+    const resultado = await accionComo('admin', () =>
+      crearTarea({ descripcion: 'Tarea de prueba', areaResponsable: 'Material', prioridad: null })
+    )
+    if (!resultado.ok) throw new Error('No se pudo crear la tarea de prueba: ' + resultado.error)
+    return limpieza.operacion(resultado.id)
+  }
+
+  it('un admin puede marcarla resuelta, dejando rastro en resuelta_en/resuelta_por', async () => {
+    const operacionId = await crearTareaDePrueba()
+
+    const resultado = await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('operaciones').select('estado, resuelta_en, resuelta_por').eq('id', operacionId).single()
+    expect(data?.estado).toBe('resuelta')
+    expect(data?.resuelta_en).not.toBeNull()
+    expect(data?.resuelta_por).not.toBeNull()
+  })
+
+  it('reabrir limpia resuelta_en/resuelta_por', async () => {
+    const operacionId = await crearTareaDePrueba()
+    await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
+
+    const resultado = await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'abierta'))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('operaciones').select('estado, resuelta_en, resuelta_por').eq('id', operacionId).single()
+    expect(data?.estado).toBe('abierta')
+    expect(data?.resuelta_en).toBeNull()
+    expect(data?.resuelta_por).toBeNull()
+  })
+
+  it('un entrenador (no admin) NO puede cambiar el estado', async () => {
+    const operacionId = await crearTareaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('operaciones').select('estado').eq('id', operacionId).single()
+    expect(data?.estado).toBe('abierta')
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoOperacion(randomUUID(), 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })
 })

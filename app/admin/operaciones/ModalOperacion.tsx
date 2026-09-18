@@ -8,7 +8,13 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { formatoFecha } from '@/lib/formatoFecha'
-import { reasignarOperacion, obtenerHistorialOperacion, actualizarEstadoIncidencia, type HistorialResponsableOperacion } from './actions'
+import {
+  reasignarOperacion,
+  obtenerHistorialOperacion,
+  actualizarEstadoIncidencia,
+  actualizarEstadoOperacion,
+  type HistorialResponsableOperacion,
+} from './actions'
 import { AREAS, SUBTIPOS_INCIDENCIA, type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 const SIN_RESPONSABLE = ''
@@ -60,7 +66,13 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
     setCambiandoEstado(true)
     setErrorEstado(null)
     const nuevoEstado = operacion.estado === 'abierta' ? 'resuelta' : 'abierta'
-    const resultado = await actualizarEstadoIncidencia(operacion.id, nuevoEstado)
+    // incidencia sigue resolviéndose vía `incidencias.estado` (fuente de
+    // escritura real, docs/DATABASE.md); tarea (issue #334) y el resto de
+    // tipos futuros resuelven directamente sobre "operaciones".
+    const resultado =
+      operacion.tipo === 'incidencia'
+        ? await actualizarEstadoIncidencia(operacion.id, nuevoEstado)
+        : await actualizarEstadoOperacion(operacion.id, nuevoEstado)
     setCambiandoEstado(false)
 
     if (!resultado.ok) {
@@ -113,11 +125,9 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
           </p>
         )}
 
-        {/* Resolver: solo para incidencias (issue #333) — "incidencias" sigue
-            siendo la fuente de escritura real de estado (docs/DATABASE.md);
-            tarea/alerta/solicitud (issues #334-336) no tienen todavía una
-            forma propia de resolverse. */}
-        {operacion.tipo === 'incidencia' && (
+        {/* Resolver: incidencia y tarea (issue #334) ya tienen forma de
+            resolverse; alerta/solicitud (issues #335-336) todavía no. */}
+        {(operacion.tipo === 'incidencia' || operacion.tipo === 'tarea') && (
           <div className="border-t border-line pt-3">
             <SecondaryButton type="button" onClick={alternarEstado} disabled={cambiandoEstado} className="w-full">
               {operacion.estado === 'abierta' ? 'Marcar resuelta' : 'Reabrir'}

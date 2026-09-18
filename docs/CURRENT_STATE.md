@@ -464,7 +464,7 @@ duplicar ese mecanismo.
 
 ## Operaciones
 
-**Estado:** Implementado (issue #333, épica #24/análisis #239 Fase 4)
+**Estado:** Implementado (issues #333/#334, épica #24/análisis #239 Fase 4)
 
 `/admin/operaciones` — bandeja central que unifica incidencia/tarea/alerta/
 solicitud sobre la tabla `operaciones` (issue #331), sustituyendo por
@@ -477,14 +477,25 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
   subtipo (red/poste/material/otra/conflicto de horario/cierre de
   instalación — antes el filtro "Tipo" de `/admin/incidencias`), más
   buscador libre por descripción/contexto (`AdminPageHeader`)
+- Botón "+ Nueva tarea" (`AdminPageHeader`, visible en Todas/Tarea; issue
+  #334) abre `ModalNuevaTarea` (descripción, área responsable, prioridad —
+  `creador_id` fijado al admin que la crea, sin campo propio en el
+  formulario) y crea directamente una fila `tipo = 'tarea'` en
+  `operaciones` vía `crearTarea()`. Sin objeto relacionado (persona/equipo/
+  sesión/partido/pabellón/cancha): el contexto que muestra la fila cae al
+  creador ("Creada por …") cuando ninguno de esos aplica
 - `ModalOperacion` (icono `Eye`, "Gestionar operación") reúne, por fila:
   - Detalle: descripción, contexto, y — solo para incidencias — foto
     adjunta (miniatura con vista ampliada) y subtipo
-  - Marcar resuelta/reabrir (solo incidencias; `actualizarEstadoIncidencia`,
-    trasladada desde la antigua `/admin/incidencias`) — sigue escribiendo
-    sobre `incidencias.estado`, que se propaga a `operaciones.estado` por
-    trigger (issue #332); tarea/alerta/solicitud (issues #334-336) no
-    tienen todavía una forma propia de resolverse
+  - Marcar resuelta/reabrir, para incidencia y tarea:
+    - Incidencia: `actualizarEstadoIncidencia` (trasladada desde la antigua
+      `/admin/incidencias`) sigue escribiendo sobre `incidencias.estado`,
+      que se propaga a `operaciones.estado` por trigger (issue #332)
+    - Tarea (issue #334): `actualizarEstadoOperacion` escribe directamente
+      sobre `operaciones.estado`/`resuelta_en`/`resuelta_por` — sin tabla
+      propia ni trigger que lo propague, a diferencia de incidencia
+    - Alerta/solicitud (issues #335-336) no tienen todavía una forma propia
+      de resolverse
   - Reasignar responsable/área, con el historial de reasignaciones de esa
     operación (`historial_operaciones_responsable`, issue #331 — sin
     función que la usara hasta esta issue)
@@ -494,13 +505,16 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
   dashboard de Resumen (`/admin`) cuenta "Operaciones abiertas" sobre
   `operaciones`, no ya "Incidencias abiertas" sobre `incidencias`
 
-Hoy solo existen filas `tipo = 'incidencia'` (sincronizadas desde
-`incidencias` vía trigger, issue #332): `prioridad`/`responsable_id` están
-siempre `NULL` y `area_responsable` siempre `'Administración'` hasta que
-tarea/alerta/solicitud tengan su propio código de escritura (issues
-#334-336) — el filtro de área ya está preparado para restringir por rol
-cuando existan más roles con acceso operativo real (decisión del análisis
-#290: hoy todo cae en Admin).
+Filas `tipo = 'incidencia'` llegan sincronizadas desde `incidencias` vía
+trigger (issue #332); filas `tipo = 'tarea'` (issue #334) se insertan ya
+directamente en `operaciones`, con `prioridad` ∈ {Alta, Media, Baja} o
+`NULL` (catálogo cerrado por `operaciones_prioridad_check`, migración
+1789749333249). `responsable_id` sigue siempre `NULL` al crearla (se asigna
+después, vía Reasignar) y `area_responsable` la elige quien la crea.
+Alerta/solicitud (issues #335-336) siguen sin código de escritura propio —
+el filtro de área ya está preparado para restringir por rol cuando existan
+más roles con acceso operativo real (decisión del análisis #290: hoy todo
+cae en Admin).
 
 ### Archivos principales
 

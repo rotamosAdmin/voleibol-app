@@ -3,7 +3,12 @@ import type { ComponentProps } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalOperacion from '@/app/admin/operaciones/ModalOperacion'
-import { reasignarOperacion, obtenerHistorialOperacion, actualizarEstadoIncidencia } from '@/app/admin/operaciones/actions'
+import {
+  reasignarOperacion,
+  obtenerHistorialOperacion,
+  actualizarEstadoIncidencia,
+  actualizarEstadoOperacion,
+} from '@/app/admin/operaciones/actions'
 
 // Issue #333: ModalOperacion sustituye a FilaIncidencia (antigua
 // /admin/incidencias, retirada) — mismo patrón de mocks de Server Action.
@@ -11,6 +16,7 @@ vi.mock('@/app/admin/operaciones/actions', () => ({
   reasignarOperacion: vi.fn(),
   obtenerHistorialOperacion: vi.fn(),
   actualizarEstadoIncidencia: vi.fn(),
+  actualizarEstadoOperacion: vi.fn(),
 }))
 
 type Operacion = ComponentProps<typeof ModalOperacion>['operacion']
@@ -48,6 +54,7 @@ function renderModal(operacion = OPERACION_INCIDENCIA, onCerrar = vi.fn(), onGua
 beforeEach(() => {
   vi.mocked(reasignarOperacion).mockReset()
   vi.mocked(actualizarEstadoIncidencia).mockReset()
+  vi.mocked(actualizarEstadoOperacion).mockReset()
   vi.mocked(obtenerHistorialOperacion).mockReset().mockResolvedValue([])
 })
 
@@ -120,11 +127,48 @@ describe('ModalOperacion — resolver (solo tipo incidencia)', () => {
     expect(onGuardado).not.toHaveBeenCalled()
   })
 
-  it('para un tipo distinto de incidencia, no ofrece resolver (issues #334-336 sin resolver propio todavía)', () => {
-    renderModal({ ...OPERACION_INCIDENCIA, tipo: 'tarea', incidenciaSubtipo: null })
+  it('para alerta o solicitud, no ofrece resolver todavía (issues #335-336 sin resolver propio)', () => {
+    renderModal({ ...OPERACION_INCIDENCIA, tipo: 'alerta', incidenciaSubtipo: null })
 
     expect(screen.queryByRole('button', { name: 'Marcar resuelta' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reabrir' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ModalOperacion — resolver (tipo tarea, issue #334)', () => {
+  const OPERACION_TAREA: Operacion = { ...OPERACION_INCIDENCIA, tipo: 'tarea', incidenciaSubtipo: null }
+
+  it('abierta: "Marcar resuelta" llama a actualizarEstadoOperacion (no actualizarEstadoIncidencia) y cierra+refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoOperacion).mockResolvedValue({ ok: true })
+    const { onGuardado } = renderModal(OPERACION_TAREA)
+
+    await usuario.click(screen.getByRole('button', { name: 'Marcar resuelta' }))
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled())
+    expect(actualizarEstadoOperacion).toHaveBeenCalledWith('operacion-1', 'resuelta')
+    expect(actualizarEstadoIncidencia).not.toHaveBeenCalled()
+  })
+
+  it('resuelta: "Reabrir" llama a actualizarEstadoOperacion con "abierta"', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoOperacion).mockResolvedValue({ ok: true })
+    renderModal({ ...OPERACION_TAREA, estado: 'resuelta' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Reabrir' }))
+
+    await waitFor(() => expect(actualizarEstadoOperacion).toHaveBeenCalledWith('operacion-1', 'abierta'))
+  })
+
+  it('con error, muestra el mensaje y no cierra el modal', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoOperacion).mockResolvedValue({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    const { onGuardado } = renderModal(OPERACION_TAREA)
+
+    await usuario.click(screen.getByRole('button', { name: 'Marcar resuelta' }))
+
+    expect(await screen.findByText('Solo un administrador puede hacer esto.')).toBeInTheDocument()
+    expect(onGuardado).not.toHaveBeenCalled()
   })
 })
 
