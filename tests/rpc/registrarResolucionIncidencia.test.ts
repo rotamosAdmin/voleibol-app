@@ -7,7 +7,8 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // Regresión de la techdebt #150: registrar_resolucion_incidencia() solo
 // llama a app_current_user_id() en la rama "manual" (case when v_origen =
 // 'automatico' then null else app_current_user_id() end) — la resolución
-// que dispara el botón "Marcar resuelta" de /admin/incidencias vía un
+// que dispara el botón "Marcar resuelta" de /admin/operaciones (issue #333,
+// antes /admin/incidencias) vía un
 // UPDATE directo (lib/db/conTransaccion(), no ya un cliente JWT — techdebt
 // #157), sin pasar por ninguna RPC que fije app.origen_incidencia. Ninguna
 // función de tests/rpc/ ejercitaba esta rama (cancelarEntrenamiento.test.ts

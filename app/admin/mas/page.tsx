@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, MapPin, ArrowRight, BarChart3, TriangleAlert, ChevronRight } from 'lucide-react'
+import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
 
@@ -9,6 +9,12 @@ import FilaCerrarSesionMas from './FilaCerrarSesionMas'
 // fuera de alcance en el análisis #320). Inicio/Personas/Equipos ya viven
 // en el propio BottomNav, así que no se repiten aquí.
 const ENLACES = [
+  {
+    href: '/admin/operaciones',
+    titulo: 'Operaciones',
+    descripcion: 'Bandeja central de incidencias, tareas, alertas y solicitudes',
+    icon: <Inbox size={20} strokeWidth={1.75} />,
+  },
   {
     href: '/admin/temporadas',
     titulo: 'Temporadas',
@@ -38,12 +44,6 @@ const ENLACES = [
     titulo: 'Estadísticas',
     descripcion: 'Datos de actividad del club',
     icon: <BarChart3 size={20} strokeWidth={1.75} />,
-  },
-  {
-    href: '/admin/incidencias',
-    titulo: 'Incidencias',
-    descripcion: 'Gestiona las incidencias reportadas',
-    icon: <TriangleAlert size={20} strokeWidth={1.75} />,
   },
 ]
 
