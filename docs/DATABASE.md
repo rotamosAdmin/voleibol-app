@@ -53,7 +53,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
 | horarios_planificados | Plantillas semanales |
-| sesiones | Entrenamientos materializados |
+| eventos | Cabecera común a cualquier actividad del calendario (issue #325, Fase 3 del análisis #239 — completada); hoy solo `sesiones` cuelga de ella vía `evento_id` (`UNIQUE`, 1:1). Es la única fuente de verdad para `tipo`/`equipo_id`/`pabellon_id`/`cancha_id`/`fecha_hora`/`duracion_minutos`/`horario_planificado_id`/`motivo_cancelacion`/`conflicto_aviso`/`estado` (del calendario) — `crear_entrenamiento_puntual()` y `generarSesiones.ts` crean el evento explícitamente antes de la sesión; ya no hay ningún trigger que lo haga por ellos |
+| sesiones | Lo específico de la ejecución de un entrenamiento: `entrenador_asignado_id`/`entrenador_real_id`, balones, `tipo_balon`, `observaciones`, `nota_horario_real`, y su propio `estado` (pendiente/en_curso/finalizada/cancelada, distinto del estado del calendario en `eventos`) |
 | partidos | Modelo preparado (sin interfaz) |
 | incidencias | Incidencias con fotografías |
 | historial_balones | Auditoría de balones |

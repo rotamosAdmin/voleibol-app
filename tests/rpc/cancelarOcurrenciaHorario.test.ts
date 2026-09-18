@@ -161,12 +161,22 @@ describe('cancelar_ocurrencia_horario', () => {
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
 
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos/horario_planificado_id viven ahora en eventos.
+    const { data: eventoDePrueba } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horarioId,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: `${FECHA_OCURRENCIA}T08:00:00.000Z`,
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
     await admin.from('sesiones').insert({
-      horario_planificado_id: horarioId,
-      equipo_id: equipoId,
-      cancha_id: canchaId,
-      fecha_hora: `${FECHA_OCURRENCIA}T08:00:00.000Z`,
-      duracion_minutos: 90,
+      evento_id: eventoDePrueba!.id,
       estado: 'pendiente',
     })
 

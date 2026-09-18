@@ -144,13 +144,14 @@ export default async function PaginaCuadranteEntrenador({
       // no se amplía como efecto colateral).
       const { rows: sesionesMaterializadas } = horarioIds.length > 0
         ? await client.query(
-            `select s.id, s.estado, s.motivo_cancelacion, s.horario_planificado_id, s.fecha_hora, s.entrenador_real_id, s.duracion_minutos
+            `select s.id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id, e.duracion_minutos
              from sesiones s
-             where s.horario_planificado_id = any($1::uuid[])
-               and s.fecha_hora >= $2 and s.fecha_hora < $3
+             join eventos e on e.id = s.evento_id
+             where e.horario_planificado_id = any($1::uuid[])
+               and e.fecha_hora >= $2 and e.fecha_hora < $3
                and (
                  s.entrenador_asignado_id = $4 or s.entrenador_real_id = $4 or es_admin()
-                 or exists (select 1 from equipos where id = s.equipo_id and entrenador_secundario_id = $4)
+                 or exists (select 1 from equipos where id = e.equipo_id and entrenador_secundario_id = $4)
                )`,
             [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`, usuarioId]
           )
@@ -317,7 +318,7 @@ export default async function PaginaCuadranteEntrenador({
           ? sesionMaterializada.entrenador_real_id ?? null
           : h.entrenador_habitual_id ?? null
         // Para el email de hueco liberado/ocupado (issue #99), la duración
-        // debe reflejar sesiones.duracion_minutos cuando ya hay sesión
+        // debe reflejar eventos.duracion_minutos cuando ya hay sesión
         // materializada (puede diferir de la del horario si esta se editó
         // después — patrón de snapshot ya usado en el resto de la app), y
         // horarios_planificados.duracion_minutos si aún no la hay.

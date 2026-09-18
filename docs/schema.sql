@@ -74,8 +74,10 @@ CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "
   select
     case when p_tipo_balon = 'v5000' then c.balones_v5000 else c.balones_v4000 end
     - coalesce((
-        select sum(balones_perdidos) from sesiones
-        where cancha_id = p_cancha_id and tipo_balon = p_tipo_balon
+        select sum(s.balones_perdidos)
+        from sesiones s
+        join eventos e on e.id = s.evento_id
+        where e.cancha_id = p_cancha_id and s.tipo_balon = p_tipo_balon
       ), 0)
     - coalesce((
         select sum(balones_no_devueltos) from partidos
@@ -94,6 +96,7 @@ CREATE OR REPLACE FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id"
     SET "search_path" TO 'public'
     AS $$
 declare
+  v_evento_id uuid;
   v_cancha_id uuid;
   v_pabellon_id uuid;
   v_horario_planificado_id uuid;
@@ -107,11 +110,12 @@ begin
     raise exception 'Solo un administrador puede borrar entrenamientos puntuales';
   end if;
 
-  select s.cancha_id, s.horario_planificado_id, eq.nombre, c.nombre, p.nombre, p.id
-    into v_cancha_id, v_horario_planificado_id, v_equipo_nombre, v_cancha_nombre, v_pabellon_nombre, v_pabellon_id
+  select s.evento_id, e.cancha_id, e.horario_planificado_id, eq.nombre, c.nombre, p.nombre, p.id
+    into v_evento_id, v_cancha_id, v_horario_planificado_id, v_equipo_nombre, v_cancha_nombre, v_pabellon_nombre, v_pabellon_id
     from sesiones s
-    join equipos eq on eq.id = s.equipo_id
-    join canchas c on c.id = s.cancha_id
+    join eventos e on e.id = s.evento_id
+    join equipos eq on eq.id = e.equipo_id
+    join canchas c on c.id = e.cancha_id
     join pabellones p on p.id = c.pabellon_id
    where s.id = p_sesion_id;
 
@@ -132,7 +136,7 @@ begin
   -- Mismo formato de contexto que usan admin/incidencias y los emails
   -- (equipo · pabellón cancha (entrenamiento)), capturado ANTES de borrar
   -- la sesión — es la única forma de conservar el equipo, que solo se
-  -- puede derivar hoy vía join desde sesiones.equipo_id.
+  -- puede derivar hoy vía join desde eventos.equipo_id (issue #325).
   v_contexto_origen := coalesce(v_equipo_nombre, '—') || ' · ' || coalesce(v_pabellon_nombre, '') || ' ' || coalesce(v_cancha_nombre, '') || ' (entrenamiento)';
 
   -- Si esta sesión tenía su propia incidencia de conflicto abierta, hay que
@@ -161,20 +165,25 @@ begin
   -- en cascada (FK ON DELETE CASCADE) junto con la sesión.
   delete from sesiones where id = p_sesion_id;
 
+  -- Issue #325 (Fase 3, contract): la sesión ya no existe, pero el evento
+  -- seguía ahí — nada más lo referencia (un puntual no lo comparte con nadie).
+  delete from eventos where id = v_evento_id;
+
   -- Igual que en cancelar_entrenamiento() y borrar_horario_planificado(): si
   -- otra sesión de la misma cancha tenía un aviso de conflicto precisamente
   -- contra esta, ahora puede resolverse.
   for v_otra in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.cancha_id = v_cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.cancha_id = v_cancha_id
       and s.estado <> 'cancelada'
-      and s.conflicto_aviso is not null
+      and e.conflicto_aviso is not null
   loop
     if not sesion_sigue_en_conflicto(v_otra.id) then
-      update sesiones
+      update eventos
          set conflicto_aviso = null
-       where id = v_otra.id;
+       where id = v_otra.evento_id;
 
       return query
       update incidencias
@@ -226,16 +235,17 @@ begin
   -- sesión). Se revisan todas y se resuelve la que ya no tenga con qué
   -- solaparse.
   for v_otra in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.cancha_id = v_cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.cancha_id = v_cancha_id
       and s.estado <> 'cancelada'
-      and s.conflicto_aviso is not null
+      and e.conflicto_aviso is not null
   loop
     if not sesion_sigue_en_conflicto(v_otra.id) then
-      update sesiones
+      update eventos
          set conflicto_aviso = null
-       where id = v_otra.id;
+       where id = v_otra.evento_id;
 
       return query
       update incidencias
@@ -264,13 +274,15 @@ declare
   v_equipo_id uuid;
   v_cancha_id uuid;
   v_horario_planificado_id uuid;
+  v_evento_id uuid;
   v_puede_cancelar boolean;
   v_otra record;
 begin
-  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_planificado_id
-    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id
-    from sesiones
-   where id = p_sesion_id;
+  select s.entrenador_real_id, s.entrenador_asignado_id, s.estado, e.equipo_id, e.cancha_id, e.horario_planificado_id, s.evento_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id, v_evento_id
+    from sesiones s
+    join eventos e on e.id = s.evento_id
+   where s.id = p_sesion_id;
 
   if not found then
     raise exception 'Sesión no encontrada';
@@ -298,10 +310,14 @@ begin
   end if;
 
   update sesiones
-     set estado = 'cancelada',
+     set estado = 'cancelada'
+   where id = p_sesion_id;
+
+  update eventos
+     set estado = 'cancelado',
          conflicto_aviso = null,
          motivo_cancelacion = p_motivo
-   where id = p_sesion_id;
+   where id = v_evento_id;
 
   insert into historial_cancelaciones (sesion_id, horario_planificado_id, equipo_id, cancha_id, accion, motivo, actor_id)
   values (p_sesion_id, v_horario_planificado_id, v_equipo_id, v_cancha_id, 'cancelada', p_motivo, app_current_user_id());
@@ -327,17 +343,18 @@ begin
   -- activa, ni un horario planificado vigente sin materializar) y se
   -- resuelve.
   for v_otra in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.cancha_id = v_cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.cancha_id = v_cancha_id
       and s.id <> p_sesion_id
       and s.estado <> 'cancelada'
-      and s.conflicto_aviso is not null
+      and e.conflicto_aviso is not null
   loop
     if not sesion_sigue_en_conflicto(v_otra.id) then
-      update sesiones
+      update eventos
          set conflicto_aviso = null
-       where id = v_otra.id;
+       where id = v_otra.evento_id;
 
       return query
       update incidencias
@@ -395,9 +412,10 @@ begin
   -- es hoy y el entrenador ya entró a /entrenador), no se cancela por aquí
   -- — esta función es solo para ocurrencias futuras sin sesión generada.
   select exists (
-    select 1 from sesiones
-    where horario_planificado_id = p_horario_id
-      and (fecha_hora at time zone 'Europe/Madrid')::date = p_fecha
+    select 1 from sesiones s
+    join eventos e on e.id = s.evento_id
+    where e.horario_planificado_id = p_horario_id
+      and (e.fecha_hora at time zone 'Europe/Madrid')::date = p_fecha
   ) into v_ya_existe;
 
   if v_ya_existe then
@@ -434,6 +452,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() RE
     SET "search_path" TO 'public'
     AS $$
 declare
+  v_evento record;
   v_conflicto record;
   v_hay_conflicto boolean := false;
 begin
@@ -445,26 +464,34 @@ begin
     return new;
   end if;
 
-  -- Se dispara solo al generarse una sesión planificada (ver WHEN del
-  -- trigger). Cubre el caso inverso al de crear_entrenamiento_puntual():
-  -- un entrenamiento puntual creado ANTES de que este horario planificado
-  -- se materializara (se generan de forma perezosa, al entrar el
-  -- entrenador habitual a su cuadrante), que en su momento no pudo
-  -- detectar el conflicto porque esta sesión todavía no existía.
+  select e.cancha_id, e.fecha_hora, e.duracion_minutos, e.equipo_id, e.horario_planificado_id
+    into v_evento
+    from eventos e
+   where e.id = new.evento_id;
+
+  -- Antes era el WHEN del propio trigger (new.horario_planificado_id IS NOT
+  -- NULL) — ya no puede serlo, esa columna vive en eventos, no en NEW. El
+  -- caso puntual (horario_planificado_id null) ya tiene su propio chequeo
+  -- inline en crear_entrenamiento_puntual().
+  if v_evento.horario_planificado_id is null then
+    return new;
+  end if;
+
   for v_conflicto in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.cancha_id = new.cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.cancha_id = v_evento.cancha_id
       and s.id <> new.id
       and s.estado <> 'cancelada'
-      and s.fecha_hora < new.fecha_hora + make_interval(mins => coalesce(new.duracion_minutos, 90))
-      and new.fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+      and e.fecha_hora < v_evento.fecha_hora + make_interval(mins => coalesce(v_evento.duracion_minutos, 90))
+      and v_evento.fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
   loop
     v_hay_conflicto := true;
 
-    update sesiones
+    update eventos
        set conflicto_aviso = coalesce(conflicto_aviso, 'Otro entrenamiento coincide en horario y cancha con este.')
-     where id = v_conflicto.id;
+     where id = v_conflicto.evento_id;
   end loop;
 
   -- Issue #164: el propio equipo ya entrena a la vez en OTRA cancha. Issue
@@ -472,33 +499,34 @@ begin
   -- (issue #259) son, por definición, el mismo entrenamiento repartido en
   -- dos pistas — no un conflicto real, así que se excluyen.
   for v_conflicto in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.equipo_id = new.equipo_id
-      and s.cancha_id <> new.cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.equipo_id = v_evento.equipo_id
+      and e.cancha_id <> v_evento.cancha_id
       and s.id <> new.id
       and s.estado <> 'cancelada'
-      and s.fecha_hora < new.fecha_hora + make_interval(mins => coalesce(new.duracion_minutos, 90))
-      and new.fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+      and e.fecha_hora < v_evento.fecha_hora + make_interval(mins => coalesce(v_evento.duracion_minutos, 90))
+      and v_evento.fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
       and not exists (
         select 1
         from horarios_planificados hn
-        join horarios_planificados hs on hs.id = s.horario_planificado_id
-        where hn.id = new.horario_planificado_id
+        join horarios_planificados hs on hs.id = e.horario_planificado_id
+        where hn.id = v_evento.horario_planificado_id
           and hn.fusionado_con_id = hs.id
       )
   loop
     v_hay_conflicto := true;
 
-    update sesiones
+    update eventos
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también entrena a la vez en otra cancha.')
-     where id = v_conflicto.id;
+     where id = v_conflicto.evento_id;
   end loop;
 
   if v_hay_conflicto then
-    update sesiones
+    update eventos
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
-     where id = new.id;
+     where id = new.evento_id;
 
     insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
     values (
@@ -539,13 +567,14 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
   -- (colisión con otro equipo en la misma cancha, el caso original) o
   -- 'equipo' (el propio equipo ya entrena a la vez en otra cancha) — lo usa
   -- el cliente para avisar sin bloquear en el caso 'equipo'.
-  select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
+  select s.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
   from sesiones s
-  join equipos eq on eq.id = s.equipo_id
-  where s.cancha_id = p_cancha_id
+  join eventos e on e.id = s.evento_id
+  join equipos eq on eq.id = e.equipo_id
+  where e.cancha_id = p_cancha_id
     and s.estado <> 'cancelada'
-    and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
 
   union all
 
@@ -571,9 +600,10 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
-      where s2.horario_planificado_id = h.id
+      join eventos e2 on e2.id = s2.evento_id
+      where e2.horario_planificado_id = h.id
         and s2.estado <> 'cancelada'
-        and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
@@ -586,15 +616,16 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
   -- Issue #164: el propio equipo (p_equipo_id) ya entrena a la vez en OTRA
   -- cancha — se excluye p_cancha_id para no duplicar la fila que ya cubre la
   -- primera rama. Solo se activa si el llamante pasa p_equipo_id.
-  select s.id, eq.nombre, to_char(s.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
+  select s.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
   from sesiones s
-  join equipos eq on eq.id = s.equipo_id
+  join eventos e on e.id = s.evento_id
+  join equipos eq on eq.id = e.equipo_id
   where p_equipo_id is not null
-    and s.equipo_id = p_equipo_id
-    and s.cancha_id <> p_cancha_id
+    and e.equipo_id = p_equipo_id
+    and e.cancha_id <> p_cancha_id
     and s.estado <> 'cancelada'
-    and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
 
   union all
 
@@ -620,9 +651,10 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
-      where s2.horario_planificado_id = h.id
+      join eventos e2 on e2.id = s2.evento_id
+      where e2.horario_planificado_id = h.id
         and s2.estado <> 'cancelada'
-        and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
@@ -669,12 +701,13 @@ begin
   return query
   select s.id, p.nombre
   from sesiones s
+  join eventos e on e.id = s.evento_id
   join usuarios u on u.id = s.entrenador_real_id
   join personas p on p.id = u.persona_id
-  where s.horario_planificado_id = p_horario_id
+  where e.horario_planificado_id = p_horario_id
     and s.estado in ('pendiente', 'en_curso')
-    and now() < s.fecha_hora
-    and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
+    and now() < e.fecha_hora
+    and (e.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
     and s.entrenador_real_id is distinct from s.entrenador_asignado_id
     and s.entrenador_real_id is distinct from p_nuevo_entrenador_habitual_id;
 end;
@@ -689,38 +722,45 @@ CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" 
     SET "search_path" TO 'public'
     AS $$
 declare
+  v_nuevo_evento_id uuid;
   v_nueva_sesion_id uuid;
   v_conflicto record;
   v_hay_conflicto boolean := false;
   v_fecha_local date;
 begin
-  insert into sesiones (
-    horario_planificado_id, equipo_id, cancha_id,
-    entrenador_asignado_id, entrenador_real_id,
-    fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado
+  insert into eventos (
+    tipo, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado
   ) values (
-    null, p_equipo_id, p_cancha_id,
-    app_current_user_id(), app_current_user_id(),
-    p_fecha_hora, p_duracion_minutos, p_tipo_balon, p_balones_recibidos, 'pendiente'
+    'entrenamiento', p_equipo_id, p_cancha_id, p_fecha_hora, p_duracion_minutos, 'pendiente'
+  )
+  returning id into v_nuevo_evento_id;
+
+  insert into sesiones (
+    evento_id, entrenador_asignado_id, entrenador_real_id,
+    tipo_balon, balones_recibidos, estado
+  ) values (
+    v_nuevo_evento_id, app_current_user_id(), app_current_user_id(),
+    p_tipo_balon, p_balones_recibidos, 'pendiente'
   )
   returning id into v_nueva_sesion_id;
 
   -- Conflicto con sesiones ya existentes (planificadas ya generadas, u otras puntuales)
   for v_conflicto in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.cancha_id = p_cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.cancha_id = p_cancha_id
       and s.id <> v_nueva_sesion_id
       and s.estado <> 'cancelada'
-      and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+      and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+      and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
   loop
     v_hay_conflicto := true;
 
-    update sesiones
+    update eventos
        set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
          || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
-     where id = v_conflicto.id;
+     where id = v_conflicto.evento_id;
   end loop;
 
   -- Conflicto con horarios planificados vigentes cuya sesión de este día
@@ -748,9 +788,10 @@ begin
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s2
-        where s2.horario_planificado_id = h.id
+        join eventos e2 on e2.id = s2.evento_id
+        where e2.horario_planificado_id = h.id
           and s2.estado <> 'cancelada'
-          and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+          and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
       and not exists (
         select 1 from horarios_ocurrencias_canceladas hoc
@@ -765,21 +806,22 @@ begin
   -- mismo par de comprobaciones de arriba (sesiones + horarios planificados
   -- no generados todavía), pero filtrando por equipo_id en vez de cancha_id.
   for v_conflicto in
-    select s.id
+    select s.id, s.evento_id
     from sesiones s
-    where s.equipo_id = p_equipo_id
-      and s.cancha_id <> p_cancha_id
+    join eventos e on e.id = s.evento_id
+    where e.equipo_id = p_equipo_id
+      and e.cancha_id <> p_cancha_id
       and s.id <> v_nueva_sesion_id
       and s.estado <> 'cancelada'
-      and s.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora < s.fecha_hora + make_interval(mins => coalesce(s.duracion_minutos, 90))
+      and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+      and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
   loop
     v_hay_conflicto := true;
 
-    update sesiones
+    update eventos
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también va a entrenar a la vez en otra cancha '
          || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').')
-     where id = v_conflicto.id;
+     where id = v_conflicto.evento_id;
   end loop;
 
   if exists (
@@ -801,9 +843,10 @@ begin
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s2
-        where s2.horario_planificado_id = h.id
+        join eventos e2 on e2.id = s2.evento_id
+        where e2.horario_planificado_id = h.id
           and s2.estado <> 'cancelada'
-          and (s2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+          and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
       and not exists (
         select 1 from horarios_ocurrencias_canceladas hoc
@@ -815,9 +858,9 @@ begin
   end if;
 
   if v_hay_conflicto then
-    update sesiones
+    update eventos
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
-     where id = v_nueva_sesion_id;
+     where id = v_nuevo_evento_id;
 
     insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
     values (
@@ -843,9 +886,9 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
     AS $$
   select
     s.id,
-    s.fecha_hora,
+    e.fecha_hora,
     s.estado,
-    s.motivo_cancelacion,
+    e.motivo_cancelacion,
     eq.nombre,
     eq.tipo_liga,
     eq.categoria,
@@ -857,16 +900,17 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
     p.nombre,
     c.id,
     c.nombre,
-    s.duracion_minutos
+    e.duracion_minutos
   from sesiones s
-  join equipos eq on eq.id = s.equipo_id
-  join canchas c on c.id = s.cancha_id
+  join eventos e on e.id = s.evento_id
+  join equipos eq on eq.id = e.equipo_id
+  join canchas c on c.id = e.cancha_id
   join pabellones p on p.id = c.pabellon_id
   left join usuarios epu on epu.id = eq.entrenador_principal_id
   left join personas ep on ep.id = epu.persona_id
-  where s.horario_planificado_id is null
-    and s.fecha_hora >= p_desde::timestamptz
-    and s.fecha_hora < (p_hasta + 1)::timestamptz;
+  where e.horario_planificado_id is null
+    and e.fecha_hora >= p_desde::timestamptz
+    and e.fecha_hora < (p_hasta + 1)::timestamptz;
 $$;
 
 
@@ -884,12 +928,14 @@ declare
   v_equipo_id uuid;
   v_cancha_id uuid;
   v_horario_planificado_id uuid;
+  v_evento_id uuid;
   v_puede_cancelar boolean;
 begin
-  select entrenador_real_id, entrenador_asignado_id, estado, equipo_id, cancha_id, horario_planificado_id
-    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id
-    from sesiones
-   where id = p_sesion_id;
+  select s.entrenador_real_id, s.entrenador_asignado_id, s.estado, e.equipo_id, e.cancha_id, e.horario_planificado_id, s.evento_id
+    into v_entrenador_real, v_entrenador_asignado, v_estado_actual, v_equipo_id, v_cancha_id, v_horario_planificado_id, v_evento_id
+    from sesiones s
+    join eventos e on e.id = s.evento_id
+   where s.id = p_sesion_id;
 
   if not found then
     raise exception 'Sesión no encontrada';
@@ -917,9 +963,13 @@ begin
   end if;
 
   update sesiones
+     set estado = 'pendiente'
+   where id = p_sesion_id;
+
+  update eventos
      set estado = 'pendiente',
          motivo_cancelacion = null
-   where id = p_sesion_id;
+   where id = v_evento_id;
 
   insert into historial_cancelaciones (sesion_id, horario_planificado_id, equipo_id, cancha_id, accion, motivo, actor_id)
   values (p_sesion_id, v_horario_planificado_id, v_equipo_id, v_cancha_id, 'deshecha', p_motivo, app_current_user_id());
@@ -1040,11 +1090,12 @@ begin
 
   union all
 
-  select eq.id, eq.nombre, ca.id, ca.nombre, 'puntual'::text, null::integer, null::time, s.id, s.fecha_hora
+  select eq.id, eq.nombre, ca.id, ca.nombre, 'puntual'::text, null::integer, null::time, s.id, e.fecha_hora
   from sesiones s
-  join canchas_afectadas ca on ca.id = s.cancha_id
-  join equipos eq on eq.id = s.equipo_id
-  where s.fecha_hora > now()
+  join eventos e on e.id = s.evento_id
+  join canchas_afectadas ca on ca.id = e.cancha_id
+  join equipos eq on eq.id = e.equipo_id
+  where e.fecha_hora > now()
     and s.estado not in ('cancelada', 'finalizada');
 end;
 $$;
@@ -1093,14 +1144,15 @@ begin
     group by h.entrenador_habitual_id
   ),
   sesiones_filtradas as (
-    select s.*
+    select s.*, e.fecha_hora as evento_fecha_hora
     from sesiones s
-    join equipos eq on eq.id = s.equipo_id
-    where s.fecha_hora::date between p_desde and p_hasta
+    join eventos e on e.id = s.evento_id
+    join equipos eq on eq.id = e.equipo_id
+    where e.fecha_hora::date between p_desde and p_hasta
       and (p_tipo_liga is null or eq.tipo_liga = p_tipo_liga)
   ),
   registradas as (
-    select entrenador_asignado_id as entrenador_id, count(distinct sesiones_filtradas.fecha_hora::date) as total
+    select entrenador_asignado_id as entrenador_id, count(distinct sesiones_filtradas.evento_fecha_hora::date) as total
     from sesiones_filtradas
     group by entrenador_asignado_id
   ),
@@ -1171,10 +1223,11 @@ begin
   -- usan cancelar_entrenamiento() y funciones similares (asignado, real, o
   -- entrenador principal/secundario del equipo de la sesión).
   if p_sesion_id is not null then
-    select equipo_id, entrenador_asignado_id, entrenador_real_id
+    select e.equipo_id, s.entrenador_asignado_id, s.entrenador_real_id
       into v_equipo_id, v_asignado, v_real
-      from sesiones
-     where id = p_sesion_id;
+      from sesiones s
+      join eventos e on e.id = s.evento_id
+     where s.id = p_sesion_id;
 
     if not found then
       return false;
@@ -1232,10 +1285,11 @@ declare
   v_equipo_id uuid;
   v_es_segundo boolean;
 begin
-  select entrenador_asignado_id, entrenador_real_id, estado, equipo_id
+  select s.entrenador_asignado_id, s.entrenador_real_id, s.estado, e.equipo_id
     into v_asignado, v_real, v_estado, v_equipo_id
-    from sesiones
-   where id = p_sesion_id;
+    from sesiones s
+    join eventos e on e.id = s.evento_id
+   where s.id = p_sesion_id;
 
   if not found then
     raise exception 'Sesión no encontrada';
@@ -1331,10 +1385,11 @@ declare
   v_sesion record;
   v_fecha_local date;
 begin
-  select cancha_id, fecha_hora, duracion_minutos, horario_planificado_id
+  select e.cancha_id, e.fecha_hora, e.duracion_minutos, e.horario_planificado_id
     into v_sesion
-    from sesiones
-   where id = p_sesion_id;
+    from sesiones s
+    join eventos e on e.id = s.evento_id
+   where s.id = p_sesion_id;
 
   if not found then
     return false;
@@ -1345,11 +1400,12 @@ begin
   return exists (
     select 1
     from sesiones s2
-    where s2.cancha_id = v_sesion.cancha_id
+    join eventos e2 on e2.id = s2.evento_id
+    where e2.cancha_id = v_sesion.cancha_id
       and s2.id <> p_sesion_id
       and s2.estado <> 'cancelada'
-      and s2.fecha_hora < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
-      and v_sesion.fecha_hora < s2.fecha_hora + make_interval(mins => coalesce(s2.duracion_minutos, 90))
+      and e2.fecha_hora < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
+      and v_sesion.fecha_hora < e2.fecha_hora + make_interval(mins => coalesce(e2.duracion_minutos, 90))
   ) or exists (
     -- Se comprueban las ocurrencias de ayer, hoy y mañana (relativas a la
     -- fecha local de la sesión): un horario que cruza la medianoche puede
@@ -1373,9 +1429,10 @@ begin
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s3
-        where s3.horario_planificado_id = h.id
+        join eventos e3 on e3.id = s3.evento_id
+        where e3.horario_planificado_id = h.id
           and s3.estado <> 'cancelada'
-          and (s3.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+          and (e3.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
       )
   );
 end;
@@ -1414,13 +1471,14 @@ begin
   -- cancelada se deja tal cual — no es un descuido, es el criterio de
   -- aceptación de la issue.
   select s.id, s.entrenador_asignado_id, s.entrenador_real_id,
-         s.equipo_id, s.cancha_id, s.fecha_hora
+         e.equipo_id, e.cancha_id, e.fecha_hora
     into v_sesion
     from sesiones s
-   where s.horario_planificado_id = p_horario_id
+    join eventos e on e.id = s.evento_id
+   where e.horario_planificado_id = p_horario_id
      and s.estado in ('pendiente', 'en_curso')
-     and now() < s.fecha_hora
-     and (s.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date;
+     and now() < e.fecha_hora
+     and (e.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date;
 
   if not found then
     return;
@@ -1569,6 +1627,32 @@ CREATE TABLE IF NOT EXISTS "public"."equipos" (
 
 
 ALTER TABLE "public"."equipos" OWNER TO "postgres";
+
+
+-- Cabecera común a cualquier tipo de actividad del calendario (issue #325,
+-- Fase 3 del análisis #239). Solo "entrenamiento" tiene datos reales por
+-- ahora; partido/torneo/reunion/otro quedan preparados para fases futuras.
+CREATE TABLE IF NOT EXISTS "public"."eventos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "tipo" "text" DEFAULT 'entrenamiento'::"text" NOT NULL,
+    "equipo_id" "uuid" NOT NULL,
+    "pabellon_id" "uuid",
+    "cancha_id" "uuid" NOT NULL,
+    "horario_planificado_id" "uuid",
+    "fecha_hora" timestamp with time zone NOT NULL,
+    "duracion_minutos" integer,
+    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "motivo_cancelacion" "text",
+    "conflicto_aviso" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text", 'reunion'::"text", 'otro'::"text"]))),
+    CONSTRAINT "eventos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'cancelado'::"text"]))),
+    CONSTRAINT "eventos_motivo_cancelacion_check" CHECK (("motivo_cancelacion" IS NULL OR "motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))
+);
+
+
+ALTER TABLE "public"."eventos" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."familiares_jugador" (
@@ -1820,12 +1904,8 @@ ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."sesiones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "horario_planificado_id" "uuid",
-    "equipo_id" "uuid" NOT NULL,
-    "cancha_id" "uuid" NOT NULL,
     "entrenador_asignado_id" "uuid",
     "entrenador_real_id" "uuid",
-    "fecha_hora" timestamp with time zone NOT NULL,
     "modificada" boolean DEFAULT false NOT NULL,
     "balones_recibidos" integer,
     "balones_perdidos" integer DEFAULT 0 NOT NULL,
@@ -1835,12 +1915,9 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones" (
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "balones_recibidos_confirmado" boolean DEFAULT false NOT NULL,
     "nota_horario_real" "text",
-    "conflicto_aviso" "text",
-    "duracion_minutos" integer,
     "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
-    "motivo_cancelacion" "text",
+    "evento_id" "uuid" NOT NULL,
     CONSTRAINT "sesiones_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizada'::"text", 'cancelada'::"text"]))),
-    CONSTRAINT "sesiones_motivo_cancelacion_check" CHECK (("motivo_cancelacion" IS NULL OR "motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text']))),
     CONSTRAINT "sesiones_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -1915,6 +1992,16 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_horario_fecha_unica" UNIQUE ("horario_planificado_id", "fecha_hora");
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2077,7 +2164,7 @@ CREATE UNIQUE INDEX "usuarios_email_unico" ON "public"."usuarios" USING "btree" 
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_horario_fecha_unica" UNIQUE ("horario_planificado_id", "fecha_hora");
+    ADD CONSTRAINT "sesiones_evento_id_unica" UNIQUE ("evento_id");
 
 
 
@@ -2122,7 +2209,7 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
-CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW WHEN (new.horario_planificado_id IS NOT NULL) EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
+CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
 
 
 
@@ -2167,6 +2254,26 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_horario_planificado_id_fkey" FOREIGN KEY ("horario_planificado_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE RESTRICT;
 
 
 
@@ -2365,11 +2472,6 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
-
-
-
-ALTER TABLE ONLY "public"."sesiones"
     ADD CONSTRAINT "sesiones_entrenador_asignado_id_fkey" FOREIGN KEY ("entrenador_asignado_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
@@ -2380,12 +2482,7 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
-
-
-
-ALTER TABLE ONLY "public"."sesiones"
-    ADD CONSTRAINT "sesiones_horario_planificado_id_fkey" FOREIGN KEY ("horario_planificado_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "sesiones_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
 
 
 
@@ -2444,6 +2541,10 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."eventos" FOR ALL TO "anon", "authenticated" USING (false);
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."familia_tutores" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
@@ -2473,8 +2574,9 @@ CREATE POLICY "Lectura para autenticados" ON "public"."temporadas" FOR SELECT US
 
 
 CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."sesiones" FOR SELECT USING ((EXISTS ( SELECT 1
-   FROM "public"."equipos" "eq"
-  WHERE (("eq"."id" = "sesiones"."equipo_id") AND ("eq"."entrenador_secundario_id" = "public"."app_current_user_id"())))));
+   FROM ("public"."eventos" "e"
+     JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))
+  WHERE (("e"."id" = "sesiones"."evento_id") AND ("eq"."entrenador_secundario_id" = "public"."app_current_user_id"())))));
 
 
 
@@ -2611,6 +2713,9 @@ ALTER TABLE "public"."equipo_jugador_posiciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."eventos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."familia_tutores" ENABLE ROW LEVEL SECURITY;

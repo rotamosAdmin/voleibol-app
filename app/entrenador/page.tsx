@@ -63,21 +63,22 @@ export default async function PaginaEntrenador({
 
     const { rows } = await client.query(
       `select
-         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.motivo_cancelacion, s.horario_planificado_id,
+         s.id, e.fecha_hora, e.duracion_minutos, s.estado, e.motivo_cancelacion, e.horario_planificado_id,
          h.fusionado_con_id as horario_fusionado_con_id,
          eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          prp.nombre as entrenador_real_nombre
        from sesiones s
-       join equipos eq on eq.id = s.equipo_id
-       left join canchas ca on ca.id = s.cancha_id
+       join eventos e on e.id = s.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join horarios_planificados h on h.id = s.horario_planificado_id
+       left join horarios_planificados h on h.id = e.horario_planificado_id
        left join usuarios pru on pru.id = s.entrenador_real_id
        left join personas prp on prp.id = pru.persona_id
-       where s.equipo_id = any($1::uuid[])
-         and s.fecha_hora >= $2 and s.fecha_hora < $3
-       order by s.fecha_hora`,
+       where e.equipo_id = any($1::uuid[])
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
       [equipos.map((e) => e.id), `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
     )
     return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: rows }

@@ -47,8 +47,9 @@ export default async function PaginaIncidencias({
            left join usuarios rep on rep.id = i.reportado_por
            left join personas repp on repp.id = rep.persona_id
            left join sesiones s on s.id = i.sesion_id
-           left join equipos seq on seq.id = s.equipo_id
-           left join canchas sca on sca.id = s.cancha_id
+           left join eventos se on se.id = s.evento_id
+           left join equipos seq on seq.id = se.equipo_id
+           left join canchas sca on sca.id = se.cancha_id
            left join pabellones spa on spa.id = sca.pabellon_id
            left join partidos p on p.id = i.partido_id
            left join equipos peq on peq.id = p.equipo_id

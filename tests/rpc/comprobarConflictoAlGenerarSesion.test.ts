@@ -45,6 +45,41 @@ async function crearCanchaDePrueba(): Promise<string> {
   return canchaId
 }
 
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos/horario_planificado_id/motivo_cancelacion viven ahora en
+// eventos, no en sesiones — hace falta crear primero el evento.
+async function crearEventoDePrueba(datos: {
+  equipoId: string
+  canchaId: string
+  fechaHora: string
+  horarioPlanificadoId?: string | null
+  estado?: string
+  motivoCancelacion?: string | null
+}): Promise<string> {
+  const { data, error } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'entrenamiento',
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      fecha_hora: datos.fechaHora,
+      duracion_minutos: 90,
+      horario_planificado_id: datos.horarioPlanificadoId ?? null,
+      estado: datos.estado === 'cancelada' ? 'cancelado' : 'pendiente',
+      motivo_cancelacion: datos.motivoCancelacion ?? null,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw error ?? new Error('No se pudo crear el evento de prueba')
+  return data.id as string
+}
+
+/** Lee conflicto_aviso (issue #325: ahora vive en eventos) de una sesión por su id. */
+async function conflictoAvisoDeSesion(sesionId: string): Promise<string | null> {
+  const { data } = await admin.from('sesiones').select('eventos(conflicto_aviso)').eq('id', sesionId).single()
+  return (data?.eventos as any)?.conflicto_aviso ?? null
+}
+
 async function crearHorarioRecurrenteDePrueba(datos: { equipoId: string; entrenadorHabitualId: string }): Promise<string> {
   const id = randomUUID()
   const { error } = await admin.from('horarios_planificados').insert({
@@ -69,42 +104,33 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
 
     // Sesión ya existente (puntual, sin horario) que ocupa el mismo hueco.
     const sesionExistenteId = randomUUID()
+    const eventoExistenteId = await crearEventoDePrueba({ equipoId, canchaId: CANCHA_SEED_ID, fechaHora })
     const { error: errorExistente } = await admin.from('sesiones').insert({
       id: sesionExistenteId,
-      equipo_id: equipoId,
-      cancha_id: CANCHA_SEED_ID,
-      fecha_hora: fechaHora,
+      evento_id: eventoExistenteId,
       estado: 'pendiente',
-      duracion_minutos: 90,
     })
     expect(errorExistente).toBeNull()
 
-    // Sesión recurrente nueva, insertada con app.current_user_id fijado al
-    // propio entrenador (para que app_current_user_id() tenga un valor real
-    // dentro del trigger).
+    // Sesión recurrente nueva: primero su evento (igual que hace
+    // generarSesiones.ts), y solo luego la sesión — con app.current_user_id
+    // fijado al propio entrenador (para que app_current_user_id() tenga un
+    // valor real dentro del trigger).
+    const eventoNuevoId = await crearEventoDePrueba({
+      equipoId, canchaId: CANCHA_SEED_ID, fechaHora, horarioPlanificadoId: horarioId,
+    })
     const sesionNuevaId = randomUUID()
     const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
-         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
-        [sesionNuevaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+        `insert into sesiones (id, evento_id, entrenador_asignado_id, entrenador_real_id, estado)
+         values ($1, $2, $3, $3, 'pendiente')`,
+        [sesionNuevaId, eventoNuevoId, principalId]
       )
     )
     expect(errorNueva).toBeNull()
 
-    const { data: sesionNueva } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionNuevaId)
-      .single()
-    expect(sesionNueva?.conflicto_aviso).not.toBeNull()
-
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionExistenteId)
-      .single()
-    expect(sesionExistente?.conflicto_aviso).not.toBeNull()
+    expect(await conflictoAvisoDeSesion(sesionNuevaId)).not.toBeNull()
+    expect(await conflictoAvisoDeSesion(sesionExistenteId)).not.toBeNull()
 
     const { data: incidencia } = await admin
       .from('incidencias')
@@ -127,38 +153,24 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     // Sesión puntual ya existente del MISMO equipo, en una cancha distinta
     // a la del horario recurrente que va a generarse ahora.
     const sesionExistenteId = randomUUID()
-    await admin.from('sesiones').insert({
-      id: sesionExistenteId,
-      equipo_id: equipoId,
-      cancha_id: otraCanchaId,
-      fecha_hora: fechaHora,
-      estado: 'pendiente',
-      duracion_minutos: 90,
-    })
+    const eventoExistenteId = await crearEventoDePrueba({ equipoId, canchaId: otraCanchaId, fechaHora })
+    await admin.from('sesiones').insert({ id: sesionExistenteId, evento_id: eventoExistenteId, estado: 'pendiente' })
 
+    const eventoNuevoId = await crearEventoDePrueba({
+      equipoId, canchaId: CANCHA_SEED_ID, fechaHora, horarioPlanificadoId: horarioId,
+    })
     const sesionNuevaId = randomUUID()
     const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
-         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
-        [sesionNuevaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+        `insert into sesiones (id, evento_id, entrenador_asignado_id, entrenador_real_id, estado)
+         values ($1, $2, $3, $3, 'pendiente')`,
+        [sesionNuevaId, eventoNuevoId, principalId]
       )
     )
     expect(errorNueva).toBeNull()
 
-    const { data: sesionNueva } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionNuevaId)
-      .single()
-    expect(sesionNueva?.conflicto_aviso).not.toBeNull()
-
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionExistenteId)
-      .single()
-    expect(sesionExistente?.conflicto_aviso).toContain('otra cancha')
+    expect(await conflictoAvisoDeSesion(sesionNuevaId)).not.toBeNull()
+    expect(await conflictoAvisoDeSesion(sesionExistenteId)).toContain('otra cancha')
 
     const { data: incidencia } = await admin
       .from('incidencias')
@@ -212,39 +224,26 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
 
     // Sesión de la OTRA mitad del par fusionado, ya generada.
     const sesionExistenteId = randomUUID()
-    await admin.from('sesiones').insert({
-      id: sesionExistenteId,
-      horario_planificado_id: otroHorarioId,
-      equipo_id: equipoId,
-      cancha_id: otraCanchaId,
-      fecha_hora: fechaHora,
-      estado: 'pendiente',
-      duracion_minutos: 90,
+    const eventoExistenteId = await crearEventoDePrueba({
+      equipoId, canchaId: otraCanchaId, fechaHora, horarioPlanificadoId: otroHorarioId,
     })
+    await admin.from('sesiones').insert({ id: sesionExistenteId, evento_id: eventoExistenteId, estado: 'pendiente' })
 
+    const eventoNuevoId = await crearEventoDePrueba({
+      equipoId, canchaId, fechaHora, horarioPlanificadoId: horarioId,
+    })
     const sesionNuevaId = randomUUID()
     const { error: errorNueva } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, duracion_minutos)
-         values ($1, $2, $3, $4, $5, $5, $6, 'pendiente', 90)`,
-        [sesionNuevaId, horarioId, equipoId, canchaId, principalId, fechaHora]
+        `insert into sesiones (id, evento_id, entrenador_asignado_id, entrenador_real_id, estado)
+         values ($1, $2, $3, $3, 'pendiente')`,
+        [sesionNuevaId, eventoNuevoId, principalId]
       )
     )
     expect(errorNueva).toBeNull()
 
-    const { data: sesionNueva } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionNuevaId)
-      .single()
-    expect(sesionNueva?.conflicto_aviso).toBeNull()
-
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
-      .select('conflicto_aviso')
-      .eq('id', sesionExistenteId)
-      .single()
-    expect(sesionExistente?.conflicto_aviso).toBeNull()
+    expect(await conflictoAvisoDeSesion(sesionNuevaId)).toBeNull()
+    expect(await conflictoAvisoDeSesion(sesionExistenteId)).toBeNull()
 
     const { data: incidencia } = await admin
       .from('incidencias')
@@ -262,21 +261,19 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     const fechaHora = new Date().toISOString()
 
     const sesionExistenteId = randomUUID()
-    await admin.from('sesiones').insert({
-      id: sesionExistenteId,
-      equipo_id: equipoId,
-      cancha_id: CANCHA_SEED_ID,
-      fecha_hora: fechaHora,
-      estado: 'pendiente',
-      duracion_minutos: 90,
-    })
+    const eventoExistenteId = await crearEventoDePrueba({ equipoId, canchaId: CANCHA_SEED_ID, fechaHora })
+    await admin.from('sesiones').insert({ id: sesionExistenteId, evento_id: eventoExistenteId, estado: 'pendiente' })
 
+    const eventoCanceladoId = await crearEventoDePrueba({
+      equipoId, canchaId: CANCHA_SEED_ID, fechaHora, horarioPlanificadoId: horarioId,
+      estado: 'cancelada', motivoCancelacion: 'otros',
+    })
     const sesionCanceladaId = randomUUID()
     const { error } = await ejecutarComo(principalId, (client) =>
       client.query(
-        `insert into sesiones (id, horario_planificado_id, equipo_id, cancha_id, entrenador_asignado_id, entrenador_real_id, fecha_hora, estado, motivo_cancelacion, duracion_minutos)
-         values ($1, $2, $3, $4, $5, $5, $6, 'cancelada', 'otros', 90)`,
-        [sesionCanceladaId, horarioId, equipoId, CANCHA_SEED_ID, principalId, fechaHora]
+        `insert into sesiones (id, evento_id, entrenador_asignado_id, entrenador_real_id, estado)
+         values ($1, $2, $3, $3, 'cancelada')`,
+        [sesionCanceladaId, eventoCanceladoId, principalId]
       )
     )
     expect(error).toBeNull()

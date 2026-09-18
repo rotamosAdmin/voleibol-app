@@ -57,6 +57,36 @@ async function nombreDeEquipo(equipoId: string): Promise<string> {
   return data.nombre as string
 }
 
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos viven ahora en eventos, no en sesiones.
+async function crearSesionDePrueba(datos: {
+  equipoId: string
+  canchaId: string
+  fechaHora: string
+  estado?: string
+}): Promise<{ id: string }> {
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'entrenamiento',
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      fecha_hora: datos.fechaHora,
+      duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de prueba')
+
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({ evento_id: evento.id, estado: datos.estado ?? 'pendiente' })
+    .select('id')
+    .single()
+  if (error || !data) throw error ?? new Error('No se pudo crear la sesión de prueba')
+  return data
+}
+
 // --- Tests -------------------------------------------------------------
 
 describe('comprobar_conflicto_horario', () => {
@@ -66,17 +96,7 @@ describe('comprobar_conflicto_horario', () => {
     const equipoId = await crearEquipoDePrueba()
     const nombreEquipo = await nombreDeEquipo(equipoId)
 
-    const { data: sesion } = await admin
-      .from('sesiones')
-      .insert({
-        equipo_id: equipoId,
-        cancha_id: canchaId,
-        fecha_hora: '2026-06-15T10:00:00.000Z',
-        duracion_minutos: 90,
-        estado: 'pendiente',
-      })
-      .select('id')
-      .single()
+    const sesion = await crearSesionDePrueba({ equipoId, canchaId, fechaHora: '2026-06-15T10:00:00.000Z' })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query<{ sesion_id: string; equipo_nombre: string; hora_texto: string }>(
@@ -97,17 +117,7 @@ describe('comprobar_conflicto_horario', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
 
-    const { data: sesion } = await admin
-      .from('sesiones')
-      .insert({
-        equipo_id: equipoId,
-        cancha_id: canchaId,
-        fecha_hora: '2026-06-15T10:00:00.000Z',
-        duracion_minutos: 90,
-        estado: 'cancelada',
-      })
-      .select('id')
-      .single()
+    const sesion = await crearSesionDePrueba({ equipoId, canchaId, fechaHora: '2026-06-15T10:00:00.000Z', estado: 'cancelada' })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query<{ sesion_id: string }>(
@@ -132,13 +142,7 @@ describe('comprobar_conflicto_horario', () => {
     // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
     const inicio = Date.now() + 60 * 60_000
 
-    await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: otraCanchaId,
-      fecha_hora: new Date(inicio).toISOString(),
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    await crearSesionDePrueba({ equipoId, canchaId: otraCanchaId, fechaHora: new Date(inicio).toISOString() })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query(
@@ -160,13 +164,7 @@ describe('comprobar_conflicto_horario', () => {
     const nombreEquipo = await nombreDeEquipo(equipoId)
     const inicio = Date.now() + 60 * 60_000
 
-    await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: otraCanchaId,
-      fecha_hora: new Date(inicio).toISOString(),
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    await crearSesionDePrueba({ equipoId, canchaId: otraCanchaId, fechaHora: new Date(inicio).toISOString() })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query<{ sesion_id: string; equipo_nombre: string; hora_texto: string; motivo: string }>(
@@ -189,13 +187,7 @@ describe('comprobar_conflicto_horario', () => {
     const otroEquipoId = await crearEquipoDePrueba()
     const inicio = Date.now() + 60 * 60_000
 
-    await admin.from('sesiones').insert({
-      equipo_id: otroEquipoId,
-      cancha_id: canchaId,
-      fecha_hora: new Date(inicio).toISOString(),
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    await crearSesionDePrueba({ equipoId: otroEquipoId, canchaId, fechaHora: new Date(inicio).toISOString() })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query<{ motivo: string }>(
@@ -217,13 +209,7 @@ describe('comprobar_conflicto_horario', () => {
 
     // 2026-07-15T17:00:00Z equivale a las 19:00 en Madrid (horario de
     // verano, UTC+2). Si el bug reapareciera, hora_texto volvería a dar "17:00".
-    await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
-      fecha_hora: '2026-07-15T17:00:00.000Z',
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    await crearSesionDePrueba({ equipoId, canchaId, fechaHora: '2026-07-15T17:00:00.000Z' })
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
       const { rows } = await client.query<{ hora_texto: string }>(

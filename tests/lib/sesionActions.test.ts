@@ -59,25 +59,37 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data.id as string
 }
 
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos viven ahora en eventos, no en sesiones.
 async function crearSesionDePrueba(datos: {
   equipoId: string
   canchaId: string
   entrenadorAsignadoId: string
   entrenadorRealId: string
 }): Promise<string> {
-  const { data, error } = await admin
-    .from('sesiones')
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
     .insert({
+      tipo: 'entrenamiento',
       equipo_id: datos.equipoId,
       cancha_id: datos.canchaId,
-      entrenador_asignado_id: datos.entrenadorAsignadoId,
-      entrenador_real_id: datos.entrenadorRealId,
       // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
       // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
       // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de
       // este test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
       fecha_hora: new Date(Date.now() + 60 * 60_000).toISOString(),
       duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      evento_id: evento.id,
+      entrenador_asignado_id: datos.entrenadorAsignadoId,
+      entrenador_real_id: datos.entrenadorRealId,
       estado: 'pendiente',
     })
     .select('id')

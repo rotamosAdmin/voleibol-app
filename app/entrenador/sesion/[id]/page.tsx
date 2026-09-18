@@ -32,9 +32,9 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       // sesión.
       const { rows } = await client.query(
         `select
-           s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
-           s.estado, s.cancha_id, s.tipo_balon, s.nota_horario_real, s.conflicto_aviso, s.motivo_cancelacion,
-           s.entrenador_asignado_id, s.entrenador_real_id, s.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
+           s.id, e.fecha_hora, e.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
+           s.estado, e.cancha_id, s.tipo_balon, s.nota_horario_real, e.conflicto_aviso, e.motivo_cancelacion,
+           s.entrenador_asignado_id, s.entrenador_real_id, e.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
            eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
            eq.entrenador_principal_id as equipo_entrenador_principal_id,
            eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
@@ -43,10 +43,11 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
            pa2p.nombre as entrenador_asignado_nombre,
            hca.comentario as comentario_cierre_automatico
          from sesiones s
-         join equipos eq on eq.id = s.equipo_id
-         left join canchas ca on ca.id = s.cancha_id
+         join eventos e on e.id = s.evento_id
+         join equipos eq on eq.id = e.equipo_id
+         left join canchas ca on ca.id = e.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
-         left join horarios_planificados h on h.id = s.horario_planificado_id
+         left join horarios_planificados h on h.id = e.horario_planificado_id
          left join usuarios pru on pru.id = s.entrenador_real_id
          left join personas prp on prp.id = pru.persona_id
          left join usuarios pa2u on pa2u.id = s.entrenador_asignado_id
@@ -55,7 +56,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
          where s.id = $1
            and (
              s.entrenador_asignado_id = $2 or s.entrenador_real_id = $2 or es_admin()
-             or exists (select 1 from equipos where id = s.equipo_id and entrenador_secundario_id = $2)
+             or exists (select 1 from equipos where id = e.equipo_id and entrenador_secundario_id = $2)
            )`,
         [id, usuarioId]
       )
@@ -70,11 +71,12 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       if (fila.horario_fusionado_con_id) {
         const { rows: filasPareja } = await client.query(
           `select s.id, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
-                  s.estado, s.cancha_id, s.tipo_balon, ca.nombre as cancha_nombre
+                  s.estado, e.cancha_id, s.tipo_balon, ca.nombre as cancha_nombre
              from sesiones s
-             left join canchas ca on ca.id = s.cancha_id
-            where s.horario_planificado_id = $1
-              and (s.fecha_hora at time zone 'Europe/Madrid')::date = ($2::timestamptz at time zone 'Europe/Madrid')::date`,
+             join eventos e on e.id = s.evento_id
+             left join canchas ca on ca.id = e.cancha_id
+            where e.horario_planificado_id = $1
+              and (e.fecha_hora at time zone 'Europe/Madrid')::date = ($2::timestamptz at time zone 'Europe/Madrid')::date`,
           [fila.horario_fusionado_con_id, fila.fecha_hora]
         )
         filaPareja = filasPareja[0] ?? null

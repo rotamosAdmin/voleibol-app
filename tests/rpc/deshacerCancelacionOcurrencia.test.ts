@@ -183,12 +183,22 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     await cancelarOcurrenciaDePrueba(horarioId, FECHA_OCURRENCIA)
 
     // Horario 10:00–11:30 hora de Madrid = 08:00–09:30 UTC en junio (verano).
-    // Otro entrenamiento activo ocupa ahora ese mismo hueco.
+    // Otro entrenamiento activo ocupa ahora ese mismo hueco. Issue #325
+    // (Fase 3, contract): equipo_id/cancha_id/fecha_hora/duracion_minutos
+    // viven ahora en eventos, no en sesiones.
+    const { data: eventoOcupante } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: otroEquipoId,
+        cancha_id: canchaId,
+        fecha_hora: `${FECHA_OCURRENCIA}T08:30:00.000Z`,
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
     await admin.from('sesiones').insert({
-      equipo_id: otroEquipoId,
-      cancha_id: canchaId,
-      fecha_hora: `${FECHA_OCURRENCIA}T08:30:00.000Z`,
-      duracion_minutos: 90,
+      evento_id: eventoOcupante!.id,
       estado: 'pendiente',
     })
 

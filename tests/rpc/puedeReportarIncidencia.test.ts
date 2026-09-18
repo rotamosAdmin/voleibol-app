@@ -41,22 +41,34 @@ async function crearEquipoDePrueba(
   return limpieza.equipo(id)
 }
 
-/** Sesión de prueba insertada directamente con el cliente admin (salta RLS). */
+/** Sesión de prueba insertada directamente con el cliente admin (salta RLS).
+ *  Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+ *  duracion_minutos viven ahora en eventos, no en sesiones. */
 async function crearSesionDePrueba(datos: {
   equipoId: string
   entrenadorAsignadoId?: string | null
   entrenadorRealId?: string | null
 }): Promise<string> {
   const id = randomUUID()
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'entrenamiento',
+      equipo_id: datos.equipoId,
+      cancha_id: CANCHA_SEED_ID,
+      fecha_hora: new Date().toISOString(),
+      duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de prueba')
+
   const { error } = await admin.from('sesiones').insert({
     id,
-    equipo_id: datos.equipoId,
-    cancha_id: CANCHA_SEED_ID,
+    evento_id: evento.id,
     entrenador_asignado_id: datos.entrenadorAsignadoId ?? null,
     entrenador_real_id: datos.entrenadorRealId ?? null,
-    fecha_hora: new Date().toISOString(),
     estado: 'pendiente',
-    duracion_minutos: 90,
   })
   if (error) throw error
   return id

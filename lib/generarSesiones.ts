@@ -127,26 +127,42 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
           balonesRecibidos = disponiblesRows[0]?.disponibles ?? 0
         }
 
-        const { rows: insertado } = await client.query<{ id: string }>(
-          `insert into sesiones (
-             horario_planificado_id, equipo_id, cancha_id,
-             entrenador_asignado_id, entrenador_real_id,
-             fecha_hora, duracion_minutos, tipo_balon, balones_recibidos, estado, motivo_cancelacion
-           ) values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10)
+        // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+        // duracion_minutos/motivo_cancelacion viven en eventos, no en
+        // sesiones — se asegura primero el evento de esta ocurrencia
+        // (idempotente, igual que antes la propia sesión: se apoya en
+        // eventos_horario_fecha_unica) y solo luego la sesión.
+        const estadoEvento = motivoCancelacion ? 'cancelado' : 'pendiente'
+        const { rows: eventoInsertado } = await client.query<{ id: string }>(
+          `insert into eventos (
+             horario_planificado_id, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado, motivo_cancelacion
+           ) values ($1, $2, $3, $4, $5, $6, $7)
            on conflict (horario_planificado_id, fecha_hora) do nothing
            returning id`,
-          [
-            horario.id,
-            horario.equipo_id,
-            horario.cancha_id,
-            horario.entrenador_habitual_id,
-            fechaHoraSesion,
-            horario.duracion_minutos,
-            tipoBalon,
-            balonesRecibidos,
-            estado,
-            motivoCancelacion,
-          ]
+          [horario.id, horario.equipo_id, horario.cancha_id, fechaHoraSesion, horario.duracion_minutos, estadoEvento, motivoCancelacion]
+        )
+        let eventoId = eventoInsertado[0]?.id
+        if (!eventoId) {
+          const { rows: eventoExistente } = await client.query<{ id: string }>(
+            `select id from eventos where horario_planificado_id = $1 and fecha_hora = $2`,
+            [horario.id, fechaHoraSesion]
+          )
+          eventoId = eventoExistente[0].id
+        }
+
+        // La deduplicación "no generar dos veces la misma ocurrencia" ya la
+        // hace el insert de eventos de arriba (eventos_horario_fecha_unica);
+        // este ON CONFLICT (evento_id) es solo para no duplicar la sesión si
+        // esta llamada llega a coincidir con otra que ya insertó la suya
+        // para ese mismo evento (sesiones_evento_id_unica).
+        const { rows: insertado } = await client.query<{ id: string }>(
+          `insert into sesiones (
+             evento_id, entrenador_asignado_id, entrenador_real_id,
+             tipo_balon, balones_recibidos, estado
+           ) values ($1, $2, $2, $3, $4, $5)
+           on conflict (evento_id) do nothing
+           returning id`,
+          [eventoId, horario.entrenador_habitual_id, tipoBalon, balonesRecibidos, estado]
         )
         if (insertado[0]) idsInsertados.push(insertado[0].id)
       }
@@ -177,25 +193,26 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
 
     const { rows: sesionesDeHoy } = await client.query<FilaSesionHoy>(
       `select
-         s.id, s.fecha_hora, s.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, s.motivo_cancelacion,
-         s.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
+         s.id, e.fecha_hora, e.duracion_minutos, s.balones_recibidos, s.balones_perdidos, s.estado, e.motivo_cancelacion,
+         e.horario_planificado_id, h.fusionado_con_id as horario_fusionado_con_id,
          s.entrenador_asignado_id, s.entrenador_real_id,
          eq.nombre as equipo_nombre, eq.entrenador_principal_id as equipo_entrenador_principal_id,
          eq.entrenador_secundario_id as equipo_entrenador_secundario_id, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          pasp.nombre as entrenador_asignado_nombre, prep.nombre as entrenador_real_nombre
        from sesiones s
-       join equipos eq on eq.id = s.equipo_id
-       left join canchas ca on ca.id = s.cancha_id
+       join eventos e on e.id = s.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join horarios_planificados h on h.id = s.horario_planificado_id
+       left join horarios_planificados h on h.id = e.horario_planificado_id
        left join usuarios pasu on pasu.id = s.entrenador_asignado_id
        left join personas pasp on pasp.id = pasu.persona_id
        left join usuarios preu on preu.id = s.entrenador_real_id
        left join personas prep on prep.id = preu.persona_id
        where (s.entrenador_asignado_id = $1 or s.entrenador_real_id = $1)
-         and s.fecha_hora >= $2 and s.fecha_hora < $3
-       order by s.fecha_hora`,
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
       [usuarioId, `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
     )
 
