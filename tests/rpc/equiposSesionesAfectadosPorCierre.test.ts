@@ -44,6 +44,34 @@ async function crearEquipoDePrueba(): Promise<string> {
   return limpieza.equipo(id)
 }
 
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos viven ahora en eventos, no en sesiones.
+async function crearSesionDePrueba(datos: {
+  equipoId: string
+  canchaId: string
+  fechaHora: string
+  estado?: string
+}): Promise<void> {
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'entrenamiento',
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      fecha_hora: datos.fechaHora,
+      duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de prueba')
+
+  const { error } = await admin.from('sesiones').insert({
+    evento_id: evento.id,
+    estado: datos.estado ?? 'pendiente',
+  })
+  if (error) throw error
+}
+
 describe('equipos_sesiones_afectados_por_cierre', () => {
   it('para un cierre de pabellón, devuelve los equipos con horario planificado vigente y las sesiones puntuales futuras de todas sus canchas', async () => {
     const adminId = await idDe('admin')
@@ -58,14 +86,7 @@ describe('equipos_sesiones_afectados_por_cierre', () => {
     if (errorHorario) throw errorHorario
 
     const inicioFuturo = new Date(Date.now() + 60 * 60_000).toISOString()
-    const { error: errorSesion } = await admin.from('sesiones').insert({
-      equipo_id: equipoPuntual,
-      cancha_id: canchaB,
-      fecha_hora: inicioFuturo,
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
-    if (errorSesion) throw errorSesion
+    await crearSesionDePrueba({ equipoId: equipoPuntual, canchaId: canchaB, fechaHora: inicioFuturo })
 
     const { data, error } = await ejecutarComo(adminId, async (client) => {
       const { rows } = await client.query('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
@@ -107,23 +128,8 @@ describe('equipos_sesiones_afectados_por_cierre', () => {
     const futuro = new Date(Date.now() + 60 * 60_000).toISOString()
     const pasado = new Date(Date.now() - 60 * 60_000).toISOString()
 
-    const { error: errorCancelada } = await admin.from('sesiones').insert({
-      equipo_id: equipoCancelado,
-      cancha_id: canchaA,
-      fecha_hora: futuro,
-      duracion_minutos: 90,
-      estado: 'cancelada',
-    })
-    if (errorCancelada) throw errorCancelada
-
-    const { error: errorPasada } = await admin.from('sesiones').insert({
-      equipo_id: equipoPasado,
-      cancha_id: canchaA,
-      fecha_hora: pasado,
-      duracion_minutos: 90,
-      estado: 'finalizada',
-    })
-    if (errorPasada) throw errorPasada
+    await crearSesionDePrueba({ equipoId: equipoCancelado, canchaId: canchaA, fechaHora: futuro, estado: 'cancelada' })
+    await crearSesionDePrueba({ equipoId: equipoPasado, canchaId: canchaA, fechaHora: pasado, estado: 'finalizada' })
 
     const { data, error: errorRpc } = await ejecutarComo(adminId, async (client) => {
       const { rows } = await client.query('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])

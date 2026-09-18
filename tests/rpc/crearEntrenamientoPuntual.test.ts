@@ -71,16 +71,17 @@ describe('crear_entrenamiento_puntual', () => {
     expect(error).toBeNull()
     expect(typeof sesionId).toBe('string')
 
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id viven ahora en eventos.
     const { data: sesion } = await admin
       .from('sesiones')
-      .select('entrenador_asignado_id, entrenador_real_id, equipo_id, cancha_id, estado')
+      .select('entrenador_asignado_id, entrenador_real_id, estado, eventos(equipo_id, cancha_id)')
       .eq('id', sesionId as string)
       .single()
 
     expect(sesion?.entrenador_asignado_id).toBe(principalId)
     expect(sesion?.entrenador_real_id).toBe(principalId)
-    expect(sesion?.equipo_id).toBe(equipoId)
-    expect(sesion?.cancha_id).toBe(canchaId)
+    expect((sesion?.eventos as any)?.equipo_id).toBe(equipoId)
+    expect((sesion?.eventos as any)?.cancha_id).toBe(canchaId)
     expect(sesion?.estado).toBe('pendiente')
   })
 
@@ -90,16 +91,23 @@ describe('crear_entrenamiento_puntual', () => {
     const equipoExistente = await crearEquipoDePrueba()
     const equipoNuevo = await crearEquipoDePrueba()
 
-    // Sesión ya existente: 10:00–11:30 (90 min por defecto).
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
+    // Sesión ya existente: 10:00–11:30 (90 min por defecto). Issue #325
+    // (Fase 3, contract): equipo_id/cancha_id/fecha_hora/duracion_minutos
+    // viven ahora en eventos, no en sesiones.
+    const { data: eventoExistente } = await admin
+      .from('eventos')
       .insert({
+        tipo: 'entrenamiento',
         equipo_id: equipoExistente,
         cancha_id: canchaId,
         fecha_hora: '2026-06-15T10:00:00.000Z',
         duracion_minutos: 90,
-        estado: 'pendiente',
       })
+      .select('id')
+      .single()
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({ evento_id: eventoExistente!.id, estado: 'pendiente' })
       .select('id')
       .single()
 
@@ -115,19 +123,20 @@ describe('crear_entrenamiento_puntual', () => {
     expect(error).toBeNull()
     expect(typeof sesionNuevaId).toBe('string')
 
+    // Issue #325 (Fase 3, contract): conflicto_aviso vive ahora en eventos.
     const { data: existente } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionExistente!.id)
       .single()
     const { data: nueva } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionNuevaId as string)
       .single()
 
-    expect(existente?.conflicto_aviso).not.toBeNull()
-    expect(nueva?.conflicto_aviso).not.toBeNull()
+    expect((existente?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencias } = await admin
       .from('incidencias')
@@ -168,13 +177,14 @@ describe('crear_entrenamiento_puntual', () => {
 
     expect(error).toBeNull()
 
+    // Issue #325 (Fase 3, contract): conflicto_aviso vive ahora en eventos.
     const { data: nueva } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionId as string)
       .single()
 
-    expect(nueva?.conflicto_aviso).not.toBeNull()
+    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
   })
 
   it('issue #164: si el propio equipo ya tiene otra sesión a la vez en OTRA cancha, marca conflicto_aviso en ambas y crea incidencia — sin bloquear', async () => {
@@ -188,15 +198,22 @@ describe('crear_entrenamiento_puntual', () => {
     // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
     const inicio = Date.now() + 60 * 60_000
 
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoExistente } = await admin
+      .from('eventos')
       .insert({
+        tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: otraCanchaId,
         fecha_hora: new Date(inicio).toISOString(),
         duracion_minutos: 90,
-        estado: 'pendiente',
       })
+      .select('id')
+      .single()
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({ evento_id: eventoExistente!.id, estado: 'pendiente' })
       .select('id')
       .single()
 
@@ -213,19 +230,20 @@ describe('crear_entrenamiento_puntual', () => {
     expect(error).toBeNull()
     expect(typeof sesionNuevaId).toBe('string')
 
+    // Issue #325 (Fase 3, contract): conflicto_aviso vive ahora en eventos.
     const { data: existente } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionExistente!.id)
       .single()
-    expect(existente?.conflicto_aviso).toContain('otra cancha')
+    expect((existente?.eventos as any)?.conflicto_aviso).toContain('otra cancha')
 
     const { data: nueva } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionNuevaId as string)
       .single()
-    expect(nueva?.conflicto_aviso).not.toBeNull()
+    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencias } = await admin
       .from('incidencias')
@@ -272,12 +290,13 @@ describe('crear_entrenamiento_puntual', () => {
 
     expect(error).toBeNull()
 
+    // Issue #325 (Fase 3, contract): conflicto_aviso vive ahora en eventos.
     const { data: nueva } = await admin
       .from('sesiones')
-      .select('conflicto_aviso')
+      .select('eventos(conflicto_aviso)')
       .eq('id', sesionId as string)
       .single()
 
-    expect(nueva?.conflicto_aviso).toBeNull()
+    expect((nueva?.eventos as any)?.conflicto_aviso).toBeNull()
   })
 })

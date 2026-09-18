@@ -93,22 +93,34 @@ describe('PaginaCuadranteEntrenador', () => {
         .single()
     ).data!.id as string
 
+    // Issue #325 (Fase 3, contract): horario_planificado_id/equipo_id/
+    // cancha_id/fecha_hora/duracion_minutos/motivo_cancelacion viven ahora
+    // en eventos, no en sesiones.
+    const { data: eventoDePrueba } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horarioId,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(fechaLunes, '10:00'),
+        duracion_minutos: 90,
+        estado: 'cancelado',
+        // Motivo poco frecuente a propósito: la base de datos local de tests
+        // acumula fixtures de sesiones anteriores en la misma semana natural
+        // (no hay reset entre ficheros) y "Cancelado"/"Ausencia entrenador"
+        // podrían aparecer ya en el resto de la página por datos de otro
+        // test — con esta etiqueta el falso positivo es prácticamente
+        // imposible.
+        motivo_cancelacion: 'climatologia_adversa',
+      })
+      .select('id')
+      .single()
     await admin.from('sesiones').insert({
-      horario_planificado_id: horarioId,
-      equipo_id: equipoId,
-      cancha_id: canchaId,
+      evento_id: eventoDePrueba!.id,
       entrenador_asignado_id: idPrincipal,
       entrenador_real_id: idPrincipal,
-      fecha_hora: construirFechaHora(fechaLunes, '10:00'),
-      duracion_minutos: 90,
       estado: 'cancelada',
-      // Motivo poco frecuente a propósito: la base de datos local de tests
-      // acumula fixtures de sesiones anteriores en la misma semana natural
-      // (no hay reset entre ficheros) y "Cancelado"/"Ausencia entrenador"
-      // podrían aparecer ya en el resto de la página por datos de otro
-      // test — con esta etiqueta el falso positivo es prácticamente
-      // imposible.
-      motivo_cancelacion: 'climatologia_adversa',
     })
 
     // El horario en sí se sigue mostrando para cualquiera (sin la sesión

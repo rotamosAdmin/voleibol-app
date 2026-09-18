@@ -46,6 +46,8 @@ async function crearEquipoDePrueba(
  *  e ignora el trigger de conflicto, que solo se dispara para sesiones
  *  generadas desde un horario recurrente). Con id aleatorio para no chocar
  *  con sesiones de otros tests. */
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos viven ahora en eventos, no en sesiones.
 async function crearSesionDePrueba(datos: {
   equipoId: string
   canchaId?: string
@@ -56,15 +58,25 @@ async function crearSesionDePrueba(datos: {
   duracionMinutos?: number
 }): Promise<string> {
   const id = randomUUID()
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'entrenamiento',
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId ?? CANCHA_SEED_ID,
+      fecha_hora: datos.fechaHora ?? new Date().toISOString(),
+      duracion_minutos: datos.duracionMinutos ?? 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de prueba')
+
   const { error } = await admin.from('sesiones').insert({
     id,
-    equipo_id: datos.equipoId,
-    cancha_id: datos.canchaId ?? CANCHA_SEED_ID,
+    evento_id: evento.id,
     entrenador_asignado_id: datos.entrenadorAsignadoId ?? null,
     entrenador_real_id: datos.entrenadorRealId ?? null,
-    fecha_hora: datos.fechaHora ?? new Date().toISOString(),
     estado: datos.estado ?? 'pendiente',
-    duracion_minutos: datos.duracionMinutos ?? 90,
   })
   if (error) throw error
   return id
@@ -83,16 +95,17 @@ describe('cancelar_entrenamiento', () => {
     )
     expect(error).toBeNull()
 
+    // Issue #325 (Fase 3, contract): motivo_cancelacion vive ahora en eventos.
     const { data: sesion } = await admin
       .from('sesiones')
-      .select('estado, motivo_cancelacion')
+      .select('estado, eventos(motivo_cancelacion)')
       .eq('id', sesionId)
       .single()
 
     // Regresión directa del bug "motivo en blanco": no basta con que el
     // estado cambie, motivo_cancelacion tiene que quedar relleno también.
     expect(sesion?.estado).toBe('cancelada')
-    expect(sesion?.motivo_cancelacion).toBe('faltan_jugadores')
+    expect((sesion?.eventos as any)?.motivo_cancelacion).toBe('faltan_jugadores')
   })
 
   it('un entrenador sin relación con el equipo NO puede cancelarla', async () => {

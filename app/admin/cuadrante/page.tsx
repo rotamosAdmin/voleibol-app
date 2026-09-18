@@ -123,16 +123,17 @@ export default async function PaginaCuadrante({
 
         const { rows: puntualesRows } = await client.query(
           `select
-             s.id, s.fecha_hora, s.duracion_minutos, s.balones_perdidos, s.estado, s.motivo_cancelacion, s.entrenador_real_id,
+             s.id, e.fecha_hora, e.duracion_minutos, s.balones_perdidos, s.estado, e.motivo_cancelacion, s.entrenador_real_id,
              eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
              eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
            from sesiones s
-           join equipos eq on eq.id = s.equipo_id
-           left join canchas ca on ca.id = s.cancha_id
+           join eventos e on e.id = s.evento_id
+           join equipos eq on eq.id = e.equipo_id
+           left join canchas ca on ca.id = e.cancha_id
            left join pabellones pa on pa.id = ca.pabellon_id
-           where s.horario_planificado_id is null
-             and s.fecha_hora >= $1 and s.fecha_hora < $2`,
+           where e.horario_planificado_id is null
+             and e.fecha_hora >= $1 and e.fecha_hora < $2`,
           [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
         )
         const idsPuntuales = puntualesRows.map((s: any) => s.id)
@@ -164,7 +165,10 @@ export default async function PaginaCuadrante({
           : { rows: [] as any[] }
         const { rows: sesionesMaterializadas } = horarioIds.length > 0
           ? await client.query(
-              'select id, estado, motivo_cancelacion, horario_planificado_id, fecha_hora, entrenador_real_id from sesiones where horario_planificado_id = any($1::uuid[]) and fecha_hora >= $2 and fecha_hora < $3',
+              `select s.id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id
+               from sesiones s
+               join eventos e on e.id = s.evento_id
+               where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
               [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
             )
           : { rows: [] as any[] }

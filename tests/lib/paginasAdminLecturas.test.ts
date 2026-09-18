@@ -132,13 +132,23 @@ describe('PaginaCuadranteAdmin', () => {
     // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() a secas — la
     // página calcula "esta semana" en esa zona, y ambos días no siempre
     // coinciden (p. ej. entre las 22:00 y las 00:00 UTC en verano).
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: eventoSemana } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '10:00'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
     await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
+      evento_id: eventoSemana!.id,
       entrenador_real_id: idPrincipal,
-      fecha_hora: construirFechaHora(hoy, '10:00'),
-      duracion_minutos: 90,
       estado: 'pendiente',
     })
 
@@ -170,12 +180,22 @@ describe('PaginaCuadranteAdmin', () => {
     sabado.setDate(sabado.getDate() + 5)
     const fechaSabado = sabado.toISOString().slice(0, 10)
 
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoSabado } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(fechaSabado, '10:00'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
     await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
+      evento_id: eventoSabado!.id,
       entrenador_real_id: idPrincipal,
-      fecha_hora: construirFechaHora(fechaSabado, '10:00'),
-      duracion_minutos: 90,
       estado: 'pendiente',
     })
 

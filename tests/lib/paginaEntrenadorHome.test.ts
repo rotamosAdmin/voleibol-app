@@ -64,14 +64,26 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
     // tests/lib/cerrarSesionesVencidas.test.ts la marcaba finalizada antes
     // de que este test la leyera, ocultándola (PaginaEntrenador no muestra
     // finalizadas por defecto).
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
     const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
+    const { data: eventoDePrueba, error: errorEvento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoyISO, horaAhoraEnZonaClub()),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    if (errorEvento || !eventoDePrueba) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+
     await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
+      evento_id: eventoDePrueba.id,
       entrenador_asignado_id: idPrincipal,
       entrenador_real_id: idPrincipal,
-      fecha_hora: construirFechaHora(hoyISO, horaAhoraEnZonaClub()),
-      duracion_minutos: 90,
       estado: 'pendiente',
     })
 
@@ -143,8 +155,12 @@ describe('PaginaEntrenador — entrenamiento fusionado (issue #261)', () => {
     ).toBe(true)
 
     // asegurarSesionesDeHoy() sigue materializando las 2 sesiones reales
-    // (una por cancha) aunque se muestren como una única tarjeta.
-    const { data: sesionesGeneradas } = await admin.from('sesiones').select('id').eq('equipo_id', equipoId)
+    // (una por cancha) aunque se muestren como una única tarjeta. Issue #325:
+    // equipo_id vive ahora en eventos, se filtra vía el embed de PostgREST.
+    const { data: sesionesGeneradas } = await admin
+      .from('sesiones')
+      .select('id, eventos!inner(equipo_id)')
+      .eq('eventos.equipo_id', equipoId)
     expect(sesionesGeneradas?.length).toBe(2)
   })
 })

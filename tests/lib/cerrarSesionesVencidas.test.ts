@@ -26,6 +26,8 @@ async function crearEquipoDePrueba(): Promise<string> {
 // fechaFinHaceMinutos: minutos ya transcurridos desde que terminó la sesión
 // (fecha_hora + duracion_minutos). Con duracion_minutos = 90, fecha_hora se
 // sitúa 90 minutos antes de ese punto.
+// Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+// duracion_minutos viven ahora en eventos, no en sesiones.
 async function crearSesionDePrueba(datos: {
   equipoId: string
   canchaId: string
@@ -35,13 +37,23 @@ async function crearSesionDePrueba(datos: {
   const finReal = new Date(Date.now() - datos.fechaFinHaceMinutos * 60_000)
   const fechaHora = new Date(finReal.getTime() - 90 * 60_000).toISOString()
 
-  const { data, error } = await admin
-    .from('sesiones')
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
     .insert({
+      tipo: 'entrenamiento',
       equipo_id: datos.equipoId,
       cancha_id: datos.canchaId,
       fecha_hora: fechaHora,
       duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+
+  const { data, error } = await admin
+    .from('sesiones')
+    .insert({
+      evento_id: evento.id,
       estado: datos.estado,
     })
     .select('id')

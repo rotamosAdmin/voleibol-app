@@ -34,7 +34,11 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
     try {
       await conTransaccion(async (client) => {
         await client.query('delete from horarios_planificados where equipo_id = $1', [equipoId])
-        await client.query('delete from sesiones where equipo_id = $1', [equipoId])
+        // Issue #325 (Fase 3, contract): eventos.equipo_id es ON DELETE
+        // RESTRICT; sesiones ya no tiene equipo_id propio (vive en eventos)
+        // y cae en cascada al borrar el evento (sesiones.evento_id ON
+        // DELETE CASCADE), así que basta con borrar eventos.
+        await client.query('delete from eventos where equipo_id = $1', [equipoId])
         await client.query('delete from partidos where equipo_id = $1', [equipoId])
         await client.query('delete from equipo_jugadores where equipo_id = $1', [equipoId])
         await client.query('delete from equipos where id = $1', [equipoId])
@@ -69,7 +73,9 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
           canchaIds,
         ])
         await client.query('delete from horarios_planificados where cancha_id = any($1::uuid[])', [canchaIds])
-        await client.query('delete from sesiones where cancha_id = any($1::uuid[])', [canchaIds])
+        // Issue #325 (Fase 3, contract): mismo motivo que en
+        // borrarEquipoDePrueba — sesiones cae en cascada al borrar eventos.
+        await client.query('delete from eventos where cancha_id = any($1::uuid[])', [canchaIds])
         await client.query('delete from partidos where cancha_id = any($1::uuid[])', [canchaIds])
         await client.query('delete from pabellones where id = $1', [pabellonId])
       })

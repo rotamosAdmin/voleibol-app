@@ -764,9 +764,12 @@ describe('borrarEntrenamientoPuntual', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
 
-    const { data: sesion, error } = await admin
-      .from('sesiones')
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoDePrueba, error: errorEvento } = await admin
+      .from('eventos')
       .insert({
+        tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
         // Relativa a "ahora" (no una fecha fija): una fecha fija en el pasado
@@ -775,8 +778,14 @@ describe('borrarEntrenamientoPuntual', () => {
         // este test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
         fecha_hora: new Date(Date.now() + 60 * 60_000).toISOString(),
         duracion_minutos: 90,
-        estado: 'pendiente',
       })
+      .select('id')
+      .single()
+    if (errorEvento || !eventoDePrueba) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+
+    const { data: sesion, error } = await admin
+      .from('sesiones')
+      .insert({ evento_id: eventoDePrueba.id, estado: 'pendiente' })
       .select('id')
       .single()
     if (error || !sesion) throw new Error(`No se pudo crear la sesión de prueba: ${error?.message}`)

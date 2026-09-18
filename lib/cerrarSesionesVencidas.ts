@@ -15,11 +15,13 @@ export const COMENTARIO_CIERRE_AUTOMATICO =
 export async function cerrarSesionesVencidas(): Promise<string[]> {
   const { rows } = await pool.query<{ sesion_id: string }>(
     `with cerradas as (
-       update sesiones
+       update sesiones s
           set estado = 'finalizada'
-        where estado in ('pendiente', 'en_curso')
-          and fecha_hora + (duracion_minutos * interval '1 minute') < now() - interval '60 minutes'
-        returning id
+         from eventos e
+        where e.id = s.evento_id
+          and s.estado in ('pendiente', 'en_curso')
+          and e.fecha_hora + (e.duracion_minutos * interval '1 minute') < now() - interval '60 minutes'
+        returning s.id
      )
      insert into historial_cierres_automaticos (sesion_id, comentario)
      select id, $1 from cerradas

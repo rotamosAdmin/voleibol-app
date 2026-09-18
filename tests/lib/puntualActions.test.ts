@@ -89,13 +89,20 @@ describe('comprobarConflictoHorarioPuntual', () => {
     // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
     // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
     const inicio = Date.now() + 60 * 60_000
-    await admin.from('sesiones').insert({
-      equipo_id: otroEquipoId,
-      cancha_id: canchaId,
-      fecha_hora: new Date(inicio).toISOString(),
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoCancha } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: otroEquipoId,
+        cancha_id: canchaId,
+        fecha_hora: new Date(inicio).toISOString(),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: eventoCancha!.id, estado: 'pendiente' })
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
       comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId)
@@ -113,13 +120,20 @@ describe('comprobarConflictoHorarioPuntual', () => {
     const otraCanchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
     const inicio = Date.now() + 60 * 60_000
-    await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: otraCanchaId,
-      fecha_hora: new Date(inicio).toISOString(),
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoOtraCancha } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: otraCanchaId,
+        fecha_hora: new Date(inicio).toISOString(),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: eventoOtraCancha!.id, estado: 'pendiente' })
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
       comprobarConflictoHorarioPuntual(canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId)
@@ -156,11 +170,13 @@ describe('crearEntrenamientoPuntual', () => {
     )
     expect(resultado).toEqual({ ok: true })
 
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id viven ahora en
+    // eventos — se filtra vía el embed de PostgREST.
     const { data: sesion } = await admin
       .from('sesiones')
-      .select('entrenador_asignado_id, entrenador_real_id, equipo_id, cancha_id, estado')
-      .eq('equipo_id', equipoId)
-      .eq('cancha_id', canchaId)
+      .select('entrenador_asignado_id, entrenador_real_id, estado, eventos!inner(equipo_id, cancha_id)')
+      .eq('eventos.equipo_id', equipoId)
+      .eq('eventos.cancha_id', canchaId)
       .single()
     expect(sesion?.entrenador_asignado_id).toBe(idPrincipal)
     expect(sesion?.entrenador_real_id).toBe(idPrincipal)
@@ -177,15 +193,22 @@ describe('crearEntrenamientoPuntual', () => {
     // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de este
     // test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
     const inicioConflicto = Date.now() + 60 * 60_000
-    const { data: sesionExistente } = await admin
-      .from('sesiones')
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
+    const { data: eventoExistente } = await admin
+      .from('eventos')
       .insert({
+        tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
         fecha_hora: new Date(inicioConflicto).toISOString(),
         duracion_minutos: 90,
-        estado: 'pendiente',
       })
+      .select('id')
+      .single()
+    const { data: sesionExistente } = await admin
+      .from('sesiones')
+      .insert({ evento_id: eventoExistente!.id, estado: 'pendiente' })
       .select('id')
       .single()
 
@@ -200,7 +223,11 @@ describe('crearEntrenamientoPuntual', () => {
     )
     expect(resultado).toEqual({ ok: true })
 
-    const { data: todasEnCancha } = await admin.from('sesiones').select('id').eq('cancha_id', canchaId)
+    // Issue #325 (Fase 3, contract): cancha_id vive ahora en eventos.
+    const { data: todasEnCancha } = await admin
+      .from('sesiones')
+      .select('id, eventos!inner(cancha_id)')
+      .eq('eventos.cancha_id', canchaId)
     const nuevaSesionId = todasEnCancha!.find((s) => s.id !== sesionExistente!.id)!.id
 
     const { data: incidencia } = await admin

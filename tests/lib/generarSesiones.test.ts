@@ -95,7 +95,11 @@ describe('asegurarSesionesDeHoy', () => {
 
     const primeraLlamada = await asegurarSesionesDeHoy(idEntrenador)
 
-    const { data: trasPrimera } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
+    // Issue #325 (Fase 3, contract): horario_planificado_id vive ahora en eventos.
+    const { data: trasPrimera } = await admin
+      .from('sesiones')
+      .select('id, eventos!inner(horario_planificado_id)')
+      .eq('eventos.horario_planificado_id', horarioId)
     expect(trasPrimera?.length).toBe(1)
 
     const nuestraSesion: any = primeraLlamada.find((s: any) => s.horario_planificado_id === horarioId)
@@ -107,7 +111,10 @@ describe('asegurarSesionesDeHoy', () => {
 
     await asegurarSesionesDeHoy(idEntrenador)
 
-    const { data: trasSegunda } = await admin.from('sesiones').select('id').eq('horario_planificado_id', horarioId)
+    const { data: trasSegunda } = await admin
+      .from('sesiones')
+      .select('id, eventos!inner(horario_planificado_id)')
+      .eq('eventos.horario_planificado_id', horarioId)
     expect(trasSegunda?.length).toBe(1)
   })
 
@@ -123,13 +130,15 @@ describe('asegurarSesionesDeHoy', () => {
 
     await asegurarSesionesDeHoy(idEntrenador)
 
+    // Issue #325 (Fase 3, contract): horario_planificado_id/motivo_cancelacion
+    // viven ahora en eventos.
     const { data: sesion } = await admin
       .from('sesiones')
-      .select('estado, motivo_cancelacion')
-      .eq('horario_planificado_id', horarioId)
+      .select('estado, eventos!inner(horario_planificado_id, motivo_cancelacion)')
+      .eq('eventos.horario_planificado_id', horarioId)
       .single()
     expect(sesion?.estado).toBe('cancelada')
-    expect(sesion?.motivo_cancelacion).toBe('problema_pabellon')
+    expect((sesion?.eventos as any)?.motivo_cancelacion).toBe('problema_pabellon')
 
     const { data: overrideSigueAhi } = await admin
       .from('horarios_ocurrencias_canceladas')
@@ -147,23 +156,30 @@ describe('asegurarSesionesDeHoy', () => {
 
     // Sesión puntual ya existente que ocupa el mismo hueco (cancha + horario)
     // en el que se va a generar la sesión recurrente de hoy.
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos/horario_planificado_id/conflicto_aviso viven ahora en eventos.
     const fechaHoraChoque = construirFechaHoraDeHoy(horaInicio)
-    await admin.from('sesiones').insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
-      fecha_hora: fechaHoraChoque,
-      duracion_minutos: 90,
-      estado: 'pendiente',
-    })
+    const { data: eventoChoque } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: fechaHoraChoque,
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: eventoChoque!.id, estado: 'pendiente' })
 
     await asegurarSesionesDeHoy(idEntrenador)
 
     const { data: sesionGenerada } = await admin
       .from('sesiones')
-      .select('id, conflicto_aviso')
-      .eq('horario_planificado_id', horarioId)
+      .select('id, eventos!inner(horario_planificado_id, conflicto_aviso)')
+      .eq('eventos.horario_planificado_id', horarioId)
       .single()
-    expect(sesionGenerada?.conflicto_aviso).not.toBeNull()
+    expect((sesionGenerada?.eventos as any)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencia } = await admin
       .from('incidencias')

@@ -83,8 +83,9 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
        left join usuarios repu on repu.id = i.reportado_por
        left join personas repp on repp.id = repu.persona_id
        left join sesiones s on s.id = i.sesion_id
-       left join equipos seq on seq.id = s.equipo_id
-       left join canchas sca on sca.id = s.cancha_id
+       left join eventos se on se.id = s.evento_id
+       left join equipos seq on seq.id = se.equipo_id
+       left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
        left join partidos p on p.id = i.partido_id
        left join equipos peq on peq.id = p.equipo_id
@@ -217,8 +218,9 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
        left join usuarios resu on resu.id = i.resuelta_por
        left join personas resp on resp.id = resu.persona_id
        left join sesiones s on s.id = i.sesion_id
-       left join equipos seq on seq.id = s.equipo_id
-       left join canchas sca on sca.id = s.cancha_id
+       left join eventos se on se.id = s.evento_id
+       left join equipos seq on seq.id = se.equipo_id
+       left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
        left join partidos p on p.id = i.partido_id
        left join equipos peq on peq.id = p.equipo_id

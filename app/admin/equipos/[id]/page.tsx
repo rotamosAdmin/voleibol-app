@@ -97,15 +97,16 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
     const { rows: puntualesRows } = await client.query(
       `select
-         s.id, s.fecha_hora, s.duracion_minutos, s.estado, s.balones_perdidos,
+         s.id, e.fecha_hora, e.duracion_minutos, s.estado, s.balones_perdidos,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, prp.nombre as entrenador_real_nombre
        from sesiones s
-       left join canchas ca on ca.id = s.cancha_id
+       join eventos e on e.id = s.evento_id
+       left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        left join usuarios pr on pr.id = s.entrenador_real_id
        left join personas prp on prp.id = pr.persona_id
-       where s.equipo_id = $1 and s.horario_planificado_id is null
-       order by s.fecha_hora desc
+       where e.equipo_id = $1 and e.horario_planificado_id is null
+       order by e.fecha_hora desc
        limit 30`,
       [id]
     )

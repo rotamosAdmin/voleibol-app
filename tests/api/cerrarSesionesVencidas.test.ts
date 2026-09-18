@@ -50,10 +50,17 @@ describe('POST /api/cerrar-sesiones-vencidas', () => {
     limpieza.pabellon(pabellonId)
     limpieza.equipo(equipoId)
 
+    // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
+    // duracion_minutos viven ahora en eventos, no en sesiones.
     const fechaHora = new Date(Date.now() - (90 + 75) * 60_000).toISOString()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'entrenamiento', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: fechaHora, duracion_minutos: 90 })
+      .select('id')
+      .single()
     const { data: sesion } = await admin
       .from('sesiones')
-      .insert({ equipo_id: equipoId, cancha_id: canchaId, fecha_hora: fechaHora, duracion_minutos: 90, estado: 'pendiente' })
+      .insert({ evento_id: evento!.id, estado: 'pendiente' })
       .select('id')
       .single()
 
