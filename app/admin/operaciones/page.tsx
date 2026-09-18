@@ -8,10 +8,11 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * (issue #331), sustituyendo por completo a la antigua `/admin/incidencias`
  * (decisión del usuario: un único elemento de menú, no uno por tipo de
  * operación — la gestión de incidencias, con fotos y subtipo incluidos,
- * vive ya aquí). Hoy solo existen filas tipo 'incidencia' (sincronizadas
- * desde "incidencias" vía trigger, issue #332); tarea/alerta/solicitud
- * llegarán con su propio código de escritura en las issues #334-336 sin
- * tener que tocar este listado.
+ * vive ya aquí). Filas tipo 'incidencia' llegan sincronizadas desde
+ * "incidencias" vía trigger (issue #332); tipo 'tarea' (issue #334) se
+ * inserta ya directamente aquí desde `crearTarea()` — alerta/solicitud
+ * (issues #335-336) llegarán con su propio código de escritura sin
+ * necesitar más cambios en esta consulta.
  */
 export default async function PaginaOperaciones() {
   const usuarioId = await obtenerUsuarioActual()
@@ -74,6 +75,12 @@ export default async function PaginaOperaciones() {
             contexto = `${fila.partido_equipo_nombre} vs ${fila.partido_rival} (partido)`
           } else if (fila.general_pabellon_nombre) {
             contexto = `${fila.general_pabellon_nombre}${fila.general_cancha_nombre ? ' · ' + fila.general_cancha_nombre : ''}`
+          } else if (fila.creador_nombre) {
+            // Tarea (issue #334): sin objeto relacionado propio — a
+            // diferencia de incidencia, no tiene por qué venir de una
+            // sesión/partido/pabellón. El "quién la crea" del issue se
+            // muestra aquí, reutilizando el mismo hueco de contexto.
+            contexto = `Creada por ${fila.creador_nombre}`
           }
 
           return {

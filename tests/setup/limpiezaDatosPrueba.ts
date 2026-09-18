@@ -94,6 +94,19 @@ export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<vo
 }
 
 /**
+ * Borra una operación de prueba insertada directamente en "operaciones"
+ * (issue #334: tarea es el primer tipo que no cuelga de una incidencia, así
+ * que no cae en cascada al borrar nada). `incidencias.operacion_id` es
+ * ON DELETE SET NULL, no CASCADE, así que este borrado es seguro sin más
+ * pasos previos — a diferencia de `borrarEquipoDePrueba`/`borrarPabellonDePrueba`.
+ */
+export async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
+  await conTransaccion(async (client) => {
+    await client.query('delete from operaciones where id = $1', [operacionId])
+  })
+}
+
+/**
  * Borra una temporada de prueba (issue #263). `equipos.temporada_id` es
  * `NOT NULL` con `ON DELETE RESTRICT`. Los equipos que la propia llamadora
  * registró ya se han borrado antes (`limpiar()` ejecuta `equipos` antes que
@@ -148,6 +161,7 @@ export function registroDeLimpieza() {
   const pabellones: string[] = []
   const incidencias: string[] = []
   const temporadas: string[] = []
+  const operaciones: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -165,11 +179,16 @@ export function registroDeLimpieza() {
       temporadas.push(id)
       return id
     },
+    operacion(id: string): string {
+      operaciones.push(id)
+      return id
+    },
     async limpiar(): Promise<void> {
       for (const id of incidencias.splice(0)) await borrarIncidenciaDePrueba(id)
       for (const id of equipos.splice(0)) await borrarEquipoDePrueba(id)
       for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
       for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
+      for (const id of operaciones.splice(0)) await borrarOperacionDePrueba(id)
     },
   }
 }

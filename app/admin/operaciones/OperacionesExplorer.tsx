@@ -11,7 +11,9 @@ import DataCard, { type DataCardDato } from '@/components/ui/DataCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import { formatoFecha } from '@/lib/formatoFecha'
+import Modal from '@/components/ui/Modal'
 import ModalOperacion from './ModalOperacion'
+import ModalNuevaTarea from './ModalNuevaTarea'
 
 export type OperacionRow = {
   id: string
@@ -121,6 +123,12 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
   const [filtros, setFiltros] = useState<Record<string, string>>({ estado: 'abierta', prioridad: TODOS, area: TODOS, subtipo: TODOS })
   const [busqueda, setBusqueda] = useState('')
   const [operacionSeleccionada, setOperacionSeleccionada] = useState<OperacionRow | null>(null)
+  const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
+
+  // Botón de alta solo con sentido en "Todas" o en la propia pestaña de
+  // Tarea (issue #334): alerta/solicitud (issues #335-336) no tienen
+  // todavía flujo de creación, e incidencia no se crea desde Admin.
+  const puedeCrearTarea = tipo === TODOS || tipo === 'tarea'
 
   const operacionesFiltradas = useMemo(
     () =>
@@ -249,6 +257,8 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
         buscarValor={busqueda}
         buscarPlaceholder="Buscar por descripción o contexto…"
         onBuscarChange={setBusqueda}
+        botonLabel={puedeCrearTarea ? 'Nueva tarea' : undefined}
+        onBotonClick={puedeCrearTarea ? () => setModalNuevaTareaAbierto(true) : undefined}
       />
 
       <SegmentTabs
@@ -295,6 +305,17 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
             router.refresh()
           }}
         />
+      )}
+
+      {modalNuevaTareaAbierto && (
+        <Modal titulo="Nueva tarea" onCerrar={() => setModalNuevaTareaAbierto(false)}>
+          <ModalNuevaTarea
+            onCreada={() => {
+              setModalNuevaTareaAbierto(false)
+              router.refresh()
+            }}
+          />
+        </Modal>
       )}
     </div>
   )
