@@ -140,12 +140,20 @@ describe('crear_entrenamiento_puntual', () => {
 
     const { data: incidencias } = await admin
       .from('incidencias')
-      .select('tipo, estado')
+      .select('operacion_id, tipo, estado')
       .eq('sesion_id', sesionNuevaId as string)
 
     expect(
       incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
     ).toBe(true)
+
+    // Techdebt #332: crear_entrenamiento_puntual() inserta en "incidencias"
+    // sin tocar — es crear_operacion_para_incidencia() quien sincroniza.
+    const operacionId = incidencias?.find((i) => i.tipo === 'conflicto_horario')?.operacion_id
+    const { data: operacion } = await admin.from('operaciones').select('tipo, estado, sesion_id').eq('id', operacionId).single()
+    expect(operacion?.tipo).toBe('incidencia')
+    expect(operacion?.estado).toBe('abierta')
+    expect(operacion?.sesion_id).toBe(sesionNuevaId)
   })
 
   it('detecta conflicto contra un horario recurrente vigente aunque su sesión de ese día no se haya generado todavía', async () => {

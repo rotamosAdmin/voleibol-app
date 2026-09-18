@@ -134,9 +134,23 @@ describe('crearIncidencia', () => {
     )
     expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
 
-    const { data: creada } = await admin.from('incidencias').select('reportado_por, tipo').eq('sesion_id', sesionId).single()
+    const { data: creada } = await admin.from('incidencias').select('id, operacion_id, reportado_por, tipo').eq('sesion_id', sesionId).single()
     expect(creada?.reportado_por).toBe(idPrincipal)
     expect(creada?.tipo).toBe('red')
+
+    // Techdebt #332: el trigger crear_operacion_para_incidencia() debe crear
+    // la cabecera en "operaciones" en el mismo INSERT, con el mismo id.
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('id, tipo, estado, area_responsable, creador_id, sesion_id')
+      .eq('id', creada?.operacion_id)
+      .single()
+    expect(operacion?.id).toBe(creada?.id)
+    expect(operacion?.tipo).toBe('incidencia')
+    expect(operacion?.estado).toBe('abierta')
+    expect(operacion?.area_responsable).toBe('Administración')
+    expect(operacion?.creador_id).toBe(idPrincipal)
+    expect(operacion?.sesion_id).toBe(sesionId)
   })
 
   it('un entrenador ajeno a la sesión NO puede reportar una incidencia sobre ella', async () => {
@@ -356,9 +370,20 @@ describe('actualizarEstadoIncidencia', () => {
     const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(incidenciaId, 'resuelta'))
     expect(resultado).toEqual({ ok: true })
 
-    const { data } = await admin.from('incidencias').select('estado, resuelta_por').eq('id', incidenciaId).single()
+    const { data } = await admin.from('incidencias').select('estado, resuelta_por, operacion_id').eq('id', incidenciaId).single()
     expect(data?.estado).toBe('resuelta')
     expect(data?.resuelta_por).not.toBeNull()
+
+    // Techdebt #332: registrar_resolucion_incidencia() propaga la resolución
+    // a la fila de "operaciones" correspondiente.
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('estado, resuelta_por, resuelta_en')
+      .eq('id', data?.operacion_id)
+      .single()
+    expect(operacion?.estado).toBe('resuelta')
+    expect(operacion?.resuelta_por).toBe(data?.resuelta_por)
+    expect(operacion?.resuelta_en).not.toBeNull()
   })
 
   it('un entrenador (no admin) NO puede cambiar el estado de una incidencia', async () => {

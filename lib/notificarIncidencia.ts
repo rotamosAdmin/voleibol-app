@@ -74,25 +74,26 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   const fila = await conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         i.tipo, i.descripcion, i.foto_url, i.foto_error, i.fecha_hora,
+         i.tipo, o.descripcion, i.foto_url, i.foto_error, o.fecha_hora,
          repp.nombre as reportado_por_nombre,
          seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
          p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
          gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
        from incidencias i
-       left join usuarios repu on repu.id = i.reportado_por
+       join operaciones o on o.id = i.operacion_id
+       left join usuarios repu on repu.id = o.creador_id
        left join personas repp on repp.id = repu.persona_id
-       left join sesiones s on s.id = i.sesion_id
+       left join sesiones s on s.id = o.sesion_id
        left join eventos se on se.id = s.evento_id
        left join equipos seq on seq.id = se.equipo_id
        left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
-       left join partidos p on p.id = i.partido_id
+       left join partidos p on p.id = o.partido_id
        left join equipos peq on peq.id = p.equipo_id
        left join canchas pca on pca.id = p.cancha_id
        left join pabellones ppa on ppa.id = pca.pabellon_id
-       left join pabellones gpa on gpa.id = i.pabellon_id
-       left join canchas gca on gca.id = i.cancha_id
+       left join pabellones gpa on gpa.id = o.pabellon_id
+       left join canchas gca on gca.id = o.cancha_id
        where i.id = $1`,
       [incidenciaId]
     )
@@ -209,25 +210,26 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   const fila = await conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         i.tipo, i.descripcion, i.fecha_hora, i.resuelta_en,
+         i.tipo, o.descripcion, o.fecha_hora, o.resuelta_en,
          resp.nombre as resuelta_por_nombre,
          seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
          p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
          gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre
        from incidencias i
-       left join usuarios resu on resu.id = i.resuelta_por
+       join operaciones o on o.id = i.operacion_id
+       left join usuarios resu on resu.id = o.resuelta_por
        left join personas resp on resp.id = resu.persona_id
-       left join sesiones s on s.id = i.sesion_id
+       left join sesiones s on s.id = o.sesion_id
        left join eventos se on se.id = s.evento_id
        left join equipos seq on seq.id = se.equipo_id
        left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
-       left join partidos p on p.id = i.partido_id
+       left join partidos p on p.id = o.partido_id
        left join equipos peq on peq.id = p.equipo_id
        left join canchas pca on pca.id = p.cancha_id
        left join pabellones ppa on ppa.id = pca.pabellon_id
-       left join pabellones gpa on gpa.id = i.pabellon_id
-       left join canchas gca on gca.id = i.cancha_id
+       left join pabellones gpa on gpa.id = o.pabellon_id
+       left join canchas gca on gca.id = o.cancha_id
        where i.id = $1`,
       [incidenciaId]
     )

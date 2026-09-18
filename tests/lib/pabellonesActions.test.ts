@@ -211,7 +211,7 @@ describe('cerrarPabellon / reabrirPabellon', () => {
 
     const { data: incidencia } = await admin
       .from('incidencias')
-      .select('tipo, descripcion, pabellon_id, cancha_id, estado, reportado_por')
+      .select('operacion_id, tipo, descripcion, pabellon_id, cancha_id, estado, reportado_por')
       .eq('pabellon_id', pabellonId)
       .eq('tipo', 'cierre_recurso')
       .single()
@@ -220,6 +220,19 @@ describe('cerrarPabellon / reabrirPabellon', () => {
     expect(incidencia?.reportado_por).toBe(adminId)
     expect(incidencia?.descripcion).toContain('Obras planificadas')
     expect(incidencia?.descripcion).toContain('Equipo de prueba')
+
+    // Techdebt #332: el cierre de recurso sigue insertando solo en
+    // "incidencias" — es crear_operacion_para_incidencia() quien crea la
+    // cabecera en "operaciones" a partir de ese INSERT.
+    const { data: operacion } = await admin
+      .from('operaciones')
+      .select('tipo, estado, area_responsable, pabellon_id')
+      .eq('id', incidencia?.operacion_id)
+      .single()
+    expect(operacion?.tipo).toBe('incidencia')
+    expect(operacion?.estado).toBe('abierta')
+    expect(operacion?.area_responsable).toBe('Administración')
+    expect(operacion?.pabellon_id).toBe(pabellonId)
   })
 
   it('reabrir limpia el cierre pero no toca la incidencia ya generada', async () => {

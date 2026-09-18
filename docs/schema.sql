@@ -263,6 +263,20 @@ $$;
 ALTER FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."borrar_operacion_de_incidencia"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  delete from operaciones where id = old.operacion_id;
+  return old;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."borrar_operacion_de_incidencia"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") RETURNS TABLE("incidencia_id" "uuid")
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -880,6 +894,34 @@ $$;
 ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."crear_operacion_para_incidencia"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if new.operacion_id is not null then
+    return new;
+  end if;
+
+  insert into operaciones (
+    id, tipo, estado, area_responsable, creador_id, fecha_hora,
+    resuelta_en, resuelta_por, descripcion, sesion_id, partido_id,
+    pabellon_id, cancha_id
+  ) values (
+    new.id, 'incidencia', new.estado, 'Administración', new.reportado_por, new.fecha_hora,
+    new.resuelta_en, new.resuelta_por, new.descripcion, new.sesion_id, new.partido_id,
+    new.pabellon_id, new.cancha_id
+  );
+
+  new.operacion_id := new.id;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."crear_operacion_para_incidencia"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "duracion_minutos" integer)
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1369,6 +1411,24 @@ begin
     new.resuelta_por := null;
   end if;
 
+  -- Techdebt #332: propaga el mismo cambio a la fila de "operaciones"
+  -- correspondiente. Este trigger ya dispara en cada UPDATE que cambia
+  -- incidencias.estado, así que basta esto para cubrir los 6 puntos que
+  -- resuelven una incidencia (actualizarEstadoIncidencia() y las 5
+  -- funciones SQL que resuelven conflicto_horario) sin tocar ninguno.
+  if new.operacion_id is not null then
+    update operaciones
+       set estado = new.estado,
+           descripcion = new.descripcion,
+           sesion_id = new.sesion_id,
+           partido_id = new.partido_id,
+           pabellon_id = new.pabellon_id,
+           cancha_id = new.cancha_id,
+           resuelta_en = new.resuelta_en,
+           resuelta_por = new.resuelta_por
+     where id = new.operacion_id;
+  end if;
+
   return new;
 end;
 $$;
@@ -1821,7 +1881,7 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "foto_error" "text",
     "resuelta_en" timestamp with time zone,
     "resuelta_por" "uuid",
-    "operacion_id" "uuid",
+    "operacion_id" "uuid" NOT NULL,
     CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
     CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
     CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
@@ -2261,11 +2321,19 @@ ALTER TABLE ONLY "public"."tokens_credencial"
 
 
 
+CREATE OR REPLACE TRIGGER "al_borrar_incidencia_borrar_operacion" AFTER DELETE ON "public"."incidencias" FOR EACH ROW EXECUTE FUNCTION "public"."borrar_operacion_de_incidencia"();
+
+
+
 CREATE OR REPLACE TRIGGER "al_cambiar_balones" AFTER UPDATE ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."registrar_cambio_balones"();
 
 
 
 CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "public"."incidencias" FOR EACH ROW WHEN (new.estado IS DISTINCT FROM old.estado) EXECUTE FUNCTION "public"."registrar_resolucion_incidencia"();
+
+
+
+CREATE OR REPLACE TRIGGER "al_crear_incidencia_generar_operacion" BEFORE INSERT ON "public"."incidencias" FOR EACH ROW EXECUTE FUNCTION "public"."crear_operacion_para_incidencia"();
 
 
 
@@ -2961,6 +3029,11 @@ GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid
 
 
 
+REVOKE ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
 
@@ -3014,6 +3087,11 @@ GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("
 
 REVOKE ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "service_role";
 
 
 
