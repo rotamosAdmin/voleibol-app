@@ -1,13 +1,22 @@
 import Link from 'next/link'
-import { TriangleAlert, Send, ChevronRight } from 'lucide-react'
+import { TriangleAlert, Send, Swords, ChevronRight } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 
-// Solo Incidencia y Solicitud no caben ya en las 4 columnas de BottomNav
-// (issue #335) — Inicio/Cuadrante/Entreno extra se quedan directos en
-// app/entrenador/layout.tsx. Mismo criterio que app/admin/mas/page.tsx
+// Solo Incidencia, Solicitud y Partidos no caben ya en las 4 columnas de
+// BottomNav (issue #335) — Inicio/Cuadrante/Entreno extra se quedan directos
+// en app/entrenador/layout.tsx. Mismo criterio que app/admin/mas/page.tsx
 // (issue #321): reporte/acción puntual va a "Más", consulta diaria se
-// queda fija.
+// queda fija. Partidos (issue #347, Fase 5 del análisis #239) no es diario
+// como un entrenamiento, así que su listado vive aquí en vez de en un tab
+// propio — icono `Swords`, mismo que ya identifica "partidos" en la ficha
+// de temporada de Admin (`PartidosDeTemporada`).
 const ENLACES = [
+  {
+    href: '/entrenador/partido',
+    titulo: 'Partidos',
+    descripcion: 'Consulta y organiza tus partidos',
+    icon: <Swords size={20} strokeWidth={1.75} />,
+  },
   {
     href: '/entrenador/incidencia/nueva',
     titulo: 'Incidencia general',

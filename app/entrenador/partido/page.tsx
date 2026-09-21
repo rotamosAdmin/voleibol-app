@@ -1,0 +1,153 @@
+import { redirect } from 'next/navigation'
+import Link from 'next/link'
+import { Swords } from 'lucide-react'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
+import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
+import PageHeader from '@/components/ui/PageHeader'
+import TrainingCard from '@/components/ui/TrainingCard'
+import StatusBadge from '@/components/ui/StatusBadge'
+import EmptyState from '@/components/ui/EmptyState'
+
+const ESTADOS_OCULTOS_POR_DEFECTO = ['finalizado', 'cancelado']
+
+function etiquetaFecha(fechaISO: string): string {
+  const etiqueta = new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  })
+  return etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1)
+}
+
+/**
+ * Listado de los partidos del entrenador (issue #347, Fase 5 del análisis
+ * #239) — punto de entrada desde "Más", análogo a "Hoy" pero sin acotar a un
+ * único día: un partido no es semanal como un entrenamiento, así que aquí
+ * caben tanto los próximos como (bajo "ver todos") los ya cerrados.
+ */
+export default async function PaginaPartidosEntrenador({
+  searchParams,
+}: {
+  searchParams: Promise<{ todas?: string }>
+}) {
+  const sp = await searchParams
+  const mostrarTodas = sp.todas === '1'
+
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
+
+  const partidos = await conTransaccion(async (client) => {
+    // Mismo criterio que la policy de SELECT "Entrenador ve sus partidos o
+    // admin ve todos" (entrenador_id = app_current_user_id()) — la conexión
+    // pg no hereda RLS (techdebt #171).
+    const { rows } = await client.query(
+      `select
+         p.id, p.rival, p.es_local, p.lugar, p.estado,
+         e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where p.entrenador_id = $1
+       order by e.fecha_hora asc`,
+      [usuarioId]
+    )
+    return rows
+  }, usuarioId)
+
+  const visibles = mostrarTodas
+    ? partidos
+    : partidos.filter((p: any) => !ESTADOS_OCULTOS_POR_DEFECTO.includes(p.estado))
+  const hayOcultos = !mostrarTodas && partidos.length > visibles.length
+
+  const grupos = new Map<string, any[]>()
+  for (const partido of visibles) {
+    const { fechaISO } = fechaHoyEnZonaClub(new Date(partido.fecha_hora))
+    if (!grupos.has(fechaISO)) grupos.set(fechaISO, [])
+    grupos.get(fechaISO)!.push(partido)
+  }
+
+  function tarjetaPartido(partido: any) {
+    const badge = { texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado, tono: TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral' }
+    const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
+    const hora = new Date(partido.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+
+    return (
+      <Link key={partido.id} href={`/entrenador/partido/${partido.id}`} className="block">
+        <TrainingCard
+          disposicion="lista"
+          horaInicio={hora}
+          horaRango={hora}
+          equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
+          colorFondo={colorLiga.fondo}
+          colorBorde={colorLiga.borde}
+          pabellonNombre={partido.es_local ? partido.pabellon_nombre : null}
+          canchaNombre={partido.es_local ? partido.lugar ?? 'Visitante' : null}
+          entrenadorEtiqueta=""
+          estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
+        />
+      </Link>
+    )
+  }
+
+  return (
+    <div className="px-4 py-8 md:py-12">
+      <div className="mx-auto max-w-md">
+        <PageHeader
+          titulo="Partidos"
+          subtitulo="Tus partidos"
+          tamanoTitulo="h1"
+          icono={<Swords size={44} className="text-club" aria-hidden="true" />}
+        />
+
+        {visibles.length === 0 ? (
+          <div className="mt-10">
+            <EmptyState
+              icono={<Swords size={32} className="text-club" />}
+              titulo="Sin partidos"
+              descripcion={
+                mostrarTodas
+                  ? 'No tienes ningún partido asignado.'
+                  : 'No tienes ningún partido pendiente por delante.'
+              }
+            />
+            {hayOcultos && (
+              <Link href="/entrenador/partido?todas=1" className="mt-3 block text-center text-sm font-medium text-club underline">
+                Ver todos los partidos (incluidos finalizados y cancelados)
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="mt-6 space-y-6">
+            {[...grupos.entries()].map(([fechaISO, partidosDelDia]) => (
+              <div key={fechaISO}>
+                <p className="mb-2 font-display text-sm font-semibold uppercase tracking-wide text-ink">
+                  {etiquetaFecha(fechaISO)}
+                </p>
+                <div className="space-y-3">{partidosDelDia.map(tarjetaPartido)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!mostrarTodas && hayOcultos && visibles.length > 0 && (
+          <Link href="/entrenador/partido?todas=1" className="mt-4 block text-center text-xs text-text-secondary hover:underline">
+            Ver todos los partidos (incluidos finalizados y cancelados)
+          </Link>
+        )}
+        {mostrarTodas && (
+          <Link href="/entrenador/partido" className="mt-4 block text-center text-xs text-text-secondary hover:underline">
+            Ver solo pendientes
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}

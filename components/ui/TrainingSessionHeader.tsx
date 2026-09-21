@@ -8,30 +8,45 @@ type TrainingSessionHeaderProps = {
   equipoNombre: string
   pabellonNombre?: string | null
   canchaNombre?: string | null
-  entrenadorEtiqueta: string
+  /**
+   * Sustituye a `pabellonNombre`/`canchaNombre` cuando el lugar no es una
+   * instalación propia del club (issue #347: partido de visitante, con
+   * `partidos.lugar` en texto libre).
+   */
+  lugarTexto?: string | null
+  /** Omitido en el detalle de un partido (issue #347): quien lo ve es siempre el propio entrenador, así que repetirlo no aporta nada. */
+  entrenadorEtiqueta?: string
   estadoBadge?: ReactNode
   cancelada?: boolean
   motivoCancelacion?: string | null
+  /**
+   * Línea opcional bajo el nombre del equipo, antes del lugar — p. ej.
+   * jornada/competición de un partido (issue #347). Las sesiones no la usan.
+   */
+  subtitulo?: ReactNode
 }
 
 /**
  * Cabecera de una sesión de entrenamiento ya iniciada (issue #224,
- * corrección). Distinta de `TrainingCard`, que es exclusiva de la lista de
- * la pantalla Hoy: aquí no hay eje horario, carriles ni navegación a otra
- * pantalla, así que la anatomía es propia — balón + equipo a gran tamaño,
- * sin columna de horas ni `ChevronRight`.
+ * corrección), reutilizada también para el detalle de un partido (issue
+ * #347, vía `subtitulo`/`lugarTexto`). Distinta de `TrainingCard`, que es
+ * exclusiva de la lista de la pantalla Hoy: aquí no hay eje horario,
+ * carriles ni navegación a otra pantalla, así que la anatomía es propia —
+ * balón + equipo a gran tamaño, sin columna de horas ni `ChevronRight`.
  */
 export default function TrainingSessionHeader({
   fechaEtiqueta,
   equipoNombre,
   pabellonNombre,
   canchaNombre,
+  lugarTexto,
   entrenadorEtiqueta,
   estadoBadge,
   cancelada,
   motivoCancelacion,
+  subtitulo,
 }: TrainingSessionHeaderProps) {
-  const lugar = [pabellonNombre, canchaNombre].filter(Boolean).join(' · ')
+  const lugar = lugarTexto ?? [pabellonNombre, canchaNombre].filter(Boolean).join(' · ')
 
   return (
     <div className="flex items-start justify-between gap-3">
@@ -47,16 +62,19 @@ export default function TrainingSessionHeader({
             {equipoNombre}
           </h1>
         </div>
+        {subtitulo && <p className="mt-1 font-body text-sm text-text-secondary">{subtitulo}</p>}
         {lugar && (
           <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
             <MapPin size={16} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
             {lugar}
           </p>
         )}
-        <p className="mt-1 flex items-center gap-1.5 font-body text-sm text-text-secondary">
-          <User size={16} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
-          {entrenadorEtiqueta}
-        </p>
+        {entrenadorEtiqueta && (
+          <p className="mt-1 flex items-center gap-1.5 font-body text-sm text-text-secondary">
+            <User size={16} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
+            {entrenadorEtiqueta}
+          </p>
+        )}
         {cancelada && (
           <p className="mt-1 font-body text-sm text-danger">
             Cancelado{motivoCancelacion ? ` — Motivo: ${motivoCancelacion}` : ''}
