@@ -100,10 +100,23 @@ export async function detectarAlertasEntrenamientoInsuficiente(
     )
     if (yaExiste.length > 0) continue
 
-    await client.query(
-      `insert into operaciones (tipo, area_responsable, descripcion, equipo_id)
-       values ('alerta', $1, $2, $3)`,
-      [AREA_RESPONSABLE, `${MARCADOR}: ${real} de ${esperado} sesiones`, equipo.id]
-    )
+    // SAVEPOINT porque el equipo puede haberse borrado entre el `select id
+    // from equipos` inicial y este insert (el barrido es equipo a equipo,
+    // con varias idas y vueltas a la BD por cada uno): si ya no existe, no
+    // hay nada que alertar sobre él. Sin savepoint, un 23503 aquí dejaría
+    // la transacción abortada para el resto del barrido (Postgres no
+    // permite seguir ejecutando tras un error salvo con ROLLBACK TO
+    // SAVEPOINT), abortando así también los equipos aún no procesados.
+    await client.query('savepoint antes_de_alerta')
+    try {
+      await client.query(
+        `insert into operaciones (tipo, area_responsable, descripcion, equipo_id)
+         values ('alerta', $1, $2, $3)`,
+        [AREA_RESPONSABLE, `${MARCADOR}: ${real} de ${esperado} sesiones`, equipo.id]
+      )
+    } catch (error) {
+      if ((error as { constraint?: string }).constraint !== 'operaciones_equipo_id_fkey') throw error
+      await client.query('rollback to savepoint antes_de_alerta')
+    }
   }
 }
