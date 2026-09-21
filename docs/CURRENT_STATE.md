@@ -464,7 +464,7 @@ duplicar ese mecanismo.
 
 ## Operaciones
 
-**Estado:** Implementado (issues #333/#334, épica #24/análisis #239 Fase 4)
+**Estado:** Implementado (issues #333/#334/#335, épica #24/análisis #239 Fase 4)
 
 `/admin/operaciones` — bandeja central que unifica incidencia/tarea/alerta/
 solicitud sobre la tabla `operaciones` (issue #331), sustituyendo por
@@ -491,11 +491,11 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
     - Incidencia: `actualizarEstadoIncidencia` (trasladada desde la antigua
       `/admin/incidencias`) sigue escribiendo sobre `incidencias.estado`,
       que se propaga a `operaciones.estado` por trigger (issue #332)
-    - Tarea (issue #334): `actualizarEstadoOperacion` escribe directamente
-      sobre `operaciones.estado`/`resuelta_en`/`resuelta_por` — sin tabla
-      propia ni trigger que lo propague, a diferencia de incidencia
-    - Alerta/solicitud (issues #335-336) no tienen todavía una forma propia
-      de resolverse
+    - Tarea (issue #334) y solicitud (issue #335): `actualizarEstadoOperacion`
+      escribe directamente sobre `operaciones.estado`/`resuelta_en`/
+      `resuelta_por` — sin tabla propia ni trigger que lo propague, a
+      diferencia de incidencia
+    - Alerta (issue #336) no tiene todavía una forma propia de resolverse
   - Reasignar responsable/área, con el historial de reasignaciones de esa
     operación (`historial_operaciones_responsable`, issue #331 — sin
     función que la usara hasta esta issue)
@@ -510,15 +510,41 @@ trigger (issue #332); filas `tipo = 'tarea'` (issue #334) se insertan ya
 directamente en `operaciones`, con `prioridad` ∈ {Alta, Media, Baja} o
 `NULL` (catálogo cerrado por `operaciones_prioridad_check`, migración
 1789749333249). `responsable_id` sigue siempre `NULL` al crearla (se asigna
-después, vía Reasignar) y `area_responsable` la elige quien la crea.
-Alerta/solicitud (issues #335-336) siguen sin código de escritura propio —
-el filtro de área ya está preparado para restringir por rol cuando existan
-más roles con acceso operativo real (decisión del análisis #290: hoy todo
-cae en Admin).
+después, vía Reasignar) y `area_responsable` la elige quien la crea — salvo
+en tarea/solicitud (ver más abajo). Alerta (issue #336) sigue sin código de
+escritura propio — el filtro de área ya está preparado para restringir por
+rol cuando existan más roles con acceso operativo real (decisión del
+análisis #290: hoy todo cae en Admin).
+
+Solicitud (issue #335) es el primer tipo que no crea un admin: solo
+entrenador o tutor puede enviarla (confirmado con el usuario — el análisis
+#239 no lo definía), desde una pantalla propia fuera de `/admin`
+(`app/entrenador/solicitud/nueva`, `app/familia/solicitud/nueva`, mismo
+componente `FormularioSolicitud` reimportado, patrón `BotonCerrarSesion`),
+vía `lib/operaciones/crearSolicitud.ts` — fire-and-forget, sin pantalla de
+seguimiento propia (igual que "Reportar incidencia" hoy). `area_responsable`
+es fija (`'Dirección Técnica'`, sin selector para quien solicita) y
+`prioridad` queda siempre `NULL`; el admin reasigna área/responsable después
+si hace falta, igual que con cualquier otra operación, y la resuelve desde
+`ModalOperacion` reutilizando `actualizarEstadoOperacion()` tal cual. Policy
+de INSERT propia (`"Entrenador o tutor crea solicitudes"`, migración
+1789980185769) con el rol comprobado inline, sin función SQL nueva
+(`docs/DATABASE.md`).
+
+En Entrenador, Incidencia general y Solicitud viven ya en la pantalla
+"Más" de móvil (`app/entrenador/mas`, mismo patrón que la de Admin —
+issue #321): con 5 rutas ya no caben las 4 columnas de `BottomNav`, así
+que Inicio/Cuadrante/Entreno extra quedan directas y el resto se agrupa
+ahí — en desktop, `TopTabs` sigue mostrando las 5 sin necesidad de "Más".
+En tutor (`/familia`), Solicitud entra como tab directa (solo 3-4 rutas en
+total, sin necesitar agrupación).
 
 ### Archivos principales
 
 - `app/admin/operaciones`
+- `app/entrenador/solicitud/nueva`, `app/entrenador/mas` (issue #335)
+- `app/familia/solicitud/nueva` (issue #335)
+- `lib/operaciones/crearSolicitud.ts`
 
 ---
 

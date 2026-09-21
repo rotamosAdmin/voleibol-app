@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, CalendarDays } from 'lucide-react'
+import { Home, CalendarDays, Send } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from '@/app/entrenador/BotonCerrarSesion'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -14,12 +14,14 @@ import { obtenerClubActual } from '@/lib/club'
 const TABS_BASE = [
   { href: '/familia', label: 'Familia' },
   { href: '/familia/calendario', label: 'Calendario' },
+  { href: '/familia/solicitud/nueva', label: 'Solicitud' },
 ]
 const TAB_JUGADOR = { href: '/jugador', label: 'Mis equipos' }
 
 const TABS_MOBILE_BASE = [
   { href: '/familia', label: 'Familia', icon: <Home size={20} strokeWidth={2.25} /> },
   { href: '/familia/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
+  { href: '/familia/solicitud/nueva', label: 'Solicitud', icon: <Send size={20} strokeWidth={2.25} /> },
 ]
 const TAB_MOBILE_JUGADOR = { href: '/jugador', label: 'Mis equipos', icon: <VolleyballIcon size={20} /> }
 

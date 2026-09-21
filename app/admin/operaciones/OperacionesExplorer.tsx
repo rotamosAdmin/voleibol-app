@@ -126,8 +126,11 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
   const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
 
   // Botón de alta solo con sentido en "Todas" o en la propia pestaña de
-  // Tarea (issue #334): alerta/solicitud (issues #335-336) no tienen
-  // todavía flujo de creación, e incidencia no se crea desde Admin.
+  // Tarea (issue #334): alerta (issue #336) sigue sin flujo de creación.
+  // Solicitud (issue #335) ya tiene el suyo, pero fuera de Admin
+  // (app/entrenador/solicitud/nueva, app/familia/solicitud/nueva) — este
+  // botón sigue siendo solo para tarea. Incidencia tampoco se crea desde
+  // Admin.
   const puedeCrearTarea = tipo === TODOS || tipo === 'tarea'
 
   const operacionesFiltradas = useMemo(

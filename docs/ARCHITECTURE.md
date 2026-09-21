@@ -309,9 +309,9 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
        ├─ /admin/equipos[/:id]                                   ├─ /entrenador/sesion/:id (contadores de balones)
        ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
        ├─ /admin/horarios                                        ├─ /entrenador/incidencia/nueva
-       ├─ /admin/personas (Entrenadores/Deportistas/Familias)     └─ /entrenador/cuadrante  (solo lectura)
-       ├─ /admin/cuadrante[/importar]
-       ├─ /admin/reasignaciones
+       ├─ /admin/personas (Entrenadores/Deportistas/Familias)     ├─ /entrenador/solicitud/nueva (issue #335, también en /familia)
+       ├─ /admin/cuadrante[/importar]                             ├─ /entrenador/mas       (issue #335, BottomNav > 4 rutas)
+       ├─ /admin/reasignaciones                                   └─ /entrenador/cuadrante  (solo lectura)
        ├─ /admin/estadisticas
        └─ /admin/incidencias                                                                            └─ /jugador (ficha + equipos, sin calendario todavía)
 ```
@@ -384,6 +384,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Personas | `app/admin/personas/actions.ts` | `actualizarDatosPersona`, `alternarActivoPersona` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151) y `enviarEnlaceRestablecerContrasenaPersona` (mecanismo propio desde la 120.3, issue #179) — issue #276 (épica #24), sustituye a los antiguos `app/admin/{entrenadores,jugadores,familias}/actions.ts` (idénticos salvo el nombre: `usuarios.id` ya identifica a la persona sin necesidad de una función por rol) | `PersonasExplorer` (`FormularioEntrenador`/`FormularioJugador`/`FormularioFamilia` siguen fuera de alcance: usan `fetch()` a `/api/entrenadores`/`/api/jugadores`/`/api/familias`, nunca el SDK) |
 | Operaciones (admin) | `app/admin/operaciones/actions.ts` | `reasignarOperacion`, `obtenerHistorialOperacion`, `actualizarEstadoIncidencia` (trasladada desde la antigua `app/admin/incidencias/actions.ts`, techdebt #156 — retirada en la #333), `crearTarea`, `actualizarEstadoOperacion` (issue #334, primer tipo — tarea — que se crea y resuelve directamente sobre `operaciones`) — todas vía `lib/db/`, admin-only con `es_admin()`, sin función SQL propia | `ModalOperacion`, `ModalNuevaTarea` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156; `crearIncidencia` también sube la foto a Storage desde la sub-issue 120.5, issue #181 — ver sección "Autenticación") | `FormularioIncidencia` |
+| Solicitud (entrenador/tutor) | `lib/operaciones/crearSolicitud.ts` | `crearSolicitud` (issue #335 — segundo tipo de `operaciones`, tras tarea, que se crea fuera de `/admin`; chequeo explícito de rol con `obtenerIdentidad()`/`tieneRol()`, vía `lib/db/`) — un único fichero compartido, no uno por rol | `FormularioSolicitud` (`app/entrenador/solicitud/nueva/FormularioSolicitud.tsx`, reimportado sin cambios desde `app/familia/solicitud/nueva/page.tsx`) |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |

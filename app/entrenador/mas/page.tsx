@@ -1,0 +1,58 @@
+import Link from 'next/link'
+import { TriangleAlert, Send, ChevronRight } from 'lucide-react'
+import PageHeader from '@/components/ui/PageHeader'
+
+// Solo Incidencia y Solicitud no caben ya en las 4 columnas de BottomNav
+// (issue #335) — Inicio/Cuadrante/Entreno extra se quedan directos en
+// app/entrenador/layout.tsx. Mismo criterio que app/admin/mas/page.tsx
+// (issue #321): reporte/acción puntual va a "Más", consulta diaria se
+// queda fija.
+const ENLACES = [
+  {
+    href: '/entrenador/incidencia/nueva',
+    titulo: 'Incidencia general',
+    descripcion: 'Reporta un problema fuera de un entrenamiento concreto',
+    icon: <TriangleAlert size={20} strokeWidth={1.75} />,
+  },
+  {
+    href: '/entrenador/solicitud/nueva',
+    titulo: 'Solicitud',
+    descripcion: 'Pide un cambio o una acción al club',
+    icon: <Send size={20} strokeWidth={1.75} />,
+  },
+]
+
+/**
+ * Pantalla "Más" de Entrenador en móvil (issue #335) — mismo patrón que
+ * /admin/mas (issue #321): fila icono+título+descripción+`ChevronRight`,
+ * sin componente canónico propio, primera vez que Entrenador la necesita.
+ * Sin fila de "Cerrar sesión" (a diferencia de /admin/mas): BotonCerrarSesion
+ * ya está en la cabecera y no se oculta en móvil (components/ui/AppHeader.tsx),
+ * así que duplicarla aquí no aporta nada sin un mockup que lo pida.
+ */
+export default function PaginaMasEntrenador() {
+  return (
+    <div className="space-y-6">
+      <PageHeader titulo="Más" subtitulo="Accede al resto de herramientas" />
+
+      <div className="flex flex-col gap-2">
+        {ENLACES.map((enlace) => (
+          <Link
+            key={enlace.href}
+            href={enlace.href}
+            className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 hover:bg-marfil"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club">
+              {enlace.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-body text-sm font-semibold text-ink">{enlace.titulo}</span>
+              <span className="block truncate font-body text-xs text-text-secondary">{enlace.descripcion}</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 text-club" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
