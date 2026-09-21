@@ -55,7 +55,12 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | horarios_planificados | Plantillas semanales |
 | eventos | Cabecera común a cualquier actividad del calendario (issue #325, Fase 3 del análisis #239 — completada); `sesiones` y, desde la #345, `partidos` cuelgan de ella vía `evento_id` (`UNIQUE`, 1:1 cada una). Es la única fuente de verdad para `tipo`/`equipo_id`/`pabellon_id`/`cancha_id`/`fecha_hora`/`duracion_minutos`/`horario_planificado_id`/`motivo_cancelacion`/`conflicto_aviso`/`estado` (del calendario) — `crear_entrenamiento_puntual()` y `generarSesiones.ts` crean el evento explícitamente antes de la sesión; ya no hay ningún trigger que lo haga por ellos. `cancha_id` es nullable desde la #345: un partido de visitante no tiene pista propia del club |
 | sesiones | Lo específico de la ejecución de un entrenamiento: `entrenador_asignado_id`/`entrenador_real_id`, balones, `tipo_balon`, `observaciones`, `nota_horario_real`, y su propio `estado` (pendiente/en_curso/finalizada/cancelada, distinto del estado del calendario en `eventos`) |
-| partidos | Modelo de datos listo (issue #345, Fase 5 núcleo del análisis #239); interfaz de administración implementada (#346, dentro de `/admin/temporadas/[id]`) — todavía pendiente la de Entrenador (#347) y el cuadrante (#348). Cuelga de `eventos` vía `evento_id` (mismo patrón que `sesiones`) — `equipo_id`/`cancha_id`/`fecha_hora` se leen de `eventos`, no de `partidos`. Propio de `partidos`: `rival`, `entrenador_id`, `es_local` (si se juega en instalaciones del club o de visitante), `lugar` (texto libre, solo relevante si `es_local = false`), `jornada`/`competicion` (texto libre, sin integración con federaciones externas — fuera de alcance del análisis #291), balones (`balones_entregados`/`todos_devueltos`/`balones_no_devueltos`/`tipo_balon`, sin sentido salvo `es_local = true` — documentado aquí, no forzado con `CHECK`), y `estado` con catálogo propio de organización de club (`pendiente_programacion`/`confirmado`/`finalizado`/`solicitud_aplazamiento`/`aplazado`/`cancelado`), distinto del `estado` de calendario en `eventos` |
+| partidos | Modelo de datos listo (issue #345, Fase 5 núcleo del análisis #239); interfaz de administración implementada (#346, dentro de `/admin/temporadas/[id]`) — todavía pendiente la de Entrenador (#347) y el cuadrante (#348). Cuelga de `eventos` vía `evento_id` (mismo patrón que `sesiones`) — `equipo_id`/`cancha_id`/`fecha_hora` se leen de `eventos`, no de `partidos`. Propio de `partidos`: `rival`, `entrenador_id`, `es_local` (si se juega en instalaciones del club o de visitante), `lugar` (texto libre, solo relevante si `es_local = false`), `jornada`/`competicion` (texto libre, rellenado a mano — issue #345/análisis #291, siguen sin tocar), balones (`balones_entregados`/`todos_devueltos`/`balones_no_devueltos`/`tipo_balon`, sin sentido salvo `es_local = true` — documentado aquí, no forzado con `CHECK`), `estado` con catálogo propio de organización de club (`pendiente_programacion`/`confirmado`/`finalizado`/`solicitud_aplazamiento`/`aplazado`/`cancelado`), distinto del `estado` de calendario en `eventos`, y desde la issue #357 `competicion_id` (FK `competiciones`, `NULL`), `external_id` (`NULL`) y `origen` (`manual`/`sincronizado`, `DEFAULT 'manual'`) — el enlace real con una competición sincronizada, en paralelo a `jornada`/`competicion` |
+| proveedores_competicion | Registro interno backend-only de proveedores de integración con competiciones externas (issue #357, Fase A del análisis #356): `code`/`nombre`/`tipo` (`federacion`/`manual`/`csv`)/`adaptador` (`manual`/`csv`/`fmvb`/`rfevb`, el adaptador TS concreto)/`activo`/`club_id`. Sembrada con la fila `manual` (proveedor por defecto, sin sincronización real). Sin interfaz ni `CompetitionService` todavía (`#358`) |
+| competiciones | Enlace de un `equipo` con una competición externa de un proveedor concreto (issue #357): `equipo_id`/`proveedor_id`/`external_id` (único por los tres), `temporada_externa`/`categoria`/`genero`/`division`/`grupo`/`nombre` (texto libre del proveedor, sin catálogo — a diferencia de `equipos.categoria`/`genero`, esto no lo elige la app), y estado de sincronización (`estado_sync`: `pendiente`/`sincronizado`/`error`, `ultima_sincronizacion_en`, `ultimo_error`) |
+| catalogo_competiciones_proveedor | Caché por proveedor de qué competiciones existen en su sistema externo (issue #357), previo a que el admin enlace una a un `equipo` en `competiciones`: `proveedor_id`/`external_id`/`temporada_externa` (`UNIQUE` los tres)/`categoria`/`genero`/`division`/`grupo`/`actualizado_en` |
+| clasificaciones | Clasificación de una `competicion_id`, una fila por equipo participante (issue #357): `equipo_nombre` (texto libre, el rival no está en `equipos`) con `equipo_id` opcional cuando sí es un equipo propio, `posicion`/`puntos`/`partidos_jugados`/`ganados`/`perdidos`/`actualizado_en` |
+| historial_sincronizaciones_competicion | Auditoría de cada intento de sincronización de una `competicion_id` con su proveedor (issue #357): `resultado` (`exito`/`error`), `detalle`, `creado_en` |
 | operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239). Filas `tipo='incidencia'`: `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, `NOT NULL` desde la #332) y se mantiene al día mediante triggers en `incidencias` (dual-write, issue #332) — mismo patrón que `eventos` durante la Fase 3a de la #325 — así que para ese tipo `operaciones` sigue siendo una copia, no la fuente de escritura real. Filas `tipo='tarea'` (issue #334) y `tipo='solicitud'` (issue #335) no cuelgan de ninguna otra tabla: `operaciones` ES la fuente de escritura real para ellas (`crearTarea()`/`lib/operaciones/crearSolicitud.ts`, ambas resueltas con `actualizarEstadoOperacion()`). `prioridad` tiene catálogo cerrado desde la #334 (`operaciones_prioridad_check`: `Alta`/`Media`/`Baja` o `NULL`); `crearSolicitud()` nunca le pone valor — sin selector para quien solicita, el admin la valora si hace falta reasignando después |
 | incidencias | Incidencias con fotografías; `estado`/`descripcion`/`reportado_por`/fechas siguen siendo la fuente de escritura real (issue #332 no las trasladó, solo las sincroniza hacia `operaciones`) — `foto_url`/`foto_error` no tienen equivalente en `operaciones`. `incidencias.tipo` (red/poste/material/otra/conflicto_horario/cierre_recurso) NO se sincroniza ni se lee de `operaciones.tipo` — son conceptos distintos aunque compartan nombre de columna: `operaciones.tipo` es solo el discriminador grueso de la bandeja central (`incidencia`/`tarea`/`alerta`/`solicitud`, siempre `'incidencia'` para toda fila colgada de aquí). `operacion_id` ya no es nullable: `crear_operacion_para_incidencia()` (trigger `BEFORE INSERT`) lo rellena en cada fila nueva; `borrar_operacion_de_incidencia()` (trigger `AFTER DELETE`) borra la operación al borrarse la incidencia (`operacion_id` es `ON DELETE SET NULL` hacia `operaciones`, no al revés — sin este trigger quedaría huérfana) |
 | historial_balones | Auditoría de balones |
@@ -68,11 +73,15 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 
-`personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas` y
-`familias` tienen `club_id` (FK a `clubes`, `NOT NULL`); el resto de tablas heredan el club
-transitivamente a través de estas, sin duplicar la FK. Mientras exista un
-único club, `club_unico_id()` (ver "Funciones principales") actúa como
-`DEFAULT` de esa columna, así que un `INSERT` no necesita indicarla.
+`personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas`,
+`familias` y `proveedores_competicion` (issue #357) tienen `club_id` (FK a
+`clubes`, `NOT NULL`); el resto de tablas heredan el club transitivamente a
+través de estas, sin duplicar la FK — `competiciones`/
+`catalogo_competiciones_proveedor`/`clasificaciones`/
+`historial_sincronizaciones_competicion` lo heredan vía `equipos`/
+`proveedores_competicion`. Mientras exista un único club, `club_unico_id()`
+(ver "Funciones principales") actúa como `DEFAULT` de esa columna, así que
+un `INSERT` no necesita indicarla.
 
 `equipo_jugadores.dorsal_camiseta` (issue #281) es el dorsal fijo de la
 camiseta por asignación a equipo — el que se muestra como principal en la
@@ -306,6 +315,17 @@ bloqueaba a `anon`/`authenticated` por defecto, pero el linter de Supabase
 lo marcaba como `INFO` (`rls_enabled_no_policy`, issue #309) al no poder
 distinguir "acceso cero a propósito" de un olvido. La policy explícita deja
 la intención por escrito sin cambiar ningún comportamiento observable.
+
+Las 5 tablas del modelo de datos de Competiciones (issue #357:
+`proveedores_competicion`, `competiciones`, `catalogo_competiciones_proveedor`,
+`clasificaciones`, `historial_sincronizaciones_competicion`; migración
+`1790013705627_357-modelo-datos-competiciones`) tienen la misma policy
+`"Sin acceso vía PostgREST"`, pero por un motivo distinto a las 4 de arriba:
+no son de uso exclusivo de `lib/db/`, sino que nacen sin ningún consumidor
+todavía — ni admin (`#359`) ni Entrenador/Jugador/Familia (`#363`) las leen
+aún. Las policies reales (quién puede ver/editar qué) llegan con esas
+issues; hasta entonces, deny-all explícito en vez de dejarlas sin ninguna
+policy.
 
 **RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
 issue #181, cierre de la épica #120):** como esa conexión corre como dueño
