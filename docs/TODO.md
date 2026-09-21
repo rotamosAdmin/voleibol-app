@@ -46,30 +46,56 @@ Explicación breve del beneficio o del riesgo que resuelve.
 
 ## Prioridad alta
 
-### Construir la interfaz de partidos
+### Interfaz de partidos (Fase 5 núcleo del análisis #239)
 
 **Prioridad:** Alta
 
 **Objetivo**
 
-Implementar la gestión completa de partidos utilizando la tabla `partidos` ya existente, incluyendo alta, edición, listado y gestión de balones.
+Desglosada en 4 issues tras el análisis `analysis/291-fase-5-mvp-ampliado`
+(issue #291): #345 (modelo de datos de `partidos` sobre `eventos`, patrón
+`sesiones`), #346 (administración), #347 (entrenador), #348 (cuadrante).
 
-Issue #281 (épica #24, F-005.5): al construir el acta del partido, contemplar
-el dorsal de juego — distinto del `equipo_jugadores.dorsal_camiseta` fijo
-(docs/DATABASE.md), puede variar por partido (p. ej. una cinta adhesiva que
-convierte visualmente el 7 en 17) aunque muchas veces coincida con el de
-camiseta. Necesitará su propia tabla (algo como `partido_dorsales` con
+Quedan fuera de esta fase (decidido en el análisis #291): resultado,
+marcador, acta y dorsal de juego. Issue #281 (épica #24, F-005.5) sigue
+pendiente para cuando se construya el acta del partido: el dorsal de
+juego, distinto del `equipo_jugadores.dorsal_camiseta` fijo
+(docs/DATABASE.md), puede variar por partido (p. ej. una cinta adhesiva
+que convierte visualmente el 7 en 17) aunque muchas veces coincida con el
+de camiseta. Necesitará su propia tabla (algo como `partido_dorsales` con
 `partido_id` + `equipo_jugador_id` + `dorsal`), que no existe todavía.
 
 **Archivos afectados**
 
-- app/admin/partidos/*
-- app/entrenador/partido/*
-- Nueva migración para el dorsal de juego por partido (issue #281)
+- Ver #345, #346, #347, #348.
 
 **Impacto**
 
 Completa el único módulo funcional del MVP que todavía no tiene interfaz.
+
+---
+
+### Integración con competiciones externas (Fase 5, bloque "Competiciones externas" del análisis #239)
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Recibir información de federaciones/competiciones externas (jornada,
+competición, identificadores externos, sincronización), complementando el
+modelo de partidos de #345. Queda deliberadamente fuera del análisis #291
+(que solo cubrió el núcleo de partidos) — pendiente de su propio análisis
+`analysis/<id>` cuando esté definida la configuración de la integración
+(en preparación como epic aparte).
+
+**Archivos afectados**
+
+- Por determinar en su propio análisis.
+
+**Impacto**
+
+Sin esto, jornada/competición del partido se rellenan a mano; no hay
+sincronización automática con ninguna federación.
 
 ---
 
