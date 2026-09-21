@@ -9,15 +9,8 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { actualizarPartido, cambiarEstadoPartido, type DatosPartido } from '../actions'
-import {
-  ESTADOS_PARTIDO,
-  ETIQUETA_ESTADO_PARTIDO,
-  TONO_ESTADO_PARTIDO,
-  type PartidoRow,
-  type EquipoOpcion,
-  type EntrenadorOpcion,
-  type PabellonOpcion,
-} from './PartidosDeTemporada'
+import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
+import type { PartidoRow, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
 
 const SIN_ENTRENADOR = ''
 

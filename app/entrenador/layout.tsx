@@ -10,6 +10,7 @@ const TABS = [
   { href: '/entrenador', label: 'Inicio' },
   { href: '/entrenador/cuadrante', label: 'Cuadrante' },
   { href: '/entrenador/puntual', label: 'Entrenamiento puntual' },
+  { href: '/entrenador/partido', label: 'Partidos' },
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general' },
   { href: '/entrenador/solicitud/nueva', label: 'Solicitud' },
 ]
@@ -17,11 +18,14 @@ const TABS = [
 // BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"
 // (issue #335, mismo patrón que Admin — app/admin/layout.tsx, issue #321 —
 // al introducir el mismo umbral: components/ui/BottomNav.tsx solo soporta
-// hasta 4 columnas). Con 5 rutas ya no caben todas directas: Inicio y
-// Cuadrante (consulta diaria) y Entreno extra se quedan fijos; Incidencia
-// general y Solicitud (acciones puntuales de reporte, no de consulta) se
-// mueven a /entrenador/mas. Zap es el mismo icono que ya identifica
-// "entrenamiento puntual" en el resto de la app (docs/DESIGN.md §16.1).
+// hasta 4 columnas). Con 6 rutas ya no caben todas directas: Inicio y
+// Cuadrante (consulta diaria) y Entreno extra se quedan fijos; Partidos
+// (issue #347 — tampoco es una consulta diaria) e Incidencia general y
+// Solicitud (acciones puntuales de reporte, no de consulta) se mueven a
+// /entrenador/mas — a diferencia de TABS (desktop), que no tiene ese límite
+// de columnas y las lista todas directas. Zap es el mismo icono que ya
+// identifica "entrenamiento puntual" en el resto de la app (docs/DESIGN.md
+// §16.1).
 //
 // Los iconos van ya renderizados (elemento, no la referencia al
 // componente): este layout es un Server Component, y pasar un componente

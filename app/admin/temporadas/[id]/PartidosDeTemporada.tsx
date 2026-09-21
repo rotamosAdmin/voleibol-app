@@ -11,6 +11,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import { formatoFecha } from '@/lib/formatoFecha'
+import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import FormularioPartido from './FormularioPartido'
 import ModalPartido from './ModalPartido'
 
@@ -36,35 +37,6 @@ export type EquipoOpcion = { id: string; nombre: string; entrenadorPrincipalId: 
 export type EntrenadorOpcion = { id: string; nombre: string }
 export type CanchaOpcion = { id: string; nombre: string }
 export type PabellonOpcion = { id: string; nombre: string; canchas: CanchaOpcion[] }
-
-// Mismo catálogo que "partidos_estado_check" en docs/schema.sql — mantener
-// en sincronía si cambia.
-export const ESTADOS_PARTIDO = [
-  'pendiente_programacion',
-  'confirmado',
-  'finalizado',
-  'solicitud_aplazamiento',
-  'aplazado',
-  'cancelado',
-] as const
-
-export const ETIQUETA_ESTADO_PARTIDO: Record<string, string> = {
-  pendiente_programacion: 'Pendiente de programación',
-  confirmado: 'Confirmado',
-  finalizado: 'Finalizado',
-  solicitud_aplazamiento: 'Solicitud de aplazamiento',
-  aplazado: 'Aplazado',
-  cancelado: 'Cancelado',
-}
-
-export const TONO_ESTADO_PARTIDO: Record<string, 'info' | 'exito' | 'advertencia' | 'error' | 'neutral'> = {
-  pendiente_programacion: 'neutral',
-  confirmado: 'info',
-  finalizado: 'exito',
-  solicitud_aplazamiento: 'advertencia',
-  aplazado: 'advertencia',
-  cancelado: 'error',
-}
 
 const TODOS = 'todos'
 

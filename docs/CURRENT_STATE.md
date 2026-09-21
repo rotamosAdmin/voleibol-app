@@ -242,6 +242,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Cancelar entrenamiento
 - Deshacer cancelación
 - Visualización del entrenador real de cada sesión
+- Partidos propios (ver "Partidos (entrenador)")
 
 ---
 
@@ -314,8 +315,8 @@ activar/desactivar de esta issue se dejó deliberadamente sin ningún estado
 ## Partidos (administración)
 
 **Estado:** Implementado (issue #346, Fase 5 núcleo del análisis funcional
-#239) — modelo de datos en #345, todavía sin interfaz de Entrenador (#347)
-ni en el cuadrante (#348)
+#239) — modelo de datos en #345, interfaz de Entrenador en #347 (ver más
+abajo), todavía sin interfaz en el cuadrante (#348)
 
 Sección "Partidos" dentro de `/admin/temporadas/[id]` (`PartidosDeTemporada`)
 — sin ruta ni entrada de menú propia: un partido cuelga siempre de un
@@ -342,6 +343,36 @@ así que se gestiona ahí, no en una sección global:
   `todos_devueltos`/`tipo_balon` de `partidos`): son operativos del día del
   partido, para la interfaz de Entrenador (#347), no para esta alta
   administrativa
+
+---
+
+## Partidos (entrenador)
+
+**Estado:** Implementado (issue #347, Fase 5 núcleo del análisis funcional
+#239)
+
+- `/entrenador/partido` (enlace "Partidos" desde "Más", icono `Swords` —
+  mismo criterio que Incidencia/Solicitud: consulta puntual, no diaria):
+  listado de los partidos del propio entrenador (`partidos.entrenador_id`),
+  agrupados por fecha, ocultando por defecto los `finalizado`/`cancelado`
+  ("Ver todos" los reincorpora)
+- Los partidos de hoy se muestran también mezclados cronológicamente con los
+  entrenamientos en `/entrenador` ("Hoy"), con el mismo `TrainingCard`,
+  enlazando a `/entrenador/partido/[id]` en vez de a la sesión
+- `/entrenador/partido/[id]`: cabecera (`TrainingSessionHeader`, ampliado con
+  `subtitulo`/`lugarTexto` para jornada/competición y el lugar en texto libre
+  de un partido de visitante), balones del club (`balones_entregados`/
+  `todos_devueltos`/`balones_no_devueltos`) SOLO si `es_local = true` — un
+  visitante no gestiona balones que no son del club — y dos acciones:
+  - Solicitar aplazamiento: `crearSolicitud()` (`lib/operaciones/`) con
+    `partidoId` — inserta la operación con `partido_id` y mueve
+    `partidos.estado` a `solicitud_aplazamiento` en la misma transacción;
+    solo disponible desde `pendiente_programacion`/`confirmado`, y solo para
+    el entrenador dueño del partido
+  - Reportar incidencia: mismo enlace ya soportado desde la #332
+    (`/entrenador/incidencia/nueva?partidoId=`)
+- Sin resultado/marcador/acta (fuera de alcance del análisis #291) ni
+  detección de conflictos de cancha (issue #348, cuadrante)
 
 ---
 

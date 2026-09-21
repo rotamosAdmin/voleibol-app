@@ -14,6 +14,11 @@ const AREA_POR_DEFECTO = 'Dirección Técnica'
 
 export type ResultadoCrearSolicitud = { ok: true } | { ok: false; error: string }
 
+// Catálogo de partidos.estado (docs/schema.sql, partidos_estado_check) desde
+// los que tiene sentido pedir un aplazamiento — no desde uno ya resuelto
+// (solicitud_aplazamiento/aplazado), finalizado ni cancelado.
+const ESTADOS_PARTIDO_CON_APLAZAMIENTO_DISPONIBLE = ['pendiente_programacion', 'confirmado']
+
 /**
  * Crea una operación de tipo 'solicitud' (issue #335, Fase 4 del análisis
  * #239) — tercer tipo con escritura propia en "operaciones", tras
@@ -27,8 +32,19 @@ export type ResultadoCrearSolicitud = { ok: true } | { ok: false; error: string 
  * reutilizando actualizarEstadoOperacion() tal cual preveía su comentario.
  * Compartida entre app/entrenador/solicitud/nueva y
  * app/familia/solicitud/nueva.
+ *
+ * `partidoId` (issue #347, Fase 5 del análisis #239): origen "partido" —
+ * además de la operación, mueve `partidos.estado` a
+ * 'solicitud_aplazamiento' en la misma transacción. Solo el entrenador
+ * dueño del partido (`partidos.entrenador_id`, mismo criterio que la policy
+ * de UPDATE "Entrenador actualiza su partido o admin todos") puede pedirlo,
+ * y solo desde un estado que todavía no tiene ya una gestión de
+ * aplazamiento en curso o cerrada.
  */
-export async function crearSolicitud(descripcion: string): Promise<ResultadoCrearSolicitud> {
+export async function crearSolicitud(
+  descripcion: string,
+  partidoId?: string | null
+): Promise<ResultadoCrearSolicitud> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -42,10 +58,26 @@ export async function crearSolicitud(descripcion: string): Promise<ResultadoCrea
 
   try {
     await conTransaccion(async (client) => {
+      if (partidoId) {
+        const { rows } = await client.query<{ entrenador_id: string | null; estado: string }>(
+          'select entrenador_id, estado from partidos where id = $1',
+          [partidoId]
+        )
+        const partido = rows[0]
+        if (!partido || partido.entrenador_id !== usuarioId) {
+          throw new Error('No tienes permiso para solicitar el aplazamiento de este partido.')
+        }
+        if (!ESTADOS_PARTIDO_CON_APLAZAMIENTO_DISPONIBLE.includes(partido.estado)) {
+          throw new Error('Este partido ya no admite una solicitud de aplazamiento.')
+        }
+
+        await client.query('update partidos set estado = $1 where id = $2', ['solicitud_aplazamiento', partidoId])
+      }
+
       await client.query(
-        `insert into operaciones (tipo, area_responsable, descripcion, creador_id)
-         values ('solicitud', $1, $2, $3)`,
-        [AREA_POR_DEFECTO, texto, usuarioId]
+        `insert into operaciones (tipo, area_responsable, descripcion, creador_id, partido_id)
+         values ('solicitud', $1, $2, $3, $4)`,
+        [AREA_POR_DEFECTO, texto, usuarioId, partidoId ?? null]
       )
     }, usuarioId)
     return { ok: true }

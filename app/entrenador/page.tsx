@@ -8,6 +8,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
+import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import PageHeader from '@/components/ui/PageHeader'
 import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -44,6 +45,31 @@ export default async function PaginaEntrenador({
   const listaAMostrar = mostrarTodas ? sesiones : visiblesPorDefecto
 
   const { fechaISO } = fechaHoyEnZonaClub()
+
+  // Issue #347 (Fase 5 del análisis #239): los partidos de hoy del
+  // entrenador se mezclan en la misma línea de tiempo que sus
+  // entrenamientos — mismo criterio de ocultar "finalizado" por defecto que
+  // ya aplica visiblesPorDefecto arriba.
+  const partidosHoyRaw = await conTransaccion(async (client) => {
+    const { rows } = await client.query(
+      `select
+         p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+         e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where p.entrenador_id = $1
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
+      [usuarioId, `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+    )
+    return rows
+  }, usuarioId)
+  const partidosHoy = mostrarTodas ? partidosHoyRaw : partidosHoyRaw.filter((p: any) => p.estado !== 'finalizado')
+  const hayOcultosHoy = hayFinalizadosOcultos || (!mostrarTodas && partidosHoyRaw.length > partidosHoy.length)
   const fechaLarga = new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', {
     weekday: 'long',
     day: 'numeric',
@@ -271,10 +297,61 @@ export default async function PaginaEntrenador({
     )
   }
 
+  // Issue #347: un partido de hoy se muestra en la misma línea de tiempo que
+  // los entrenamientos, con el mismo componente (`TrainingCard`) — mismo
+  // criterio visual, pero llevando a `/entrenador/partido/[id]` en vez de a
+  // `/entrenador/sesion/[id]`. Sin fusión (issue #259: exclusiva de
+  // sesiones) ni bloque "como segundo entrenador" (un partido solo tiene un
+  // entrenador, `partidos.entrenador_id`).
+  function tarjetaPartido(partido: any) {
+    const badge = {
+      texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado,
+      tono: TONO_ESTADO_PARTIDO[partido.estado] ?? ('neutral' as const),
+    }
+    const cancelado = partido.estado === 'cancelado'
+    const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
+    const hora = new Date(partido.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const etiquetaPartido = [partido.jornada, partido.competicion].filter(Boolean).join(' · ') || 'Partido'
+
+    const tarjeta = (
+      <TrainingCard
+        disposicion="lista"
+        horaInicio={hora}
+        horaRango={hora}
+        equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
+        colorFondo={colorLiga.fondo}
+        colorBorde={colorLiga.borde}
+        pabellonNombre={partido.es_local ? partido.pabellon_nombre : null}
+        canchaNombre={partido.es_local ? partido.cancha_nombre : partido.lugar ?? 'Visitante'}
+        entrenadorEtiqueta={etiquetaPartido}
+        cancelada={cancelado}
+        estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
+      />
+    )
+
+    if (cancelado) {
+      return <div key={`partido-${partido.id}`}>{tarjeta}</div>
+    }
+
+    return (
+      <Link key={`partido-${partido.id}`} href={`/entrenador/partido/${partido.id}`} className="block">
+        {tarjeta}
+      </Link>
+    )
+  }
+
   const listaAgrupada = agruparFusionadas(listaAMostrar)
   const sesionesComoSegundoAgrupadas = agruparFusionadas(sesionesComoSegundo)
 
-  if (listaAMostrar.length === 0 && !mostrarSegundo) {
+  // Sesiones y partidos de hoy, en una única línea de tiempo ordenada por
+  // hora — cada uno conserva su propio tipo para que el `map` de más abajo
+  // sepa con qué función de tarjeta renderizarlo.
+  const itemsHoy = [
+    ...listaAgrupada.map((sesion: any) => ({ fechaHora: sesion.fecha_hora, nodo: tarjetaSesion(sesion) })),
+    ...partidosHoy.map((partido: any) => ({ fechaHora: partido.fecha_hora, nodo: tarjetaPartido(partido) })),
+  ].sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
+
+  if (listaAMostrar.length === 0 && partidosHoy.length === 0 && !mostrarSegundo) {
     return (
       <div className="px-4 py-8 md:py-12">
         <div className="mx-auto max-w-md">
@@ -293,12 +370,12 @@ export default async function PaginaEntrenador({
           <div className="mt-10 text-center">
             <p className="mb-3 text-sm text-text-secondary">
               {mostrarTodas
-                ? 'No tienes ningún entrenamiento programado para hoy.'
-                : 'No tienes entrenamientos pendientes hoy.'}
+                ? 'No tienes nada programado para hoy.'
+                : 'No tienes nada pendiente hoy.'}
             </p>
-            {hayFinalizadosOcultos && (
+            {hayOcultosHoy && (
               <Link href="/entrenador?todas=1" className="mb-2 block text-sm font-medium text-club underline">
-                Ver todos los entrenamientos de hoy
+                Ver todo lo de hoy
               </Link>
             )}
             {sesionesComoSegundoAgrupadas.length > 0 && (
@@ -328,16 +405,16 @@ export default async function PaginaEntrenador({
           }
         />
 
-        {listaAgrupada.length > 0 && (
-          <div className="mt-6 space-y-3">{listaAgrupada.map((s) => tarjetaSesion(s))}</div>
+        {itemsHoy.length > 0 && (
+          <div className="mt-6 space-y-3">{itemsHoy.map((item) => item.nodo)}</div>
         )}
 
-        {!mostrarTodas && hayFinalizadosOcultos && (
+        {!mostrarTodas && hayOcultosHoy && (
           <Link
             href={`/entrenador?todas=1${mostrarSegundo ? '&segundo=1' : ''}`}
             className="mt-4 block text-center text-xs text-text-secondary hover:underline"
           >
-            Ver todos los entrenamientos de hoy (incluidos los finalizados)
+            Ver todo lo de hoy (incluidos los finalizados)
           </Link>
         )}
         {mostrarTodas && (
