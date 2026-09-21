@@ -89,8 +89,9 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
        left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
        left join partidos p on p.id = o.partido_id
-       left join equipos peq on peq.id = p.equipo_id
-       left join canchas pca on pca.id = p.cancha_id
+       left join eventos pe on pe.id = p.evento_id
+       left join equipos peq on peq.id = pe.equipo_id
+       left join canchas pca on pca.id = pe.cancha_id
        left join pabellones ppa on ppa.id = pca.pabellon_id
        left join pabellones gpa on gpa.id = o.pabellon_id
        left join canchas gca on gca.id = o.cancha_id
@@ -225,8 +226,9 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
        left join canchas sca on sca.id = se.cancha_id
        left join pabellones spa on spa.id = sca.pabellon_id
        left join partidos p on p.id = o.partido_id
-       left join equipos peq on peq.id = p.equipo_id
-       left join canchas pca on pca.id = p.cancha_id
+       left join eventos pe on pe.id = p.evento_id
+       left join equipos peq on peq.id = pe.equipo_id
+       left join canchas pca on pca.id = pe.cancha_id
        left join pabellones ppa on ppa.id = pca.pabellon_id
        left join pabellones gpa on gpa.id = o.pabellon_id
        left join canchas gca on gca.id = o.cancha_id
