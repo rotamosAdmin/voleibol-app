@@ -311,6 +311,40 @@ activar/desactivar de esta issue se dejó deliberadamente sin ningún estado
 
 ---
 
+## Partidos (administración)
+
+**Estado:** Implementado (issue #346, Fase 5 núcleo del análisis funcional
+#239) — modelo de datos en #345, todavía sin interfaz de Entrenador (#347)
+ni en el cuadrante (#348)
+
+Sección "Partidos" dentro de `/admin/temporadas/[id]` (`PartidosDeTemporada`)
+— sin ruta ni entrada de menú propia: un partido cuelga siempre de un
+equipo de una temporada concreta (`eventos.equipo_id` → `equipos.temporada_id`),
+así que se gestiona ahí, no en una sección global:
+
+- Listado (`DataTable`/`DataCard`) de los partidos de todos los equipos de
+  esa temporada, con filtro por equipo y por estado (`FilterBar`)
+- Alta (`FormularioPartido`, en un `Modal`): equipo (de esa temporada),
+  rival, fecha/hora, local/visitante (pabellón+cancha del club, o lugar en
+  texto libre si es visitante), jornada, competición, entrenador —
+  `insert eventos` (`tipo = 'partido'`) + `insert partidos` en la misma
+  transacción, sin función SQL nueva (patrón de `crear_entrenamiento_puntual()`
+  pero resuelto en código)
+- Edición de cualquiera de esos campos y cambio de estado (`ModalPartido`)
+  — catálogo de 6 valores (`partidos_estado_check`): pendiente de
+  programación, confirmado, finalizado, solicitud de aplazamiento, aplazado,
+  cancelado. El estado de `partidos` es independiente del `estado` de
+  calendario en `eventos` (mismo criterio que `sesiones`, docs/DATABASE.md)
+- Sin detección de conflictos de cancha al crear/editar un partido local
+  (fuera de alcance de la #346 según el análisis #291 — queda para el
+  cuadrante, #348)
+- Sin campos de balones en esta interfaz (`balones_entregados`/
+  `todos_devueltos`/`tipo_balon` de `partidos`): son operativos del día del
+  partido, para la interfaz de Entrenador (#347), no para esta alta
+  administrativa
+
+---
+
 ## Personas
 
 **Estado:** Implementado

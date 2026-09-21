@@ -10,6 +10,8 @@ import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
 import EditarTemporada from './EditarTemporada'
+import PartidosDeTemporada, { type PartidoRow, type EquipoOpcion, type EntrenadorOpcion, type PabellonOpcion } from './PartidosDeTemporada'
+import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 function formatoFechaSolo(fechaISO: string): string {
   const [anio, mes, dia] = fechaISO.split('-')
@@ -21,25 +23,38 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
-  const { temporada, equipos, totalJugadores, totalEntrenadores } = await conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) {
-      return { temporada: null, equipos: [] as EquipoDeTemporada[], totalJugadores: 0, totalEntrenadores: 0 }
+  const { temporada, equipos, totalJugadores, totalEntrenadores, partidos, equipoOpciones, entrenadores, pabellones } = await conTransaccion(async (client) => {
+    const vacio = {
+      temporada: null,
+      equipos: [] as EquipoDeTemporada[],
+      totalJugadores: 0,
+      totalEntrenadores: 0,
+      partidos: [] as PartidoRow[],
+      equipoOpciones: [] as EquipoOpcion[],
+      entrenadores: [] as EntrenadorOpcion[],
+      pabellones: [] as PabellonOpcion[],
     }
+
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) return vacio
 
     const { rows: temporadaRows } = await client.query(
       'select id, nombre, fecha_inicio, fecha_fin, activa from temporadas where id = $1',
       [id]
     )
     const temporada = temporadaRows[0] ?? null
-    if (!temporada) {
-      return { temporada: null, equipos: [] as EquipoDeTemporada[], totalJugadores: 0, totalEntrenadores: 0 }
-    }
+    if (!temporada) return vacio
 
-    const { rows: equipos } = await client.query<EquipoDeTemporada>(
-      'select id, nombre, categoria, genero from equipos where temporada_id = $1 order by nombre',
+    const { rows: equiposRows } = await client.query<EquipoDeTemporada & { entrenador_principal_id: string | null }>(
+      'select id, nombre, categoria, genero, entrenador_principal_id from equipos where temporada_id = $1 order by nombre',
       [id]
     )
+    const equipos = equiposRows
+    const equipoOpciones: EquipoOpcion[] = equiposRows.map((e) => ({
+      id: e.id,
+      nombre: e.nombre,
+      entrenadorPrincipalId: e.entrenador_principal_id,
+    }))
 
     const { rows: jugadoresRows } = await client.query<{ total: number }>(
       `select count(distinct ej.persona_id)::int as total
@@ -59,11 +74,82 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       [id]
     )
 
+    const { rows: partidosRows } = await client.query<{
+      id: string
+      rival: string
+      entrenador_id: string | null
+      es_local: boolean
+      lugar: string | null
+      jornada: string | null
+      competicion: string | null
+      estado: string
+      equipo_id: string
+      fecha_hora: string
+      cancha_id: string | null
+      equipo_nombre: string
+      cancha_nombre: string | null
+      pabellon_nombre: string | null
+      entrenador_nombre: string | null
+    }>(
+      `select
+         p.id, p.rival, p.entrenador_id, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+         e.equipo_id, e.fecha_hora, e.cancha_id,
+         eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         perp.nombre as entrenador_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join usuarios pe on pe.id = p.entrenador_id
+       left join personas perp on perp.id = pe.persona_id
+      where eq.temporada_id = $1
+      order by e.fecha_hora desc`,
+      [id]
+    )
+    const partidos: PartidoRow[] = partidosRows.map((p) => ({
+      id: p.id,
+      equipoId: p.equipo_id,
+      equipoNombre: p.equipo_nombre,
+      rival: p.rival,
+      fechaHora: p.fecha_hora,
+      esLocal: p.es_local,
+      canchaId: p.cancha_id,
+      canchaNombre: p.cancha_nombre,
+      pabellonNombre: p.pabellon_nombre,
+      lugar: p.lugar,
+      jornada: p.jornada,
+      competicion: p.competicion,
+      entrenadorId: p.entrenador_id,
+      entrenadorNombre: p.entrenador_nombre,
+      estado: p.estado,
+    }))
+
+    const { rows: entrenadoresListaRows } = await client.query<EntrenadorOpcion>(
+      `select u.id, p.nombre
+         from usuarios u
+         join personas p on p.id = u.persona_id
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+        where u.activo = true
+        order by p.nombre`
+    )
+
+    const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string }>('select id, nombre from pabellones order by nombre')
+    const { rows: canchasRows } = await client.query<{ id: string; nombre: string; pabellon_id: string }>('select id, nombre, pabellon_id from canchas')
+    const pabellones: PabellonOpcion[] = ordenarPabellonesConCanchas(
+      pabellonesRows.map((p) => ({ ...p, canchas: canchasRows.filter((c) => c.pabellon_id === p.id) }))
+    )
+
     return {
       temporada,
       equipos,
       totalJugadores: jugadoresRows[0]?.total ?? 0,
       totalEntrenadores: entrenadoresRows[0]?.total ?? 0,
+      partidos,
+      equipoOpciones,
+      entrenadores: entrenadoresListaRows,
+      pabellones,
     }
   }, usuarioId)
 
@@ -123,6 +209,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
           <EquiposDeTemporada equipos={equipos} />
         )}
       </InfoBlock>
+
+      <PartidosDeTemporada partidos={partidos} equipos={equipoOpciones} entrenadores={entrenadores} pabellones={pabellones} />
     </div>
   )
 }

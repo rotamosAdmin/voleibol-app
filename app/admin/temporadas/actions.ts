@@ -7,6 +7,27 @@ export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
+export type DatosPartido = {
+  equipoId: string
+  rival: string
+  fechaHoraISO: string
+  esLocal: boolean
+  canchaId: string | null
+  lugar: string | null
+  jornada: string | null
+  competicion: string | null
+  entrenadorId: string | null
+}
+
+function validarDatosPartido(datos: DatosPartido): string | null {
+  if (!datos.equipoId) return 'Selecciona el equipo.'
+  if (!datos.rival.trim()) return 'Indica el rival.'
+  if (!datos.fechaHoraISO) return 'Indica la fecha y hora del partido.'
+  if (datos.esLocal && !datos.canchaId) return 'Selecciona la cancha donde se juega.'
+  if (!datos.esLocal && !datos.lugar?.trim()) return 'Indica el lugar donde se juega.'
+  return null
+}
+
 /**
  * `temporadas.activa` tiene `DEFAULT true` (issue #248 — pensado solo para la
  * fila sembrada en la propia migración), así que toda alta nueva debe fijar
@@ -115,5 +136,140 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
   } catch (error) {
     const pgError = error as { message?: string }
     return { ok: false, error: 'No se ha podido activar la temporada: ' + pgError.message }
+  }
+}
+
+/**
+ * Alta de partido (issue #346, Fase 5 del análisis #239) — mismo patrón que
+ * `crear_entrenamiento_puntual()` pero resuelto en código, no en una función
+ * SQL nueva: `insert eventos` + `insert partidos` en la misma transacción
+ * (`partidos.evento_id` es `UNIQUE`, 1:1, docs/DATABASE.md). Sin detección de
+ * conflictos de cancha (fuera de alcance de la #346 según el análisis #291 —
+ * mejor encaje en #348, cuadrante). `pabellon_id` se deja sin fijar en
+ * `eventos`, igual que `crear_entrenamiento_puntual()`: se deriva siempre de
+ * `canchas.pabellon_id` al leer.
+ */
+export async function crearPartido(datos: DatosPartido): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const errorValidacion = validarDatosPartido(datos)
+  if (errorValidacion) return { ok: false, error: errorValidacion }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      const { rows: eventoRows } = await client.query<{ id: string }>(
+        `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora, estado)
+         values ('partido', $1, $2, $3, 'pendiente')
+         returning id`,
+        [datos.equipoId, datos.esLocal ? datos.canchaId : null, datos.fechaHoraISO]
+      )
+      const eventoId = eventoRows[0].id
+
+      await client.query(
+        `insert into partidos (evento_id, rival, entrenador_id, es_local, lugar, jornada, competicion)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          eventoId,
+          datos.rival.trim(),
+          datos.entrenadorId,
+          datos.esLocal,
+          datos.esLocal ? null : datos.lugar!.trim(),
+          datos.jornada?.trim() || null,
+          datos.competicion?.trim() || null,
+        ]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido crear el partido: ' + pgError.message }
+  }
+}
+
+/** Edición de cualquiera de los campos de alta de un partido (issue #346) — el cambio de estado va aparte, ver `cambiarEstadoPartido`. */
+export async function actualizarPartido(partidoId: string, datos: DatosPartido): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const errorValidacion = validarDatosPartido(datos)
+  if (errorValidacion) return { ok: false, error: errorValidacion }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      const { rows: partidoRows } = await client.query<{ evento_id: string }>(
+        'select evento_id from partidos where id = $1',
+        [partidoId]
+      )
+      if (partidoRows.length === 0) return false
+      const eventoId = partidoRows[0].evento_id
+
+      await client.query('update eventos set equipo_id = $1, cancha_id = $2, fecha_hora = $3 where id = $4', [
+        datos.equipoId,
+        datos.esLocal ? datos.canchaId : null,
+        datos.fechaHoraISO,
+        eventoId,
+      ])
+
+      await client.query(
+        `update partidos
+            set rival = $1, entrenador_id = $2, es_local = $3, lugar = $4, jornada = $5, competicion = $6
+          where id = $7`,
+        [
+          datos.rival.trim(),
+          datos.entrenadorId,
+          datos.esLocal,
+          datos.esLocal ? null : datos.lugar!.trim(),
+          datos.jornada?.trim() || null,
+          datos.competicion?.trim() || null,
+          partidoId,
+        ]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido guardar el partido: ' + pgError.message }
+  }
+}
+
+/**
+ * Cambio de estado de un partido (issue #346), incluida la gestión de
+ * aplazamiento (`solicitud_aplazamiento`/`aplazado`) y `cancelado` —
+ * catálogo cerrado por `partidos_estado_check` en docs/schema.sql. No toca
+ * `eventos.estado`: es un ciclo de vida propio, distinto del de calendario,
+ * mismo criterio que `sesiones.estado` frente a `eventos.estado`
+ * (docs/DATABASE.md).
+ */
+export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: string): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query('update partidos set estado = $1 where id = $2', [nuevoEstado, partidoId])
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido cambiar el estado: ' + pgError.message }
   }
 }
