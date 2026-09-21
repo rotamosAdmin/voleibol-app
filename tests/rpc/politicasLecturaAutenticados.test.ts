@@ -251,6 +251,187 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
     expect(errorAnon).toBeNull()
     expect(dataAnon).toHaveLength(0)
   })
+
+  // Issue #357: las 5 tablas del modelo de datos de Competiciones nacen sin
+  // ningún consumidor todavía (ni admin #359 ni Entrenador/Jugador/Familia
+  // #363 existen aún) — mismo criterio deny-all que el resto de este bloque.
+  // proveedores_competicion ya trae sembrada la fila 'manual' en la propia
+  // migración, así que no hace falta insertarla aquí.
+  it('proveedores_competicion: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+
+  it('competiciones: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const equipoId = randomUUID()
+    await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.equipo(equipoId)
+
+    const { data: proveedor } = await admin
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+      .single()
+
+    const competicionId = randomUUID()
+    const { error: errorInsert } = await admin.from('competiciones').insert({
+      id: competicionId,
+      equipo_id: equipoId,
+      proveedor_id: proveedor!.id,
+      external_id: `ext-${competicionId}`,
+    })
+    expect(errorInsert).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('competiciones')
+      .select('id')
+      .eq('id', competicionId)
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('competiciones')
+      .select('id')
+      .eq('id', competicionId)
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+
+  it('catalogo_competiciones_proveedor: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const { data: proveedor } = await admin
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+      .single()
+
+    const catalogoId = randomUUID()
+    const { error: errorInsert } = await admin.from('catalogo_competiciones_proveedor').insert({
+      id: catalogoId,
+      proveedor_id: proveedor!.id,
+      external_id: `ext-${catalogoId}`,
+      temporada_externa: '2025-2026',
+    })
+    expect(errorInsert).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('catalogo_competiciones_proveedor')
+      .select('id')
+      .eq('id', catalogoId)
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('catalogo_competiciones_proveedor')
+      .select('id')
+      .eq('id', catalogoId)
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+
+    // No cuelga de equipos/competiciones (nada la arrastraría en cascada al
+    // limpiar), así que se borra explícitamente aquí.
+    await admin.from('catalogo_competiciones_proveedor').delete().eq('id', catalogoId)
+  })
+
+  it('clasificaciones: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const equipoId = randomUUID()
+    await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.equipo(equipoId)
+
+    const { data: proveedor } = await admin
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+      .single()
+
+    const competicionId = randomUUID()
+    await admin.from('competiciones').insert({
+      id: competicionId,
+      equipo_id: equipoId,
+      proveedor_id: proveedor!.id,
+      external_id: `ext-${competicionId}`,
+    })
+
+    const clasificacionId = randomUUID()
+    const { error: errorInsert } = await admin.from('clasificaciones').insert({
+      id: clasificacionId,
+      competicion_id: competicionId,
+      equipo_nombre: 'Rival de prueba',
+    })
+    expect(errorInsert).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('clasificaciones')
+      .select('id')
+      .eq('id', clasificacionId)
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('clasificaciones')
+      .select('id')
+      .eq('id', clasificacionId)
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
+
+  it('historial_sincronizaciones_competicion: ni autenticado ni anónimo ven ninguna fila', async () => {
+    const equipoId = randomUUID()
+    await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+    limpieza.equipo(equipoId)
+
+    const { data: proveedor } = await admin
+      .from('proveedores_competicion')
+      .select('id')
+      .eq('code', 'manual')
+      .single()
+
+    const competicionId = randomUUID()
+    await admin.from('competiciones').insert({
+      id: competicionId,
+      equipo_id: equipoId,
+      proveedor_id: proveedor!.id,
+      external_id: `ext-${competicionId}`,
+    })
+
+    const historialId = randomUUID()
+    const { error: errorInsert } = await admin.from('historial_sincronizaciones_competicion').insert({
+      id: historialId,
+      competicion_id: competicionId,
+      proveedor_id: proveedor!.id,
+      resultado: 'exito',
+    })
+    expect(errorInsert).toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { data: dataAuth, error: errorAuth } = await autenticado
+      .from('historial_sincronizaciones_competicion')
+      .select('id')
+      .eq('id', historialId)
+    expect(errorAuth).toBeNull()
+    expect(dataAuth).toHaveLength(0)
+
+    const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
+      .from('historial_sincronizaciones_competicion')
+      .select('id')
+      .eq('id', historialId)
+    expect(errorAnon).toBeNull()
+    expect(dataAnon).toHaveLength(0)
+  })
 })
 
 describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)', () => {

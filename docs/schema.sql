@@ -1666,6 +1666,45 @@ CREATE TABLE IF NOT EXISTS "public"."canchas" (
 ALTER TABLE "public"."canchas" OWNER TO "postgres";
 
 
+-- Issue #357 (Fase A del análisis #356): caché por proveedor de qué
+-- competiciones existen en su sistema externo, previa a que el admin
+-- enlace una a un equipo en "competiciones".
+CREATE TABLE IF NOT EXISTS "public"."catalogo_competiciones_proveedor" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "external_id" "text" NOT NULL,
+    "temporada_externa" "text" NOT NULL,
+    "categoria" "text",
+    "genero" "text",
+    "division" "text",
+    "grupo" "text",
+    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."catalogo_competiciones_proveedor" OWNER TO "postgres";
+
+
+-- Issue #357: clasificación de una competición, una fila por equipo
+-- participante. equipo_nombre es texto libre (el rival no está en
+-- "equipos"); equipo_id solo se rellena cuando sí es un equipo propio.
+CREATE TABLE IF NOT EXISTS "public"."clasificaciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "competicion_id" "uuid" NOT NULL,
+    "equipo_nombre" "text" NOT NULL,
+    "equipo_id" "uuid",
+    "posicion" integer,
+    "puntos" integer,
+    "partidos_jugados" integer,
+    "partidos_ganados" integer,
+    "partidos_perdidos" integer,
+    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."clasificaciones" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
@@ -1675,6 +1714,33 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
 
 
 ALTER TABLE "public"."clubes" OWNER TO "postgres";
+
+
+-- Issue #357: enlace de un equipo con una competición externa de un
+-- proveedor concreto. temporada_externa/categoria/genero/division/grupo/
+-- nombre son texto libre del proveedor, sin catálogo — a diferencia de
+-- equipos.categoria/genero, esto no lo elige la app.
+CREATE TABLE IF NOT EXISTS "public"."competiciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "equipo_id" "uuid" NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "external_id" "text" NOT NULL,
+    "temporada_externa" "text",
+    "categoria" "text",
+    "genero" "text",
+    "division" "text",
+    "grupo" "text",
+    "nombre" "text",
+    "estado_sync" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "ultima_sincronizacion_en" timestamp with time zone,
+    "ultimo_error" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "competiciones_estado_sync_check" CHECK (("estado_sync" = ANY (ARRAY['pendiente'::"text", 'sincronizado'::"text", 'error'::"text"])))
+);
+
+
+ALTER TABLE "public"."competiciones" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."equipo_jugadores" (
@@ -1864,6 +1930,22 @@ CREATE TABLE IF NOT EXISTS "public"."historial_reasignaciones" (
 ALTER TABLE "public"."historial_reasignaciones" OWNER TO "postgres";
 
 
+-- Issue #357: auditoría de cada intento de sincronización de una
+-- competición con su proveedor.
+CREATE TABLE IF NOT EXISTS "public"."historial_sincronizaciones_competicion" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "competicion_id" "uuid" NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "resultado" "text" NOT NULL,
+    "detalle" "text",
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "historial_sincronizaciones_competicion_resultado_check" CHECK (("resultado" = ANY (ARRAY['exito'::"text", 'error'::"text"])))
+);
+
+
+ALTER TABLE "public"."historial_sincronizaciones_competicion" OWNER TO "postgres";
+
+
 -- fusionado_con_id (issue #259): otro horario_planificado del mismo equipo,
 -- en otra cancha del mismo pabellón, con el que este se presenta como un
 -- único entrenamiento. NO fusiona canchas/pabellones como recurso físico —
@@ -1989,6 +2071,9 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "lugar" "text",
     "jornada" "text",
     "competicion" "text",
+    "competicion_id" "uuid",
+    "external_id" "text",
+    "origen" "text" DEFAULT 'manual'::"text" NOT NULL,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY[
         'pendiente_programacion'::"text",
         'confirmado'::"text",
@@ -1997,6 +2082,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
         'aplazado'::"text",
         'cancelado'::"text"
     ]))),
+    CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -2050,6 +2136,28 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
 
 
 ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
+
+
+-- Issue #357 (Fase A del análisis #356): registro interno backend-only de
+-- proveedores de integración con competiciones externas. adaptador es el
+-- código del adaptador TS concreto (minúscula, mismo criterio que
+-- persona_roles.rol), no el nombre de la clase. Sembrada con la fila
+-- 'manual' (proveedor por defecto, sin sincronización real).
+CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "code" "text" NOT NULL,
+    "nombre" "text" NOT NULL,
+    "tipo" "text" NOT NULL,
+    "adaptador" "text" NOT NULL,
+    "activo" boolean DEFAULT true NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text"]))),
+    CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text"])))
+);
+
+
+ALTER TABLE "public"."proveedores_competicion" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."sesiones" (
@@ -2120,8 +2228,33 @@ ALTER TABLE ONLY "public"."canchas"
 
 
 
+ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
+    ADD CONSTRAINT "catalogo_competiciones_proveedor_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
+    ADD CONSTRAINT "catalogo_competiciones_proveedor_unico" UNIQUE ("proveedor_id", "temporada_externa", "external_id");
+
+
+
+ALTER TABLE ONLY "public"."clasificaciones"
+    ADD CONSTRAINT "clasificaciones_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."clubes"
     ADD CONSTRAINT "clubes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."competiciones"
+    ADD CONSTRAINT "competiciones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."competiciones"
+    ADD CONSTRAINT "competiciones_equipo_proveedor_external_key" UNIQUE ("equipo_id", "proveedor_id", "external_id");
 
 
 
@@ -2200,6 +2333,11 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 
 
+ALTER TABLE ONLY "public"."historial_sincronizaciones_competicion"
+    ADD CONSTRAINT "historial_sincronizaciones_competicion_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."horarios_planificados"
     ADD CONSTRAINT "horarios_planificados_pkey" PRIMARY KEY ("id");
 
@@ -2260,8 +2398,38 @@ ALTER TABLE ONLY "public"."persona_roles"
 
 
 
+ALTER TABLE ONLY "public"."proveedores_competicion"
+    ADD CONSTRAINT "proveedores_competicion_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."proveedores_competicion"
+    ADD CONSTRAINT "proveedores_competicion_code_key" UNIQUE ("code");
+
+
+
 ALTER TABLE ONLY "public"."usuarios"
     ADD CONSTRAINT "usuarios_pkey" PRIMARY KEY ("id");
+
+
+
+CREATE INDEX "idx_catalogo_competiciones_proveedor_proveedor_id" ON "public"."catalogo_competiciones_proveedor" USING "btree" ("proveedor_id");
+
+
+
+CREATE INDEX "idx_clasificaciones_competicion_id" ON "public"."clasificaciones" USING "btree" ("competicion_id");
+
+
+
+CREATE INDEX "idx_clasificaciones_equipo_id" ON "public"."clasificaciones" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_competiciones_equipo_id" ON "public"."competiciones" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_competiciones_proveedor_id" ON "public"."competiciones" USING "btree" ("proveedor_id");
 
 
 
@@ -2313,7 +2481,26 @@ CREATE UNIQUE INDEX "familia_tutores_un_contacto_principal" ON "public"."familia
 
 
 
+CREATE INDEX "idx_historial_sincronizaciones_competicion_competicion_id" ON "public"."historial_sincronizaciones_competicion" USING "btree" ("competicion_id");
+
+
+
+CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "public"."historial_sincronizaciones_competicion" USING "btree" ("proveedor_id");
+
+
+
 CREATE INDEX "idx_pabellones_club_id" ON "public"."pabellones" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_partidos_competicion_id" ON "public"."partidos" USING "btree" ("competicion_id");
+
+
+
+-- Deduplicación por sincronización: un external_id no puede repetirse dos
+-- veces bajo la misma competición (partido ya importado). Parcial porque
+-- los partidos manuales (external_id NULL, la mayoría) no participan.
+CREATE UNIQUE INDEX "partidos_competicion_external_id_unico" ON "public"."partidos" USING "btree" ("competicion_id", "external_id") WHERE ("external_id" IS NOT NULL);
 
 
 
@@ -2322,6 +2509,10 @@ CREATE INDEX "idx_personas_club_id" ON "public"."personas" USING "btree" ("club_
 
 
 CREATE INDEX "idx_persona_roles_persona_id" ON "public"."persona_roles" USING "btree" ("persona_id");
+
+
+
+CREATE INDEX "idx_proveedores_competicion_club_id" ON "public"."proveedores_competicion" USING "btree" ("club_id");
 
 
 
@@ -2397,6 +2588,31 @@ ALTER TABLE ONLY "public"."canchas"
 
 ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_cerrado_por_fkey" FOREIGN KEY ("cerrado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
+    ADD CONSTRAINT "catalogo_competiciones_proveedor_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."clasificaciones"
+    ADD CONSTRAINT "clasificaciones_competicion_id_fkey" FOREIGN KEY ("competicion_id") REFERENCES "public"."competiciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."clasificaciones"
+    ADD CONSTRAINT "clasificaciones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."competiciones"
+    ADD CONSTRAINT "competiciones_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."competiciones"
+    ADD CONSTRAINT "competiciones_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE RESTRICT;
 
 
 
@@ -2512,6 +2728,16 @@ ALTER TABLE ONLY "public"."historial_reasignaciones"
 
 ALTER TABLE ONLY "public"."historial_reasignaciones"
     ADD CONSTRAINT "historial_reasignaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_sincronizaciones_competicion"
+    ADD CONSTRAINT "historial_sincronizaciones_competicion_competicion_id_fkey" FOREIGN KEY ("competicion_id") REFERENCES "public"."competiciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."historial_sincronizaciones_competicion"
+    ADD CONSTRAINT "historial_sincronizaciones_competicion_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE RESTRICT;
 
 
 
@@ -2694,6 +2920,11 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_competicion_id_fkey" FOREIGN KEY ("competicion_id") REFERENCES "public"."competiciones"("id") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."personas"
     ADD CONSTRAINT "personas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -2706,6 +2937,11 @@ ALTER TABLE ONLY "public"."persona_roles"
 
 ALTER TABLE ONLY "public"."persona_roles"
     ADD CONSTRAINT "persona_roles_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."proveedores_competicion"
+    ADD CONSTRAINT "proveedores_competicion_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
 
 
@@ -2827,7 +3063,27 @@ CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."ses
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."catalogo_competiciones_proveedor" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."clasificaciones" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."competiciones" TO "anon", "authenticated" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_cierres_automaticos" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizaciones_competicion" TO "anon", "authenticated" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" TO "anon", "authenticated" USING (false);
 
 
 
@@ -2962,7 +3218,16 @@ CREATE POLICY "Ver operaciones propias o todas si admin" ON "public"."operacione
 ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."catalogo_competiciones_proveedor" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."clasificaciones" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."competiciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipo_jugadores" ENABLE ROW LEVEL SECURITY;
@@ -3001,6 +3266,9 @@ ALTER TABLE "public"."historial_operaciones_responsable" ENABLE ROW LEVEL SECURI
 ALTER TABLE "public"."historial_reasignaciones" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."historial_sincronizaciones_competicion" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."horarios_ocurrencias_canceladas" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3023,6 +3291,9 @@ ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
@@ -3208,9 +3479,27 @@ GRANT ALL ON TABLE "public"."canchas" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "anon";
+GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "authenticated";
+GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."clasificaciones" TO "anon";
+GRANT ALL ON TABLE "public"."clasificaciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."clasificaciones" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."clubes" TO "anon";
 GRANT ALL ON TABLE "public"."clubes" TO "authenticated";
 GRANT ALL ON TABLE "public"."clubes" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."competiciones" TO "anon";
+GRANT ALL ON TABLE "public"."competiciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
 
 
 
@@ -3274,6 +3563,12 @@ GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "anon";
+GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "authenticated";
+GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "anon";
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "authenticated";
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "service_role";
@@ -3321,9 +3616,15 @@ GRANT ALL ON TABLE "public"."personas" TO "authenticated";
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
 
 
+
 GRANT ALL ON TABLE "public"."persona_roles" TO "anon";
 GRANT ALL ON TABLE "public"."persona_roles" TO "authenticated";
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
+
+
+GRANT ALL ON TABLE "public"."proveedores_competicion" TO "anon";
+GRANT ALL ON TABLE "public"."proveedores_competicion" TO "authenticated";
+GRANT ALL ON TABLE "public"."proveedores_competicion" TO "service_role";
 
 
 GRANT ALL ON TABLE "public"."usuarios" TO "anon";
