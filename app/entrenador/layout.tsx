@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, CalendarDays, Zap, TriangleAlert } from 'lucide-react'
+import { Home, CalendarDays, Zap, Ellipsis } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -11,15 +11,17 @@ const TABS = [
   { href: '/entrenador/cuadrante', label: 'Cuadrante' },
   { href: '/entrenador/puntual', label: 'Entrenamiento puntual' },
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general' },
+  { href: '/entrenador/solicitud/nueva', label: 'Solicitud' },
 ]
 
-// BottomNav (docs/DESIGN.md §21, issue #228): mismas rutas que TABS, con
-// etiqueta corta e icono para la columna estrecha de móvil — no un menú
-// "Más" todavía (se añade cuando haya más funcionalidades que agrupar en
-// él, confirmado con el usuario). Zap y TriangleAlert son los mismos
-// iconos que ya identifican "entrenamiento puntual" e "incidencia" en el
-// resto de la app (docs/DESIGN.md §16.1), no los Clock3/Ellipsis
-// genéricos que citaba la issue antes de acordar este alcance.
+// BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"
+// (issue #335, mismo patrón que Admin — app/admin/layout.tsx, issue #321 —
+// al introducir el mismo umbral: components/ui/BottomNav.tsx solo soporta
+// hasta 4 columnas). Con 5 rutas ya no caben todas directas: Inicio y
+// Cuadrante (consulta diaria) y Entreno extra se quedan fijos; Incidencia
+// general y Solicitud (acciones puntuales de reporte, no de consulta) se
+// mueven a /entrenador/mas. Zap es el mismo icono que ya identifica
+// "entrenamiento puntual" en el resto de la app (docs/DESIGN.md §16.1).
 //
 // Los iconos van ya renderizados (elemento, no la referencia al
 // componente): este layout es un Server Component, y pasar un componente
@@ -31,7 +33,7 @@ const TABS_MOBILE = [
   { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
   { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
   { href: '/entrenador/puntual', label: 'Entreno extra', icon: <Zap size={20} strokeWidth={2.25} /> },
-  { href: '/entrenador/incidencia/nueva', label: 'Incidencias', icon: <TriangleAlert size={20} strokeWidth={2.25} /> },
+  { href: '/entrenador/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} /> },
 ]
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
