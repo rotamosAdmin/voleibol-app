@@ -144,6 +144,22 @@ export async function borrarTemporadaDePrueba(temporadaId: string): Promise<void
 }
 
 /**
+ * Borra una competición de prueba (issue #358). `clasificaciones` e
+ * `historial_sincronizaciones_competicion` caen en cascada
+ * (`ON DELETE CASCADE` sobre `competicion_id`, migrations/
+ * 1790013705627_357-modelo-datos-competiciones.sql); `partidos.competicion_id`
+ * es `ON DELETE SET NULL`, así que no hace falta tocar `partidos`/`eventos`
+ * aquí — los borra `borrarEquipoDePrueba` si el test también creó su propio
+ * equipo (`competiciones.equipo_id` es `ON DELETE CASCADE`, por eso conviene
+ * borrar la competición antes que el equipo si ambas son de prueba).
+ */
+export async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
+  await conTransaccion(async (client) => {
+    await client.query('delete from competiciones where id = $1', [competicionId])
+  })
+}
+
+/**
  * Registro de limpieza para un fichero de test: cada `crearXDePrueba()`
  * anota el id que acaba de crear (normalmente envolviendo su `return`), y un
  * único `afterAll` (o `afterEach`, si el fichero crea datos nuevos en cada
@@ -164,9 +180,14 @@ export function registroDeLimpieza() {
   const incidencias: string[] = []
   const temporadas: string[] = []
   const operaciones: string[] = []
+  const competiciones: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
+      return id
+    },
+    competicion(id: string): string {
+      competiciones.push(id)
       return id
     },
     pabellon(id: string): string {
@@ -187,6 +208,7 @@ export function registroDeLimpieza() {
     },
     async limpiar(): Promise<void> {
       for (const id of incidencias.splice(0)) await borrarIncidenciaDePrueba(id)
+      for (const id of competiciones.splice(0)) await borrarCompeticionDePrueba(id)
       for (const id of equipos.splice(0)) await borrarEquipoDePrueba(id)
       for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
       for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)

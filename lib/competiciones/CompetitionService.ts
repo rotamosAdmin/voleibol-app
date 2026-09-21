@@ -1,0 +1,217 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import type { CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
+
+export type ResultadoCompetitionService = { ok: true } | { ok: false; error: string }
+
+const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+type FilaCompeticion = {
+  id: string
+  equipo_id: string
+  proveedor_id: string
+  external_id: string
+  temporada_externa: string | null
+}
+
+/**
+ * Única capa de integración con proveedores de competición (issue #358,
+ * Fase A del análisis #356): recibe el `CompetitionProvider` ya construido
+ * (`ManualAdapter`/`CSVAdapter` hoy; `FMVBAdapter`/`RFEVBAdapter` más
+ * adelante, sin cambiar esta clase) — quién construye qué adaptador para
+ * qué proveedor es responsabilidad del llamante, no de este servicio.
+ *
+ * Autenticación resuelta internamente (`obtenerUsuarioActual()` + comprobar
+ * `es_admin()`), igual que `crearPartido`/`crearTemporada`
+ * (app/admin/temporadas/actions.ts): las tablas de competiciones no tienen
+ * política RLS de admin propia todavía (siguen en deny-all total,
+ * migrations/1790013705627_357-modelo-datos-competiciones.sql — llegará con
+ * #359), así que esta comprobación explícita es la única barrera real.
+ */
+export class CompetitionService {
+  constructor(private readonly provider: CompetitionProvider) {}
+
+  /** Vuelca `provider.listCompetitions()` en `catalogo_competiciones_proveedor` (upsert por `proveedor_id`/`temporada_externa`/`external_id`, ya `UNIQUE` en el esquema). */
+  async actualizarCatalogo(proveedorId: string, temporadaExterna: string): Promise<ResultadoCompetitionService> {
+    const usuarioId = await obtenerUsuarioActual()
+    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+    try {
+      const competiciones = await this.provider.listCompetitions(temporadaExterna)
+
+      const esAdmin = await conTransaccion(async (client) => {
+        const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+        if (!rows[0]?.es_admin) return false
+
+        for (const c of competiciones) {
+          await client.query(
+            `insert into catalogo_competiciones_proveedor
+               (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, actualizado_en)
+             values ($1, $2, $3, $4, $5, $6, $7, now())
+             on conflict (proveedor_id, temporada_externa, external_id)
+             do update set
+               categoria = excluded.categoria,
+               genero = excluded.genero,
+               division = excluded.division,
+               grupo = excluded.grupo,
+               actualizado_en = now()`,
+            [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo]
+          )
+        }
+        return true
+      }, usuarioId)
+
+      if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
+    }
+  }
+
+  /**
+   * Sincroniza una competición ya enlazada a un equipo: upsert de
+   * `partidos`/`eventos` (deduplicado por `external_id`, índice único
+   * `partidos_competicion_external_id_unico`), snapshot de `clasificaciones`
+   * (reemplazo completo) y registro en `historial_sincronizaciones_competicion`
+   * — tanto en éxito como en error, por eso el registro de fallo va en su
+   * propia transacción nueva: si el fallo ocurre a medio camino (p. ej. un
+   * INSERT de `partidos` inválido tras haber ya escrito varios), la
+   * transacción principal hace ROLLBACK completo (todo o nada) y esa
+   * segunda transacción es la única forma de dejar constancia del error sin
+   * perderla también.
+   */
+  async sincronizarCompeticion(competicionId: string): Promise<ResultadoCompetitionService> {
+    const usuarioId = await obtenerUsuarioActual()
+    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+    const previo = await conTransaccion(async (client) => {
+      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, competicion: null }
+
+      const { rows } = await client.query<FilaCompeticion>(
+        'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
+        [competicionId]
+      )
+      return { esAdmin: true as const, competicion: rows[0] ?? null }
+    }, usuarioId)
+
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!previo.competicion) return { ok: false, error: 'La competición no existe.' }
+    const competicion = previo.competicion
+
+    const ref: CompetitionRef = {
+      externalId: competicion.external_id,
+      temporadaExterna: competicion.temporada_externa ?? '',
+    }
+
+    try {
+      const [fixtures, resultados, clasificacion] = await Promise.all([
+        this.provider.getFixtures(ref),
+        this.provider.getResults(ref),
+        this.provider.getStandings(ref),
+      ])
+
+      await conTransaccion(async (client) => {
+        for (const fixture of fixtures) {
+          const { rows: existentes } = await client.query<{ id: string; evento_id: string }>(
+            'select id, evento_id from partidos where competicion_id = $1 and external_id = $2',
+            [competicionId, fixture.externalId]
+          )
+          const existente = existentes[0]
+
+          if (existente) {
+            await client.query('update eventos set fecha_hora = $1 where id = $2', [
+              fixture.fechaHoraISO,
+              existente.evento_id,
+            ])
+            await client.query(
+              'update partidos set rival = $1, es_local = $2, jornada = $3, lugar = $4 where id = $5',
+              [fixture.rival, fixture.esLocal, fixture.jornada, fixture.lugar, existente.id]
+            )
+          } else {
+            const { rows: eventoRows } = await client.query<{ id: string }>(
+              `insert into eventos (tipo, equipo_id, fecha_hora, estado)
+               values ('partido', $1, $2, 'pendiente')
+               returning id`,
+              [competicion.equipo_id, fixture.fechaHoraISO]
+            )
+            await client.query(
+              `insert into partidos (evento_id, rival, es_local, jornada, lugar, competicion_id, external_id, origen)
+               values ($1, $2, $3, $4, $5, $6, $7, 'sincronizado')`,
+              [eventoRows[0].id, fixture.rival, fixture.esLocal, fixture.jornada, fixture.lugar, competicionId, fixture.externalId]
+            )
+          }
+        }
+
+        const externalIdsFinalizados = resultados.filter((r) => r.finalizado).map((r) => r.externalId)
+        if (externalIdsFinalizados.length > 0) {
+          await client.query(
+            `update partidos set estado = 'finalizado' where competicion_id = $1 and external_id = any($2::text[])`,
+            [competicionId, externalIdsFinalizados]
+          )
+        }
+
+        await client.query('delete from clasificaciones where competicion_id = $1', [competicionId])
+        if (clasificacion.length > 0) {
+          const { rows: equipoRows } = await client.query<{ nombre: string }>('select nombre from equipos where id = $1', [
+            competicion.equipo_id,
+          ])
+          const nombreEquipoPropio = equipoRows[0]?.nombre.trim().toLowerCase()
+          for (const fila of clasificacion) {
+            const equipoIdPropio =
+              nombreEquipoPropio && fila.equipoNombre.trim().toLowerCase() === nombreEquipoPropio
+                ? competicion.equipo_id
+                : null
+            await client.query(
+              `insert into clasificaciones
+                 (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos)
+               values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              [
+                competicionId,
+                fila.equipoNombre,
+                equipoIdPropio,
+                fila.posicion,
+                fila.puntos,
+                fila.partidosJugados,
+                fila.partidosGanados,
+                fila.partidosPerdidos,
+              ]
+            )
+          }
+        }
+
+        await client.query(
+          `update competiciones
+             set estado_sync = 'sincronizado', ultima_sincronizacion_en = now(), ultimo_error = null, updated_at = now()
+           where id = $1`,
+          [competicionId]
+        )
+        await client.query(
+          `insert into historial_sincronizaciones_competicion (competicion_id, proveedor_id, resultado, detalle)
+           values ($1, $2, 'exito', $3)`,
+          [competicionId, competicion.proveedor_id, `${fixtures.length} partido(s), ${clasificacion.length} clasificado(s)`]
+        )
+      }, usuarioId)
+
+      return { ok: true }
+    } catch (error) {
+      const mensaje = (error as Error).message
+      try {
+        await conTransaccion(async (client) => {
+          await client.query(
+            `update competiciones set estado_sync = 'error', ultimo_error = $1, updated_at = now() where id = $2`,
+            [mensaje, competicionId]
+          )
+          await client.query(
+            `insert into historial_sincronizaciones_competicion (competicion_id, proveedor_id, resultado, detalle)
+             values ($1, $2, 'error', $3)`,
+            [competicionId, competicion.proveedor_id, mensaje]
+          )
+        }, usuarioId)
+      } catch {
+        // Si ni siquiera se puede dejar constancia del fallo, no hay más que hacer aquí.
+      }
+      return { ok: false, error: 'No se ha podido sincronizar: ' + mensaje }
+    }
+  }
+}
