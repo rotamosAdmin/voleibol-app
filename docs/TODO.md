@@ -54,7 +54,9 @@ Explicación breve del beneficio o del riesgo que resuelve.
 
 Desglosada en 4 issues tras el análisis `analysis/291-fase-5-mvp-ampliado`
 (issue #291): #345 (modelo de datos de `partidos` sobre `eventos`, patrón
-`sesiones`), #346 (administración), #347 (entrenador), #348 (cuadrante).
+`sesiones`, cerrada) y #346 (administración, cerrada — ver
+docs/CURRENT_STATE.md "Partidos (administración)"), #347 (entrenador) y
+#348 (cuadrante) siguen pendientes.
 
 Quedan fuera de esta fase (decidido en el análisis #291): resultado,
 marcador, acta y dorsal de juego. Issue #281 (épica #24, F-005.5) sigue
