@@ -400,14 +400,20 @@ comprueba con un `EXISTS` inline sobre `persona_roles` en vez de una
 función — no había ninguna reutilizable para "es entrenador o tutor" y el
 código de aplicación (`lib/operaciones/crearSolicitud.ts`) ya hace su
 propio chequeo explícito con `obtenerIdentidad()`/`tieneRol()`, que es la
-red de seguridad real. Alerta (issue #336) seguirá el mismo patrón: policy
-de INSERT propia por tipo, nunca ampliar las ya existentes. Desde la issue
+red de seguridad real. Desde la issue #336, una cuarta policy de INSERT
+("El sistema genera alertas", migración 1789983936135) cubre `tipo =
+'alerta'`: a diferencia de las otras tres, no la crea ninguna persona —
+exige `creador_id IS NULL` en vez de comprobar ningún rol, ya que la
+inserta el propio sistema (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`,
+corriendo por `lib/db/`, sin sujeción real a RLS, igual que el resto).
+Desde la issue
 #332, `operaciones` sí se escribe (triggers `crear_operacion_para_incidencia()`,
 `registrar_resolucion_incidencia()` y `borrar_operacion_de_incidencia()`
 sobre `incidencias`, los tres `SECURITY DEFINER`, mismo criterio que el
 resto de funciones de escritura — no pasan por estas policies;
-`crearTarea()`/`actualizarEstadoOperacion()` del issue #334 y
-`crearSolicitud()` del issue #335 tampoco, escriben vía `lib/db/`) y se lee
+`crearTarea()`/`actualizarEstadoOperacion()` del issue #334,
+`crearSolicitud()` del issue #335 y `detectarAlertasEntrenamientoInsuficiente()`
+del issue #336 tampoco, escriben vía `lib/db/`) y se lee
 (`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Sigue
 siendo tan decorativa como el resto de `lib/db/`: nada de esto pasa por
 PostgREST todavía, así que estas policies no han sido ejercitadas de
