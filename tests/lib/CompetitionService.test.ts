@@ -1,0 +1,293 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import { CompetitionService } from '@/lib/competiciones/CompetitionService'
+import { CSVAdapter } from '@/lib/competiciones/proveedores/CSVAdapter'
+import type {
+  ClasificacionDTO,
+  CompeticionCatalogoDTO,
+  CompetitionProvider,
+  FixtureDTO,
+  ResultadoDTO,
+} from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { accionComo } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+// Issue #358 (Fase A del análisis #356): CompetitionService recibe el
+// CompetitionProvider ya construido (inyección de dependencia, ver el plan
+// de la issue) — este stub sustituye a ManualAdapter/CSVAdapter en los
+// tests que necesitan controlar exactamente qué devuelve cada método
+// (clasificaciones, errores), sin depender del formato de un CSV real.
+class ProveedorPrueba implements CompetitionProvider {
+  constructor(
+    private readonly opciones: {
+      catalogo?: CompeticionCatalogoDTO[]
+      fixtures?: FixtureDTO[]
+      resultados?: ResultadoDTO[]
+      clasificacion?: ClasificacionDTO[]
+      errorEnFixtures?: string
+    } = {}
+  ) {}
+
+  async listCompetitions(): Promise<CompeticionCatalogoDTO[]> {
+    return this.opciones.catalogo ?? []
+  }
+
+  async getFixtures(): Promise<FixtureDTO[]> {
+    if (this.opciones.errorEnFixtures) throw new Error(this.opciones.errorEnFixtures)
+    return this.opciones.fixtures ?? []
+  }
+
+  async getResults(): Promise<ResultadoDTO[]> {
+    return this.opciones.resultados ?? []
+  }
+
+  async getStandings(): Promise<ClasificacionDTO[]> {
+    return this.opciones.clasificacion ?? []
+  }
+}
+
+async function crearEquipoDePrueba(): Promise<string> {
+  const nombre = `Equipo de prueba ${randomUUID()}`
+  const { data, error } = await admin.from('equipos').insert({ nombre }).select('id, nombre').single()
+  if (error || !data) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
+  limpieza.equipo(data.id as string)
+  return data.id as string
+}
+
+// Sembrado por la migración de la #357 (migrations/1790013705627_357-modelo-
+// datos-competiciones.sql) — no tiene un id fijo, hay que resolverlo por
+// `code`. Sirve como `proveedor_id` en todos los tests: qué adaptador
+// implementa de verdad la sincronización lo decide el `CompetitionProvider`
+// inyectado, no esta fila (ver "Inyección de dependencia" en el plan).
+async function obtenerProveedorManualId(): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor 'manual' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  proveedorId: string,
+  externalId: string,
+  temporadaExterna: string
+): Promise<string> {
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: externalId, temporada_externa: temporadaExterna })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  return limpieza.competicion(data.id as string)
+}
+
+describe('CompetitionService.actualizarCatalogo', () => {
+  it('vuelca listCompetitions en catalogo_competiciones_proveedor y una segunda llamada actualiza en vez de duplicar', async () => {
+    const proveedorId = await obtenerProveedorManualId()
+    const externalId = `cat-${randomUUID()}`
+    const temporadaExterna = `temporada-${randomUUID()}`
+
+    try {
+      const resultado1 = await accionComo('admin', () =>
+        new CompetitionService(
+          new ProveedorPrueba({
+            catalogo: [{ externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'A' }],
+          })
+        ).actualizarCatalogo(proveedorId, temporadaExterna)
+      )
+      expect(resultado1).toEqual({ ok: true })
+
+      const { data: filas1 } = await admin
+        .from('catalogo_competiciones_proveedor')
+        .select('grupo')
+        .eq('proveedor_id', proveedorId)
+        .eq('external_id', externalId)
+      expect(filas1).toHaveLength(1)
+      expect(filas1![0].grupo).toBe('A')
+
+      const resultado2 = await accionComo('admin', () =>
+        new CompetitionService(
+          new ProveedorPrueba({
+            catalogo: [{ externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'B' }],
+          })
+        ).actualizarCatalogo(proveedorId, temporadaExterna)
+      )
+      expect(resultado2).toEqual({ ok: true })
+
+      const { data: filas2 } = await admin
+        .from('catalogo_competiciones_proveedor')
+        .select('grupo')
+        .eq('proveedor_id', proveedorId)
+        .eq('external_id', externalId)
+      expect(filas2).toHaveLength(1)
+      expect(filas2![0].grupo).toBe('B')
+    } finally {
+      await admin.from('catalogo_competiciones_proveedor').delete().eq('proveedor_id', proveedorId).eq('external_id', externalId)
+    }
+  })
+})
+
+describe('CompetitionService.sincronizarCompeticion — fixtures (CSVAdapter)', () => {
+  it('crea eventos+partidos desde un CSV, deduplica por external_id en una segunda sincronización, y marca finalizado el partido jugado', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalIdPartido1 = `p1-${randomUUID()}`
+    const externalIdPartido2 = `p2-${randomUUID()}`
+    const csv =
+      'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' +
+      `${externalIdPartido1};Jornada 1;Rival Uno;local;2030-10-05;18:00;;no\n` +
+      `${externalIdPartido2};Jornada 2;Rival Dos;visitante;2030-10-12;19:30;Pabellón rival;si\n`
+
+    const servicio = new CompetitionService(new CSVAdapter(csv))
+    const resultado = await accionComo('admin', () => servicio.sincronizarCompeticion(competicionId))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: partidos } = await admin
+      .from('partidos')
+      .select('rival, es_local, lugar, jornada, external_id, estado, origen')
+      .eq('competicion_id', competicionId)
+    expect(partidos).toHaveLength(2)
+
+    const partido1 = partidos!.find((p) => p.external_id === externalIdPartido1)
+    expect(partido1?.rival).toBe('Rival Uno')
+    expect(partido1?.es_local).toBe(true)
+    expect(partido1?.jornada).toBe('Jornada 1')
+    expect(partido1?.origen).toBe('sincronizado')
+    expect(partido1?.estado).not.toBe('finalizado')
+
+    const partido2 = partidos!.find((p) => p.external_id === externalIdPartido2)
+    expect(partido2?.es_local).toBe(false)
+    expect(partido2?.lugar).toBe('Pabellón rival')
+    expect(partido2?.estado).toBe('finalizado')
+
+    // Segunda sincronización con el mismo CSV: no duplica (dedup por external_id)
+    const resultado2 = await accionComo('admin', () => servicio.sincronizarCompeticion(competicionId))
+    expect(resultado2).toEqual({ ok: true })
+    const { data: partidosTrasSegunda } = await admin.from('partidos').select('id').eq('competicion_id', competicionId)
+    expect(partidosTrasSegunda).toHaveLength(2)
+  })
+})
+
+describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => {
+  it('reemplaza el snapshot completo en cada sincronización', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const { data: equipo } = await admin.from('equipos').select('nombre').eq('id', equipoId).single()
+    const nombreEquipoPropio = equipo!.nombre as string
+
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          clasificacion: [
+            { equipoNombre: nombreEquipoPropio, posicion: 1, puntos: 10, partidosJugados: 4, partidosGanados: 4, partidosPerdidos: 0 },
+            { equipoNombre: 'Otro equipo', posicion: 2, puntos: 8, partidosJugados: 4, partidosGanados: 3, partidosPerdidos: 1 },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const { data: primeras } = await admin
+      .from('clasificaciones')
+      .select('equipo_nombre, equipo_id')
+      .eq('competicion_id', competicionId)
+    expect(primeras).toHaveLength(2)
+    expect(primeras!.find((f) => f.equipo_nombre === nombreEquipoPropio)?.equipo_id).toBe(equipoId)
+    expect(primeras!.find((f) => f.equipo_nombre === 'Otro equipo')?.equipo_id).toBeNull()
+
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          clasificacion: [
+            { equipoNombre: 'Solo este equipo', posicion: 1, puntos: 12, partidosJugados: 5, partidosGanados: 5, partidosPerdidos: 0 },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const { data: segundas } = await admin.from('clasificaciones').select('equipo_nombre').eq('competicion_id', competicionId)
+    expect(segundas).toHaveLength(1)
+    expect(segundas![0].equipo_nombre).toBe('Solo este equipo')
+  })
+})
+
+describe('CompetitionService.sincronizarCompeticion — auditoría', () => {
+  it('éxito: registra historial y actualiza estado_sync/ultima_sincronizacion_en', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const resultado = await accionComo('admin', () => new CompetitionService(new ProveedorPrueba({})).sincronizarCompeticion(competicionId))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: competicion } = await admin
+      .from('competiciones')
+      .select('estado_sync, ultima_sincronizacion_en, ultimo_error')
+      .eq('id', competicionId)
+      .single()
+    expect(competicion?.estado_sync).toBe('sincronizado')
+    expect(competicion?.ultima_sincronizacion_en).not.toBeNull()
+    expect(competicion?.ultimo_error).toBeNull()
+
+    const { data: historial } = await admin
+      .from('historial_sincronizaciones_competicion')
+      .select('resultado')
+      .eq('competicion_id', competicionId)
+    expect(historial).toHaveLength(1)
+    expect(historial![0].resultado).toBe('exito')
+  })
+
+  it('error: si el proveedor falla, no deja nada a medias, registra el fallo y deja estado_sync=error', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const resultado = await accionComo('admin', () =>
+      new CompetitionService(new ProveedorPrueba({ errorEnFixtures: 'CSV de prueba roto' })).sincronizarCompeticion(competicionId)
+    )
+    expect(resultado.ok).toBe(false)
+
+    const { data: competicion } = await admin
+      .from('competiciones')
+      .select('estado_sync, ultimo_error')
+      .eq('id', competicionId)
+      .single()
+    expect(competicion?.estado_sync).toBe('error')
+    expect(competicion?.ultimo_error).toContain('CSV de prueba roto')
+
+    const { data: partidos } = await admin.from('partidos').select('id').eq('competicion_id', competicionId)
+    expect(partidos).toHaveLength(0)
+
+    const { data: historial } = await admin
+      .from('historial_sincronizaciones_competicion')
+      .select('resultado, detalle')
+      .eq('competicion_id', competicionId)
+    expect(historial).toHaveLength(1)
+    expect(historial![0].resultado).toBe('error')
+    expect(historial![0].detalle).toContain('CSV de prueba roto')
+  })
+})
+
+describe('CompetitionService — permisos', () => {
+  it('un entrenador no puede sincronizar ni actualizar el catálogo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const resultadoSync = await accionComo('entrenadorPrincipal', () =>
+      new CompetitionService(new ProveedorPrueba({})).sincronizarCompeticion(competicionId)
+    )
+    expect(resultadoSync.ok).toBe(false)
+
+    const resultadoCatalogo = await accionComo('entrenadorPrincipal', () =>
+      new CompetitionService(new ProveedorPrueba({})).actualizarCatalogo(proveedorId, '2025-2026')
+    )
+    expect(resultadoCatalogo.ok).toBe(false)
+  })
+})
