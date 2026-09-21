@@ -7,6 +7,7 @@ import { formatoHora, marcasHoraCuadrante, posicionVertical, ALTURA_TOTAL_CUADRA
 
 type WeekGridMobileProps = {
   dias: CuadranteDia[]
+  mensajeVacio?: string
 }
 
 // Distancia mínima de arrastre horizontal, en píxeles, para contar como
@@ -28,7 +29,7 @@ const UMBRAL_SWIPE_PX = 40
  * documenta TrainingCard en docs/DESIGN.md §10 (un overflow-hidden se traga
  * el popover del entrenador, que es un hijo `absolute` fuera de la caja).
  */
-export default function WeekGridMobile({ dias }: WeekGridMobileProps) {
+export default function WeekGridMobile({ dias, mensajeVacio }: WeekGridMobileProps) {
   const indiceInicial = Math.max(
     0,
     dias.findIndex((d) => d.esHoy)
@@ -94,7 +95,7 @@ export default function WeekGridMobile({ dias }: WeekGridMobileProps) {
           ))}
         </div>
 
-        <DiaColumnaCuadrante dia={diaActual} className="border-l border-line" />
+        <DiaColumnaCuadrante dia={diaActual} className="border-l border-line" mensajeVacio={mensajeVacio} />
       </div>
     </div>
   )

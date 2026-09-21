@@ -5,6 +5,7 @@ export type { CuadranteDia, CuadranteEvento } from '@/components/ui/DiaColumnaCu
 
 type WeekGridDesktopProps = {
   dias: CuadranteDia[]
+  mensajeVacio?: string
 }
 
 /**
@@ -21,7 +22,7 @@ type WeekGridDesktopProps = {
  * usado también sin cambios desde app/admin/cuadrante (fuera de alcance de
  * la #219).
  */
-export default function WeekGridDesktop({ dias }: WeekGridDesktopProps) {
+export default function WeekGridDesktop({ dias, mensajeVacio }: WeekGridDesktopProps) {
   const marcasHora = marcasHoraCuadrante()
   const columnas = `3.5rem repeat(${dias.length}, minmax(0, 1fr))`
 
@@ -55,7 +56,7 @@ export default function WeekGridDesktop({ dias }: WeekGridDesktopProps) {
         </div>
 
         {dias.map((dia) => (
-          <DiaColumnaCuadrante key={dia.fecha} dia={dia} className="border-l border-line" />
+          <DiaColumnaCuadrante key={dia.fecha} dia={dia} className="border-l border-line" mensajeVacio={mensajeVacio} />
         ))}
       </div>
     </div>

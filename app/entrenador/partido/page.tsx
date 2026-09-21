@@ -88,8 +88,8 @@ export default async function PaginaPartidosEntrenador({
           equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
           colorFondo={colorLiga.fondo}
           colorBorde={colorLiga.borde}
-          pabellonNombre={partido.es_local ? partido.pabellon_nombre : null}
-          canchaNombre={partido.es_local ? partido.lugar ?? 'Visitante' : null}
+          pabellonNombre={partido.es_local ? partido.pabellon_nombre : partido.lugar ?? 'Visitante'}
+          canchaNombre={partido.es_local ? partido.cancha_nombre : null}
           entrenadorEtiqueta=""
           estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
         />

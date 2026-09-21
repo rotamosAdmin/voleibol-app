@@ -4,7 +4,8 @@ import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { construirFechaHora } from '@/lib/zonaHoraria'
-import { crearPartido, type DatosPartido } from '../actions'
+import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import { crearPartido, comprobarConflictoHorarioPartido, type DatosPartido } from '../actions'
 import type { EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
 
 const SIN_ENTRENADOR = ''
@@ -56,6 +57,44 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
       return
     }
 
+    setError(null)
+    setGuardando(true)
+
+    // Aviso no bloqueante (issue #348, mismo patrón que
+    // app/entrenador/puntual/page.tsx): un partido de visitante no tiene
+    // cancha propia del club, así que no hay nada que comprobar.
+    if (esLocal) {
+      const resultadoConflicto = await comprobarConflictoHorarioPartido(
+        canchaId,
+        construirFechaHora(fecha, hora),
+        DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
+        equipoId
+      )
+      if (!resultadoConflicto.ok) {
+        setGuardando(false)
+        setError(resultadoConflicto.error)
+        return
+      }
+      if (resultadoConflicto.conflictos.length > 0) {
+        const deCancha = resultadoConflicto.conflictos.filter((c) => c.motivo === 'cancha')
+        const deEquipo = resultadoConflicto.conflictos.filter((c) => c.motivo === 'equipo')
+        const avisos: string[] = []
+        if (deCancha.length > 0) {
+          avisos.push(
+            `Ya hay algo programado en esa cancha que se solapa: ${deCancha.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')}.`
+          )
+        }
+        if (deEquipo.length > 0) {
+          avisos.push(`Este equipo ya tiene otro compromiso a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otro sitio.`)
+        }
+        const seguro = confirm(`${avisos.join('\n')}\n\n¿Seguro que quieres crear igualmente el partido?`)
+        if (!seguro) {
+          setGuardando(false)
+          return
+        }
+      }
+    }
+
     const datos: DatosPartido = {
       equipoId,
       rival: rival.trim(),
@@ -68,8 +107,6 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
       entrenadorId: entrenadorId || null,
     }
 
-    setError(null)
-    setGuardando(true)
     const resultado = await crearPartido(datos)
     setGuardando(false)
 

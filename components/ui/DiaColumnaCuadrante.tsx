@@ -26,6 +26,8 @@ export type CuadranteDia = {
 type DiaColumnaCuadranteProps = {
   dia: CuadranteDia
   className?: string
+  /** Texto de día sin eventos — issue #348: "Sin entrenamientos." deja de ser preciso cuando también se muestran partidos. */
+  mensajeVacio?: string
 }
 
 /**
@@ -35,7 +37,7 @@ type DiaColumnaCuadranteProps = {
  * columnas) y WeekGridMobile (1 columna, issue #219) para no duplicar ese
  * cálculo ni el eje horario entre las dos vistas.
  */
-export default function DiaColumnaCuadrante({ dia, className = '' }: DiaColumnaCuadranteProps) {
+export default function DiaColumnaCuadrante({ dia, className = '', mensajeVacio = 'Sin entrenamientos.' }: DiaColumnaCuadranteProps) {
   const marcasHora = marcasHoraCuadrante()
   const carriles = calcularCarrilesEventos(dia.eventos)
 
@@ -53,7 +55,7 @@ export default function DiaColumnaCuadrante({ dia, className = '' }: DiaColumnaC
 
       {dia.eventos.length === 0 ? (
         <p className="absolute inset-0 flex items-center justify-center px-2 text-center font-body text-sm text-text-secondary">
-          Sin entrenamientos.
+          {mensajeVacio}
         </p>
       ) : (
         dia.eventos.map((evento) => {

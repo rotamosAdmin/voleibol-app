@@ -452,6 +452,17 @@ independientes que solo se presentan juntas. Solo se ofrece la fusión cuando
 hay exactamente un conflicto `'equipo'` — con más de uno se mantiene el aviso
 de solo lectura.
 
+**Issue #348:** `comprobar_conflicto_horario` gana 2 ramas más (mismo patrón
+`UNION ALL` que las de `sesiones`/`horarios_planificados`) contra `partidos`:
+un partido local ocupando `p_cancha_id` (motivo `'cancha'`) y el propio
+`p_equipo_id` con un partido a la vez en otro sitio, incluido uno de
+visitante sin `cancha_id` (motivo `'equipo'`). Se excluyen los partidos con
+`estado = 'cancelado'`, igual que las sesiones con `estado = 'cancelada'` —
+`aplazado`/`solicitud_aplazamiento` siguen contando como ocupando el hueco
+hasta que se reprograman de verdad. Usada por `crearPartido`/
+`actualizarPartido` (`app/admin/temporadas/actions.ts`) igual que ya la usa
+`crear_entrenamiento_puntual`: aviso no bloqueante, nunca impide guardar.
+
 **Issue #261:** mientras estén fusionados, los dos horarios se comportan
 como un único entrenamiento en todos los sentidos salvo el físico:
 
