@@ -1,0 +1,46 @@
+/**
+ * Contenido informativo (sin lógica ni escritura) del modal "Criterios de
+ * alerta" — issue #336: la única alerta autogenerada hoy es "entrenamiento
+ * insuficiente en la semana" (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`).
+ * Explica en lenguaje llano, sin nombrar tablas ni funciones, cuándo salta y
+ * cuándo no, para que un admin pueda decidir si el criterio le sirve o hace
+ * falta pedir un cambio — no hay ningún mínimo configurable en la app aparte
+ * del propio horario semanal de cada equipo.
+ */
+export default function ModalCriteriosAlerta() {
+  return (
+    <div className="flex flex-col gap-3 text-sm font-body text-ink">
+      <p>
+        Cada vez que se abre esta bandeja, la aplicación compara, equipo por
+        equipo, cuántos entrenamientos tenía planificados esta semana (según
+        su horario habitual) frente a cuántos aparecen ya registrados —
+        contando desde el lunes hasta <strong>ayer</strong> (hoy nunca
+        cuenta, para no avisar de una sesión que todavía no tocaba). Si el
+        equipo va por detrás de su propio horario, salta la alerta.
+      </p>
+
+      <div>
+        <p className="font-medium text-ink">No salta si:</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-text-secondary">
+          <li>El equipo no tiene un horario semanal definido — no hay con qué comparar.</li>
+          <li>Una sesión futura se cancela con antelación: ya queda justificada.</li>
+          <li>Es lunes: todavía no ha pasado ningún día de la semana que comprobar.</li>
+        </ul>
+      </div>
+
+      <div>
+        <p className="font-medium text-ink">Puede saltar sin que el equipo haya entrenado realmente de menos, si:</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-text-secondary">
+          <li>El entrenador no ha abierto la app ese día — la sesión no llega a registrarse aunque el entrenamiento se celebrara.</li>
+          <li>Se cancela una sesión ya registrada el mismo día, sea cual sea el motivo (entrenador, pabellón, clima, material, jugadores…).</li>
+        </ul>
+      </div>
+
+      <p className="text-text-secondary">
+        Hoy no existe ningún mínimo semanal configurable aparte del propio
+        horario de cada equipo — si este criterio no encaja con la realidad
+        del club, hace falta pedirlo como cambio.
+      </p>
+    </div>
+  )
+}

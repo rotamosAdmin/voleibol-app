@@ -94,7 +94,7 @@ describe('ModalOperacion — foto', () => {
   })
 })
 
-describe('ModalOperacion — resolver (solo tipo incidencia)', () => {
+describe('ModalOperacion — resolver (tipo incidencia)', () => {
   it('abierta: "Marcar resuelta" llama a actualizarEstadoIncidencia con "resuelta" y cierra+refresca', async () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarEstadoIncidencia).mockResolvedValue({ ok: true })
@@ -127,11 +127,31 @@ describe('ModalOperacion — resolver (solo tipo incidencia)', () => {
     expect(onGuardado).not.toHaveBeenCalled()
   })
 
-  it('para alerta, no ofrece resolver todavía (issue #336 sin resolver propio)', () => {
-    renderModal({ ...OPERACION_INCIDENCIA, tipo: 'alerta', incidenciaSubtipo: null })
+})
 
-    expect(screen.queryByRole('button', { name: 'Marcar resuelta' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reabrir' })).not.toBeInTheDocument()
+describe('ModalOperacion — resolver (tipo alerta, issue #336)', () => {
+  const OPERACION_ALERTA: Operacion = { ...OPERACION_INCIDENCIA, tipo: 'alerta', incidenciaSubtipo: null }
+
+  it('abierta: "Marcar resuelta" llama a actualizarEstadoOperacion (no actualizarEstadoIncidencia) y cierra+refresca', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoOperacion).mockResolvedValue({ ok: true })
+    const { onGuardado } = renderModal(OPERACION_ALERTA)
+
+    await usuario.click(screen.getByRole('button', { name: 'Marcar resuelta' }))
+
+    await waitFor(() => expect(onGuardado).toHaveBeenCalled())
+    expect(actualizarEstadoOperacion).toHaveBeenCalledWith('operacion-1', 'resuelta')
+    expect(actualizarEstadoIncidencia).not.toHaveBeenCalled()
+  })
+
+  it('resuelta: "Reabrir" llama a actualizarEstadoOperacion con "abierta"', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarEstadoOperacion).mockResolvedValue({ ok: true })
+    renderModal({ ...OPERACION_ALERTA, estado: 'resuelta' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Reabrir' }))
+
+    await waitFor(() => expect(actualizarEstadoOperacion).toHaveBeenCalledWith('operacion-1', 'abierta'))
   })
 })
 

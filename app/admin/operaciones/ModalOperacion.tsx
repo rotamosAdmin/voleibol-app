@@ -67,8 +67,9 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
     setErrorEstado(null)
     const nuevoEstado = operacion.estado === 'abierta' ? 'resuelta' : 'abierta'
     // incidencia sigue resolviéndose vía `incidencias.estado` (fuente de
-    // escritura real, docs/DATABASE.md); tarea (issue #334) y solicitud
-    // (issue #335) resuelven directamente sobre "operaciones".
+    // escritura real, docs/DATABASE.md); tarea (issue #334), solicitud
+    // (issue #335) y alerta (issue #336) resuelven directamente sobre
+    // "operaciones".
     const resultado =
       operacion.tipo === 'incidencia'
         ? await actualizarEstadoIncidencia(operacion.id, nuevoEstado)
@@ -125,10 +126,10 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
           </p>
         )}
 
-        {/* Resolver: incidencia, tarea (issue #334) y solicitud (issue
-            #335) ya tienen forma de resolverse; alerta (issue #336)
-            todavía no. */}
-        {(operacion.tipo === 'incidencia' || operacion.tipo === 'tarea' || operacion.tipo === 'solicitud') && (
+        {/* Resolver: los cuatro tipos ya se resuelven — incidencia sobre
+            `incidencias.estado` (propagado por trigger), el resto
+            directamente sobre `operaciones` vía actualizarEstadoOperacion(). */}
+        {(operacion.tipo === 'incidencia' || operacion.tipo === 'tarea' || operacion.tipo === 'solicitud' || operacion.tipo === 'alerta') && (
           <div className="border-t border-line pt-3">
             <SecondaryButton type="button" onClick={alternarEstado} disabled={cambiandoEstado} className="w-full">
               {operacion.estado === 'abierta' ? 'Marcar resuelta' : 'Reabrir'}

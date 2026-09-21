@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 /**
@@ -10,9 +11,11 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * operación — la gestión de incidencias, con fotos y subtipo incluidos,
  * vive ya aquí). Filas tipo 'incidencia' llegan sincronizadas desde
  * "incidencias" vía trigger (issue #332); tipo 'tarea' (issue #334) se
- * inserta ya directamente aquí desde `crearTarea()` — alerta/solicitud
- * (issues #335-336) llegarán con su propio código de escritura sin
- * necesitar más cambios en esta consulta.
+ * inserta ya directamente aquí desde `crearTarea()`; tipo 'solicitud' (issue
+ * #335) desde `crearSolicitud()`; tipo 'alerta' (issue #336) se genera aquí
+ * mismo, bajo demanda, justo antes de leer — sin `schedule` (cron) hasta
+ * desplegar a Vercel (docs/TODO.md), cargar la bandeja es el único momento
+ * viable hoy para recalcularla.
  */
 export default async function PaginaOperaciones() {
   const usuarioId = await obtenerUsuarioActual()
@@ -23,6 +26,8 @@ export default async function PaginaOperaciones() {
         if (!adminRows[0]?.es_admin) {
           return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'Solo un administrador puede ver esto' }
         }
+
+        await detectarAlertasEntrenamientoInsuficiente(client)
 
         const { rows } = await client.query(
           `select

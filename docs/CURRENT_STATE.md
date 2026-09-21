@@ -491,11 +491,10 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
     - Incidencia: `actualizarEstadoIncidencia` (trasladada desde la antigua
       `/admin/incidencias`) sigue escribiendo sobre `incidencias.estado`,
       que se propaga a `operaciones.estado` por trigger (issue #332)
-    - Tarea (issue #334) y solicitud (issue #335): `actualizarEstadoOperacion`
-      escribe directamente sobre `operaciones.estado`/`resuelta_en`/
-      `resuelta_por` — sin tabla propia ni trigger que lo propague, a
-      diferencia de incidencia
-    - Alerta (issue #336) no tiene todavía una forma propia de resolverse
+    - Tarea (issue #334), solicitud (issue #335) y alerta (issue #336):
+      `actualizarEstadoOperacion` escribe directamente sobre
+      `operaciones.estado`/`resuelta_en`/`resuelta_por` — sin tabla propia
+      ni trigger que lo propague, a diferencia de incidencia
   - Reasignar responsable/área, con el historial de reasignaciones de esa
     operación (`historial_operaciones_responsable`, issue #331 — sin
     función que la usara hasta esta issue)
@@ -511,10 +510,34 @@ directamente en `operaciones`, con `prioridad` ∈ {Alta, Media, Baja} o
 `NULL` (catálogo cerrado por `operaciones_prioridad_check`, migración
 1789749333249). `responsable_id` sigue siempre `NULL` al crearla (se asigna
 después, vía Reasignar) y `area_responsable` la elige quien la crea — salvo
-en tarea/solicitud (ver más abajo). Alerta (issue #336) sigue sin código de
-escritura propio — el filtro de área ya está preparado para restringir por
-rol cuando existan más roles con acceso operativo real (decisión del
-análisis #290: hoy todo cae en Admin).
+en tarea/solicitud/alerta (ver más abajo). El filtro de área ya está
+preparado para restringir por rol cuando existan más roles con acceso
+operativo real (decisión del análisis #290: hoy todo cae en Admin).
+
+Alerta (issue #336) es el cuarto y último tipo previsto para el MVP, y el
+único que no crea ninguna persona: `detectarAlertasEntrenamientoInsuficiente()`
+(`lib/operaciones/`) se ejecuta bajo demanda al cargar `/admin/operaciones`
+(sin `schedule`/cron hasta desplegar a Vercel, ver más abajo "Pendiente"),
+dentro de la misma transacción admin y antes de leer las operaciones. Por
+cada equipo compara, de lunes a ayer de la semana en curso, cuántas
+sesiones de `horarios_planificados` vigentes debían haber ocurrido (una
+sola por par fusionado, issue #259/#261, descontando las ya canceladas en
+`horarios_ocurrencias_canceladas`) contra los `eventos` de tipo
+`entrenamiento` no cancelados realmente ocurridos en esa ventana; si van
+por detrás, genera una alerta (`area_responsable = 'Dirección Técnica'`,
+`creador_id = NULL`, `equipo_id` del equipo afectado) — idempotente: no
+duplica si ya existe una para ese equipo esta semana (marcador fijo al
+inicio de `descripcion`). Se resuelve igual que tarea/solicitud, vía
+`actualizarEstadoOperacion()`. Policy de INSERT propia (`"El sistema genera
+alertas"`, migración 1789983936135) exige `creador_id IS NULL` en vez de
+comprobar un rol (`docs/DATABASE.md`).
+
+Dentro de la pestaña Alerta, un enlace "Criterios de alerta" (icono `Info`,
+`app/admin/operaciones/OperacionesExplorer.tsx`) abre un `Modal` con el
+detalle en lenguaje llano de cuándo salta y cuándo no
+(`ModalCriteriosAlerta.tsx`, sin lógica propia) — para que el admin pueda
+decidir si el criterio (comparar contra el propio horario del equipo, sin
+ningún mínimo configurable aparte) le sirve o hace falta pedir un cambio.
 
 Solicitud (issue #335) es el primer tipo que no crea un admin: solo
 entrenador o tutor puede enviarla (confirmado con el usuario — el análisis

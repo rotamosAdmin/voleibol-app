@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera } from 'lucide-react'
+import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera, Info } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -14,6 +14,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import Modal from '@/components/ui/Modal'
 import ModalOperacion from './ModalOperacion'
 import ModalNuevaTarea from './ModalNuevaTarea'
+import ModalCriteriosAlerta from './ModalCriteriosAlerta'
 
 export type OperacionRow = {
   id: string
@@ -124,6 +125,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
   const [busqueda, setBusqueda] = useState('')
   const [operacionSeleccionada, setOperacionSeleccionada] = useState<OperacionRow | null>(null)
   const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
+  const [modalCriteriosAbierto, setModalCriteriosAbierto] = useState(false)
 
   // Botón de alta solo con sentido en "Todas" o en la propia pestaña de
   // Tarea (issue #334): alerta (issue #336) sigue sin flujo de creación.
@@ -273,6 +275,17 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
         ]}
       />
 
+      {tipo === 'alerta' && (
+        <button
+          type="button"
+          onClick={() => setModalCriteriosAbierto(true)}
+          className="-mt-2 flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
+        >
+          <Info size={14} aria-hidden="true" />
+          Criterios de alerta
+        </button>
+      )}
+
       <FilterBar filtros={filtrosBarra} valores={filtros} onCambiar={(id, valor) => setFiltros((f) => ({ ...f, [id]: valor }))} resultados={operacionesFiltradas.length} />
 
       {error && <p className="text-sm font-body text-danger">No se han podido cargar las operaciones: {error}</p>}
@@ -318,6 +331,12 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
               router.refresh()
             }}
           />
+        </Modal>
+      )}
+
+      {modalCriteriosAbierto && (
+        <Modal titulo="Criterios de alerta" onCerrar={() => setModalCriteriosAbierto(false)}>
+          <ModalCriteriosAlerta />
         </Modal>
       )}
     </div>
