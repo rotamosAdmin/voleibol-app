@@ -28,6 +28,43 @@ function validarDatosPartido(datos: DatosPartido): string | null {
   return null
 }
 
+export type ConflictoHorarioPartido = { sesion_id: string | null; equipo_nombre: string; hora_texto: string; motivo: 'cancha' | 'equipo' }
+
+/**
+ * Comprobación de conflicto de cancha para un partido local (issue #348) —
+ * mismo patrón que `comprobarConflictoHorarioPuntual`
+ * (app/entrenador/puntual/actions.ts), pero para el alta/edición de
+ * partidos: `comprobar_conflicto_horario()` ya cubre también `partidos`
+ * (docs/DATABASE.md). Un partido de visitante no tiene cancha propia — el
+ * llamante no debe invocar esto si `esLocal` es `false`. Devuelve
+ * `sesion_id` (pese al nombre, la fila también puede venir de un partido —
+ * ver el comentario de la función SQL) para que, al editar, el llamante
+ * pueda descartar el propio partido de sus resultados.
+ */
+export async function comprobarConflictoHorarioPartido(
+  canchaId: string,
+  fechaHoraISO: string,
+  duracionMinutos: number,
+  equipoId: string
+): Promise<{ ok: true; conflictos: ConflictoHorarioPartido[] } | { ok: false; error: string }> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const conflictos = await conTransaccion(async (client) => {
+      const { rows } = await client.query<ConflictoHorarioPartido>(
+        'select sesion_id, equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, fechaHoraISO, duracionMinutos, equipoId]
+      )
+      return rows
+    }, usuarioId)
+
+    return { ok: true, conflictos }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
+  }
+}
+
 /**
  * `temporadas.activa` tiene `DEFAULT true` (issue #248 — pensado solo para la
  * fila sembrada en la propia migración), así que toda alta nueva debe fijar

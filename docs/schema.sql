@@ -676,7 +676,40 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
       select 1 from horarios_ocurrencias_canceladas hoc
       where hoc.horario_planificado_id = h.id
         and hoc.fecha = dc.fecha_ocurrencia
-    );
+    )
+
+  union all
+
+  -- Issue #348: un partido programado en esta cancha también ocupa el hueco
+  -- — mismo criterio que la 1ª rama, pero contra "partidos". Un partido de
+  -- visitante (es_local = false) no tiene eventos.cancha_id, así que
+  -- e.cancha_id = p_cancha_id ya lo excluye sin comprobar es_local aparte.
+  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
+  from partidos pa
+  join eventos e on e.id = pa.evento_id
+  join equipos eq on eq.id = e.equipo_id
+  where e.cancha_id = p_cancha_id
+    and pa.estado <> 'cancelado'
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+
+  union all
+
+  -- Issue #348: el propio equipo (p_equipo_id) ya tiene un partido a la vez
+  -- en otro sitio — a diferencia de la rama 'equipo' de sesiones, aquí SÍ
+  -- puede haber e.cancha_id nulo (partido de visitante) y sigue siendo un
+  -- conflicto real para el equipo, así que se usa "is distinct from" en vez
+  -- de "<>" (que con NULL no compara como true).
+  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
+  from partidos pa
+  join eventos e on e.id = pa.evento_id
+  join equipos eq on eq.id = e.equipo_id
+  where p_equipo_id is not null
+    and e.equipo_id = p_equipo_id
+    and e.cancha_id is distinct from p_cancha_id
+    and pa.estado <> 'cancelado'
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90));
 $$;
 
 

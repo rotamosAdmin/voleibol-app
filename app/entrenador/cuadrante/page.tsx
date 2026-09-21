@@ -8,6 +8,8 @@ import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
+import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import WeekGrid from '@/components/ui/WeekGrid'
@@ -85,7 +87,7 @@ export default async function PaginaCuadranteEntrenador({
 
   const { data: entrenadoresFiltro } = await supabase.rpc('entrenadores_activos')
 
-  const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, error: errorHorarios } =
+  const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, error: errorHorarios } =
     await conTransaccion(async (client) => {
       const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string }>(
         'select id, nombre from pabellones order by nombre'
@@ -157,7 +159,45 @@ export default async function PaginaCuadranteEntrenador({
           )
         : { rows: [] as any[] }
 
-      return { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, error: null as { message: string } | null }
+      // Issue #348: partidos propios de la semana — mismo filtro que la
+      // policy real de SELECT de "partidos" (entrenador_id =
+      // app_current_user_id() o admin), replicada a mano porque
+      // conTransaccion no hereda RLS (techdebt #171).
+      const { rows: esAdminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      const esAdmin = esAdminRows[0]?.es_admin ?? false
+      const { rows: partidosRows } = await client.query(
+        `select
+           pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, pa.entrenador_id,
+           e.fecha_hora, e.duracion_minutos,
+           eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+           ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre
+         from partidos pa
+         join eventos e on e.id = pa.evento_id
+         join equipos eq on eq.id = e.equipo_id
+         left join canchas ca on ca.id = e.cancha_id
+         left join pabellones pab on pab.id = ca.pabellon_id
+         where e.fecha_hora >= $1 and e.fecha_hora < $2
+           and (pa.entrenador_id = $3 or $4)`,
+        [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`, usuarioId, esAdmin]
+      )
+      const partidos = partidosRows.map((p: any) => ({
+        id: p.id,
+        rival: p.rival,
+        es_local: p.es_local,
+        lugar: p.lugar,
+        jornada: p.jornada,
+        competicion: p.competicion,
+        estado: p.estado,
+        entrenador_id: p.entrenador_id,
+        fecha_hora: p.fecha_hora,
+        duracion_minutos: p.duracion_minutos,
+        equipos: {
+          nombre: p.equipo_nombre, tipo_liga: p.equipo_tipo_liga, categoria: p.equipo_categoria,
+        },
+        canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
+      }))
+
+      return { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, error: null as { message: string } | null }
     }, usuarioId)
 
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
@@ -197,6 +237,7 @@ export default async function PaginaCuadranteEntrenador({
           p.equipo_entrenador_secundario_id,
           p.entrenador_real_id,
         ]),
+        ...(partidos ?? []).map((p: any) => p.entrenador_id),
       ].filter(Boolean)
     ),
   ]
@@ -276,6 +317,35 @@ export default async function PaginaCuadranteEntrenador({
       entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
       entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
       cancha: { id: (s as any).cancha_id, nombre: (s as any).cancha_nombre, pabellones: { id: (s as any).pabellon_id, nombre: (s as any).pabellon_nombre } },
+    })
+  }
+
+  // Partidos agrupados por fecha (YYYY-MM-DD) — issue #348. La duración es
+  // siempre una estimación (ver lib/duracionPartido.ts): un partido no
+  // guarda `eventos.duracion_minutos`.
+  const partidosPorFecha = new Map<string, any[]>()
+  for (const p of partidos ?? []) {
+    const fecha = (p as any).fecha_hora.slice(0, 10)
+    if (!partidosPorFecha.has(fecha)) partidosPorFecha.set(fecha, [])
+    const entrenadorId = (p as any).entrenador_id ?? null
+    const inicio = new Date((p as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = (p as any).duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
+    const fin = minutosAHora(aMinutos(inicio) + duracionMin)
+    partidosPorFecha.get(fecha)!.push({
+      id: p.id,
+      hora: `${inicio}–${fin}`,
+      inicioMinutos: aMinutos(inicio),
+      finMinutos: aMinutos(inicio) + duracionMin,
+      duracionMin,
+      tipo: 'partido' as const,
+      equipo: (p as any).equipos,
+      rival: (p as any).rival,
+      esLocal: (p as any).es_local,
+      lugar: (p as any).lugar,
+      estado: (p as any).estado,
+      entrenadorId,
+      entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
+      cancha: (p as any).canchas,
     })
   }
 
@@ -368,7 +438,11 @@ export default async function PaginaCuadranteEntrenador({
         }
       })
 
-    const todas = [...recurrentesDelDia, ...(puntualesPorFecha.get(fecha) ?? [])]
+    const todas = [
+      ...recurrentesDelDia,
+      ...(puntualesPorFecha.get(fecha) ?? []),
+      ...(mostrarPartidos ? partidosPorFecha.get(fecha) ?? [] : []),
+    ]
 
     return todas.filter((e: any) => {
       if (pabellonFiltro && e.cancha?.pabellones?.id !== pabellonFiltro) return false
@@ -402,10 +476,12 @@ export default async function PaginaCuadranteEntrenador({
         </div>
       ),
       eventos: entradas.map((e) => {
+        const esPartido = e.tipo === 'partido'
         const puedeActuar =
-          usuarioId === e.equipo?.entrenador_principal_id ||
-          usuarioId === e.equipo?.entrenador_secundario_id ||
-          usuarioId === e.entrenadorId
+          !esPartido &&
+          (usuarioId === e.equipo?.entrenador_principal_id ||
+            usuarioId === e.equipo?.entrenador_secundario_id ||
+            usuarioId === e.entrenadorId)
         const contexto = {
           equipoNombre: e.equipo?.nombre ?? '—',
           pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
@@ -427,17 +503,26 @@ export default async function PaginaCuadranteEntrenador({
             <TrainingCard
               horaInicio={e.hora.split('–')[0]}
               horaRango={e.hora}
-              equipoNombre={e.equipo?.nombre ?? '—'}
-              pabellonNombre={e.cancha?.pabellones?.nombre ?? null}
-              canchaNombre={e.canchaNombre ?? e.cancha?.nombre ?? null}
+              equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
+              pabellonNombre={esPartido ? (e.esLocal ? e.cancha?.pabellones?.nombre ?? null : e.lugar) : e.cancha?.pabellones?.nombre ?? null}
+              canchaNombre={esPartido ? (e.esLocal ? e.cancha?.nombre ?? null : null) : e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={
-                e.entrenadorRol + (e.entrenadorRol !== 'Sin asignar' ? `: ${e.entrenadorNombre ?? '—'}` : '')
+                esPartido
+                  ? e.entrenadorId
+                    ? `Entrenador: ${e.entrenadorNombre ?? '—'}`
+                    : 'Sin asignar'
+                  : e.entrenadorRol + (e.entrenadorRol !== 'Sin asignar' ? `: ${e.entrenadorNombre ?? '—'}` : '')
               }
               esPuntual={e.tipo === 'puntual'}
-              cancelada={e.cancelada}
-              motivoCancelacion={e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
+              cancelada={esPartido ? e.estado === 'cancelado' : e.cancelada}
+              motivoCancelacion={!esPartido && e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
+              estadoBadge={
+                esPartido ? (
+                  <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[e.estado] ?? e.estado} tono={TONO_ESTADO_PARTIDO[e.estado] ?? 'neutral'} />
+                ) : undefined
+              }
               acciones={
                 puedeActuar ? (
                   e.cancelada ? (
@@ -490,7 +575,10 @@ export default async function PaginaCuadranteEntrenador({
 
       <LeyendaTiposLiga />
 
-      <WeekGrid dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)} />
+      <WeekGrid
+        dias={mostrarPartidos ? dias : dias.filter((d) => !d.esFinDeSemana)}
+        mensajeVacio={mostrarPartidos ? 'Sin entrenamientos ni partidos.' : undefined}
+      />
     </div>
   )
 }

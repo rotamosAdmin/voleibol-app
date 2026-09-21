@@ -3,6 +3,7 @@ import WeekGridMobile from '@/components/ui/WeekGridMobile'
 
 type WeekGridProps = {
   dias: CuadranteDia[]
+  mensajeVacio?: string
 }
 
 /**
@@ -22,14 +23,14 @@ type WeekGridProps = {
  * issue (antes quedaba fuera de alcance de la #219, ver docs/DESIGN.md
  * §11: Admin no mostraba ninguna navegación utilizable en móvil).
  */
-export default function WeekGrid({ dias }: WeekGridProps) {
+export default function WeekGrid({ dias, mensajeVacio }: WeekGridProps) {
   return (
     <>
       <div className="hidden md:block">
-        <WeekGridDesktop dias={dias} />
+        <WeekGridDesktop dias={dias} mensajeVacio={mensajeVacio} />
       </div>
       <div className="md:hidden">
-        <WeekGridMobile dias={dias} />
+        <WeekGridMobile dias={dias} mensajeVacio={mensajeVacio} />
       </div>
     </>
   )

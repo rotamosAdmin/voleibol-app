@@ -8,7 +8,8 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { formatoFecha } from '@/lib/formatoFecha'
-import { actualizarPartido, cambiarEstadoPartido, type DatosPartido } from '../actions'
+import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido, type DatosPartido } from '../actions'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { PartidoRow, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
 
@@ -78,6 +79,45 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       return
     }
 
+    setError(null)
+    setGuardando(true)
+
+    // Aviso no bloqueante (issue #348, mismo patrón que FormularioPartido) —
+    // se descarta el propio partido de los conflictos (comprobar_conflicto_
+    // horario no sabe que esta fila es la que se está editando).
+    if (esLocal) {
+      const resultadoConflicto = await comprobarConflictoHorarioPartido(
+        canchaId,
+        construirFechaHora(fecha, hora),
+        DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
+        equipoId
+      )
+      if (!resultadoConflicto.ok) {
+        setGuardando(false)
+        setError(resultadoConflicto.error)
+        return
+      }
+      const conflictosAjenos = resultadoConflicto.conflictos.filter((c) => c.sesion_id !== partido.id)
+      if (conflictosAjenos.length > 0) {
+        const deCancha = conflictosAjenos.filter((c) => c.motivo === 'cancha')
+        const deEquipo = conflictosAjenos.filter((c) => c.motivo === 'equipo')
+        const avisos: string[] = []
+        if (deCancha.length > 0) {
+          avisos.push(
+            `Ya hay algo programado en esa cancha que se solapa: ${deCancha.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')}.`
+          )
+        }
+        if (deEquipo.length > 0) {
+          avisos.push(`Este equipo ya tiene otro compromiso a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otro sitio.`)
+        }
+        const seguro = confirm(`${avisos.join('\n')}\n\n¿Seguro que quieres guardar igualmente?`)
+        if (!seguro) {
+          setGuardando(false)
+          return
+        }
+      }
+    }
+
     const datos: DatosPartido = {
       equipoId,
       rival: rival.trim(),
@@ -90,8 +130,6 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       entrenadorId: entrenadorId || null,
     }
 
-    setError(null)
-    setGuardando(true)
     const resultado = await actualizarPartido(partido.id, datos)
     setGuardando(false)
 

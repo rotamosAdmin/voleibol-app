@@ -265,6 +265,105 @@ describe('PaginaCuadranteAdmin', () => {
   })
 })
 
+describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
+  async function crearPartidoDePrueba(datos: {
+    equipoId: string
+    canchaId: string | null
+    fechaHora: string
+    esLocal: boolean
+    lugar?: string | null
+    rival?: string
+    estado?: string
+  }): Promise<{ id: string; rival: string }> {
+    const rival = datos.rival ?? `Rival de prueba ${randomUUID()}`
+    const { data: evento, error: errorEvento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: datos.equipoId, cancha_id: datos.canchaId, fecha_hora: datos.fechaHora })
+      .select('id')
+      .single()
+    if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de partido de prueba')
+
+    const { data, error } = await admin
+      .from('partidos')
+      .insert({
+        evento_id: evento.id,
+        rival,
+        es_local: datos.esLocal,
+        lugar: datos.esLocal ? null : datos.lugar ?? 'Pabellón del rival de prueba',
+        estado: datos.estado ?? 'confirmado',
+      })
+      .select('id')
+      .single()
+    if (error || !data) throw error ?? new Error('No se pudo crear el partido de prueba')
+    return { id: data.id, rival }
+  }
+
+  it('un admin ve un partido local de esta semana con "Mostrar partidos" activo', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { rival } = await crearPartidoDePrueba({
+      equipoId,
+      canchaId,
+      fechaHora: construirFechaHora(hoy, '18:00'),
+      esLocal: true,
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(true)
+    expect(contieneTexto(elemento, 'Confirmado')).toBe(true)
+  })
+
+  it('sin "Mostrar partidos" activo, el partido no aparece en el cuadrante', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { rival } = await crearPartidoDePrueba({
+      equipoId,
+      canchaId,
+      fechaHora: construirFechaHora(hoy, '18:00'),
+      esLocal: true,
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(false)
+  })
+
+  it('un partido de visitante muestra el lugar en texto libre, no un pabellón del club', async () => {
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const lugar = `Pabellón visitante de prueba ${randomUUID()}`
+    await crearPartidoDePrueba({
+      equipoId,
+      canchaId: null,
+      fechaHora: construirFechaHora(hoy, '18:00'),
+      esLocal: false,
+      lugar,
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    expect(contieneTexto(elemento, lugar)).toBe(true)
+  })
+})
+
 describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
   it('un admin ve la ficha de un equipo, con su entrenador principal y sus horarios', async () => {
     const idPrincipal = (

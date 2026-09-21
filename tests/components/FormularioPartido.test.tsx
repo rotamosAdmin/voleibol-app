@@ -1,0 +1,116 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import FormularioPartido from '@/app/admin/temporadas/[id]/FormularioPartido'
+import { construirFechaHora } from '@/lib/zonaHoraria'
+import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/actions'
+
+// Issue #348: comprobación de conflicto de cancha al dar de alta un partido
+// local — mismo patrón de test que PaginaEntrenamientoPuntual.test.tsx
+// (aviso no bloqueante vía confirm(), sin bloquear el guardado).
+
+vi.mock('@/app/admin/temporadas/actions', () => ({
+  crearPartido: vi.fn(),
+  comprobarConflictoHorarioPartido: vi.fn(),
+}))
+
+const EQUIPO = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
+const PABELLON = { id: 'pab-1', nombre: 'Benlliure', canchas: [{ id: 'cancha-1', nombre: 'Pista 1' }] }
+
+async function completarFormularioLocalValido(usuario: ReturnType<typeof userEvent.setup>) {
+  fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
+  fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
+  fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
+  await usuario.selectOptions(screen.getByLabelText('Pabellón'), PABELLON.id)
+  await usuario.selectOptions(screen.getByLabelText('Cancha'), 'cancha-1')
+}
+
+describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
+  beforeEach(() => {
+    vi.mocked(crearPartido).mockReset()
+    vi.mocked(comprobarConflictoHorarioPartido).mockReset()
+  })
+
+  it('partido de visitante: no comprueba conflicto (no tiene cancha propia)', async () => {
+    const usuario = userEvent.setup()
+    const onCreado = vi.fn()
+    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+
+    fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
+    await usuario.selectOptions(screen.getByLabelText('Sede'), 'visitante')
+    fireEvent.change(screen.getByLabelText('Lugar'), { target: { value: 'Pabellón del rival' } })
+
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(comprobarConflictoHorarioPartido).not.toHaveBeenCalled()
+    expect(crearPartido).toHaveBeenCalledWith(
+      expect.objectContaining({ esLocal: false, lugar: 'Pabellón del rival', canchaId: null })
+    )
+  })
+
+  it('partido local sin conflicto: comprueba disponibilidad con la duración por defecto y crea directamente', async () => {
+    const usuario = userEvent.setup()
+    const onCreado = vi.fn()
+    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    await completarFormularioLocalValido(usuario)
+
+    vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(comprobarConflictoHorarioPartido).toHaveBeenCalledWith(
+      'cancha-1',
+      construirFechaHora('2099-06-15', '18:00'),
+      DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
+      EQUIPO.id
+    )
+    expect(crearPartido).toHaveBeenCalled()
+  })
+
+  it('partido local con conflicto y se confirma: crea igualmente el partido', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    const onCreado = vi.fn()
+    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    await completarFormularioLocalValido(usuario)
+
+    vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({
+      ok: true,
+      conflictos: [{ sesion_id: 'sesion-1', equipo_nombre: 'Infantil B', hora_texto: '18:00', motivo: 'cancha' }],
+    })
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 18:00'))
+    expect(crearPartido).toHaveBeenCalled()
+  })
+
+  it('partido local con conflicto y se cancela: no crea nada', async () => {
+    const usuario = userEvent.setup()
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    const onCreado = vi.fn()
+    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    await completarFormularioLocalValido(usuario)
+
+    vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({
+      ok: true,
+      conflictos: [{ sesion_id: 'sesion-1', equipo_nombre: 'Infantil B', hora_texto: '18:00', motivo: 'cancha' }],
+    })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled())
+    expect(crearPartido).not.toHaveBeenCalled()
+    expect(onCreado).not.toHaveBeenCalled()
+  })
+})

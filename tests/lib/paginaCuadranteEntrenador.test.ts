@@ -136,4 +136,40 @@ describe('PaginaCuadranteEntrenador', () => {
     )
     expect(contieneTexto(comoPrincipal, 'Climatología adversa')).toBe(true)
   })
+
+  // Issue #348: partidos.entrenador_id = app_current_user_id() (RLS real,
+  // replicada a mano — conTransaccion no la hereda, techdebt #171).
+  it('un entrenador ve su propio partido con "Mostrar partidos" activo, pero no el de otro entrenador', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const fechaLunes = fechaLunesDeEstaSemana()
+    const rival = `Rival de prueba ${randomUUID()}`
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(fechaLunes, '18:00') })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({
+      evento_id: evento!.id,
+      rival,
+      entrenador_id: idPrincipal,
+      es_local: true,
+      estado: 'confirmado',
+    })
+
+    const comoPrincipal = await accionComo('entrenadorPrincipal', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    expect(contieneTexto(comoPrincipal, `${nombreEquipo} vs ${rival}`)).toBe(true)
+
+    const comoAjeno = await accionComo('entrenadorAjeno', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    expect(contieneTexto(comoAjeno, `${nombreEquipo} vs ${rival}`)).toBe(false)
+  })
 })

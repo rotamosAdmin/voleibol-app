@@ -87,6 +87,40 @@ async function crearSesionDePrueba(datos: {
   return data
 }
 
+/** Partido (issue #345/#348): evento_id propio, no cuelga de "sesiones". */
+async function crearPartidoDePrueba(datos: {
+  equipoId: string
+  canchaId: string | null
+  fechaHora: string
+  esLocal?: boolean
+  estado?: string
+}): Promise<{ id: string }> {
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'partido',
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      fecha_hora: datos.fechaHora,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de partido de prueba')
+
+  const { data, error } = await admin
+    .from('partidos')
+    .insert({
+      evento_id: evento.id,
+      rival: `Rival de prueba ${randomUUID()}`,
+      es_local: datos.esLocal ?? true,
+      estado: datos.estado ?? 'confirmado',
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw error ?? new Error('No se pudo crear el partido de prueba')
+  return data
+}
+
 // --- Tests -------------------------------------------------------------
 
 describe('comprobar_conflicto_horario', () => {
@@ -221,5 +255,106 @@ describe('comprobar_conflicto_horario', () => {
 
     expect(error).toBeNull()
     expect(data?.[0]?.hora_texto).toBe('19:00')
+  })
+})
+
+describe('comprobar_conflicto_horario — partidos (issue #348)', () => {
+  it('un partido local ya programado en esa cancha cuenta como conflicto, motivo "cancha"', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+
+    const partido = await crearPartidoDePrueba({ equipoId, canchaId, fechaHora: '2026-06-15T10:00:00.000Z' })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string; equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-06-15T10:30:00.000Z', 90] // se solapa
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    const fila = data?.find((f) => f.sesion_id === partido.id)
+    expect(fila).toBeDefined()
+    expect(fila?.equipo_nombre).toBe(nombreEquipo)
+    expect(fila?.motivo).toBe('cancha')
+  })
+
+  it('no cuenta un partido cancelado como conflicto', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const partido = await crearPartidoDePrueba({
+      equipoId,
+      canchaId,
+      fechaHora: '2026-06-15T10:00:00.000Z',
+      estado: 'cancelado',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-06-15T10:30:00.000Z', 90]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data?.some((f) => f.sesion_id === partido.id)).toBe(false)
+  })
+
+  it('con p_equipo_id, detecta que el propio equipo ya tiene un partido a la vez en OTRA cancha, con motivo "equipo"', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+    const inicio = Date.now() + 60 * 60_000
+
+    await crearPartidoDePrueba({ equipoId, canchaId: otraCanchaId, fechaHora: new Date(inicio).toISOString() })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.equipo_nombre).toBe(nombreEquipo)
+    expect(data?.[0]?.motivo).toBe('equipo')
+  })
+
+  it('con p_equipo_id, un partido de VISITANTE del propio equipo (sin cancha_id) también cuenta como conflicto "equipo"', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+    const inicio = Date.now() + 60 * 60_000
+
+    await crearPartidoDePrueba({
+      equipoId,
+      canchaId: null,
+      fechaHora: new Date(inicio).toISOString(),
+      esLocal: false,
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, new Date(inicio + 30 * 60_000).toISOString(), 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.equipo_nombre).toBe(nombreEquipo)
+    expect(data?.[0]?.motivo).toBe('equipo')
   })
 })

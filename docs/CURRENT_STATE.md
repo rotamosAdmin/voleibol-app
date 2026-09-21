@@ -244,6 +244,24 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Visualización del entrenador real de cada sesión
 - Partidos propios (ver "Partidos (entrenador)")
 
+### Partidos en el cuadrante (issue #348)
+
+Filtro "Mostrar partidos" de `FiltrosCuadrante` (antes placeholder, solo
+afectaba a la visibilidad de fines de semana sin eventos): con él activo,
+los partidos de la semana se mezclan con los entrenamientos, reutilizando
+`TrainingCard`/`WeekGrid`/`DiaColumnaCuadrante` sin variante nueva —
+`equipoNombre` como "Equipo vs Rival", sede real si es local o el `lugar`
+en texto libre si es visitante, `estadoBadge` con el catálogo de 6 estados
+de `partidos` (primer uso de esa prop en `disposicion="cuadrante"`), y
+tachado solo si `estado = 'cancelado'` (no en aplazado/solicitud). Admin ve
+los partidos de todos los equipos; Entrenador solo los suyos
+(`partidos.entrenador_id`, misma restricción que la RLS real, replicada a
+mano por `conTransaccion` — techdebt #171). Sin acciones en la tarjeta: la
+gestión sigue en `/admin/temporadas/[id]` y `/entrenador/partido/[id]`. La
+duración usada para posicionar la tarjeta es una estimación fija
+(`lib/duracionPartido.ts`, 120 min) — un partido no guarda
+`eventos.duracion_minutos`.
+
 ---
 
 # Administración
@@ -316,7 +334,7 @@ activar/desactivar de esta issue se dejó deliberadamente sin ningún estado
 
 **Estado:** Implementado (issue #346, Fase 5 núcleo del análisis funcional
 #239) — modelo de datos en #345, interfaz de Entrenador en #347 (ver más
-abajo), todavía sin interfaz en el cuadrante (#348)
+abajo), en el cuadrante desde el #348 (ver "Cuadrante semanal")
 
 Sección "Partidos" dentro de `/admin/temporadas/[id]` (`PartidosDeTemporada`)
 — sin ruta ni entrada de menú propia: un partido cuelga siempre de un
@@ -336,9 +354,10 @@ así que se gestiona ahí, no en una sección global:
   programación, confirmado, finalizado, solicitud de aplazamiento, aplazado,
   cancelado. El estado de `partidos` es independiente del `estado` de
   calendario en `eventos` (mismo criterio que `sesiones`, docs/DATABASE.md)
-- Sin detección de conflictos de cancha al crear/editar un partido local
-  (fuera de alcance de la #346 según el análisis #291 — queda para el
-  cuadrante, #348)
+- Detección de conflictos de cancha al crear/editar un partido local (issue
+  #348): mismo aviso no bloqueante que un entrenamiento puntual, contra
+  entrenamientos y contra otros partidos (`comprobar_conflicto_horario`
+  ampliada, docs/DATABASE.md §Horarios)
 - Sin campos de balones en esta interfaz (`balones_entregados`/
   `todos_devueltos`/`tipo_balon` de `partidos`): son operativos del día del
   partido, para la interfaz de Entrenador (#347), no para esta alta
@@ -371,8 +390,7 @@ así que se gestiona ahí, no en una sección global:
     el entrenador dueño del partido
   - Reportar incidencia: mismo enlace ya soportado desde la #332
     (`/entrenador/incidencia/nueva?partidoId=`)
-- Sin resultado/marcador/acta (fuera de alcance del análisis #291) ni
-  detección de conflictos de cancha (issue #348, cuadrante)
+- Sin resultado/marcador/acta (fuera de alcance del análisis #291)
 
 ---
 
