@@ -11,14 +11,14 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 
 /**
  * Borra un equipo de prueba, junto con todo lo que impediría borrarlo por FK
- * ON DELETE RESTRICT (sesiones, partidos, horarios_planificados,
- * equipo_jugadores). El resto de dependientes (historial_balones,
- * historial_reasignaciones, historial_cancelaciones, incidencias con
- * sesion_id/partido_id, equipo_jugador_posiciones,
+ * ON DELETE RESTRICT (eventos —de donde cuelgan sesiones y partidos—,
+ * horarios_planificados, equipo_jugadores). El resto de dependientes
+ * (historial_balones, historial_reasignaciones, historial_cancelaciones,
+ * incidencias con sesion_id/partido_id, equipo_jugador_posiciones,
  * horarios_ocurrencias_canceladas) caen solos vía ON DELETE CASCADE al
- * borrar sesiones/partidos/horarios_planificados/equipo_jugadores.
+ * borrar eventos/horarios_planificados/equipo_jugadores.
  *
- * Se borra `horarios_planificados` ANTES que `sesiones`/`partidos`, y se
+ * Se borra `horarios_planificados` ANTES que `eventos`, y se
  * reintenta ante un 23503 (foreign_key_violation): varios ficheros de test
  * comparten el entrenador de prueba `principal@test.local` como
  * `entrenador_habitual_id`/`entrenador_principal_id`, y funciones como
@@ -37,9 +37,10 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
         // Issue #325 (Fase 3, contract): eventos.equipo_id es ON DELETE
         // RESTRICT; sesiones ya no tiene equipo_id propio (vive en eventos)
         // y cae en cascada al borrar el evento (sesiones.evento_id ON
-        // DELETE CASCADE), así que basta con borrar eventos.
+        // DELETE CASCADE). Issue #345: partidos también cuelga de eventos
+        // ahora (partidos.evento_id ON DELETE CASCADE), mismo motivo — basta
+        // con borrar eventos.
         await client.query('delete from eventos where equipo_id = $1', [equipoId])
-        await client.query('delete from partidos where equipo_id = $1', [equipoId])
         await client.query('delete from equipo_jugadores where equipo_id = $1', [equipoId])
         await client.query('delete from equipos where id = $1', [equipoId])
       })
@@ -56,8 +57,9 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
  * borrado explícito quedarían huérfanas en vez de desaparecer, que es
  * exactamente el síntoma que motivó la #296. `canchas` sí cae en cascada al
  * borrar el pabellón (canchas_pabellon_id_fkey ON DELETE CASCADE), pero sus
- * dependientes con RESTRICT (sesiones, partidos, horarios_planificados) hay
- * que borrarlos antes o el DELETE del pabellón falla.
+ * dependientes con RESTRICT (eventos —de donde cuelgan sesiones y
+ * partidos—, horarios_planificados) hay que borrarlos antes o el DELETE del
+ * pabellón falla.
  */
 export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> {
   const intentosMaximos = 3
@@ -73,10 +75,10 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
           canchaIds,
         ])
         await client.query('delete from horarios_planificados where cancha_id = any($1::uuid[])', [canchaIds])
-        // Issue #325 (Fase 3, contract): mismo motivo que en
-        // borrarEquipoDePrueba — sesiones cae en cascada al borrar eventos.
+        // Issue #325 (Fase 3, contract) / #345: mismo motivo que en
+        // borrarEquipoDePrueba — sesiones y partidos caen en cascada al
+        // borrar eventos.
         await client.query('delete from eventos where cancha_id = any($1::uuid[])', [canchaIds])
-        await client.query('delete from partidos where cancha_id = any($1::uuid[])', [canchaIds])
         await client.query('delete from pabellones where id = $1', [pabellonId])
       })
       return

@@ -80,8 +80,10 @@ CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "
         where e.cancha_id = p_cancha_id and s.tipo_balon = p_tipo_balon
       ), 0)
     - coalesce((
-        select sum(balones_no_devueltos) from partidos
-        where cancha_id = p_cancha_id and tipo_balon = p_tipo_balon
+        select sum(p.balones_no_devueltos)
+        from partidos p
+        join eventos e on e.id = p.evento_id
+        where e.cancha_id = p_cancha_id and p.tipo_balon = p_tipo_balon
       ), 0)
   from canchas c
   where c.id = p_cancha_id;
@@ -1285,12 +1287,13 @@ begin
   end if;
 
   -- Incidencia asociada a un partido: mismo criterio, sobre
-  -- partidos.entrenador_id y el equipo del propio partido.
+  -- partidos.entrenador_id y el equipo del propio partido (vía evento_id).
   if p_partido_id is not null then
-    select equipo_id, entrenador_id
+    select e.equipo_id, p.entrenador_id
       into v_equipo_id, v_entrenador_partido
-      from partidos
-     where id = p_partido_id;
+      from partidos p
+      join eventos e on e.id = p.evento_id
+     where p.id = p_partido_id;
 
     if not found then
       return false;
@@ -1697,7 +1700,7 @@ CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "tipo" "text" DEFAULT 'entrenamiento'::"text" NOT NULL,
     "equipo_id" "uuid" NOT NULL,
     "pabellon_id" "uuid",
-    "cancha_id" "uuid" NOT NULL,
+    "cancha_id" "uuid",
     "horario_planificado_id" "uuid",
     "fecha_hora" timestamp with time zone NOT NULL,
     "duracion_minutos" integer,
@@ -1939,19 +1942,28 @@ ALTER TABLE "public"."pabellones" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "equipo_id" "uuid" NOT NULL,
-    "cancha_id" "uuid" NOT NULL,
     "rival" "text" NOT NULL,
-    "fecha_hora" timestamp with time zone NOT NULL,
     "entrenador_id" "uuid",
     "balones_entregados" integer,
     "todos_devueltos" boolean,
     "balones_no_devueltos" integer DEFAULT 0 NOT NULL,
-    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "estado" "text" DEFAULT 'pendiente_programacion'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
-    CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizado'::"text"]))),
+    "evento_id" "uuid" NOT NULL,
+    "es_local" boolean NOT NULL,
+    "lugar" "text",
+    "jornada" "text",
+    "competicion" "text",
+    CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY[
+        'pendiente_programacion'::"text",
+        'confirmado'::"text",
+        'finalizado'::"text",
+        'solicitud_aplazamiento'::"text",
+        'aplazado'::"text",
+        'cancelado'::"text"
+    ]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -2187,6 +2199,11 @@ ALTER TABLE ONLY "public"."pabellones"
 
 ALTER TABLE ONLY "public"."partidos"
     ADD CONSTRAINT "partidos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_evento_id_key" UNIQUE ("evento_id");
 
 
 
@@ -2635,17 +2652,12 @@ ALTER TABLE ONLY "public"."pabellones"
 
 
 ALTER TABLE ONLY "public"."partidos"
-    ADD CONSTRAINT "partidos_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
-
-
-
-ALTER TABLE ONLY "public"."partidos"
     ADD CONSTRAINT "partidos_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."partidos"
-    ADD CONSTRAINT "partidos_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+    ADD CONSTRAINT "partidos_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
 
 
 

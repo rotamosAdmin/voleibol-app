@@ -57,7 +57,8 @@ export default async function PaginaOperaciones() {
            left join canchas sca on sca.id = se.cancha_id
            left join pabellones spa on spa.id = sca.pabellon_id
            left join partidos pa on pa.id = o.partido_id
-           left join equipos peq on peq.id = pa.equipo_id
+           left join eventos pae on pae.id = pa.evento_id
+           left join equipos peq on peq.id = pae.equipo_id
            left join pabellones gpa on gpa.id = o.pabellon_id
            left join canchas gca on gca.id = o.cancha_id
            -- Solo para tipo='incidencia': operaciones.id == incidencias.id

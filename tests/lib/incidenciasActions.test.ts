@@ -98,15 +98,28 @@ async function crearSesionDePrueba(equipoId: string, canchaId: string, entrenado
   return data.id as string
 }
 
+// Issue #345: equipo_id/cancha_id/fecha_hora viven ahora en eventos, no en
+// partidos — mismo patrón que crearSesionDePrueba.
 async function crearPartidoDePrueba(equipoId: string, canchaId: string, entrenadorId: string): Promise<string> {
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      tipo: 'partido',
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      fecha_hora: '2026-06-21T10:00:00.000Z',
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+
   const { data, error } = await admin
     .from('partidos')
     .insert({
-      equipo_id: equipoId,
-      cancha_id: canchaId,
+      evento_id: evento.id,
+      es_local: true,
       entrenador_id: entrenadorId,
       rival: 'Rival de prueba',
-      fecha_hora: '2026-06-21T10:00:00.000Z',
     })
     .select('id')
     .single()

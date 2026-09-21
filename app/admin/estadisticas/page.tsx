@@ -67,8 +67,9 @@ export default async function PaginaEstadisticas({
         const partidos = await client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
           `select p.balones_no_devueltos, eq.tipo_liga
            from partidos p
-           join equipos eq on eq.id = p.equipo_id
-           where p.fecha_hora >= $1 and p.fecha_hora <= $2`,
+           join eventos e on e.id = p.evento_id
+           join equipos eq on eq.id = e.equipo_id
+           where e.fecha_hora >= $1 and e.fecha_hora <= $2`,
           [`${desde}T00:00:00`, `${hasta}T23:59:59`]
         )
 

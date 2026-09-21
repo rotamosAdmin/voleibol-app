@@ -56,7 +56,10 @@ export default async function PaginaPabellones() {
            join eventos e on e.id = s.evento_id`
         )
         const { rows: noDevueltosPartidos } = await client.query<FilaPartidoBalon>(
-          'select cancha_id, tipo_balon, balones_no_devueltos from partidos'
+          `select e.cancha_id, p.tipo_balon, p.balones_no_devueltos
+           from partidos p
+           join eventos e on e.id = p.evento_id
+           where e.cancha_id is not null`
         )
 
         return { pabellones, perdidosEntrenos, noDevueltosPartidos, error: null as { message: string } | null }

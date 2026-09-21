@@ -81,8 +81,9 @@ export async function cargarContextoIncidencia(
            p.rival, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
            prp.nombre as entrenador_nombre
          from partidos p
-         join equipos eq on eq.id = p.equipo_id
-         left join canchas ca on ca.id = p.cancha_id
+         join eventos e on e.id = p.evento_id
+         join equipos eq on eq.id = e.equipo_id
+         left join canchas ca on ca.id = e.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
          left join usuarios pru on pru.id = p.entrenador_id
          left join personas prp on prp.id = pru.persona_id
