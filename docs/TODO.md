@@ -78,18 +78,49 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 ---
 
-### Integración con competiciones externas (Fase 5, bloque "Competiciones externas" del análisis #239)
+### Integración con competiciones externas (análisis #356)
 
 **Prioridad:** Media
 
 **Objetivo**
 
-Recibir información de federaciones/competiciones externas (jornada,
-competición, identificadores externos, sincronización), complementando el
-modelo de partidos de #345. Queda deliberadamente fuera del análisis #291
-(que solo cubrió el núcleo de partidos) — pendiente de su propio análisis
-`analysis/<id>` cuando esté definida la configuración de la integración
-(en preparación como epic aparte).
+Desglosada en 7 sub-issues de la #356 tras `analysis/356-integracion-federaciones`:
+#357 (modelo de datos: `proveedores_competicion`/`competiciones`/
+`catalogo_competiciones_proveedor`/`clasificaciones`/histórico de
+sincronizaciones), #358 (`CompetitionService` + `ManualAdapter`/`CSVAdapter`),
+#359 (pantalla "Competiciones" en `/admin/temporadas/[id]`), #360
+(`FMVBAdapter`, ya con acceso real a la API de la Federación Madrileña de
+Voleibol), #361 (cerrar temporada — histórico inmutable), #362 (navegación:
+Equipos como submódulo de Temporada, retirado de `AdminSidebar`/`BottomNav`)
+y #363 (clasificación visible en Entrenador/Jugador/Familia).
+
+`RFEVBAdapter` (federación nacional) queda fuera de esta tanda — sin acceso
+confirmado a esa API todavía; se abordará en su propia issue cuando lo haya.
+
+**Archivos afectados**
+
+- Ver #357-#363.
+
+**Impacto**
+
+Sin esto, jornada/competición del partido se rellenan a mano; no hay
+sincronización automática con ninguna federación.
+
+---
+
+### Convocatoria de partido (Entrenador/Jugador/Familia)
+
+**Prioridad:** Media
+
+**Objetivo**
+
+La issue #356 nombra "Convocatoria" como responsabilidad de pantalla para
+Entrenador (citar jugadores), Jugador y Familia (ver si han sido citados),
+pero no define qué es: no hay tabla, ni campo, ni criterio de quién cita a
+quién ni qué datos guarda. Decisión explícita del usuario al cerrar el
+análisis #356: no abordarla en esa tanda de issues — queda pendiente de su
+propio análisis `analysis/<id>` cuando se defina el alcance (mismo criterio
+que se usó para separar Partidos del resto en el análisis #291).
 
 **Archivos afectados**
 
@@ -97,8 +128,8 @@ modelo de partidos de #345. Queda deliberadamente fuera del análisis #291
 
 **Impacto**
 
-Sin esto, jornada/competición del partido se rellenan a mano; no hay
-sincronización automática con ninguna federación.
+Sin esto, un partido no tiene lista de jugadores citados — ni el entrenador
+puede marcarla ni la familia/jugador puede consultarla.
 
 ---
 
