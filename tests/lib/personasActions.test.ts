@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import nodemailer from 'nodemailer'
 import {
   actualizarDatosPersona,
@@ -8,7 +8,17 @@ import {
   subirFotoPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// afterEach (no afterAll): varios tests de este fichero reutilizan el mismo
+// nombre literal ("Nombre sin cambios") — con limpieza diferida al final del
+// fichero coexistirían varias personas de prueba con ese nombre a la vez,
+// disparando la validación real de "ya existe otra persona con ese nombre"
+// (actualizarDatosPersona). Limpiar tras cada `it`, como antes, evita la
+// colisión y sigue protegiendo contra un `expect()` que falle a mitad de test.
+const limpieza = registroDeLimpieza()
+afterEach(() => limpieza.limpiar())
 
 // enviarEnlaceRestablecerContrasenaPersona() reutiliza desde la sub-issue 120.3
 // (issue #179) el mismo helper que solicitarRecuperacion() (lib/auth/recuperacion.ts,
@@ -58,7 +68,7 @@ function emailDePrueba() {
 
 async function crearPersonaDePrueba() {
   const email = emailDePrueba()
-  const id = await crearPerfilDePrueba(email)
+  const id = limpieza.usuario(await crearPerfilDePrueba(email))
   return { id, email }
 }
 
@@ -75,8 +85,6 @@ describe('actualizarDatosPersona', () => {
     const { data: perfil } = await admin.from('usuarios').select('personas(nombre, telefono)').eq('id', id).single()
     expect((perfil as any)?.personas?.nombre).toBe(nuevoNombre)
     expect((perfil as any)?.personas?.telefono).toBe('600123123')
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
@@ -102,8 +110,6 @@ describe('actualizarDatosPersona', () => {
     expect((perfil as any)?.personas?.dni).toBe('12345678A')
     expect((perfil as any)?.personas?.email).toBe('contacto@email.com')
     expect((perfil as any)?.personas?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un admin puede cambiar el email de login de otra persona (issue #297)', async () => {
@@ -117,8 +123,6 @@ describe('actualizarDatosPersona', () => {
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
     expect(perfil?.email).toBe(nuevoEmail)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('no permite dejar vacío el email de login', async () => {
@@ -132,8 +136,6 @@ describe('actualizarDatosPersona', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/email.*vacío/i)
     const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
     expect(perfil?.email).toBe(email)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('no permite cambiar el email de login a uno ya usado por otro usuario', async () => {
@@ -148,9 +150,6 @@ describe('actualizarDatosPersona', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/ya existe/i)
     const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
     expect(perfil?.email).toBe(email)
-
-    await borrarUsuarioDePrueba(id)
-    await borrarUsuarioDePrueba(otra.id)
   })
 
   it('un entrenador (no admin) NO puede cambiar el nombre de otra persona', async () => {
@@ -165,8 +164,6 @@ describe('actualizarDatosPersona', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
     expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 
@@ -181,8 +178,6 @@ describe('subirFotoPersona', () => {
     expect(storageUpload).toHaveBeenCalledTimes(1)
     const { data: perfil } = await admin.from('usuarios').select('personas(foto_url)').eq('id', id).single()
     expect((perfil as any)?.personas?.foto_url).toBe('https://storage.test/personas/foto.jpg')
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('si Storage falla al subir, no guarda foto_url y devuelve el error', async () => {
@@ -196,8 +191,6 @@ describe('subirFotoPersona', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/fallo de red/)
     const { data: perfil } = await admin.from('usuarios').select('personas(foto_url)').eq('id', id).single()
     expect((perfil as any)?.personas?.foto_url).toBeNull()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede subir la foto de perfil de otra persona', async () => {
@@ -208,8 +201,6 @@ describe('subirFotoPersona', () => {
 
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 
@@ -222,8 +213,6 @@ describe('alternarActivoPersona', () => {
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(false)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede desactivar a otra persona', async () => {
@@ -235,22 +224,18 @@ describe('alternarActivoPersona', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
     const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(true)
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 
 describe('enviarEnlaceRestablecerContrasenaPersona', () => {
   it('envía un email con un enlace de recuperación a la persona', async () => {
     const email = `persona-prueba-${randomUUID()}@test.local`
-    const id = await crearPerfilDePrueba(email)
+    limpieza.usuario(await crearPerfilDePrueba(email))
 
     const resultado = await enviarEnlaceRestablecerContrasenaPersona(email)
 
     expect(resultado).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
-
-    await borrarUsuarioDePrueba(id)
   })
 })

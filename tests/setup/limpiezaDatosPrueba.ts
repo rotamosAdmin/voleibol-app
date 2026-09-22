@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { borrarUsuarioDePrueba } from './seedUsuarios'
 
 // Techdebt #296: los tests de tests/lib, tests/rpc y tests/api insertan
 // equipos, pabellones/canchas e incidencias directamente contra Supabase
@@ -8,6 +9,16 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 // 5000 pabellones, casi 1000 incidencias) hasta hacer ilegible el cuadrante
 // al probar la app a mano. Estas funciones son el equivalente de
 // `borrarUsuarioDePrueba` para esas tres tablas.
+//
+// Techdebt #368: registroDeLimpieza() también admite `usuario()`, delegando
+// en `borrarUsuarioDePrueba`. No porque falte una función de borrado para
+// usuarios (ya existía) sino porque varios ficheros llamaban a
+// `crearPerfilDePrueba()` y dejaban la limpieza como última línea del `it`,
+// sin `try/finally` — si un `expect()` intermedio fallaba, esa limpieza no
+// llegaba a ejecutarse nunca y el perfil de prueba quedaba huérfano en la
+// base local. Registrar el id nada más crearlo (como ya hacían `equipo()`/
+// `pabellon()`) hace que un `afterAll(() => limpieza.limpiar())` lo borre
+// pase lo que pase dentro del `it`.
 
 /**
  * Borra un equipo de prueba, junto con todo lo que impediría borrarlo por FK
@@ -59,7 +70,9 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
  * borrar el pabellón (canchas_pabellon_id_fkey ON DELETE CASCADE), pero sus
  * dependientes con RESTRICT (eventos —de donde cuelgan sesiones y
  * partidos—, horarios_planificados) hay que borrarlos antes o el DELETE del
- * pabellón falla.
+ * pabellón falla. Igual que en `borrarIncidenciaDePrueba`, el trigger
+ * `al_borrar_incidencia_borrar_operacion` se encarga solo de la `operacion`
+ * de cada incidencia borrada aquí.
  */
 export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> {
   const intentosMaximos = 3
@@ -88,7 +101,12 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
   }
 }
 
-/** Borra una incidencia de prueba creada suelta (no ligada a una sesión/partido que ya la arrastre en cascada). */
+/**
+ * Borra una incidencia de prueba creada suelta (no ligada a una sesión/partido que ya la arrastre en cascada).
+ * El trigger `al_borrar_incidencia_borrar_operacion` (`borrar_operacion_de_incidencia()`,
+ * techdebt #332) borra sola la `operacion` que la respalda — no hace falta
+ * duplicar ese borrado aquí.
+ */
 export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
   await conTransaccion(async (client) => {
     await client.query('delete from incidencias where id = $1', [incidenciaId])
@@ -181,9 +199,14 @@ export function registroDeLimpieza() {
   const temporadas: string[] = []
   const operaciones: string[] = []
   const competiciones: string[] = []
+  const usuarios: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
+      return id
+    },
+    usuario(id: string): string {
+      usuarios.push(id)
       return id
     },
     competicion(id: string): string {
@@ -213,6 +236,7 @@ export function registroDeLimpieza() {
       for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
       for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
       for (const id of operaciones.splice(0)) await borrarOperacionDePrueba(id)
+      for (const id of usuarios.splice(0)) await borrarUsuarioDePrueba(id)
     },
   }
 }

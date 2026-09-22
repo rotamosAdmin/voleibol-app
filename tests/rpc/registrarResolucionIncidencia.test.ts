@@ -122,14 +122,22 @@ describe('sincronización con operaciones (techdebt #332)', () => {
     })
     if (error) throw error
 
-    const { data: antes } = await admin.from('incidencias').select('operacion_id').eq('id', id).single()
-    const operacionId = antes?.operacion_id
-    expect(operacionId).not.toBeNull()
+    try {
+      const { data: antes } = await admin.from('incidencias').select('operacion_id').eq('id', id).single()
+      const operacionId = antes?.operacion_id
+      expect(operacionId).not.toBeNull()
 
-    const { error: errorBorrado } = await admin.from('incidencias').delete().eq('id', id)
-    expect(errorBorrado).toBeNull()
+      const { error: errorBorrado } = await admin.from('incidencias').delete().eq('id', id)
+      expect(errorBorrado).toBeNull()
 
-    const { data: operacion } = await admin.from('operaciones').select('id').eq('id', operacionId).maybeSingle()
-    expect(operacion).toBeNull()
+      const { data: operacion } = await admin.from('operaciones').select('id').eq('id', operacionId).maybeSingle()
+      expect(operacion).toBeNull()
+    } finally {
+      // Best-effort: si el `delete()` de arriba ya se ejecutó (caso normal),
+      // esto no encuentra nada que borrar. Cubre solo el caso en que un
+      // `expect()` anterior falle y dicho `delete()` nunca llegue a correr —
+      // el trigger se lleva la `operacion` por delante igualmente.
+      await admin.from('incidencias').delete().eq('id', id)
+    }
   })
 })

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { iniciarSesion, solicitarRecuperacion, restablecerContrasena, aceptarInvitacion } from '@/lib/actions/auth'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
@@ -8,7 +8,10 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { obtenerClubActual } from '@/lib/club'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { borrarUsuarioDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Cubre la sub-issue 120.3 (issue #179): solicitarRecuperacion()/
 // restablecerContrasena() dejan de depender de Supabase Auth
@@ -55,7 +58,7 @@ async function crearPerfilDePrueba(
     )
     return rows[0].id
   })
-  return { id, email }
+  return { id: limpieza.usuario(id), email }
 }
 
 /** Extrae el token de recuperación del enlace incluido en el último email enviado. */
@@ -95,8 +98,6 @@ describe('iniciarSesion', () => {
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
     expect(await contarSesiones(id)).toBe(0)
     expect(await ultimoLoginDe(id)).toBeNull()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('con password_hash NULL (perfil todavía no restablecido) devuelve credenciales inválidas', async () => {
@@ -107,8 +108,6 @@ describe('iniciarSesion', () => {
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
     expect(await contarSesiones(id)).toBe(0)
     expect(await ultimoLoginDe(id)).toBeNull()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('con credenciales correctas crea una sesión', async () => {
@@ -118,8 +117,6 @@ describe('iniciarSesion', () => {
 
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('con credenciales correctas actualiza ultimo_login_en (issue #275)', async () => {
@@ -133,8 +130,6 @@ describe('iniciarSesion', () => {
     const ultimoLogin = await ultimoLoginDe(id)
     expect(ultimoLogin).not.toBeNull()
     expect(ultimoLogin!.getTime()).toBeGreaterThanOrEqual(antes.getTime() - 1000)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un email que no existe devuelve credenciales inválidas', async () => {
@@ -148,7 +143,7 @@ describe('iniciarSesion', () => {
 
 describe('solicitarRecuperacion', () => {
   it('perfil activo: envía un email con un enlace de recuperación', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
 
     await solicitarRecuperacion(email)
 
@@ -156,18 +151,14 @@ describe('solicitarRecuperacion', () => {
     expect(sendMail.mock.calls[0][0].to).toBe(email)
     expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
     expect(tokenDelUltimoEmail()).toMatch(/^[0-9a-f]{64}$/)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('perfil inactivo: no envía ningún email (issue #8)', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA), false)
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA), false)
 
     await solicitarRecuperacion(email)
 
     expect(sendMail).not.toHaveBeenCalled()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un email que no existe: no envía ningún email', async () => {
@@ -196,12 +187,10 @@ describe('restablecerContrasena', () => {
       return rows[0].password_hash
     })
     expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
     await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
@@ -209,8 +198,6 @@ describe('restablecerContrasena', () => {
     const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'OtraClave1234!'))
 
     expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('token inexistente: devuelve enlace caducado', async () => {
@@ -233,8 +220,6 @@ describe('restablecerContrasena', () => {
 
     expect(resultado).toEqual({ ok: false, error: ERROR_ENLACE_CADUCADO })
     expect(await contarSesiones(id)).toBe(0)
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 
@@ -262,8 +247,6 @@ describe('aceptarInvitacion', () => {
       return rows[0].password_hash
     })
     expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
@@ -275,8 +258,6 @@ describe('aceptarInvitacion', () => {
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'OtraClave1234!'))
 
     expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('token inexistente: devuelve enlace caducado', async () => {
@@ -288,15 +269,13 @@ describe('aceptarInvitacion', () => {
   })
 
   it('un token de recuperación no sirve para aceptar una invitación', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
 
     expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('perfil desactivado antes de aceptar: el token no permite fijar contraseña', async () => {
@@ -311,8 +290,6 @@ describe('aceptarInvitacion', () => {
 
     expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
     expect(await contarSesiones(id)).toBe(0)
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 

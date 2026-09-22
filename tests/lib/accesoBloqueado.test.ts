@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
   comprobarAccesoBloqueadoPorEmail,
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Reemplaza a tests/api/comprobarAcceso.test.ts y
 // tests/api/registrarIntentoLoginBloqueado.test.ts (techdebt #118): esa
@@ -14,9 +15,12 @@ import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba, USUARIOS_PRUEBA } fr
 // `userId` (o el email) en vez de un SupabaseClient autenticado — la
 // consulta va por lib/db/, no por PostgREST.
 
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
 async function crearUsuarioInactivo(prefijo: string) {
   const email = `${prefijo}-${randomUUID()}@test.local`
-  const userId = await crearPerfilDePrueba(email, { activo: false })
+  const userId = limpieza.usuario(await crearPerfilDePrueba(email, { activo: false }))
   return { userId, email }
 }
 
@@ -45,8 +49,6 @@ describe('comprobarBloqueoTrasLogin', () => {
       .eq('tipo', 'login')
       .maybeSingle()
     expect(intento).not.toBeNull()
-
-    await borrarUsuarioDePrueba(userId)
   })
 
   it('perfil activo: devuelve false', async () => {
@@ -65,8 +67,6 @@ describe('perfilEstaBloqueado', () => {
     const bloqueado = await perfilEstaBloqueado(userId)
 
     expect(bloqueado).toBe(true)
-
-    await borrarUsuarioDePrueba(userId)
   })
 
   it('perfil activo: devuelve false', async () => {
@@ -93,8 +93,6 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
       .eq('tipo', 'recuperacion_contrasena')
       .maybeSingle()
     expect(intento).not.toBeNull()
-
-    await borrarUsuarioDePrueba(userId)
   })
 
   it('un email de un perfil activo NO se marca como bloqueado', async () => {
