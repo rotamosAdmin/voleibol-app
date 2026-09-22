@@ -290,12 +290,13 @@ duración usada para posicionar la tarjeta es una estimación fija
   con ningún segmento. Cabecera `AppHeader` + `EmptyState` (icono `Compass`,
   botón "Volver al inicio"), sin diseñar nada nuevo — mismo criterio que el
   resto de estados vacíos (`CLAUDE.md` "EMPTY STATES").
-- `proxy.ts` redirige a `/login` cualquier visita sin sesión a una ruta que
-  no sea pública, antes de que Next.js llegue a comprobar si la ruta existe
-  — en la práctica, esta pantalla solo la ve alguien autenticado (o alguien
-  sin sesión que teclea mal una subruta bajo una de las rutas públicas:
-  `/login`, `/recuperar-contrasena`, `/restablecer-contrasena`,
-  `/aceptar-invitacion`).
+- `proxy.ts` comprueba con `rutaExiste()` (`lib/rutaExiste.ts`, issue #371)
+  si la ruta pedida existe de verdad antes de redirigir a `/login` a una
+  visita sin sesión: si no existe, deja pasar la petición para que Next.js
+  resuelva esta pantalla igual que a un usuario autenticado. Antes de la
+  #371, cualquier ruta no pública redirigía siempre a `/login` sin
+  comprobar nada, así que un visitante anónimo con un enlace roto nunca
+  veía esta pantalla.
 - Cada visita registra una alerta en Operaciones (`operaciones`,
   `tipo = 'alerta'`, `area_responsable = 'Administración'`,
   `registrarPaginaHuerfana()` en `lib/operaciones/`) con la ruta visitada y,

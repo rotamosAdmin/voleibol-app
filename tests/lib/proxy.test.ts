@@ -53,6 +53,20 @@ describe('proxy — rutas públicas', () => {
   })
 })
 
+describe('proxy — ruta inexistente (issue #371)', () => {
+  it('una visita anónima a una ruta que no existe no redirige a login, deja pasar para que Next.js resuelva su propio 404', async () => {
+    const request = new NextRequest('http://localhost/esto-no-existe-nunca')
+    const response = await proxy(request)
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('una visita anónima a una ruta protegida real sigue redirigiendo a login', async () => {
+    const request = new NextRequest('http://localhost/entrenador')
+    const response = await proxy(request)
+    expect(response.headers.get('location')).toMatch(/\/login$/)
+  })
+})
+
 describe('proxy — expiración de sesiones_autenticacion', () => {
   it('un token de una sesión ya expirada se trata como no autenticado', async () => {
     const idAjeno = (

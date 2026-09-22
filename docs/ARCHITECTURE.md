@@ -30,6 +30,7 @@ Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 voleibol-app/
 ├── proxy.ts                   # Guarda de sesión + rutas públicas (convención "proxy", antes "middleware")
 ├── lib/
+│   ├── rutaExiste.ts          # rutaExiste(): recorre app/ con fs para saber si una ruta existe de verdad, sin lista paralela (issue #371) — usada por proxy.ts antes de redirigir a login a un anónimo
 │   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios planificados, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
@@ -455,7 +456,16 @@ sesión de Supabase — hashea el token de la cookie con `hashToken()`
 dos reglas:
 
 - No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
-  `/restablecer-contrasena`) → redirige a `/login`.
+  `/restablecer-contrasena`) → redirige a `/login`, salvo que la ruta ni
+  siquiera exista (`rutaExiste()`, `lib/rutaExiste.ts`, issue #371): en ese
+  caso deja pasar la petición para que Next.js resuelva `app/not-found.tsx`
+  en vez de un login engañoso. `rutaExiste()` recorre `app/` con `fs` en vez
+  de mantener una lista paralela de rutas (cacheado en memoria tras el
+  primer arranque); solo modela segmentos estáticos, `[dinámico]`, carpetas
+  privadas `_x` y grupos de rutas `(grupo)` — ninguna convención más
+  avanzada (catch-all, rutas interceptoras) está en uso hoy en `app/`. Ante
+  cualquier convención no modelada, falla hacia "la ruta existe" (mantiene
+  el redirect a login de siempre) en vez de arriesgarse a un falso 404.
 - Autenticado intentando entrar en `/login` → redirige a `/`.
 
 No comprueba **rol** — eso lo hace cada layout por su cuenta

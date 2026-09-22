@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
+import { rutaExiste } from '@/lib/rutaExiste'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
 // proxy.ts (a diferencia del middleware.ts anterior) siempre corre en
@@ -50,8 +51,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // No autenticado intentando entrar a una ruta protegida -> a login
+  // No autenticado intentando entrar a una ruta protegida -> a login, salvo
+  // que la ruta ni siquiera exista: ahí se deja pasar (issue #371) para que
+  // Next.js resuelva su propio 404 (app/not-found.tsx) en vez de un login
+  // engañoso que oculta el enlace roto.
   if (!usuarioId && !esRutaPublica) {
+    if (!rutaExiste(request.nextUrl.pathname)) {
+      return NextResponse.next({ request })
+    }
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
