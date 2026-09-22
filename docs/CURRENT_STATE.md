@@ -715,6 +715,10 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
     función que la usara hasta esta issue)
 - Estado vacío con `EmptyState` (bandeja sin operaciones, o sin resultados
   para el tipo/filtros elegidos)
+- `?tipo=<incidencia|tarea|alerta|solicitud>` en la URL preselecciona esa
+  pestaña al cargar (issue #381: enlaces desde el futuro bloque "Operaciones
+  pendientes" del Resumen — `SegmentTabs` seguía siendo solo estado de React
+  hasta ahora); un valor desconocido cae a "Todas" sin romper
 - Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil); el
   dashboard de Resumen (`/admin`) ya no muestra el contador de "Operaciones
   abiertas" desde la issue #378 (pasó a ser solo cabecera + EmptyState de

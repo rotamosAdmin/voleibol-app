@@ -17,7 +17,8 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * desplegar a Vercel (docs/TODO.md), cargar la bandeja es el único momento
  * viable hoy para recalcularla.
  */
-export default async function PaginaOperaciones() {
+export default async function PaginaOperaciones({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
+  const { tipo } = await searchParams
   const usuarioId = await obtenerUsuarioActual()
 
   const datos = usuarioId
@@ -124,5 +125,5 @@ export default async function PaginaOperaciones() {
       }, usuarioId)
     : { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'No autenticado' }
 
-  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} />
+  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} tipoInicial={tipo} />
 }

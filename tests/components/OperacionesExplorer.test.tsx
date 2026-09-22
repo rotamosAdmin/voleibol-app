@@ -55,3 +55,17 @@ describe('OperacionesExplorer — "Criterios de alerta" (issue #336)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('OperacionesExplorer — pestaña inicial desde la URL (issue #381)', () => {
+  it('con tipoInicial válido, abre ya filtrado por ese tipo', () => {
+    render(<OperacionesExplorer operacionesIniciales={[OPERACION_ALERTA]} responsablesDisponibles={[]} error={null} tipoInicial="alerta" />)
+
+    expect(screen.getByRole('button', { name: 'Alerta' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('con tipoInicial desconocido, cae a "Todas" sin romper', () => {
+    render(<OperacionesExplorer operacionesIniciales={[OPERACION_ALERTA]} responsablesDisponibles={[]} error={null} tipoInicial="cancelacion" />)
+
+    expect(screen.getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
