@@ -438,15 +438,20 @@ red de seguridad real. Desde la issue #336, una cuarta policy de INSERT
 'alerta'`: a diferencia de las otras tres, no la crea ninguna persona —
 exige `creador_id IS NULL` en vez de comprobar ningún rol, ya que la
 inserta el propio sistema (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`,
-corriendo por `lib/db/`, sin sujeción real a RLS, igual que el resto).
+corriendo por `lib/db/`, sin sujeción real a RLS, igual que el resto). Desde
+la issue #310, `lib/operaciones/registrarPaginaHuerfana.ts` reutiliza la
+misma policy y el mismo criterio (`creador_id IS NULL`) para una segunda
+alerta generada por el sistema — no crea policy propia, ya la cubre la de
+la issue #336, ya que ambas insertan `tipo = 'alerta'` sin `creador_id`.
 Desde la issue
 #332, `operaciones` sí se escribe (triggers `crear_operacion_para_incidencia()`,
 `registrar_resolucion_incidencia()` y `borrar_operacion_de_incidencia()`
 sobre `incidencias`, los tres `SECURITY DEFINER`, mismo criterio que el
 resto de funciones de escritura — no pasan por estas policies;
 `crearTarea()`/`actualizarEstadoOperacion()` del issue #334,
-`crearSolicitud()` del issue #335 y `detectarAlertasEntrenamientoInsuficiente()`
-del issue #336 tampoco, escriben vía `lib/db/`) y se lee
+`crearSolicitud()` del issue #335, `detectarAlertasEntrenamientoInsuficiente()`
+del issue #336 y `registrarPaginaHuerfana()` del issue #310 tampoco, escriben
+vía `lib/db/`) y se lee
 (`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Sigue
 siendo tan decorativa como el resto de `lib/db/`: nada de esto pasa por
 PostgREST todavía, así que estas policies no han sido ejercitadas de
