@@ -155,7 +155,7 @@ export default async function PaginaCuadranteEntrenador({
                  s.entrenador_asignado_id = $4 or s.entrenador_real_id = $4 or es_admin()
                  or exists (select 1 from equipos where id = e.equipo_id and entrenador_secundario_id = $4)
                )`,
-            [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`, usuarioId]
+            [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId]
           )
         : { rows: [] as any[] }
 
@@ -178,7 +178,7 @@ export default async function PaginaCuadranteEntrenador({
          left join pabellones pab on pab.id = ca.pabellon_id
          where e.fecha_hora >= $1 and e.fecha_hora < $2
            and (pa.entrenador_id = $3 or $4)`,
-        [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`, usuarioId, esAdmin]
+        [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId, esAdmin]
       )
       const partidos = partidosRows.map((p: any) => ({
         id: p.id,

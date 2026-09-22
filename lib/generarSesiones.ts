@@ -1,5 +1,11 @@
 import { conTransaccion } from './db/conTransaccion'
-import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from './zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, construirFechaHoraDeHoy } from './zonaHoraria'
+
+function sumarDias(fechaISO: string, n: number): string {
+  const d = new Date(`${fechaISO}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
 import { notificarIncidencia } from './notificarIncidencia'
 
@@ -220,7 +226,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
        where (s.entrenador_asignado_id = $1 or s.entrenador_real_id = $1)
          and e.fecha_hora >= $2 and e.fecha_hora < $3
        order by e.fecha_hora`,
-      [usuarioId, `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+      [usuarioId, construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
     )
 
     // Las canceladas de hoy se mantienen visibles (con opción de deshacer)

@@ -1,6 +1,12 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+
+function sumarDias(fechaISO: string, n: number): string {
+  const d = new Date(`${fechaISO}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 
 type FilaEstadistica = {
   entrenador_id: string
@@ -61,16 +67,16 @@ export default async function PaginaEstadisticas({
            from sesiones s
            join eventos e on e.id = s.evento_id
            join equipos eq on eq.id = e.equipo_id
-           where e.fecha_hora >= $1 and e.fecha_hora <= $2`,
-          [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+           where e.fecha_hora >= $1 and e.fecha_hora < $2`,
+          [construirFechaHora(desde, '00:00'), construirFechaHora(sumarDias(hasta, 1), '00:00')]
         )
         const partidos = await client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
           `select p.balones_no_devueltos, eq.tipo_liga
            from partidos p
            join eventos e on e.id = p.evento_id
            join equipos eq on eq.id = e.equipo_id
-           where e.fecha_hora >= $1 and e.fecha_hora <= $2`,
-          [`${desde}T00:00:00`, `${hasta}T23:59:59`]
+           where e.fecha_hora >= $1 and e.fecha_hora < $2`,
+          [construirFechaHora(desde, '00:00'), construirFechaHora(sumarDias(hasta, 1), '00:00')]
         )
 
         return {

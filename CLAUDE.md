@@ -225,6 +225,30 @@ Durante cualquier tarea:
 - Si modificas arquitectura, estado funcional, base de datos o backlog, sincroniza su documento correspondiente.
 - Si la tarea afecta SQL, consulta también `docs/CI.md`.
 
+## Rangos de fecha en consultas SQL
+
+Regla dura: cualquier límite de rango de fecha que se compare contra una
+columna `timestamptz` (`fecha_hora >= $1 and fecha_hora < $2`, típicamente
+"hoy", "esta semana" o un rango `desde`/`hasta`) debe construirse con
+`construirFechaHora`/`construirFechaHoraDeHoy` (`lib/zonaHoraria.ts`), nunca
+con un template literal sin offset como `` `${fecha}T00:00:00` ``.
+
+La sesión de Postgres corre en UTC por defecto, así que ese literal sin
+offset se interpreta como medianoche UTC, no medianoche en Europe/Madrid —
+con CEST/CET, cualquier evento entre la medianoche real de Madrid y la 1-2
+de la madrugada desaparece del rango. Para el límite superior, usar
+exclusivo con el día siguiente (`construirFechaHora(sumarDias(fecha, 1),
+'00:00')`), no `<=` con `'23:59:59'`.
+
+(Incidente: bugfix #394 — el mismo patrón roto apareció, sin relación entre
+sí, en 8 archivos: `app/entrenador/page.tsx`, `app/admin/cuadrante/page.tsx`,
+`app/entrenador/cuadrante/page.tsx`, `app/admin/estadisticas/page.tsx`,
+`app/admin/reasignaciones/page.tsx`, `lib/generarSesiones.ts`,
+`lib/resumen/obtenerAgendaHoy.ts` y
+`lib/calendario/obtenerSemanaEntrenamientos.tsx`. Al escribir o revisar
+cualquier consulta con un rango de fecha nueva, comprobar que no reintroduce
+este mismo patrón.)
+
 ## Tests
 
 - Durante el desarrollo y las iteraciones, ejecuta únicamente la suite mínima relevante para el cambio.

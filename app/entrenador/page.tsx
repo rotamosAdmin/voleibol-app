@@ -5,7 +5,7 @@ import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
@@ -14,6 +14,12 @@ import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
 import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
+
+function sumarDias(fechaISO: string, n: number): string {
+  const d = new Date(`${fechaISO}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -64,7 +70,7 @@ export default async function PaginaEntrenador({
        where p.entrenador_id = $1
          and e.fecha_hora >= $2 and e.fecha_hora < $3
        order by e.fecha_hora`,
-      [usuarioId, `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+      [usuarioId, construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
     )
     return rows
   }, usuarioId)
@@ -105,7 +111,7 @@ export default async function PaginaEntrenador({
        where e.equipo_id = any($1::uuid[])
          and e.fecha_hora >= $2 and e.fecha_hora < $3
        order by e.fecha_hora`,
-      [equipos.map((e) => e.id), `${fechaISO}T00:00:00`, `${fechaISO}T23:59:59`]
+      [equipos.map((e) => e.id), construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
     )
     return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: rows }
   }, usuarioId)

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
@@ -136,7 +136,7 @@ export default async function PaginaCuadrante({
            left join pabellones pa on pa.id = ca.pabellon_id
            where e.horario_planificado_id is null
              and e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+          [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
         )
         const idsPuntuales = puntualesRows.map((s: any) => s.id)
         const { rows: incidenciasPuntuales } = idsPuntuales.length > 0
@@ -174,7 +174,7 @@ export default async function PaginaCuadrante({
            left join canchas ca on ca.id = e.cancha_id
            left join pabellones pab on pab.id = ca.pabellon_id
            where e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [`${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+          [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
         )
         const partidos = partidosRows.map((p: any) => ({
           id: p.id,
@@ -206,7 +206,7 @@ export default async function PaginaCuadrante({
                from sesiones s
                join eventos e on e.id = s.evento_id
                where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
-              [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+              [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
             )
           : { rows: [] as any[] }
 

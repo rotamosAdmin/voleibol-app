@@ -1,5 +1,11 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+
+function sumarDias(fechaISO: string, n: number): string {
+  const d = new Date(`${fechaISO}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -41,8 +47,8 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   }
 
   const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
-  const inicioDia = `${hoy}T00:00:00`
-  const finDia = `${hoy}T23:59:59.999`
+  const inicioDia = construirFechaHora(hoy, '00:00')
+  const finDia = construirFechaHora(sumarDias(hoy, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
     const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
@@ -77,7 +83,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
           `select s.estado, e.horario_planificado_id
            from sesiones s
            join eventos e on e.id = s.evento_id
-           where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora <= $3`,
+           where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
           [horarioIds, inicioDia, finDia]
         )
       : { rows: [] as any[] }
@@ -92,7 +98,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where e.horario_planificado_id is null and e.fecha_hora >= $1 and e.fecha_hora <= $2`,
+       where e.horario_planificado_id is null and e.fecha_hora >= $1 and e.fecha_hora < $2`,
       [inicioDia, finDia]
     )
 
@@ -106,7 +112,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where e.fecha_hora >= $1 and e.fecha_hora <= $2`,
+       where e.fecha_hora >= $1 and e.fecha_hora < $2`,
       [inicioDia, finDia]
     )
 

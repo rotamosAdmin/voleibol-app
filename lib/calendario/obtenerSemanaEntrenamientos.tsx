@@ -117,7 +117,7 @@ export async function obtenerSemanaEntrenamientos(
              join eventos e on e.id = s.evento_id
              where e.horario_planificado_id = any($1::uuid[])
                and e.fecha_hora >= $2 and e.fecha_hora < $3`,
-            [horarioIds, `${inicioSemana}T00:00:00`, `${sumarDias(finSemana, 1)}T00:00:00`]
+            [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
           )
         : { rows: [] as any[] }
 
