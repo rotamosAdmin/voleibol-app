@@ -87,6 +87,11 @@ tal cual en Admin (antes solo Entrenador).
 Y, desde la issue #379 (épica #377 · Reconstrucción de Resumen): `KpiCard`
 (tarjeta de indicador, primer uso en la fila de KPIs del nuevo Resumen).
 
+Y, desde la issue #380 (épica #377 · Reconstrucción de Resumen):
+`BloqueHoyEnElClub` (agenda resumida del día, en `components/resumen/`;
+componentes de esta épica que no son de uso genérico en toda la app viven
+ahí, no en `components/ui/`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
 únicamente `lucide-react`.

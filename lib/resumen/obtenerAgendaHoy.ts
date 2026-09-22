@@ -1,0 +1,188 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
+
+export type AgendaHoyEntrada = {
+  id: string
+  inicioMinutos: number
+  horaInicio: string
+  horaFin: string
+  equipoNombre: string
+  lugar: string | null
+  tipo: AgendaHoyTipo
+  detalle: string
+}
+
+function aMinutos(horaHHMM: string): number {
+  const [h, m] = horaHHMM.split(':').map(Number)
+  return h * 60 + m
+}
+
+function minutosAHora(totalMinutos: number): string {
+  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
+  const horas = Math.floor(minutosEnDia / 60)
+  const minutos = minutosEnDia % 60
+  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
+}
+
+/**
+ * Agenda del día actual para el bloque "Hoy en el club" del Resumen de
+ * Administración (issue #380, épica #377) — mismo criterio de construcción
+ * que `app/admin/cuadrante/page.tsx` (horarios_planificados + eventos/
+ * sesiones materializadas + cancelaciones + puntuales + partidos) pero
+ * acotado a hoy y sin merge de canchas fusionadas ni filtros: es un
+ * resumen, no sustituye al Cuadrante (ver criterios de aceptación de la
+ * issue). Solo admin puede llamarla — mismo chequeo `es_admin()` en SQL.
+ */
+export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: AgendaHoyEntrada[]; error: string | null }> {
+  if (!usuarioId) {
+    return { entradas: [], error: null }
+  }
+
+  const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+  const inicioDia = `${hoy}T00:00:00`
+  const finDia = `${hoy}T23:59:59.999`
+
+  const datos = await conTransaccion(async (client) => {
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) {
+      return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+    }
+
+    const { rows: horarios } = await client.query(
+      `select
+         h.id, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.fusionado_con_id,
+         eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from horarios_planificados h
+       join equipos eq on eq.id = h.equipo_id
+       left join canchas ca on ca.id = h.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where h.dia_semana = $1`,
+      [diaSemana]
+    )
+
+    const horarioIds = horarios.map((h: any) => h.id)
+
+    const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
+      ? await client.query(
+          'select horario_planificado_id from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha = $2',
+          [horarioIds, hoy]
+        )
+      : { rows: [] as any[] }
+
+    const { rows: sesionesMaterializadas } = horarioIds.length > 0
+      ? await client.query(
+          `select s.estado, e.horario_planificado_id
+           from sesiones s
+           join eventos e on e.id = s.evento_id
+           where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora <= $3`,
+          [horarioIds, inicioDia, finDia]
+        )
+      : { rows: [] as any[] }
+
+    const { rows: puntuales } = await client.query(
+      `select
+         s.id, s.estado, e.fecha_hora, e.duracion_minutos,
+         eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where e.horario_planificado_id is null and e.fecha_hora >= $1 and e.fecha_hora <= $2`,
+      [inicioDia, finDia]
+    )
+
+    const { rows: partidos } = await client.query(
+      `select
+         p.id, p.rival, p.estado, e.fecha_hora, e.duracion_minutos,
+         eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where e.fecha_hora >= $1 and e.fecha_hora <= $2`,
+      [inicioDia, finDia]
+    )
+
+    return { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales, partidos, error: null as { message: string } | null }
+  }, usuarioId)
+
+  if (datos.error) {
+    return { entradas: [], error: datos.error.message }
+  }
+
+  const horariosCanceladosPorOcurrencia = new Set((datos.ocurrenciasCanceladas ?? []).map((o: any) => o.horario_planificado_id))
+  const estadoSesionPorHorario = new Map((datos.sesionesMaterializadas ?? []).map((s: any) => [s.horario_planificado_id, s.estado]))
+
+  const lugar = (pabellonNombre: string | null, canchaNombre: string | null) =>
+    [pabellonNombre, canchaNombre].filter(Boolean).join(' · ') || null
+
+  const entradasRecurrentes: AgendaHoyEntrada[] = (datos.horarios ?? [])
+    .filter((h: any) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy))
+    // Un par fusionado (issue #261) se presenta como una única entrada.
+    .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+    .map((h: any) => {
+      const inicio = h.hora_inicio.slice(0, 5)
+      const duracionMin = h.duracion_minutos ?? 90
+      const fin = minutosAHora(aMinutos(inicio) + duracionMin)
+      const estadoSesion = estadoSesionPorHorario.get(h.id)
+      const cancelada = estadoSesion ? estadoSesion === 'cancelada' : horariosCanceladosPorOcurrencia.has(h.id)
+
+      return {
+        id: `horario-${h.id}`,
+        inicioMinutos: aMinutos(inicio),
+        horaInicio: inicio,
+        horaFin: fin,
+        equipoNombre: h.equipo_nombre,
+        lugar: lugar(h.pabellon_nombre, h.cancha_nombre),
+        tipo: (cancelada ? 'cancelado' : 'entrenamiento') as AgendaHoyTipo,
+        detalle: cancelada ? 'Entrenamiento cancelado' : 'Entrenamiento',
+      }
+    })
+
+  const entradasPuntuales: AgendaHoyEntrada[] = (datos.puntuales ?? []).map((s: any) => {
+    const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = s.duracion_minutos ?? 90
+    const fin = minutosAHora(aMinutos(inicio) + duracionMin)
+    const cancelada = s.estado === 'cancelada'
+
+    return {
+      id: `puntual-${s.id}`,
+      inicioMinutos: aMinutos(inicio),
+      horaInicio: inicio,
+      horaFin: fin,
+      equipoNombre: s.equipo_nombre,
+      lugar: lugar(s.pabellon_nombre, s.cancha_nombre),
+      tipo: (cancelada ? 'cancelado' : 'entrenamiento') as AgendaHoyTipo,
+      detalle: cancelada ? 'Entrenamiento cancelado' : 'Entrenamiento',
+    }
+  })
+
+  const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p: any) => {
+    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = p.duracion_minutos ?? 90
+    const fin = minutosAHora(aMinutos(inicio) + duracionMin)
+    const cancelado = p.estado === 'cancelado'
+
+    return {
+      id: `partido-${p.id}`,
+      inicioMinutos: aMinutos(inicio),
+      horaInicio: inicio,
+      horaFin: fin,
+      equipoNombre: p.equipo_nombre,
+      lugar: lugar(p.pabellon_nombre, p.cancha_nombre),
+      tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
+      detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
+    }
+  })
+
+  const entradas = [...entradasRecurrentes, ...entradasPuntuales, ...entradasPartidos].sort((a, b) => a.inicioMinutos - b.inicioMinutos)
+
+  return { entradas, error: null }
+}

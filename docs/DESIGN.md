@@ -626,3 +626,19 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
 ## Resumen (épica #377)
 
 * public/components/kpis.png (KpiCard, issue #379)
+* public/components/hoyEnElClub.png (BloqueHoyEnElClub, issue #380): cabecera
+  propia (no `InfoBlock`) — icono `CalendarDays` en caja verde sólida,
+  título "Hoy en el club" en Inter sin mayúsculas (a diferencia del resto
+  del sistema: el mockup manda y el resto de bloques de Resumen sigue el
+  mismo criterio más ligero que KpiCard), fecha corta sin año y
+  `StatusBadge` con el total de sesiones. Cada fila: hora inicio/fin,
+  barra de color por tipo (`bg-success`/`bg-competicion`/`bg-danger`),
+  equipo + detalle, instalación (`MapPin`), `StatusBadge` de tipo
+  (Entrenamiento/Partido/Cancelado) y `ChevronRight` decorativo (sin
+  navegación por fila, issue #380 solo pide el CTA final). Sin límite de
+  filas — se muestran todas las sesiones de hoy dentro de un contenedor con
+  scroll interno (`max-h` + `overflow-y-auto`) para no descontrolar la
+  altura del Resumen en días muy cargados. CTA final "Ver todo el cuadrante
+  de hoy" enlaza a `/admin/cuadrante` (ya resalta "Hoy"). Aún no integrado
+  en `app/admin/page.tsx` — solo en `app/design-system` hasta la
+  integración (issue #385), mismo criterio que KpiCard.
