@@ -34,11 +34,12 @@ export type DatosFichaDeportista = {
     id: string
     nombre: string
     categoria: string | null
+    temporadaId: string
     temporadaNombre: string
     dorsal: number | null
     posiciones: { posicion: string; esPrincipal: boolean }[]
   } | null
-  equiposActivos: { id: string; nombre: string }[]
+  equiposActivos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
     id: string
     equipoNombre: string
@@ -118,7 +119,7 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
         email={deportista.email}
         direccion={deportista.direccion}
         equipoNombre={equipoActual?.nombre}
-        equipoHref={equipoActual ? `/admin/equipos/${equipoActual.id}` : undefined}
+        equipoHref={equipoActual ? `/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}` : undefined}
         fechaNacimiento={fechaNacimientoTexto}
         dni={deportista.dni}
         dorsal={equipoActual?.dorsal ?? null}
@@ -164,7 +165,7 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
             {equipoActual ? (
               <>
                 <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipo actual">
-                  <Link href={`/admin/equipos/${equipoActual.id}`} className="text-info hover:underline">
+                  <Link href={`/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}`} className="text-info hover:underline">
                     {equipoActual.nombre}
                   </Link>
                 </InfoBlockCampo>
@@ -251,7 +252,7 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
               {equiposActivos.map((equipo) => (
                 <Link
                   key={equipo.id}
-                  href={`/admin/equipos/${equipo.id}`}
+                  href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
                   className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
                 >
                   <span className="flex items-center gap-2">

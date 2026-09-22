@@ -41,6 +41,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     id: 'eq1',
     nombre: 'Cadete A',
     categoria: 'cadete',
+    temporadaId: 't1',
     temporadaNombre: '2025/2026',
     dorsal: 12,
     posiciones: [
@@ -48,7 +49,7 @@ const DATOS_BASE: DatosFichaDeportista = {
       { posicion: 'opuesto', esPrincipal: false },
     ],
   },
-  equiposActivos: [{ id: 'eq1', nombre: 'Cadete A' }],
+  equiposActivos: [{ id: 'eq1', nombre: 'Cadete A', temporadaId: 't1' }],
   historial: [
     { id: 'ej1', equipoNombre: 'Cadete A', categoria: 'cadete', temporadaNombre: '2025/2026', dorsal: 12 },
     { id: 'ej2', equipoNombre: 'Infantil A', categoria: 'infantil', temporadaNombre: '2024/2025', dorsal: 8 },

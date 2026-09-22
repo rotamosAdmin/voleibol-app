@@ -94,10 +94,10 @@ voleibol-app/
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; AppLayout con AppHeader + navegación lateral (sidebar, sin resaltado de ruta activa) — Design System V2 desde la issue #203
 │   │   ├── page.tsx             # Resumen (contadores)
-│   │   ├── equipos/             # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales)
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000); disponibilidad a dos niveles con incidencia automática al cerrar (issue #258)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
-│   │   ├── personas/            # Módulo Personas (issue #276, épica #24 F-005.1): pestañas Entrenadores/Deportistas/Familias sobre AdminPageHeader+SegmentTabs+FilterBar+DataTable — sustituye a las antiguas entrenadores/, jugadores/ y familias/; alta contextual reutiliza POST /api/entrenadores, /api/jugadores y /api/familias sin tocarlas; alimenta también la lista de "jugadores disponibles" para fichar por equipo de admin/equipos/[id]
+│   │   ├── personas/            # Módulo Personas (issue #276, épica #24 F-005.1): pestañas Entrenadores/Deportistas/Familias sobre AdminPageHeader+SegmentTabs+FilterBar+DataTable — sustituye a las antiguas entrenadores/, jugadores/ y familias/; alta contextual reutiliza POST /api/entrenadores, /api/jugadores y /api/familias sin tocarlas; alimenta también la lista de "jugadores disponibles" para fichar por equipo de admin/temporadas/[id]/equipos/[equipoId]
+│   │   ├── temporadas/[id]/equipos/[equipoId]/ # CRUD equipos + ficha de equipo (horarios, entrenadores, borrado de puntuales) — submódulo de Temporada (issue #362, análisis #356), ya no una sección propia de Administración; equipos/page.tsx es el índice de equipos de esa temporada (alta + filtros), equipos/[equipoId]/page.tsx la ficha
 │   │   ├── cuadrante/           # Cuadrante semanal editable con importación, exportación y gestión de entrenamientos.
 │   │   ├── operaciones/         # Bandeja central de Operaciones (issues #333/#334, Fase 4 del análisis #239): unifica incidencia/tarea/alerta/solicitud sobre la tabla "operaciones" (issue #331) con AdminPageHeader+SegmentTabs (tipo)+FilterBar (estado/prioridad/área/subtipo)+DataTable+EmptyState; reasignar responsable/área queda auditado en historial_operaciones_responsable (issue #331, primera función que la usa). Sustituye por completo a la antigua admin/incidencias/ (decisión del usuario: un único elemento de menú, no uno por tipo de operación) — ModalOperacion reúne detalle (con foto y subtipo si es incidencia), resolver/reabrir (actualizarEstadoIncidencia para incidencia, actualizarEstadoOperacion para tarea desde la #334) y reasignar; ModalNuevaTarea (issue #334, botón "+ Nueva tarea" de AdminPageHeader) crea una tarea directamente en "operaciones". Filas tipo 'incidencia' llegan por dual-write desde incidencias (issue #332); tipo 'tarea' se inserta ya directamente aquí (issue #334) — alerta/solicitud llegarán con su propio código de escritura en las issues #335-336
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
@@ -314,7 +314,7 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
               ▼                                                          ▼                  ▼
      /admin (layout re-comprueba rol)                          /entrenador (layout re-comprueba rol)   /jugador (layout re-comprueba rol)
        ├─ /admin                                                 ├─ /entrenador            (sesiones de hoy)
-       ├─ /admin/equipos[/:id]                                   ├─ /entrenador/sesion/:id (contadores de balones)
+       ├─ /admin/temporadas[/:id][/equipos[/:equipoId]] (issue #362)├─ /entrenador/sesion/:id (contadores de balones)
        ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
        ├─ /admin/horarios                                        ├─ /entrenador/incidencia/nueva
        ├─ /admin/personas (Entrenadores/Deportistas/Familias)     ├─ /entrenador/solicitud/nueva (issue #335, también en /familia)
@@ -352,7 +352,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
 | `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
-| `/api/jugadores` | POST | admin | Invita a un jugador (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='jugador')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "jugadores disponibles" de `app/admin/equipos/[id]/actions.ts` (issue #249). |
+| `/api/jugadores` | POST | admin | Invita a un jugador (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='jugador')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "jugadores disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -385,8 +385,8 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 |---|---|---|---|
 | Auth | `lib/actions/auth.ts` (primer fichero del repo con este patrón) | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena` | `login`, `recuperar-contrasena`, `restablecer-contrasena`, `BotonCerrarSesion`/`BotonCerrarSesionAdmin` |
 | Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha`, `cerrarPabellon`, `reabrirPabellon`, `cerrarCancha`, `reabrirCancha` (issue #258 — cerrar calcula afectados con `equipos_sesiones_afectados_por_cierre()` e inserta la incidencia en la misma transacción) | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha`, `FormularioCierre` |
-| Equipos | `app/admin/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
-| Ficha de equipo | `app/admin/equipos/[id]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
+| Equipos | `app/admin/temporadas/[id]/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
+| Ficha de equipo | `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
 | Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) — `FormularioHorario`/`FilaHorario` también llaman a `comprobarSolapamientoHorarios` del módulo equipos (issue #164), sin duplicarla, solo para el aviso "mismo equipo, otra cancha" (esta pantalla sigue sin comprobar colisión de cancha, a diferencia de la ficha de equipo) | `FormularioHorario`, `FilaHorario` |
 | Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
 | Personas | `app/admin/personas/actions.ts` | `actualizarDatosPersona`, `alternarActivoPersona` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151) y `enviarEnlaceRestablecerContrasenaPersona` (mecanismo propio desde la 120.3, issue #179) — issue #276 (épica #24), sustituye a los antiguos `app/admin/{entrenadores,jugadores,familias}/actions.ts` (idénticos salvo el nombre: `usuarios.id` ya identifica a la persona sin necesidad de una función por rol) | `PersonasExplorer` (`FormularioEntrenador`/`FormularioJugador`/`FormularioFamilia` siguen fuera de alcance: usan `fetch()` a `/api/entrenadores`/`/api/jugadores`/`/api/familias`, nunca el SDK) |
@@ -672,8 +672,8 @@ y la invitación de `app/api/entrenadores/route.ts` comprueban ahora
 que antes daba solo la policy `Solo el admin gestiona perfiles` (renombrada
 a `Solo el admin gestiona usuarios` con la techdebt #247).
 
-**Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/equipos/actions.ts`
-y `app/admin/equipos/[id]/actions.ts` consultan `equipos`/`horarios_planificados`
+**Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/temporadas/[id]/equipos/actions.ts`
+y `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` consultan `equipos`/`horarios_planificados`
 con SQL directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón
 que la #151: las 6 funciones de escritura comprueban `es_admin()`
 explícitamente (sustituyendo a `Solo admin gestiona equipos`/`Solo admin
@@ -802,7 +802,7 @@ la #157/119.9), porque no existe ningún mecanismo que fije
   cuadrante del entrenador; el admin no necesita replicar nada porque
   `es_admin()` ya satisface ambas policies), `app/admin/page.tsx`,
   `app/admin/pabellones/page.tsx`, `app/admin/horarios/page.tsx`,
-  `app/admin/equipos/page.tsx`, `app/admin/equipos/[id]/page.tsx`,
+  `app/admin/temporadas/[id]/equipos/page.tsx`, `app/admin/temporadas/[id]/equipos/[equipoId]/page.tsx`,
   `app/admin/personas/page.tsx` y `app/admin/incidencias/page.tsx` —
   todas las páginas admin repiten `es_admin()` explícito aunque ya estén
   detrás del guard de `admin/layout.tsx`, mismo criterio que

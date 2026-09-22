@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import PaginaResumen from '@/app/admin/page'
-import PaginaEquipos from '@/app/admin/equipos/page'
+import PaginaEquipos from '@/app/admin/temporadas/[id]/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
 import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaHorarios from '@/app/admin/horarios/page'
-import PaginaDetalleEquipo from '@/app/admin/equipos/[id]/page'
+import PaginaDetalleEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/page'
 import PaginaTemporadas from '@/app/admin/temporadas/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
@@ -34,6 +34,18 @@ async function crearCanchaDePrueba(): Promise<string> {
   return canchaId
 }
 
+// Issue #362: los equipos ahora son un submódulo de Temporada — varios tests
+// de esta suite necesitan una temporada concreta a la que "colgar" el
+// equipo de prueba, en vez de caer en el DEFAULT de la temporada activa.
+async function crearTemporadaDePrueba(): Promise<string> {
+  const { data: temporada } = await admin
+    .from('temporadas')
+    .insert({ nombre: `Temporada de prueba ${randomUUID()}`, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+    .select('id')
+    .single()
+  return limpieza.temporada(temporada!.id as string)
+}
+
 describe('PaginaResumen (dashboard admin)', () => {
   it('un admin ve los contadores', async () => {
     const elemento = await accionComo('admin', () => PaginaResumen())
@@ -49,22 +61,41 @@ describe('PaginaResumen (dashboard admin)', () => {
   })
 })
 
-describe('PaginaEquipos (admin)', () => {
-  it('un admin ve el equipo creado', async () => {
+describe('PaginaEquipos (admin, issue #362: submódulo de Temporada)', () => {
+  it('un admin ve el equipo creado, scopeado a la temporada de la URL', async () => {
+    const temporadaId = await crearTemporadaDePrueba()
     const nombre = `Equipo de prueba ${randomUUID()}`
-    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
+    const { data: equipo } = await admin.from('equipos').insert({ nombre, temporada_id: temporadaId }).select('id').single()
     limpieza.equipo(equipo!.id)
 
-    const elemento = await accionComo('admin', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
+    const elemento = await accionComo('admin', () =>
+      PaginaEquipos({ params: Promise.resolve({ id: temporadaId }), searchParams: Promise.resolve({}) })
+    )
     expect(contieneTexto(elemento, nombre)).toBe(true)
   })
 
-  it('un entrenador (no admin) no ve el listado', async () => {
+  it('un equipo de OTRA temporada no aparece en el listado', async () => {
+    const temporadaId = await crearTemporadaDePrueba()
+    const otraTemporadaId = await crearTemporadaDePrueba()
     const nombre = `Equipo de prueba ${randomUUID()}`
-    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
+    const { data: equipo } = await admin.from('equipos').insert({ nombre, temporada_id: otraTemporadaId }).select('id').single()
     limpieza.equipo(equipo!.id)
 
-    const elemento = await accionComo('entrenadorAjeno', () => PaginaEquipos({ searchParams: Promise.resolve({}) }))
+    const elemento = await accionComo('admin', () =>
+      PaginaEquipos({ params: Promise.resolve({ id: temporadaId }), searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, nombre)).toBe(false)
+  })
+
+  it('un entrenador (no admin) no ve el listado', async () => {
+    const temporadaId = await crearTemporadaDePrueba()
+    const nombre = `Equipo de prueba ${randomUUID()}`
+    const { data: equipo } = await admin.from('equipos').insert({ nombre, temporada_id: temporadaId }).select('id').single()
+    limpieza.equipo(equipo!.id)
+
+    const elemento = await accionComo('entrenadorAjeno', () =>
+      PaginaEquipos({ params: Promise.resolve({ id: temporadaId }), searchParams: Promise.resolve({}) })
+    )
     expect(contieneTexto(elemento, nombre)).toBe(false)
   })
 })
@@ -364,15 +395,16 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
   })
 })
 
-describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
+describe('PaginaDetalleEquipo (admin, ficha de equipo, issue #362: submódulo de Temporada)', () => {
   it('un admin ve la ficha de un equipo, con su entrenador principal y sus horarios', async () => {
     const idPrincipal = (
       await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
+    const temporadaId = await crearTemporadaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
-    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, temporada_id: temporadaId, entrenador_principal_id: idPrincipal })
     limpieza.equipo(equipoId)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
@@ -383,7 +415,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     })
 
     const elemento = await accionComo('admin', () =>
-      PaginaDetalleEquipo({ params: Promise.resolve({ id: equipoId }) })
+      PaginaDetalleEquipo({ params: Promise.resolve({ id: temporadaId, equipoId }) })
     )
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
   })
@@ -392,6 +424,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     const idPrincipal = (
       await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
+    const temporadaId = await crearTemporadaDePrueba()
     const pabellonId = randomUUID()
     const canchaAId = randomUUID()
     const canchaBId = randomUUID()
@@ -402,7 +435,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
 
     const equipoId = randomUUID()
     const nombreEquipo = `Equipo de prueba ${equipoId}`
-    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, temporada_id: temporadaId, entrenador_principal_id: idPrincipal })
     limpieza.equipo(equipoId)
 
     const { data: horarioA } = await admin
@@ -419,7 +452,7 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo)', () => {
     await admin.from('horarios_planificados').update({ fusionado_con_id: horarioA!.id }).eq('id', horarioB!.id)
 
     const elemento = await accionComo('admin', () =>
-      PaginaDetalleEquipo({ params: Promise.resolve({ id: equipoId }) })
+      PaginaDetalleEquipo({ params: Promise.resolve({ id: temporadaId, equipoId }) })
     )
     // Solo una fila (la del horario "principal", id menor) recibe la
     // cancha de la pareja — la combinación visual ("Pista A + Pista B") la

@@ -99,7 +99,7 @@ export default function PaginaDesignSystem() {
             email="sofia.vargas@email.com"
             direccion="C/ Las Rozas, 12, Collado Villalba (Madrid)"
             equipoNombre="Alevín B"
-            equipoHref="/admin/equipos/demo"
+            equipoHref="/admin/temporadas/demo/equipos/demo"
             fechaNacimiento="03/06/2013 (12 años)"
             dni="12345678A"
             dorsal={12}

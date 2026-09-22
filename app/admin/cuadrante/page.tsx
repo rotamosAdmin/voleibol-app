@@ -99,7 +99,7 @@ export default async function PaginaCuadrante({
         const { rows: horariosRows } = await client.query(
           `select
              h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
-             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria, eq.temporada_id as equipo_temporada_id,
              eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
            from horarios_planificados h
@@ -117,7 +117,7 @@ export default async function PaginaCuadrante({
           entrenador_habitual_id: h.entrenador_habitual_id,
           fusionado_con_id: h.fusionado_con_id,
           equipos: {
-            id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria,
+            id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria, temporada_id: h.equipo_temporada_id,
             entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
           },
           canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre } },
@@ -126,7 +126,7 @@ export default async function PaginaCuadrante({
         const { rows: puntualesRows } = await client.query(
           `select
              s.id, e.fecha_hora, e.duracion_minutos, s.balones_perdidos, s.estado, e.motivo_cancelacion, s.entrenador_real_id,
-             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria, eq.temporada_id as equipo_temporada_id,
              eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
              ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
            from sesiones s
@@ -151,7 +151,7 @@ export default async function PaginaCuadrante({
           motivo_cancelacion: s.motivo_cancelacion,
           entrenador_real_id: s.entrenador_real_id,
           equipos: {
-            id: s.equipo_id, nombre: s.equipo_nombre, tipo_liga: s.equipo_tipo_liga, categoria: s.equipo_categoria,
+            id: s.equipo_id, nombre: s.equipo_nombre, tipo_liga: s.equipo_tipo_liga, categoria: s.equipo_categoria, temporada_id: s.equipo_temporada_id,
             entrenador_principal_id: s.equipo_entrenador_principal_id, entrenador_secundario_id: s.equipo_entrenador_secundario_id,
           },
           canchas: { id: s.cancha_id, nombre: s.cancha_nombre, pabellones: { id: s.pabellon_id, nombre: s.pabellon_nombre } },
@@ -426,7 +426,7 @@ export default async function PaginaCuadrante({
               horaInicio={e.hora.split('–')[0]}
               horaRango={e.hora}
               equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
-              equipoHref={!esPartido && e.equipo?.id ? `/admin/equipos/${e.equipo.id}` : undefined}
+              equipoHref={!esPartido && e.equipo?.id && e.equipo?.temporada_id ? `/admin/temporadas/${e.equipo.temporada_id}/equipos/${e.equipo.id}` : undefined}
               pabellonNombre={esPartido ? (e.esLocal ? e.cancha?.pabellones?.nombre ?? null : e.lugar) : e.cancha?.pabellones?.nombre ?? null}
               canchaNombre={esPartido ? (e.esLocal ? e.cancha?.nombre ?? null : null) : e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
@@ -511,8 +511,8 @@ export default async function PaginaCuadrante({
       />
 
       <p className="text-xs font-body text-text-secondary">
-        Los horarios planificados se crean y editan desde la ficha de cada equipo, en{' '}
-        <Link href="/admin/equipos" className="underline">Equipos</Link>.
+        Los horarios planificados se crean y editan desde la ficha de cada equipo, dentro de su temporada, en{' '}
+        <Link href="/admin/temporadas" className="underline">Temporadas</Link>.
       </p>
     </div>
   )

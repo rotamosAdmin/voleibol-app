@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorario from '@/app/admin/horarios/FormularioHorario'
 import { crearHorario } from '@/app/admin/horarios/actions'
-import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
+import { comprobarSolapamientoHorarios } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
@@ -20,11 +20,11 @@ vi.mock('@/app/admin/horarios/actions', () => ({
   crearHorario: vi.fn(),
 }))
 
-// Issue #164: comprobarSolapamientoHorarios() (app/admin/equipos/[id]/actions.ts,
+// Issue #164: comprobarSolapamientoHorarios() (app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts,
 // reutilizada aquí para el aviso "mismo equipo, otra cancha") es una Server
 // Action real — sin mockear, llamarla desde un test de componente revienta
 // con "cookies() called outside a request scope" (no hay petición real).
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
 }))
 

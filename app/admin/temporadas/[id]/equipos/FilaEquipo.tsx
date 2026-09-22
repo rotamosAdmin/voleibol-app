@@ -16,7 +16,7 @@ type Equipo = {
   entrenador_secundario: { nombre: string } | null
 }
 
-export default function FilaEquipo({ equipo }: { equipo: Equipo }) {
+export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; temporadaId: string }) {
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(equipo.nombre)
   const [tipoLiga, setTipoLiga] = useState(equipo.tipo_liga ?? '')
@@ -107,7 +107,7 @@ export default function FilaEquipo({ equipo }: { equipo: Equipo }) {
   return (
     <div className="p-4 flex justify-between items-center">
       <div>
-        <Link href={`/admin/equipos/${equipo.id}`} className="text-sm font-medium hover:underline">
+        <Link href={`/admin/temporadas/${temporadaId}/equipos/${equipo.id}`} className="text-sm font-medium hover:underline">
           {equipo.nombre}
         </Link>
         <div className="flex gap-1.5 mt-1 flex-wrap">

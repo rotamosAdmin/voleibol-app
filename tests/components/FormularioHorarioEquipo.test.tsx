@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FormularioHorarioEquipo from '@/app/admin/equipos/[id]/FormularioHorarioEquipo'
-import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/equipos/[id]/actions'
+import FormularioHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FormularioHorarioEquipo'
+import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
 // comprobarSolapamientoHorarios()/crearHorarioEquipo()
-// (app/admin/equipos/[id]/actions.ts) en vez de al SDK de Supabase
+// (app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts) en vez de al SDK de Supabase
 // directamente.
 
 const routerRefresh = vi.fn()
@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
   crearHorarioEquipo: vi.fn(),
 }))

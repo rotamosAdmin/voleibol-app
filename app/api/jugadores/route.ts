@@ -10,7 +10,7 @@ const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros
 // + enviarInvitacion), en ruta propia porque esa ruta da de alta
 // explícitamente admin/entrenador, no jugador/familia (ver su propio
 // comentario). Alimenta la lista de "jugadores disponibles" que
-// app/admin/equipos/[id]/actions.ts ya usa desde la #249.
+// app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 

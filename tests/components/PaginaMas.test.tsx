@@ -32,18 +32,17 @@ describe('PaginaMas (admin)', () => {
     render(<PaginaMas />)
 
     expect(screen.getByRole('link', { name: /Operaciones/ })).toHaveAttribute('href', '/admin/operaciones')
-    expect(screen.getByRole('link', { name: /Temporadas/ })).toHaveAttribute('href', '/admin/temporadas')
     expect(screen.getByRole('link', { name: /Pabellones y canchas/ })).toHaveAttribute('href', '/admin/pabellones')
     expect(screen.getByRole('link', { name: /Cuadrante/ })).toHaveAttribute('href', '/admin/cuadrante')
     expect(screen.getByRole('link', { name: /Reasignaciones/ })).toHaveAttribute('href', '/admin/reasignaciones')
     expect(screen.getByRole('link', { name: /Estadísticas/ })).toHaveAttribute('href', '/admin/estadisticas')
   })
 
-  it('no repite Inicio/Personas/Equipos (ya están en el BottomNav)', () => {
+  it('no repite Inicio/Personas/Temporadas (ya están en el BottomNav, issue #362)', () => {
     render(<PaginaMas />)
 
     expect(screen.queryByRole('link', { name: 'Personas' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Equipos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Temporadas' })).not.toBeInTheDocument()
   })
 
   it('la fila "Cerrar sesión" cierra sesión y redirige a login', async () => {

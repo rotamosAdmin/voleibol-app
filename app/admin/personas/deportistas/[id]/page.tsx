@@ -29,7 +29,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
 
     const { rows: activosRows } = await client.query(
       `select ej.id as equipo_jugador_id, ej.dorsal_camiseta, ej.fecha_alta,
-              e.id as equipo_id, e.nombre as equipo_nombre, e.categoria,
+              e.id as equipo_id, e.nombre as equipo_nombre, e.categoria, e.temporada_id,
               t.nombre as temporada_nombre
          from equipo_jugadores ej
          join equipos e on e.id = ej.equipo_id
@@ -115,6 +115,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
             id: equipoActual.equipo_id as string,
             nombre: equipoActual.equipo_nombre as string,
             categoria: equipoActual.categoria as string | null,
+            temporadaId: equipoActual.temporada_id as string,
             temporadaNombre: equipoActual.temporada_nombre as string,
             dorsal: equipoActual.dorsal_camiseta as number | null,
             posiciones: posicionesDe(equipoActual.equipo_jugador_id as string),
@@ -123,6 +124,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       equiposActivos: activosRows.map((r: any) => ({
         id: r.equipo_id as string,
         nombre: r.equipo_nombre as string,
+        temporadaId: r.temporada_id as string,
       })),
       historial: historialRows.map((r: any) => ({
         id: r.equipo_jugador_id as string,

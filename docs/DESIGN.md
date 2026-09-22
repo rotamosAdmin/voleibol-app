@@ -177,7 +177,9 @@ mockup que cubra este estado; es una decisión de implementación, no
 contractual.
 
 **Móvil (`<768px`):** no se muestra — Admin usa `BottomNav` (Inicio /
-Personas / Equipos / Más) igual que Entrenador. Ver "Más" más abajo.
+Personas / Temporadas / Más, issue #362 — Temporadas sustituye a Equipos,
+que dejó de ser una sección propia de Administración) igual que Entrenador.
+Ver "Más" más abajo.
 
 ---
 
@@ -279,7 +281,7 @@ Mockup: `F056_Admin_Mobile_More.png`.
 
 Pantalla del cuarto acceso de `BottomNav` en Administración. Reúne el
 resto de enlaces del sidebar que no caben en las 4 columnas del
-`BottomNav` (Inicio/Personas/Equipos ya están ahí).
+`BottomNav` (Inicio/Personas/Temporadas ya están ahí, issue #362).
 
 Fila: icono en círculo verde suave + título + descripción + `ChevronRight`.
 Solo módulos reales de la app — el mockup incluye además Configuración,

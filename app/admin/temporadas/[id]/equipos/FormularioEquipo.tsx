@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { crearEquipo as crearEquipoAction } from './actions'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 
-export default function FormularioEquipo() {
+export default function FormularioEquipo({ temporadaId }: { temporadaId: string }) {
   const [nombre, setNombre] = useState('')
   const [tipoLiga, setTipoLiga] = useState('')
   const [categoria, setCategoria] = useState('')
@@ -25,7 +25,7 @@ export default function FormularioEquipo() {
     setError(null)
     setGuardando(true)
 
-    const resultado = await crearEquipoAction(nombre, tipoLiga, categoria, genero)
+    const resultado = await crearEquipoAction(nombre, tipoLiga, categoria, genero, temporadaId)
 
     setGuardando(false)
 

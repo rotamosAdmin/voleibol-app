@@ -28,8 +28,8 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
   cancelada: { texto: 'Cancelado', clase: 'bg-red-50 text-[var(--rojo)]' },
 }
 
-export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string; equipoId: string }> }) {
+  const { id: temporadaId, equipoId: id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
@@ -52,8 +52,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
        left join personas ppp on ppp.id = pp.persona_id
        left join usuarios ps on ps.id = eq.entrenador_secundario_id
        left join personas psp on psp.id = ps.persona_id
-       where eq.id = $1`,
-      [id]
+       where eq.id = $1 and eq.temporada_id = $2`,
+      [id, temporadaId]
     )
     const filaEquipo = equipoRows[0]
     const equipo = filaEquipo
@@ -192,7 +192,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
   return (
     <div>
-      <Link href="/admin/equipos" className="text-xs text-gray-500 hover:underline">← Volver a equipos</Link>
+      <Link href={`/admin/temporadas/${temporadaId}/equipos`} className="text-xs text-gray-500 hover:underline">← Volver a equipos</Link>
 
       <div className="flex items-center gap-2 flex-wrap mt-2 mb-1">
         <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)]">{equipo.nombre}</h2>

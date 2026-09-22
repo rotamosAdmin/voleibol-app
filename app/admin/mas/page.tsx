@@ -6,20 +6,16 @@ import FilaCerrarSesionMas from './FilaCerrarSesionMas'
 // Solo los módulos reales de la app (mockup F056_Admin_Mobile_More.png
 // incluye además Configuración/Documentación/Comunicaciones/Material/
 // Instalaciones/Ayuda, sin tabla ni funcionalidad detrás — delimitado como
-// fuera de alcance en el análisis #320). Inicio/Personas/Equipos ya viven
-// en el propio BottomNav, así que no se repiten aquí.
+// fuera de alcance en el análisis #320). Inicio/Personas/Temporadas ya
+// viven en el propio BottomNav (issue #362: Temporadas sustituye a
+// Equipos, que deja de ser una sección propia de Administración), así que
+// no se repiten aquí.
 const ENLACES = [
   {
     href: '/admin/operaciones',
     titulo: 'Operaciones',
     descripcion: 'Bandeja central de incidencias, tareas, alertas y solicitudes',
     icon: <Inbox size={20} strokeWidth={1.75} />,
-  },
-  {
-    href: '/admin/temporadas',
-    titulo: 'Temporadas',
-    descripcion: 'Gestiona las temporadas del club',
-    icon: <CalendarDays size={20} strokeWidth={1.75} />,
   },
   {
     href: '/admin/pabellones',
@@ -50,8 +46,8 @@ const ENLACES = [
 /**
  * Pantalla "Más" de Administración en móvil — issue #321, mockup
  * `F056_Admin_Mobile_More.png`. Reúne el resto de accesos del sidebar que
- * no caben en las 4 columnas del `BottomNav` (Inicio/Personas/Equipos ya
- * están ahí). Sin componente canónico propio: es la primera pantalla
+ * no caben en las 4 columnas del `BottomNav` (Inicio/Personas/Temporadas ya
+ * están ahí, issue #362). Sin componente canónico propio: es la primera pantalla
  * "Más" de la app — la fila icono+título+descripción+`ChevronRight`
  * reproduce la anatomía exacta del mockup.
  */

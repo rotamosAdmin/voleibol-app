@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FilaEntrenamientoPuntual from '@/app/admin/equipos/[id]/FilaEntrenamientoPuntual'
-import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
+import FilaEntrenamientoPuntual from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FilaEntrenamientoPuntual'
+import { borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
-// borrarEntrenamientoPuntual() (app/admin/equipos/[id]/actions.ts) en vez
+// borrarEntrenamientoPuntual() (app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts) en vez
 // de al SDK de Supabase directamente. El aviso de "conflicto resuelto" por
 // cada incidencia que la RPC deja resuelta ahora lo dispara la propia
 // Server Action (llamando a notificarConflictoResuelto() directamente, sin
@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   borrarEntrenamientoPuntual: vi.fn(),
 }))
 
