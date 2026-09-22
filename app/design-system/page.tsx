@@ -14,6 +14,7 @@ import DataCard from '@/components/ui/DataCard'
 import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
 import KpiCard from '@/components/ui/KpiCard'
+import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -186,6 +187,25 @@ export default function PaginaDesignSystem() {
               subtitulo="pendientes de revisión"
               estado="error"
               href="#"
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Hoy en el club</h2>
+          <div className="max-w-2xl">
+            <BloqueHoyEnElClub
+              fechaLarga="Lunes, 22 de septiembre"
+              hrefCuadrante="#"
+              entradas={[
+                { id: '1', inicioMinutos: 16 * 60, horaInicio: '16:00', horaFin: '17:30', equipoNombre: 'Infantil A', lugar: 'Kike Blas 1', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '2', inicioMinutos: 17 * 60, horaInicio: '17:00', horaFin: '18:30', equipoNombre: 'Alevín Femenino', lugar: 'Kike Blas 2', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '3', inicioMinutos: 18 * 60, horaInicio: '18:00', horaFin: '19:30', equipoNombre: 'Cadete Masculino', lugar: 'Príncipe de Asturias', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '4', inicioMinutos: 19 * 60, horaInicio: '19:00', horaFin: '20:30', equipoNombre: 'Juvenil Verde', lugar: 'Kike Blas 1', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '5', inicioMinutos: 19 * 60 + 30, horaInicio: '19:30', horaFin: '21:00', equipoNombre: 'Cadete Negro', lugar: 'Príncipe de Asturias', tipo: 'partido', detalle: 'Partido vs Leganés' },
+                { id: '6', inicioMinutos: 20 * 60, horaInicio: '20:00', horaFin: '21:30', equipoNombre: 'Juvenil Femenino', lugar: 'Kike Blas 2', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '7', inicioMinutos: 21 * 60, horaInicio: '21:00', horaFin: '22:00', equipoNombre: 'Senior', lugar: 'Kike Blas 1', tipo: 'cancelado', detalle: 'Entrenamiento cancelado' },
+              ]}
             />
           </div>
         </section>

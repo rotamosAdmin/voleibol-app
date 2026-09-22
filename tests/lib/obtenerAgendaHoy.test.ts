@@ -1,0 +1,211 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import { obtenerAgendaHoy } from '@/lib/resumen/obtenerAgendaHoy'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data } = await admin.from('usuarios').select('id').eq('email', email).single()
+  return data!.id as string
+}
+
+async function crearCanchaDePrueba(): Promise<string> {
+  const pabellonId = randomUUID()
+  const canchaId = randomUUID()
+  await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+  await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+  limpieza.pabellon(pabellonId)
+  return canchaId
+}
+
+async function crearEquipoDePrueba(): Promise<{ id: string; nombre: string }> {
+  const id = randomUUID()
+  const nombre = `Equipo de prueba ${id}`
+  await admin.from('equipos').insert({ id, nombre })
+  limpieza.equipo(id)
+  return { id, nombre }
+}
+
+describe('obtenerAgendaHoy', () => {
+  it('sin usuarioId, no consulta nada y devuelve la agenda vacía', async () => {
+    const { entradas, error } = await obtenerAgendaHoy(undefined)
+    expect(entradas).toEqual([])
+    expect(error).toBeNull()
+  })
+
+  it('un entrenador (no admin) no puede consultarla', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const { entradas, error } = await obtenerAgendaHoy(idPrincipal)
+    expect(entradas).toEqual([])
+    expect(error).toBeTruthy()
+  })
+
+  it('un horario recurrente de hoy aparece con su hora, equipo y lugar', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { diaSemana } = fechaHoyEnZonaClub()
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: diaSemana,
+      hora_inicio: '06:15',
+      duracion_minutos: 60,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { entradas, error } = await obtenerAgendaHoy(idAdmin)
+
+    expect(error).toBeNull()
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ horaInicio: '06:15', horaFin: '07:15', tipo: 'entrenamiento', detalle: 'Entrenamiento' })
+  })
+
+  it('una sesión materializada y cancelada aparece como tipo "cancelado"', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { data: horario } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        dia_semana: diaSemana,
+        hora_inicio: '06:30',
+        duracion_minutos: 60,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horario!.id,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '06:30'),
+        duracion_minutos: 60,
+        estado: 'cancelado',
+        motivo_cancelacion: 'otros',
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'cancelada' })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ tipo: 'cancelado', detalle: 'Entrenamiento cancelado' })
+  })
+
+  it('un entrenamiento puntual de hoy aparece como tipo "entrenamiento"', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '06:45'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ horaInicio: '06:45', tipo: 'entrenamiento', detalle: 'Entrenamiento' })
+  })
+
+  it('un partido de hoy aparece con el rival en el detalle', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const rival = `Rival de prueba ${randomUUID()}`
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'partido',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '07:00'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({ evento_id: evento!.id, es_local: true, rival })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ tipo: 'partido', detalle: `Partido vs ${rival}` })
+  })
+
+  it('un partido de hoy cancelado aparece como tipo "cancelado"', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'partido',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '07:15'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({ evento_id: evento!.id, es_local: true, rival: 'Rival cancelado', estado: 'cancelado' })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ tipo: 'cancelado', detalle: 'Partido cancelado' })
+  })
+
+  it('las entradas están ordenadas cronológicamente', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoTarde, nombre: nombreTarde } = await crearEquipoDePrueba()
+    const { id: equipoTemprano, nombre: nombreTemprano } = await crearEquipoDePrueba()
+    const { diaSemana } = fechaHoyEnZonaClub()
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoTarde,
+      cancha_id: canchaId,
+      dia_semana: diaSemana,
+      hora_inicio: '08:00',
+      duracion_minutos: 60,
+      vigente_desde: '2020-01-01',
+    })
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoTemprano,
+      cancha_id: canchaId,
+      dia_semana: diaSemana,
+      hora_inicio: '05:00',
+      duracion_minutos: 60,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const posTemprano = entradas.findIndex((e) => e.equipoNombre === nombreTemprano)
+    const posTarde = entradas.findIndex((e) => e.equipoNombre === nombreTarde)
+    expect(posTemprano).toBeGreaterThanOrEqual(0)
+    expect(posTarde).toBeGreaterThanOrEqual(0)
+    expect(posTemprano).toBeLessThan(posTarde)
+  })
+})
