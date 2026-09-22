@@ -54,7 +54,7 @@ export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobi
   const conBottomNav = !!tabsMobile && tabsMobile.length > 0
 
   return (
-    <div className="min-h-screen bg-marfil">
+    <div className="flex min-h-screen flex-col bg-marfil">
       <AppHeader
         nombreClub={nombreClub}
         nombre={nombre}
@@ -67,7 +67,7 @@ export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobi
         </div>
       )}
       {sidebar ? (
-        <div className="flex">
+        <div className="flex flex-1">
           <aside
             data-colapsado={sidebarColapsado}
             className={`group/sidebar hidden shrink-0 overflow-hidden border-r border-line bg-surface p-4 transition-[width] md:block ${
