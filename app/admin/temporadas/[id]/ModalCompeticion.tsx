@@ -9,9 +9,10 @@ import EmptyState from '@/components/ui/EmptyState'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { formatoFecha } from '@/lib/formatoFecha'
+import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { sincronizarCompeticionAction } from '../competicionesActions'
 import type { CompeticionRow, ClasificacionRow } from './CompeticionesDeTemporada'
-import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC, etiquetaCompeticion } from './CompeticionesDeTemporada'
+import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTemporada'
 
 type ModalCompeticionProps = {
   competicion: CompeticionRow

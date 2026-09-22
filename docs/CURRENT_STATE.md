@@ -414,8 +414,9 @@ datos en #357, `CompetitionService`/adaptadores en #358, `FMVBAdapter` (con
 acceso real a la API de la Federación Madrileña de Voleibol) en #360.
 Cierre de temporada con histórico inmutable en #361 (ver sección
 "Temporadas" más arriba) — oculta "Sincronizar ahora" para las competiciones
-de una temporada cerrada. Pendiente: navegación de Equipos como submódulo de
-Temporada (#362), clasificación visible en Entrenador/Jugador/Familia (#363).
+de una temporada cerrada. Clasificación visible para Entrenador/Jugador/
+Familia en #363 (cierra el análisis #356) — ver sección "Clasificación
+(Entrenador/Jugador/Familia)" más abajo.
 
 Sección "Competiciones" dentro de `/admin/temporadas/[id]`
 (`CompeticionesDeTemporada`) — mismo patrón que "Partidos": sin ruta ni
@@ -448,6 +449,37 @@ temporada:
   única barrera real es el chequeo `es_admin()` en código
   (`competicionesActions.ts`), mismo criterio que el resto de la app desde
   la épica #120 — admin nunca opera sobre estas tablas vía PostgREST
+
+---
+
+## Clasificación (Entrenador/Jugador/Familia)
+
+**Estado:** Implementado (issue #363, cierra el análisis #356) — cierra el
+círculo de consumo de `clasificaciones`, hasta ahora solo visible para Admin
+(`ModalCompeticion`, ver sección anterior). Solo lectura, sin acciones —
+mismo criterio que el calendario de jugador (#328).
+
+`lib/competiciones/obtenerClasificaciones.ts` resuelve las competiciones
+enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
+consultas que ya hacía `/admin/temporadas/[id]` para `ModalCompeticion`) —
+compartida por los tres roles, mismo patrón que
+`lib/calendario/obtenerSemanaEntrenamientos.tsx`:
+
+- **Entrenador**: bloque "Clasificación" en `/entrenador/partido` (no en
+  Inicio — esa pantalla es de consulta diaria; Clasificación, como Partidos
+  #347, es puntual). Columnas completas (#, Equipo, Puntos, PJ, PG, PP).
+- **Jugador**: bloque "Posición" en `/jugador` (Inicio), justo debajo de
+  "Mis equipos". Mismas columnas completas.
+- **Familia**: bloque "Clasificación" simplificado (solo # y Puntos, sin
+  PJ/PG/PP) debajo de los equipos de cada hijo en `/familia` — un bloque por
+  competición con datos, sin bloque para un hijo sin clasificación
+  sincronizada todavía.
+
+Fila del equipo propio en negrita/`text-club` en los tres casos. Entrenador
+y Jugador muestran siempre el bloque, con `EmptyState` compacto si no hay
+clasificación todavía; Familia omite el bloque por completo para un hijo sin
+clasificación sincronizada, para no repetir el mismo `EmptyState` una vez
+por cada hijo cuando la familia tiene varios.
 
 ---
 

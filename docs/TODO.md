@@ -78,40 +78,6 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 ---
 
-### Integración con competiciones externas (análisis #356)
-
-**Prioridad:** Media
-
-**Objetivo**
-
-Desglosada en 7 sub-issues de la #356 tras `analysis/356-integracion-federaciones`.
-Cerradas: #357 (modelo de datos: `proveedores_competicion`/`competiciones`/
-`catalogo_competiciones_proveedor`/`clasificaciones`/histórico de
-sincronizaciones, PR #364), #358 (`CompetitionService` +
-`ManualAdapter`/`CSVAdapter`, PR #365), #360 (`FMVBAdapter`, ya con acceso
-real a la API de la Federación Madrileña de Voleibol), #359 (pantalla
-"Competiciones" en `/admin/temporadas/[id]`, PR #367), #361 (cerrar
-temporada — histórico inmutable, PR #370) y #362 (navegación: Equipos como
-submódulo de Temporada — `/admin/temporadas/[id]/equipos[/:equipoId]`,
-retirado de `AdminSidebar`/`BottomNav`, sustituido ahí por Temporadas) —
-completa la Fase A ("capa genérica") de la integración.
-
-Pendiente: #363 (clasificación visible en Entrenador/Jugador/Familia).
-
-`RFEVBAdapter` (federación nacional) queda fuera de esta tanda — sin acceso
-confirmado a esa API todavía; se abordará en su propia issue cuando lo haya.
-
-**Archivos afectados**
-
-- Ver #359, #361-#363.
-
-**Impacto**
-
-Sin esto, jornada/competición del partido se rellenan a mano; no hay
-sincronización automática con ninguna federación.
-
----
-
 ### Convocatoria de partido (Entrenador/Jugador/Familia)
 
 **Prioridad:** Media

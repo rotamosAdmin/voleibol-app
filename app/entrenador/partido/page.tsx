@@ -1,15 +1,17 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
-import { Swords } from 'lucide-react'
+import { Swords, Trophy } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
+import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import PageHeader from '@/components/ui/PageHeader'
 import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
+import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 
 const ESTADOS_OCULTOS_POR_DEFECTO = ['finalizado', 'cancelado']
 
@@ -40,6 +42,18 @@ export default async function PaginaPartidosEntrenador({
 
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
+
+  // Equipos que entrena (principal o segundo) — issue #363: base para
+  // resolver su clasificación, no hay hoy una consulta que junte ambos
+  // roles en un único listado.
+  const equipoIds = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string }>(
+      'select id from equipos where entrenador_principal_id = $1 or entrenador_secundario_id = $1',
+      [usuarioId]
+    )
+    return rows.map((r) => r.id)
+  }, usuarioId)
+  const clasificaciones = await obtenerClasificaciones(equipoIds, usuarioId)
 
   const partidos = await conTransaccion(async (client) => {
     // Mismo criterio que la policy de SELECT "Entrenador ve sus partidos o
@@ -74,6 +88,25 @@ export default async function PaginaPartidosEntrenador({
     grupos.get(fechaISO)!.push(partido)
   }
 
+  // Mismas columnas que `ModalCompeticion.tsx` (detalle de competición en
+  // Admin) — Puntos/PJ/PG/PP, fila propia en negrita/`text-club`.
+  function columnasClasificacion(equipoPropioId: string): DataTableColumna<ClasificacionDeEquipo['filas'][number]>[] {
+    return [
+      { id: 'posicion', etiqueta: '#', render: (f) => f.posicion ?? '—' },
+      {
+        id: 'equipo',
+        etiqueta: 'Equipo',
+        render: (f) => (
+          <span className={f.equipoId === equipoPropioId ? 'font-semibold text-club' : 'font-medium text-ink'}>{f.equipoNombre}</span>
+        ),
+      },
+      { id: 'puntos', etiqueta: 'Puntos', render: (f) => f.puntos ?? '—' },
+      { id: 'pj', etiqueta: 'PJ', render: (f) => f.partidosJugados ?? '—' },
+      { id: 'pg', etiqueta: 'PG', render: (f) => f.partidosGanados ?? '—' },
+      { id: 'pp', etiqueta: 'PP', render: (f) => f.partidosPerdidos ?? '—' },
+    ]
+  }
+
   function tarjetaPartido(partido: any) {
     const badge = { texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado, tono: TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral' }
     const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
@@ -106,6 +139,35 @@ export default async function PaginaPartidosEntrenador({
           tamanoTitulo="h1"
           icono={<Swords size={44} className="text-club" aria-hidden="true" />}
         />
+
+        <div className="mt-6">
+          <p className="mb-2 flex items-center gap-1.5 font-display text-sm font-semibold uppercase tracking-wide text-ink">
+            <Trophy size={16} className="text-club" aria-hidden="true" />
+            Clasificación
+          </p>
+          {clasificaciones.length === 0 ? (
+            <EmptyState
+              compacta
+              icono={<Trophy size={32} className="text-club" />}
+              titulo="Sin clasificación"
+              descripcion="Todavía no hay datos de clasificación para tus equipos."
+            />
+          ) : (
+            <div className="flex flex-col gap-4">
+              {clasificaciones.map((c) => (
+                <div key={c.competicionId}>
+                  <p className="mb-1 font-body text-xs text-text-secondary">{c.competicionEtiqueta}</p>
+                  <DataTable
+                    columnas={columnasClasificacion(c.equipoId)}
+                    filas={c.filas}
+                    claveFila={(f) => `${c.competicionId}-${f.equipoNombre}`}
+                    estadoVacio={<p className="text-sm font-body text-text-secondary">Sin clasificación.</p>}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {visibles.length === 0 ? (
           <div className="mt-10">

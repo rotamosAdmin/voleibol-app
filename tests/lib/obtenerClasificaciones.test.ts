@@ -1,0 +1,100 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function crearEquipoDePrueba(nombre = `Equipo de prueba ${randomUUID()}`): Promise<string> {
+  const { data, error } = await admin.from('equipos').insert({ nombre }).select('id').single()
+  if (error || !data) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
+  return limpieza.equipo(data.id as string)
+}
+
+// Sembrado por la migración de la #357 — mismo helper que tests/lib/CompetitionService.test.ts.
+async function obtenerProveedorManualId(): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor 'manual' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: string } = {}): Promise<string> {
+  const proveedorId = await obtenerProveedorManualId()
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({
+      equipo_id: equipoId,
+      proveedor_id: proveedorId,
+      external_id: `manual-${randomUUID()}`,
+      nombre: opciones.nombre ?? null,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  return limpieza.competicion(data.id as string)
+}
+
+async function insertarFilaClasificacion(
+  competicionId: string,
+  fila: { equipoNombre: string; equipoId?: string | null; posicion: number; puntos: number }
+): Promise<void> {
+  const { error } = await admin.from('clasificaciones').insert({
+    competicion_id: competicionId,
+    equipo_nombre: fila.equipoNombre,
+    equipo_id: fila.equipoId ?? null,
+    posicion: fila.posicion,
+    puntos: fila.puntos,
+    partidos_jugados: fila.posicion + 3,
+    partidos_ganados: fila.posicion + 1,
+    partidos_perdidos: 1,
+  })
+  if (error) throw new Error(`No se pudo insertar la fila de clasificación de prueba: ${error.message}`)
+}
+
+describe('obtenerClasificaciones', () => {
+  it('sin equipoIds, devuelve la lista vacía sin consultar', async () => {
+    expect(await obtenerClasificaciones([])).toEqual([])
+  })
+
+  it('un equipo sin competición enlazada no genera ninguna entrada', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    expect(await obtenerClasificaciones([equipoId])).toEqual([])
+  })
+
+  it('una competición sin clasificación sincronizada todavía no genera entrada', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearCompeticionDePrueba(equipoId)
+    expect(await obtenerClasificaciones([equipoId])).toEqual([])
+  })
+
+  it('devuelve las filas ordenadas por posición, con la etiqueta de la competición', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba' })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Segundo', equipoId: null, posicion: 2, puntos: 8 })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Primero', equipoId, posicion: 1, puntos: 10 })
+
+    const resultado = await obtenerClasificaciones([equipoId])
+
+    expect(resultado).toHaveLength(1)
+    expect(resultado[0].equipoId).toBe(equipoId)
+    expect(resultado[0].competicionId).toBe(competicionId)
+    expect(resultado[0].competicionEtiqueta).toBe('Liga de prueba')
+    expect(resultado[0].filas.map((f) => f.equipoNombre)).toEqual(['Primero', 'Segundo'])
+    expect(resultado[0].filas[0].equipoId).toBe(equipoId)
+  })
+
+  it('agrupa varios equipos propios en entradas independientes', async () => {
+    const equipoA = await crearEquipoDePrueba()
+    const equipoB = await crearEquipoDePrueba()
+    const competicionA = await crearCompeticionDePrueba(equipoA)
+    const competicionB = await crearCompeticionDePrueba(equipoB)
+    await insertarFilaClasificacion(competicionA, { equipoNombre: 'Equipo A', equipoId: equipoA, posicion: 1, puntos: 10 })
+    await insertarFilaClasificacion(competicionB, { equipoNombre: 'Equipo B', equipoId: equipoB, posicion: 3, puntos: 4 })
+
+    const resultado = await obtenerClasificaciones([equipoA, equipoB])
+
+    expect(resultado.map((c) => c.equipoId).sort()).toEqual([equipoA, equipoB].sort())
+  })
+})

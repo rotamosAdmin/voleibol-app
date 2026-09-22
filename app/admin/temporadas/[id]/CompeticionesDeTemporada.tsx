@@ -10,6 +10,7 @@ import DataCard, { type DataCardDato } from '@/components/ui/DataCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
+import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { sincronizarCompeticionAction } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import ModalCompeticion from './ModalCompeticion'
@@ -69,11 +70,6 @@ export const TONO_ESTADO_SYNC: Record<string, 'neutral' | 'exito' | 'error'> = {
 
 const PROVEEDOR_MANUAL = 'manual'
 const TODOS = 'todos'
-
-export function etiquetaCompeticion(c: CompeticionRow): string {
-  if (c.nombre) return c.nombre
-  return [c.categoria, c.genero, c.division, c.grupo].filter(Boolean).join(' · ') || 'Sin datos'
-}
 
 type CompeticionesDeTemporadaProps = {
   competiciones: CompeticionRow[]
