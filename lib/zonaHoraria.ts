@@ -59,6 +59,18 @@ export function horaAhoraEnZonaClub(referencia: Date = new Date()): string {
  * Combina una fecha (YYYY-MM-DD) con una hora "HH:MM" y devuelve un ISO
  * string con el desfase correcto, listo para guardar en una columna
  * timestamptz. Sirve tanto para hoy como para cualquier fecha futura.
+ *
+ * OBLIGATORIO para cualquier límite de rango de fecha que se compare contra
+ * una columna timestamptz (`fecha_hora >= $1 and fecha_hora < $2`, etc.).
+ * `pool` no fija `timezone` (sesión de Postgres en UTC por defecto) — un
+ * literal sin offset como `` `${fecha}T00:00:00` `` se interpreta como
+ * medianoche UTC, no medianoche en Europe/Madrid. Con CEST/CET, eso desplaza
+ * el límite 1-2h y hace desaparecer del rango cualquier evento entre la
+ * medianoche real de Madrid y esa hora (bugfix #394, reproducido en
+ * `app/entrenador/page.tsx` y otros 7 archivos con el mismo patrón). Para el
+ * límite superior de un día/rango, usar exclusivo con el día siguiente
+ * (`construirFechaHora(sumarDias(fecha, 1), '00:00')`), no `<=` con
+ * `23:59:59` — evita además el hueco de precisión de los milisegundos.
  */
 export function construirFechaHora(fechaISO: string, horaHHMM: string): string {
   const offset = desfaseZonaClub(new Date(`${fechaISO}T12:00:00`))
