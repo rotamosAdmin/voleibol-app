@@ -1,0 +1,239 @@
+import { CATEGORIAS } from '@/lib/clasificacionEquipos'
+import { construirFechaHora } from '@/lib/zonaHoraria'
+import type {
+  ClasificacionDTO,
+  CompeticionCatalogoDTO,
+  CompetitionProvider,
+  CompetitionRef,
+  FixtureDTO,
+  ResultadoDTO,
+} from './CompetitionProvider'
+
+// Adaptador contra la API de la Federación Madrileña de Voleibol (issue
+// #360, Fase B del análisis #356) — primer CompetitionProvider real, contra
+// una API de terceros no versionada por nosotros. Payloads inspeccionados a
+// mano contra intranet.fmvoley.com (documentación de la issue #360) el
+// 2026-09-22; si la federación cambia la forma de su respuesta, este
+// adaptador rompe hasta que se actualice.
+//
+// La API no requiere autenticación (confirmado por el usuario en el plan de
+// la #360): solo hace falta la URL base y el id de club en el sistema de
+// FMVB, ambos por variable de entorno — nunca hardcodeados, porque cada club
+// que use la app tendrá un id de FMVB distinto (mismo criterio que la
+// techdebt #240/#241 para otras referencias fijas al club).
+const URL_BASE_ENV = 'FMVB_API_BASE_URL'
+const CLUB_ID_ENV = 'FMVB_CLUB_ID'
+
+type EquipoClubFMVB = {
+  grupoId: number
+}
+
+type DatosGrupoFMVB = {
+  nombre: string
+  division: string
+  competicion: string
+}
+
+type JornadaFMVB = {
+  id: number
+  numero: string
+}
+
+type PartidoFMVB = {
+  id: number
+  fecha: string
+  hora: string
+  pabellon: string
+  direccion: string
+  equipo_local: string
+  equipo_visitante: string
+  clubLocalId: string
+  clubVisitanteId: string
+  finalizado: boolean
+}
+
+type PartidoConJornada = PartidoFMVB & { jornadaNumero: string }
+
+type ClasificacionFilaFMVB = {
+  nombre: string
+  posicion: string
+  puntos: string
+  jugados: string
+  ganados: string
+  perdidos: string
+}
+
+function quitarAcentos(texto: string): string {
+  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+// FMVB no separa categoría y género en campos fiables (el campo "genero" de
+// getEquiposByClubDeVoley viene vacío en la mayoría de los equipos vistos):
+// el nombre de competición ("INFANTIL FEMENINO", "SENIOR FEMENINO ", "Copa
+// CAM Femenina"...) es la única fuente consistente, igual que ya advierte la
+// documentación de la API en la issue #360 sobre el campo "nombre completo".
+function normalizarCategoria(nombreCompeticion: string): string | null {
+  const sinGenero = quitarAcentos(nombreCompeticion)
+    .toLowerCase()
+    .replace(/femenin[oa]|masculin[oa]/g, '')
+    .replace(/\s+/g, '')
+  return CATEGORIAS.find((c) => c.valor === sinGenero)?.valor ?? null
+}
+
+function normalizarGenero(nombreCompeticion: string): string | null {
+  const clave = quitarAcentos(nombreCompeticion).toLowerCase()
+  if (/femenin[oa]/.test(clave)) return 'femenino'
+  if (/masculin[oa]/.test(clave)) return 'masculino'
+  return null
+}
+
+// Temporada derivada del curso deportivo en curso (agosto-julio), decisión
+// tomada con el usuario en el plan de la #360: la API de FMVB no expone un
+// identificador de temporada explícito (se infiere por las fechas de
+// jornada) y solo tiene datos de la temporada actual, así que el parámetro
+// `temporadaExterna` que recibe `listCompetitions` se ignora a propósito y
+// se usa siempre este valor calculado.
+export function temporadaFMVBActual(referencia: Date = new Date()): string {
+  const anio = referencia.getUTCFullYear()
+  const mes = referencia.getUTCMonth() + 1
+  const inicio = mes >= 8 ? anio : anio - 1
+  return `${inicio}-${inicio + 1}`
+}
+
+function urlBase(): string {
+  const url = process.env[URL_BASE_ENV]
+  if (!url) throw new Error(`Falta la variable de entorno ${URL_BASE_ENV} (URL base de la API de FMVB).`)
+  return url
+}
+
+function idClub(): string {
+  const id = process.env[CLUB_ID_ENV]
+  if (!id) throw new Error(`Falta la variable de entorno ${CLUB_ID_ENV} (id del club en el sistema de FMVB).`)
+  return id
+}
+
+async function obtenerJSON<T>(ruta: string, params: Record<string, string | number>): Promise<T> {
+  const url = new URL(ruta, urlBase())
+  for (const [clave, valor] of Object.entries(params)) url.searchParams.set(clave, String(valor))
+  const respuesta = await fetch(url.toString(), { headers: { Accept: 'application/json' } })
+  if (!respuesta.ok) {
+    throw new Error(`FMVB respondió ${respuesta.status} en ${ruta}`)
+  }
+  const cuerpo = await respuesta.json()
+  if (cuerpo?.Error?.HasError) {
+    throw new Error(`FMVB devolvió un error en ${ruta}: ${cuerpo.Error.Message ?? 'sin detalle'}`)
+  }
+  return cuerpo.content as T
+}
+
+// fecha: "DD/MM/YYYY", hora: "H:mm" (sin cero a la izquierda) — formato
+// propio de FMVB, distinto del YYYY-MM-DD/HH:MM que espera construirFechaHora.
+function fechaHoraISOFMVB(fecha: string, hora: string): string {
+  const [dia, mes, anio] = fecha.split('/')
+  const [h, m] = hora.split(':')
+  return construirFechaHora(`${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
+}
+
+function numeroONulo(valor: string | undefined): number | null {
+  if (valor === undefined || valor === '') return null
+  const n = Number(valor)
+  return Number.isFinite(n) ? n : null
+}
+
+export class FMVBAdapter implements CompetitionProvider {
+  // getFixtures/getResults comparten el mismo fetch de jornadas+partidos —
+  // CompetitionService las llama juntas (Promise.all en
+  // sincronizarCompeticion) y esta caché evita duplicar ~22 peticiones por
+  // sincronización (una liga federada suele tener 22 jornadas).
+  private readonly cachePartidos = new Map<string, Promise<PartidoConJornada[]>>()
+
+  private async partidosDelGrupo(grupoId: string): Promise<PartidoConJornada[]> {
+    let promesa = this.cachePartidos.get(grupoId)
+    if (!promesa) {
+      promesa = (async () => {
+        const jornadas = await obtenerJSON<JornadaFMVB[]>('competiciones/getJornadasGrupo', { grupoId })
+        const porJornada = await Promise.all(
+          jornadas.map(async (jornada) => {
+            const partidos = await obtenerJSON<PartidoFMVB[]>('competiciones/getPartidosByJornada', {
+              jornadaId: jornada.id,
+            })
+            return partidos.map((p): PartidoConJornada => ({ ...p, jornadaNumero: jornada.numero }))
+          })
+        )
+        return porJornada.flat()
+      })()
+      this.cachePartidos.set(grupoId, promesa)
+    }
+    return promesa
+  }
+
+  // Alcance decidido con el usuario en el plan de la #360: solo los grupos
+  // en los que compite algún equipo del club propio (vía
+  // getEquiposByClubDeVoley), no el catálogo completo de la federación —
+  // es lo único que un admin necesita para enlazar sus propios equipos.
+  async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
+    const equipos = await obtenerJSON<EquipoClubFMVB[]>('equipos/getEquiposByClubDeVoley', { clubId: idClub() })
+    const gruposUnicos = [...new Set(equipos.map((e) => e.grupoId))]
+    const temporadaExterna = temporadaFMVBActual()
+
+    return Promise.all(
+      gruposUnicos.map(async (grupoId): Promise<CompeticionCatalogoDTO> => {
+        const datos = await obtenerJSON<DatosGrupoFMVB>('competiciones/getDatosGrupoCompeticion', { grupoId })
+        return {
+          externalId: String(grupoId),
+          temporadaExterna,
+          categoria: normalizarCategoria(datos.competicion),
+          genero: normalizarGenero(datos.competicion),
+          division: datos.division || null,
+          grupo: datos.nombre || null,
+        }
+      })
+    )
+  }
+
+  async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
+    const miClubId = idClub()
+    const partidos = await this.partidosDelGrupo(ref.externalId)
+    return partidos
+      .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
+      // FMVB crea el partido en el calendario sin hora ni pabellón hasta
+      // ~2 semanas antes del encuentro (documentación de la API en la
+      // issue #360): sin pabellón no hay fecha/hora real que sincronizar
+      // todavía — se recogerá en una sincronización posterior.
+      .filter((p) => p.pabellon)
+      .map((p): FixtureDTO => {
+        const esLocal = p.clubLocalId === miClubId
+        const lugar = esLocal ? null : [p.pabellon, p.direccion].filter(Boolean).join(', ')
+        return {
+          externalId: String(p.id),
+          rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),
+          fechaHoraISO: fechaHoraISOFMVB(p.fecha, p.hora),
+          esLocal,
+          jornada: p.jornadaNumero,
+          lugar,
+        }
+      })
+  }
+
+  async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
+    const miClubId = idClub()
+    const partidos = await this.partidosDelGrupo(ref.externalId)
+    return partidos
+      .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
+      .map((p) => ({ externalId: String(p.id), finalizado: p.finalizado }))
+  }
+
+  async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {
+    const filas = await obtenerJSON<ClasificacionFilaFMVB[]>('competiciones/getClasificacionGrupo', {
+      grupoId: ref.externalId,
+    })
+    return filas.map((f) => ({
+      equipoNombre: f.nombre.trim(),
+      posicion: numeroONulo(f.posicion),
+      puntos: numeroONulo(f.puntos),
+      partidosJugados: numeroONulo(f.jugados),
+      partidosGanados: numeroONulo(f.ganados),
+      partidosPerdidos: numeroONulo(f.perdidos),
+    }))
+  }
+}
