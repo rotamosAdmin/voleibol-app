@@ -15,6 +15,7 @@ import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
 import KpiCard from '@/components/ui/KpiCard'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
+import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -206,6 +207,16 @@ export default function PaginaDesignSystem() {
                 { id: '6', inicioMinutos: 20 * 60, horaInicio: '20:00', horaFin: '21:30', equipoNombre: 'Juvenil Femenino', lugar: 'Kike Blas 2', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
                 { id: '7', inicioMinutos: 21 * 60, horaInicio: '21:00', horaFin: '22:00', equipoNombre: 'Senior', lugar: 'Kike Blas 1', tipo: 'cancelado', detalle: 'Entrenamiento cancelado' },
               ]}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Operaciones pendientes</h2>
+          <div className="max-w-2xl">
+            <BloqueOperacionesPendientes
+              hrefOperaciones="#"
+              conteo={{ incidencia: 4, alerta: 2, solicitud: 1, tarea: 2 }}
             />
           </div>
         </section>

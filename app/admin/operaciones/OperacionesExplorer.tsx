@@ -42,6 +42,8 @@ type OperacionesExplorerProps = {
   operacionesIniciales: OperacionRow[]
   responsablesDisponibles: ResponsableDisponible[]
   error: string | null
+  /** Tipo preseleccionado desde `?tipo=` (issue #381: enlaces desde el Resumen). Se ignora si no es un tipo conocido. */
+  tipoInicial?: string
 }
 
 const TODOS = 'todos'
@@ -115,9 +117,9 @@ function celdaTipo(op: OperacionRow) {
   )
 }
 
-export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error }: OperacionesExplorerProps) {
+export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error, tipoInicial }: OperacionesExplorerProps) {
   const router = useRouter()
-  const [tipo, setTipo] = useState<string>(TODOS)
+  const [tipo, setTipo] = useState<string>(tipoInicial && tipoInicial in TIPO_INFO ? tipoInicial : TODOS)
   // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
   // /admin/incidencias): una bandeja de trabajo pendiente debe abrir
   // mostrando lo pendiente, no todo el histórico ya resuelto.

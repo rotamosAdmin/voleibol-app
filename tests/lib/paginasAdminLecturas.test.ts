@@ -116,7 +116,7 @@ describe('PaginaOperaciones (admin, issue #333)', () => {
     const descripcion = `Incidencia de prueba ${randomUUID()}`
     await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
 
-    const elemento = await accionComo('admin', () => PaginaOperaciones())
+    const elemento = await accionComo('admin', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, descripcion)).toBe(true)
   })
 
@@ -127,7 +127,7 @@ describe('PaginaOperaciones (admin, issue #333)', () => {
     const descripcion = `Incidencia de prueba ${randomUUID()}`
     await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
 
-    const elemento = await accionComo('entrenadorAjeno', () => PaginaOperaciones())
+    const elemento = await accionComo('entrenadorAjeno', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, descripcion)).toBe(false)
   })
 })

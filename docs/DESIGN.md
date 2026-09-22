@@ -642,3 +642,24 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   de hoy" enlaza a `/admin/cuadrante` (ya resalta "Hoy"). Aún no integrado
   en `app/admin/page.tsx` — solo en `app/design-system` hasta la
   integración (issue #385), mismo criterio que KpiCard.
+* public/components/operacionesPendientes.png (`BloqueOperacionesPendientes`,
+  issue #381): el mockup muestra tres filas inventadas
+  ("cancelaciones"/"reasignaciones"/"incidencias") que no existen como
+  categoría en `operaciones` (solo hay 4 `tipo`: incidencia/tarea/alerta/
+  solicitud, y "reasignación" ya es una pantalla propia,
+  `/admin/reasignaciones`, sin relación con esto). Por decisión explícita
+  del usuario, las 4 filas son los tipos reales de `operaciones` — en este
+  orden: Incidencia, Alerta, Solicitud, Tarea — contando `estado = 'abierta'`
+  de cada uno; el badge del header es la suma de los 4. Icono, tono y orden
+  de color reutilizan tal cual `TIPO_INFO`/`TONOS_TIPO` de
+  `app/admin/operaciones/OperacionesExplorer.tsx` en vez de inventar
+  iconografía nueva: Incidencia `TriangleAlert`/rojo, Alerta `Bell`/ámbar,
+  Solicitud `Send`/gris, Tarea `ListChecks`/azul. Cabecera propia con
+  `TriangleAlert` suelto (sin caja, a diferencia de `BloqueHoyEnElClub`) +
+  título en Inter sin mayúsculas + `StatusBadge` con el total. Cada fila
+  enlaza a `/admin/operaciones?tipo=<tipo>` (nuevo soporte de
+  `?tipo=` en esa página/`OperacionesExplorer`, que antes solo filtraba por
+  estado interno de React); CTA final "Ir a operaciones" con `ArrowRight`
+  (no `ChevronRight`, a diferencia de "Hoy en el club" — así lo pide este
+  mockup). Aún no integrado en `app/admin/page.tsx` — solo en
+  `app/design-system` hasta la integración (issue #385).
