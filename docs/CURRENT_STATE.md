@@ -282,6 +282,29 @@ duración usada para posicionar la tarjeta es una estimación fija
   tenía tratamiento móvil porque Admin no tenía navegación pensada para
   ese breakpoint.
 
+## Página 404
+
+**Estado:** Implementado (issue #310)
+
+- `app/not-found.tsx` — Next.js la usa para cualquier ruta que no coincida
+  con ningún segmento. Cabecera `AppHeader` + `EmptyState` (icono `Compass`,
+  botón "Volver al inicio"), sin diseñar nada nuevo — mismo criterio que el
+  resto de estados vacíos (`CLAUDE.md` "EMPTY STATES").
+- `proxy.ts` redirige a `/login` cualquier visita sin sesión a una ruta que
+  no sea pública, antes de que Next.js llegue a comprobar si la ruta existe
+  — en la práctica, esta pantalla solo la ve alguien autenticado (o alguien
+  sin sesión que teclea mal una subruta bajo una de las rutas públicas:
+  `/login`, `/recuperar-contrasena`, `/restablecer-contrasena`,
+  `/aceptar-invitacion`).
+- Cada visita registra una alerta en Operaciones (`operaciones`,
+  `tipo = 'alerta'`, `area_responsable = 'Administración'`,
+  `registrarPaginaHuerfana()` en `lib/operaciones/`) con la ruta visitada y,
+  si había sesión, quién la visitó — mismo tipo de fila que
+  `detectarAlertasEntrenamientoInsuficiente()` (ver "Operaciones" más abajo),
+  pero disparada al vuelo desde un componente cliente
+  (`app/PaginaNoEncontrada.tsx`, necesita `usePathname()`) en vez de por
+  barrido bajo demanda, y sin deduplicar: cada visita crea su propia fila.
+
 ## Equipos
 
 **Estado:** Implementado
@@ -667,6 +690,12 @@ inicio de `descripcion`). Se resuelve igual que tarea/solicitud, vía
 alertas"`, migración 1789983936135) exige `creador_id IS NULL` en vez de
 comprobar un rol (`docs/DATABASE.md`).
 
+Desde la issue #310, `registrarPaginaHuerfana()` (`lib/operaciones/`) es una
+segunda fuente de `tipo = 'alerta'`: se dispara al vuelo al visitar una ruta
+inexistente (ver "Página 404" más arriba), no por barrido bajo demanda, y sin
+deduplicar — cada visita crea su propia fila, a diferencia de
+`detectarAlertasEntrenamientoInsuficiente()`.
+
 Dentro de la pestaña Alerta, un enlace "Criterios de alerta" (icono `Info`,
 `app/admin/operaciones/OperacionesExplorer.tsx`) abre un `Modal` con el
 detalle en lenguaje llano de cuándo salta y cuándo no
@@ -703,6 +732,8 @@ total, sin necesitar agrupación).
 - `app/entrenador/solicitud/nueva`, `app/entrenador/mas` (issue #335)
 - `app/familia/solicitud/nueva` (issue #335)
 - `lib/operaciones/crearSolicitud.ts`
+- `lib/operaciones/registrarPaginaHuerfana.ts`, `app/not-found.tsx`,
+  `app/PaginaNoEncontrada.tsx` (issue #310)
 
 ---
 
