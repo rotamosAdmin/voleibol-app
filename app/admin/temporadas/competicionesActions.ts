@@ -1,0 +1,154 @@
+'use server'
+
+import { randomUUID } from 'node:crypto'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { CompetitionService } from '@/lib/competiciones/CompetitionService'
+import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
+
+export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
+
+const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+export type DatosCompeticion = {
+  equipoId: string
+  proveedorId: string
+  /** `null` cuando el proveedor es manual (sin catálogo) — se genera un id sintético al crear. */
+  externalId: string | null
+  temporadaExterna: string | null
+  categoria: string | null
+  genero: string | null
+  division: string | null
+  grupo: string | null
+  nombre: string | null
+}
+
+/**
+ * Alta de competición (issue #359, pantalla dentro de `/admin/temporadas/[id]`)
+ * — mismo criterio que `crearPartido` (app/admin/temporadas/actions.ts):
+ * `es_admin()` es la única barrera real, las 5 tablas de Competiciones siguen
+ * en deny-all para PostgREST (docs/DATABASE.md, decisión confirmada al
+ * abordar esta issue: no aporta nada real, admin opera vía `lib/db/`).
+ * `competiciones.external_id` es `NOT NULL`: un alta manual (sin proveedor
+ * con catálogo) no tiene uno real, así que se genera uno sintético que no se
+ * muestra en ningún sitio de la interfaz.
+ */
+export async function crearCompeticion(datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  if (!datos.equipoId) return { ok: false, error: 'Selecciona el equipo.' }
+  if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
+
+  const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        `insert into competiciones
+           (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          datos.equipoId,
+          datos.proveedorId,
+          externalId,
+          datos.temporadaExterna?.trim() || null,
+          datos.categoria?.trim() || null,
+          datos.genero?.trim() || null,
+          datos.division?.trim() || null,
+          datos.grupo?.trim() || null,
+          datos.nombre?.trim() || null,
+        ]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    return {
+      ok: false,
+      error:
+        pgError.code === '23505'
+          ? 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
+          : 'No se ha podido crear la competición: ' + pgError.message,
+    }
+  }
+}
+
+/**
+ * Refresca `catalogo_competiciones_proveedor` para un proveedor con catálogo
+ * (issue #359) — construye el adaptador a partir de `proveedores_competicion.adaptador`
+ * (`construirAdaptador`, nunca `CompetitionService` sabe de adaptadores
+ * concretos) y delega en `CompetitionService.actualizarCatalogo()`. El
+ * segundo argumento de `actualizarCatalogo` solo importa para adaptadores que
+ * lo usen — hoy ninguno de los dos ya conectados (`ManualAdapter`/`FMVBAdapter`,
+ * este calcula su propia temporada vigente) lo necesita, se pasa el nombre
+ * del proveedor únicamente por trazabilidad en logs futuros.
+ */
+export async function actualizarCatalogoDeProveedor(proveedorId: string): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const previo = await conTransaccion(async (client) => {
+      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, proveedor: null }
+
+      const { rows } = await client.query<{ adaptador: string; nombre: string }>(
+        'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
+        [proveedorId]
+      )
+      return { esAdmin: true as const, proveedor: rows[0] ?? null }
+    }, usuarioId)
+
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!previo.proveedor) return { ok: false, error: 'El proveedor no existe o no está activo.' }
+
+    const servicio = new CompetitionService(construirAdaptador(previo.proveedor.adaptador))
+    return await servicio.actualizarCatalogo(proveedorId, previo.proveedor.nombre)
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Sincroniza una competición ya enlazada (issue #359) — resuelve el
+ * `adaptador` de su proveedor y delega en
+ * `CompetitionService.sincronizarCompeticion()` (upsert de partidos,
+ * snapshot de clasificación e historial, lib/competiciones/CompetitionService.ts).
+ * Oculto en la interfaz para competiciones de proveedor manual (sin
+ * sincronización real), pero igualmente comprobado aquí por si acaso.
+ */
+export async function sincronizarCompeticionAction(competicionId: string): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const previo = await conTransaccion(async (client) => {
+      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, adaptador: null }
+
+      const { rows } = await client.query<{ adaptador: string }>(
+        `select pc.adaptador
+           from competiciones c
+           join proveedores_competicion pc on pc.id = c.proveedor_id
+          where c.id = $1`,
+        [competicionId]
+      )
+      return { esAdmin: true as const, adaptador: rows[0]?.adaptador ?? null }
+    }, usuarioId)
+
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!previo.adaptador) return { ok: false, error: 'La competición no existe.' }
+
+    const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
+    return await servicio.sincronizarCompeticion(competicionId)
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
+  }
+}

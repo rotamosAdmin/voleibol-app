@@ -365,6 +365,49 @@ así que se gestiona ahí, no en una sección global:
 
 ---
 
+## Competiciones (administración)
+
+**Estado:** Implementado (issue #359, Fase A del análisis #356) — modelo de
+datos en #357, `CompetitionService`/adaptadores en #358, `FMVBAdapter` (con
+acceso real a la API de la Federación Madrileña de Voleibol) en #360.
+Pendiente: cerrar temporada con histórico inmutable (#361), navegación de
+Equipos como submódulo de Temporada (#362), clasificación visible en
+Entrenador/Jugador/Familia (#363).
+
+Sección "Competiciones" dentro de `/admin/temporadas/[id]`
+(`CompeticionesDeTemporada`) — mismo patrón que "Partidos": sin ruta ni
+entrada de menú propia, una competición cuelga siempre de un equipo de esa
+temporada:
+
+- Listado (`DataTable`/`DataCard`) de las competiciones enlazadas, con
+  filtro por equipo y por proveedor (`FilterBar`) y `StatusBadge` de
+  `estado_sync` (pendiente/sincronizado/error)
+- Alta (`FormularioCompeticion`, en un `Modal`): equipo + proveedor activo
+  (`proveedores_competicion.activo`); si el proveedor tiene catálogo (todos
+  salvo "Manual"), selector sobre `catalogo_competiciones_proveedor` con
+  acción "Actualizar catálogo" (`CompetitionService.actualizarCatalogo()`);
+  si es "Manual", los mismos campos (categoría/género/división/grupo) en
+  texto libre — `competiciones.external_id` (`NOT NULL`) se genera
+  sintético (`manual-<uuid>`) para este caso, sin catálogo real que lo
+  provea
+- Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
+  `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
+  `ultima_sincronizacion_en`/`ultimo_error`
+- Detalle de una competición (`ModalCompeticion`): estado/último error de
+  sincronización y su tabla de Clasificación (`clasificaciones`)
+- `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
+  `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
+  (`manual`→`ManualAdapter`, `fmvb`→`FMVBAdapter`); `csv`/`rfevb` lanzan
+  error explícito — sin proveedor `csv` sembrado ni flujo de subida desde
+  esta pantalla todavía
+- Las 5 tablas del modelo de datos de Competiciones siguen en deny-all
+  explícito para PostgREST (decisión confirmada al abordar esta issue): la
+  única barrera real es el chequeo `es_admin()` en código
+  (`competicionesActions.ts`), mismo criterio que el resto de la app desde
+  la épica #120 — admin nunca opera sobre estas tablas vía PostgREST
+
+---
+
 ## Partidos (entrenador)
 
 **Estado:** Implementado (issue #347, Fase 5 núcleo del análisis funcional
