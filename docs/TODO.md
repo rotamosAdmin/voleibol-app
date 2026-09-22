@@ -88,13 +88,14 @@ Desglosada en 7 sub-issues de la #356 tras `analysis/356-integracion-federacione
 Cerradas: #357 (modelo de datos: `proveedores_competicion`/`competiciones`/
 `catalogo_competiciones_proveedor`/`clasificaciones`/histórico de
 sincronizaciones, PR #364), #358 (`CompetitionService` +
-`ManualAdapter`/`CSVAdapter`, PR #365) y #360 (`FMVBAdapter`, ya con acceso
-real a la API de la Federación Madrileña de Voleibol).
+`ManualAdapter`/`CSVAdapter`, PR #365), #360 (`FMVBAdapter`, ya con acceso
+real a la API de la Federación Madrileña de Voleibol) y #359 (pantalla
+"Competiciones" en `/admin/temporadas/[id]`, PR #367) — completa la Fase A
+("capa genérica") de la integración.
 
-Pendientes: #359 (pantalla "Competiciones" en `/admin/temporadas/[id]`),
-#361 (cerrar temporada — histórico inmutable), #362 (navegación: Equipos
-como submódulo de Temporada, retirado de `AdminSidebar`/`BottomNav`) y #363
-(clasificación visible en Entrenador/Jugador/Familia).
+Pendientes: #361 (cerrar temporada — histórico inmutable), #362 (navegación:
+Equipos como submódulo de Temporada, retirado de `AdminSidebar`/`BottomNav`)
+y #363 (clasificación visible en Entrenador/Jugador/Familia).
 
 `RFEVBAdapter` (federación nacional) queda fuera de esta tanda — sin acceso
 confirmado a esa API todavía; se abordará en su propia issue cuando lo haya.
