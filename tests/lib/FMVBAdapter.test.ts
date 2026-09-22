@@ -1,0 +1,232 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FMVBAdapter, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
+
+// Issue #360: FMVBAdapter es el primer CompetitionProvider que habla con una
+// API real de terceros. Los payloads mockeados aquí son formas reducidas de
+// las respuestas reales de intranet.fmvoley.com, capturadas a mano contra
+// los endpoints documentados en la issue (ver comentario de cabecera del
+// propio adaptador) — no hay fixtures grabadas en disco, se listan inline.
+const URL_BASE = 'https://intranet.fmvoley.com/api/'
+const CLUB_ID = '21'
+
+function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
+  const fetchMock = vi.fn(async (url: string | URL) => {
+    const urlObj = new URL(url.toString())
+    const clave = urlObj.pathname.replace(/^\/api\//, '') + urlObj.search
+    const cuerpo = respuestas[clave]
+    if (cuerpo === undefined) {
+      throw new Error(`Mock de fetch sin respuesta configurada para: ${clave}`)
+    }
+    return new Response(JSON.stringify({ content: cuerpo, Error: { Message: null, HasError: false } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+beforeEach(() => {
+  process.env.FMVB_API_BASE_URL = URL_BASE
+  process.env.FMVB_CLUB_ID = CLUB_ID
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete process.env.FMVB_API_BASE_URL
+  delete process.env.FMVB_CLUB_ID
+})
+
+describe('FMVBAdapter: configuración', () => {
+  it('lanza un error claro si falta FMVB_API_BASE_URL', async () => {
+    delete process.env.FMVB_API_BASE_URL
+    const adapter = new FMVBAdapter()
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('FMVB_API_BASE_URL')
+  })
+
+  it('lanza un error claro si falta FMVB_CLUB_ID', async () => {
+    delete process.env.FMVB_CLUB_ID
+    const adapter = new FMVBAdapter()
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('FMVB_CLUB_ID')
+  })
+})
+
+describe('temporadaFMVBActual', () => {
+  it('agosto en adelante pertenece a la temporada que empieza ese año', () => {
+    expect(temporadaFMVBActual(new Date('2026-09-22T12:00:00Z'))).toBe('2026-2027')
+  })
+
+  it('antes de agosto pertenece a la temporada que empezó el año anterior', () => {
+    expect(temporadaFMVBActual(new Date('2027-03-01T12:00:00Z'))).toBe('2026-2027')
+  })
+})
+
+describe('FMVBAdapter.listCompetitions', () => {
+  it('devuelve un catálogo con un elemento por grupo único de los equipos del club, ignorando el parámetro de temporada', async () => {
+    mockFetchConRespuestas({
+      'equipos/getEquiposByClubDeVoley?clubId=21': [
+        { id: 51754, grupoId: 33915 },
+        { id: 51997, grupoId: 33995 },
+      ],
+      'competiciones/getDatosGrupoCompeticion?grupoId=33915': {
+        id: 33915,
+        nombre: 'Unico',
+        fase: 'Fase Regular',
+        division: '1ª DIVISIÓN AUT. PREFERENTE',
+        competicion: 'INFANTIL FEMENINO',
+      },
+      'competiciones/getDatosGrupoCompeticion?grupoId=33995': {
+        id: 33995,
+        nombre: 'P4',
+        fase: '1/8',
+        division: 'ÚNICA',
+        competicion: 'Copa Federación Masculina',
+      },
+    })
+
+    const adapter = new FMVBAdapter()
+    const catalogo = await adapter.listCompetitions('2099-2100')
+
+    expect(catalogo).toEqual(
+      expect.arrayContaining([
+        {
+          externalId: '33915',
+          temporadaExterna: temporadaFMVBActual(),
+          categoria: 'infantil',
+          genero: 'femenino',
+          division: '1ª DIVISIÓN AUT. PREFERENTE',
+          grupo: 'Unico',
+        },
+        {
+          externalId: '33995',
+          temporadaExterna: temporadaFMVBActual(),
+          categoria: null, // "Copa Federación Masculina" no es una categoría de CATEGORIAS
+          genero: 'masculino',
+          division: 'ÚNICA',
+          grupo: 'P4',
+        },
+      ])
+    )
+    expect(catalogo).toHaveLength(2)
+  })
+})
+
+describe('FMVBAdapter.getFixtures', () => {
+  it('filtra los partidos del club propio, omite los sin pabellón asignado y traduce local/visitante', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=40506': [
+        {
+          id: 57009,
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'JOSE HIERRO, POLIDEPORTIVO',
+          direccion: 'AV JOSE HIERRO 86',
+          equipo_local: 'A. D. VOLEIBOL RIVAS VERDE',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: false,
+        },
+        {
+          // Partido ajeno al club (ni local ni visitante): debe filtrarse.
+          id: 57004,
+          fecha: '03/10/2026',
+          hora: '12:00',
+          pabellon: 'EMILIA PARDO BAZAN, PABELLON',
+          direccion: 'AV PORTUGAL, S/N',
+          equipo_local: 'CVLEGANES.COM A A',
+          equipo_visitante: 'CUV ALCORCÓN AZUL',
+          clubLocalId: '27',
+          clubVisitanteId: '22',
+          finalizado: false,
+        },
+        {
+          // Partido del club propio pero sin hora/pabellón publicado todavía.
+          id: 57099,
+          fecha: '04/10/2026',
+          hora: '0:00',
+          pabellon: '',
+          direccion: '',
+          equipo_local: 'CV COLLADO VILLALBA  A',
+          equipo_visitante: 'OTRO EQUIPO',
+          clubLocalId: '21',
+          clubVisitanteId: '99',
+          finalizado: false,
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const fixtures = await adapter.getFixtures({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(fixtures).toEqual([
+      {
+        externalId: '57009',
+        rival: 'A. D. VOLEIBOL RIVAS VERDE',
+        fechaHoraISO: expect.stringContaining('2026-10-03T09:30:00'),
+        esLocal: false,
+        jornada: '1',
+        lugar: 'JOSE HIERRO, POLIDEPORTIVO, AV JOSE HIERRO 86',
+      },
+    ])
+  })
+})
+
+describe('FMVBAdapter.getResults', () => {
+  it('reporta finalizado según el campo del partido, solo para el club propio', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=40506': [
+        {
+          id: 57009,
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'RIVAL',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: true,
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(resultados).toEqual([{ externalId: '57009', finalizado: true }])
+  })
+})
+
+describe('FMVBAdapter.getStandings', () => {
+  it('convierte los campos numéricos de texto a number', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getClasificacionGrupo?grupoId=33915': [
+        {
+          nombre: 'CV COLLADO VILLALBA  A ',
+          posicion: '2',
+          puntos: '15',
+          jugados: '6',
+          ganados: '5',
+          perdidos: '1',
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const clasificacion = await adapter.getStandings({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(clasificacion).toEqual([
+      {
+        equipoNombre: 'CV COLLADO VILLALBA  A',
+        posicion: 2,
+        puntos: 15,
+        partidosJugados: 6,
+        partidosGanados: 5,
+        partidosPerdidos: 1,
+      },
+    ])
+  })
+})

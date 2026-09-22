@@ -84,22 +84,24 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 **Objetivo**
 
-Desglosada en 7 sub-issues de la #356 tras `analysis/356-integracion-federaciones`:
-#357 (modelo de datos: `proveedores_competicion`/`competiciones`/
+Desglosada en 7 sub-issues de la #356 tras `analysis/356-integracion-federaciones`.
+Cerradas: #357 (modelo de datos: `proveedores_competicion`/`competiciones`/
 `catalogo_competiciones_proveedor`/`clasificaciones`/histórico de
-sincronizaciones), #358 (`CompetitionService` + `ManualAdapter`/`CSVAdapter`),
-#359 (pantalla "Competiciones" en `/admin/temporadas/[id]`), #360
-(`FMVBAdapter`, ya con acceso real a la API de la Federación Madrileña de
-Voleibol), #361 (cerrar temporada — histórico inmutable), #362 (navegación:
-Equipos como submódulo de Temporada, retirado de `AdminSidebar`/`BottomNav`)
-y #363 (clasificación visible en Entrenador/Jugador/Familia).
+sincronizaciones, PR #364), #358 (`CompetitionService` +
+`ManualAdapter`/`CSVAdapter`, PR #365) y #360 (`FMVBAdapter`, ya con acceso
+real a la API de la Federación Madrileña de Voleibol).
+
+Pendientes: #359 (pantalla "Competiciones" en `/admin/temporadas/[id]`),
+#361 (cerrar temporada — histórico inmutable), #362 (navegación: Equipos
+como submódulo de Temporada, retirado de `AdminSidebar`/`BottomNav`) y #363
+(clasificación visible en Entrenador/Jugador/Familia).
 
 `RFEVBAdapter` (federación nacional) queda fuera de esta tanda — sin acceso
 confirmado a esa API todavía; se abordará en su propia issue cuando lo haya.
 
 **Archivos afectados**
 
-- Ver #357-#363.
+- Ver #359, #361-#363.
 
 **Impacto**
 

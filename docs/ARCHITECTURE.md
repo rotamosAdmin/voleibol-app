@@ -851,5 +851,7 @@ API), no por `/api/entrenadores` — mismo mecanismo de invitación
 - `SMTP_USER`
 - `SMTP_PASSWORD`
 - `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171, la #173 y la #176)
+- `FMVB_API_BASE_URL` (issue #360 — URL base de la API de intranet.fmvoley.com que consume `FMVBAdapter`, `lib/competiciones/proveedores/FMVBAdapter.ts`; API sin autenticación)
+- `FMVB_CLUB_ID` (issue #360 — id del club propio en el sistema de FMVB, p.ej. `21` para Collado Villalba; por club, no hardcodeado, mismo criterio que la techdebt #240/#241)
 
 No existe `.env.example` en el repositorio — No encontrado.
