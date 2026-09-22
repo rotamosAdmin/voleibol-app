@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { crearToken, consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { borrarUsuarioDePrueba, crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
+import { crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 function crearPerfilDePrueba(prefijo: string): Promise<string> {
-  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`)
+  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`).then((id) => limpieza.usuario(id))
 }
 
 describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken / consumirToken (%s)', (tipo) => {
@@ -17,8 +21,6 @@ describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken /
 
     expect(await consumirToken(token, tipo)).toBe(perfilId)
     expect(await consumirToken(token, tipo)).toBeNull()
-
-    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('un token del otro tipo no se consume', async () => {
@@ -29,8 +31,6 @@ describe.each<TipoTokenCredencial>(['recuperacion', 'invitacion'])('crearToken /
 
     expect(await consumirToken(token, otroTipo)).toBeNull()
     expect(await consumirToken(token, tipo)).toBe(perfilId)
-
-    await borrarUsuarioDePrueba(perfilId)
   })
 })
 
@@ -48,8 +48,6 @@ describe('consumirToken', () => {
     })
 
     expect(await consumirToken(tokenPlano, 'recuperacion')).toBeNull()
-
-    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('un token que no existe no se consume', async () => {

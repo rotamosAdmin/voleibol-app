@@ -127,6 +127,56 @@ antes se acumulaban para siempre en la base local, hasta hacerla ilegible
 `tests/setup/limpiezaDatosPrueba.ts` (`borrarEquipoDePrueba`,
 `borrarPabellonDePrueba`, `registroDeLimpieza`).
 
+### Regla obligatoria: registrar la limpieza ANTES de cualquier `expect()` (techdebt #368)
+
+Un dato de prueba (`crearPerfilDePrueba`, `crearEquipoDePrueba`,
+`crearPabellonDePrueba`, `crearOperacionDePrueba`, ...) debe quedar marcado
+para su borrado **en el mismo momento en que se crea**, nunca como última
+línea del `it`. Si la limpieza se escribe al final del cuerpo del test y
+CUALQUIER `expect()` intermedio falla, esa línea de limpieza no llega a
+ejecutarse nunca y la fila queda huérfana en la base local para siempre —
+exactamente así se acumularon, sin que ningún fichero incumpliera a
+propósito la regla de la #296: 248 `operaciones`, 186 `equipos`, 164
+`pabellones` y 30 `personas`/`usuarios` de prueba (issue #368).
+
+Dos formas válidas de conseguirlo, ambas seguras frente a un `expect()` que
+falle a mitad de test:
+
+- **Registro + `registroDeLimpieza()`** (preferido cuando el fichero ya crea
+  varios recursos de prueba): envolver el id nada más crearlo —
+  `const id = limpieza.usuario(await crearPerfilDePrueba(...))` — y dejar un
+  único `afterAll(() => limpieza.limpiar())` al principio del fichero.
+  `registroDeLimpieza()` admite `equipo()`, `pabellon()`, `incidencia()`,
+  `temporada()`, `operacion()`, `competicion()` y `usuario()`.
+  Si varios tests del mismo fichero reutilizan un valor no aleatorio (un
+  nombre o email fijo, no generado con `randomUUID()`) que la propia
+  aplicación valida como único, usar `afterEach(() => limpieza.limpiar())`
+  en vez de `afterAll` — si no, esas filas de prueba coexistirían hasta el
+  final del fichero y colisionarían entre sí (visto en la práctica en
+  `tests/lib/personasActions.test.ts`, varios tests reutilizando el nombre
+  literal "Nombre sin cambios").
+- **`try/finally`** (cuando el test crea datos que no encajan en
+  `registroDeLimpieza()`, p. ej. una fila de una tabla sin
+  `borrarXDePrueba()` propio): envolver el cuerpo entero del test, con la
+  limpieza en el `finally`. Ver `tests/api/importarHorarios.test.ts` /
+  `tests/api/exportarHorarios.test.ts`.
+
+Lo que NUNCA hay que escribir: crear el dato, hacer varios `expect()`, y
+borrar el dato en la última línea del `it` sin `try/finally` ni registro
+previo.
+
+**Caso aparte, `incidencias`/`operaciones`:** no hace falta registrar ni
+borrar la `operacion` asociada a una `incidencia` — los triggers
+`al_crear_incidencia_generar_operacion`/`al_borrar_incidencia_borrar_operacion`
+(`crear_operacion_para_incidencia()`/`borrar_operacion_de_incidencia()`,
+techdebt #332) la crean y la borran solos, en el mismo INSERT/DELETE de la
+incidencia, de forma incondicional. Borrar (o dejar que
+`borrarPabellonDePrueba`/`borrarEquipoDePrueba` borren en cascada) la
+`incidencia` es suficiente; añadir un borrado explícito de `operaciones` ahí
+sería redundante. Solo las `operaciones` de tipo `tarea`/`alerta`/`solicitud`
+(sin incidencia detrás, issue #334) necesitan su propio
+`limpieza.operacion(id)`.
+
 Ese borrado, ahora real, expone una carrera que antes era imposible: varios
 ficheros crean `horarios_planificados` con `entrenador_habitual_id =
 principal@test.local` (el entrenador de pruebas compartido) y `dia_semana`

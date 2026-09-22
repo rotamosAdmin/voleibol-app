@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Desde la sub-issue 120.4 (issue #180) la invitación ya no pasa por
 // Supabase Auth: inserta el perfil directamente y envía el email de
@@ -38,6 +42,7 @@ describe('POST /api/entrenadores', () => {
       .select('id, activo, password_hash, personas(club_id)')
       .eq('email', email)
       .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
@@ -45,9 +50,6 @@ describe('POST /api/entrenadores', () => {
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
-
-    // limpieza: no dejar perfiles de prueba colgando en la base local
-    if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
   })
 
   it('un admin puede invitar a otro admin (rol: "admin")', async () => {
@@ -64,12 +66,11 @@ describe('POST /api/entrenadores', () => {
       .select('id, personas(persona_roles(rol))')
       .eq('email', email)
       .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
     expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['admin'])
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].text).toMatch(/administrador/i)
-
-    if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
   })
 
   it('rechaza un rol que no sea "admin" ni "entrenador"', async () => {
@@ -94,7 +95,7 @@ describe('POST /api/entrenadores', () => {
 
   it('no se puede invitar con un email ya existente', async () => {
     const emailRepetido = `repetido-${randomUUID()}@test.local`
-    const id = await crearPerfilDePrueba(emailRepetido)
+    limpieza.usuario(await crearPerfilDePrueba(emailRepetido))
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
@@ -107,8 +108,6 @@ describe('POST /api/entrenadores', () => {
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
     expect(sendMail).not.toHaveBeenCalled()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) NO puede invitar', async () => {
@@ -135,7 +134,7 @@ describe('POST /api/entrenadores', () => {
     // Perfil ya existente con ese nombre, creado directamente (no importa
     // cómo llegó a existir — la ruta comprueba el nombre en `personas`,
     // no si vino de una invitación previa).
-    const id = await crearPerfilDePrueba(`ya-existe-${randomUUID()}@test.local`, { nombre: nombreRepetido })
+    limpieza.usuario(await crearPerfilDePrueba(`ya-existe-${randomUUID()}@test.local`, { nombre: nombreRepetido }))
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
@@ -147,7 +146,5 @@ describe('POST /api/entrenadores', () => {
     expect(response.status).toBe(400)
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
-
-    await borrarUsuarioDePrueba(id)
   })
 })

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
   crearSesion,
   destruirSesion,
@@ -10,15 +10,19 @@ import {
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { borrarUsuarioDePrueba, crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
+import { crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // crearSesion() no depende de que cookies().set() tenga efecto observable (el
 // mock de tests/setup/mockNextHeaders.ts lo ignora), así que se llama fuera
 // de almacenCookiePeticion.run(); destruirSesion()/obtenerUsuarioActual() sí
 // necesitan la cookie en el almacén para leerla.
 
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
 function crearPerfilDePrueba(prefijo: string): Promise<string> {
-  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`)
+  return crearPerfilDePruebaBase(`${prefijo}-${randomUUID()}@test.local`).then((id) => limpieza.usuario(id))
 }
 
 describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
@@ -37,8 +41,6 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
     await almacenCookiePeticion.run(`${NOMBRE_COOKIE_SESION}=${token}`, () => destruirSesion())
 
     expect(await buscarSesionPorToken(hashToken(token))).toBeNull()
-
-    await borrarUsuarioDePrueba(perfilId)
   })
 
   it('sin cookie, obtenerUsuarioActual() devuelve null', async () => {
@@ -59,7 +61,5 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
     })
 
     expect(await buscarSesionPorToken(tokenHash)).toBeNull()
-
-    await borrarUsuarioDePrueba(perfilId)
   })
 })

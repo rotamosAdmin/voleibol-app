@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/jugadores/route'
 import { aceptarInvitacion } from '@/lib/actions/auth'
 import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Mismo mecanismo que tests/api/entrenadores.test.ts (issue #180) — la
 // invitación de jugador (issue #250) reutiliza enviarInvitacion(), solo en
@@ -48,6 +52,7 @@ describe('POST /api/jugadores', () => {
       .select('id, activo, password_hash, personas(club_id, persona_roles(rol))')
       .eq('email', email)
       .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
@@ -57,13 +62,11 @@ describe('POST /api/jugadores', () => {
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
     expect(sendMail.mock.calls[0][0].text).toMatch(/jugador/i)
-
-    if (perfil?.id) await borrarUsuarioDePrueba(perfil.id)
   })
 
   it('no se puede invitar con un email ya existente', async () => {
     const emailRepetido = `repetido-jugador-${randomUUID()}@test.local`
-    const id = await crearPerfilDePrueba(emailRepetido, { rol: 'jugador' })
+    limpieza.usuario(await crearPerfilDePrueba(emailRepetido, { rol: 'jugador' }))
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
@@ -74,8 +77,6 @@ describe('POST /api/jugadores', () => {
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
     expect(sendMail).not.toHaveBeenCalled()
-
-    await borrarUsuarioDePrueba(id)
   })
 
   it('un entrenador (no admin) no puede invitar', async () => {
@@ -107,6 +108,7 @@ describe('POST /api/jugadores', () => {
 
     const token = tokenDelUltimoEmail()
     const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil?.id).toBeTruthy()
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
@@ -117,7 +119,5 @@ describe('POST /api/jugadores', () => {
     expect(tieneRol(identidad, 'admin')).toBe(false)
     expect(tieneRol(identidad, 'entrenador')).toBe(false)
     expect(tieneRol(identidad, 'jugador')).toBe(true)
-
-    await borrarUsuarioDePrueba(perfil!.id)
   })
 })

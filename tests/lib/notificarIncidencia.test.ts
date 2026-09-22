@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { obtenerClubActual } from '@/lib/club'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import {
@@ -180,7 +180,7 @@ describe('notificarCambioEntrenadorSesion', () => {
   })
 
   it('sin email configurado para el entrenador saliente, no envía nada', async () => {
-    const id = await crearPerfilDePrueba(`sin-perfil-${randomUUID()}@test.local`)
+    const id = limpieza.usuario(await crearPerfilDePrueba(`sin-perfil-${randomUUID()}@test.local`))
     await admin.from('usuarios').update({ email: '' }).eq('id', id)
 
     const resultado = await notificarCambioEntrenadorSesion({
@@ -194,8 +194,6 @@ describe('notificarCambioEntrenadorSesion', () => {
 
     expect(resultado.ok).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
-
-    await borrarUsuarioDePrueba(id)
   })
 })
 
