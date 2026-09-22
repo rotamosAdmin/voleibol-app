@@ -2,6 +2,7 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
+import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -102,6 +103,9 @@ export async function crearEntrenamientoPuntual(datos: {
 
   try {
     const resultado = await conTransaccion(async (client) => {
+      const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
+      if (errorTemporada) return { errorDisponibilidad: errorTemporada, incidenciaConflictoId: null }
+
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { errorDisponibilidad, incidenciaConflictoId: null }
 

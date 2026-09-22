@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { crearTemporada, actualizarTemporada, activarTemporada } from '@/app/admin/temporadas/actions'
+import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada, crearPartido } from '@/app/admin/temporadas/actions'
+import { crearCompeticion } from '@/app/admin/temporadas/competicionesActions'
+import { actualizarEquipo } from '@/app/admin/equipos/actions'
+import { crearHorario } from '@/app/admin/horarios/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin } from '../setup/seedUsuarios'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { email } = USUARIOS_PRUEBA[usuario]
+  const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
+  if (error || !data) throw new Error(`No se encontró el perfil de prueba "${usuario}" (${email}): ${error?.message}`)
+  return data.id as string
+}
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -123,5 +133,129 @@ describe('activarTemporada', () => {
 
     const { data: sigueActivaLaOriginal } = await admin.from('temporadas').select('activa').eq('id', idOriginal).single()
     expect(sigueActivaLaOriginal?.activa).toBe(true)
+  })
+})
+
+// Issue #361 ("histórico inmutable"): cierre irreversible desde la UI —
+// columnas de auditoría cerrada/cerrada_en/cerrada_por, mismo patrón que
+// pabellones/canchas (issue #258) pero sin acción de "reabrir".
+describe('cerrarTemporada', () => {
+  it('un admin puede cerrar una temporada: queda cerrada con auditoría y ya no se puede editar', async () => {
+    const adminId = await idDe('admin')
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+
+    const cerrada = await accionComo('admin', () => cerrarTemporada(temporadaId))
+    expect(cerrada).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('temporadas')
+      .select('cerrada, cerrada_en, cerrada_por')
+      .eq('id', temporadaId)
+      .single()
+    expect(fila?.cerrada).toBe(true)
+    expect(fila?.cerrada_en).toBeTruthy()
+    expect(fila?.cerrada_por).toBe(adminId)
+
+    const editada = await accionComo('admin', () => actualizarTemporada(temporadaId, 'Nombre no autorizado', '2030-09-01', '2031-06-30'))
+    expect(editada.ok).toBe(false)
+    if (!editada.ok) expect(editada.error).toMatch(/cerrada/i)
+  })
+
+  it('un entrenador (no admin) NO puede cerrar una temporada', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+
+    const cerrada = await accionComo('entrenadorPrincipal', () => cerrarTemporada(temporadaId))
+    expect(cerrada.ok).toBe(false)
+    if (!cerrada.ok) expect(cerrada.error).toMatch(/administrador/i)
+
+    const { data: sigueAbierta } = await admin.from('temporadas').select('cerrada').eq('id', temporadaId).single()
+    expect(sigueAbierta?.cerrada).toBe(false)
+  })
+})
+
+// Issue #361: bloqueo de escritura en código (sin RLS real, mismo criterio
+// que el resto de lib/db/) para cualquier punto que dependa de equipo_id/
+// temporada_id — auditado con grep amplio sobre equipos, horarios_planificados,
+// eventos/partidos y competiciones (lib/db/comprobarTemporadaAbierta.ts).
+describe('bloqueo de escritura en una temporada cerrada', () => {
+  async function crearEquipoEnTemporadaCerrada(): Promise<{ equipoId: string; canchaId: string }> {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const equipoId = randomUUID()
+    const { error: errorEquipo } = await admin
+      .from('equipos')
+      .insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, temporada_id: temporadaId })
+    if (errorEquipo) throw errorEquipo
+    limpieza.equipo(equipoId)
+
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+    limpieza.pabellon(pabellonId)
+
+    const cerrado = await admin.from('temporadas').update({ cerrada: true, cerrada_en: new Date().toISOString() }).eq('id', temporadaId)
+    if (cerrado.error) throw cerrado.error
+
+    return { equipoId, canchaId }
+  }
+
+  it('actualizarEquipo rechaza editar un equipo de una temporada cerrada', async () => {
+    const { equipoId } = await crearEquipoEnTemporadaCerrada()
+
+    const resultado = await accionComo('admin', () => actualizarEquipo(equipoId, 'Nombre no autorizado', 'federado', 'senior', 'masculino'))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
+  })
+
+  it('crearHorario rechaza un horario para un equipo de una temporada cerrada', async () => {
+    const { equipoId, canchaId } = await crearEquipoEnTemporadaCerrada()
+
+    const resultado = await accionComo('admin', () =>
+      crearHorario({ equipoId, canchaId, diaSemana: 1, horaInicio: '10:00', entrenadorId: '' })
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
+  })
+
+  it('crearPartido rechaza un partido para un equipo de una temporada cerrada', async () => {
+    const { equipoId } = await crearEquipoEnTemporadaCerrada()
+
+    const resultado = await accionComo('admin', () =>
+      crearPartido({
+        equipoId,
+        rival: 'Rival de prueba',
+        fechaHoraISO: '2030-11-15T17:30:00',
+        esLocal: false,
+        canchaId: null,
+        lugar: 'Pabellón visitante',
+        jornada: null,
+        competicion: null,
+        entrenadorId: null,
+      })
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
+  })
+
+  it('crearCompeticion rechaza una competición para un equipo de una temporada cerrada', async () => {
+    const { equipoId } = await crearEquipoEnTemporadaCerrada()
+    const { data: proveedor, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+    if (error || !proveedor) throw new Error(`No se encontró el proveedor manual: ${error?.message}`)
+
+    const resultado = await accionComo('admin', () =>
+      crearCompeticion({
+        equipoId,
+        proveedorId: proveedor.id as string,
+        externalId: null,
+        temporadaExterna: null,
+        categoria: 'senior',
+        genero: 'masculino',
+        division: null,
+        grupo: null,
+        nombre: null,
+      })
+    )
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
   })
 })

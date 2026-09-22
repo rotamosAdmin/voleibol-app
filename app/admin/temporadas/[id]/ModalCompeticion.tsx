@@ -16,6 +16,7 @@ import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC, etiquetaCompeticion } from './C
 type ModalCompeticionProps = {
   competicion: CompeticionRow
   clasificacion: ClasificacionRow[]
+  temporadaCerrada: boolean
   onCerrar: () => void
   onSincronizado: () => void
 }
@@ -27,7 +28,7 @@ type ModalCompeticionProps = {
  * el botón "Sincronizar ahora" (oculto para proveedor manual, sin
  * sincronización real — `lib/competiciones/proveedores/ManualAdapter.ts`).
  */
-export default function ModalCompeticion({ competicion, clasificacion, onCerrar, onSincronizado }: ModalCompeticionProps) {
+export default function ModalCompeticion({ competicion, clasificacion, temporadaCerrada, onCerrar, onSincronizado }: ModalCompeticionProps) {
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
 
@@ -68,7 +69,7 @@ export default function ModalCompeticion({ competicion, clasificacion, onCerrar,
           </div>
           {competicion.ultimoError && <p className="mt-1 text-sm font-body text-danger">{competicion.ultimoError}</p>}
 
-          {competicion.proveedorCode !== 'manual' && (
+          {competicion.proveedorCode !== 'manual' && !temporadaCerrada && (
             <SecondaryButton type="button" onClick={sincronizar} disabled={sincronizando} className="mt-2 flex w-fit items-center gap-2">
               <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''} aria-hidden="true" />
               {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}

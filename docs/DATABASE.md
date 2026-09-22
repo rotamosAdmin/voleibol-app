@@ -107,6 +107,19 @@ orientativas (curso escolar, 1 de septiembre a 30 de junio) y no gobiernan
 nada por sí solas — la gestión real de equipos se solapa entre temporadas,
 así que no hay ningún `CHECK` que impida ese solape.
 
+`temporadas.cerrada`/`cerrada_en`/`cerrada_por` (issue #361, "histórico
+inmutable") es un concepto independiente de `activa`: `activa` decide sobre
+qué temporada caen los equipos que se creen a partir de ahora (`DEFAULT` vía
+`temporada_activa_id()`), `cerrada` decide si esa temporada admite más
+escritura. Mismo patrón de columnas de auditoría que `pabellones`/`canchas`
+(issue #258), pero sin acción de "reabrir" en la UI — cerrar es irreversible
+desde la interfaz. La comprobación es de código, no de RLS (igual que el
+resto de este documento): `lib/db/comprobarTemporadaAbierta.ts` la centraliza
+y se invoca desde cada punto de escritura que depende de `equipo_id`/
+`temporada_id` (equipos, `equipo_jugadores`, `horarios_planificados`,
+`eventos`/`partidos`, `competiciones`) — auditado con grep amplio sobre esas
+tablas, mismo criterio que la techdebt #240.
+
 `equipos.temporada_id` (FK a `temporadas`, `NOT NULL`, issue #249) vincula
 cada equipo a su temporada. `temporada_activa_id()` (ver "Funciones
 principales") actúa como `DEFAULT` de esa columna, mismo patrón que

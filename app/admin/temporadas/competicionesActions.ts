@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 
@@ -46,6 +47,9 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         `insert into competiciones
@@ -133,14 +137,19 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
       const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!adminRows[0]?.es_admin) return { esAdmin: false as const, adaptador: null }
 
-      const { rows } = await client.query<{ adaptador: string }>(
-        `select pc.adaptador
+      const { rows } = await client.query<{ adaptador: string; equipo_id: string }>(
+        `select pc.adaptador, c.equipo_id
            from competiciones c
            join proveedores_competicion pc on pc.id = c.proveedor_id
           where c.id = $1`,
         [competicionId]
       )
-      return { esAdmin: true as const, adaptador: rows[0]?.adaptador ?? null }
+      if (!rows[0]) return { esAdmin: true as const, adaptador: null }
+
+      const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      return { esAdmin: true as const, adaptador: rows[0].adaptador }
     }, usuarioId)
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }

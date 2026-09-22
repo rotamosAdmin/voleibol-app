@@ -17,6 +17,7 @@ export type Temporada = {
   fecha_inicio: string
   fecha_fin: string
   activa: boolean
+  cerrada: boolean
   total_equipos: number
 }
 
@@ -59,8 +60,13 @@ export default function TemporadasExplorer({ temporadasIniciales, error }: Tempo
       id: 'estado',
       etiqueta: 'Estado',
       ordenable: true,
-      valorOrden: (t) => (t.activa ? 1 : 0),
-      render: (t) => <StatusBadge label={t.activa ? 'Activa' : 'Inactiva'} tono={t.activa ? 'exito' : 'neutral'} />,
+      valorOrden: (t) => (t.cerrada ? -1 : t.activa ? 1 : 0),
+      render: (t) =>
+        t.cerrada ? (
+          <StatusBadge label="Cerrada" tono="neutral" />
+        ) : (
+          <StatusBadge label={t.activa ? 'Activa' : 'Inactiva'} tono={t.activa ? 'exito' : 'neutral'} />
+        ),
     },
   ]
 
@@ -75,7 +81,7 @@ export default function TemporadasExplorer({ temporadasIniciales, error }: Tempo
         >
           <Pencil size={16} />
         </button>
-        {!temporada.activa && (
+        {!temporada.activa && !temporada.cerrada && (
           <button
             type="button"
             disabled={activandoId === temporada.id}

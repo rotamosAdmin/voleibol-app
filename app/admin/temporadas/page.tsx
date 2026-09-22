@@ -13,7 +13,7 @@ export default async function PaginaTemporadas() {
         }
 
         const { rows } = await client.query<Temporada>(
-          `select t.id, t.nombre, t.fecha_inicio, t.fecha_fin, t.activa,
+          `select t.id, t.nombre, t.fecha_inicio, t.fecha_fin, t.activa, t.cerrada,
                   coalesce(eq.total, 0)::int as total_equipos
              from temporadas t
              left join lateral (

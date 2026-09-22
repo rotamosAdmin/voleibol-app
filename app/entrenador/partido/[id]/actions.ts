@@ -2,6 +2,7 @@
 
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoPartido = { ok: true } | { ok: false; error: string }
@@ -18,17 +19,28 @@ async function puedeEditarBalonesPartido(
   client: PoolClient,
   partidoId: string,
   usuarioId: string
-): Promise<boolean> {
+): Promise<{ autorizado: boolean; errorTemporada: string | null }> {
   const { rows } = await client.query<{
     es_admin: boolean
     entrenador_id: string | null
     es_local: boolean
     estado: string
-  }>('select es_admin() as es_admin, entrenador_id, es_local, estado from partidos where id = $1', [partidoId])
+    equipo_id: string
+  }>(
+    `select es_admin() as es_admin, p.entrenador_id, p.es_local, p.estado, e.equipo_id
+       from partidos p
+       join eventos e on e.id = p.evento_id
+      where p.id = $1`,
+    [partidoId]
+  )
   const fila = rows[0]
-  if (!fila) return false
+  if (!fila) return { autorizado: false, errorTemporada: null }
   const puedeEditarPartido = fila.es_admin || fila.entrenador_id === usuarioId
-  return puedeEditarPartido && fila.es_local && fila.estado !== 'cancelado' && fila.estado !== 'aplazado'
+  const autorizado = puedeEditarPartido && fila.es_local && fila.estado !== 'cancelado' && fila.estado !== 'aplazado'
+  if (!autorizado) return { autorizado: false, errorTemporada: null }
+
+  const errorTemporada = await errorTemporadaCerrada(client, fila.equipo_id)
+  return { autorizado: !errorTemporada, errorTemporada }
 }
 
 export async function actualizarBalonesEntregados(partidoId: string, valor: number): Promise<ResultadoPartido> {
@@ -36,14 +48,15 @@ export async function actualizarBalonesEntregados(partidoId: string, valor: numb
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const autorizado = await conTransaccion(async (client) => {
-      if (!(await puedeEditarBalonesPartido(client, partidoId, usuarioId))) return false
+    const resultado = await conTransaccion(async (client) => {
+      const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
+      if (!autorizado) return { autorizado: false as const, errorTemporada }
 
       await client.query('update partidos set balones_entregados = $1 where id = $2', [valor, partidoId])
-      return true
+      return { autorizado: true as const, errorTemporada: null }
     }, usuarioId)
 
-    if (!autorizado) return { ok: false, error: 'No tienes permiso sobre este partido' }
+    if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
@@ -63,18 +76,19 @@ export async function actualizarDevolucionBalones(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const autorizado = await conTransaccion(async (client) => {
-      if (!(await puedeEditarBalonesPartido(client, partidoId, usuarioId))) return false
+    const resultado = await conTransaccion(async (client) => {
+      const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
+      if (!autorizado) return { autorizado: false as const, errorTemporada }
 
       await client.query('update partidos set todos_devueltos = $1, balones_no_devueltos = $2 where id = $3', [
         todosDevueltos,
         todosDevueltos ? 0 : balonesNoDevueltos,
         partidoId,
       ])
-      return true
+      return { autorizado: true as const, errorTemporada: null }
     }, usuarioId)
 
-    if (!autorizado) return { ok: false, error: 'No tienes permiso sobre este partido' }
+    if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

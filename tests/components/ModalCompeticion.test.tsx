@@ -52,26 +52,32 @@ describe('ModalCompeticion (issue #359)', () => {
   })
 
   it('muestra el último error de sincronización', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} />)
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
 
     expect(screen.getByText('La API no respondió')).toBeInTheDocument()
   })
 
   it('sin clasificación, muestra el estado vacío', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} />)
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
 
     expect(screen.getByText('Sin clasificación')).toBeInTheDocument()
   })
 
   it('con clasificación, la muestra en la tabla', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={CLASIFICACION} onCerrar={vi.fn()} onSincronizado={vi.fn()} />)
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={CLASIFICACION} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
 
     expect(screen.getByText('Rival FC')).toBeInTheDocument()
     expect(screen.getByText('10')).toBeInTheDocument()
   })
 
   it('oculta "Sincronizar ahora" para proveedor manual', () => {
-    render(<ModalCompeticion competicion={COMPETICION_MANUAL} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} />)
+    render(<ModalCompeticion competicion={COMPETICION_MANUAL} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
+
+    expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+  })
+
+  it('issue #361: con la temporada cerrada, oculta "Sincronizar ahora" aunque el proveedor no sea manual', () => {
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={true} />)
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
   })
@@ -80,7 +86,7 @@ describe('ModalCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onSincronizado = vi.fn()
     vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: true })
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} />)
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} temporadaCerrada={false} />)
 
     await usuario.click(screen.getByRole('button', { name: /Sincronizar ahora/i }))
 
@@ -92,7 +98,7 @@ describe('ModalCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onSincronizado = vi.fn()
     vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: false, error: 'No se ha podido sincronizar: timeout' })
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} />)
+    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} temporadaCerrada={false} />)
 
     await usuario.click(screen.getByRole('button', { name: /Sincronizar ahora/i }))
 

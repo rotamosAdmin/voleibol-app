@@ -55,15 +55,21 @@ const PARTIDO_CANCELADO: PartidoRow = {
 
 describe('PartidosDeTemporada (issue #346)', () => {
   it('sin equipos en la temporada, muestra el estado vacío sin botón de alta', () => {
-    render(<PartidosDeTemporada partidos={[]} equipos={[]} entrenadores={[]} pabellones={[]} />)
+    render(<PartidosDeTemporada partidos={[]} equipos={[]} entrenadores={[]} pabellones={[]} temporadaCerrada={false} />)
 
     expect(screen.getByText(/todavía no tiene ningún equipo/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nuevo partido/i })).not.toBeInTheDocument()
   })
 
+  it('issue #361: con la temporada cerrada, no ofrece el botón de alta aunque haya equipos', () => {
+    render(<PartidosDeTemporada partidos={[]} equipos={[EQUIPO_A]} entrenadores={[]} pabellones={[]} temporadaCerrada={true} />)
+
+    expect(screen.queryByRole('button', { name: /Nuevo partido/i })).not.toBeInTheDocument()
+  })
+
   it('con equipos pero sin partidos, ofrece el botón de alta y abre el formulario', async () => {
     const usuario = userEvent.setup()
-    render(<PartidosDeTemporada partidos={[]} equipos={[EQUIPO_A]} entrenadores={[]} pabellones={[]} />)
+    render(<PartidosDeTemporada partidos={[]} equipos={[EQUIPO_A]} entrenadores={[]} pabellones={[]} temporadaCerrada={false} />)
 
     expect(screen.getByText(/todavía no hay ningún partido programado/i)).toBeInTheDocument()
 
@@ -79,6 +85,7 @@ describe('PartidosDeTemporada (issue #346)', () => {
         equipos={[EQUIPO_A, EQUIPO_B]}
         entrenadores={[]}
         pabellones={[]}
+        temporadaCerrada={false}
       />
     )
 
@@ -97,7 +104,7 @@ describe('PartidosDeTemporada (issue #346)', () => {
 
   it('abre el detalle de un partido al pulsar la acción de la fila', async () => {
     const usuario = userEvent.setup()
-    render(<PartidosDeTemporada partidos={[PARTIDO_PENDIENTE]} equipos={[EQUIPO_A]} entrenadores={[]} pabellones={[]} />)
+    render(<PartidosDeTemporada partidos={[PARTIDO_PENDIENTE]} equipos={[EQUIPO_A]} entrenadores={[]} pabellones={[]} temporadaCerrada={false} />)
 
     // DataTable monta a la vez la fila de escritorio y la tarjeta móvil
     // (oculta por CSS, no por el DOM) — ambas traen su propio botón.

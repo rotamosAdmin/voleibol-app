@@ -87,7 +87,7 @@ function detectarSeparador(texto: string): string {
   return puntosYComa >= comas ? ';' : ','
 }
 
-type EquipoFila = { id: string; nombre: string }
+type EquipoFila = { id: string; nombre: string; temporada_cerrada: boolean; temporada_nombre: string }
 type PabellonFila = { id: string; nombre: string; disponible: boolean }
 type CanchaFila = { id: string; nombre: string; pabellon_id: string; disponible: boolean }
 type EntrenadorFila = { id: string; nombre: string }
@@ -114,7 +114,11 @@ export async function POST(peticion: Request) {
     // Un mismo client de `pg` solo puede tener una consulta en vuelo a la
     // vez (a diferencia de supabase-js, donde cada llamada usaba su propia
     // conexión HTTP) — las 5 lecturas van secuenciales, no en Promise.all.
-    const { rows: equipos } = await client.query<EquipoFila>('select id, nombre from equipos')
+    const { rows: equipos } = await client.query<EquipoFila>(
+      `select e.id, e.nombre, t.cerrada as temporada_cerrada, t.nombre as temporada_nombre
+         from equipos e
+         join temporadas t on t.id = e.temporada_id`
+    )
     const { rows: pabellones } = await client.query<PabellonFila>('select id, nombre, disponible from pabellones')
     const { rows: canchas } = await client.query<CanchaFila>('select id, nombre, pabellon_id, disponible from canchas')
     const { rows: entrenadores } = await client.query<EntrenadorFila>(
@@ -197,6 +201,13 @@ export async function POST(peticion: Request) {
     const equipo = buscarEquipo(nombreEquipo)
     if (!equipo) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: `No existe ningún equipo llamado "${nombreEquipo}".` })
+      continue
+    }
+
+    // Issue #361 ("histórico inmutable"): mismo criterio que la comprobación
+    // de pabellón/cancha disponible de más abajo — bloqueante, no solo aviso.
+    if (equipo.temporada_cerrada) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `La temporada "${equipo.temporada_nombre}" de "${nombreEquipo}" está cerrada.` })
       continue
     }
 

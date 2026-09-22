@@ -2,6 +2,7 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 
 export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
@@ -120,6 +121,9 @@ export async function actualizarTemporada(
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
+      const errorTemporada = await errorTemporadaCerradaPorId(client, id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
       await client.query(
         'update temporadas set nombre = $1, fecha_inicio = $2, fecha_fin = $3 where id = $4',
         [nombre.trim(), fechaInicio, fechaFin, id]
@@ -177,6 +181,39 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
 }
 
 /**
+ * Cierre de temporada (issue #361, "histórico inmutable") — irreversible
+ * desde la UI (a diferencia de `activarTemporada`, aquí no hay acción de
+ * "reabrir"): a partir de aquí, `errorTemporadaCerrada`/`errorTemporadaCerradaPorId`
+ * (`lib/db/comprobarTemporadaAbierta.ts`) bloquean cualquier alta/edición
+ * sobre los equipos de esta temporada — y todo lo que cuelga de ellos
+ * (horarios, partidos, competiciones) — desde cada punto de escritura que
+ * los usa, no mediante RLS (mismo criterio que el resto de `lib/db/`).
+ */
+export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+      if (!rows[0]?.es_admin) return false
+
+      await client.query(
+        'update temporadas set cerrada = true, cerrada_en = now(), cerrada_por = $1 where id = $2 and cerrada = false',
+        [usuarioId, id]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido cerrar la temporada: ' + pgError.message }
+  }
+}
+
+/**
  * Alta de partido (issue #346, Fase 5 del análisis #239) — mismo patrón que
  * `crear_entrenamiento_puntual()` pero resuelto en código, no en una función
  * SQL nueva: `insert eventos` + `insert partidos` en la misma transacción
@@ -197,6 +234,9 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       const { rows: eventoRows } = await client.query<{ id: string }>(
         `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora, estado)
@@ -243,12 +283,19 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      const { rows: partidoRows } = await client.query<{ evento_id: string }>(
-        'select evento_id from partidos where id = $1',
+      const { rows: partidoRows } = await client.query<{ evento_id: string; equipo_id: string }>(
+        `select p.evento_id, e.equipo_id
+           from partidos p
+           join eventos e on e.id = p.evento_id
+          where p.id = $1`,
         [partidoId]
       )
       if (partidoRows.length === 0) return false
-      const eventoId = partidoRows[0].evento_id
+      const { evento_id: eventoId, equipo_id: equipoActualId } = partidoRows[0]
+
+      const errorTemporada =
+        (await errorTemporadaCerrada(client, equipoActualId)) ?? (await errorTemporadaCerrada(client, datos.equipoId))
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query('update eventos set equipo_id = $1, cancha_id = $2, fecha_hora = $3 where id = $4', [
         datos.equipoId,
@@ -298,6 +345,18 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const { rows: partidoRows } = await client.query<{ equipo_id: string }>(
+        `select e.equipo_id
+           from partidos p
+           join eventos e on e.id = p.evento_id
+          where p.id = $1`,
+        [partidoId]
+      )
+      if (partidoRows.length === 0) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, partidoRows[0].equipo_id)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query('update partidos set estado = $1 where id = $2', [nuevoEstado, partidoId])
       return true

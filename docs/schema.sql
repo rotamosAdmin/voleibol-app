@@ -2201,7 +2201,11 @@ CREATE TABLE IF NOT EXISTS "public"."temporadas" (
     "fecha_fin" "date" NOT NULL,
     "activa" boolean DEFAULT true NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "cerrada" boolean DEFAULT false NOT NULL,
+    "cerrada_en" timestamp with time zone,
+    "cerrada_por" "uuid",
+    CONSTRAINT "temporadas_cerrada_con_auditoria" CHECK ((("cerrada" = false AND "cerrada_en" IS NULL AND "cerrada_por" IS NULL) OR "cerrada" = true))
 );
 
 
@@ -2541,6 +2545,11 @@ ALTER TABLE ONLY "public"."sesiones_autenticacion"
 
 ALTER TABLE ONLY "public"."temporadas"
     ADD CONSTRAINT "temporadas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."temporadas"
+    ADD CONSTRAINT "temporadas_cerrada_por_fkey" FOREIGN KEY ("cerrada_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
