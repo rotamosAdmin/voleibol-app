@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
 import EditarTemporada from './EditarTemporada'
+import CerrarTemporada from './CerrarTemporada'
 import PartidosDeTemporada, { type PartidoRow, type EquipoOpcion, type EntrenadorOpcion, type PabellonOpcion } from './PartidosDeTemporada'
 import CompeticionesDeTemporada, {
   type CompeticionRow,
@@ -62,7 +63,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     if (!adminRows[0]?.es_admin) return vacio
 
     const { rows: temporadaRows } = await client.query(
-      'select id, nombre, fecha_inicio, fecha_fin, activa from temporadas where id = $1',
+      'select id, nombre, fecha_inicio, fecha_fin, activa, cerrada from temporadas where id = $1',
       [id]
     )
     const temporada = temporadaRows[0] ?? null
@@ -302,18 +303,27 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
             <span className="text-sm font-body text-text-secondary">
               {formatoFechaSolo(temporada.fecha_inicio)} – {formatoFechaSolo(temporada.fecha_fin)}
             </span>
-            <StatusBadge label={temporada.activa ? 'Activa' : 'Inactiva'} tono={temporada.activa ? 'exito' : 'neutral'} />
+            {temporada.cerrada ? (
+              <StatusBadge label="Cerrada" tono="neutral" />
+            ) : (
+              <StatusBadge label={temporada.activa ? 'Activa' : 'Inactiva'} tono={temporada.activa ? 'exito' : 'neutral'} />
+            )}
           </div>
         }
         acciones={
-          <EditarTemporada
-            temporada={{
-              id: temporada.id,
-              nombre: temporada.nombre,
-              fecha_inicio: temporada.fecha_inicio,
-              fecha_fin: temporada.fecha_fin,
-            }}
-          />
+          temporada.cerrada ? undefined : (
+            <div className="flex items-center gap-2">
+              <EditarTemporada
+                temporada={{
+                  id: temporada.id,
+                  nombre: temporada.nombre,
+                  fecha_inicio: temporada.fecha_inicio,
+                  fecha_fin: temporada.fecha_fin,
+                }}
+              />
+              <CerrarTemporada temporadaId={temporada.id} temporadaNombre={temporada.nombre} />
+            </div>
+          )
         }
       />
 
@@ -342,7 +352,13 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
         )}
       </InfoBlock>
 
-      <PartidosDeTemporada partidos={partidos} equipos={equipoOpciones} entrenadores={entrenadores} pabellones={pabellones} />
+      <PartidosDeTemporada
+        partidos={partidos}
+        equipos={equipoOpciones}
+        entrenadores={entrenadores}
+        pabellones={pabellones}
+        temporadaCerrada={temporada.cerrada}
+      />
 
       <CompeticionesDeTemporada
         competiciones={competiciones}
@@ -350,6 +366,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
         equipos={equipoOpciones}
         proveedores={proveedores}
         catalogo={catalogo}
+        temporadaCerrada={temporada.cerrada}
       />
     </div>
   )

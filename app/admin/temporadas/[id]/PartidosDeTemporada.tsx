@@ -58,6 +58,7 @@ type PartidosDeTemporadaProps = {
   equipos: EquipoOpcion[]
   entrenadores: EntrenadorOpcion[]
   pabellones: PabellonOpcion[]
+  temporadaCerrada: boolean
 }
 
 /**
@@ -68,7 +69,7 @@ type PartidosDeTemporadaProps = {
  * menú propia: un partido pertenece siempre a un equipo de una temporada
  * concreta, así que vive aquí, no en una sección global de Administración.
  */
-export default function PartidosDeTemporada({ partidos, equipos, entrenadores, pabellones }: PartidosDeTemporadaProps) {
+export default function PartidosDeTemporada({ partidos, equipos, entrenadores, pabellones, temporadaCerrada }: PartidosDeTemporadaProps) {
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, estado: TODOS })
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false)
@@ -144,7 +145,7 @@ export default function PartidosDeTemporada({ partidos, equipos, entrenadores, p
     <InfoBlock
       icono={<Swords size={18} aria-hidden="true" />}
       titulo="Partidos"
-      accion={equipos.length > 0 ? { label: '+ Nuevo partido', onClick: () => setModalNuevoAbierto(true) } : undefined}
+      accion={equipos.length > 0 && !temporadaCerrada ? { label: '+ Nuevo partido', onClick: () => setModalNuevoAbierto(true) } : undefined}
     >
       {partidos.length === 0 ? (
         <EmptyState
@@ -156,7 +157,7 @@ export default function PartidosDeTemporada({ partidos, equipos, entrenadores, p
               ? 'Esta temporada todavía no tiene ningún equipo al que asociar un partido.'
               : 'Todavía no hay ningún partido programado para esta temporada.'
           }
-          primario={equipos.length > 0 ? { label: '+ Nuevo partido', onClick: () => setModalNuevoAbierto(true) } : undefined}
+          primario={equipos.length > 0 && !temporadaCerrada ? { label: '+ Nuevo partido', onClick: () => setModalNuevoAbierto(true) } : undefined}
         />
       ) : (
         <div className="flex flex-col gap-4">

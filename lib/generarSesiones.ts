@@ -81,6 +81,11 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
   const { fechaISO, diaSemana } = fechaHoyEnZonaClub()
 
   const { sesiones, incidenciasParaNotificar } = await conTransaccion(async (client) => {
+    // Issue #361 ("histórico inmutable"): un horario de un equipo cuya
+    // temporada está cerrada no genera sesión, aunque conserve
+    // vigente_desde/vigente_hasta abiertos — a diferencia del resto de
+    // puntos de escritura de este documento, esto no es una acción del
+    // usuario que pueda devolver un error, así que se filtra en silencio.
     const { rows: horarios } = await client.query<{
       id: string
       equipo_id: string
@@ -93,10 +98,12 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
       `select h.id, h.equipo_id, h.cancha_id, h.hora_inicio, h.duracion_minutos, h.entrenador_habitual_id, eq.tipo_liga
        from horarios_planificados h
        join equipos eq on eq.id = h.equipo_id
+       join temporadas tmp on tmp.id = eq.temporada_id
        where h.entrenador_habitual_id = $1
          and h.dia_semana = $2
          and h.vigente_desde <= $3
-         and (h.vigente_hasta is null or h.vigente_hasta >= $3)`,
+         and (h.vigente_hasta is null or h.vigente_hasta >= $3)
+         and tmp.cerrada = false`,
       [usuarioId, diaSemana, fechaISO]
     )
 

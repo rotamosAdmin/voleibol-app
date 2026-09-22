@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoFamilia = { ok: true } | { ok: false; error: string }
@@ -53,6 +54,9 @@ export async function ficharComoJugador(personaId: string, equipoId: string): Pr
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         `insert into persona_roles (persona_id, rol, club_id) values ($1, 'jugador', club_unico_id())

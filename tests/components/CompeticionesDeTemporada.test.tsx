@@ -65,7 +65,7 @@ const COMPETICION_FMVB: CompeticionRow = {
 
 describe('CompeticionesDeTemporada (issue #359)', () => {
   it('sin equipos en la temporada, muestra el estado vacío sin botón de alta', () => {
-    render(<CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[]} proveedores={[]} catalogo={[]} />)
+    render(<CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[]} proveedores={[]} catalogo={[]} temporadaCerrada={false} />)
 
     expect(screen.getByText(/todavía no tiene ningún equipo/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nueva competición/i })).not.toBeInTheDocument()
@@ -74,7 +74,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
   it('con equipos pero sin competiciones, ofrece el botón de alta y abre el formulario', async () => {
     const usuario = userEvent.setup()
     render(
-      <CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[EQUIPO_A]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} />
+      <CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[EQUIPO_A]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} temporadaCerrada={false} />
     )
 
     expect(screen.getByText(/todavía no hay ninguna competición enlazada/i)).toBeInTheDocument()
@@ -92,6 +92,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
         equipos={[EQUIPO_A, EQUIPO_B]}
         proveedores={[PROVEEDOR_MANUAL, PROVEEDOR_FMVB]}
         catalogo={[]}
+      temporadaCerrada={false}
       />
     )
 
@@ -120,6 +121,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
         equipos={[EQUIPO_A]}
         proveedores={[PROVEEDOR_MANUAL]}
         catalogo={[]}
+      temporadaCerrada={false}
       />
     )
 
@@ -135,9 +137,26 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
         equipos={[EQUIPO_A]}
         proveedores={[PROVEEDOR_MANUAL]}
         catalogo={[]}
+      temporadaCerrada={false}
       />
     )
 
+    expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+  })
+
+  it('issue #361: con la temporada cerrada, oculta el alta y "Sincronizar ahora" aunque el proveedor no sea manual', () => {
+    render(
+      <CompeticionesDeTemporada
+        competiciones={[COMPETICION_FMVB]}
+        clasificaciones={[]}
+        equipos={[EQUIPO_A, EQUIPO_B]}
+        proveedores={[PROVEEDOR_FMVB]}
+        catalogo={[]}
+        temporadaCerrada={true}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: /Nueva competición/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
   })
 
@@ -151,6 +170,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
         equipos={[EQUIPO_B]}
         proveedores={[PROVEEDOR_FMVB]}
         catalogo={[]}
+      temporadaCerrada={false}
       />
     )
 

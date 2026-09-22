@@ -116,6 +116,7 @@ Reglas obligatorias:
 - `ArrowRight` → Reasignar entrenador.
 - `TriangleAlert` → Reportar incidencia.
 - `CalendarDays` → Cabeceras de páginas relacionadas con fechas.
+- `Lock` → Cerrar temporada (histórico inmutable).
 
 No sustituir estos iconos por `X`, flechas alternativas u otros símbolos similares.
 

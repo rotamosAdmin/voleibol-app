@@ -323,10 +323,18 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Nuevo enlace "Temporadas" en el sidebar de Admin, icono de cabecera
   `CalendarDays` (regla de iconografía de fechas de `docs/DESIGN.md`)
 
-Nota de diseño evolutivo (issue #263, todavía sin implementar): "cierres" de
-temporada que generen una memoria deportiva global del club — el modelo de
-activar/desactivar de esta issue se dejó deliberadamente sin ningún estado
-"cerrada" para no bloquear esa fase futura.
+Cierre de temporada (issue #361, sub-issue de la #356, "histórico
+inmutable"): botón "Cerrar temporada" (icono `Lock`, nunca `Trash2`) junto a
+"Editar", con confirmación explícita y sin acción de "reabrir" en la
+interfaz — irreversible desde aquí. Columnas `cerrada`/`cerrada_en`/
+`cerrada_por` (mismo patrón que `pabellones`/`canchas`, issue #258),
+independientes de `activa` (docs/DATABASE.md). Una vez cerrada: `StatusBadge`
+"Cerrada" sustituye a "Activa"/"Inactiva" (aquí y en el listado de
+`/admin/temporadas`), se ocultan los botones de alta de Equipos/Partidos/
+Competiciones de esa temporada, y cada punto de escritura que depende de
+`equipo_id`/`temporada_id` (equipos, horarios, partidos, competiciones)
+rechaza la operación en código (`lib/db/comprobarTemporadaAbierta.ts`), no
+solo en la interfaz.
 
 ---
 
@@ -370,9 +378,10 @@ así que se gestiona ahí, no en una sección global:
 **Estado:** Implementado (issue #359, Fase A del análisis #356) — modelo de
 datos en #357, `CompetitionService`/adaptadores en #358, `FMVBAdapter` (con
 acceso real a la API de la Federación Madrileña de Voleibol) en #360.
-Pendiente: cerrar temporada con histórico inmutable (#361), navegación de
-Equipos como submódulo de Temporada (#362), clasificación visible en
-Entrenador/Jugador/Familia (#363).
+Cierre de temporada con histórico inmutable en #361 (ver sección
+"Temporadas" más arriba) — oculta "Sincronizar ahora" para las competiciones
+de una temporada cerrada. Pendiente: navegación de Equipos como submódulo de
+Temporada (#362), clasificación visible en Entrenador/Jugador/Familia (#363).
 
 Sección "Competiciones" dentro de `/admin/temporadas/[id]`
 (`CompeticionesDeTemporada`) — mismo patrón que "Partidos": sin ruta ni

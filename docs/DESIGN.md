@@ -118,6 +118,7 @@ Iconos oficiales:
 * Eye
 * Pencil
 * ArrowRight
+* Lock — cerrar temporada (histórico inmutable, issue #361): nunca `Trash2`, no es un borrado
 
 ---
 

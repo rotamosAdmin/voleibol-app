@@ -1,10 +1,24 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fusionarHorarios, actualizarFusionHorario, sincronizarEntrenadorFusion, dividirFusionHorario } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
+import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+
+/** Resuelve el `equipo_id` de un horario planificado, para comprobar su temporada antes de escribir (issue #361). */
+async function equipoDeHorario(client: PoolClient, horarioId: string): Promise<string | null> {
+  const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from horarios_planificados where id = $1', [horarioId])
+  return rows[0]?.equipo_id ?? null
+}
+
+/** Resuelve el `equipo_id` de una fila de `equipo_jugadores`, para comprobar su temporada antes de escribir (issue #361). */
+async function equipoDeEquipoJugador(client: PoolClient, equipoJugadorId: string): Promise<string | null> {
+  const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from equipo_jugadores where id = $1', [equipoJugadorId])
+  return rows[0]?.equipo_id ?? null
+}
 
 export type ResultadoEquipoFicha = { ok: true } | { ok: false; error: string }
 
@@ -28,6 +42,9 @@ export async function actualizarEntrenadoresEquipo(
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         'update equipos set entrenador_principal_id = $1, entrenador_secundario_id = $2 where id = $3',
@@ -53,6 +70,18 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
     // invocarla dentro de la misma transacción que fija app.current_user_id,
     // sin duplicar el chequeo aquí (techdebt #152).
     const incidenciasResueltas = await conTransaccion(async (client) => {
+      const { rows: sesionRows } = await client.query<{ equipo_id: string }>(
+        `select e.equipo_id
+           from sesiones s
+           join eventos e on e.id = s.evento_id
+          where s.id = $1`,
+        [sesionId]
+      )
+      if (sesionRows[0]) {
+        const errorTemporada = await errorTemporadaCerrada(client, sesionRows[0].equipo_id)
+        if (errorTemporada) throw new Error(errorTemporada)
+      }
+
       const { rows } = await client.query<{ incidencia_id: string }>(
         'select * from borrar_entrenamiento_puntual($1)',
         [sesionId]
@@ -169,6 +198,9 @@ export async function crearHorarioEquipo(datos: {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return { esAdmin: false as const }
 
+      const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
+
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
@@ -213,6 +245,10 @@ export async function guardarHorarioEquipo(
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return { esAdmin: false as const }
 
+      const equipoId = await equipoDeHorario(client, horarioId)
+      const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
+      if (errorTemporada) throw new Error(errorTemporada)
+
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
@@ -245,6 +281,10 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
+      const equipoId = await equipoDeHorario(client, horarioId)
+      const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
+      if (errorTemporada) throw new Error(errorTemporada)
+
       await dividirFusionHorario(client, horarioId)
       return true
     }, usuarioId)
@@ -264,6 +304,9 @@ export async function añadirJugadorAEquipo(equipoId: string, personaId: string)
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, equipoId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         'insert into equipo_jugadores (persona_id, equipo_id) values ($1, $2)',
@@ -298,6 +341,10 @@ export async function guardarDorsalYPosicionesJugador(
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
+      const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         'update equipo_jugadores set dorsal_camiseta = $1 where id = $2',
@@ -340,6 +387,10 @@ export async function darDeBajaJugador(equipoJugadorId: string): Promise<Resulta
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
+      const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
+      const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
+      if (errorTemporada) throw new Error(errorTemporada)
+
       await client.query(
         'update equipo_jugadores set fecha_baja = current_date where id = $1 and fecha_baja is null',
         [equipoJugadorId]
@@ -362,6 +413,10 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
     // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
     // es_admin() internamente — mismo motivo que borrarEntrenamientoPuntual().
     const incidenciasResueltas = await conTransaccion(async (client) => {
+      const equipoId = await equipoDeHorario(client, horarioId)
+      const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
+      if (errorTemporada) throw new Error(errorTemporada)
+
       const { rows } = await client.query<{ incidencia_id: string }>(
         'select * from borrar_horario_planificado($1)',
         [horarioId]

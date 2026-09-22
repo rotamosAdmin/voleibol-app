@@ -3,6 +3,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 
 export type ResultadoEquipos = { ok: true } | { ok: false; error: string }
 
@@ -21,6 +22,13 @@ export async function crearEquipo(
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      // Sin temporada_id explícito: cae en la temporada activa por DEFAULT
+      // (temporada_activa_id(), issue #249) — se comprueba esa, no una
+      // recibida como parámetro.
+      const { rows: temporadaRows } = await client.query<{ id: string }>('select temporada_activa_id() as id')
+      const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaRows[0].id)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
         'insert into equipos (nombre, tipo_liga, categoria, genero, club_id) values ($1, $2, $3, $4, club_unico_id())',
@@ -58,6 +66,9 @@ export async function actualizarEquipo(
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
+      const errorTemporada = await errorTemporadaCerrada(client, id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
       await client.query(
         'update equipos set nombre = $1, tipo_liga = $2, categoria = $3, genero = $4 where id = $5',
         [nombre.trim(), tipoLiga, categoria, genero, id]
@@ -87,6 +98,9 @@ export async function borrarEquipo(id: string, nombre: string): Promise<Resultad
     const esAdmin = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
+
+      const errorTemporada = await errorTemporadaCerrada(client, id)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query('delete from equipos where id = $1', [id])
       return true

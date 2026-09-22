@@ -81,6 +81,7 @@ type CompeticionesDeTemporadaProps = {
   equipos: EquipoOpcion[]
   proveedores: ProveedorOpcion[]
   catalogo: CatalogoOpcion[]
+  temporadaCerrada: boolean
 }
 
 /**
@@ -89,7 +90,7 @@ type CompeticionesDeTemporadaProps = {
  * issue #346): `InfoBlock` con alta vía `Modal` + `FilterBar` + `DataTable`.
  * Sin ruta ni entrada de menú propia, sin mockup (la issue no lo pide).
  */
-export default function CompeticionesDeTemporada({ competiciones, clasificaciones, equipos, proveedores, catalogo }: CompeticionesDeTemporadaProps) {
+export default function CompeticionesDeTemporada({ competiciones, clasificaciones, equipos, proveedores, catalogo, temporadaCerrada }: CompeticionesDeTemporadaProps) {
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, proveedor: TODOS })
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false)
@@ -136,7 +137,7 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
   function accionesFila(competicion: CompeticionRow) {
     return (
       <>
-        {competicion.proveedorCode !== PROVEEDOR_MANUAL && (
+        {competicion.proveedorCode !== PROVEEDOR_MANUAL && !temporadaCerrada && (
           <button
             type="button"
             onClick={() => sincronizarFila(competicion)}
@@ -188,7 +189,7 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
     <InfoBlock
       icono={<Trophy size={18} aria-hidden="true" />}
       titulo="Competiciones"
-      accion={equipos.length > 0 ? { label: '+ Nueva competición', onClick: () => setModalNuevoAbierto(true) } : undefined}
+      accion={equipos.length > 0 && !temporadaCerrada ? { label: '+ Nueva competición', onClick: () => setModalNuevoAbierto(true) } : undefined}
     >
       {errorSincronizacion && <p className="text-sm font-body text-danger">{errorSincronizacion}</p>}
 
@@ -202,7 +203,7 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
               ? 'Esta temporada todavía no tiene ningún equipo al que enlazar una competición.'
               : 'Todavía no hay ninguna competición enlazada para esta temporada.'
           }
-          primario={equipos.length > 0 ? { label: '+ Nueva competición', onClick: () => setModalNuevoAbierto(true) } : undefined}
+          primario={equipos.length > 0 && !temporadaCerrada ? { label: '+ Nueva competición', onClick: () => setModalNuevoAbierto(true) } : undefined}
         />
       ) : (
         <div className="flex flex-col gap-4">
@@ -236,6 +237,7 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
         <ModalCompeticion
           competicion={competicionSeleccionada}
           clasificacion={clasificaciones.filter((c) => c.competicionId === competicionSeleccionada.id)}
+          temporadaCerrada={temporadaCerrada}
           onCerrar={() => setCompeticionSeleccionada(null)}
           onSincronizado={() => {
             setCompeticionSeleccionada(null)
