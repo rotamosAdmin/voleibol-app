@@ -28,8 +28,8 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
     const entrenador = entrenadorRows[0]
     if (!entrenador) return null
 
-    const { rows: equipos } = await client.query<{ id: string; nombre: string }>(
-      `select e.id, e.nombre
+    const { rows: equipos } = await client.query<{ id: string; nombre: string; temporada_id: string }>(
+      `select e.id, e.nombre, e.temporada_id
          from equipos e
         where e.entrenador_principal_id = $1 or e.entrenador_secundario_id = $1
         order by e.nombre`,
@@ -73,7 +73,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         ultimo_login_en: entrenador.ultimo_login_en as string | null,
         incidencias: entrenador.incidencias as number,
       },
-      equipos,
+      equipos: equipos.map((e) => ({ id: e.id, nombre: e.nombre, temporadaId: e.temporada_id })),
       historial: historial.map((h: any) => ({
         id: h.id as string,
         fechaHora: h.fecha_hora as string,

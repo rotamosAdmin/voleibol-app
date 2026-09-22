@@ -26,7 +26,7 @@ export type DatosFichaEntrenador = {
     ultimo_login_en: string | null
     incidencias: number
   }
-  equipos: { id: string; nombre: string }[]
+  equipos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
     id: string
     fechaHora: string
@@ -102,7 +102,7 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
               {equipos.map((equipo) => (
                 <Link
                   key={equipo.id}
-                  href={`/admin/equipos/${equipo.id}`}
+                  href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
                   className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
                 >
                   <span className="flex items-center gap-2">

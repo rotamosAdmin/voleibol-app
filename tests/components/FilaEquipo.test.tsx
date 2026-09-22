@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FilaEquipo from '@/app/admin/equipos/FilaEquipo'
-import { actualizarEquipo, borrarEquipo } from '@/app/admin/equipos/actions'
+import FilaEquipo from '@/app/admin/temporadas/[id]/equipos/FilaEquipo'
+import { actualizarEquipo, borrarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
-// actualizarEquipo()/borrarEquipo() (app/admin/equipos/actions.ts) en vez
+// actualizarEquipo()/borrarEquipo() (app/admin/temporadas/[id]/equipos/actions.ts) en vez
 // de al SDK de Supabase directamente.
 
 const routerRefresh = vi.fn()
@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/actions', () => ({
   actualizarEquipo: vi.fn(),
   borrarEquipo: vi.fn(),
 }))
@@ -33,7 +33,7 @@ const EQUIPO: Equipo = {
 }
 
 function renderFila(equipo = EQUIPO) {
-  return render(<FilaEquipo equipo={equipo} />)
+  return render(<FilaEquipo equipo={equipo} temporadaId="t1" />)
 }
 
 describe('FilaEquipo — vista normal', () => {
@@ -46,7 +46,7 @@ describe('FilaEquipo — vista normal', () => {
   it('muestra nombre, clasificación y entrenador principal', () => {
     renderFila()
 
-    expect(screen.getByRole('link', { name: 'Infantil femenino A' })).toHaveAttribute('href', '/admin/equipos/equipo-1')
+    expect(screen.getByRole('link', { name: 'Infantil femenino A' })).toHaveAttribute('href', '/admin/temporadas/t1/equipos/equipo-1')
     expect(screen.getByText('Federado')).toBeInTheDocument()
     expect(screen.getByText('Infantil')).toBeInTheDocument()
     expect(screen.getByText('Femenino')).toBeInTheDocument()

@@ -3,9 +3,9 @@ import { rutaExiste } from '@/lib/rutaExiste'
 
 // Issue #371: rutaExiste() recorre app/ en vez de mantener una lista
 // paralela, así que estos tests comprueban contra la estructura real del
-// repo (no fixtures aparte) — si algún día se borra app/admin/equipos/,
-// habrá que actualizar este test igual que cualquier otro que dependa de
-// una ruta concreta.
+// repo (no fixtures aparte) — si algún día se mueve
+// app/admin/temporadas/[id]/equipos/, habrá que actualizar este test igual
+// que cualquier otro que dependa de una ruta concreta.
 
 describe('rutaExiste', () => {
   it('la raíz existe', () => {
@@ -29,7 +29,15 @@ describe('rutaExiste', () => {
   })
 
   it('un segmento dinámico [id] acepta cualquier valor', () => {
-    expect(rutaExiste('/admin/equipos/cualquier-id-inventado')).toBe(true)
+    expect(rutaExiste('/admin/temporadas/cualquier-id-inventado')).toBe(true)
+  })
+
+  it('dos segmentos dinámicos anidados ([id] y [equipoId], issue #362) aceptan cualquier valor', () => {
+    expect(rutaExiste('/admin/temporadas/cualquier-id/equipos/cualquier-otro-id')).toBe(true)
+  })
+
+  it('la ruta plana retirada en la issue #362 ya no existe', () => {
+    expect(rutaExiste('/admin/equipos/cualquier-id-inventado')).toBe(false)
   })
 
   it('una ruta API existente', () => {

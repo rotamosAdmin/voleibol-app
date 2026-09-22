@@ -138,7 +138,7 @@ siguen en `equipos.entrenador_principal_id`/`entrenador_secundario_id`. La
 creación de personas con rol `jugador` (alta con cuenta propia por
 invitación, `POST /api/jugadores`) es el alcance de la issue #250 — desde
 entonces alimenta la lista de "jugadores disponibles" para fichar por equipo
-de `app/admin/equipos/[id]/actions.ts`.
+de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts`.
 
 `familias` (issue #302) modela la unidad familiar por separado del rol de
 la persona que la compone: antes `familiares_jugador` vinculaba

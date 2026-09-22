@@ -3,7 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 const ACCESOS = [
-  { href: '/admin/equipos', etiqueta: 'Equipos', descripcion: 'Alta, edición y entrenadores de cada equipo' },
+  { href: '/admin/temporadas', etiqueta: 'Temporadas', descripcion: 'Equipos, partidos y competiciones de cada temporada' },
   { href: '/admin/pabellones', etiqueta: 'Pabellones y canchas', descripcion: 'Instalaciones y balones asignados' },
   { href: '/admin/cuadrante', etiqueta: 'Cuadrante', descripcion: 'Vista semanal de todos los entrenamientos' },
   { href: '/admin/personas', etiqueta: 'Personas', descripcion: 'Entrenadores, deportistas y familias del club' },

@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import EditarEntrenadoresEquipo from '@/app/admin/equipos/[id]/EditarEntrenadoresEquipo'
-import { actualizarEntrenadoresEquipo } from '@/app/admin/equipos/[id]/actions'
+import EditarEntrenadoresEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/EditarEntrenadoresEquipo'
+import { actualizarEntrenadoresEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { selectJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
-// actualizarEntrenadoresEquipo() (app/admin/equipos/[id]/actions.ts) en vez
+// actualizarEntrenadoresEquipo() (app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts) en vez
 // de al SDK de Supabase directamente.
 
 const routerRefresh = vi.fn()
@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   actualizarEntrenadoresEquipo: vi.fn(),
 }))
 

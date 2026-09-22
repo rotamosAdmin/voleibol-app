@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { nombreDia } from '@/lib/diasSemana'
-import { comprobarSolapamientoHorarios } from '@/app/admin/equipos/[id]/actions'
+import { comprobarSolapamientoHorarios } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from './ModalFusionCanchas'
 import ModalEntrenadorFusion from './ModalEntrenadorFusion'
@@ -22,7 +22,7 @@ function aMinutos(horaHHMM: string): number {
   return h * 60 + m
 }
 
-// Este formulario (a diferencia del de app/admin/equipos/[id]/, ver
+// Este formulario (a diferencia del de app/admin/temporadas/[id]/equipos/[equipoId]/, ver
 // techdebt "Unificar los selectores de horarios") no recoge duración: los
 // horarios creados aquí asumen los 90 minutos por defecto de la base de
 // datos, así que la comprobación de solape usa ese mismo valor fijo.

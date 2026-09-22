@@ -22,7 +22,7 @@ type DatosHorario = {
   diaSemana: number
   horaInicio: string
   entrenadorId: string
-  // Issue #259: ver la misma opción en app/admin/equipos/[id]/actions.ts.
+  // Issue #259: ver la misma opción en app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts.
   fusionarConId?: string | null
 }
 

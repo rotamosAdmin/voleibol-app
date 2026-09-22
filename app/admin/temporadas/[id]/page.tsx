@@ -339,7 +339,11 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
         </InfoBlockCampo>
       </InfoBlock>
 
-      <InfoBlock icono={<VolleyballIcon size={18} />} titulo="Equipos de la temporada">
+      <InfoBlock
+        icono={<VolleyballIcon size={18} />}
+        titulo="Equipos de la temporada"
+        accion={{ label: 'Ver todos', href: `/admin/temporadas/${temporada.id}/equipos` }}
+      >
         {equipos.length === 0 ? (
           <EmptyState
             compacta
@@ -348,7 +352,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
             descripcion="Todavía no hay ningún equipo vinculado a esta temporada."
           />
         ) : (
-          <EquiposDeTemporada equipos={equipos} />
+          <EquiposDeTemporada equipos={equipos} temporadaId={temporada.id} />
         )}
       </InfoBlock>
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { crearEquipo, actualizarEquipo, borrarEquipo } from '@/app/admin/equipos/actions'
+import { crearEquipo, actualizarEquipo, borrarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 import {
   actualizarEntrenadoresEquipo,
   crearHorarioEquipo,
@@ -12,7 +12,7 @@ import {
   añadirJugadorAEquipo,
   darDeBajaJugador,
   guardarDorsalYPosicionesJugador,
-} from '@/app/admin/equipos/[id]/actions'
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -57,6 +57,16 @@ async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise
   return data.id as string
 }
 
+// Issue #362: crearEquipo() ya no cae en el DEFAULT de la columna
+// (temporada_activa_id()) — exige un temporadaId explícito, así que estos
+// tests resuelven la temporada activa igual que antes hacía la propia
+// Server Action.
+async function idTemporadaActivaDePrueba(): Promise<string> {
+  const { data, error } = await admin.rpc('temporada_activa_id')
+  if (error || !data) throw new Error(`No se pudo resolver la temporada activa: ${error?.message}`)
+  return data as string
+}
+
 async function idPerfilPorEmail(email: string): Promise<string> {
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
@@ -81,8 +91,9 @@ async function crearPersonaJugadorDePrueba(): Promise<string> {
 describe('crearEquipo / actualizarEquipo / borrarEquipo', () => {
   it('un admin puede crear, editar y borrar un equipo', async () => {
     const nombre = `Equipo de prueba ${randomUUID()}`
+    const temporadaId = await idTemporadaActivaDePrueba()
 
-    const creado = await accionComo('admin', () => crearEquipo(nombre, 'federado', 'senior', 'masculino'))
+    const creado = await accionComo('admin', () => crearEquipo(nombre, 'federado', 'senior', 'masculino', temporadaId))
     expect(creado).toEqual({ ok: true })
 
     const { data: fila } = await admin.from('equipos').select('id, club_id').eq('nombre', nombre).single()
@@ -101,9 +112,10 @@ describe('crearEquipo / actualizarEquipo / borrarEquipo', () => {
   it('un entrenador (no admin) NO puede crear, editar ni borrar un equipo', async () => {
     const equipoId = await crearEquipoDePrueba()
     const nombreOriginal = `Equipo de prueba ${equipoId}`
+    const temporadaId = await idTemporadaActivaDePrueba()
 
     const creado = await accionComo('entrenadorPrincipal', () =>
-      crearEquipo(`Intruso ${randomUUID()}`, 'federado', 'senior', 'masculino')
+      crearEquipo(`Intruso ${randomUUID()}`, 'federado', 'senior', 'masculino', temporadaId)
     )
     expect(creado.ok).toBe(false)
     if (!creado.ok) expect(creado.error).toMatch(/administrador/i)

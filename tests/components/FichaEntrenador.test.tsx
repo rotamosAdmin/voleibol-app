@@ -29,8 +29,8 @@ const DATOS_BASE: DatosFichaEntrenador = {
     incidencias: 1,
   },
   equipos: [
-    { id: 'eq1', nombre: 'Infantil B' },
-    { id: 'eq2', nombre: 'Cadete A' },
+    { id: 'eq1', nombre: 'Infantil B', temporadaId: 't1' },
+    { id: 'eq2', nombre: 'Cadete A', temporadaId: 't1' },
   ],
   historial: [
     { id: 'h1', fechaHora: '2026-09-01T18:00:00Z', equipoNombre: 'Infantil B', anteriorNombre: 'Roberto García', nuevoNombre: 'Laura Pérez' },
@@ -73,7 +73,7 @@ describe('FichaEntrenador', () => {
     render(<FichaEntrenador datos={DATOS_BASE} />)
 
     const enlace = screen.getByRole('link', { name: /Infantil B/ })
-    expect(enlace).toHaveAttribute('href', '/admin/equipos/eq1')
+    expect(enlace).toHaveAttribute('href', '/admin/temporadas/t1/equipos/eq1')
     expect(screen.getByText('Cadete A')).toBeInTheDocument()
   })
 

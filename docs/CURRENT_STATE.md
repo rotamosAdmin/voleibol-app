@@ -273,10 +273,11 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Desktop/tablet (`≥768px`): `AdminSidebar` plegable mediante botón
   hamburguesa en `AppHeader` (icono `Menu`, junto al escudo) — expandido
   por defecto, carril de solo iconos al plegar.
-- Móvil (`<768px`): sin sidebar — `BottomNav` (Inicio/Personas/Equipos/Más)
-  igual que Entrenador. `/admin/mas` reúne el resto de enlaces (Temporadas,
-  Pabellones y canchas, Cuadrante, Reasignaciones, Estadísticas,
-  Incidencias) + Cerrar sesión.
+- Móvil (`<768px`): sin sidebar — `BottomNav` (Inicio/Personas/Temporadas/Más,
+  issue #362 — Temporadas sustituye a Equipos, que dejó de ser una sección
+  propia de Administración) igual que Entrenador. `/admin/mas` reúne el
+  resto de enlaces (Pabellones y canchas, Cuadrante, Reasignaciones,
+  Estadísticas, Incidencias) + Cerrar sesión.
 - `/admin/cuadrante` pasó de `WeekGridDesktop` a `WeekGrid` (el mismo
   contenedor responsive que ya usaba Entrenador desde la #219): antes no
   tenía tratamiento móvil porque Admin no tenía navegación pensada para
@@ -308,7 +309,12 @@ duración usada para posicionar la tarjeta es una estimación fija
 
 ## Equipos
 
-**Estado:** Implementado
+**Estado:** Implementado — submódulo de Temporada desde la issue #362
+(análisis #356): ya no es una sección propia de Administración.
+`/admin/temporadas/[id]/equipos` (índice, con alta y filtros) y
+`/admin/temporadas/[id]/equipos/[equipoId]` (ficha) — retirado de
+`AdminSidebar`/`BottomNav`, alcanzable desde la ficha de cada temporada
+("Equipos de la temporada" → "Ver todos").
 
 - CRUD completo
 - Horarios planificados
@@ -337,9 +343,13 @@ duración usada para posicionar la tarjeta es una estimación fija
   (`temporada_activa_id()`) de los equipos que se creen desde ese momento;
   los equipos ya existentes no cambian de `temporada_id`
 - Detalle (`/admin/temporadas/[id]`): equipos con esa `temporada_id`
-  (nombre/categoría/género, enlazando a `app/admin/equipos/[id]`) más
+  (nombre/categoría/género, enlazando a
+  `app/admin/temporadas/[id]/equipos/[equipoId]`, issue #362) más
   agregados (nº equipos, nº jugadores distintos con alta activa, nº
-  entrenadores distintos)
+  entrenadores distintos); cabecera "Equipos de la temporada" con acción
+  "Ver todos" hacia `/admin/temporadas/[id]/equipos` (índice con alta y
+  filtros, antigua sección `/admin/equipos` — retirada de `AdminSidebar`/
+  `BottomNav`, que ahora muestran Temporadas en su lugar)
 - Edición de nombre/fechas orientativas desde la propia ficha
   (`EditarTemporada`, botón "Editar" junto al título) — mismo criterio que
   Entrenadores/Deportistas: el lápiz de la fila del listado ya no abre un
@@ -520,7 +530,7 @@ Familias:
 `/admin/personas/entrenadores/[id]` — navegable desde la fila de la pestaña
 Entrenadores (fila completa o el lápiz de acciones rápidas). Sin cambios de
 esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
-`app/admin/equipos/[id]`, sin función dedicada en `lib/`):
+`app/admin/temporadas/[id]/equipos/[equipoId]`, sin función dedicada en `lib/`):
 
 - `PersonHeader` con los datos de contacto (el email mostrado ahí es el de
   login, `usuarios.email`); su botón "Editar" abre
@@ -616,7 +626,8 @@ en el bloque "Tutores" de la ficha de familia tiene la acción "Fichar como
 jugador": `FormularioFicharJugador` pide un equipo y `ficharComoJugador()`
 añade el rol `jugador` y la alta en `equipo_jugadores` en la misma
 transacción — a partir de ahí ya aparece en el selector "Añadir jugador" de
-cualquier ficha de equipo (`app/admin/equipos/[id]/JugadoresEquipo.tsx`), sin
+cualquier ficha de equipo
+(`app/admin/temporadas/[id]/equipos/[equipoId]/JugadoresEquipo.tsx`), sin
 duplicar ese mecanismo.
 
 ---

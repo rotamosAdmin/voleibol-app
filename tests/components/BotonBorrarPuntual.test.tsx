@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonBorrarPuntual from '@/app/admin/cuadrante/BotonBorrarPuntual'
-import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
+import { borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 // Migrado a Server Action en la techdebt #118: el componente reutiliza
-// borrarEntrenamientoPuntual() del módulo equipos (app/admin/equipos/[id]/
-// actions.ts) — es la misma operación (borrar un entrenamiento puntual por
+// borrarEntrenamientoPuntual() del módulo equipos
+// (app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts) — es la misma
+// operación (borrar un entrenamiento puntual por
 // sesionId) que ya usa FilaEntrenamientoPuntual.tsx, sin duplicar la Server
 // Action.
 
@@ -16,7 +17,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   borrarEntrenamientoPuntual: vi.fn(),
 }))
 

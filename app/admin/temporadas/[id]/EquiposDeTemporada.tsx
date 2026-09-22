@@ -13,7 +13,7 @@ export type EquipoDeTemporada = { id: string; nombre: string; categoria: string 
  * y construye las columnas aquí, mismo patrón que `PersonasExplorer`/
  * `FichaDeportista`.
  */
-export default function EquiposDeTemporada({ equipos }: { equipos: EquipoDeTemporada[] }) {
+export default function EquiposDeTemporada({ equipos, temporadaId }: { equipos: EquipoDeTemporada[]; temporadaId: string }) {
   const columnas: DataTableColumna<EquipoDeTemporada>[] = [
     { id: 'nombre', etiqueta: 'Nombre', ordenable: true, valorOrden: (e) => e.nombre, render: (e) => <span className="font-medium text-ink">{e.nombre}</span> },
     { id: 'categoria', etiqueta: 'Categoría', ordenable: true, valorOrden: (e) => e.categoria ?? '', render: (e) => etiquetaDe(CATEGORIAS, e.categoria) },
@@ -25,7 +25,7 @@ export default function EquiposDeTemporada({ equipos }: { equipos: EquipoDeTempo
       columnas={columnas}
       filas={equipos}
       claveFila={(e) => e.id}
-      filaHref={(e) => `/admin/equipos/${e.id}`}
+      filaHref={(e) => `/admin/temporadas/${temporadaId}/equipos/${e.id}`}
       estadoVacio={<p className="text-sm font-body text-text-secondary">Todavía no hay ningún equipo vinculado a esta temporada.</p>}
     />
   )

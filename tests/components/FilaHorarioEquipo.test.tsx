@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FilaHorarioEquipo from '@/app/admin/equipos/[id]/FilaHorarioEquipo'
+import FilaHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FilaHorarioEquipo'
 import {
   comprobarSolapamientoHorarios,
   guardarHorarioEquipo,
   borrarHorarioEquipo,
   dividirHorarioEquipo,
-} from '@/app/admin/equipos/[id]/actions'
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
   sincronizarEntrenadorSesionPlanificadaHoy,
@@ -23,7 +23,7 @@ import {
 //
 // Migrado a Server Action en la techdebt #118: ya no queda ninguna llamada
 // directa al SDK de Supabase en este componente — se mockean las acciones
-// de app/admin/equipos/[id]/actions.ts y las compartidas de
+// de app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts y las compartidas de
 // lib/actions/horarios.ts (usadas también por FilaHorario.tsx, del módulo
 // "horarios", todavía sin migrar).
 
@@ -33,7 +33,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/equipos/[id]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
   guardarHorarioEquipo: vi.fn(),
   borrarHorarioEquipo: vi.fn(),

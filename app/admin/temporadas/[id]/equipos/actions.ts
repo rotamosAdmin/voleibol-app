@@ -13,7 +13,8 @@ export async function crearEquipo(
   nombre: string,
   tipoLiga: string,
   categoria: string,
-  genero: string
+  genero: string,
+  temporadaId: string
 ): Promise<ResultadoEquipos> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -23,16 +24,16 @@ export async function crearEquipo(
       const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
       if (!rows[0]?.es_admin) return false
 
-      // Sin temporada_id explícito: cae en la temporada activa por DEFAULT
-      // (temporada_activa_id(), issue #249) — se comprueba esa, no una
-      // recibida como parámetro.
-      const { rows: temporadaRows } = await client.query<{ id: string }>('select temporada_activa_id() as id')
-      const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaRows[0].id)
+      // Issue #362: el alta ahora vive dentro de la ficha de una temporada
+      // concreta — temporadaId explícito, ya no el DEFAULT de la columna
+      // (temporada_activa_id(), issue #249), que insertaría en la temporada
+      // equivocada si se administra una temporada que no es la activa.
+      const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
-        'insert into equipos (nombre, tipo_liga, categoria, genero, club_id) values ($1, $2, $3, $4, club_unico_id())',
-        [nombre.trim(), tipoLiga, categoria, genero]
+        'insert into equipos (nombre, tipo_liga, categoria, genero, club_id, temporada_id) values ($1, $2, $3, $4, club_unico_id(), $5)',
+        [nombre.trim(), tipoLiga, categoria, genero, temporadaId]
       )
       return true
     }, usuarioId)

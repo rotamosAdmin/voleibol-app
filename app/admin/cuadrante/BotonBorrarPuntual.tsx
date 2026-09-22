@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { borrarEntrenamientoPuntual } from '@/app/admin/equipos/[id]/actions'
+import { borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 export default function BotonBorrarPuntual({
   sesionId, balonesPerdidos, incidenciasAbiertas,
