@@ -456,6 +456,46 @@ Bloque reutilizable para mostrar información estructurada dentro de las fichas 
 
 ---
 
+## KpiCard
+
+**Mockup**
+
+`../public/components/kpis.png` (issue #379, épica #377 "Resumen").
+
+### Propósito
+
+Tarjeta de indicador (KPI) para paneles de tipo dashboard — su primer uso
+es la fila de indicadores de la nueva pantalla Resumen de Administración
+(Equipos activos, Entrenamientos hoy, Pabellones utilizados hoy,
+Operaciones abiertas).
+
+### Estructura
+
+* Icono en círculo (tinte de fondo según estado).
+* Título (Inter).
+* Valor principal, grande (Oswald, mismo criterio que el contador de
+  balones de Entrenador).
+* Subtítulo (opcional, Inter, `text-secondary`).
+* `ChevronRight` a la derecha, solo si la tarjeta es clicable (`href` u
+  `onClick`) — color `text-secondary`, no verde institucional (difiere del
+  chevron de `DataCard`, pero así lo marca el mockup contractual).
+
+### Estados
+
+| Estado        | Icono/valor       |
+| ------------- | ------------------ |
+| `normal`      | `bg-club/10 text-club` |
+| `advertencia` | `bg-competicion/20 text-ink` |
+| `error`       | `bg-danger/10 text-danger` |
+
+### No hacer
+
+* No usar hex fuera de `lib/design/colors.ts` aunque el mockup use un rojo
+  más saturado.
+* No cambiar el orden icono → título → valor → subtítulo.
+
+---
+
 ## EmptyState
 
 **Mockup**
@@ -505,6 +545,7 @@ Debe reutilizarse:
 * DataTable
 * DataCard
 * InfoBlock
+* KpiCard
 * EmptyState
 
 ## No hacer
@@ -581,3 +622,7 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
 * F056_Admin_Mobile_List.png
 * F056_Admin_Mobile_Profile.png
 * F056_Admin_Mobile_More.png
+
+## Resumen (épica #377)
+
+* public/components/kpis.png (KpiCard, issue #379)

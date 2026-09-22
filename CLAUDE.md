@@ -84,6 +84,9 @@ Y, desde la issue #321 (épica #24, F-005.6 · Navegación responsive de
 Administración): `AdminSidebar` (ya no pendiente); `BottomNav` reutilizado
 tal cual en Admin (antes solo Entrenador).
 
+Y, desde la issue #379 (épica #377 · Reconstrucción de Resumen): `KpiCard`
+(tarjeta de indicador, primer uso en la fila de KPIs del nuevo Resumen).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
 únicamente `lucide-react`.
