@@ -253,6 +253,9 @@ export default function PersonasExplorer({
           type="button"
           disabled={enviando}
           onClick={async () => {
+            if (familia.activo && !confirm(`¿Seguro que quieres desactivar la familia "${familia.nombre}"? Se desactivará también el acceso de todos sus tutores.`)) {
+              return
+            }
             setProcesandoId(familia.id)
             const resultado = await alternarActivoFamilia(familia.id, !familia.activo)
             setProcesandoId(null)

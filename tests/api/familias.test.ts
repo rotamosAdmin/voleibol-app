@@ -227,6 +227,46 @@ describe('POST /api/familias', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
+  // Issue #387: el admin quedó desactivado tras vincularse como tutor de una
+  // familia que después se desactivó (alternarActivoFamilia desactiva en
+  // cascada a todos sus tutores). Ni por personaId ni por email libre debe
+  // poder vincularse/crearse una persona con rol admin como tutor.
+  it('vincular como tutor a una persona con rol admin es rechazado (issue #387)', async () => {
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
+    const otroAdminUsuarioId = limpieza.usuario(
+      await crearPerfilDePrueba(`otro-admin-${randomUUID()}@test.local`, { rol: 'admin' })
+    )
+    const { data: otroAdminPersona } = await admin.from('usuarios').select('persona_id').eq('id', otroAdminUsuarioId).single()
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { personaId: otroAdminPersona!.persona_id, jugadorIds: [hijoPersona!.persona_id] },
+    })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/restringido/i)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('invitar con el email de una persona admin es rechazado (issue #387)', async () => {
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
+    const emailAdmin = `otro-admin-${randomUUID()}@test.local`
+    limpieza.usuario(await crearPerfilDePrueba(emailAdmin, { rol: 'admin' }))
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: 'Cualquiera', email: emailAdmin, jugadorIds: [hijoPersona!.persona_id] },
+    })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/restringido/i)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
   it('vincular como tutor a una persona que ya no existe es rechazado', async () => {
     const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()

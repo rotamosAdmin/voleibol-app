@@ -56,7 +56,8 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
 
     // Personas con usuario propio que todavía no son tutoras de esta familia,
     // para vincular como segundo/sucesivo tutor sin invitar a alguien
-    // duplicado (issue #304).
+    // duplicado (issue #304). Excluye al admin (issue #387): su email no
+    // puede quedar expuesto en este selector ni vincularse como tutor.
     const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
       `select p.id, p.nombre, u.email
          from personas p
@@ -64,6 +65,9 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         where not exists (
           select 1 from familia_tutores ft where ft.familia_id = $1 and ft.persona_id = p.id
         )
+          and not exists (
+            select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'admin'
+          )
         order by p.nombre`,
       [id]
     )

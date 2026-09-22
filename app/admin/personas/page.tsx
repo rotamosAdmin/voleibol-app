@@ -135,11 +135,16 @@ export default async function PaginaPersonas() {
         )
 
         // Personas con usuario propio, para vincular como tutor de una familia
-        // nueva sin invitar a alguien duplicado (issue #304).
+        // nueva sin invitar a alguien duplicado (issue #304). Excluye al admin
+        // (issue #387): su email no puede quedar expuesto en este selector ni
+        // vincularse como tutor.
         const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
           `select p.id, p.nombre, u.email
              from personas p
              join usuarios u on u.persona_id = p.id
+            where not exists (
+              select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'admin'
+            )
             order by p.nombre`
         )
 

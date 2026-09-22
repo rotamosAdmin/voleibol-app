@@ -116,12 +116,12 @@ const FAMILIAS: Familia[] = [
   },
 ]
 
-function renderExplorer() {
+function renderExplorer(overrides: { familiasIniciales?: Familia[] } = {}) {
   return render(
     <PersonasExplorer
       entrenadoresIniciales={ENTRENADORES}
       deportistasIniciales={DEPORTISTAS}
-      familiasIniciales={FAMILIAS}
+      familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
       jugadoresDisponibles={[]}
       personasVinculables={[]}
       error={null}
@@ -256,17 +256,49 @@ describe('PersonasExplorer — acciones de fila', () => {
     expect(tabla().queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
   })
 
-  it('en Familias, la papelera desactiva la unidad familiar completa vía alternarActivoFamilia (issue #303)', async () => {
+  it('en Familias, la papelera pide confirmación y desactiva la unidad familiar completa vía alternarActivoFamilia (issue #303, aviso issue #387)', async () => {
     const usuario = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(alternarActivoFamilia).mockResolvedValue({ ok: true })
     renderExplorer()
     await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
 
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/seguro.*desactivar.*familia/i))
     expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', false)
     expect(alternarActivoPersona).not.toHaveBeenCalled()
     expect(routerRefresh).toHaveBeenCalled()
+    confirmSpy.mockRestore()
+  })
+
+  it('en Familias, si se cancela la confirmación no se desactiva nada (issue #387)', async () => {
+    const usuario = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
+
+    await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
+
+    expect(alternarActivoFamilia).not.toHaveBeenCalled()
+    expect(routerRefresh).not.toHaveBeenCalled()
+    confirmSpy.mockRestore()
+  })
+
+  it('en Familias, reactivar no pide confirmación', async () => {
+    const usuario = userEvent.setup()
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    vi.mocked(alternarActivoFamilia).mockResolvedValue({ ok: true })
+    renderExplorer({
+      familiasIniciales: [{ ...FAMILIAS[0], activo: false }],
+    })
+    await usuario.click(screen.getByRole('button', { name: /Familias/ }))
+
+    await usuario.click(tabla().getByRole('button', { name: 'Reactivar' }))
+
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', true)
+    confirmSpy.mockRestore()
   })
 
   it('la papelera desactiva a una persona activa', async () => {
