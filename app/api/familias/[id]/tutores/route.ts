@@ -8,6 +8,7 @@ const ERROR_FAMILIA_INEXISTENTE = 'Esa familia ya no existe.'
 const ERROR_PERSONA_INEXISTENTE = 'Esa persona ya no existe.'
 const ERROR_PERSONA_SIN_USUARIO = 'Esa persona todavía no tiene acceso propio a la aplicación.'
 const ERROR_YA_ES_TUTOR = 'Esa persona ya es tutora de esta familia.'
+const ERROR_EMAIL_ADMIN = 'Ese email está restringido y no se puede usar como tutor. Elige otro.'
 
 /**
  * Añade un segundo (o sucesivo) tutor a una familia ya existente (issue
@@ -54,13 +55,16 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
       let nuevoUsuarioId: string | null = null
 
       if (vinculaPersonaExistente) {
-        const { rows: personaRows } = await client.query<{ id: string; usuario_id: string | null }>(
-          `select p.id, u.id as usuario_id from personas p left join usuarios u on u.persona_id = p.id where p.id = $1`,
+        const { rows: personaRows } = await client.query<{ id: string; usuario_id: string | null; es_admin_persona: boolean }>(
+          `select p.id, u.id as usuario_id,
+                  exists (select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'admin') as es_admin_persona
+             from personas p left join usuarios u on u.persona_id = p.id where p.id = $1`,
           [personaId]
         )
         const fila = personaRows[0]
         if (!fila) return { esAdmin, error: ERROR_PERSONA_INEXISTENTE, nuevoUsuarioId: null }
         if (!fila.usuario_id) return { esAdmin, error: ERROR_PERSONA_SIN_USUARIO, nuevoUsuarioId: null }
+        if (fila.es_admin_persona) return { esAdmin, error: ERROR_EMAIL_ADMIN, nuevoUsuarioId: null }
 
         const { rows: yaTutor } = await client.query(
           'select 1 from familia_tutores where familia_id = $1 and persona_id = $2',
@@ -70,6 +74,16 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
 
         tutorPersonaId = fila.id
       } else {
+        const { rows: emailAdmin } = await client.query(
+          `select 1 from usuarios u
+             join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'
+            where u.email ilike $1`,
+          [emailTrim]
+        )
+        if (emailAdmin.length > 0) {
+          return { esAdmin, error: ERROR_EMAIL_ADMIN, nuevoUsuarioId: null }
+        }
+
         const { rows: existentes } = await client.query(
           `select 1 from personas where nombre ilike $1
            union all

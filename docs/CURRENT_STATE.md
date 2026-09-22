@@ -553,7 +553,20 @@ Familias:
   (`alternarActivoFamilia`) alterna `familias.activo` **y en cascada**
   `usuarios.activo` de todos sus tutores en la misma transacción — no hay
   botón de restablecer contraseña en la fila (puede haber varios tutores,
-  cada uno con su propio login; eso se hace desde la ficha)
+  cada uno con su propio login; eso se hace desde la ficha). Desde la issue
+  #387, desactivar una familia pide confirmación (`confirm()`, mismo patrón
+  que borrar equipo/pabellón) porque revoca el acceso de todos sus tutores
+  de golpe
+
+**Protección del admin (issue #387).** El email de una persona con rol
+`admin` nunca puede quedar vinculado como tutor de una familia: el listado
+`personasVinculables` que alimenta `SelectorPersonaExistente` (tanto en "+
+Nueva familia" como en "+ Añadir tutor") lo excluye, y `POST
+/api/familias`/`POST /api/familias/[id]/tutores` lo rechazan igual tanto por
+`personaId` como por email libre (mensaje "email restringido"). Antes de
+este fix era posible vincular al admin como tutor y, al desactivar esa
+familia, `alternarActivoFamilia` desactivaba también su propio
+`usuarios.activo`, bloqueándole el login sin ningún aviso previo.
 
 ### Ficha de entrenador
 

@@ -166,6 +166,47 @@ describe('POST /api/familias/[id]/tutores', () => {
     await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
   })
 
+  // Issue #387: el admin quedó desactivado tras vincularse como tutor de una
+  // familia que después se desactivó (alternarActivoFamilia desactiva en
+  // cascada a todos sus tutores). Ni por personaId ni por email libre debe
+  // poder vincularse una persona con rol admin como tutor.
+  it('vincular como tutor a una persona con rol admin es rechazado (issue #387)', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    const otroAdminUsuarioId = await crearPerfilDePrueba(`otro-admin-${randomUUID()}@test.local`, { rol: 'admin' })
+    const otroAdminPersonaId = await personaIdDe(otroAdminUsuarioId)
+
+    const response = await invitarTutorComo('admin', familiaId, { personaId: otroAdminPersonaId })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/restringido/i)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    const { data: vinculo } = await admin
+      .from('familia_tutores')
+      .select('id')
+      .eq('persona_id', otroAdminPersonaId)
+      .maybeSingle()
+    expect(vinculo).toBeNull()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, otroAdminUsuarioId)
+  })
+
+  it('añadir un tutor con el email de una persona admin es rechazado (issue #387)', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    const emailAdmin = `otro-admin-${randomUUID()}@test.local`
+    const otroAdminUsuarioId = await crearPerfilDePrueba(emailAdmin, { rol: 'admin' })
+
+    const response = await invitarTutorComo('admin', familiaId, { nombre: 'Cualquiera', email: emailAdmin })
+
+    expect(response.status).toBe(400)
+    const cuerpo = await response.json()
+    expect(cuerpo.error).toMatch(/restringido/i)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, otroAdminUsuarioId)
+  })
+
   it('sin sesión no se puede añadir un tutor', async () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
 
