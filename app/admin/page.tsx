@@ -1,88 +1,68 @@
-import Link from 'next/link'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { ReactNode } from 'react'
+import { CalendarDays, LayoutDashboard, Moon, Sun, Sunrise } from 'lucide-react'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { saludoPorHora, type FranjaHoraria } from '@/lib/saludoPorHora'
+import EmptyState from '@/components/ui/EmptyState'
 
-const ACCESOS = [
-  { href: '/admin/temporadas', etiqueta: 'Temporadas', descripcion: 'Equipos, partidos y competiciones de cada temporada' },
-  { href: '/admin/pabellones', etiqueta: 'Pabellones y canchas', descripcion: 'Instalaciones y balones asignados' },
-  { href: '/admin/cuadrante', etiqueta: 'Cuadrante', descripcion: 'Vista semanal de todos los entrenamientos' },
-  { href: '/admin/personas', etiqueta: 'Personas', descripcion: 'Entrenadores, deportistas y familias del club' },
-  { href: '/admin/estadisticas', etiqueta: 'Estadísticas', descripcion: 'Balones perdidos, cumplimiento y reasignaciones' },
-  { href: '/admin/operaciones', etiqueta: 'Operaciones', descripcion: 'Incidencias, tareas, alertas y solicitudes en un único sitio' },
-]
+// Icono ya renderizado por franja (mismo criterio que AdminSidebar/BottomNav:
+// evita pasar la referencia al componente Lucide de un lado a otro).
+const ICONO_POR_FRANJA: Record<FranjaHoraria, ReactNode> = {
+  dia: <Sunrise size={28} strokeWidth={1.75} className="text-club" />,
+  tarde: <Sun size={28} strokeWidth={1.75} className="text-club" />,
+  noche: <Moon size={28} strokeWidth={1.75} className="text-club" />,
+}
+
+// Mismo patrón (toLocaleDateString + capitalización manual) que ya usan
+// app/entrenador/page.tsx, app/entrenador/partido/page.tsx,
+// app/admin/temporadas/[id]/page.tsx, TemporadasExplorer.tsx y
+// FichaDeportista.tsx — no se extrae aquí un helper compartido porque
+// tocaría esos 5 sitios, fuera del alcance de la issue #378.
+function fechaHoyLarga(): string {
+  const texto = new Date().toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  })
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
 
 export default async function PaginaResumen() {
   const usuarioId = await obtenerUsuarioActual()
+  const identidad = usuarioId ? await obtenerIdentidad(usuarioId) : null
 
-  const conteos = usuarioId
-    ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) return null
-
-        const { rows } = await client.query<{ equipos: number; pabellones: number; entrenadores: number; operaciones_abiertas: number }>(
-          `select
-             (select count(*) from equipos)::int as equipos,
-             (select count(*) from pabellones)::int as pabellones,
-             (select count(*)
-                from usuarios u
-                join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'entrenador'
-               where u.activo = true)::int as entrenadores,
-             (select count(*) from operaciones where estado = 'abierta')::int as operaciones_abiertas`
-        )
-        return rows[0]
-      }, usuarioId)
-    : null
-
-  const equipos = conteos?.equipos ?? 0
-  const pabellones = conteos?.pabellones ?? 0
-  const entrenadores = conteos?.entrenadores ?? 0
-  // Cuenta sobre "operaciones", no sobre "incidencias" (issue #333): hoy
-  // solo hay filas tipo 'incidencia', pero así el contador ya cubre
-  // tarea/alerta/solicitud sin tocar este dashboard cuando lleguen
-  // (issues #334-336).
-  const operacionesAbiertas = conteos?.operaciones_abiertas ?? 0
+  const { texto: saludo, franja } = saludoPorHora(horaAhoraEnZonaClub())
 
   return (
     <div>
-      <h2 className="font-display uppercase text-xl font-semibold tracking-wide text-[var(--tinta)] mb-1">
-        Resumen
-      </h2>
-      <p className="text-sm text-gray-500 mb-6">Un vistazo rápido antes de entrar en el detalle.</p>
-
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
-        <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
-          <p className="text-xs text-gray-500 mb-1">Equipos</p>
-          <p className="font-display text-3xl font-semibold text-[var(--tinta)]">{equipos ?? 0}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4 pb-6">
+        <div className="flex items-start gap-3">
+          {ICONO_POR_FRANJA[franja]}
+          <div>
+            <h1 className="font-body text-2xl font-bold text-ink">
+              {saludo}
+              {identidad?.nombre ? `, ${identidad.nombre}` : ''}
+            </h1>
+            <p className="mt-1 font-body text-sm text-text-secondary">Aquí tienes un resumen de la actividad del club.</p>
+          </div>
         </div>
-        <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
-          <p className="text-xs text-gray-500 mb-1">Pabellones</p>
-          <p className="font-display text-3xl font-semibold text-[var(--tinta)]">{pabellones ?? 0}</p>
-        </div>
-        <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
-          <p className="text-xs text-gray-500 mb-1">Entrenadores activos</p>
-          <p className="font-display text-3xl font-semibold text-[var(--tinta)]">{entrenadores ?? 0}</p>
-        </div>
-        <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
-          <p className="text-xs text-gray-500 mb-1">Operaciones abiertas</p>
-          <p className={`font-display text-3xl font-semibold ${operacionesAbiertas > 0 ? 'text-[var(--rojo)]' : 'text-[var(--tinta)]'}`}>
-            {operacionesAbiertas}
-          </p>
+        <div className="flex items-center gap-2 font-body text-sm font-medium text-ink">
+          <CalendarDays size={20} strokeWidth={1.75} className="text-club" />
+          {fechaHoyLarga()}
         </div>
       </div>
 
-      <p className="text-sm font-medium text-[var(--tinta)] mb-2">Ir a…</p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        {ACCESOS.map((acceso) => (
-          <Link
-            key={acceso.href}
-            href={acceso.href}
-            className="bg-white border border-[#DCEAD1] rounded-xl p-4 hover:border-[var(--verde)] hover:shadow-sm transition-all"
-          >
-            <p className="text-sm font-medium text-[var(--tinta)]">{acceso.etiqueta}</p>
-            <p className="text-xs text-gray-500 mt-0.5">{acceso.descripcion}</p>
-          </Link>
-        ))}
-      </div>
+      {/* Issue #378: solo la estructura (cabecera + hueco de contenido).
+          Los widgets del mockup (KPIs, "Hoy en el club", paneles laterales,
+          accesos rápidos) llegan en sub-issues posteriores. */}
+      <EmptyState
+        icono={<LayoutDashboard size={48} className="text-club" />}
+        titulo="Resumen en construcción"
+        descripcion="Los indicadores y accesos de esta pantalla llegarán en próximas actualizaciones."
+      />
     </div>
   )
 }

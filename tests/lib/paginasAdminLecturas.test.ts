@@ -47,16 +47,17 @@ async function crearTemporadaDePrueba(): Promise<string> {
 }
 
 describe('PaginaResumen (dashboard admin)', () => {
-  it('un admin ve los contadores', async () => {
+  // Issue #378: la página pasó a ser solo cabecera (saludo + fecha) + un
+  // EmptyState de "en construcción" — ya no hay contadores gateados por
+  // es_admin() en esta pantalla (vuelven con las sub-issues de los
+  // widgets), así que la comprobación pasa a ser que el saludo resuelve el
+  // nombre real de la persona autenticada, vía obtenerIdentidad().
+  it('un admin ve su nombre en el saludo', async () => {
     const elemento = await accionComo('admin', () => PaginaResumen())
-    // Los contadores son números — basta con confirmar que la página
-    // resuelve con datos reales de la base (no con el "0" del camino sin
-    // permiso), comprobando que al menos una de las tarjetas del dashboard
-    // aparece con contenido.
-    expect(contieneTexto(elemento, 'Equipos')).toBe(true)
+    expect(contieneTexto(elemento, 'admin@test.local')).toBe(true)
   })
 
-  it('un entrenador (no admin) no ve los contadores reales', async () => {
+  it('un entrenador (no admin) también puede ver la página (sin datos gateados por rol)', async () => {
     await expect(accionComo('entrenadorAjeno', () => PaginaResumen())).resolves.toBeTruthy()
   })
 })

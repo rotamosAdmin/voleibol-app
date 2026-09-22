@@ -95,7 +95,7 @@ voleibol-app/
 │   ├── PaginaNoEncontrada.tsx    # Cliente: usePathname() (not-found.tsx no recibe la ruta como prop) + EmptyState (icono Compass) + botón "Volver al inicio"; dispara registrarPaginaHuerfana() una sola vez al montar (lib/operaciones/).
 │   ├── admin/                  # Sección de administración (protegida: rol === 'admin')
 │   │   ├── layout.tsx          # Comprueba rol; AppLayout con AppHeader + navegación lateral (sidebar, sin resaltado de ruta activa) — Design System V2 desde la issue #203
-│   │   ├── page.tsx             # Resumen (contadores)
+│   │   ├── page.tsx             # Resumen: cabecera con saludo dinámico (lib/saludoPorHora.ts) + fecha larga, y un EmptyState de "en construcción" (issue #378) — los widgets del mockup (KPIs, "Hoy en el club", paneles laterales, accesos rápidos) llegan en sub-issues posteriores
 │   │   ├── pabellones/          # CRUD pabellones y canchas (balones V4000/V5000); disponibilidad a dos niveles con incidencia automática al cerrar (issue #258)
 │   │   ├── horarios/            # CRUD horarios planificados (vista plana, alternativa a la ficha de equipo)
 │   │   ├── personas/            # Módulo Personas (issue #276, épica #24 F-005.1): pestañas Entrenadores/Deportistas/Familias sobre AdminPageHeader+SegmentTabs+FilterBar+DataTable — sustituye a las antiguas entrenadores/, jugadores/ y familias/; alta contextual reutiliza POST /api/entrenadores, /api/jugadores y /api/familias sin tocarlas; alimenta también la lista de "jugadores disponibles" para fichar por equipo de admin/temporadas/[id]/equipos/[equipoId]

@@ -703,8 +703,10 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
 - Estado vacío con `EmptyState` (bandeja sin operaciones, o sin resultados
   para el tipo/filtros elegidos)
 - Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil); el
-  dashboard de Resumen (`/admin`) cuenta "Operaciones abiertas" sobre
-  `operaciones`, no ya "Incidencias abiertas" sobre `incidencias`
+  dashboard de Resumen (`/admin`) ya no muestra el contador de "Operaciones
+  abiertas" desde la issue #378 (pasó a ser solo cabecera + EmptyState de
+  "en construcción" — el contador vuelve con la sub-issue que reintroduzca
+  los KPIs del mockup)
 
 Filas `tipo = 'incidencia'` llegan sincronizadas desde `incidencias` vía
 trigger (issue #332); filas `tipo = 'tarea'` (issue #334) se insertan ya
