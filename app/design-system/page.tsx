@@ -13,8 +13,9 @@ import PersonHeader from '@/components/ui/PersonHeader'
 import DataCard from '@/components/ui/DataCard'
 import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
+import KpiCard from '@/components/ui/KpiCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus } from 'lucide-react'
+import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
@@ -169,6 +170,23 @@ export default function PaginaDesignSystem() {
             <div className="w-full max-w-xs">
               <DataCard variante="pequena" foto={null} iniciales="SV" estadoLabel="Activa" tono="exito" nombre="Sofía Vargas" subtitulo="Alevín B · 12 años" href="#" />
             </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">KpiCard</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <KpiCard icono={<Users size={20} />} titulo="Equipos activos" valor={27} subtitulo="en la temporada actual" href="#" />
+            <KpiCard icono={<CalendarDays size={20} />} titulo="Entrenamientos hoy" valor={18} subtitulo="sesiones programadas" href="#" />
+            <KpiCard icono={<MapPin size={20} />} titulo="Pabellones utilizados hoy" valor={5} subtitulo="con actividad del club" href="#" />
+            <KpiCard
+              icono={<TriangleAlert size={20} />}
+              titulo="Operaciones abiertas"
+              valor={9}
+              subtitulo="pendientes de revisión"
+              estado="error"
+              href="#"
+            />
           </div>
         </section>
 

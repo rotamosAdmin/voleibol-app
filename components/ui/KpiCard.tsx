@@ -1,0 +1,67 @@
+import { ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
+
+type KpiCardEstado = 'normal' | 'advertencia' | 'error'
+
+type KpiCardProps = {
+  icono: ReactNode
+  titulo: string
+  valor: string | number
+  subtitulo?: string
+  /** `normal` por defecto — mismo criterio de tono que `StatusBadge`/`DataCard`. */
+  estado?: KpiCardEstado
+  /** Si se pasa `href` o `onClick`, la tarjeta es clicable y muestra `ChevronRight`. */
+  href?: string
+  onClick?: () => void
+}
+
+const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
+  normal: { badge: 'bg-club/10 text-club', valor: 'text-club' },
+  advertencia: { badge: 'bg-competicion/20 text-ink', valor: 'text-ink' },
+  error: { badge: 'bg-danger/10 text-danger', valor: 'text-danger' },
+}
+
+/**
+ * Tarjeta de indicador (KPI) reutilizable — componente contractual, ver
+ * docs/DESIGN.md §10 "KpiCard", mockup `public/components/kpis.png`
+ * (issue #379, épica #377). No conoce el dominio: quien llama traduce su
+ * métrica de negocio a `icono`/`titulo`/`valor`/`subtitulo`/`estado`.
+ */
+export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'normal', href, onClick }: KpiCardProps) {
+  const clicable = Boolean(href || onClick)
+  const tono = TONOS[estado]
+
+  const contenido = (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-3">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tono.badge}`} aria-hidden="true">
+            {icono}
+          </span>
+          <p className="min-w-0 flex-1 truncate font-body text-sm font-medium text-ink">{titulo}</p>
+        </div>
+        <p className={`mt-3 font-display text-3xl font-bold ${tono.valor}`}>{valor}</p>
+        {subtitulo && <p className="mt-1 font-body text-xs text-text-secondary">{subtitulo}</p>}
+      </div>
+      {clicable && <ChevronRight size={20} strokeWidth={1.75} className="shrink-0 text-text-secondary" aria-hidden="true" />}
+    </div>
+  )
+
+  if (href) {
+    return (
+      <a href={href} className="block">
+        {contenido}
+      </a>
+    )
+  }
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className="block w-full text-left">
+        {contenido}
+      </button>
+    )
+  }
+
+  return contenido
+}
