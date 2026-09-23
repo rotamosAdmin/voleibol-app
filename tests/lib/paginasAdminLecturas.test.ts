@@ -5,7 +5,6 @@ import PaginaEquipos from '@/app/admin/temporadas/[id]/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
 import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
-import PaginaHorarios from '@/app/admin/horarios/page'
 import PaginaDetalleEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/page'
 import PaginaTemporadas from '@/app/admin/temporadas/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
@@ -140,17 +139,6 @@ describe('PaginaPabellones (admin)', () => {
 
     const elemento = await accionComo('admin', () => PaginaPabellones())
     expect(contieneTexto(elemento, pabellon!.nombre)).toBe(true)
-  })
-})
-
-describe('PaginaHorarios (admin, vista plana)', () => {
-  it('un admin ve el equipo en el desplegable de horarios', async () => {
-    const nombre = `Equipo de prueba ${randomUUID()}`
-    const { data: equipo } = await admin.from('equipos').insert({ nombre }).select('id').single()
-    limpieza.equipo(equipo!.id)
-
-    const elemento = await accionComo('admin', () => PaginaHorarios())
-    expect(contieneTexto(elemento, nombre)).toBe(true)
   })
 })
 

@@ -1,6 +1,9 @@
+import { MapPin } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import PageHeader from '@/components/ui/PageHeader'
+import EmptyState from '@/components/ui/EmptyState'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
 
@@ -105,21 +108,26 @@ export default async function PaginaPabellones() {
 
   return (
     <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mb-4">Pabellones y canchas</h2>
+      <PageHeader titulo="Pabellones y canchas" icono={<MapPin size={28} className="text-club" aria-hidden="true" />} />
 
-      <FormularioPabellon />
+      <div className="mt-6">
+        <FormularioPabellon />
+      </div>
 
       <div className="mt-6 space-y-4">
         {error && (
-          <p className="text-sm text-danger">
+          <p className="text-sm font-body text-danger">
             No se han podido cargar los pabellones: {error.message}
           </p>
         )}
 
         {!error && pabellonesConDisponibles.length === 0 && (
-          <p className="text-sm text-gray-500">
-            Todavía no hay pabellones creados. Añade el primero arriba.
-          </p>
+          <EmptyState
+            compacta
+            icono={<MapPin size={32} className="text-club" aria-hidden="true" />}
+            titulo="Sin pabellones"
+            descripcion="Todavía no hay pabellones creados. Añade el primero arriba."
+          />
         )}
 
         {pabellonesConDisponibles.map((pabellon) => (

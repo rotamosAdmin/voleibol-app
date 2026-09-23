@@ -52,7 +52,7 @@ describe('FormularioCancha', () => {
 
     await abrirFormulario(usuario)
     await usuario.type(screen.getByPlaceholderText('Pista 3'), 'Pista 3')
-    await usuario.type(screen.getByPlaceholderText('V4000'), '12')
+    await usuario.type(screen.getByLabelText('V4000'), '12')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     await screen.findByRole('button', { name: '+ Añadir otra cancha' })

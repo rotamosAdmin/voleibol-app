@@ -330,7 +330,7 @@ como hueco nuevo debe ser una de las soluciones que la aplicación proponga,
 no solo mover entrenamientos enteros a otro pabellón/franja.
 
 El mecanismo de división ya existe (issue #261: `dividirFusionHorario`,
-botón "Dividir" en la ficha de equipo y en `/admin/horarios`) — lo que falta
+botón "Dividir" en la ficha de equipo) — lo que falta
 aquí es que la futura gestión de incidencias lo **sugiera automáticamente**
 como una opción más al buscar huecos, no que el admin tenga que acordarse de
 dividir manualmente antes de intentar recolocar.
@@ -391,24 +391,6 @@ existe.
 
 Evita que una futura rama `feature/207-...` intente migrar una ruta que ya
 no existe.
-
-### Unificar los selectores de horarios
-
-**Prioridad:** Deuda técnica
-
-**Objetivo**
-
-Eliminar la duplicación entre `SelectoresHorario` y los selectores inline utilizados por `FormularioHorarioEquipo` y `FilaHorarioEquipo`, creando un único componente reutilizable para la selección de pabellón y cancha.
-
-**Archivos afectados**
-
-- app/admin/horarios/SelectoresHorario.tsx
-- app/admin/temporadas/[id]/equipos/[equipoId]/FormularioHorarioEquipo.tsx
-- app/admin/temporadas/[id]/equipos/[equipoId]/FilaHorarioEquipo.tsx
-
-**Impacto**
-
-Reduce la duplicación de código y garantiza un comportamiento idéntico en todas las pantallas de gestión de horarios. No existe ningún bug conocido asociado a esta deuda técnica.
 
 ### Completar la paridad local de los buckets de Storage "incidencias" y "personas"
 

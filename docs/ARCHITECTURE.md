@@ -317,8 +317,8 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
        ├─ /admin                                                 ├─ /entrenador            (sesiones de hoy)
        ├─ /admin/temporadas[/:id][/equipos[/:equipoId]] (issue #362)├─ /entrenador/sesion/:id (contadores de balones)
        ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
-       ├─ /admin/horarios                                        ├─ /entrenador/incidencia/nueva
-       ├─ /admin/personas (Entrenadores/Deportistas/Familias)     ├─ /entrenador/solicitud/nueva (issue #335, también en /familia)
+       ├─ /admin/personas (Entrenadores/Deportistas/Familias)     ├─ /entrenador/incidencia/nueva
+       │                                                          ├─ /entrenador/solicitud/nueva (issue #335, también en /familia)
        ├─ /admin/cuadrante[/importar]                             ├─ /entrenador/mas       (issue #335, BottomNav > 4 rutas)
        ├─ /admin/reasignaciones                                   ├─ /entrenador/cuadrante  (solo lectura)
        ├─ /admin/estadisticas                                     └─ /entrenador/partido[/:id] (issue #347, enlace desde "Más")
@@ -388,8 +388,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Pabellones | `app/admin/pabellones/actions.ts` | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha`, `cerrarPabellon`, `reabrirPabellon`, `cerrarCancha`, `reabrirCancha` (issue #258 — cerrar calcula afectados con `equipos_sesiones_afectados_por_cierre()` e inserta la incidencia en la misma transacción) | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha`, `FormularioCierre` |
 | Equipos | `app/admin/temporadas/[id]/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `FilaEquipo`, `FormularioEquipo` |
 | Ficha de equipo | `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
-| Horarios (vista plana) | `app/admin/horarios/actions.ts` | `crearHorario`, `guardarHorario`, `borrarHorario` (vía `lib/db/`, techdebt #154) — `FormularioHorario`/`FilaHorario` también llaman a `comprobarSolapamientoHorarios` del módulo equipos (issue #164), sin duplicarla, solo para el aviso "mismo equipo, otra cancha" (esta pantalla sigue sin comprobar colisión de cancha, a diferencia de la ficha de equipo) | `FormularioHorario`, `FilaHorario` |
-| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` y `FilaHorario` |
+| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` |
 | Personas | `app/admin/personas/actions.ts` | `actualizarDatosPersona`, `alternarActivoPersona` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151) y `enviarEnlaceRestablecerContrasenaPersona` (mecanismo propio desde la 120.3, issue #179) — issue #276 (épica #24), sustituye a los antiguos `app/admin/{entrenadores,jugadores,familias}/actions.ts` (idénticos salvo el nombre: `usuarios.id` ya identifica a la persona sin necesidad de una función por rol) | `PersonasExplorer` (`FormularioEntrenador`/`FormularioJugador`/`FormularioFamilia` siguen fuera de alcance: usan `fetch()` a `/api/entrenadores`/`/api/jugadores`/`/api/familias`, nunca el SDK) |
 | Operaciones (admin) | `app/admin/operaciones/actions.ts` | `reasignarOperacion`, `obtenerHistorialOperacion`, `actualizarEstadoIncidencia` (trasladada desde la antigua `app/admin/incidencias/actions.ts`, techdebt #156 — retirada en la #333), `crearTarea`, `actualizarEstadoOperacion` (issue #334, primer tipo — tarea — que se crea y resuelve directamente sobre `operaciones`) — todas vía `lib/db/`, admin-only con `es_admin()`, sin función SQL propia | `ModalOperacion`, `ModalNuevaTarea` |
 | Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156; `crearIncidencia` también sube la foto a Storage desde la sub-issue 120.5, issue #181 — ver sección "Autenticación") | `FormularioIncidencia` |
@@ -700,7 +699,9 @@ sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
 
 **Horarios planificados e importación/exportación CSV vía `lib/db/` (techdebt
 #154):** `app/admin/horarios/actions.ts` (vista plana, antes fuera de
-alcance de la #152), `lib/actions/horarios.ts` y las rutas
+alcance de la #152 — ruta `/admin/horarios` eliminada por completo más
+tarde, techdebt #409, al no tener ninguna entrada de navegación: la gestión
+real de horarios vive en la ficha de equipo), `lib/actions/horarios.ts` y las rutas
 `app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts`
 consultan `horarios_planificados`/`equipos`/`pabellones`/`canchas`/`perfiles`
 vía `lib/db/conTransaccion()` en vez de PostgREST — con esta sub-issue ya no

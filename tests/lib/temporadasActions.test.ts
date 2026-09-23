@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada, crearPartido } from '@/app/admin/temporadas/actions'
 import { crearCompeticion } from '@/app/admin/temporadas/competicionesActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
-import { crearHorario } from '@/app/admin/horarios/actions'
+import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -207,11 +207,11 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
     if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
   })
 
-  it('crearHorario rechaza un horario para un equipo de una temporada cerrada', async () => {
+  it('crearHorarioEquipo rechaza un horario para un equipo de una temporada cerrada', async () => {
     const { equipoId, canchaId } = await crearEquipoEnTemporadaCerrada()
 
     const resultado = await accionComo('admin', () =>
-      crearHorario({ equipoId, canchaId, diaSemana: 1, horaInicio: '10:00', entrenadorId: '' })
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, entrenadorId: '' })
     )
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
