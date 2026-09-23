@@ -1,0 +1,84 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+
+export type ProximoPartido = {
+  id: string
+  diaSemanaCorta: string
+  diaNumero: string
+  mesCorto: string
+  hora: string
+  equipoNombre: string
+  rival: string
+  instalacion: string | null
+  tipoLiga: string | null
+}
+
+/**
+ * Próximos dos partidos del club para el bloque "Próximos partidos" del
+ * Resumen de Administración (issue #382, épica #377). Mismo criterio
+ * admin-only que `obtenerAgendaHoy`/`obtenerOperacionesPendientes`. Se
+ * excluyen los partidos `estado = 'cancelado'` — no tiene sentido incluirlos
+ * en "los siguientes partidos a jugar". El límite inferior usa `now()` (un
+ * instante, no un literal de día) en vez de `construirFechaHora`: la regla
+ * de zona horaria de CLAUDE.md aplica a límites de RANGO de día, no a este
+ * caso.
+ */
+export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ partidos: ProximoPartido[]; error: string | null }> {
+  if (!usuarioId) {
+    return { partidos: [], error: null }
+  }
+
+  const datos = await conTransaccion(async (client) => {
+    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
+    if (!adminRows[0]?.es_admin) {
+      return { filas: [] as any[], error: 'Solo un administrador puede ver esto' }
+    }
+
+    const { rows: filas } = await client.query(
+      `select
+         p.id, p.rival, p.es_local, p.lugar,
+         e.fecha_hora,
+         eq.nombre as equipo_nombre, eq.tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where e.fecha_hora >= now() and p.estado <> 'cancelado'
+       order by e.fecha_hora asc
+       limit 2`
+    )
+
+    return { filas, error: null as string | null }
+  }, usuarioId)
+
+  if (datos.error) {
+    return { partidos: [], error: datos.error }
+  }
+
+  const partidos: ProximoPartido[] = datos.filas.map((p: any) => {
+    const fecha = new Date(p.fecha_hora)
+    const diaSemanaCorta = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
+    const mesCorto = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+
+    const instalacion = p.es_local
+      ? [p.pabellon_nombre, p.cancha_nombre].filter(Boolean).join(' · ') || null
+      : p.lugar ?? null
+
+    return {
+      id: p.id,
+      diaSemanaCorta,
+      diaNumero,
+      mesCorto,
+      hora,
+      equipoNombre: p.equipo_nombre,
+      rival: p.rival,
+      instalacion,
+      tipoLiga: p.tipo_liga,
+    }
+  })
+
+  return { partidos, error: null }
+}
