@@ -94,7 +94,24 @@ jobs:
         #
         # Mailpit tampoco se excluye: GoTrue lo necesita como relay
         # SMTP para auth.admin.inviteUserByEmail.
-        run: npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector
+        #
+        # Reintenta con backoff: `docker login` (paso anterior) no evita el
+        # "toomanyrequests" de ghcr.io — persiste igual autenticado, así que
+        # no es un límite por cuota de cuenta sino throttling del backend de
+        # ghcr.io ante ráfagas de pulls concurrentes (~9 imágenes a la vez).
+        # Confirmado sin incidente abierto en githubstatus.com: es
+        # intermitente, no una caída — reintentar tras una pausa basta.
+        run: |
+          for intento in 1 2 3 4 5; do
+            if npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector; then
+              exit 0
+            fi
+            echo "Intento $intento/5 falló al levantar Supabase (probable throttling de ghcr.io)."
+            npx supabase stop 2>/dev/null || true
+            sleep $((intento * 30))
+          done
+          echo "::error::No se pudo levantar Supabase local tras 5 intentos."
+          exit 1
 
       - name: Aplicar migraciones de node-pg-migrate
         # supabase start solo reproduce supabase/migrations/*.

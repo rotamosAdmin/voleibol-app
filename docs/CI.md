@@ -96,17 +96,21 @@ version:
 
 ## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)
 
-`supabase start` descarga sus imágenes (`ghcr.io/supabase/*`) sin
-autenticar. Los runners de GitHub Actions comparten rangos de IP entre
-miles de jobs simultáneos de todo GitHub, así que el límite anónimo de
-ghcr.io se agota de forma intermitente y el paso "Levantar Supabase local"
-falla con `Error response from daemon: toomanyrequests: ...` — no es un
-fallo de este proyecto ni de sus tests, y un re-run suele bastar.
+`supabase start` descarga ~9 imágenes (`ghcr.io/supabase/*`) a la vez, y el
+paso "Levantar Supabase local" puede fallar con
+`Error response from daemon: toomanyrequests: retry-after: ...` — no es un
+fallo de este proyecto ni de sus tests.
 
-El workflow autentica con `docker login ghcr.io` usando el `GITHUB_TOKEN`
-del propio run (paso "Autenticar contra ghcr.io", antes de "Levantar
-Supabase local") para usar la cuota asociada al token en vez de la cuota
-anónima compartida.
+Confirmado en la práctica (2026-09-23) que **no es un límite de cuota por
+cuenta**: autenticar con `docker login ghcr.io` (paso "Autenticar contra
+ghcr.io", con el `GITHUB_TOKEN` del propio run) no evita el error, aparece
+igual autenticado. Tampoco hay incidente abierto en githubstatus.com
+cuando ocurre — es throttling intermitente del backend de ghcr.io ante
+ráfagas de pulls concurrentes, no una caída del servicio. El propio paso
+reintenta levantar Supabase varias veces con una pausa creciente antes de
+darse por vencido; se mantiene el `docker login` porque no hace daño y
+podría ayudar en otros escenarios de cuota, pero no es la mitigación
+real de este error.
 
 ---
 
