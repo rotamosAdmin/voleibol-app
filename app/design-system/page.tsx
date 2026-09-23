@@ -17,6 +17,7 @@ import KpiCard from '@/components/ui/KpiCard'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
+import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -230,6 +231,27 @@ export default function PaginaDesignSystem() {
               partidos={[
                 { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado' },
                 { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads' },
+              ]}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Esta semana</h2>
+          <div className="max-w-2xl">
+            <BloqueResumenSemanal
+              inicioSemana="2026-09-22"
+              finSemana="2026-09-28"
+              totalEntrenamientos={66}
+              totalPartidos={7}
+              dias={[
+                { fecha: '2026-09-22', letra: 'L', diaNumero: '22', esHoy: true, entrenamientos: 18 },
+                { fecha: '2026-09-23', letra: 'M', diaNumero: '23', esHoy: false, entrenamientos: 15 },
+                { fecha: '2026-09-24', letra: 'X', diaNumero: '24', esHoy: false, entrenamientos: 14 },
+                { fecha: '2026-09-25', letra: 'J', diaNumero: '25', esHoy: false, entrenamientos: 16 },
+                { fecha: '2026-09-26', letra: 'V', diaNumero: '26', esHoy: false, entrenamientos: 12 },
+                { fecha: '2026-09-27', letra: 'S', diaNumero: '27', esHoy: false, entrenamientos: 7 },
+                { fecha: '2026-09-28', letra: 'D', diaNumero: '28', esHoy: false, entrenamientos: 6 },
               ]}
             />
           </div>
