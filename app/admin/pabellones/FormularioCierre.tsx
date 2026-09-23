@@ -65,7 +65,7 @@ export default function FormularioCierre({ titulo, alConfirmar, onExito, onCerra
           />
         </div>
 
-        {error && <p className="text-xs text-[var(--rojo)]">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
 
         <div className="flex gap-2 justify-end pt-1">
           <button onClick={onCerrar} className="text-xs text-gray-500 px-2">
@@ -74,7 +74,7 @@ export default function FormularioCierre({ titulo, alConfirmar, onExito, onCerra
           <button
             onClick={confirmar}
             disabled={procesando}
-            className="text-xs bg-[var(--rojo)] text-white rounded-md px-3 py-1.5 hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="text-xs bg-danger text-white rounded-md px-3 py-1.5 hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {procesando ? 'Guardando…' : 'Marcar no disponible'}
           </button>

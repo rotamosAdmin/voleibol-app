@@ -25,7 +25,7 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
   pendiente: { texto: 'Pendiente', clase: 'bg-blue-50 text-blue-700' },
   en_curso: { texto: 'En curso', clase: 'bg-blue-50 text-blue-700' },
   finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-gray-500' },
-  cancelada: { texto: 'Cancelado', clase: 'bg-red-50 text-[var(--rojo)]' },
+  cancelada: { texto: 'Cancelado', clase: 'bg-danger/10 text-danger' },
 }
 
 export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string; equipoId: string }> }) {
@@ -195,7 +195,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <Link href={`/admin/temporadas/${temporadaId}/equipos`} className="text-xs text-gray-500 hover:underline">← Volver a equipos</Link>
 
       <div className="flex items-center gap-2 flex-wrap mt-2 mb-1">
-        <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)]">{equipo.nombre}</h2>
+        <h2 className="font-display uppercase tracking-wide font-semibold text-ink">{equipo.nombre}</h2>
         <span className={`text-xs rounded-md px-2 py-0.5 ${claseTipoLiga(equipo.tipo_liga)}`}>
           {etiquetaDe(TIPOS_LIGA, equipo.tipo_liga)}
         </span>

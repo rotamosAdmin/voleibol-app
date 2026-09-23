@@ -338,12 +338,12 @@ export default function FilaHorarioEquipo({
             <option value="">Entrenador…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
-          <button onClick={guardar} disabled={procesando} className="text-xs bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+          <button onClick={guardar} disabled={procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
             Guardar
           </button>
           <button onClick={() => setEditando(false)} className="text-xs text-gray-500">Cancelar</button>
         </div>
-        {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+        {error && <p className="text-xs text-danger mt-2">{error}</p>}
         {conflicto && (
           <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
         )}
@@ -386,7 +386,7 @@ export default function FilaHorarioEquipo({
         {horarioPareja && (
           <button onClick={dividir} disabled={procesando} className="text-xs text-gray-600 hover:underline disabled:opacity-50">Dividir</button>
         )}
-        <button onClick={borrar} disabled={procesando} className="text-xs text-[var(--rojo)] hover:underline disabled:opacity-50">Borrar</button>
+        <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">Borrar</button>
       </div>
     </div>
   )

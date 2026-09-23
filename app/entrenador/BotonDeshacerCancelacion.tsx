@@ -45,7 +45,7 @@ export default function BotonDeshacerCancelacion({
       <div onClick={(e) => e.stopPropagation()}>
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMostrarSelector(true) }}
-          className={className ?? 'text-xs text-[var(--verde-oscuro)] hover:underline'}
+          className={className ?? 'text-xs text-club hover:underline'}
         >
           Deshacer cancelación
         </button>
@@ -70,7 +70,7 @@ export default function BotonDeshacerCancelacion({
         <button
           onClick={confirmar}
           disabled={!motivo || procesando}
-          className="text-xs bg-[var(--verde-oscuro)] text-white rounded-lg px-2 py-1 hover:bg-[var(--verde)] disabled:opacity-50"
+          className="text-xs bg-club text-white rounded-lg px-2 py-1 hover:bg-club/90 disabled:opacity-50"
         >
           {procesando ? '…' : 'OK'}
         </button>
@@ -78,7 +78,7 @@ export default function BotonDeshacerCancelacion({
       <button onClick={() => { setMostrarSelector(false); setMotivo('') }} className="text-[10px] text-gray-500 hover:underline">
         Volver
       </button>
-      {error && <p className="text-[10px] text-[var(--rojo)] mt-0.5">{error}</p>}
+      {error && <p className="text-[10px] text-danger mt-0.5">{error}</p>}
     </div>
   )
 }

@@ -291,7 +291,7 @@ export default function FormularioHorarioEquipo({
           </select>
         </div>
 
-        <button type="submit" disabled={guardando} className="text-sm bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+        <button type="submit" disabled={guardando} className="text-sm bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
           {guardando ? 'Comprobando…' : 'Crear'}
         </button>
         <button type="button" onClick={() => setMostrar(false)} className="text-xs text-gray-500">
@@ -303,7 +303,7 @@ export default function FormularioHorarioEquipo({
           El entrenador viene sugerido por defecto según el entrenador principal del equipo — puedes cambiarlo si este horario en concreto lo lleva otra persona.
         </p>
       )}
-      {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+      {error && <p className="text-xs text-danger mt-2">{error}</p>}
       {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
       {propuestaEntrenador && (
         <ModalEntrenadorFusion

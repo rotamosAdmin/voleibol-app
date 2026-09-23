@@ -72,7 +72,7 @@ export default async function PaginaEquipos({
     <div>
       <Link href={`/admin/temporadas/${temporadaId}`} className="text-xs text-gray-500 hover:underline">← Volver a la temporada</Link>
 
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mt-2 mb-4">
+      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mt-2 mb-4">
         Equipos{temporada ? ` · ${temporada.nombre}` : ''}
       </h2>
 
@@ -100,7 +100,7 @@ export default async function PaginaEquipos({
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
           </select>
         </div>
-        <button type="submit" className="text-sm bg-[var(--verde-oscuro)] text-white rounded-lg px-4 py-1.5 hover:bg-[var(--verde)] transition-colors">
+        <button type="submit" className="text-sm bg-club text-white rounded-lg px-4 py-1.5 hover:bg-club/90 transition-colors">
           Filtrar
         </button>
         {hayFiltrosActivos && (
@@ -112,7 +112,7 @@ export default async function PaginaEquipos({
 
       <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
         {error && (
-          <p className="p-4 text-sm text-[var(--rojo)]">
+          <p className="p-4 text-sm text-danger">
             No se han podido cargar los equipos: {error.message}
           </p>
         )}
