@@ -92,6 +92,11 @@ Y, desde la issue #380 (épica #377 · Reconstrucción de Resumen):
 componentes de esta épica que no son de uso genérico en toda la app viven
 ahí, no en `components/ui/`).
 
+Y, desde la issue #408 (techdebt, Fase 1 de la auditoría técnica #402 ·
+migración de `estadisticas`/`reasignaciones` al Design System V2):
+`RankingBar` (fila de ranking — etiqueta + valor + barra de progreso —,
+triplicada de forma idéntica en ambas pantallas antes del refactor).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
