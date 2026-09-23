@@ -38,7 +38,7 @@ export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'nor
           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tono.badge}`} aria-hidden="true">
             {icono}
           </span>
-          <p className="min-w-0 flex-1 truncate font-body text-sm font-medium text-ink">{titulo}</p>
+          <p className="min-w-0 flex-1 font-body text-sm font-medium text-ink">{titulo}</p>
         </div>
         <p className={`mt-3 font-display text-3xl font-bold ${tono.valor}`}>{valor}</p>
         {subtitulo && <p className="mt-1 font-body text-xs text-text-secondary">{subtitulo}</p>}

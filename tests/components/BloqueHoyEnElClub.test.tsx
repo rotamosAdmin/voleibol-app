@@ -10,6 +10,7 @@ const ENTRENAMIENTO: AgendaHoyEntrada = {
   horaFin: '17:30',
   equipoNombre: 'Infantil A',
   lugar: 'Kike Blas 1',
+  pabellonId: 'pabellon-1',
   tipo: 'entrenamiento',
   detalle: 'Entrenamiento',
 }
@@ -21,6 +22,7 @@ const PARTIDO: AgendaHoyEntrada = {
   horaFin: '21:00',
   equipoNombre: 'Cadete Negro',
   lugar: 'Príncipe de Asturias',
+  pabellonId: 'pabellon-2',
   tipo: 'partido',
   detalle: 'Partido vs Leganés',
 }
@@ -32,6 +34,7 @@ const CANCELADO: AgendaHoyEntrada = {
   horaFin: '22:00',
   equipoNombre: 'Senior',
   lugar: 'Kike Blas 1',
+  pabellonId: 'pabellon-1',
   tipo: 'cancelado',
   detalle: 'Entrenamiento cancelado',
 }

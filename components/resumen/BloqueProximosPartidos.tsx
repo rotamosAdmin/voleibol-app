@@ -22,6 +22,12 @@ type BloqueProximosPartidosProps = {
  * la ficha de equipo en vez de inventar un criterio nuevo. Sin límite propio
  * en el componente: solo pinta lo que le llega — `obtenerProximosPartidos`
  * ya acota a los dos siguientes.
+ *
+ * Cada fila enlaza a `/admin/temporadas/{temporadaId}` (issue #385): ahí
+ * vive "Gestión del partido" (`PartidosDeTemporada`/`ModalPartido`), sin
+ * auto-abrir el modal — decisión explícita del usuario. Sin `ChevronRight`:
+ * el mockup no lo muestra en esta fila (a diferencia de
+ * `BloqueOperacionesPendientes`).
  */
 export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: BloqueProximosPartidosProps) {
   return (
@@ -47,7 +53,11 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
       ) : (
         <div>
           {partidos.map((partido) => (
-            <div key={partido.id} className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+            <a
+              key={partido.id}
+              href={`/admin/temporadas/${partido.temporadaId}`}
+              className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 hover:bg-marfil"
+            >
               <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-line px-1 py-1 font-body text-xs leading-tight">
                 <span className="text-text-secondary">{partido.diaSemanaCorta}</span>
                 <span className="text-base font-bold text-ink">{partido.diaNumero}</span>
@@ -75,7 +85,7 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
               <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
                 {etiquetaDe(TIPOS_LIGA, partido.tipoLiga)}
               </span>
-            </div>
+            </a>
           ))}
         </div>
       )}

@@ -16,6 +16,7 @@ export type AgendaHoyEntrada = {
   horaFin: string
   equipoNombre: string
   lugar: string | null
+  pabellonId: string | null
   tipo: AgendaHoyTipo
   detalle: string
 }
@@ -40,6 +41,10 @@ function minutosAHora(totalMinutos: number): string {
  * acotado a hoy y sin merge de canchas fusionadas ni filtros: es un
  * resumen, no sustituye al Cuadrante (ver criterios de aceptación de la
  * issue). Solo admin puede llamarla — mismo chequeo `es_admin()` en SQL.
+ *
+ * `pabellonId` (issue #385) se añadió para que el Resumen derive el KPI
+ * "Pabellones utilizados hoy" contando distintos a partir de esta misma
+ * agenda ya construida, en vez de duplicar esta consulta.
  */
 export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: AgendaHoyEntrada[]; error: string | null }> {
   if (!usuarioId) {
@@ -60,7 +65,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       `select
          h.id, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.fusionado_con_id,
          eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
        from horarios_planificados h
        join equipos eq on eq.id = h.equipo_id
        left join canchas ca on ca.id = h.cancha_id
@@ -92,7 +97,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       `select
          s.id, s.estado, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
        from sesiones s
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
@@ -106,7 +111,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       `select
          p.id, p.rival, p.estado, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
@@ -147,6 +152,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
         horaFin: fin,
         equipoNombre: h.equipo_nombre,
         lugar: lugar(h.pabellon_nombre, h.cancha_nombre),
+        pabellonId: h.pabellon_id ?? null,
         tipo: (cancelada ? 'cancelado' : 'entrenamiento') as AgendaHoyTipo,
         detalle: cancelada ? 'Entrenamiento cancelado' : 'Entrenamiento',
       }
@@ -165,6 +171,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       horaFin: fin,
       equipoNombre: s.equipo_nombre,
       lugar: lugar(s.pabellon_nombre, s.cancha_nombre),
+      pabellonId: s.pabellon_id ?? null,
       tipo: (cancelada ? 'cancelado' : 'entrenamiento') as AgendaHoyTipo,
       detalle: cancelada ? 'Entrenamiento cancelado' : 'Entrenamiento',
     }
@@ -183,6 +190,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       horaFin: fin,
       equipoNombre: p.equipo_nombre,
       lugar: lugar(p.pabellon_nombre, p.cancha_nombre),
+      pabellonId: p.pabellon_id ?? null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
       detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
     }
