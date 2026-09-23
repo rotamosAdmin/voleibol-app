@@ -703,3 +703,20 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   (issue #382) para el concepto "partido" en esta épica, en vez de crear un
   asset nuevo de un solo uso. Aún no integrado en `app/admin/page.tsx` —
   solo en `app/design-system` hasta la integración (issue #385).
+* public/components/accesosRapidos.png (`BloqueAccesosRapidos`, issue #384):
+  cabecera propia + título "Accesos rápidos" en Inter sin mayúsculas, mismo
+  criterio ligero que el resto de bloques de Resumen. El mockup usa `Zap`
+  en la cabecera, pero ese icono está reservado en CLAUDE.md para
+  "Entrenamiento puntual" (`TrainingCard`, `/entrenador/puntual`) — por
+  decisión explícita del usuario se sustituye por `LayoutGrid` (sin uso
+  previo en la app) en vez de crear una segunda asociación para el mismo
+  icono. Las 4 tarjetas (Temporadas/Personas/Cuadrante/Estadísticas)
+  reutilizan tal cual el icono ya asociado a cada módulo en
+  `app/admin/layout.tsx` (`AdminSidebar`/`BottomNav`) y
+  `app/admin/mas/page.tsx` — `CalendarDays` (Temporadas y Cuadrante
+  comparten icono también ahí), `Users` (Personas) y `BarChart3`
+  (Estadísticas) — en vez de inventar iconografía nueva. Tarjetas de igual
+  tamaño, sin `ChevronRight`: toda la tarjeta es el enlace, así lo muestra
+  el mockup. Navegación estática a módulos ya existentes, sin datos de base
+  de datos. Aún no integrado en `app/admin/page.tsx` — solo en
+  `app/design-system` hasta la integración (issue #385).

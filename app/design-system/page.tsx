@@ -18,6 +18,7 @@ import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
+import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -253,6 +254,18 @@ export default function PaginaDesignSystem() {
                 { fecha: '2026-09-27', letra: 'S', diaNumero: '27', esHoy: false, entrenamientos: 7 },
                 { fecha: '2026-09-28', letra: 'D', diaNumero: '28', esHoy: false, entrenamientos: 6 },
               ]}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Accesos rápidos</h2>
+          <div className="max-w-4xl">
+            <BloqueAccesosRapidos
+              hrefTemporadas="#"
+              hrefPersonas="#"
+              hrefCuadrante="#"
+              hrefEstadisticas="#"
             />
           </div>
         </section>
