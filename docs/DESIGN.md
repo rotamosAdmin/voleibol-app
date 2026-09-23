@@ -685,3 +685,21 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   límite, el componente no filtra nada por su cuenta. Aún no integrado en
   `app/admin/page.tsx` — solo en `app/design-system` hasta la integración
   (issue #385).
+* public/components/resumenSemanal.png (`BloqueResumenSemanal`, issue #383):
+  no es navegable (sin flechas de semana anterior/siguiente) — siempre la
+  semana natural (lunes-domingo) que contiene "hoy", igual que pide la
+  issue. Icono de cabecera `SignalHigh` suelto (sin caja), el más parecido
+  en lucide-react a las barras ascendentes sin eje del mockup (los
+  `Chart*`/`BarChart*` de ese trazo solo llegan a 3 barras, el mockup
+  muestra 4). Fila de 7 días (L-D) con el número de entrenamientos de cada
+  uno; el día actual se resalta con un recuadro de fondo/borde `club`
+  (`bg-club/10`/`border-club`), no solo el texto. Un entrenamiento
+  (recurrente o puntual) cuenta como "programado" solo si no está
+  cancelado — mismo criterio que `obtenerProximosPartidos` con los partidos
+  cancelados; el pie muestra el total semanal de entrenamientos y de
+  partidos (también excluyendo cancelados), con icono `CalendarDays` y
+  `VolleyballIcon` respectivamente. `VolleyballIcon` en vez del escudo del
+  club del mockup — mismo criterio ya fijado por `BloqueProximosPartidos`
+  (issue #382) para el concepto "partido" en esta épica, en vez de crear un
+  asset nuevo de un solo uso. Aún no integrado en `app/admin/page.tsx` —
+  solo en `app/design-system` hasta la integración (issue #385).
