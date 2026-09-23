@@ -56,7 +56,7 @@ export default function BloqueAccesosRapidos({
         <h3 className="font-body text-base font-bold text-ink">Accesos rápidos</h3>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {FILAS.map((fila) => (
           <a
             key={fila.clave}

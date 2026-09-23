@@ -606,9 +606,13 @@ explícitas por campo y un botón "Editar" visible.
   ningún elemento visual (cabecera, texto, botón, badge) puede solaparse,
   ocultarse ni volverse ilegible en ancho de móvil — es el uso mayoritario
   real de esta sección. Cualquier cambio ahí debe probarse en anchos de
-  móvil reales (320–414px), no solo en escritorio. Este criterio **no** es
-  tan crítico en el panel de administración (`app/admin/*`), de uso
-  mayoritariamente en escritorio.
+  móvil reales (320–414px), no solo en escritorio. Este criterio era
+  históricamente menos crítico en el panel de administración
+  (`app/admin/*`), de uso mayoritariamente en escritorio — pero desde la
+  épica #377/issue #399, el Resumen de Administración (`/admin`) también se
+  verifica explícitamente en anchos de móvil reales, con `BottomNav` propio
+  (issue #321): no asumir que el resto de pantallas de Admin recibe el mismo
+  nivel de cuidado móvil salvo que su propia issue lo confirme.
 
 ---
 

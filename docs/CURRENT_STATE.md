@@ -314,6 +314,14 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Todos los datos (`lib/resumen/*.ts`) son admin-only (`es_admin()` en
   SQL); sin ruta nueva creada por la integración — todos los enlaces
   reutilizan pantallas ya existentes.
+- Vista móvil verificada explícitamente (issue #399): el layout de una sola
+  columna, el grid 2×2 de KPIs, `BottomNav` y el ocultamiento de
+  `AdminSidebar` ya existían desde las issues #385/#321 — no hizo falta
+  ningún componente nuevo (`AppHeader`+`BottomNav` ya cubren cabecera y
+  navegación). Único cambio: los CTA de texto ("Ver todo el cuadrante de
+  hoy", "Ir a operaciones", "Ver todos") no llegaban a los 44×44px de área
+  táctil mínima — se amplió su hit-area con `min-h-11` compensado con
+  márgenes negativos, sin mover el texto visualmente.
 
 ## Página 404
 

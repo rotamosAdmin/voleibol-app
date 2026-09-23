@@ -92,9 +92,13 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante 
         </div>
       )}
 
+      {/* mt-1/-mb-3/min-h-11: área táctil ≥44px (issue #399) sin mover el
+          texto — el padding vertical que crea la altura se compensa con
+          margen negativo para que el hueco visible antes/después del
+          enlace siga siendo el mismo que con el `mt-4` original. */}
       <a
         href={hrefCuadrante}
-        className="mt-4 flex items-center gap-1 font-body text-sm font-medium text-club hover:underline"
+        className="mt-1 -mb-3 flex min-h-11 items-center gap-1 font-body text-sm font-medium text-club hover:underline"
       >
         Ver todo el cuadrante de hoy
         <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />

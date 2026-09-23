@@ -32,7 +32,7 @@ export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'nor
   const tono = TONOS[estado]
 
   const contenido = (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
+    <div className="flex h-full items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tono.badge}`} aria-hidden="true">
@@ -47,9 +47,12 @@ export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'nor
     </div>
   )
 
+  // h-full: en un grid de 2/4 columnas con títulos de distinta longitud (issue
+  // #399), sin esto cada tarjeta solo mide lo que ocupa su contenido y las
+  // filas quedan con alturas dispares aunque el grid ya estire la celda.
   if (href) {
     return (
-      <a href={href} className="block">
+      <a href={href} className="block h-full">
         {contenido}
       </a>
     )
@@ -57,7 +60,7 @@ export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'nor
 
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className="block w-full text-left">
+      <button type="button" onClick={onClick} className="block h-full w-full text-left">
         {contenido}
       </button>
     )

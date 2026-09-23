@@ -109,7 +109,12 @@ export default function BloqueOperacionesPendientes({ conteo, hrefOperaciones }:
         ))}
       </div>
 
-      <a href={hrefOperaciones} className="mt-4 flex items-center gap-1 font-body text-sm font-medium text-club hover:underline">
+      {/* mt-1/-mb-3/min-h-11: área táctil ≥44px (issue #399), ver el mismo
+          comentario en BloqueHoyEnElClub. */}
+      <a
+        href={hrefOperaciones}
+        className="mt-1 -mb-3 flex min-h-11 items-center gap-1 font-body text-sm font-medium text-club hover:underline"
+      >
         Ir a operaciones
         <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
       </a>

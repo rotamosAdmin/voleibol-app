@@ -37,7 +37,14 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
           <VolleyballIcon size={22} className="shrink-0 text-club" aria-hidden="true" />
           <h3 className="font-body text-base font-bold text-ink">Próximos partidos</h3>
         </div>
-        <a href={hrefVerTodos} className="flex items-center gap-1 font-body text-sm font-medium text-club hover:underline">
+        {/* -my-3/min-h-11: área táctil ≥44px (issue #399) sin cambiar la
+            altura de la fila de cabecera — el margen negativo compensa el
+            padding vertical implícito de min-h-11 dentro de la fila
+            `items-center`. */}
+        <a
+          href={hrefVerTodos}
+          className="-my-3 flex min-h-11 items-center gap-1 font-body text-sm font-medium text-club hover:underline"
+        >
           Ver todos
           <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
         </a>
