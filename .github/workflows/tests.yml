@@ -6,9 +6,27 @@ on:
   push:
     branches: [main]
 
+# Si llega un nuevo commit al mismo PR mientras los tests anteriores
+# siguen ejecutándose, cancela la ejecución anterior.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+
+  # ============================================================
+  # Tests de componentes
+  #
+  # Estos tests utilizan React + jsdom y mockean Supabase.
+  # No necesitan levantar Supabase ni PostgreSQL.
+  #
+  # Al estar en un job independiente pueden ejecutarse al mismo
+  # tiempo que los tests de integración.
+  # ============================================================
+  componentes:
+    name: Tests de componentes
     runs-on: ubuntu-latest
+
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
@@ -17,6 +35,35 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Correr los tests de componentes
+        run: npm run test:ui
+
+
+  # ============================================================
+  # Tests de integración
+  #
+  # Estos tests hablan con Supabase local / PostgreSQL real.
+  # Se mantiene exactamente la infraestructura que utiliza el
+  # workflow actual.
+  # ============================================================
+  integracion:
+    name: Tests de integración
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
 
       - name: Instalar dependencias
         run: npm ci
@@ -24,50 +71,36 @@ jobs:
       - name: Instalar la CLI de Supabase
         uses: supabase/setup-cli@v3
         with:
-          # Fijada a propósito (si se omite, la acción resuelve "latest" o
-          # la detecta del lockfile — no queremos depender de eso). Debe
-          # coincidir con "supabase" en devDependencies de package.json — si
-          # actualizas una, actualiza también la otra.
+          # Fijada a propósito. Debe coincidir con la versión de
+          # Supabase declarada en package.json.
           version: '2.117.0'
 
       - name: Levantar Supabase local
-        # Excluye servicios que la suite de tests no ejercita. Storage
-        # (storage-api) YA NO se excluye desde la issue #308:
-        # tests/rpc/bucketsPublicosStorage.test.ts sube objetos de verdad
-        # contra Storage local (antes solo se mockeaba
-        # crearClienteSupabaseAdmin() en los tests de acciones) — sin el
-        # contenedor, Kong no puede resolver el nombre del servicio y las
-        # llamadas fallan con "name resolution failed". imgproxy sí se
-        # sigue excluyendo: ningún test hace transformación de imágenes.
-        # Realtime, Studio, Edge Functions y Analytics tampoco los usa ni
-        # la app ni los tests. Mailpit NO se excluye: GoTrue lo necesita
-        # como relay SMTP para completar auth.admin.inviteUserByEmail
-        # (tests/api/entrenadores.test.ts). Local (`supabase start` sin
-        # -x) sigue levantando todo.
+        # Excluye servicios que la suite de tests no ejercita.
+        #
+        # Storage (storage-api) NO se excluye:
+        # tests/rpc/bucketsPublicosStorage.test.ts sube objetos reales
+        # contra Storage local.
+        #
+        # Mailpit tampoco se excluye: GoTrue lo necesita como relay
+        # SMTP para auth.admin.inviteUserByEmail.
         run: npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector
 
       - name: Aplicar migraciones de node-pg-migrate
-        # supabase start solo reproduce supabase/migrations/* (congelado en
-        # la techdebt #157) — cualquier migración nueva en migrations/ (flujo
-        # vigente desde esa misma techdebt) hay que aplicarla aparte. La
-        # baseline (migrations/1788816471901_...) ya está cubierta por ese
-        # esquema histórico y se marca como aplicada sin re-ejecutarla
-        # (--fake, mismo criterio que en local, ver docs/CI.md) antes de
-        # correr de verdad cualquier migración posterior.
+        # supabase start solo reproduce supabase/migrations/*.
+        # La baseline se marca como aplicada sin ejecutarla y después
+        # se ejecutan las migraciones posteriores.
         run: |
           npx node-pg-migrate up 1788816471901_baseline-esquema-actual --fake
           npx node-pg-migrate up
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
-      - name: Correr los tests
-        run: npm run test
+      - name: Correr los tests de integración
+        run: npm run test:db
         env:
           SUPABASE_LOCAL_ANON_KEY: ${{ secrets.SUPABASE_LOCAL_ANON_KEY }}
           SUPABASE_LOCAL_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
-          # Postgres local que levanta "supabase start" en el propio runner —
-          # puerto y credenciales fijos por defecto de la CLI, no un secreto
-          # (igual que SUPABASE_LOCAL_URL en tests/setup/config.ts).
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
       - name: Parar Supabase
