@@ -1,3 +1,5 @@
+import type { EstadoPartido } from '../../estadosPartido'
+
 // Interfaz común a todo adaptador de competición externa (issue #358, Fase A
 // del análisis #356). CompetitionService (../CompetitionService.ts) solo
 // conoce esta interfaz — nunca un adaptador concreto — para poder
@@ -39,11 +41,14 @@ export type FixtureDTO = {
 }
 
 // DTO de `getResults()`: `partidos` no tiene columna de marcador todavía
-// (docs/schema.sql), así que esto solo distingue si el partido ya se jugó
-// — CompetitionService lo usa para marcar `partidos.estado = 'finalizado'`.
+// (docs/schema.sql), así que esto solo distingue el estado del partido
+// (issue #391) — CompetitionService vuelca `estado` directamente en
+// `partidos.estado`. Un adaptador que no distinga más que "jugado o no"
+// (CSVAdapter, ManualAdapter) solo devuelve entradas con estado
+// 'finalizado'; el resto de partidos no cambia de estado en esa sincronización.
 export type ResultadoDTO = {
   externalId: string
-  finalizado: boolean
+  estado: EstadoPartido
 }
 
 // DTO de `getStandings()`: una fila de la clasificación. Mismos campos que

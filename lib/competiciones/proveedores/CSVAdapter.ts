@@ -151,7 +151,7 @@ export class CSVAdapter implements CompetitionProvider {
   }
 
   async getResults(_ref: CompetitionRef): Promise<ResultadoDTO[]> {
-    return this.filas.filter((f) => f.jugado).map(({ externalId }) => ({ externalId, finalizado: true }))
+    return this.filas.filter((f) => f.jugado).map(({ externalId }) => ({ externalId, estado: 'finalizado' as const }))
   }
 
   async getStandings(_ref: CompetitionRef): Promise<ClasificacionDTO[]> {

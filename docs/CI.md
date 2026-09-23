@@ -94,6 +94,26 @@ version:
 
 ---
 
+## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)
+
+`supabase start` descarga ~9 imágenes (`ghcr.io/supabase/*`) a la vez, y el
+paso "Levantar Supabase local" puede fallar con
+`Error response from daemon: toomanyrequests: retry-after: ...` — no es un
+fallo de este proyecto ni de sus tests.
+
+Confirmado en la práctica (2026-09-23) que **no es un límite de cuota por
+cuenta**: autenticar con `docker login ghcr.io` (paso "Autenticar contra
+ghcr.io", con el `GITHUB_TOKEN` del propio run) no evita el error, aparece
+igual autenticado. Tampoco hay incidente abierto en githubstatus.com
+cuando ocurre — es throttling intermitente del backend de ghcr.io ante
+ráfagas de pulls concurrentes, no una caída del servicio. El propio paso
+reintenta levantar Supabase varias veces con una pausa creciente antes de
+darse por vencido; se mantiene el `docker login` porque no hace daño y
+podría ayudar en otros escenarios de cuota, pero no es la mitigación
+real de este error.
+
+---
+
 ## Motivo
 
 Evitar divergencias entre:

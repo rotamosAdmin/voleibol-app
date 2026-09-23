@@ -1,4 +1,5 @@
 import { CATEGORIAS } from '@/lib/clasificacionEquipos'
+import type { EstadoPartido } from '@/lib/estadosPartido'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import type {
   ClasificacionDTO,
@@ -50,6 +51,7 @@ type PartidoFMVB = {
   clubLocalId: string
   clubVisitanteId: string
   finalizado: boolean
+  esAplazado: boolean
 }
 
 type PartidoConJornada = PartidoFMVB & { jornadaNumero: string }
@@ -140,6 +142,18 @@ function numeroONulo(valor: string | undefined): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+// Mapeo de estado (issue #391): FMVB no expone un campo de estado directo,
+// hay que derivarlo de "hora"/"finalizado"/"esAplazado". "hora" a las 00:00
+// significa que la federación todavía no ha programado el partido (mismo
+// criterio que el filtro por "pabellon" vacío de getFixtures) y prevalece
+// sobre los otros dos campos.
+function estadoPartidoFMVB(p: PartidoFMVB): EstadoPartido {
+  if (p.hora === '0:00') return 'pendiente_programacion'
+  if (p.finalizado) return 'finalizado'
+  if (p.esAplazado) return 'aplazado'
+  return 'confirmado'
+}
+
 export class FMVBAdapter implements CompetitionProvider {
   // getFixtures/getResults comparten el mismo fetch de jornadas+partidos —
   // CompetitionService las llama juntas (Promise.all en
@@ -220,7 +234,7 @@ export class FMVBAdapter implements CompetitionProvider {
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
-      .map((p) => ({ externalId: String(p.id), finalizado: p.finalizado }))
+      .map((p) => ({ externalId: String(p.id), estado: estadoPartidoFMVB(p) }))
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {

@@ -13,6 +13,8 @@ export const ESTADOS_PARTIDO = [
   'cancelado',
 ] as const
 
+export type EstadoPartido = (typeof ESTADOS_PARTIDO)[number]
+
 export const ETIQUETA_ESTADO_PARTIDO: Record<string, string> = {
   pendiente_programacion: 'Pendiente de programación',
   confirmado: 'Confirmado',

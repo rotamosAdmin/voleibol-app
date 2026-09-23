@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import type { EstadoPartido } from '@/lib/estadosPartido'
 import type { CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
 
 export type ResultadoCompetitionService = { ok: true } | { ok: false; error: string }
@@ -143,11 +144,20 @@ export class CompetitionService {
           }
         }
 
-        const externalIdsFinalizados = resultados.filter((r) => r.finalizado).map((r) => r.externalId)
-        if (externalIdsFinalizados.length > 0) {
+        // Issue #391: cada sincronización recalcula y aplica el estado que
+        // devuelve el proveedor para cada partido (no solo 'finalizado') —
+        // no hace falta backfill de los partidos ya cargados, su estado se
+        // corrige solo en la siguiente sincronización.
+        const externalIdsPorEstado = new Map<EstadoPartido, string[]>()
+        for (const r of resultados) {
+          const lista = externalIdsPorEstado.get(r.estado) ?? []
+          lista.push(r.externalId)
+          externalIdsPorEstado.set(r.estado, lista)
+        }
+        for (const [estado, externalIds] of externalIdsPorEstado) {
           await client.query(
-            `update partidos set estado = 'finalizado' where competicion_id = $1 and external_id = any($2::text[])`,
-            [competicionId, externalIdsFinalizados]
+            `update partidos set estado = $1 where competicion_id = $2 and external_id = any($3::text[])`,
+            [estado, competicionId, externalIds]
           )
         }
 

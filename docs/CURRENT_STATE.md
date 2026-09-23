@@ -477,6 +477,13 @@ temporada:
 - Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
   `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
   `ultima_sincronizacion_en`/`ultimo_error`
+- Cada sincronización también recalcula y aplica `partidos.estado` a partir
+  de `ResultadoDTO.estado` (issue #391): `FMVBAdapter` deriva
+  `pendiente_programacion`/`confirmado`/`finalizado`/`aplazado` de los
+  campos `hora`/`finalizado`/`esAplazado` de la API de FMVB;
+  `CSVAdapter`/`ManualAdapter` solo distinguen `finalizado`. No hay backfill
+  de partidos ya cargados: su estado se corrige en la siguiente
+  sincronización
 - Detalle de una competición (`ModalCompeticion`): estado/último error de
   sincronización y su tabla de Clasificación (`clasificaciones`)
 - `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
