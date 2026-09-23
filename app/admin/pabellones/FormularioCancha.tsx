@@ -1,10 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { crearCancha } from './actions'
 
+const CAMPO_CLASE = 'h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-body text-ink focus:border-club focus:outline-none'
+
 export default function FormularioCancha({ pabellonId }: { pabellonId: string }) {
+  const idPrefix = useId()
   const [mostrar, setMostrar] = useState(false)
   const [nombre, setNombre] = useState('')
   const [v4000, setV4000] = useState('')
@@ -38,8 +43,9 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
   if (!mostrar) {
     return (
       <button
+        type="button"
         onClick={() => setMostrar(true)}
-        className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg px-2.5 py-1 hover:bg-club/10 transition-colors"
+        className="text-xs font-body text-text-secondary border border-dashed border-line rounded-lg px-2.5 py-1 hover:bg-club/10 transition-colors"
       >
         + Añadir otra cancha
       </button>
@@ -47,41 +53,50 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
   }
 
   return (
-    <form onSubmit={anadirCancha} className="flex items-center gap-2 flex-wrap">
-      <input
-        value={nombre}
-        onChange={(e) => setNombre(e.target.value)}
-        placeholder="Pista 3"
-        autoFocus
-        className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-24"
-      />
-      <input
-        type="number"
-        min={0}
-        value={v4000}
-        onChange={(e) => setV4000(e.target.value)}
-        placeholder="V4000"
-        className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-20"
-      />
-      <input
-        type="number"
-        min={0}
-        value={v5000}
-        onChange={(e) => setV5000(e.target.value)}
-        placeholder="V5000"
-        className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-20"
-      />
-      <button type="submit" className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-1">
+    <form onSubmit={anadirCancha} className="flex items-end gap-2 flex-wrap">
+      <FormField label="Nombre" htmlFor={`${idPrefix}-nombre`}>
+        <input
+          id={`${idPrefix}-nombre`}
+          value={nombre}
+          onChange={(e) => setNombre(e.target.value)}
+          placeholder="Pista 3"
+          autoFocus
+          className={`${CAMPO_CLASE} w-24`}
+        />
+      </FormField>
+      <FormField label="V4000" htmlFor={`${idPrefix}-v4000`}>
+        <input
+          id={`${idPrefix}-v4000`}
+          type="number"
+          min={0}
+          value={v4000}
+          onChange={(e) => setV4000(e.target.value)}
+          placeholder="0"
+          className={`${CAMPO_CLASE} w-20`}
+        />
+      </FormField>
+      <FormField label="V5000" htmlFor={`${idPrefix}-v5000`}>
+        <input
+          id={`${idPrefix}-v5000`}
+          type="number"
+          min={0}
+          value={v5000}
+          onChange={(e) => setV5000(e.target.value)}
+          placeholder="0"
+          className={`${CAMPO_CLASE} w-20`}
+        />
+      </FormField>
+      <PrimaryButton type="submit" className="h-9 px-3 text-xs">
         Añadir
-      </button>
+      </PrimaryButton>
       <button
         type="button"
         onClick={() => { setMostrar(false); setError(null) }}
-        className="text-xs text-gray-500"
+        className="text-xs font-body text-text-secondary hover:text-ink"
       >
         Cancelar
       </button>
-      {error && <p className="text-xs text-danger w-full">{error}</p>}
+      {error && <p className="text-xs font-body text-danger w-full">{error}</p>}
     </form>
   )
 }
