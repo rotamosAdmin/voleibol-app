@@ -70,7 +70,7 @@ export default async function PaginaEquipos({
 
   return (
     <div>
-      <Link href={`/admin/temporadas/${temporadaId}`} className="text-xs text-gray-500 hover:underline">← Volver a la temporada</Link>
+      <Link href={`/admin/temporadas/${temporadaId}`} className="text-xs text-text-secondary hover:underline">← Volver a la temporada</Link>
 
       <h2 className="font-display uppercase tracking-wide font-semibold text-ink mt-2 mb-4">
         Equipos{temporada ? ` · ${temporada.nombre}` : ''}
@@ -80,21 +80,21 @@ export default async function PaginaEquipos({
 
       <form method="GET" className="flex flex-wrap items-end gap-2 mt-6 mb-4">
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Tipo de liga</label>
+          <label className="block text-xs text-text-secondary mb-1">Tipo de liga</label>
           <select name="tipo_liga" defaultValue={tipoLigaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todos</option>
             {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Categoría</label>
+          <label className="block text-xs text-text-secondary mb-1">Categoría</label>
           <select name="categoria" defaultValue={categoriaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todas</option>
             {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Género</label>
+          <label className="block text-xs text-text-secondary mb-1">Género</label>
           <select name="genero" defaultValue={generoFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todos</option>
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
@@ -104,7 +104,7 @@ export default async function PaginaEquipos({
           Filtrar
         </button>
         {hayFiltrosActivos && (
-          <a href={hrefBase} className="text-xs text-gray-500 hover:underline mb-1.5">
+          <a href={hrefBase} className="text-xs text-text-secondary hover:underline mb-1.5">
             Quitar filtros
           </a>
         )}
@@ -118,7 +118,7 @@ export default async function PaginaEquipos({
         )}
 
         {!error && equipos?.length === 0 && (
-          <p className="p-4 text-sm text-gray-500">
+          <p className="p-4 text-sm text-text-secondary">
             {hayFiltrosActivos
               ? 'Ningún equipo coincide con estos filtros.'
               : 'Todavía no hay equipos creados. Añade el primero arriba.'}

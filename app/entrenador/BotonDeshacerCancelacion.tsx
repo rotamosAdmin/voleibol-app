@@ -55,7 +55,7 @@ export default function BotonDeshacerCancelacion({
 
   return (
     <div className="flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
-      <p className="text-xs text-gray-500">¿Por qué se deshace la cancelación?</p>
+      <p className="text-xs text-text-secondary">¿Por qué se deshace la cancelación?</p>
       <div className="flex gap-1">
         <select
           value={motivo}
@@ -75,7 +75,7 @@ export default function BotonDeshacerCancelacion({
           {procesando ? '…' : 'OK'}
         </button>
       </div>
-      <button onClick={() => { setMostrarSelector(false); setMotivo('') }} className="text-[10px] text-gray-500 hover:underline">
+      <button onClick={() => { setMostrarSelector(false); setMotivo('') }} className="text-[10px] text-text-secondary hover:underline">
         Volver
       </button>
       {error && <p className="text-[10px] text-danger mt-0.5">{error}</p>}

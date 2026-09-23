@@ -44,7 +44,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end"
     >
       <div>
-        <label className="block text-xs text-gray-600 mb-1">Nombre del equipo</label>
+        <label className="block text-xs text-text-secondary mb-1">Nombre del equipo</label>
         <input
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
@@ -54,7 +54,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       </div>
 
       <div>
-        <label className="block text-xs text-gray-600 mb-1">Tipo de liga</label>
+        <label className="block text-xs text-text-secondary mb-1">Tipo de liga</label>
         <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
@@ -62,7 +62,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       </div>
 
       <div>
-        <label className="block text-xs text-gray-600 mb-1">Categoría</label>
+        <label className="block text-xs text-text-secondary mb-1">Categoría</label>
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
@@ -70,7 +70,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       </div>
 
       <div>
-        <label className="block text-xs text-gray-600 mb-1">Género</label>
+        <label className="block text-xs text-text-secondary mb-1">Género</label>
         <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
@@ -86,7 +86,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       </button>
 
       {error && <p className="text-sm text-danger w-full">{error}</p>}
-      <p className="text-xs text-gray-400 w-full">
+      <p className="text-xs text-text-secondary w-full">
         El entrenador principal y el segundo se asignan después, desde la ficha del equipo.
       </p>
     </form>
