@@ -80,12 +80,12 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
       <button
         type="submit"
         disabled={guardando}
-        className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
+        className="bg-club text-white hover:bg-club/90 transition-colors rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
       >
         {guardando ? 'Guardando…' : 'Añadir equipo'}
       </button>
 
-      {error && <p className="text-sm text-[var(--rojo)] w-full">{error}</p>}
+      {error && <p className="text-sm text-danger w-full">{error}</p>}
       <p className="text-xs text-gray-400 w-full">
         El entrenador principal y el segundo se asignan después, desde la ficha del equipo.
       </p>

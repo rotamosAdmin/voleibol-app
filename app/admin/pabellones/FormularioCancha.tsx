@@ -39,7 +39,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
     return (
       <button
         onClick={() => setMostrar(true)}
-        className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg px-2.5 py-1 hover:bg-[var(--verde-claro)] transition-colors"
+        className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-lg px-2.5 py-1 hover:bg-club/10 transition-colors"
       >
         + Añadir otra cancha
       </button>
@@ -71,7 +71,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
         placeholder="V5000"
         className="border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-20"
       />
-      <button type="submit" className="text-xs bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-1">
+      <button type="submit" className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-1">
         Añadir
       </button>
       <button
@@ -81,7 +81,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
       >
         Cancelar
       </button>
-      {error && <p className="text-xs text-[var(--rojo)] w-full">{error}</p>}
+      {error && <p className="text-xs text-danger w-full">{error}</p>}
     </form>
   )
 }

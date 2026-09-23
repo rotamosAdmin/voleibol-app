@@ -29,20 +29,24 @@ export function etiquetaDe<T extends { valor: string; etiqueta: string }>(
 }
 
 // Un color distinto por tipo de liga, para las etiquetas de colores que
-// se ven en el cuadrante, la lista de equipos, etc.
+// se ven en el cuadrante, la lista de equipos, etc. Mismo mapeo de tono
+// que coloresTipoLiga() más abajo (techdebt #405: antes usaba clases
+// Tailwind arbitrarias — bg-blue-50, bg-purple-50, bg-slate-100... —
+// prohibidas por CLAUDE.md; ahora reutiliza los tokens reales con el
+// patrón `bg-X/10 text-X` de StatusBadge).
 export function claseTipoLiga(valor: string | null): string {
   switch (valor) {
-    case 'federado': return 'bg-blue-50 text-blue-700'
-    case 'ads': return 'bg-amber-50 text-amber-700'
-    case 'nacional': return 'bg-purple-50 text-purple-700'
-    case 'adultos': return 'bg-slate-100 text-slate-700'
-    default: return 'bg-gray-100 text-gray-600'
+    case 'federado': return 'bg-info/10 text-info'
+    case 'ads': return 'bg-competicion/20 text-ink'
+    case 'nacional': return 'bg-danger/10 text-danger'
+    case 'adultos': return 'bg-ink/10 text-ink'
+    default: return 'bg-line/40 text-text-secondary'
   }
 }
 
 // Colores de TrainingCard/WeekGridDesktop/WeekGridMobile (docs/DESIGN.md
-// §10-11) por tipo de liga — siempre tokens de lib/design/colors.ts, nunca
-// un hex suelto. `fondo` tiñe la tarjeta entera y debe quedar totalmente
+// §10-11) por tipo de liga — siempre tokens de @theme (app/globals.css),
+// nunca un hex suelto. `fondo` tiñe la tarjeta entera y debe quedar totalmente
 // OPACO (issue #203, comprobación manual: con un `bg-*/10` de Tailwind, que
 // es alfa (translúcido) por definición, se veían las líneas de hora del
 // cuadrante por detrás de la tarjeta) — de ahí `color-mix()` contra

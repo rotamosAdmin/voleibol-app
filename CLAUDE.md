@@ -93,8 +93,9 @@ componentes de esta épica que no son de uso genérico en toda la app viven
 ahí, no en `components/ui/`).
 
 No crear variantes nuevas si una existente puede adaptarse. Todos los
-colores deben proceder de `lib/design/`, nunca de un hex suelto. Iconos:
-únicamente `lucide-react`.
+colores deben proceder de los tokens de `@theme` en `app/globals.css`
+(clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
+nunca de un hex suelto. Iconos: únicamente `lucide-react`.
 
 ## Componentes contractuales
 
@@ -132,7 +133,7 @@ No sustituir estos iconos por `X`, flechas alternativas u otros símbolos simila
 
 Está prohibido utilizar clases `text-gray-*` o `text-slate-*` directamente para elementos de identidad visual.
 
-Cabeceras, fechas e iconografía institucional deben utilizar exclusivamente los tokens definidos en `lib/design/tokens.ts` (`textPrimary`, `textSecondary`, `clubPrimary`, etc.).
+Cabeceras, fechas e iconografía institucional deben utilizar exclusivamente los tokens de `@theme` en `app/globals.css` (`text-ink`, `text-text-secondary`, `text-club`, etc. — ver `docs/DESIGN.md` §2), nunca `text-gray-*`/`text-slate-*` ni un hex suelto.
 
 ---
 

@@ -31,19 +31,25 @@ Los principios de diseño son:
 
 # 2. Paleta de colores
 
-| Token           | Color     | Uso                   |
-| --------------- | --------- | --------------------- |
-| `club`          | `#0F5A2A` | Verde principal       |
-| `clubSecondary` | `#1E7A43` | Estados y botones     |
-| `accent`        | `#A3C53A` | Detalles deportivos   |
-| `warning`       | `#F2C94C` | Pendiente             |
-| `danger`        | `#E53935` | Cancelaciones         |
-| `surface`       | `#FFFFFF` | Tarjetas              |
-| `background`    | `#F7F5EF` | Fondo general         |
-| `surfaceAlt`    | `#F3F1E6` | Superficie secundaria |
-| `textPrimary`   | `#111111` | Texto principal       |
-| `textSecondary` | `#555555` | Texto secundario      |
-| `border`        | `#E6E6E6` | Líneas y bordes       |
+Fuente única de verdad: bloque `@theme` de `app/globals.css` — de ahí
+salen las utilidades Tailwind (`bg-club`, `text-danger`, etc.). No existe
+ningún módulo TS paralelo: `lib/design/colors.ts` se eliminó (techdebt
+#405) por no tener consumidores reales.
+
+| Token             | Clase Tailwind      | Color     | Uso                   |
+| ------------------ | -------------------- | --------- | ---------------------- |
+| `club`             | `bg-club`/`text-club` | `#0F5A2A` | Verde institucional    |
+| `lima`             | `bg-lima`/`text-lima` | `#8CC63F` | Detalles deportivos    |
+| `competicion`      | `bg-competicion`      | `#F2C230` | Acciones de competición |
+| `marfil`           | `bg-marfil`           | `#F5F5F0` | Fondo general          |
+| `ink`              | `text-ink`            | `#111111` | Texto principal        |
+| `text-secondary`   | `text-text-secondary` | `#555555` | Texto secundario       |
+| `line`             | `border-line`         | `#D8D5CF` | Líneas y bordes        |
+| `surface`          | `bg-surface`          | `#FFFFFF` | Tarjetas               |
+| `success`          | `bg-success`/`text-success` | `#2E7D32` | Estados positivos |
+| `warning`          | `bg-warning`          | `#F2C230` | Pendiente              |
+| `danger`           | `bg-danger`/`text-danger` | `#D64545` | Cancelaciones/errores |
+| `info`             | `bg-info`/`text-info` | `#2563EB` | Informativo            |
 
 ---
 
@@ -494,8 +500,8 @@ Operaciones abiertas).
 
 ### No hacer
 
-* No usar hex fuera de `lib/design/colors.ts` aunque el mockup use un rojo
-  más saturado.
+* No usar hex fuera de los tokens de `@theme` (`app/globals.css`) aunque el
+  mockup use un rojo más saturado.
 * No cambiar el orden icono → título → valor → subtítulo.
 
 ---

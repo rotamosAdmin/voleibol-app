@@ -61,10 +61,10 @@ export default function FilaEntrenamientoPuntual({
       <span className="text-gray-700">{nombreEntrenador}</span>
       <span className={`text-xs rounded-md px-2 py-0.5 ${etiquetaClase}`}>{etiquetaTexto}</span>
       <div className="flex flex-col items-end shrink-0">
-        <button onClick={borrar} disabled={procesando} className="text-xs text-[var(--rojo)] hover:underline disabled:opacity-50">
+        <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">
           Borrar
         </button>
-        {error && <p className="text-xs text-[var(--rojo)] mt-1">{error}</p>}
+        {error && <p className="text-xs text-danger mt-1">{error}</p>}
       </div>
     </div>
   )

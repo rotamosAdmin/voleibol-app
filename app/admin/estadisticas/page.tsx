@@ -130,7 +130,7 @@ export default async function PaginaEstadisticas({
 
   return (
     <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-4">Estadísticas</h2>
+      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mb-4">Estadísticas</h2>
 
       <form method="GET" className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end mb-6">
         <div>
@@ -149,12 +149,12 @@ export default async function PaginaEstadisticas({
             <option value="ads">ADS</option>
           </select>
         </div>
-        <button type="submit" className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium">
+        <button type="submit" className="bg-club text-white hover:bg-club/90 transition-colors rounded-md px-4 py-2 text-sm font-medium">
           Filtrar
         </button>
       </form>
 
-      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se han podido cargar las estadísticas: {error}</p>}
+      {error && <p className="text-sm text-danger mb-4">No se han podido cargar las estadísticas: {error}</p>}
 
       {/* Tarjetas resumen */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
@@ -227,7 +227,7 @@ export default async function PaginaEstadisticas({
         {rankingCumplimiento.map((f) => (
           <div key={f.entrenador_id} className="p-4 flex justify-between items-center">
             <span className="text-sm">{f.nombre}</span>
-            <span className="text-sm text-[var(--rojo)]">
+            <span className="text-sm text-danger">
               {f.sesiones_registradas}/{f.sesiones_esperadas} sesiones ({f.porcentaje}%)
             </span>
           </div>

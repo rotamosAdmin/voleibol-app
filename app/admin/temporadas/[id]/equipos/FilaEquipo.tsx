@@ -80,7 +80,7 @@ export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; te
             <option value="">Género…</option>
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
           </select>
-          <button onClick={guardar} disabled={procesando} className="text-xs bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+          <button onClick={guardar} disabled={procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
             Guardar
           </button>
           <button
@@ -97,7 +97,7 @@ export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; te
         <p className="text-xs text-gray-400 mt-2">
           El entrenador principal y el segundo se editan desde la ficha del equipo (pulsa su nombre).
         </p>
-        {error && <p className="text-xs text-[var(--rojo)] mt-2">{error}</p>}
+        {error && <p className="text-xs text-danger mt-2">{error}</p>}
       </div>
     )
   }
@@ -116,17 +116,17 @@ export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; te
           </span>
           <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
           <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
-          {sinClasificar && <span className="text-xs bg-red-50 text-[var(--rojo)] rounded-md px-2 py-0.5">Faltan datos por rellenar</span>}
+          {sinClasificar && <span className="text-xs bg-danger/10 text-danger rounded-md px-2 py-0.5">Faltan datos por rellenar</span>}
         </div>
         <p className="text-xs text-gray-500 mt-1">
           {equipo.entrenador_principal?.nombre ?? 'Sin entrenador principal'}
           {equipo.entrenador_secundario?.nombre && ` · 2º: ${equipo.entrenador_secundario.nombre}`}
         </p>
-        {error && <p className="text-xs text-[var(--rojo)] mt-1">{error}</p>}
+        {error && <p className="text-xs text-danger mt-1">{error}</p>}
       </div>
       <div className="flex gap-2 shrink-0">
         <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">Editar</button>
-        <button onClick={borrar} disabled={procesando} className="text-xs text-[var(--rojo)] hover:underline disabled:opacity-50">Borrar</button>
+        <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">Borrar</button>
       </div>
     </div>
   )

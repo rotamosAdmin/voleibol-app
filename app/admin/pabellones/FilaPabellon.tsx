@@ -103,7 +103,7 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
             placeholder="Dirección"
             className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
           />
-          <button onClick={guardar} disabled={procesando} className="text-xs bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+          <button onClick={guardar} disabled={procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
             Guardar
           </button>
           <button
@@ -132,15 +132,15 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
               Editar
             </button>
             {pabellon.disponible ? (
-              <button onClick={() => setMostrandoCierre(true)} className="text-xs text-[var(--rojo)] hover:underline">
+              <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
                 Marcar no disponible
               </button>
             ) : (
-              <button onClick={reabrir} disabled={procesando} className="text-xs text-[var(--verde-oscuro)] hover:underline disabled:opacity-50">
+              <button onClick={reabrir} disabled={procesando} className="text-xs text-club hover:underline disabled:opacity-50">
                 Reabrir
               </button>
             )}
-            <button onClick={borrar} disabled={procesando} className="text-xs text-[var(--rojo)] hover:underline disabled:opacity-50">
+            <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">
               Borrar
             </button>
           </div>
@@ -159,7 +159,7 @@ export default function FilaPabellon({ pabellon }: { pabellon: Pabellon }) {
         />
       )}
 
-      {error && <p className="text-xs text-[var(--rojo)] mb-2">{error}</p>}
+      {error && <p className="text-xs text-danger mb-2">{error}</p>}
 
       <div className="flex flex-wrap gap-4 mt-2">
         {pabellon.canchas.map((cancha) => (

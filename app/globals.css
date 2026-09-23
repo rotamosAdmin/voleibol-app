@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 /*
- * Design System V2 (épica #72, issue #96) — tokens de docs/DESIGN.md.
- * Mismos valores que lib/design/colors.ts; generan las utilidades
- * bg-club/text-club/etc. Conviven con la paleta anterior (más abajo)
- * hasta que las Fases 4/5 de la épica terminen de migrarla.
+ * Design System V2 (épica #72, issue #96) — tokens de docs/DESIGN.md §2.
+ * Fuente única de verdad de la paleta cromática (techdebt #405: antes
+ * duplicaba lib/design/colors.ts con nombres distintos y sin ningún
+ * mecanismo de sincronización; ese archivo se eliminó). Generan las
+ * utilidades bg-club/text-club/etc.
  */
 @theme {
   --color-club: #0F5A2A;
@@ -22,22 +23,14 @@
 }
 
 :root {
-  --verde-oscuro: #1e5b25;
-  --verde: #6fae2e;
-  --verde-claro: #eaf3e2;
-  --dorado: #e7b923;
-  --dorado-texto: #7a5f0a; /* versión oscura del dorado, para texto legible sobre fondo claro */
-  --rojo: #c81e2c;
-  --tinta: #1c2a1e;
-
   --font-display: var(--font-oswald), 'Arial Narrow', sans-serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
 }
 
 body {
   font-family: var(--font-body);
-  color: var(--tinta);
-  background-color: var(--verde-claro);
+  color: var(--color-ink);
+  background-color: var(--color-marfil);
 }
 
 .font-display {

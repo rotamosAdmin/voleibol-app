@@ -90,7 +90,7 @@ export default async function PaginaReasignaciones({
 
   return (
     <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-4">Reasignaciones</h2>
+      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mb-4">Reasignaciones</h2>
 
       <form method="GET" className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end mb-6">
         <div>
@@ -108,12 +108,12 @@ export default async function PaginaReasignaciones({
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
         </div>
-        <button type="submit" className="bg-[var(--verde-oscuro)] text-white hover:bg-[var(--verde)] transition-colors rounded-md px-4 py-2 text-sm font-medium">
+        <button type="submit" className="bg-club text-white hover:bg-club/90 transition-colors rounded-md px-4 py-2 text-sm font-medium">
           Filtrar
         </button>
       </form>
 
-      {error && <p className="text-sm text-[var(--rojo)] mb-4">No se ha podido cargar el histórico: {error}</p>}
+      {error && <p className="text-sm text-danger mb-4">No se ha podido cargar el histórico: {error}</p>}
 
       <p className="text-sm font-medium mb-2">Quién cede entrenamientos con más frecuencia</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl p-4 mb-8">

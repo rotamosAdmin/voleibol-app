@@ -219,8 +219,7 @@ export default async function PaginaEntrenador({
         {laHeCedido && (
           <p
             key="reasignada"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs"
-            style={{ backgroundColor: '#FBF0CC', color: 'var(--dorado-texto)' }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink"
           >
             Reasignado a {sesion.entrenador_real?.nombre ?? 'otra persona'}
           </p>
@@ -228,8 +227,7 @@ export default async function PaginaEntrenador({
         {laEstoyCubriendo && (
           <p
             key="cubriendo"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs"
-            style={{ backgroundColor: '#FBF0CC', color: 'var(--dorado-texto)' }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink"
           >
             Sustituyes a {sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}
           </p>

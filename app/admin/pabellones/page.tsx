@@ -105,13 +105,13 @@ export default async function PaginaPabellones() {
 
   return (
     <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-[var(--tinta)] mb-4">Pabellones y canchas</h2>
+      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mb-4">Pabellones y canchas</h2>
 
       <FormularioPabellon />
 
       <div className="mt-6 space-y-4">
         {error && (
-          <p className="text-sm text-[var(--rojo)]">
+          <p className="text-sm text-danger">
             No se han podido cargar los pabellones: {error.message}
           </p>
         )}

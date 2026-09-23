@@ -85,7 +85,7 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
 
   if (editando) {
     return (
-      <div className="border border-[var(--verde)] bg-[var(--verde-claro)] rounded-lg p-3 w-56">
+      <div className="border border-club bg-club/10 rounded-lg p-3 w-56">
         <label className="block text-[10px] font-medium text-gray-500 mb-1">Nombre de la cancha</label>
         <input
           value={nombre}
@@ -117,13 +117,13 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
           </div>
         </div>
 
-        {error && <p className="text-xs text-[var(--rojo)] mb-2">{error}</p>}
+        {error && <p className="text-xs text-danger mb-2">{error}</p>}
 
         <div className="flex gap-2">
           <button
             onClick={guardar}
             disabled={guardando}
-            className="text-xs bg-[var(--verde-oscuro)] text-white rounded-md px-3 py-1.5 hover:bg-[var(--verde)] transition-colors disabled:opacity-50"
+            className="text-xs bg-club text-white rounded-md px-3 py-1.5 hover:bg-club/90 transition-colors disabled:opacity-50"
           >
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
@@ -141,7 +141,7 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
         <p className="text-sm font-medium">{cancha.nombre}</p>
         <button
           onClick={borrar}
-          className="text-gray-400 hover:text-[var(--rojo)] text-xs shrink-0"
+          className="text-gray-400 hover:text-danger text-xs shrink-0"
           aria-label={`Borrar ${cancha.nombre}`}
           title="Borrar cancha"
         >
@@ -158,30 +158,30 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
         </div>
       )}
 
-      <p className={`text-xs ${pocosV4000 ? 'text-[var(--rojo)]' : 'text-gray-500'}`}>
+      <p className={`text-xs ${pocosV4000 ? 'text-danger' : 'text-gray-500'}`}>
         V4000: {cancha.disponiblesV4000} disponibles <span className="text-gray-400">(de {cancha.balones_v4000})</span>
       </p>
       {tieneV5000 && (
-        <p className={`text-xs ${pocosV5000 ? 'text-[var(--rojo)]' : 'text-gray-500'}`}>
+        <p className={`text-xs ${pocosV5000 ? 'text-danger' : 'text-gray-500'}`}>
           V5000: {cancha.disponiblesV5000} disponibles <span className="text-gray-400">(de {cancha.balones_v5000})</span>
         </p>
       )}
 
-      {error && <p className="text-xs text-[var(--rojo)] mt-1">{error}</p>}
+      {error && <p className="text-xs text-danger mt-1">{error}</p>}
 
       <div className="flex items-center gap-3 mt-2">
         <button
           onClick={() => setEditando(true)}
-          className="text-xs text-[var(--verde-oscuro)] font-medium hover:underline"
+          className="text-xs text-club font-medium hover:underline"
         >
           Editar
         </button>
         {cancha.disponible ? (
-          <button onClick={() => setMostrandoCierre(true)} className="text-xs text-[var(--rojo)] hover:underline">
+          <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
             Marcar no disponible
           </button>
         ) : (
-          <button onClick={reabrir} disabled={procesandoCierre} className="text-xs text-[var(--verde-oscuro)] hover:underline disabled:opacity-50">
+          <button onClick={reabrir} disabled={procesandoCierre} className="text-xs text-club hover:underline disabled:opacity-50">
             Reabrir
           </button>
         )}
