@@ -10,6 +10,8 @@ export type ProximoPartido = {
   rival: string
   instalacion: string | null
   tipoLiga: string | null
+  /** Temporada del equipo (issue #385) — la fila enlaza a su ficha de temporada, donde vive la gestión del partido (ModalPartido). */
+  temporadaId: string
 }
 
 /**
@@ -37,7 +39,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
       `select
          p.id, p.rival, p.es_local, p.lugar,
          e.fecha_hora,
-         eq.nombre as equipo_nombre, eq.tipo_liga,
+         eq.nombre as equipo_nombre, eq.tipo_liga, eq.temporada_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
        from partidos p
        join eventos e on e.id = p.evento_id
@@ -77,6 +79,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
       rival: p.rival,
       instalacion,
       tipoLiga: p.tipo_liga,
+      temporadaId: p.temporada_id,
     }
   })
 

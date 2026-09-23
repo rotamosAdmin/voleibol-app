@@ -283,6 +283,38 @@ duración usada para posicionar la tarjeta es una estimación fija
   tenía tratamiento móvil porque Admin no tenía navegación pensada para
   ese breakpoint.
 
+## Resumen
+
+**Estado:** Implementado (épica #377, integrado en la issue #385)
+
+- `/admin` (página de aterrizaje de Administración): cabecera con saludo
+  dinámico por franja horaria (`lib/saludoPorHora.ts`) + fecha larga de hoy.
+- Fila de 4 `KpiCard` (issue #379): Equipos activos (equipos de la
+  temporada activa, → `/admin/temporadas`), Entrenamientos hoy (→
+  `/admin/cuadrante`), Pabellones utilizados hoy (→ `/admin/pabellones`) y
+  Operaciones abiertas (→ `/admin/operaciones`, ya filtra a `abierta` por
+  defecto). "Entrenamientos hoy" y "Pabellones utilizados hoy" se derivan
+  de la misma agenda del día que pinta "Hoy en el club" — no son consultas
+  aparte.
+- "Hoy en el club" (issue #380): agenda del día (entrenamientos, partidos y
+  cancelaciones), sin navegación por fila — solo el CTA final a
+  `/admin/cuadrante`.
+- "Operaciones pendientes" (issue #381): conteo por tipo (incidencia,
+  alerta, solicitud, tarea) de lo abierto, cada fila enlaza a
+  `/admin/operaciones?tipo=<tipo>`.
+- "Próximos partidos" (issue #382): los dos siguientes partidos del club,
+  cada fila enlaza a `/admin/temporadas/{temporadaId}` del equipo del
+  partido — ahí vive "Gestión del partido" (`ModalPartido`), sin
+  auto-abrirlo. "Ver todos" enlaza a la ficha de la temporada activa
+  (`/admin/temporadas/{temporadaActivaId}`), no al listado general.
+- "Esta semana" (issue #383): carga semanal (lunes-domingo actual, no
+  navegable) de entrenamientos y partidos.
+- "Accesos rápidos" (issue #384): navegación estática a Temporadas,
+  Personas, Cuadrante y Estadísticas.
+- Todos los datos (`lib/resumen/*.ts`) son admin-only (`es_admin()` en
+  SQL); sin ruta nueva creada por la integración — todos los enlaces
+  reutilizan pantallas ya existentes.
+
 ## Página 404
 
 **Estado:** Implementado (issue #310)
@@ -716,14 +748,14 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
 - Estado vacío con `EmptyState` (bandeja sin operaciones, o sin resultados
   para el tipo/filtros elegidos)
 - `?tipo=<incidencia|tarea|alerta|solicitud>` en la URL preselecciona esa
-  pestaña al cargar (issue #381: enlaces desde el futuro bloque "Operaciones
-  pendientes" del Resumen — `SegmentTabs` seguía siendo solo estado de React
-  hasta ahora); un valor desconocido cae a "Todas" sin romper
+  pestaña al cargar (issue #381: enlaces desde el bloque "Operaciones
+  pendientes" del Resumen, integrado en la issue #385 — `SegmentTabs`
+  seguía siendo solo estado de React hasta la #381); un valor desconocido
+  cae a "Todas" sin romper
 - Enlace en `AdminSidebar` (desktop/tablet) y en `/admin/mas` (móvil); el
-  dashboard de Resumen (`/admin`) ya no muestra el contador de "Operaciones
-  abiertas" desde la issue #378 (pasó a ser solo cabecera + EmptyState de
-  "en construcción" — el contador vuelve con la sub-issue que reintroduzca
-  los KPIs del mockup)
+  dashboard de Resumen (`/admin`, épica #377, integrado en la issue #385)
+  vuelve a mostrar el contador de "Operaciones abiertas" (KPI, enlaza a
+  `/admin/operaciones`) junto al resto de KPIs y bloques del mockup
 
 Filas `tipo = 'incidencia'` llegan sincronizadas desde `incidencias` vía
 trigger (issue #332); filas `tipo = 'tarea'` (issue #334) se insertan ya

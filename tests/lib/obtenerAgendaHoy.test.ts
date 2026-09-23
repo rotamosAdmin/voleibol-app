@@ -208,4 +208,50 @@ describe('obtenerAgendaHoy', () => {
     expect(posTarde).toBeGreaterThanOrEqual(0)
     expect(posTemprano).toBeLessThan(posTarde)
   })
+
+  it('una entrada recurrente incluye el pabellonId de su cancha (issue #385, KPI "Pabellones utilizados hoy")', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+    limpieza.pabellon(pabellonId)
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { diaSemana } = fechaHoyEnZonaClub()
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: diaSemana,
+      hora_inicio: '09:00',
+      duracion_minutos: 60,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ pabellonId })
+  })
+
+  it('una entrada sin cancha asignada tiene pabellonId null', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        fecha_hora: construirFechaHora(hoy, '09:15'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada).toMatchObject({ pabellonId: null })
+  })
 })

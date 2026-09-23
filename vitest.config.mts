@@ -26,10 +26,30 @@ export default defineConfig({
           // lib/db/pool.ts crea su propio Pool, y con hasta 8 hilos en
           // paralelo (uno por CPU) eso multiplicaba conexiones contra el
           // Postgres local (sin pooler en local) hasta acercarse a
-          // max_connections. maxWorkers más abajo ataca la causa; este
-          // valor queda como colchón adicional, no como el fix principal.
+          // max_connections.
           testTimeout: 20000,
-          maxWorkers: 3,
+          // `maxWorkers: 1` (antes 3, issue #385): varios ficheros de
+          // tests/lib/*.test.ts leen un agregado GLOBAL sin filtrar por
+          // equipo (ej. obtenerResumenSemanal, obtenerEquiposActivos,
+          // obtenerProximosPartidos — ver sus propios comentarios) en dos
+          // instantes distintos ("antes"/"después") y comparan la
+          // diferencia exacta. Con más de un worker, otro fichero
+          // ejecutándose en paralelo puede crear o borrar en ese hueco un
+          // horario/equipo que también cuenta para ese mismo agregado (p.
+          // ej. cualquier horario recurrente de lunes, sin límite temporal
+          // superior, afecta a CUALQUIER semana que se consulte, no solo a
+          // "la semana actual") y el delta deja de cuadrar en cualquier
+          // dirección — visto repetidas veces en CI pese a intentos previos
+          // de aislar la fecha de prueba (PR de la issue #383, y de nuevo
+          // en la #385). Con un solo worker, los ficheros de test
+          // nunca se solapan y esta clase de fallo deja de ser posible, no
+          // solo menos probable — el coste medido es +57s (77s → 135s) en
+          // la suite completa de "integracion", que se acepta a cambio de
+          // no volver a investigar el mismo fallo intermitente. Si en el
+          // futuro se necesita paralelismo de nuevo, la alternativa real es
+          // aislamiento transaccional por test (rollback automático), no
+          // otro ajuste puntual de fecha/delta en un test concreto.
+          maxWorkers: 1,
           // Vitest 5 exige `sequence.groupOrder` distinto entre proyectos
           // si tienen `maxWorkers` distinto (si no, error "different
           // maxWorkers but same groupOrder"). Efecto colateral que además

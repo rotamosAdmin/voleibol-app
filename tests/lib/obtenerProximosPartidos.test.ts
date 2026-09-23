@@ -102,6 +102,9 @@ describe('obtenerProximosPartidos', () => {
     const horaEsperada = new Date(fechaHoraISO).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     expect(partido).toMatchObject({ hora: horaEsperada, rival: 'Leganés', tipoLiga: 'federado' })
     expect(partido!.instalacion).toBeTruthy()
+
+    const { data: equipo } = await admin.from('equipos').select('temporada_id').eq('id', equipoId).single()
+    expect(partido!.temporadaId).toBe(equipo!.temporada_id)
   })
 
   it('un partido de visitante usa el lugar libre como instalación', async () => {

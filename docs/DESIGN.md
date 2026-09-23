@@ -479,6 +479,10 @@ Operaciones abiertas).
 * `ChevronRight` a la derecha, solo si la tarjeta es clicable (`href` u
   `onClick`) — color `text-secondary`, no verde institucional (difiere del
   chevron de `DataCard`, pero así lo marca el mockup contractual).
+* El título envuelve en varias líneas si no cabe (issue #385: el mockup
+  móvil, con 2 tarjetas por fila, deja "Pabellones utilizados hoy" en dos
+  líneas mientras el resto de tarjetas de esa fila crecen a la misma
+  altura por el propio grid) — nunca `truncate`.
 
 ### Estados
 
@@ -625,6 +629,33 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
 
 ## Resumen (épica #377)
 
+Integrado en `app/admin/page.tsx` (issue #385, cierra la épica). Composición
+en desktop/tablet: grid de 2 columnas con posición explícita
+(`row-start`/`col-start`/`row-span` de Tailwind) por bloque, en vez de dos
+columnas anidadas — así el mismo orden de DOM sirve también para el
+apilado en móvil, sin duplicar marcado por breakpoint. Izquierda:
+`BloqueHoyEnElClub` (fila 1, ocupa 2 filas) y debajo `BloqueAccesosRapidos`
+(fila 3) — a la misma altura que `BloqueResumenSemanal` en la columna
+derecha, no a todo el ancho, tal como muestra el mockup. Como
+`BloqueAccesosRapidos` tiene menos altura que `BloqueResumenSemanal`,
+lleva `self-end` en su celda para anclarse abajo (bordes inferiores
+alineados) en vez de quedar pegado arriba. Derecha:
+`BloqueOperacionesPendientes` (fila 1), `BloqueProximosPartidos` (fila 2) y
+`BloqueResumenSemanal` (fila 3). En móvil se apila en una sola columna, en
+el orden del DOM: Hoy en el club, Operaciones pendientes, Próximos
+partidos, Esta semana, Accesos rápidos. La fila de KPI es un grid 2×2 en
+móvil y 1×4 en desktop/tablet.
+
+Hrefs de los 4 `KpiCard` (issue #385, ninguno crea ruta nueva): Equipos
+activos → `/admin/temporadas`; Entrenamientos hoy → `/admin/cuadrante`
+(resuelve a la semana y "Hoy" actuales por defecto, sin parámetro);
+Pabellones utilizados hoy → `/admin/pabellones`; Operaciones abiertas →
+`/admin/operaciones` (por defecto ya filtra a `estado = 'abierta'`).
+"Entrenamientos hoy" y "Pabellones utilizados hoy" se calculan a partir de
+la misma agenda de `obtenerAgendaHoy` que pinta `BloqueHoyEnElClub` (mismo
+total que su badge "N sesiones"; pabellones cuenta distintos `pabellonId`
+entre las entradas no canceladas), en vez de lanzar consultas propias.
+
 * public/components/kpis.png (KpiCard, issue #379)
 * public/components/hoyEnElClub.png (BloqueHoyEnElClub, issue #380): cabecera
   propia (no `InfoBlock`) — icono `CalendarDays` en caja verde sólida,
@@ -639,9 +670,8 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   filas — se muestran todas las sesiones de hoy dentro de un contenedor con
   scroll interno (`max-h` + `overflow-y-auto`) para no descontrolar la
   altura del Resumen en días muy cargados. CTA final "Ver todo el cuadrante
-  de hoy" enlaza a `/admin/cuadrante` (ya resalta "Hoy"). Aún no integrado
-  en `app/admin/page.tsx` — solo en `app/design-system` hasta la
-  integración (issue #385), mismo criterio que KpiCard.
+  de hoy" enlaza a `/admin/cuadrante` (ya resalta "Hoy"). Integrado en
+  `app/admin/page.tsx` (issue #385).
 * public/components/operacionesPendientes.png (`BloqueOperacionesPendientes`,
   issue #381): el mockup muestra tres filas inventadas
   ("cancelaciones"/"reasignaciones"/"incidencias") que no existen como
@@ -661,8 +691,7 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   `?tipo=` en esa página/`OperacionesExplorer`, que antes solo filtraba por
   estado interno de React); CTA final "Ir a operaciones" con `ArrowRight`
   (no `ChevronRight`, a diferencia de "Hoy en el club" — así lo pide este
-  mockup). Aún no integrado en `app/admin/page.tsx` — solo en
-  `app/design-system` hasta la integración (issue #385).
+  mockup). Integrado en `app/admin/page.tsx` (issue #385).
 * public/components/proximos_partidos.png (`BloqueProximosPartidos`, issue
   #382): el mockup rotula el badge de cada fila "Liga"/"Amistoso", una
   distinción que no existe en `partidos`. Por decisión explícita del
@@ -675,16 +704,23 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   `ChevronRight` (entra en una pantalla, no una acción — criterio de
   iconografía de CLAUDE.md). Esa pantalla de listado de partidos aún no
   existe (issue #396 en el backlog, pendiente de refinar) — mientras tanto
-  el `hrefVerTodos` apunta a `/admin/temporadas` (temporada activa),
-  decisión explícita del usuario. Cada fila: chip de fecha (día de la semana corto +
+  el `hrefVerTodos` apunta a la ficha de la temporada activa
+  (`/admin/temporadas/{temporadaActivaId}`, resuelto por
+  `obtenerEquiposActivos`, con fallback a `/admin/temporadas` si no hay
+  ninguna temporada activa), no al listado general de temporadas — así
+  llega directo a la sección "Partidos" de esa ficha. Cada fila: chip de fecha (día de la semana corto +
   día + mes corto, sin icono, tal como el mockup), equipo vs rival, hora
   (`Clock`) e instalación (`MapPin`, pabellón+cancha si es local, `lugar`
   libre si es visitante) y el badge de tipo al final. Solo los dos próximos
   partidos del club (sin filtrar por equipo), excluyendo `estado =
   'cancelado'` — `obtenerProximosPartidos` (`lib/resumen/`) ya acota el
-  límite, el componente no filtra nada por su cuenta. Aún no integrado en
-  `app/admin/page.tsx` — solo en `app/design-system` hasta la integración
-  (issue #385).
+  límite, el componente no filtra nada por su cuenta. Integrado en
+  `app/admin/page.tsx` (issue #385): cada fila enlaza además a
+  `/admin/temporadas/{temporadaId}` (equipo del partido) — ahí vive
+  "Gestión del partido" (`PartidosDeTemporada`/`ModalPartido`), sin
+  auto-abrir el modal, decisión explícita del usuario. Sin `ChevronRight`
+  en la fila (a diferencia de `BloqueOperacionesPendientes`), el mockup no
+  lo muestra ahí.
 * public/components/resumenSemanal.png (`BloqueResumenSemanal`, issue #383):
   no es navegable (sin flechas de semana anterior/siguiente) — siempre la
   semana natural (lunes-domingo) que contiene "hoy", igual que pide la
@@ -701,8 +737,7 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   `VolleyballIcon` respectivamente. `VolleyballIcon` en vez del escudo del
   club del mockup — mismo criterio ya fijado por `BloqueProximosPartidos`
   (issue #382) para el concepto "partido" en esta épica, en vez de crear un
-  asset nuevo de un solo uso. Aún no integrado en `app/admin/page.tsx` —
-  solo en `app/design-system` hasta la integración (issue #385).
+  asset nuevo de un solo uso. Integrado en `app/admin/page.tsx` (issue #385).
 * public/components/accesosRapidos.png (`BloqueAccesosRapidos`, issue #384):
   cabecera propia + título "Accesos rápidos" en Inter sin mayúsculas, mismo
   criterio ligero que el resto de bloques de Resumen. El mockup usa `Zap`
@@ -718,5 +753,4 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   (Estadísticas) — en vez de inventar iconografía nueva. Tarjetas de igual
   tamaño, sin `ChevronRight`: toda la tarjeta es el enlace, así lo muestra
   el mockup. Navegación estática a módulos ya existentes, sin datos de base
-  de datos. Aún no integrado en `app/admin/page.tsx` — solo en
-  `app/design-system` hasta la integración (issue #385).
+  de datos. Integrado en `app/admin/page.tsx` (issue #385).

@@ -202,13 +202,13 @@ export default function PaginaDesignSystem() {
               fechaLarga="Lunes, 22 de septiembre"
               hrefCuadrante="#"
               entradas={[
-                { id: '1', inicioMinutos: 16 * 60, horaInicio: '16:00', horaFin: '17:30', equipoNombre: 'Infantil A', lugar: 'Kike Blas 1', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
-                { id: '2', inicioMinutos: 17 * 60, horaInicio: '17:00', horaFin: '18:30', equipoNombre: 'Alevín Femenino', lugar: 'Kike Blas 2', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
-                { id: '3', inicioMinutos: 18 * 60, horaInicio: '18:00', horaFin: '19:30', equipoNombre: 'Cadete Masculino', lugar: 'Príncipe de Asturias', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
-                { id: '4', inicioMinutos: 19 * 60, horaInicio: '19:00', horaFin: '20:30', equipoNombre: 'Juvenil Verde', lugar: 'Kike Blas 1', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
-                { id: '5', inicioMinutos: 19 * 60 + 30, horaInicio: '19:30', horaFin: '21:00', equipoNombre: 'Cadete Negro', lugar: 'Príncipe de Asturias', tipo: 'partido', detalle: 'Partido vs Leganés' },
-                { id: '6', inicioMinutos: 20 * 60, horaInicio: '20:00', horaFin: '21:30', equipoNombre: 'Juvenil Femenino', lugar: 'Kike Blas 2', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
-                { id: '7', inicioMinutos: 21 * 60, horaInicio: '21:00', horaFin: '22:00', equipoNombre: 'Senior', lugar: 'Kike Blas 1', tipo: 'cancelado', detalle: 'Entrenamiento cancelado' },
+                { id: '1', inicioMinutos: 16 * 60, horaInicio: '16:00', horaFin: '17:30', equipoNombre: 'Infantil A', lugar: 'Kike Blas 1', pabellonId: 'kike-blas', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '2', inicioMinutos: 17 * 60, horaInicio: '17:00', horaFin: '18:30', equipoNombre: 'Alevín Femenino', lugar: 'Kike Blas 2', pabellonId: 'kike-blas', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '3', inicioMinutos: 18 * 60, horaInicio: '18:00', horaFin: '19:30', equipoNombre: 'Cadete Masculino', lugar: 'Príncipe de Asturias', pabellonId: 'principe-asturias', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '4', inicioMinutos: 19 * 60, horaInicio: '19:00', horaFin: '20:30', equipoNombre: 'Juvenil Verde', lugar: 'Kike Blas 1', pabellonId: 'kike-blas', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '5', inicioMinutos: 19 * 60 + 30, horaInicio: '19:30', horaFin: '21:00', equipoNombre: 'Cadete Negro', lugar: 'Príncipe de Asturias', pabellonId: 'principe-asturias', tipo: 'partido', detalle: 'Partido vs Leganés' },
+                { id: '6', inicioMinutos: 20 * 60, horaInicio: '20:00', horaFin: '21:30', equipoNombre: 'Juvenil Femenino', lugar: 'Kike Blas 2', pabellonId: 'kike-blas', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
+                { id: '7', inicioMinutos: 21 * 60, horaInicio: '21:00', horaFin: '22:00', equipoNombre: 'Senior', lugar: 'Kike Blas 1', pabellonId: 'kike-blas', tipo: 'cancelado', detalle: 'Entrenamiento cancelado' },
               ]}
             />
           </div>
@@ -230,8 +230,8 @@ export default function PaginaDesignSystem() {
             <BloqueProximosPartidos
               hrefVerTodos="#"
               partidos={[
-                { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado' },
-                { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads' },
+                { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado', temporadaId: 'demo' },
+                { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads', temporadaId: 'demo' },
               ]}
             />
           </div>

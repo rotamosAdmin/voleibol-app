@@ -9,14 +9,24 @@ import { construirFechaHora } from '@/lib/zonaHoraria'
 // "esta semana" real: evita que el total semanal (sin filtro por equipo,
 // club entero) compita con datos de otros ficheros que sí usan la semana
 // actual, mismo problema de fondo que documenta `obtenerProximosPartidos.test.ts`.
-// Sigue sin ser un aislamiento perfecto: en CI (base siempre nueva, pero
-// con los ficheros de test corriendo en paralelo) otro fichero puede tener
-// en vuelo, en el instante exacto de esta consulta, un horario/evento de
-// prueba que también cae en esta semana (bugfix visto en la PR de la issue
-// #383: los tests de entrenamiento puntual/partido fallaban en CI con un
-// conteo mayor al esperado pese a pasar siempre en local). Por eso cada
-// aserción de conteo de aquí en adelante compara un "antes"/"después"
-// (delta), nunca un cero o total absoluto.
+// Cada aserción de conteo de aquí en adelante compara un "antes"/"después"
+// (delta), nunca un cero o total absoluto — necesario porque el "antes" de
+// esta base de datos compartida nunca es realmente cero.
+//
+// Esto solo, sin embargo, NO bastaba: incluso con la fecha fija, otro
+// fichero ejecutándose EN PARALELO podía crear o borrar (su propio
+// `afterEach`) un horario recurrente de lunes en el hueco exacto entre el
+// "antes" y el "después" — un horario recurrente no tiene límite temporal
+// superior, así que cualquiera creado por cualquier fichero, para
+// cualquier semana, cuenta también aquí. Visto repetidas veces en CI pese
+// a este aislamiento de fecha (bugfix de la PR de la issue #383, y de
+// nuevo en la #385). La causa real era el paralelismo entre ficheros, no
+// la fecha elegida — arreglado en `vitest.config.mts` (`maxWorkers: 1` del
+// proyecto "integracion", issue #385): con un solo worker, ningún otro
+// fichero corre a la vez que este, así que el delta ya no puede
+// descuadrarse por una carrera. No añadir más lógica de reintento o de
+// fecha "más aislada" aquí si este test vuelve a fallar — revisar primero
+// `maxWorkers` en vitest.config.mts.
 const INICIO_SEMANA_PRUEBA = '2024-01-08'
 const LUNES = '2024-01-08'
 const MIERCOLES = '2024-01-10'
