@@ -663,3 +663,25 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
   (no `ChevronRight`, a diferencia de "Hoy en el club" — así lo pide este
   mockup). Aún no integrado en `app/admin/page.tsx` — solo en
   `app/design-system` hasta la integración (issue #385).
+* public/components/proximos_partidos.png (`BloqueProximosPartidos`, issue
+  #382): el mockup rotula el badge de cada fila "Liga"/"Amistoso", una
+  distinción que no existe en `partidos`. Por decisión explícita del
+  usuario, el badge muestra el `tipo_liga` real del EQUIPO (Federado/ADS/
+  Nacional/Adultos, catálogo `TIPOS_LIGA` de `lib/clasificacionEquipos.ts`),
+  reutilizando `etiquetaDe`/`claseTipoLiga` tal cual se usan ya en la ficha
+  de equipo, en vez de inventar un criterio nuevo. Cabecera propia (icono
+  `VolleyballIcon` suelto, sin caja, + título en Inter sin mayúsculas, mismo
+  criterio ligero que el resto de bloques de Resumen) con "Ver todos" +
+  `ChevronRight` (entra en una pantalla, no una acción — criterio de
+  iconografía de CLAUDE.md). Esa pantalla de listado de partidos aún no
+  existe (issue #396 en el backlog, pendiente de refinar) — mientras tanto
+  el `hrefVerTodos` apunta a `/admin/temporadas` (temporada activa),
+  decisión explícita del usuario. Cada fila: chip de fecha (día de la semana corto +
+  día + mes corto, sin icono, tal como el mockup), equipo vs rival, hora
+  (`Clock`) e instalación (`MapPin`, pabellón+cancha si es local, `lugar`
+  libre si es visitante) y el badge de tipo al final. Solo los dos próximos
+  partidos del club (sin filtrar por equipo), excluyendo `estado =
+  'cancelado'` — `obtenerProximosPartidos` (`lib/resumen/`) ya acota el
+  límite, el componente no filtra nada por su cuenta. Aún no integrado en
+  `app/admin/page.tsx` — solo en `app/design-system` hasta la integración
+  (issue #385).

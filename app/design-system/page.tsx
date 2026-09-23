@@ -16,6 +16,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import KpiCard from '@/components/ui/KpiCard'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
+import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -217,6 +218,19 @@ export default function PaginaDesignSystem() {
             <BloqueOperacionesPendientes
               hrefOperaciones="#"
               conteo={{ incidencia: 4, alerta: 2, solicitud: 1, tarea: 2 }}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Próximos partidos</h2>
+          <div className="max-w-2xl">
+            <BloqueProximosPartidos
+              hrefVerTodos="#"
+              partidos={[
+                { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado' },
+                { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads' },
+              ]}
             />
           </div>
         </section>
