@@ -174,12 +174,28 @@ describe('FMVBAdapter.getFixtures', () => {
 })
 
 describe('FMVBAdapter.getResults', () => {
-  it('reporta finalizado según el campo del partido, solo para el club propio', async () => {
+  // Issue #391: FMVB no expone un campo de estado directo — se deriva de
+  // "hora"/"finalizado"/"esAplazado", con "hora" a las 00:00 (sin programar
+  // todavía) por delante de los otros dos campos.
+  it('mapea el estado de cada partido del club propio según hora/finalizado/esAplazado', async () => {
     mockFetchConRespuestas({
       'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
       'competiciones/getPartidosByJornada?jornadaId=40506': [
         {
-          id: 57009,
+          id: 57001, // confirmado: hora publicada, no finalizado, no aplazado
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'RIVAL',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: false,
+          esAplazado: false,
+        },
+        {
+          id: 57002, // finalizado
           fecha: '03/10/2026',
           hora: '9:30',
           pabellon: 'X',
@@ -189,6 +205,47 @@ describe('FMVBAdapter.getResults', () => {
           clubLocalId: '30',
           clubVisitanteId: '21',
           finalizado: true,
+          esAplazado: false,
+        },
+        {
+          id: 57003, // aplazado
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'RIVAL',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: false,
+          esAplazado: true,
+        },
+        {
+          id: 57004, // pendiente_programacion: hora 00:00 prevalece aunque finalizado/esAplazado sean false
+          fecha: '04/10/2026',
+          hora: '0:00',
+          pabellon: '',
+          direccion: '',
+          equipo_local: 'CV COLLADO VILLALBA  A',
+          equipo_visitante: 'OTRO EQUIPO',
+          clubLocalId: '21',
+          clubVisitanteId: '99',
+          finalizado: false,
+          esAplazado: false,
+        },
+        {
+          // Partido ajeno al club (ni local ni visitante): debe filtrarse.
+          id: 57005,
+          fecha: '03/10/2026',
+          hora: '12:00',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'CVLEGANES.COM A A',
+          equipo_visitante: 'CUV ALCORCÓN AZUL',
+          clubLocalId: '27',
+          clubVisitanteId: '22',
+          finalizado: false,
+          esAplazado: false,
         },
       ],
     })
@@ -196,7 +253,12 @@ describe('FMVBAdapter.getResults', () => {
     const adapter = new FMVBAdapter()
     const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
 
-    expect(resultados).toEqual([{ externalId: '57009', finalizado: true }])
+    expect(resultados).toEqual([
+      { externalId: '57001', estado: 'confirmado' },
+      { externalId: '57002', estado: 'finalizado' },
+      { externalId: '57003', estado: 'aplazado' },
+      { externalId: '57004', estado: 'pendiente_programacion' },
+    ])
   })
 })
 
