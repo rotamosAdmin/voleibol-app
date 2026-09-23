@@ -1,6 +1,8 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import PageHeader from '@/components/ui/PageHeader'
+import ReasignacionesExplorer, { type Entrenador, type FilaHistorial } from './ReasignacionesExplorer'
 
 function sumarDias(fechaISO: string, n: number): string {
   const d = new Date(`${fechaISO}T12:00:00`)
@@ -10,17 +12,6 @@ function sumarDias(fechaISO: string, n: number): string {
 
 function primerDiaDelMes(fechaISO: string) {
   return fechaISO.slice(0, 8) + '01'
-}
-
-type Entrenador = { id: string; nombre: string }
-type FilaHistorial = {
-  id: string
-  fecha_hora: string
-  equipo_nombre: string | null
-  anterior_id: string | null
-  anterior_nombre: string | null
-  nuevo_nombre: string | null
-  reasignado_por_nombre: string | null
 }
 
 export default async function PaginaReasignaciones({
@@ -76,81 +67,18 @@ export default async function PaginaReasignaciones({
       }, usuarioId)
     : { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'No autenticado' }
 
-  // Ranking: quién cede entrenamientos con más frecuencia (aparece como
-  // "anterior", es decir, se lo han quitado a él/ella)
-  const conteoPorEntrenador = new Map<string, { nombre: string; total: number }>()
-  for (const fila of historial) {
-    if (!fila.anterior_id) continue
-    const actual = conteoPorEntrenador.get(fila.anterior_id) ?? { nombre: fila.anterior_nombre ?? '—', total: 0 }
-    actual.total += 1
-    conteoPorEntrenador.set(fila.anterior_id, actual)
-  }
-  const ranking = [...conteoPorEntrenador.values()].sort((a, b) => b.total - a.total)
-  const maxRanking = ranking[0]?.total ?? 1
-
   return (
     <div>
-      <h2 className="font-display uppercase tracking-wide font-semibold text-ink mb-4">Reasignaciones</h2>
+      <PageHeader titulo="Reasignaciones" subtitulo="Historial de entrenamientos cedidos a otro entrenador, por periodo" />
 
-      <form method="GET" className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end mb-6">
-        <div>
-          <label className="block text-xs text-gray-600 mb-1">Desde</label>
-          <input type="date" name="desde" defaultValue={desde} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs text-gray-600 mb-1">Hasta</label>
-          <input type="date" name="hasta" defaultValue={hasta} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs text-gray-600 mb-1">Entrenador (implicado)</label>
-          <select name="entrenador" defaultValue={entrenadorFiltro} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
-            <option value="">Todos</option>
-            {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
-          </select>
-        </div>
-        <button type="submit" className="bg-club text-white hover:bg-club/90 transition-colors rounded-md px-4 py-2 text-sm font-medium">
-          Filtrar
-        </button>
-      </form>
-
-      {error && <p className="text-sm text-danger mb-4">No se ha podido cargar el histórico: {error}</p>}
-
-      <p className="text-sm font-medium mb-2">Quién cede entrenamientos con más frecuencia</p>
-      <div className="bg-white border border-[#DCEAD1] rounded-xl p-4 mb-8">
-        {ranking.length === 0 && <p className="text-sm text-gray-400">Sin reasignaciones en este periodo.</p>}
-        {ranking.map((r) => (
-          <div key={r.nombre} className="mb-3 last:mb-0">
-            <div className="flex justify-between text-sm mb-1">
-              <span>{r.nombre}</span>
-              <span className="text-gray-500">{r.total}</span>
-            </div>
-            <div className="bg-gray-100 rounded h-2">
-              <div className="bg-amber-400 h-2 rounded" style={{ width: `${(r.total / maxRanking) * 100}%` }} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <p className="text-sm font-medium mb-2">Historial completo</p>
-      <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
-        {!error && historial.length === 0 && (
-          <p className="p-4 text-sm text-gray-400">No hay reasignaciones con estos filtros.</p>
-        )}
-        {historial.map((fila) => (
-          <div key={fila.id} className="p-4 text-sm">
-            <div className="flex justify-between items-center mb-1">
-              <span className="font-medium">{fila.equipo_nombre ?? '—'}</span>
-              <span className="text-xs text-gray-400">
-                {new Date(fila.fecha_hora).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
-              </span>
-            </div>
-            <p className="text-gray-600">
-              {fila.anterior_nombre ?? 'Sin entrenador previo'} → <span className="font-medium">{fila.nuevo_nombre ?? '—'}</span>
-            </p>
-            <p className="text-xs text-gray-400 mt-0.5">Reasignado por {fila.reasignado_por_nombre ?? '—'}</p>
-          </div>
-        ))}
-      </div>
+      <ReasignacionesExplorer
+        desde={desde}
+        hasta={hasta}
+        entrenadorFiltro={entrenadorFiltro}
+        entrenadores={entrenadores}
+        historial={historial}
+        error={error}
+      />
     </div>
   )
 }
