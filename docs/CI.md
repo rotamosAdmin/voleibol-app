@@ -94,6 +94,22 @@ version:
 
 ---
 
+## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)
+
+`supabase start` descarga sus imágenes (`ghcr.io/supabase/*`) sin
+autenticar. Los runners de GitHub Actions comparten rangos de IP entre
+miles de jobs simultáneos de todo GitHub, así que el límite anónimo de
+ghcr.io se agota de forma intermitente y el paso "Levantar Supabase local"
+falla con `Error response from daemon: toomanyrequests: ...` — no es un
+fallo de este proyecto ni de sus tests, y un re-run suele bastar.
+
+El workflow autentica con `docker login ghcr.io` usando el `GITHUB_TOKEN`
+del propio run (paso "Autenticar contra ghcr.io", antes de "Levantar
+Supabase local") para usar la cuota asociada al token en vez de la cuota
+anónima compartida.
+
+---
+
 ## Motivo
 
 Evitar divergencias entre:
