@@ -24,7 +24,7 @@ function minutosAHora(totalMinutos: number): string {
 const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
   pendiente: { texto: 'Pendiente', clase: 'bg-blue-50 text-blue-700' },
   en_curso: { texto: 'En curso', clase: 'bg-blue-50 text-blue-700' },
-  finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-gray-500' },
+  finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-text-secondary' },
   cancelada: { texto: 'Cancelado', clase: 'bg-danger/10 text-danger' },
 }
 
@@ -192,19 +192,19 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
   return (
     <div>
-      <Link href={`/admin/temporadas/${temporadaId}/equipos`} className="text-xs text-gray-500 hover:underline">← Volver a equipos</Link>
+      <Link href={`/admin/temporadas/${temporadaId}/equipos`} className="text-xs text-text-secondary hover:underline">← Volver a equipos</Link>
 
       <div className="flex items-center gap-2 flex-wrap mt-2 mb-1">
         <h2 className="font-display uppercase tracking-wide font-semibold text-ink">{equipo.nombre}</h2>
         <span className={`text-xs rounded-md px-2 py-0.5 ${claseTipoLiga(equipo.tipo_liga)}`}>
           {etiquetaDe(TIPOS_LIGA, equipo.tipo_liga)}
         </span>
-        <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
-        <span className="text-xs bg-gray-100 text-gray-600 rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
+        <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
+        <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
       </div>
 
       <div className="mb-6">
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-text-secondary">
           Entrenador principal: <span className="font-medium">{(equipo as any).entrenador_principal?.nombre ?? 'Sin asignar'}</span>
           {(equipo as any).entrenador_secundario?.nombre && (
             <> · Segundo: <span className="font-medium">{(equipo as any).entrenador_secundario.nombre}</span></>
@@ -228,7 +228,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <p className="text-sm font-medium mb-2">Horario de entrenamiento planificado</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y mb-2">
         {(!horarios || horarios.length === 0) && (
-          <p className="p-4 text-sm text-gray-400">Este equipo todavía no tiene horarios planificados configurados.</p>
+          <p className="p-4 text-sm text-text-secondary">Este equipo todavía no tiene horarios planificados configurados.</p>
         )}
         {/* Issue #261: un par fusionado (issue #259) se presenta como una
             única fila — el horario con el id "menor" hace de principal
@@ -265,7 +265,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           entrenadorPrincipalId={equipo.entrenador_principal_id}
           entrenadorSecundarioId={equipo.entrenador_secundario_id}
         />
-        <Link href="/admin/cuadrante" className="block text-xs text-gray-400 mt-2 hover:underline">
+        <Link href="/admin/cuadrante" className="block text-xs text-text-secondary mt-2 hover:underline">
           Ver el cuadrante completo del día →
         </Link>
       </div>
@@ -273,10 +273,10 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <p className="text-sm font-medium mb-2">Entrenamientos puntuales</p>
       <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
         {(!puntuales || puntuales.length === 0) && (
-          <p className="p-4 text-sm text-gray-400">No hay entrenamientos puntuales registrados para este equipo.</p>
+          <p className="p-4 text-sm text-text-secondary">No hay entrenamientos puntuales registrados para este equipo.</p>
         )}
         {puntuales?.map((s: any) => {
-          const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-gray-100 text-gray-500' }
+          const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-gray-100 text-text-secondary' }
           const fechaHora = new Date(s.fecha_hora)
           const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
           const horaFinTexto = s.duracion_minutos

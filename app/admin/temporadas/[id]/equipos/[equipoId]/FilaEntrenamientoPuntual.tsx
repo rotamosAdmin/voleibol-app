@@ -52,13 +52,13 @@ export default function FilaEntrenamientoPuntual({
       <div>
         <span className="block">{fechaHoraTexto}</span>
         {duracionMin && (
-          <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+          <span className="text-[10px] text-text-secondary bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
             {duracionMin} min
           </span>
         )}
       </div>
-      <span className="text-gray-500">{nombreUbicacion}</span>
-      <span className="text-gray-700">{nombreEntrenador}</span>
+      <span className="text-text-secondary">{nombreUbicacion}</span>
+      <span className="text-ink">{nombreEntrenador}</span>
       <span className={`text-xs rounded-md px-2 py-0.5 ${etiquetaClase}`}>{etiquetaTexto}</span>
       <div className="flex flex-col items-end shrink-0">
         <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">

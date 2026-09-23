@@ -222,7 +222,7 @@ export default function FormularioHorarioEquipo({
     return (
       <button
         onClick={() => setMostrar(true)}
-        className="text-xs text-gray-600 border border-dashed border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50"
+        className="text-xs text-text-secondary border border-dashed border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50"
       >
         + Añadir horario planificado
       </button>
@@ -233,7 +233,7 @@ export default function FormularioHorarioEquipo({
     <form onSubmit={crear} className="bg-gray-50 border border-gray-200 rounded-md p-3">
       <div className="flex flex-wrap gap-2 items-end">
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Día</label>
+          <label className="block text-xs text-text-secondary mb-1">Día</label>
           <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
             <option value="">Selecciona…</option>
             {DIAS_SEMANA.map((d) => <option key={d.valor} value={d.valor}>{d.etiqueta}</option>)}
@@ -241,12 +241,12 @@ export default function FormularioHorarioEquipo({
         </div>
 
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Hora</label>
+          <label className="block text-xs text-text-secondary mb-1">Hora</label>
           <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28" />
         </div>
 
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Hora fin</label>
+          <label className="block text-xs text-text-secondary mb-1">Hora fin</label>
           <input
             type="time"
             step={60}
@@ -257,7 +257,7 @@ export default function FormularioHorarioEquipo({
         </div>
 
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Pabellón</label>
+          <label className="block text-xs text-text-secondary mb-1">Pabellón</label>
           <select
             value={pabellonId}
             onChange={(e) => {
@@ -275,7 +275,7 @@ export default function FormularioHorarioEquipo({
 
         {canchasDelPabellon.length > 1 && (
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Cancha</label>
+            <label className="block text-xs text-text-secondary mb-1">Cancha</label>
             <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
               <option value="">Selecciona…</option>
               {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -284,7 +284,7 @@ export default function FormularioHorarioEquipo({
         )}
 
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Entrenador</label>
+          <label className="block text-xs text-text-secondary mb-1">Entrenador</label>
           <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
             <option value="">Selecciona…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
@@ -294,12 +294,12 @@ export default function FormularioHorarioEquipo({
         <button type="submit" disabled={guardando} className="text-sm bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
           {guardando ? 'Comprobando…' : 'Crear'}
         </button>
-        <button type="button" onClick={() => setMostrar(false)} className="text-xs text-gray-500">
+        <button type="button" onClick={() => setMostrar(false)} className="text-xs text-text-secondary">
           Cancelar
         </button>
       </div>
       {entrenadorPrincipalId && (
-        <p className="text-xs text-gray-400 mt-2">
+        <p className="text-xs text-text-secondary mt-2">
           El entrenador viene sugerido por defecto según el entrenador principal del equipo — puedes cambiarlo si este horario en concreto lo lleva otra persona.
         </p>
       )}

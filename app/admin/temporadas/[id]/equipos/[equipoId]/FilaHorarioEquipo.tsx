@@ -341,7 +341,7 @@ export default function FilaHorarioEquipo({
           <button onClick={guardar} disabled={procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
             Guardar
           </button>
-          <button onClick={() => setEditando(false)} className="text-xs text-gray-500">Cancelar</button>
+          <button onClick={() => setEditando(false)} className="text-xs text-text-secondary">Cancelar</button>
         </div>
         {error && <p className="text-xs text-danger mt-2">{error}</p>}
         {conflicto && (
@@ -375,16 +375,16 @@ export default function FilaHorarioEquipo({
     <div className="p-4 flex justify-between items-center text-sm gap-3">
       <div className="w-44 shrink-0">
         <span className="block">{nombreDia(horario.dia_semana)} {horaInicio}–{horaFinTexto}</span>
-        <span className="text-[10px] text-gray-400 bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+        <span className="text-[10px] text-text-secondary bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
           {duracionMin} min
         </span>
       </div>
-      <span className="text-gray-500 flex-1">{nombrePabellon}{nombreCanchaTexto ? ` · ${nombreCanchaTexto}` : ''}</span>
-      <span className="text-gray-700">{nombreEntrenador}</span>
+      <span className="text-text-secondary flex-1">{nombrePabellon}{nombreCanchaTexto ? ` · ${nombreCanchaTexto}` : ''}</span>
+      <span className="text-ink">{nombreEntrenador}</span>
       <div className="flex gap-2 shrink-0 ml-3">
-        <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">Editar</button>
+        <button onClick={() => setEditando(true)} className="text-xs text-text-secondary hover:underline">Editar</button>
         {horarioPareja && (
-          <button onClick={dividir} disabled={procesando} className="text-xs text-gray-600 hover:underline disabled:opacity-50">Dividir</button>
+          <button onClick={dividir} disabled={procesando} className="text-xs text-text-secondary hover:underline disabled:opacity-50">Dividir</button>
         )}
         <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">Borrar</button>
       </div>

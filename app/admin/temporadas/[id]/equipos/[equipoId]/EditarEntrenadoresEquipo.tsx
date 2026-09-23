@@ -40,7 +40,7 @@ export default function EditarEntrenadoresEquipo({
 
   if (!editando) {
     return (
-      <button onClick={() => setEditando(true)} className="text-xs text-gray-500 hover:underline">
+      <button onClick={() => setEditando(true)} className="text-xs text-text-secondary hover:underline">
         Editar entrenadores
       </button>
     )
@@ -50,14 +50,14 @@ export default function EditarEntrenadoresEquipo({
     <div className="bg-gray-50 border border-[#DCEAD1] rounded-xl p-3 mt-2">
       <div className="flex flex-wrap gap-3 items-end">
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Entrenador principal</label>
+          <label className="block text-xs text-text-secondary mb-1">Entrenador principal</label>
           <select value={principal} onChange={(e) => setPrincipal(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
             <option value="">Sin asignar</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs text-gray-500 mb-1">Segundo entrenador</label>
+          <label className="block text-xs text-text-secondary mb-1">Segundo entrenador</label>
           <select value={segundo} onChange={(e) => setSegundo(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
             <option value="">Sin asignar</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
@@ -66,7 +66,7 @@ export default function EditarEntrenadoresEquipo({
         <button onClick={guardar} disabled={guardando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
           {guardando ? 'Guardando…' : 'Guardar'}
         </button>
-        <button onClick={() => setEditando(false)} className="text-xs text-gray-500">Cancelar</button>
+        <button onClick={() => setEditando(false)} className="text-xs text-text-secondary">Cancelar</button>
       </div>
       {error && <p className="text-xs text-danger mt-2">{error}</p>}
     </div>
