@@ -9,6 +9,14 @@ import { construirFechaHora } from '@/lib/zonaHoraria'
 // "esta semana" real: evita que el total semanal (sin filtro por equipo,
 // club entero) compita con datos de otros ficheros que sí usan la semana
 // actual, mismo problema de fondo que documenta `obtenerProximosPartidos.test.ts`.
+// Sigue sin ser un aislamiento perfecto: en CI (base siempre nueva, pero
+// con los ficheros de test corriendo en paralelo) otro fichero puede tener
+// en vuelo, en el instante exacto de esta consulta, un horario/evento de
+// prueba que también cae en esta semana (bugfix visto en la PR de la issue
+// #383: los tests de entrenamiento puntual/partido fallaban en CI con un
+// conteo mayor al esperado pese a pasar siempre en local). Por eso cada
+// aserción de conteo de aquí en adelante compara un "antes"/"después"
+// (delta), nunca un cero o total absoluto.
 const INICIO_SEMANA_PRUEBA = '2024-01-08'
 const LUNES = '2024-01-08'
 const MIERCOLES = '2024-01-10'
@@ -130,6 +138,10 @@ describe('obtenerResumenSemanal', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
+    const { resumen: antes } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
+    const baseMiercoles = antes!.dias.find((d) => d.fecha === MIERCOLES)!.entrenamientos
+    const baseTotal = antes!.totalEntrenamientos
+
     const { data: evento } = await admin
       .from('eventos')
       .insert({
@@ -147,14 +159,17 @@ describe('obtenerResumenSemanal', () => {
 
     expect(error).toBeNull()
     const miercoles = resumen!.dias.find((d) => d.fecha === MIERCOLES)
-    expect(miercoles).toMatchObject({ letra: 'X', entrenamientos: 1 })
-    expect(resumen!.totalEntrenamientos).toBe(1)
+    expect(miercoles).toMatchObject({ letra: 'X', entrenamientos: baseMiercoles + 1 })
+    expect(resumen!.totalEntrenamientos).toBe(baseTotal + 1)
   })
 
   it('un entrenamiento puntual cancelado no cuenta', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
+    const { resumen: antes } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
+    const baseTotal = antes!.totalEntrenamientos
+
     const { data: evento } = await admin
       .from('eventos')
       .insert({
@@ -171,13 +186,16 @@ describe('obtenerResumenSemanal', () => {
     const { resumen, error } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
 
     expect(error).toBeNull()
-    expect(resumen!.totalEntrenamientos).toBe(0)
+    expect(resumen!.totalEntrenamientos).toBe(baseTotal)
   })
 
   it('cuenta los partidos no cancelados de toda la semana, excluyendo los cancelados', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
+    const { resumen: antes } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
+    const baseTotalPartidos = antes!.totalPartidos
+
     const { data: eventoOk } = await admin
       .from('eventos')
       .insert({
@@ -209,7 +227,7 @@ describe('obtenerResumenSemanal', () => {
     const { resumen, error } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
 
     expect(error).toBeNull()
-    expect(resumen!.totalPartidos).toBe(1)
+    expect(resumen!.totalPartidos).toBe(baseTotalPartidos + 1)
   })
 
   it('con una semana histórica ningún día se marca como hoy', async () => {
