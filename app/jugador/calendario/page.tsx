@@ -3,8 +3,10 @@ import { CalendarDays } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import WeekGrid from '@/components/ui/WeekGrid'
+import TrainingCard from '@/components/ui/TrainingCard'
 import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
+import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
@@ -36,8 +38,35 @@ export default async function PaginaCalendarioJugador({
     `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
     ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
 
-  const { dias, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId)
-  const hayEntrenamientos = dias.some((d) => d.eventos.length > 0)
+  const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId)
+  const hayEntrenamientos = diasDatos.some((d) => d.eventos.length > 0)
+  const dias = diasDatos.map((d) => ({
+    fecha: d.fecha,
+    esHoy: d.esHoy,
+    esFinDeSemana: d.esFinDeSemana,
+    etiqueta: <EtiquetaDiaCuadrante fecha={d.fecha} esHoy={d.esHoy} />,
+    eventos: d.eventos.map((e) => ({
+      id: e.id,
+      inicioMinutos: e.inicioMinutos,
+      finMinutos: e.finMinutos,
+      contenido: (
+        <TrainingCard
+          horaInicio={e.horaInicio}
+          horaRango={e.horaRango}
+          equipoNombre={e.equipoNombre}
+          pabellonNombre={e.pabellonNombre}
+          canchaNombre={e.canchaNombre}
+          colorFondo={e.colorFondo}
+          colorBorde={e.colorBorde}
+          entrenadorEtiqueta={e.entrenadorEtiqueta}
+          entrenadorVisible
+          esPuntual={e.esPuntual}
+          cancelada={e.cancelada}
+          motivoCancelacion={e.motivoCancelacion}
+        />
+      ),
+    })),
+  }))
 
   return (
     <div className="flex flex-col gap-6">
