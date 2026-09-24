@@ -21,7 +21,7 @@ const FORMATOS_ETIQUETA = 'JPG, PNG, WEBP o HEIC'
 export type ContextoEntrenamientoIncidencia = { equipo: string; lugar: string; entrenador: string }
 export type PabellonIncidencia = { id: string; nombre: string; canchas: { id: string; nombre: string }[] }
 
-export type DatosEnvioIncidencia = {
+type DatosEnvioIncidencia = {
   pabellonId: string | null
   canchaId: string | null
   tipo: string

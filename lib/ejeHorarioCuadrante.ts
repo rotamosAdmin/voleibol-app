@@ -5,8 +5,8 @@
 // independientes que puedan divergir.
 
 export const PX_POR_HORA = 64
-export const MINUTO_INICIO = 16 * 60 + 30
-export const MINUTO_FIN = 25 * 60
+const MINUTO_INICIO = 16 * 60 + 30
+const MINUTO_FIN = 25 * 60
 export const ALTURA_TOTAL_CUADRANTE = (MINUTO_FIN - MINUTO_INICIO) * (PX_POR_HORA / 60)
 export const TRAMA_FIN_DE_SEMANA =
   'repeating-linear-gradient(45deg, var(--color-line) 0, var(--color-line) 1px, transparent 1px, transparent 10px)'

@@ -35,7 +35,7 @@ export type PartidoRow = {
 
 export type EquipoOpcion = { id: string; nombre: string; entrenadorPrincipalId: string | null }
 export type EntrenadorOpcion = { id: string; nombre: string }
-export type CanchaOpcion = { id: string; nombre: string }
+type CanchaOpcion = { id: string; nombre: string }
 export type PabellonOpcion = { id: string; nombre: string; canchas: CanchaOpcion[] }
 
 const TODOS = 'todos'

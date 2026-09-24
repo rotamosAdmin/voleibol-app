@@ -1,7 +1,7 @@
 import DiaColumnaCuadrante, { type CuadranteDia } from '@/components/ui/DiaColumnaCuadrante'
 import { ALTURA_TOTAL_CUADRANTE, formatoHora, marcasHoraCuadrante, posicionVertical } from '@/lib/ejeHorarioCuadrante'
 
-export type { CuadranteDia, CuadranteEvento } from '@/components/ui/DiaColumnaCuadrante'
+export type { CuadranteDia } from '@/components/ui/DiaColumnaCuadrante'
 
 type WeekGridDesktopProps = {
   dias: CuadranteDia[]

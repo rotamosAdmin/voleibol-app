@@ -84,7 +84,3 @@ export function coloresTipoLiga(valor: string | null): { fondo: string; borde: s
 export function tipoBalonDeEquipo(tipoLiga: string | null): 'v4000' | 'v5000' {
   return tipoLiga === 'nacional' ? 'v5000' : 'v4000'
 }
-
-export function etiquetaTipoBalon(tipoBalon: string | null): string {
-  return tipoBalon === 'v5000' ? 'V5000' : 'V4000'
-}

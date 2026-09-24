@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 
-export type EquipoDeHijo = {
+type EquipoDeHijo = {
   id: string
   nombre: string
   tipoLiga: string | null

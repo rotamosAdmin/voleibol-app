@@ -7,7 +7,7 @@ import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
-export type CanchaPuntual = { id: string; nombre: string }
+type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
 export type EquipoPuntual = { id: string; nombre: string; tipo_liga: string | null }
 

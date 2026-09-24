@@ -107,7 +107,7 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
  * techdebt #332) borra sola la `operacion` que la respalda — no hace falta
  * duplicar ese borrado aquí.
  */
-export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
+async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
   await conTransaccion(async (client) => {
     await client.query('delete from incidencias where id = $1', [incidenciaId])
   })
@@ -120,7 +120,7 @@ export async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<vo
  * ON DELETE SET NULL, no CASCADE, así que este borrado es seguro sin más
  * pasos previos — a diferencia de `borrarEquipoDePrueba`/`borrarPabellonDePrueba`.
  */
-export async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
+async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
   await conTransaccion(async (client) => {
     await client.query('delete from operaciones where id = $1', [operacionId])
   })
@@ -144,7 +144,7 @@ export async function borrarOperacionDePrueba(operacionId: string): Promise<void
  * la ventana microscópica entre la reasignación y el borrado, dentro de la
  * misma transacción.
  */
-export async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
+async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
@@ -171,7 +171,7 @@ export async function borrarTemporadaDePrueba(temporadaId: string): Promise<void
  * equipo (`competiciones.equipo_id` es `ON DELETE CASCADE`, por eso conviene
  * borrar la competición antes que el equipo si ambas son de prueba).
  */
-export async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
+async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
   await conTransaccion(async (client) => {
     await client.query('delete from competiciones where id = $1', [competicionId])
   })
