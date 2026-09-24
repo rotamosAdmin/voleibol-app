@@ -28,7 +28,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | RLS | Activo en todas las tablas |
 | Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181) |
 | Driver servidor | PostgreSQL (`pg`) |
-| Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); solo quedan lecturas server-side sin migrar vía `crearClienteSupabaseServidor()` |
+| Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
 | Migraciones | `node-pg-migrate` (`migrations/`) |
 
 ---
@@ -619,9 +619,12 @@ issue #280, fotos de perfil de persona), y desde la sub-issue 120.5 (issue
 `storage.objects` para el bucket `incidencias` exige `auth.role() =
 'authenticated'`, algo que ningún cliente del navegador puede satisfacer ya
 sin una sesión real de Supabase Auth. El bucket `personas` (issue #280)
-sigue el mismo patrón. Aparte de Storage, el SDK sigue instanciándose en el
-servidor (`crearClienteSupabaseServidor()`) para las RPC de lectura todavía
-sin migrar a `lib/db/` — ver `docs/ARCHITECTURE.md`, sección "Server
+sigue el mismo patrón. Aparte de Storage, el SDK ya no se instancia en el
+servidor: la techdebt #413 migró a `lib/db/` las últimas RPC de lectura que
+quedaban (`entrenadores_activos`, `nombres_usuarios`,
+`cuadrante_entrenamientos_puntuales`, `sesion_sigue_en_conflicto`,
+`comprobar_conflicto_horario`, `balones_disponibles_cancha`) y retiró
+`lib/supabaseServer.ts` — ver `docs/ARCHITECTURE.md`, sección "Server
 Actions".
 
 Ambos buckets se crearon a mano en el dashboard de Producción, fuera de

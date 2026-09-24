@@ -5,10 +5,11 @@ export const SUPABASE_LOCAL_ANON_KEY = process.env.SUPABASE_LOCAL_ANON_KEY!
 export const SUPABASE_LOCAL_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY!
 export const DATABASE_URL_LOCAL = process.env.DATABASE_URL!
 
-// lib/supabaseServer.ts y lib/supabaseAdmin.ts leen estas variables
-// directamente de process.env (no de este fichero) — sin esto apuntarían al
-// Supabase de Producción de .env.local, que es lo que usa `next dev`, y los
-// tests de integración de rutas API golpearían Producción por accidente.
+// lib/supabaseAdmin.ts (y el propio admin/service-role client de este
+// fichero, más abajo) leen estas variables directamente de process.env (no
+// de este fichero) — sin esto apuntarían al Supabase de Producción de
+// .env.local, que es lo que usa `next dev`, y los tests de integración de
+// rutas API golpearían Producción por accidente.
 process.env.NEXT_PUBLIC_SUPABASE_URL = SUPABASE_LOCAL_URL
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = SUPABASE_LOCAL_ANON_KEY
 process.env.SUPABASE_SERVICE_ROLE_KEY = SUPABASE_LOCAL_SERVICE_ROLE_KEY

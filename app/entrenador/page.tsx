@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CalendarDays } from 'lucide-react'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -31,10 +30,6 @@ export default async function PaginaEntrenador({
   const mostrarTodas = sp.todas === '1'
   const mostrarSegundo = sp.segundo === '1'
 
-  // supabase (SDK) se conserva solo para la RPC sesion_sigue_en_conflicto de
-  // más abajo — fuera de alcance de la 120.2, que solo migra la resolución
-  // de identidad.
-  const supabase = await crearClienteSupabaseServidor()
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
@@ -134,12 +129,19 @@ export default async function PaginaEntrenador({
     // el hueco.
     const canceladas = candidatas.filter((s: any) => s.estado === 'cancelada')
     const huecoLibrePorSesion = new Map<string, boolean>()
-    await Promise.all(
-      canceladas.map(async (s: any) => {
-        const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: s.id })
-        huecoLibrePorSesion.set(s.id, !sigueEnConflicto)
-      })
-    )
+    if (canceladas.length > 0) {
+      // Secuencial (no Promise.all): una única conexión `pg` no admite
+      // consultas concurrentes sobre el mismo `client`.
+      await conTransaccion(async (client) => {
+        for (const s of canceladas) {
+          const { rows } = await client.query<{ sigue_en_conflicto: boolean }>(
+            'select sesion_sigue_en_conflicto($1) as sigue_en_conflicto',
+            [s.id]
+          )
+          huecoLibrePorSesion.set(s.id, !rows[0]?.sigue_en_conflicto)
+        }
+      }, usuarioId)
+    }
 
     sesionesComoSegundo = candidatas.filter((s: any) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
     if (!mostrarTodas) {

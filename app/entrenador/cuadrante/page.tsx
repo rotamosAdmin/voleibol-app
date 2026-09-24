@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 import { Lock } from 'lucide-react'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -37,11 +36,6 @@ export default async function PaginaCuadranteEntrenador({
   searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
   const sp = await searchParams
-  // supabase (SDK) se conserva solo para las RPC de más abajo
-  // (cuadrante_entrenamientos_puntuales, nombres_usuarios,
-  // sesion_sigue_en_conflicto, comprobar_conflicto_horario) — fuera de
-  // alcance de la 120.2, que solo migra la resolución de identidad.
-  const supabase = await crearClienteSupabaseServidor()
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
@@ -65,63 +59,136 @@ export default async function PaginaCuadranteEntrenador({
     (entrenadorFiltro ? `&entrenador=${entrenadorFiltro}` : '') +
     (mostrarPartidos ? '&partidos=1' : '')
 
-  const { data: puntuales, error: errorPuntuales } = await supabase.rpc('cuadrante_entrenamientos_puntuales', {
-    p_desde: inicioSemana,
-    p_hasta: finSemana,
-  })
+  const {
+    pabellonesFiltroSinOrdenar,
+    horarios,
+    ocurrenciasCanceladas,
+    sesionesMaterializadas,
+    partidos,
+    puntuales,
+    entrenadoresFiltro,
+    nombrePorEntrenadorId,
+    huecoLibrePorSesion,
+    huecoLibrePorOcurrencia,
+  } = await conTransaccion(async (client) => {
+    const { rows: puntuales } = await client.query(
+      'select * from cuadrante_entrenamientos_puntuales($1, $2)',
+      [inicioSemana, finSemana]
+    )
 
-  const { data: entrenadoresFiltro } = await supabase.rpc('entrenadores_activos')
+    const { rows: entrenadoresFiltro } = await client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()')
 
-  const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos } =
-    await conTransaccion(async (client) => {
-      const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
+    const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
 
-      const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
-        inicioSemana,
-        finSemana,
-        usuarioId,
-        filtrarVisibilidadEntrenador: true,
-      })
+    const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+      inicioSemana,
+      finSemana,
+      usuarioId,
+      filtrarVisibilidadEntrenador: true,
+    })
 
-      // Issue #348: partidos propios de la semana — mismo filtro que la
-      // policy real de SELECT de "partidos" (entrenador_id =
-      // app_current_user_id() o admin), replicada a mano porque
-      // conTransaccion no hereda RLS (techdebt #171).
-      const esAdmin = await comprobarEsAdmin(client)
-      const { rows: partidosRows } = await client.query(
-        `select
-           pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, pa.entrenador_id,
-           e.fecha_hora, e.duracion_minutos,
-           eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
-           ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre
-         from partidos pa
-         join eventos e on e.id = pa.evento_id
-         join equipos eq on eq.id = e.equipo_id
-         left join canchas ca on ca.id = e.cancha_id
-         left join pabellones pab on pab.id = ca.pabellon_id
-         where e.fecha_hora >= $1 and e.fecha_hora < $2
-           and (pa.entrenador_id = $3 or $4)`,
-        [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId, esAdmin]
+    // Issue #348: partidos propios de la semana — mismo filtro que la
+    // policy real de SELECT de "partidos" (entrenador_id =
+    // app_current_user_id() o admin), replicada a mano porque
+    // conTransaccion no hereda RLS (techdebt #171).
+    const esAdmin = await comprobarEsAdmin(client)
+    const { rows: partidosRows } = await client.query(
+      `select
+         pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, pa.entrenador_id,
+         e.fecha_hora, e.duracion_minutos,
+         eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
+         ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre
+       from partidos pa
+       join eventos e on e.id = pa.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pab on pab.id = ca.pabellon_id
+       where e.fecha_hora >= $1 and e.fecha_hora < $2
+         and (pa.entrenador_id = $3 or $4)`,
+      [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId, esAdmin]
+    )
+    const partidos = partidosRows.map((p: any) => ({
+      id: p.id,
+      rival: p.rival,
+      es_local: p.es_local,
+      lugar: p.lugar,
+      jornada: p.jornada,
+      competicion: p.competicion,
+      estado: p.estado,
+      entrenador_id: p.entrenador_id,
+      fecha_hora: p.fecha_hora,
+      duracion_minutos: p.duracion_minutos,
+      equipos: {
+        nombre: p.equipo_nombre, tipo_liga: p.equipo_tipo_liga, categoria: p.equipo_categoria,
+      },
+      canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
+    }))
+
+    // El nombre de cada entrenador implicado (principal/secundario del
+    // equipo, habitual del horario, o real de la sesión/puntual ya
+    // materializada) no se puede pedir con un join embebido a "usuarios"
+    // desde la sesión de un entrenador cualquiera: la policy de SELECT de
+    // esa tabla solo deja ver la fila propia (o todas si es admin), así que
+    // el join devolvía null — "Sin asignar" — para cualquiera que no fuera
+    // precisamente esa persona. nombres_usuarios() (SECURITY DEFINER)
+    // expone solo id+nombre, sin ese límite, igual que ya hace
+    // entrenadores_activos() para los selectores de reasignación. Se piden
+    // de una vez todos los ids que puedan hacer falta para calcular el rol
+    // (issue #71: los cuadrantes mostraban siempre el entrenador principal
+    // DEL EQUIPO, nunca el entrenador real del horario o de la sesión en
+    // concreto — dos conceptos distintos que pueden divergir, ver
+    // "Entrenador temporal" en app/entrenador/page.tsx).
+    const idsEntrenadores = [
+      ...(horarios ?? []).flatMap((h: any) => [
+        h.equipos?.entrenador_principal_id,
+        h.equipos?.entrenador_secundario_id,
+        h.entrenador_habitual_id,
+      ]),
+      ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+      ...puntuales.flatMap((p: any) => [
+        p.equipo_entrenador_principal_id,
+        p.equipo_entrenador_secundario_id,
+        p.entrenador_real_id,
+      ]),
+      ...partidos.map((p: any) => p.entrenador_id),
+    ]
+    const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
+
+    // "Deshacer" solo se ofrece mientras nadie más haya ocupado el hueco —
+    // mismo criterio que en la lista de hoy y en la pantalla de sesión (ver
+    // issue #4). Se calcula aquí, de una vez, para no lanzar una consulta por
+    // fila al renderizar. Secuencial (no Promise.all): una única conexión
+    // `pg` no admite consultas concurrentes sobre el mismo `client`.
+    const idsCanceladosMaterializados = [
+      ...(sesionesMaterializadas ?? []).filter((s: any) => s.estado === 'cancelada').map((s: any) => s.id),
+      ...puntuales.filter((p: any) => p.estado === 'cancelada').map((p: any) => p.id),
+    ]
+    const huecoLibrePorSesion = new Map<string, boolean>()
+    for (const id of idsCanceladosMaterializados) {
+      const { rows } = await client.query<{ sigue_en_conflicto: boolean }>(
+        'select sesion_sigue_en_conflicto($1) as sigue_en_conflicto',
+        [id]
       )
-      const partidos = partidosRows.map((p: any) => ({
-        id: p.id,
-        rival: p.rival,
-        es_local: p.es_local,
-        lugar: p.lugar,
-        jornada: p.jornada,
-        competicion: p.competicion,
-        estado: p.estado,
-        entrenador_id: p.entrenador_id,
-        fecha_hora: p.fecha_hora,
-        duracion_minutos: p.duracion_minutos,
-        equipos: {
-          nombre: p.equipo_nombre, tipo_liga: p.equipo_tipo_liga, categoria: p.equipo_categoria,
-        },
-        canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
-      }))
+      huecoLibrePorSesion.set(id, !rows[0]?.sigue_en_conflicto)
+    }
 
-      return { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos }
-    }, usuarioId)
+    const huecoLibrePorOcurrencia = new Map<string, boolean>()
+    for (const o of ocurrenciasCanceladas ?? []) {
+      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_planificado_id)
+      if (!horario) continue
+      const fechaHoraISO = construirFechaHora(o.fecha, horario.hora_inicio.slice(0, 5))
+      const { rows: conflictos } = await client.query(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [(horario.canchas as any)?.id, fechaHoraISO, horario.duracion_minutos ?? 90]
+      )
+      huecoLibrePorOcurrencia.set(`${o.horario_planificado_id}_${o.fecha}`, conflictos.length === 0)
+    }
+
+    return {
+      pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos,
+      puntuales, entrenadoresFiltro, nombrePorEntrenadorId, huecoLibrePorSesion, huecoLibrePorOcurrencia,
+    }
+  }, usuarioId)
 
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
 
@@ -131,69 +198,6 @@ export default async function PaginaCuadranteEntrenador({
   const sesionesPorOcurrencia = new Map(
     (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
-
-  // El nombre de cada entrenador implicado (principal/secundario del
-  // equipo, habitual del horario, o real de la sesión/puntual ya
-  // materializada) no se puede pedir con un join embebido a "usuarios"
-  // desde la sesión de un entrenador cualquiera: la policy de SELECT de
-  // esa tabla solo deja ver la fila propia (o todas si es admin), así que
-  // el join devolvía null — "Sin asignar" — para cualquiera que no fuera
-  // precisamente esa persona. nombres_usuarios() (SECURITY DEFINER)
-  // expone solo id+nombre, sin ese límite, igual que ya hace
-  // entrenadores_activos() para los selectores de reasignación. Se piden
-  // de una vez todos los ids que puedan hacer falta para calcular el rol
-  // (issue #71: los cuadrantes mostraban siempre el entrenador principal
-  // DEL EQUIPO, nunca el entrenador real del horario o de la sesión en
-  // concreto — dos conceptos distintos que pueden divergir, ver
-  // "Entrenador temporal" en app/entrenador/page.tsx).
-  const idsEntrenadores = [
-    ...(horarios ?? []).flatMap((h: any) => [
-      h.equipos?.entrenador_principal_id,
-      h.equipos?.entrenador_secundario_id,
-      h.entrenador_habitual_id,
-    ]),
-    ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-    ...(puntuales ?? []).flatMap((p: any) => [
-      p.equipo_entrenador_principal_id,
-      p.equipo_entrenador_secundario_id,
-      p.entrenador_real_id,
-    ]),
-    ...(partidos ?? []).map((p: any) => p.entrenador_id),
-  ]
-  const nombrePorEntrenadorId = await mapaNombresEntrenadores(supabase, idsEntrenadores)
-
-  // "Deshacer" solo se ofrece mientras nadie más haya ocupado el hueco —
-  // mismo criterio que en la lista de hoy y en la pantalla de sesión (ver
-  // issue #4). Se calcula aquí, de una vez, para no lanzar una consulta por
-  // fila al renderizar.
-  const idsCanceladosMaterializados = [
-    ...(sesionesMaterializadas ?? []).filter((s: any) => s.estado === 'cancelada').map((s: any) => s.id),
-    ...(puntuales ?? []).filter((p: any) => p.estado === 'cancelada').map((p: any) => p.id),
-  ]
-  const huecoLibrePorSesion = new Map<string, boolean>()
-  await Promise.all(
-    idsCanceladosMaterializados.map(async (id: string) => {
-      const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: id })
-      huecoLibrePorSesion.set(id, !sigueEnConflicto)
-    })
-  )
-
-  const huecoLibrePorOcurrencia = new Map<string, boolean>()
-  await Promise.all(
-    (ocurrenciasCanceladas ?? []).map(async (o: any) => {
-      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_planificado_id)
-      if (!horario) return
-      const fechaHoraISO = construirFechaHora(o.fecha, horario.hora_inicio.slice(0, 5))
-      const { data: conflictos } = await supabase.rpc('comprobar_conflicto_horario', {
-        p_cancha_id: (horario.canchas as any)?.id,
-        p_fecha_hora: fechaHoraISO,
-        p_duracion_minutos: horario.duracion_minutos ?? 90,
-      })
-      huecoLibrePorOcurrencia.set(`${o.horario_planificado_id}_${o.fecha}`, !(conflictos && conflictos.length > 0))
-    })
-  )
-
-  const error = errorPuntuales
 
   const puntualesPorFecha = new Map<string, any[]>()
   for (const s of puntuales ?? []) {
@@ -398,8 +402,6 @@ export default async function PaginaCuadranteEntrenador({
           mostrarPartidos={mostrarPartidos}
         />
       </div>
-
-      {error && <p className="text-sm font-body text-danger">No se ha podido cargar el cuadrante: {error.message}</p>}
 
       <LeyendaTiposLiga />
 

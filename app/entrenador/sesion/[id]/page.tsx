@@ -1,21 +1,15 @@
 import { redirect, notFound } from 'next/navigation'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PantallaSesion from './PantallaSesion'
 
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  // supabase (SDK) se conserva solo para las 3 RPC de más abajo
-  // (entrenadores_activos, balones_disponibles_cancha,
-  // sesion_sigue_en_conflicto) — fuera de alcance de la 120.2, que solo
-  // migra la resolución de identidad.
-  const supabase = await crearClienteSupabaseServidor()
 
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
-  const [sesionFila, { data: entrenadores }] = await Promise.all([
+  const [sesionFila, { rows: entrenadores }] = await Promise.all([
     conTransaccion(async (client) => {
       // Replica exactamente las 2 policies de SELECT de "sesiones", que
       // Postgres combina con OR (RLS con varias policies permisivas):
@@ -84,7 +78,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
 
       return { fila, filaPareja }
     }, usuarioId),
-    supabase.rpc('entrenadores_activos'),
+    conTransaccion((client) => client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()'), usuarioId),
   ])
 
   if (!sesionFila) notFound()
@@ -150,17 +144,18 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
   }
 
   if (!sesion.balones_recibidos_confirmado && sesion.estado !== 'finalizada' && sesion.estado !== 'cancelada') {
-    const { data: disponibles } = await supabase.rpc('balones_disponibles_cancha', {
-      p_cancha_id: sesion.cancha_id,
-      p_tipo_balon: sesion.tipo_balon,
-    })
+    await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ disponibles: number }>(
+        'select balones_disponibles_cancha($1, $2) as disponibles',
+        [sesion.cancha_id, sesion.tipo_balon]
+      )
+      const disponibles = rows[0]?.disponibles
 
-    if (typeof disponibles === 'number' && disponibles !== sesion.balones_recibidos) {
-      await conTransaccion(async (client) => {
+      if (typeof disponibles === 'number' && disponibles !== sesion.balones_recibidos) {
         await client.query('select actualizar_balones_automatico($1, $2)', [sesion.id, disponibles])
-      }, usuarioId)
-      sesion.balones_recibidos = disponibles
-    }
+        sesion.balones_recibidos = disponibles
+      }
+    }, usuarioId)
   }
 
   // Issue #261: la pareja tiene su propio cancha_id/tipo_balon (inventario
@@ -171,17 +166,18 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     filaPareja.estado !== 'finalizada' &&
     filaPareja.estado !== 'cancelada'
   ) {
-    const { data: disponiblesPareja } = await supabase.rpc('balones_disponibles_cancha', {
-      p_cancha_id: filaPareja.cancha_id,
-      p_tipo_balon: filaPareja.tipo_balon,
-    })
+    await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ disponibles: number }>(
+        'select balones_disponibles_cancha($1, $2) as disponibles',
+        [filaPareja!.cancha_id, filaPareja!.tipo_balon]
+      )
+      const disponiblesPareja = rows[0]?.disponibles
 
-    if (typeof disponiblesPareja === 'number' && disponiblesPareja !== filaPareja.balones_recibidos) {
-      await conTransaccion(async (client) => {
+      if (typeof disponiblesPareja === 'number' && disponiblesPareja !== filaPareja!.balones_recibidos) {
         await client.query('select actualizar_balones_automatico($1, $2)', [filaPareja!.id, disponiblesPareja])
-      }, usuarioId)
-      filaPareja.balones_recibidos = disponiblesPareja
-    }
+        filaPareja!.balones_recibidos = disponiblesPareja
+      }
+    }, usuarioId)
   }
 
   // Balones combinados (issue #261): el total de las dos pistas es lo que
@@ -193,8 +189,11 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
 
   let huecoLibre = false
   if (sesion.estado === 'cancelada') {
-    const { data: sigueEnConflicto } = await supabase.rpc('sesion_sigue_en_conflicto', { p_sesion_id: sesion.id })
-    huecoLibre = !sigueEnConflicto
+    const { rows } = await conTransaccion(
+      (client) => client.query<{ sigue_en_conflicto: boolean }>('select sesion_sigue_en_conflicto($1) as sigue_en_conflicto', [sesion.id]),
+      usuarioId
+    )
+    huecoLibre = !rows[0]?.sigue_en_conflicto
   }
 
   return (
