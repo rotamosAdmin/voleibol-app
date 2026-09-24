@@ -32,7 +32,7 @@ export function fechaHoyEnZonaClub(referencia: Date = new Date()) {
  * formato "+02:00" / "+01:00" — cambia solo con el horario de verano,
  * no hace falta gestionarlo a mano.
  */
-export function desfaseZonaClub(referencia: Date = new Date()): string {
+function desfaseZonaClub(referencia: Date = new Date()): string {
   const formateador = new Intl.DateTimeFormat('en-US', {
     timeZone: ZONA_CLUB,
     timeZoneName: 'shortOffset',

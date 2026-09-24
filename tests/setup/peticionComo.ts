@@ -3,8 +3,6 @@ import { USUARIOS_PRUEBA } from './seedUsuarios'
 import { almacenCookiePeticion } from './mockNextHeaders'
 import { NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 
-export { NOMBRE_COOKIE_SESION }
-
 /** Reproduce el formato exacto de la cookie de sesión propia (issue #177/#178): `sesion_token=<token>`. */
 export function construirCookieSesion(token: string): string {
   return `${NOMBRE_COOKIE_SESION}=${token}`
@@ -54,7 +52,7 @@ export async function peticionComo<T>(
  * de un usuario de prueba creado al vuelo, que no está en seedUsuarios.ts —
  * caso del entrenador inactivo en tests/api/registrarIntentoLoginBloqueado.test.ts).
  */
-export async function peticionConToken<T>(
+async function peticionConToken<T>(
   token: string,
   handler: (request: Request) => Promise<T>,
   init: OpcionesPeticion = {}

@@ -50,7 +50,7 @@ export type Deportista = {
   temporadas: string[]
 }
 
-export type TutorFamilia = {
+type TutorFamilia = {
   nombre: string
   telefono: string | null
   email: string

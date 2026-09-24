@@ -8,7 +8,7 @@ import {
   posicionVertical,
 } from '@/lib/ejeHorarioCuadrante'
 
-export type CuadranteEvento = {
+type CuadranteEvento = {
   id: string
   inicioMinutos: number
   finMinutos: number

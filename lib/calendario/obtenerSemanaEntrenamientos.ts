@@ -14,7 +14,7 @@ import {
 
 export { lunesDeLaSemana }
 
-export type EventoSemana = {
+type EventoSemana = {
   id: string
   inicioMinutos: number
   finMinutos: number
