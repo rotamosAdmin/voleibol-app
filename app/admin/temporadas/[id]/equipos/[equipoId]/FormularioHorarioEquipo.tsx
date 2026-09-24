@@ -1,16 +1,16 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
+import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
 
-type Cancha = { id: string; nombre: string }
-type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
 type Entrenador = { id: string; nombre: string }
 
 function aMinutos(horaHHMM: string): number {
@@ -84,22 +84,12 @@ export default function FormularioHorarioEquipo({
     }
   }
 
-  const [pabellonId, setPabellonId] = useState('')
-  const [canchaId, setCanchaId] = useState('')
+  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones)
   const [entrenadorId, setEntrenadorId] = useState(entrenadorPrincipalId ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
-
-  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
-
-  useEffect(() => {
-    if (canchasDelPabellon.length === 1 && canchaId !== canchasDelPabellon[0].id) {
-      setCanchaId(canchasDelPabellon[0].id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pabellonId])
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -213,7 +203,7 @@ export default function FormularioHorarioEquipo({
       return
     }
 
-    setDiaSemana(''); setHora(''); setHoraFin(''); setPabellonId(''); setCanchaId('')
+    setDiaSemana(''); setHora(''); setHoraFin(''); cambiarPabellon('')
     setMostrar(false)
     router.refresh()
   }
@@ -256,32 +246,15 @@ export default function FormularioHorarioEquipo({
           />
         </div>
 
-        <div>
-          <label className="block text-xs text-text-secondary mb-1">Pabellón</label>
-          <select
-            value={pabellonId}
-            onChange={(e) => {
-              const nuevoPabellonId = e.target.value
-              setPabellonId(nuevoPabellonId)
-              const canchas = pabellones.find((p) => p.id === nuevoPabellonId)?.canchas ?? []
-              setCanchaId(canchas.length === 1 ? canchas[0].id : '')
-            }}
-            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm"
-          >
-            <option value="">Selecciona…</option>
-            {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        </div>
-
-        {canchasDelPabellon.length > 1 && (
-          <div>
-            <label className="block text-xs text-text-secondary mb-1">Cancha</label>
-            <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
-              <option value="">Selecciona…</option>
-              {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
-          </div>
-        )}
+        <SelectorPabellonCancha
+          pabellones={pabellones}
+          pabellonId={pabellonId}
+          canchaId={canchaId}
+          onChangePabellon={cambiarPabellon}
+          onChangeCancha={setCanchaId}
+          variante="con-etiqueta"
+          ocultarCanchaSiUnica
+        />
 
         <div>
           <label className="block text-xs text-text-secondary mb-1">Entrenador</label>

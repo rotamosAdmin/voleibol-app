@@ -1,18 +1,18 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
+import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './actions'
 
-type Cancha = { id: string; nombre: string }
-type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
 type Entrenador = { id: string; nombre: string }
 
 function aMinutos(horaHHMM: string): number {
@@ -105,25 +105,13 @@ export default function FilaHorarioEquipo({
     }
   }
 
-  const [pabellonId, setPabellonId] = useState(
-    pabellones.find((p) => p.canchas.some((c) => c.id === horario.cancha_id))?.id ?? ''
-  )
-  const [canchaId, setCanchaId] = useState(horario.cancha_id)
+  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, horario.cancha_id)
   const [entrenadorId, setEntrenadorId] = useState(horario.entrenador_habitual_id ?? '')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const router = useRouter()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
-
-  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
-
-  useEffect(() => {
-    if (canchasDelPabellon.length === 1 && canchaId !== canchasDelPabellon[0].id) {
-      setCanchaId(canchasDelPabellon[0].id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pabellonId])
 
   async function guardar() {
     if (diaSemana === '' || !hora || !horaFin || !canchaId || !entrenadorId) {
@@ -315,25 +303,15 @@ export default function FilaHorarioEquipo({
             className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28"
             title="Hora de fin"
           />
-          <select
-            value={pabellonId}
-            onChange={(e) => {
-              const nuevoPabellonId = e.target.value
-              setPabellonId(nuevoPabellonId)
-              const canchas = pabellones.find((p) => p.id === nuevoPabellonId)?.canchas ?? []
-              setCanchaId(canchas.length === 1 ? canchas[0].id : '')
-            }}
-            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm"
-          >
-            <option value="">Pabellón…</option>
-            {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-          {canchasDelPabellon.length > 1 && (
-            <select value={canchaId} onChange={(e) => setCanchaId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
-              <option value="">Cancha…</option>
-              {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
-          )}
+          <SelectorPabellonCancha
+            pabellones={pabellones}
+            pabellonId={pabellonId}
+            canchaId={canchaId}
+            onChangePabellon={cambiarPabellon}
+            onChangeCancha={setCanchaId}
+            variante="sin-etiqueta"
+            ocultarCanchaSiUnica
+          />
           <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
             <option value="">Entrenador…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}

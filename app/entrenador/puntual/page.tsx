@@ -7,6 +7,8 @@ import { ArrowLeft, CalendarPlus, Zap } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PageHeader from '@/components/ui/PageHeader'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
+import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
 import {
@@ -15,8 +17,6 @@ import {
   crearEntrenamientoPuntual,
 } from './actions'
 
-type Cancha = { id: string; nombre: string }
-type Pabellon = { id: string; nombre: string; canchas: Cancha[] }
 type Equipo = { id: string; nombre: string; tipo_liga: string | null }
 
 const OTRO_EQUIPO = '__otro__'
@@ -57,8 +57,7 @@ export default function PaginaEntrenamientoPuntual() {
 
   const [equipoId, setEquipoId] = useState('')
   const [otroEquipoId, setOtroEquipoId] = useState('')
-  const [pabellonId, setPabellonId] = useState('')
-  const [canchaId, setCanchaId] = useState('')
+  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones)
   const [fecha, setFecha] = useState('')
   const [hora, setHora] = useState('')
   const [horaFin, setHoraFin] = useState('')
@@ -76,15 +75,6 @@ export default function PaginaEntrenamientoPuntual() {
     }
     cargar()
   }, [])
-
-  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
-
-  useEffect(() => {
-    if (canchasDelPabellon.length === 1 && canchaId !== canchasDelPabellon[0].id) {
-      setCanchaId(canchasDelPabellon[0].id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pabellonId])
 
   function cambiarHoraInicio(nuevaHora: string) {
     const horaAnterior = hora
@@ -236,31 +226,15 @@ export default function PaginaEntrenamientoPuntual() {
             </FormField>
           )}
 
-          <FormField label="Pabellón" htmlFor="pabellon">
-            <select
-              id="pabellon"
-              value={pabellonId}
-              onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }}
-              className={clasesCampo}
-            >
-              <option value="">Selecciona…</option>
-              {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-            </select>
-          </FormField>
-
-          {canchasDelPabellon.length > 1 && (
-            <FormField label="Cancha" htmlFor="cancha">
-              <select
-                id="cancha"
-                value={canchaId}
-                onChange={(e) => setCanchaId(e.target.value)}
-                className={clasesCampo}
-              >
-                <option value="">Selecciona…</option>
-                {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              </select>
-            </FormField>
-          )}
+          <SelectorPabellonCancha
+            pabellones={pabellones}
+            pabellonId={pabellonId}
+            canchaId={canchaId}
+            onChangePabellon={cambiarPabellon}
+            onChangeCancha={setCanchaId}
+            ocultarCanchaSiUnica
+            classNameCampo={clasesCampo}
+          />
 
           <FormField label="Fecha" htmlFor="fecha">
             <input

@@ -105,6 +105,15 @@ la altura de "Hoy en el club" con la columna derecha — primer uso de
 `ResizeObserver` en la app; ver `docs/DESIGN.md` §"Resumen (épica #377)"
 para el porqué de ambas decisiones.
 
+Y, desde la issue #198 (techdebt, unificación de selectores de horario):
+`SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
+3 combinaciones visuales que ya existían en distintas pantallas (`variante`:
+`formulario`/`con-etiqueta`/`sin-etiqueta`; `ocultarCanchaSiUnica`;
+`disposicion="en-fila"`), en vez de imponer una única composición nueva,
+porque el propio protocolo de techdebt de `docs/WORKFLOW.md` exige no
+alterar el comportamiento funcional existente de cada pantalla. Usado por
+los formularios de horario de equipo, partidos y entrenamiento puntual.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

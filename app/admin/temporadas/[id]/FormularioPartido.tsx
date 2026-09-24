@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
+import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { crearPartido, comprobarConflictoHorarioPartido, type DatosPartido } from '../actions'
 import type { EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
 
 const SIN_ENTRENADOR = ''
-const SIN_PABELLON = ''
 
 type FormularioPartidoProps = {
   equipos: EquipoOpcion[]
@@ -30,16 +31,13 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
   const [fecha, setFecha] = useState('')
   const [hora, setHora] = useState('')
   const [esLocal, setEsLocal] = useState(true)
-  const [pabellonId, setPabellonId] = useState(SIN_PABELLON)
-  const [canchaId, setCanchaId] = useState('')
+  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones)
   const [lugar, setLugar] = useState('')
   const [jornada, setJornada] = useState('')
   const [competicion, setCompeticion] = useState('')
   const [entrenadorId, setEntrenadorId] = useState(SIN_ENTRENADOR)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-
-  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -184,48 +182,15 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
       </FormField>
 
       {esLocal ? (
-        <div className="flex gap-3">
-          <div className="min-w-0 flex-1">
-            <FormField label="Pabellón" htmlFor="partido-pabellon">
-              <select
-                id="partido-pabellon"
-                value={pabellonId}
-                onChange={(e) => {
-                  const nuevoPabellonId = e.target.value
-                  setPabellonId(nuevoPabellonId)
-                  const canchas = pabellones.find((p) => p.id === nuevoPabellonId)?.canchas ?? []
-                  setCanchaId(canchas.length === 1 ? canchas[0].id : '')
-                }}
-                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
-              >
-                <option value={SIN_PABELLON}>Selecciona…</option>
-                {pabellones.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-          <div className="min-w-0 flex-1">
-            <FormField label="Cancha" htmlFor="partido-cancha">
-              <select
-                id="partido-cancha"
-                value={canchaId}
-                onChange={(e) => setCanchaId(e.target.value)}
-                disabled={canchasDelPabellon.length === 0}
-                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
-              >
-                <option value="">Selecciona…</option>
-                {canchasDelPabellon.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-        </div>
+        <SelectorPabellonCancha
+          pabellones={pabellones}
+          pabellonId={pabellonId}
+          canchaId={canchaId}
+          onChangePabellon={cambiarPabellon}
+          onChangeCancha={setCanchaId}
+          idPrefix="partido-"
+          disposicion="en-fila"
+        />
       ) : (
         <FormField label="Lugar" htmlFor="partido-lugar">
           <input
