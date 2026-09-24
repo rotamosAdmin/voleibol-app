@@ -6,6 +6,8 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
+import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
+import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
@@ -41,15 +43,13 @@ type ModalPartidoProps = {
  */
 export default function ModalPartido({ partido, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
   const inicial = fechaHoraLocal(partido.fechaHora)
-  const pabellonInicial = pabellones.find((p) => p.canchas.some((c) => c.id === partido.canchaId))?.id ?? ''
 
   const [equipoId, setEquipoId] = useState(partido.equipoId)
   const [rival, setRival] = useState(partido.rival)
   const [fecha, setFecha] = useState(inicial.fecha)
   const [hora, setHora] = useState(inicial.hora)
   const [esLocal, setEsLocal] = useState(partido.esLocal)
-  const [pabellonId, setPabellonId] = useState(pabellonInicial)
-  const [canchaId, setCanchaId] = useState(partido.canchaId ?? '')
+  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, partido.canchaId ?? undefined)
   const [lugar, setLugar] = useState(partido.lugar ?? '')
   const [jornada, setJornada] = useState(partido.jornada ?? '')
   const [competicion, setCompeticion] = useState(partido.competicion ?? '')
@@ -60,8 +60,6 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
   const [nuevoEstado, setNuevoEstado] = useState(partido.estado)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
-
-  const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -247,48 +245,15 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
           </FormField>
 
           {esLocal ? (
-            <div className="flex gap-3">
-              <div className="min-w-0 flex-1">
-                <FormField label="Pabellón" htmlFor="editar-partido-pabellon">
-                  <select
-                    id="editar-partido-pabellon"
-                    value={pabellonId}
-                    onChange={(e) => {
-                      const nuevoPabellonId = e.target.value
-                      setPabellonId(nuevoPabellonId)
-                      const canchas = pabellones.find((p) => p.id === nuevoPabellonId)?.canchas ?? []
-                      setCanchaId(canchas.length === 1 ? canchas[0].id : '')
-                    }}
-                    className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
-                  >
-                    <option value="">Selecciona…</option>
-                    {pabellones.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-              </div>
-              <div className="min-w-0 flex-1">
-                <FormField label="Cancha" htmlFor="editar-partido-cancha">
-                  <select
-                    id="editar-partido-cancha"
-                    value={canchaId}
-                    onChange={(e) => setCanchaId(e.target.value)}
-                    disabled={canchasDelPabellon.length === 0}
-                    className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
-                  >
-                    <option value="">Selecciona…</option>
-                    {canchasDelPabellon.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-              </div>
-            </div>
+            <SelectorPabellonCancha
+              pabellones={pabellones}
+              pabellonId={pabellonId}
+              canchaId={canchaId}
+              onChangePabellon={cambiarPabellon}
+              onChangeCancha={setCanchaId}
+              idPrefix="editar-partido-"
+              disposicion="en-fila"
+            />
           ) : (
             <FormField label="Lugar" htmlFor="editar-partido-lugar">
               <input
