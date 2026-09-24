@@ -51,15 +51,21 @@ resto de servicios de la plataforma — solo el versionado del esquema de
 ### Regenerar docs/schema.sql (paso 6)
 
 ```
-npx supabase db dump --schema public --exclude-table pgmigrations -f docs/schema.sql
+npx supabase db dump --schema public -f docs/schema.sql
 ```
 
-`--exclude-table pgmigrations` excluye la tabla de control de
-`node-pg-migrate` (vive en `public`, pero es metadato de la herramienta, no
-esquema de la app — techdebt #414). Usar siempre `npx supabase` (o `npm run
-db:sync`), no el `supabase` global: el proyecto fija su propia versión del
-CLI como devDependency (`package.json`), y puede no coincidir con la que
-haya instalada globalmente — igual que con `node-pg-migrate`, el nombre del
+La versión del CLI fijada en `package.json` (comprobado en 2.117.0) ya no
+tiene `--exclude-table`: su único flag de exclusión (`--exclude`/`-x`) es,
+según su propia ayuda, solo "from data-only dump" — no sirve para quitar el
+`CREATE TABLE` de un volcado de esquema como este. Así que el volcado
+incluye la tabla de control de `node-pg-migrate` (vive en `public`, pero es
+metadato de la herramienta, no esquema de la app — techdebt #414) y hay que
+quitarla a mano del `docs/schema.sql` resultante: buscar `pgmigrations` y
+borrar su `CREATE TABLE` (con la `PRIMARY KEY` y el `ALTER TABLE ... OWNER`
+asociados). Usar siempre `npx supabase` (o `npm run db:sync`), no el
+`supabase` global: el proyecto fija su propia versión del CLI como
+devDependency (`package.json`), y puede no coincidir con la que haya
+instalada globalmente — igual que con `node-pg-migrate`, el nombre del
 comando no garantiza qué versión se ejecuta de verdad.
 
 **Claude Code tampoco ejecuta este comando** (aunque `db dump` sea de solo

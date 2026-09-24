@@ -307,4 +307,70 @@ describe('crear_entrenamiento_puntual', () => {
 
     expect((nueva?.eventos as any)?.conflicto_aviso).toBeNull()
   })
+
+  it('issue #416: a diferencia del trigger comprobar_conflicto_al_generar_sesion(), NO excluye un par de horarios fusionados entre sí — el aviso salta igual (comportamiento intencional: el entrenador puede no saber que ya tiene un horario ahí, o querer fusionar canchas también para el puntual)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const terceraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const horarioId = randomUUID()
+    const { error: errorHorario } = await admin.from('horarios_planificados').insert({
+      id: horarioId,
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+    expect(errorHorario).toBeNull()
+
+    const otroHorarioId = randomUUID()
+    const { error: errorOtroHorario } = await admin.from('horarios_planificados').insert({
+      id: otroHorarioId,
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+    expect(errorOtroHorario).toBeNull()
+
+    // Fusión en ambos sentidos, igual que lib/db/fusionHorarios.ts.
+    await admin.from('horarios_planificados').update({ fusionado_con_id: otroHorarioId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', otroHorarioId)
+
+    // Puntual nuevo para el mismo equipo en una TERCERA cancha, a la misma
+    // hora que el par fusionado — ninguna de las dos mitades tiene sesión
+    // generada todavía.
+    const { data: sesionId, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        'select crear_entrenamiento_puntual($1, $2, $3, $4) as id',
+        [equipoId, terceraCanchaId, '2026-06-15T08:30:00.000Z', 5]
+      )
+      return rows[0].id
+    })
+
+    expect(error).toBeNull()
+
+    // Issue #325 (Fase 3, contract): conflicto_aviso vive ahora en eventos.
+    const { data: nueva } = await admin
+      .from('sesiones')
+      .select('eventos(conflicto_aviso)')
+      .eq('id', sesionId as string)
+      .single()
+
+    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
+
+    const { data: incidencias } = await admin
+      .from('incidencias')
+      .select('tipo, estado')
+      .eq('sesion_id', sesionId as string)
+    expect(
+      incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
+    ).toBe(true)
+  })
 })
