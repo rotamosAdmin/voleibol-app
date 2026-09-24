@@ -6,12 +6,12 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
-import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
 import PageHeader from '@/components/ui/PageHeader'
 import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
-import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
 
 const ESTADOS_OCULTOS_POR_DEFECTO = ['finalizado', 'cancelado']
 
@@ -88,25 +88,6 @@ export default async function PaginaPartidosEntrenador({
     grupos.get(fechaISO)!.push(partido)
   }
 
-  // Mismas columnas que `ModalCompeticion.tsx` (detalle de competición en
-  // Admin) — Puntos/PJ/PG/PP, fila propia en negrita/`text-club`.
-  function columnasClasificacion(equipoPropioId: string): DataTableColumna<ClasificacionDeEquipo['filas'][number]>[] {
-    return [
-      { id: 'posicion', etiqueta: '#', render: (f) => f.posicion ?? '—' },
-      {
-        id: 'equipo',
-        etiqueta: 'Equipo',
-        render: (f) => (
-          <span className={f.equipoId === equipoPropioId ? 'font-semibold text-club' : 'font-medium text-ink'}>{f.equipoNombre}</span>
-        ),
-      },
-      { id: 'puntos', etiqueta: 'Puntos', render: (f) => f.puntos ?? '—' },
-      { id: 'pj', etiqueta: 'PJ', render: (f) => f.partidosJugados ?? '—' },
-      { id: 'pg', etiqueta: 'PG', render: (f) => f.partidosGanados ?? '—' },
-      { id: 'pp', etiqueta: 'PP', render: (f) => f.partidosPerdidos ?? '—' },
-    ]
-  }
-
   function tarjetaPartido(partido: any) {
     const badge = { texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado, tono: TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral' }
     const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
@@ -157,11 +138,10 @@ export default async function PaginaPartidosEntrenador({
               {clasificaciones.map((c) => (
                 <div key={c.competicionId}>
                   <p className="mb-1 font-body text-xs text-text-secondary">{c.competicionEtiqueta}</p>
-                  <DataTable
-                    columnas={columnasClasificacion(c.equipoId)}
+                  <TablaClasificacion
                     filas={c.filas}
-                    claveFila={(f) => `${c.competicionId}-${f.equipoNombre}`}
-                    estadoVacio={<p className="text-sm font-body text-text-secondary">Sin clasificación.</p>}
+                    equipoPropioId={c.equipoId}
+                    claveFilaPrefix={c.competicionId}
                   />
                 </div>
               ))}
