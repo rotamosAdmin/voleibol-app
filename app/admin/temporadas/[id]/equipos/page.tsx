@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 import FormularioEquipo from './FormularioEquipo'
@@ -23,8 +24,7 @@ export default async function PaginaEquipos({
   if (!usuarioId) notFound()
 
   const { temporada, equipos, error } = await conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) {
+    if (!(await comprobarEsAdmin(client))) {
       return { temporada: null, equipos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 

@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
@@ -21,8 +22,7 @@ export async function crearEquipo(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       // Issue #362: el alta ahora vive dentro de la ficha de una temporada
       // concreta — temporadaId explícito, ya no el DEFAULT de la columna
@@ -64,8 +64,7 @@ export async function actualizarEquipo(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -97,8 +96,7 @@ export async function borrarEquipo(id: string, nombre: string): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
       if (errorTemporada) throw new Error(errorTemporada)

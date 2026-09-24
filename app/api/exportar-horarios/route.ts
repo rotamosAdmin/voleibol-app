@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { nombreDia } from '@/lib/diasSemana'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -40,8 +41,7 @@ export async function GET() {
   }
 
   const resultado = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!rows[0]?.es_admin) return { esAdmin: false as const }
+    if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const }
 
     const { rows: horarios } = await client.query<FilaExportacion>(
       `select hr.dia_semana, hr.hora_inicio, hr.duracion_minutos,

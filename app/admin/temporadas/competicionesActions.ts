@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
@@ -45,8 +46,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -100,8 +100,7 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string): Promis
 
   try {
     const previo = await conTransaccion(async (client) => {
-      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, proveedor: null }
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const, proveedor: null }
 
       const { rows } = await client.query<{ adaptador: string; nombre: string }>(
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
@@ -134,8 +133,7 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
 
   try {
     const previo = await conTransaccion(async (client) => {
-      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, adaptador: null }
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const, adaptador: null }
 
       const { rows } = await client.query<{ adaptador: string; equipo_id: string }>(
         `select pc.adaptador, c.equipo_id

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
@@ -34,8 +35,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
   if (!usuarioId) notFound()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores, jugadores, jugadoresDisponibles } = await conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) {
+    if (!(await comprobarEsAdmin(client))) {
       return {
         equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[],
         jugadores: [] as any[], jugadoresDisponibles: [] as any[],

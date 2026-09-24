@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
@@ -23,8 +24,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) {
+        if (!(await comprobarEsAdmin(client))) {
           return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'Solo un administrador puede ver esto' }
         }
 

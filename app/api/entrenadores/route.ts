@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 
@@ -48,8 +49,7 @@ export async function POST(peticion: Request) {
     // login (admin/entrenador, issue #247) — invitar a una persona sin
     // usuario (familia/jugador) no pasa por aquí.
     const resultado = await conTransaccion(async (client) => {
-      const { rows: filasAdmin } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      const esAdmin = !!filasAdmin[0]?.es_admin
+      const esAdmin = await comprobarEsAdmin(client)
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null }
 
       const { rows: existentes } = await client.query(

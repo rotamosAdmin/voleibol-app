@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, CalendarDays, Users, ShieldCheck } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -59,8 +60,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       catalogo: [] as CatalogoOpcion[],
     }
 
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) return vacio
+    if (!(await comprobarEsAdmin(client))) return vacio
 
     const { rows: temporadaRows } = await client.query(
       'select id, nombre, fecha_inicio, fecha_fin, activa, cerrada from temporadas where id = $1',

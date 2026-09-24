@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
@@ -34,8 +35,7 @@ export async function actualizarDatosPersona(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         `update personas set nombre = $1, telefono = $2, dni = $3, email = $4, direccion = $5
@@ -92,8 +92,7 @@ export async function subirFotoPersona(id: string, foto: File): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         `update personas set foto_url = $1
@@ -117,8 +116,7 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
       return true
@@ -144,8 +142,7 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('update familias set activo = $1 where id = $2', [activo, familiaId])
       await client.query(
