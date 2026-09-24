@@ -1,11 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
-
-function sumarDias(fechaISO: string, n: number): string {
-  const d = new Date(`${fechaISO}T12:00:00`)
-  d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
-}
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 

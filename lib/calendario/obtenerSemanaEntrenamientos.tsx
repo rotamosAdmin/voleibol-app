@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
@@ -20,12 +20,6 @@ function minutosAHora(totalMinutos: number): string {
   const horas = Math.floor(minutosEnDia / 60)
   const minutos = minutosEnDia % 60
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
-
-export function sumarDias(fechaISO: string, n: number): string {
-  const d = new Date(`${fechaISO}T12:00:00`)
-  d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
 }
 
 export function lunesDeLaSemana(fechaISO: string): string {

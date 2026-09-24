@@ -8,8 +8,8 @@ import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadra
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
-import { obtenerSemanaEntrenamientos, lunesDeLaSemana, sumarDias } from '@/lib/calendario/obtenerSemanaEntrenamientos'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 export default async function PaginaCalendarioJugador({
   searchParams,

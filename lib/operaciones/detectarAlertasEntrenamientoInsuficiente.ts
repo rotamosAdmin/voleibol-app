@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { lunesDeLaSemana, sumarDias } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 
 // Marcador fijo al principio de la descripción — es lo único que distingue
 // esta alerta de cualquier otra fila `operaciones.tipo = 'alerta'` que pueda

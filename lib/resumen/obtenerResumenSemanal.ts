@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
-import { lunesDeLaSemana, sumarDias } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 
 const LETRA_DIA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'] // índice = Date#getDay()
 
