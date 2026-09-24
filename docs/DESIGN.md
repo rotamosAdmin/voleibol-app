@@ -635,22 +635,55 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
 
 ## Resumen (épica #377)
 
-Integrado en `app/admin/page.tsx` (issue #385, cierra la épica). Composición
-en desktop/tablet: grid de 2 columnas con posición explícita
-(`row-start`/`col-start`/`row-span` de Tailwind) por bloque, en vez de dos
-columnas anidadas — así el mismo orden de DOM sirve también para el
-apilado en móvil, sin duplicar marcado por breakpoint. Izquierda:
-`BloqueHoyEnElClub` (fila 1, ocupa 2 filas) y debajo `BloqueAccesosRapidos`
-(fila 3) — a la misma altura que `BloqueResumenSemanal` en la columna
-derecha, no a todo el ancho, tal como muestra el mockup. Como
-`BloqueAccesosRapidos` tiene menos altura que `BloqueResumenSemanal`,
-lleva `self-end` en su celda para anclarse abajo (bordes inferiores
-alineados) en vez de quedar pegado arriba. Derecha:
-`BloqueOperacionesPendientes` (fila 1), `BloqueProximosPartidos` (fila 2) y
-`BloqueResumenSemanal` (fila 3). En móvil se apila en una sola columna, en
-el orden del DOM: Hoy en el club, Operaciones pendientes, Próximos
-partidos, Esta semana, Accesos rápidos. La fila de KPI es un grid 2×2 en
-móvil y 1×4 en desktop/tablet.
+Integrado en `app/admin/page.tsx` (issue #385, cierra la épica), grid y
+posicionamiento en `ResumenGridPrincipal` (`components/resumen/`, ajustado
+en la issue #427). Composición en desktop/tablet: grid de 2 columnas donde
+cada columna es una única caja flex (`lg:flex lg:flex-col`) — izquierda:
+`BloqueHoyEnElClub` y debajo `BloqueAccesosRapidos`; derecha:
+`BloqueOperacionesPendientes`, `BloqueProximosPartidos` y
+`BloqueResumenSemanal`, en ese orden. En móvil cada caja de columna pasa a
+`display: contents` (desaparece como caja; sus hijos se convierten en
+ítems directos del grid de una sola columna) y `order-1`..`order-5` en
+cada bloque fija el apilado: Hoy en el club, Operaciones pendientes,
+Próximos partidos, Esta semana, Accesos rápidos — así el mismo marcado
+sirve para ambos breakpoints sin duplicarlo. La fila de KPI es un grid 2×2
+en móvil y 1×4 en desktop/tablet.
+
+**Por qué cada columna es una caja independiente, no dos columnas de un
+mismo grid compartiendo filas (`row-start`/`row-span`):** un primer intento
+hacía que `BloqueHoyEnElClub` compartiera fila con
+`BloqueOperacionesPendientes`+`BloqueProximosPartidos` (`row-span-2`) y
+`BloqueAccesosRapidos` compartiera la fila de `BloqueResumenSemanal`
+(`self-end`) — igual que el resto de bloques del Resumen. Pero la altura
+"correcta" de `BloqueHoyEnElClub` (issue #427) se calcula contra el total
+de LAS TRES tarjetas de la derecha, no solo las dos que comparten fila con
+él: ese desajuste entre lo que el grid comparte por filas y lo que la
+fórmula calculaba hacía que CSS Grid "inflara" esas filas para hacerle
+sitio al elemento que las abarca, dejando huecos en ambas columnas
+(reproducido y confirmado antes de corregirlo). Con cada columna como una
+única celda del grid exterior (sin `row-span`), ninguna fila se comparte
+entre columnas y ninguna puede arrastrar a la otra.
+
+**Por qué hace falta `ResizeObserver` (primer uso en la app):** "Hoy en el
+club" debe ocupar en total la misma altura que la columna derecha (que
+queda intacta, sin huecos), con "Accesos rápidos" conservando su alto
+natural y "Hoy en el club" quedándose el resto (con scroll interno si las
+sesiones de hoy no caben). CSS por sí solo no puede expresar "mi altura =
+la altura natural de mi hermano, pero mi propio contenido no debe hacer
+crecer esa altura" — con `align-items: stretch` (su valor por defecto)
+ambas columnas contribuyen igual al alto `auto` de la fila, así que un
+"Hoy en el club" con muchas sesiones arrastraba también a la derecha
+(comprobado con una prueba aislada). De ahí que `ResumenGridPrincipal` sea
+un componente cliente: mide con `ResizeObserver` la altura ya renderizada
+de la caja derecha y de "Accesos rápidos", y aplica el resto como alto
+explícito (`alturaMaxima`, prop de `BloqueHoyEnElClub`) — solo en
+desktop/tablet (`lg`, `matchMedia`); en móvil cada bloque conserva su alto
+natural. `lg:items-start` en el grid exterior evita que éste estire
+ninguna columna mientras el cálculo no ha corrido todavía, para que la
+medición de la derecha nunca quede contaminada por el alto, aún sin
+ajustar, de "Hoy en el club". Contrapartida aceptada: un breve instante en
+la primera pintura donde el contenido puede verse sin recortar, antes de
+que el efecto mida y ajuste.
 
 Hrefs de los 4 `KpiCard` (issue #385, ninguno crea ruta nueva): Equipos
 activos → `/admin/temporadas`; Entrenamientos hoy → `/admin/cuadrante`

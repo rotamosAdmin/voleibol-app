@@ -97,6 +97,14 @@ migración de `estadisticas`/`reasignaciones` al Design System V2):
 `RankingBar` (fila de ranking — etiqueta + valor + barra de progreso —,
 triplicada de forma idéntica en ambas pantallas antes del refactor).
 
+Y, desde la issue #427 (bugfix, Resumen): `ResumenGridPrincipal`
+(`components/resumen/`) — cada columna del Resumen es una única caja
+independiente (nunca dos columnas de un mismo grid compartiendo filas por
+`row-start`/`row-span`, eso deja huecos) y sincroniza con `ResizeObserver`
+la altura de "Hoy en el club" con la columna derecha — primer uso de
+`ResizeObserver` en la app; ver `docs/DESIGN.md` §"Resumen (épica #377)"
+para el porqué de ambas decisiones.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
