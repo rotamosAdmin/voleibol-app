@@ -82,3 +82,19 @@ export function construirFechaHoraDeHoy(horaHHMM: string, referencia: Date = new
   const { fechaISO } = fechaHoyEnZonaClub(referencia)
   return construirFechaHora(fechaISO, horaHHMM)
 }
+
+/**
+ * Suma (o resta, con `n` negativo) días a una fecha (YYYY-MM-DD). Ancla al
+ * mediodía antes de operar para no cruzar el cambio de DST (CEST/CET) al
+ * calcular el día siguiente/anterior (bugfix #394).
+ */
+export function sumarDias(fechaISO: string, n: number): string {
+  const d = new Date(`${fechaISO}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Primer día (01) del mes de una fecha (YYYY-MM-DD). */
+export function primerDiaDelMes(fechaISO: string): string {
+  return fechaISO.slice(0, 8) + '01'
+}

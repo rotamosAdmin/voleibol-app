@@ -1,18 +1,8 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import EstadisticasExplorer, { type FilaEstadistica } from './EstadisticasExplorer'
-
-function sumarDias(fechaISO: string, n: number): string {
-  const d = new Date(`${fechaISO}T12:00:00`)
-  d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-
-function primerDiaDelMes(fechaISO: string) {
-  return fechaISO.slice(0, 8) + '01'
-}
 
 export default async function PaginaEstadisticas({
   searchParams,
