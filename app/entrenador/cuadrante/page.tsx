@@ -11,6 +11,15 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import {
+  aMinutos,
+  minutosAHora,
+  lunesDeLaSemana,
+  obtenerHorariosYEstadoReal,
+  obtenerPabellonesConCanchas,
+  mapaNombresEntrenadores,
+  entradasRecurrentesDelDia,
+} from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import WeekGrid from '@/components/ui/WeekGrid'
@@ -18,28 +27,9 @@ import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
 import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
+import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
-
-const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
-
-function lunesDeLaSemana(fechaISO: string): string {
-  const d = new Date(`${fechaISO}T12:00:00`)
-  const diasDesdeElLunes = (d.getDay() + 6) % 7
-  return sumarDias(fechaISO, -diasDesdeElLunes)
-}
 
 export default async function PaginaCuadranteEntrenador({
   searchParams,
@@ -82,77 +72,16 @@ export default async function PaginaCuadranteEntrenador({
 
   const { data: entrenadoresFiltro } = await supabase.rpc('entrenadores_activos')
 
-  const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, error: errorHorarios } =
+  const { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos } =
     await conTransaccion(async (client) => {
-      const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string }>(
-        'select id, nombre from pabellones order by nombre'
-      )
-      const { rows: canchasSimples } = await client.query<{ id: string; nombre: string; pabellon_id: string }>(
-        'select id, nombre, pabellon_id from canchas'
-      )
-      const pabellonesFiltroSinOrdenar = pabellonesRows.map((p) => ({
-        ...p,
-        canchas: canchasSimples.filter((c) => c.pabellon_id === p.id).map((c) => ({ id: c.id, nombre: c.nombre })),
-      }))
+      const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
 
-      const { rows: horariosRows } = await client.query(
-        `select
-           h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
-           eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
-           eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
-           ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
-         from horarios_planificados h
-         join equipos eq on eq.id = h.equipo_id
-         left join canchas ca on ca.id = h.cancha_id
-         left join pabellones pa on pa.id = ca.pabellon_id`
-      )
-      const horarios = horariosRows.map((h: any) => ({
-        id: h.id,
-        dia_semana: h.dia_semana,
-        hora_inicio: h.hora_inicio,
-        duracion_minutos: h.duracion_minutos,
-        vigente_desde: h.vigente_desde,
-        vigente_hasta: h.vigente_hasta,
-        entrenador_habitual_id: h.entrenador_habitual_id,
-        fusionado_con_id: h.fusionado_con_id,
-        equipos: {
-          nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria,
-          entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
-        },
-        canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre } },
-      }))
-
-      const horarioIds = horarios.map((h) => h.id)
-
-      const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
-        ? await client.query(
-            'select horario_planificado_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
-            [horarioIds, inicioSemana, finSemana]
-          )
-        : { rows: [] as any[] }
-
-      // Replica las 2 policies de SELECT de "sesiones" (ver
-      // app/entrenador/sesion/[id]/page.tsx): un entrenador cualquiera solo
-      // ve, de las sesiones ya materializadas, las suyas (asignado/real) o
-      // las de un equipo donde es segundo — el resto de horarios se siguen
-      // mostrando (vienen de horarios_planificados, sin esa restricción),
-      // solo que sin saber si están cancelados o quién los lleva de hecho
-      // (mismo comportamiento exacto que con RLS antes de esta migración,
-      // no se amplía como efecto colateral).
-      const { rows: sesionesMaterializadas } = horarioIds.length > 0
-        ? await client.query(
-            `select s.id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id, e.duracion_minutos
-             from sesiones s
-             join eventos e on e.id = s.evento_id
-             where e.horario_planificado_id = any($1::uuid[])
-               and e.fecha_hora >= $2 and e.fecha_hora < $3
-               and (
-                 s.entrenador_asignado_id = $4 or s.entrenador_real_id = $4 or es_admin()
-                 or exists (select 1 from equipos where id = e.equipo_id and entrenador_secundario_id = $4)
-               )`,
-            [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId]
-          )
-        : { rows: [] as any[] }
+      const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+        inicioSemana,
+        finSemana,
+        usuarioId,
+        filtrarVisibilidadEntrenador: true,
+      })
 
       // Issue #348: partidos propios de la semana — mismo filtro que la
       // policy real de SELECT de "partidos" (entrenador_id =
@@ -191,7 +120,7 @@ export default async function PaginaCuadranteEntrenador({
         canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
       }))
 
-      return { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, error: null as { message: string } | null }
+      return { pabellonesFiltroSinOrdenar, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos }
     }, usuarioId)
 
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
@@ -218,28 +147,20 @@ export default async function PaginaCuadranteEntrenador({
   // concreto — dos conceptos distintos que pueden divergir, ver
   // "Entrenador temporal" en app/entrenador/page.tsx).
   const idsEntrenadores = [
-    ...new Set(
-      [
-        ...(horarios ?? []).flatMap((h: any) => [
-          h.equipos?.entrenador_principal_id,
-          h.equipos?.entrenador_secundario_id,
-          h.entrenador_habitual_id,
-        ]),
-        ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-        ...(puntuales ?? []).flatMap((p: any) => [
-          p.equipo_entrenador_principal_id,
-          p.equipo_entrenador_secundario_id,
-          p.entrenador_real_id,
-        ]),
-        ...(partidos ?? []).map((p: any) => p.entrenador_id),
-      ].filter(Boolean)
-    ),
+    ...(horarios ?? []).flatMap((h: any) => [
+      h.equipos?.entrenador_principal_id,
+      h.equipos?.entrenador_secundario_id,
+      h.entrenador_habitual_id,
+    ]),
+    ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+    ...(puntuales ?? []).flatMap((p: any) => [
+      p.equipo_entrenador_principal_id,
+      p.equipo_entrenador_secundario_id,
+      p.entrenador_real_id,
+    ]),
+    ...(partidos ?? []).map((p: any) => p.entrenador_id),
   ]
-  const { data: nombresEntrenadores } =
-    idsEntrenadores.length > 0
-      ? await supabase.rpc('nombres_usuarios', { p_ids: idsEntrenadores })
-      : { data: [] as { id: string; nombre: string }[] }
-  const nombrePorEntrenadorId = new Map((nombresEntrenadores ?? []).map((p: any) => [p.id, p.nombre]))
+  const nombrePorEntrenadorId = await mapaNombresEntrenadores(supabase, idsEntrenadores)
 
   // "Deshacer" solo se ofrece mientras nadie más haya ocupado el hueco —
   // mismo criterio que en la lista de hoy y en la pantalla de sesión (ver
@@ -272,7 +193,7 @@ export default async function PaginaCuadranteEntrenador({
     })
   )
 
-  const error = errorHorarios || errorPuntuales
+  const error = errorPuntuales
 
   const puntualesPorFecha = new Map<string, any[]>()
   for (const s of puntuales ?? []) {
@@ -344,93 +265,14 @@ export default async function PaginaCuadranteEntrenador({
   }
 
   function entradasDelDia(fecha: string) {
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
-
-    const recurrentesDelDia = (horarios ?? [])
-      .filter((h: any) => h.dia_semana === diaSemanaNum)
-      .filter((h: any) => h.vigente_desde <= fecha && (!h.vigente_hasta || h.vigente_hasta >= fecha))
-      // Issue #261: un par fusionado (issue #259) se presenta como una
-      // única entrada — el horario con el id "menor" hace de principal, la
-      // pareja solo aporta su cancha y el objetivo de cancelación/deshacer.
-      .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
-      .map((h: any) => {
-        const inicio = h.hora_inicio.slice(0, 5)
-        const duracionMin = h.duracion_minutos ?? 90
-        const fin = minutosAHora(aMinutos(inicio) + duracionMin)
-        const clave = `${h.id}_${fecha}`
-        const sesionMaterializada = sesionesPorOcurrencia.get(clave)
-        const cancelada = sesionMaterializada
-          ? sesionMaterializada.estado === 'cancelada'
-          : motivoOcurrenciaPorClave.has(clave)
-        const motivoCancelacion = sesionMaterializada
-          ? sesionMaterializada.motivo_cancelacion
-          : motivoOcurrenciaPorClave.get(clave)
-        const huecoLibre = !cancelada
-          ? undefined
-          : sesionMaterializada
-          ? huecoLibrePorSesion.get(sesionMaterializada.id)
-          : huecoLibrePorOcurrencia.get(clave)
-        // El entrenador a mostrar es el de la sesión ya materializada
-        // (entrenador_real_id, "quien la lleva de hecho") si existe, o si
-        // no el entrenador habitual vigente del horario — nunca el
-        // principal del equipo a secas (issue #71).
-        const equipoParaRol = {
-          entrenador_principal_id: h.equipos?.entrenador_principal_id ?? null,
-          entrenador_secundario_id: h.equipos?.entrenador_secundario_id ?? null,
-        }
-        const entrenadorId = sesionMaterializada
-          ? sesionMaterializada.entrenador_real_id ?? null
-          : h.entrenador_habitual_id ?? null
-        // Para el email de hueco liberado/ocupado (issue #99), la duración
-        // debe reflejar eventos.duracion_minutos cuando ya hay sesión
-        // materializada (puede diferir de la del horario si esta se editó
-        // después — patrón de snapshot ya usado en el resto de la app), y
-        // horarios_planificados.duracion_minutos si aún no la hay.
-        const duracionMinutosEmail = sesionMaterializada
-          ? sesionMaterializada.duracion_minutos ?? duracionMin
-          : duracionMin
-        const parejaHorario = h.fusionado_con_id
-          ? (horarios ?? []).find((otro: any) => otro.id === h.fusionado_con_id)
-          : null
-        const canchaNombre = parejaHorario
-          ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
-          : h.canchas?.nombre ?? null
-        // Issue #261: el objetivo de cancelar/deshacer de la pareja, para
-        // que las acciones actúen sobre las dos pistas del entrenamiento
-        // fusionado a la vez (misma sesión, por debajo dos filas reales).
-        let objetivoPareja: { modo: 'sesion'; sesionId: string } | { modo: 'ocurrencia'; horarioId: string; fecha: string } | null = null
-        if (parejaHorario) {
-          const clavePareja = `${parejaHorario.id}_${fecha}`
-          const sesionParejaMaterializada = sesionesPorOcurrencia.get(clavePareja)
-          objetivoPareja = sesionParejaMaterializada
-            ? { modo: 'sesion', sesionId: sesionParejaMaterializada.id }
-            : { modo: 'ocurrencia', horarioId: parejaHorario.id, fecha }
-        }
-        return {
-          id: h.id,
-          hora: `${inicio}–${fin}`,
-          inicioMinutos: aMinutos(inicio),
-          finMinutos: aMinutos(inicio) + duracionMin,
-          duracionMin,
-          duracionMinutosEmail,
-          fechaHoraISO: construirFechaHora(fecha, inicio),
-          tipo: 'recurrente' as const,
-          equipo: h.equipos,
-          entrenadorId,
-          entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
-          entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
-          cancha: h.canchas,
-          canchaNombre,
-          cancelada,
-          motivoCancelacion,
-          huecoLibre,
-          sesionId: sesionMaterializada?.id ?? null,
-          estadoSesion: sesionMaterializada?.estado ?? null,
-          horarioId: h.id,
-          fecha,
-          objetivoPareja,
-        }
-      })
+    const recurrentesDelDia = entradasRecurrentesDelDia(fecha, horarios ?? [], {
+      sesionesPorOcurrencia,
+      motivoOcurrenciaPorClave,
+      nombrePorEntrenadorId,
+      huecoLibrePorSesion,
+      huecoLibrePorOcurrencia,
+      paraAcciones: true,
+    })
 
     const todas = [
       ...recurrentesDelDia,
@@ -460,15 +302,7 @@ export default async function PaginaCuadranteEntrenador({
       fecha,
       esHoy,
       esFinDeSemana: diaSemanaNum === 0 || diaSemanaNum === 6,
-      etiqueta: (
-        <div className="flex items-center gap-2">
-          <span className={`text-sm font-medium font-body ${esHoy ? 'text-club' : 'text-ink'}`}>
-            {NOMBRES_DIA_CORTO[diaSemanaNum]}{' '}
-            {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-          </span>
-          {esHoy && <StatusBadge label="Hoy" tono="exito" />}
-        </div>
-      ),
+      etiqueta: <EtiquetaDiaCuadrante fecha={fecha} esHoy={esHoy} />,
       eventos: entradas.map((e) => {
         const esPartido = e.tipo === 'partido'
         const puedeActuar =

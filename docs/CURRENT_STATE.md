@@ -510,7 +510,7 @@ mismo criterio que el calendario de jugador (#328).
 enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
 consultas que ya hacía `/admin/temporadas/[id]` para `ModalCompeticion`) —
 compartida por los tres roles, mismo patrón que
-`lib/calendario/obtenerSemanaEntrenamientos.tsx`:
+`lib/calendario/obtenerSemanaEntrenamientos.ts`:
 
 - **Entrenador**: bloque "Clasificación" en `/entrenador/partido` (no en
   Inicio — esa pantalla es de consulta diaria; Clasificación, como Partidos

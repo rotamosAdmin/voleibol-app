@@ -10,6 +10,15 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import {
+  aMinutos,
+  minutosAHora,
+  lunesDeLaSemana,
+  obtenerHorariosYEstadoReal,
+  obtenerPabellonesConCanchas,
+  mapaNombresEntrenadores,
+  entradasRecurrentesDelDia,
+} from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import WeekGrid from '@/components/ui/WeekGrid'
@@ -17,27 +26,8 @@ import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
 import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
+import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
-
-const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
-
-function lunesDeLaSemana(fechaISO: string): string {
-  const d = new Date(`${fechaISO}T12:00:00`)
-  const diasDesdeElLunes = (d.getDay() + 6) % 7 // getDay(): 0=domingo
-  return sumarDias(fechaISO, -diasDesdeElLunes)
-}
 
 export default async function PaginaCuadrante({
   searchParams,
@@ -83,39 +73,7 @@ export default async function PaginaCuadrante({
           return { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 
-        const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
-        const { rows: canchasSimples } = await client.query('select id, nombre, pabellon_id from canchas')
-        const pabellonesFiltroSinOrdenar = pabellonesRows.map((p: any) => ({
-          ...p,
-          canchas: canchasSimples.filter((c: any) => c.pabellon_id === p.id).map((c: any) => ({ id: c.id, nombre: c.nombre })),
-        }))
-
-        const { rows: horariosRows } = await client.query(
-          `select
-             h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
-             eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria, eq.temporada_id as equipo_temporada_id,
-             eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
-             ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
-           from horarios_planificados h
-           join equipos eq on eq.id = h.equipo_id
-           left join canchas ca on ca.id = h.cancha_id
-           left join pabellones pa on pa.id = ca.pabellon_id`
-        )
-        const horarios = horariosRows.map((h: any) => ({
-          id: h.id,
-          dia_semana: h.dia_semana,
-          hora_inicio: h.hora_inicio,
-          duracion_minutos: h.duracion_minutos,
-          vigente_desde: h.vigente_desde,
-          vigente_hasta: h.vigente_hasta,
-          entrenador_habitual_id: h.entrenador_habitual_id,
-          fusionado_con_id: h.fusionado_con_id,
-          equipos: {
-            id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria, temporada_id: h.equipo_temporada_id,
-            entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
-          },
-          canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre } },
-        }))
+        const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
 
         const { rows: puntualesRows } = await client.query(
           `select
@@ -187,22 +145,10 @@ export default async function PaginaCuadrante({
           canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
         }))
 
-        const horarioIds = horarios.map((h) => h.id)
-        const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
-          ? await client.query(
-              'select horario_planificado_id, fecha, motivo from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
-              [horarioIds, inicioSemana, finSemana]
-            )
-          : { rows: [] as any[] }
-        const { rows: sesionesMaterializadas } = horarioIds.length > 0
-          ? await client.query(
-              `select s.id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id
-               from sesiones s
-               join eventos e on e.id = s.evento_id
-               where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
-              [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
-            )
-          : { rows: [] as any[] }
+        const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+          inicioSemana,
+          finSemana,
+        })
 
         return { pabellonesFiltroSinOrdenar, horarios, puntuales, partidos, ocurrenciasCanceladas, sesionesMaterializadas, error: null as { message: string } | null }
       }, usuarioId)
@@ -229,28 +175,20 @@ export default async function PaginaCuadrante({
   // #71: antes se mostraba siempre el entrenador principal DEL EQUIPO,
   // nunca el entrenador real del horario o de la sesión en concreto).
   const idsEntrenadores = [
-    ...new Set(
-      [
-        ...(horarios ?? []).flatMap((h: any) => [
-          h.equipos?.entrenador_principal_id,
-          h.equipos?.entrenador_secundario_id,
-          h.entrenador_habitual_id,
-        ]),
-        ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-        ...(puntuales ?? []).flatMap((p: any) => [
-          (p as any).equipos?.entrenador_principal_id,
-          (p as any).equipos?.entrenador_secundario_id,
-          (p as any).entrenador_real_id,
-        ]),
-        ...(partidos ?? []).map((p: any) => p.entrenador_id),
-      ].filter(Boolean)
-    ),
+    ...(horarios ?? []).flatMap((h: any) => [
+      h.equipos?.entrenador_principal_id,
+      h.equipos?.entrenador_secundario_id,
+      h.entrenador_habitual_id,
+    ]),
+    ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+    ...(puntuales ?? []).flatMap((p: any) => [
+      (p as any).equipos?.entrenador_principal_id,
+      (p as any).equipos?.entrenador_secundario_id,
+      (p as any).entrenador_real_id,
+    ]),
+    ...(partidos ?? []).map((p: any) => p.entrenador_id),
   ]
-  const { data: nombresEntrenadores } =
-    idsEntrenadores.length > 0
-      ? await supabase.rpc('nombres_usuarios', { p_ids: idsEntrenadores })
-      : { data: [] as { id: string; nombre: string }[] }
-  const nombrePorEntrenadorId = new Map((nombresEntrenadores ?? []).map((p: any) => [p.id, p.nombre]))
+  const nombrePorEntrenadorId = await mapaNombresEntrenadores(supabase, idsEntrenadores)
 
   const error = errorHorarios || errorPuntuales
 
@@ -316,60 +254,11 @@ export default async function PaginaCuadrante({
   }
 
   function entradasDelDia(fecha: string) {
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
-
-    const recurrentesDelDia = (horarios ?? [])
-      .filter((h: any) => h.dia_semana === diaSemanaNum)
-      .filter((h: any) => h.vigente_desde <= fecha && (!h.vigente_hasta || h.vigente_hasta >= fecha))
-      // Issue #261: un par fusionado (issue #259) se presenta como una
-      // única entrada — el horario con el id "menor" hace de principal, la
-      // pareja solo aporta el nombre de su cancha.
-      .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
-      .map((h: any) => {
-        const inicio = h.hora_inicio.slice(0, 5)
-        const duracionMin = h.duracion_minutos ?? 90
-        const fin = minutosAHora(aMinutos(inicio) + duracionMin)
-        const clave = `${h.id}_${fecha}`
-        const sesionMaterializada = sesionesPorOcurrencia.get(clave)
-        const cancelada = sesionMaterializada
-          ? sesionMaterializada.estado === 'cancelada'
-          : ocurrenciasCanceladasPorClave.has(clave)
-        const motivoCancelacion = sesionMaterializada
-          ? sesionMaterializada.motivo_cancelacion
-          : ocurrenciasCanceladasPorClave.get(clave)
-        // El entrenador a mostrar es el de la sesión ya materializada
-        // (entrenador_real_id, "quien la lleva de hecho") si existe, o si
-        // no el entrenador habitual vigente del horario — nunca el
-        // principal del equipo a secas (issue #71).
-        const entrenadorId = sesionMaterializada
-          ? sesionMaterializada.entrenador_real_id ?? null
-          : h.entrenador_habitual_id ?? null
-        const parejaHorario = h.fusionado_con_id
-          ? (horarios ?? []).find((otro: any) => otro.id === h.fusionado_con_id)
-          : null
-        const canchaNombre = parejaHorario
-          ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
-          : h.canchas?.nombre ?? null
-        return {
-          id: h.id,
-          hora: `${inicio}–${fin}`,
-          inicioMinutos: aMinutos(inicio),
-          finMinutos: aMinutos(inicio) + duracionMin,
-          duracionMin,
-          tipo: 'recurrente' as const,
-          equipo: h.equipos,
-          entrenadorId,
-          entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
-          entrenadorRol: rolEntrenadorEquipo(entrenadorId, {
-            entrenador_principal_id: h.equipos?.entrenador_principal_id ?? null,
-            entrenador_secundario_id: h.equipos?.entrenador_secundario_id ?? null,
-          }),
-          cancha: h.canchas,
-          canchaNombre,
-          cancelada,
-          motivoCancelacion,
-        }
-      })
+    const recurrentesDelDia = entradasRecurrentesDelDia(fecha, horarios ?? [], {
+      sesionesPorOcurrencia,
+      motivoOcurrenciaPorClave: ocurrenciasCanceladasPorClave,
+      nombrePorEntrenadorId,
+    })
 
     const todas = [
       ...recurrentesDelDia,
@@ -399,15 +288,7 @@ export default async function PaginaCuadrante({
       fecha,
       esHoy,
       esFinDeSemana: diaSemanaNum === 0 || diaSemanaNum === 6,
-      etiqueta: (
-        <div className="flex items-center gap-2">
-          <span className={`text-sm font-medium font-body ${esHoy ? 'text-club' : 'text-ink'}`}>
-            {NOMBRES_DIA_CORTO[diaSemanaNum]}{' '}
-            {new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}
-          </span>
-          {esHoy && <StatusBadge label="Hoy" tono="exito" />}
-        </div>
-      ),
+      etiqueta: <EtiquetaDiaCuadrante fecha={fecha} esHoy={esHoy} />,
       eventos: entradas.map((e) => {
         const colorLiga = coloresTipoLiga(e.equipo?.tipo_liga ?? null)
         const esPartido = e.tipo === 'partido'
