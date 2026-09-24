@@ -25,7 +25,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 
 | Área | Estado |
 |---|---|
-| RLS | Activo en todas las tablas |
+| RLS | Activo en todas las tablas, pero decorativo para el acceso real de la app desde la techdebt #413 — ver sección "Row Level Security" |
 | Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181) |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
@@ -308,7 +308,22 @@ Puede (issue #251):
 
 ## Row Level Security
 
-**Estado:** Activo en todas las tablas.
+**Estado:** Activo en todas las tablas — pero ya no es la barrera de
+seguridad efectiva de la aplicación. Desde la techdebt #413 (que cerró la
+migración a `pg` directo arrancada en la #149/#151/#173, épica #119), el
+100% del acceso a datos desde `app/`/`lib/` pasa por `lib/db/`: cero
+llamadas reales a `supabase.from()` o `.rpc()` quedan en el código de la
+aplicación (solo Storage, ver más abajo, sigue pasando por el SDK). Como esa
+conexión corre como dueño de las tablas (detalle más abajo), ninguna policy
+`CREATE POLICY` de `docs/schema.sql` se evalúa hoy en un camino real de la
+app — la barrera activa es el código (`es_admin()`, `obtenerUsuarioActual()`,
+comprobaciones dentro de cada Server Action/Route Handler y de cada función
+`SECURITY DEFINER`). Las ~40 policies detalladas por rol que siguen en
+`docs/schema.sql` no son dead code a eliminar sin más: documentan la
+intención de acceso por rol y seguirían protegiendo a un cliente PostgREST
+real (Supabase Studio con rol `authenticated`/`anon`, herramientas de
+administración) si alguna vez volviera a usarse — pero no puede asumirse que
+protegen nada del tráfico real de la aplicación.
 
 `sesiones_autenticacion`, `tokens_credencial` e `historial_cierres_automaticos`
 son de uso exclusivo del driver Postgres directo (`lib/db/`), que corre como
@@ -366,22 +381,24 @@ Principios:
 
 **GRANT EXECUTE en funciones RPC (issue #308, avisos Supabase):** por
 defecto Supabase concede `EXECUTE` a `anon` y `authenticated` en toda
-función nueva de `public`. La mayoría de las funciones `SECURITY DEFINER`
-de esta app solo se invocan por SQL directo dentro de `lib/db/` (dueño de
-tablas) — nunca vía PostgREST — así que ese grant por defecto es superficie
-de ataque innecesaria y se revoca explícitamente (migración
-`1789572393799_revocar-execute-rpc-funciones-internas`). Solo mantienen
-`EXECUTE` en `anon` las que sí se siguen llamando vía `.rpc()` desde el
-servidor con la anon key, tras comprobar ya la sesión propia de la app:
-`balones_disponibles_cancha`, `comprobar_conflicto_horario`,
+función nueva de `public`. Todas las funciones `SECURITY DEFINER` de esta
+app se invocan hoy por SQL directo dentro de `lib/db/` (dueño de tablas) —
+ninguna ya vía PostgREST — así que ese grant por defecto es superficie de
+ataque innecesaria y se revoca explícitamente (migración
+`1789572393799_revocar-execute-rpc-funciones-internas`). Hasta la techdebt
+#413, `balones_disponibles_cancha`, `comprobar_conflicto_horario`,
 `cuadrante_entrenamientos_puntuales`, `entrenadores_activos`,
-`nombres_usuarios`, `sesion_sigue_en_conflicto` (siguen apareciendo en el
-linter de Supabase como riesgo aceptado a propósito, no un olvido).
-`authenticated` no se concede nunca: ese rol de Supabase Auth no existe en
-el modelo de identidad propia de la app, así que conservarlo sería un
-grant muerto. Al crear una función `SECURITY DEFINER` nueva, revisar si de
-verdad necesita ser alcanzable vía `.rpc()` y, si no, revocarle `EXECUTE`
-de `anon`/`authenticated` en la misma migración que la crea.
+`nombres_usuarios` y `sesion_sigue_en_conflicto` mantenían `EXECUTE` en
+`anon` porque se seguían llamando vía `.rpc()` desde el servidor con la anon
+key, tras comprobar ya la sesión propia de la app; esa techdebt las migró a
+`pool.query()` y revocó ese grant en la misma migración — quedan en la misma
+situación que `club_unico_id` (issue #308): ningún camino de la app depende
+ya de `EXECUTE` para `anon`/`authenticated` en ninguna función. `authenticated`
+no se concede nunca: ese rol de Supabase Auth no existe en el modelo de
+identidad propia de la app, así que conservarlo sería un grant muerto. Al
+crear una función `SECURITY DEFINER` nueva, revisar si de verdad necesita ser
+alcanzable vía `.rpc()` (hoy ninguna lo necesita) y, si no, revocarle
+`EXECUTE` de `anon`/`authenticated` en la misma migración que la crea.
 
 **Trampa: revocar de `anon`/`authenticated` no basta — hay que revocar de
 `PUBLIC` (issue #308).** Postgres concede `EXECUTE` a `PUBLIC` por defecto
