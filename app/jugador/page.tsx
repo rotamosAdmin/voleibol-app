@@ -3,31 +3,12 @@ import { Trophy } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
-import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
-import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
-
-// Mismas columnas que `ModalCompeticion.tsx` (detalle de competición en
-// Admin) — issue #363, fila propia en negrita/`text-club`.
-function columnasClasificacion(equipoPropioId: string): DataTableColumna<ClasificacionDeEquipo['filas'][number]>[] {
-  return [
-    { id: 'posicion', etiqueta: '#', render: (f) => f.posicion ?? '—' },
-    {
-      id: 'equipo',
-      etiqueta: 'Equipo',
-      render: (f) => (
-        <span className={f.equipoId === equipoPropioId ? 'font-semibold text-club' : 'font-medium text-ink'}>{f.equipoNombre}</span>
-      ),
-    },
-    { id: 'puntos', etiqueta: 'Puntos', render: (f) => f.puntos ?? '—' },
-    { id: 'pj', etiqueta: 'PJ', render: (f) => f.partidosJugados ?? '—' },
-    { id: 'pg', etiqueta: 'PG', render: (f) => f.partidosGanados ?? '—' },
-    { id: 'pp', etiqueta: 'PP', render: (f) => f.partidosPerdidos ?? '—' },
-  ]
-}
 
 export default async function PaginaJugador() {
   const usuarioId = await obtenerUsuarioActual()
@@ -97,11 +78,10 @@ export default async function PaginaJugador() {
               {clasificaciones.map((c) => (
                 <div key={c.competicionId}>
                   <p className="mb-1 font-body text-xs text-text-secondary">{c.competicionEtiqueta}</p>
-                  <DataTable
-                    columnas={columnasClasificacion(c.equipoId)}
+                  <TablaClasificacion
                     filas={c.filas}
-                    claveFila={(f) => `${c.competicionId}-${f.equipoNombre}`}
-                    estadoVacio={<p className="text-sm font-body text-text-secondary">Sin clasificación.</p>}
+                    equipoPropioId={c.equipoId}
+                    claveFilaPrefix={c.competicionId}
                   />
                 </div>
               ))}
