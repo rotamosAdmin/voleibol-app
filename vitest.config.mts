@@ -57,6 +57,13 @@ export default defineConfig({
           // ya no compiten por CPU a la vez (ver comentario en
           // "componentes" sobre por qué esa contención también le afectaba
           // a él sin tocar red).
+          //
+          // No se toca `pool` aquí (techdebt #270): ese cambio apunta al
+          // coste de recrear jsdom por archivo en "componentes", y este
+          // proyecto habla con Supabase local por red — `vmThreads` en un
+          // proyecto que abre Pools de pg por archivo es una variable sin
+          // evaluar y no vale la pena mezclarla con la ganancia de
+          // "componentes", que es independiente.
           sequence: { groupOrder: 0 },
           globalSetup: ['tests/setup/globalSetup.ts'],
           setupFiles: ['tests/setup/mockNextHeaders.ts'],
@@ -82,6 +89,18 @@ export default defineConfig({
           // como colchón adicional.
           testTimeout: 10000,
           sequence: { groupOrder: 1 },
+          // techdebt #270: jsdom se recreaba una vez por archivo (62
+          // archivos, 44% del tiempo de este proyecto según el aviso de
+          // Vitest). `vmThreads` crea jsdom una vez por worker en vez de
+          // una vez por archivo, manteniendo el aislamiento por archivo
+          // (a diferencia de `isolate: false`, que además comparte el
+          // registro de módulos y se descartó por el riesgo de
+          // contaminación entre archivos — ver la issue). setupTests.ts no
+          // guarda estado a nivel de módulo (solo hooks per-test), así que
+          // no hay nada que ese registro compartido pudiera filtrar de
+          // todos modos, pero se mantiene `vmThreads` en vez de
+          // `isolate: false` por ser la opción más conservadora del aviso.
+          pool: 'vmThreads',
         },
       },
     ],

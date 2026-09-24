@@ -428,19 +428,3 @@ La issue #241 (Fase 0 del análisis funcional #239) resolvió cómo llevar nombr
 **Impacto**
 
 Evita repetir la división Server+Client en cada página nueva si el número de consumidores crece, y deja constancia de que la alternativa ya se evaluó una vez (issue #241) para no repetir el análisis desde cero.
-
-### Reducir el coste de recrear jsdom por archivo en tests/components (issue #270)
-
-**Prioridad:** Deuda técnica
-
-**Objetivo**
-
-Vitest recrea el entorno jsdom una vez por cada archivo de `tests/components/**/*.test.tsx` (aislamiento por archivo, `isolate: true` por defecto) — 34 archivos, 45% del tiempo total de esa parte de la suite (aviso propio de Vitest, detectado durante el diagnóstico de la bugfix #264). Evaluar `pool: 'vmThreads'` (mantiene aislamiento por archivo, más conservador) o `isolate: false` (más rápido, pero con riesgo real de contaminación de estado entre archivos y de tests dependientes del orden de ejecución) en el proyecto `componentes` de `vitest.config.mts`.
-
-**Archivos afectados**
-
-- vitest.config.mts
-
-**Impacto**
-
-Reduce el tiempo de `npm run test`/`npm run test:ui` sin cambiar el comportamiento de los tests, si se confirma que no introduce contaminación entre archivos.

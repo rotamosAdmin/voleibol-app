@@ -118,6 +118,38 @@ general de la máquina de desarrollo en ese momento, no solo el código.
 
 ---
 
+## Coste de recrear jsdom por archivo (techdebt #270)
+
+El proyecto `componentes` de `vitest.config.mts` recreaba jsdom una vez por
+cada archivo de test (`isolate: true`, default de Vitest) — con 62 archivos
+en `tests/components/**/*.test.tsx`, esa recreación era el 44% del tiempo
+total de ese proyecto (120s de duración total, según el propio aviso de
+Vitest).
+
+**Solución adoptada:** `pool: 'vmThreads'` en el proyecto `componentes` —
+crea jsdom una vez por *worker* en vez de una vez por archivo, manteniendo
+el aislamiento por archivo (a diferencia de `isolate: false`, que además
+comparte el registro de módulos entre archivos de un mismo worker). Se
+descartó `isolate: false` por el riesgo de contaminación de estado entre
+archivos que señalaba la propia issue — `tests/components/setup/setupTests.ts`
+no guarda nada a nivel de módulo (solo hooks `beforeEach`/`afterEach`), así
+que ese riesgo concreto no aplica aquí, pero `vmThreads` ya da la mayor
+parte de la ganancia sin asumirlo.
+
+No se tocó `pool` en el proyecto `integracion`: ese proyecto habla con
+Supabase local por red (`environment: 'node'`, sin jsdom) y ya tiene su
+propia historia de contención de conexiones (ver la sección de arriba,
+bugfix #264) — mezclar un cambio de pool ahí habría sido una variable sin
+evaluar, sin relación con el problema que resuelve esta issue.
+
+**Resultado medido** (misma máquina, sin cambios en los tests): 120s → ~35s
+en el proyecto `componentes` solo. Verificado sin contaminación entre
+archivos con varias ejecuciones, incluida `--sequence.shuffle` con
+distintas semillas — los 375 tests de `componentes` (893 de la suite
+completa) pasan igual en cualquier orden.
+
+---
+
 ## Limpieza de datos de prueba y una carrera nueva (techdebt #296)
 
 Desde la #296, los tests de `tests/lib`, `tests/rpc` y `tests/api` borran al
