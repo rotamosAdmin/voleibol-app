@@ -10,7 +10,7 @@ import { obtenerProximosPartidos } from '@/lib/resumen/obtenerProximosPartidos'
 import { obtenerResumenSemanal } from '@/lib/resumen/obtenerResumenSemanal'
 import { obtenerEquiposActivos } from '@/lib/resumen/obtenerEquiposActivos'
 import KpiCard from '@/components/ui/KpiCard'
-import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
+import ResumenGridPrincipal from '@/components/resumen/ResumenGridPrincipal'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
@@ -150,32 +150,24 @@ export default async function PaginaResumen() {
       </div>
 
       {/*
-        Grid de 5 hijos directos con posición explícita en desktop/tablet
-        (issue #385): así el orden del DOM puede seguir siendo el orden de
-        apilado en móvil (Hoy en el club, Operaciones pendientes, Próximos
-        partidos, Esta semana, Accesos rápidos — grid-cols-1 ignora
-        row-start/col-start) mientras que en `lg` "Accesos rápidos" pasa a
-        la columna izquierda, debajo de "Hoy en el club" y a la misma
-        altura que "Esta semana" a la derecha, tal como muestra el mockup
-        (no ocupa todo el ancho). `self-end` en su celda: como tiene menos
-        altura que "Esta semana", se ancla abajo en vez de estirarse/quedar
-        pegado arriba — sus bordes inferiores quedan alineados.
+        Composición en desktop/tablet (issue #385, ajustada en #427): así el
+        orden del DOM puede seguir siendo el orden de apilado en móvil (Hoy
+        en el club, Operaciones pendientes, Próximos partidos, Esta semana,
+        Accesos rápidos) mientras que en `lg` "Accesos rápidos" pasa a la
+        columna izquierda, debajo de "Hoy en el club" y a la misma altura
+        que "Esta semana" a la derecha, tal como muestra el mockup (no
+        ocupa todo el ancho). El posicionamiento del grid (row-start/
+        col-start/row-span) y la sincronización de alturas entre columnas
+        viven en `ResumenGridPrincipal` — ver ahí el porqué (issue #427).
       */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:row-span-2">
-          <BloqueHoyEnElClub fechaLarga={fechaHoyCorta()} hrefCuadrante="/admin/cuadrante" entradas={entradas} />
-        </div>
-
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-          <BloqueOperacionesPendientes hrefOperaciones="/admin/operaciones" conteo={conteo} />
-        </div>
-
-        <div className="min-w-0 lg:col-start-2 lg:row-start-2">
-          <BloqueProximosPartidos hrefVerTodos={hrefTodosPartidos} partidos={partidos} />
-        </div>
-
-        {resumen && (
-          <div className="min-w-0 lg:col-start-2 lg:row-start-3">
+      <ResumenGridPrincipal
+        fechaLarga={fechaHoyCorta()}
+        hrefCuadrante="/admin/cuadrante"
+        entradas={entradas}
+        operacionesPendientes={<BloqueOperacionesPendientes hrefOperaciones="/admin/operaciones" conteo={conteo} />}
+        proximosPartidos={<BloqueProximosPartidos hrefVerTodos={hrefTodosPartidos} partidos={partidos} />}
+        resumenSemanal={
+          resumen ? (
             <BloqueResumenSemanal
               inicioSemana={resumen.inicioSemana}
               finSemana={resumen.finSemana}
@@ -183,18 +175,17 @@ export default async function PaginaResumen() {
               totalPartidos={resumen.totalPartidos}
               dias={resumen.dias}
             />
-          </div>
-        )}
-
-        <div className="min-w-0 lg:col-start-1 lg:row-start-3 lg:self-end">
+          ) : null
+        }
+        accesosRapidos={
           <BloqueAccesosRapidos
             hrefTemporadas="/admin/temporadas"
             hrefPersonas="/admin/personas"
             hrefCuadrante="/admin/cuadrante"
             hrefEstadisticas="/admin/estadisticas"
           />
-        </div>
-      </div>
+        }
+      />
     </div>
   )
 }
