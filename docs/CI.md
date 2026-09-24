@@ -48,6 +48,23 @@ Supabase local (`supabase start`) se sigue usando para Auth, Storage y el
 resto de servicios de la plataforma — solo el versionado del esquema de
 `public` cambia de herramienta.
 
+### Regenerar docs/schema.sql (paso 6)
+
+```
+npx supabase db dump --schema public --exclude-table pgmigrations -f docs/schema.sql
+```
+
+`--exclude-table pgmigrations` excluye la tabla de control de
+`node-pg-migrate` (vive en `public`, pero es metadato de la herramienta, no
+esquema de la app — techdebt #414). Usar siempre `npx supabase` (o `npm run
+db:sync`), no el `supabase` global: el proyecto fija su propia versión del
+CLI como devDependency (`package.json`), y puede no coincidir con la que
+haya instalada globalmente — igual que con `node-pg-migrate`, el nombre del
+comando no garantiza qué versión se ejecuta de verdad.
+
+**Claude Code tampoco ejecuta este comando** (aunque `db dump` sea de solo
+lectura) — lo ejecuta el usuario, igual que el resto de esta sección.
+
 ### La migración baseline en una base nueva
 
 `migrations/1788816471901_baseline-esquema-actual.sql` captura el esquema
