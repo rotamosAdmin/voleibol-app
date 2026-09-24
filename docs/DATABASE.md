@@ -518,6 +518,25 @@ hasta que se reprograman de verdad. Usada por `crearPartido`/
 `actualizarPartido` (`app/admin/temporadas/actions.ts`) igual que ya la usa
 `crear_entrenamiento_puntual`: aviso no bloqueante, nunca impide guardar.
 
+**Techdebt #416 (auditoría #402, Fase 4):** `existe_solape(p_cancha_id,
+p_equipo_id, p_fecha_hora, p_duracion_minutos, p_horario_planificado_id,
+p_excluir_sesion_id, p_excluir_fusionados)` es la función de bajo nivel
+(interna — `REVOKE ALL ... FROM PUBLIC`, sin `EXECUTE` para ningún rol)
+compartida por `comprobar_conflicto_horario()`, el trigger
+`comprobar_conflicto_al_generar_sesion()` y `crear_entrenamiento_puntual()`:
+antes cada una reimplementaba el mismo patrón `WHERE` de solape (misma
+cancha / mismo equipo en otra cancha, contra sesiones ya materializadas y
+contra `horarios_planificados` vigentes sin sesión generada todavía).
+Devuelve siempre las 4 combinaciones (cancha/equipo × materializada/
+planificada, columna `materializada`); cada llamante filtra según le haga
+falta — el trigger solo usa `materializada = true` (ver más abajo, no es un
+descuido: `asegurarSesionesDeHoy()` materializa de forma perezosa por
+entrenador visitante, así que el segundo INSERT de un par en conflicto
+siempre ve ya al primero). `comprobar_conflicto_horario()` sigue siendo la
+única capa "rica" (con `equipo_nombre`/`hora_texto` para mostrar al
+usuario) y la única con las 2 ramas de `partidos` (issue #348, tabla
+distinta, fuera de `existe_solape()`).
+
 **Issue #261:** mientras estén fusionados, los dos horarios se comportan
 como un único entrenamiento en todos los sentidos salvo el físico:
 
@@ -531,10 +550,16 @@ como un único entrenamiento en todos los sentidos salvo el físico:
   preguntar. `dividirFusionHorario` (acción "Dividir", única vía de vuelta a
   horarios independientes) limpia `fusionado_con_id` en los dos lados sin
   tocar el entrenador, que se queda como estaba.
-- **Sin conflicto falso:** `comprobar_conflicto_al_generar_sesion()` (ver
-  Triggers) excluye la incidencia `conflicto_horario` de issue #164 entre
-  las dos sesiones de un par fusionado — son, por definición, el mismo
-  entrenamiento.
+- **Sin conflicto falso, solo en generación automática:** `comprobar_conflicto_al_generar_sesion()`
+  (ver Triggers) pide `p_excluir_fusionados := true` a `existe_solape()` y
+  excluye la incidencia `conflicto_horario` de issue #164 entre las dos
+  sesiones de un par fusionado — son, por definición, el mismo
+  entrenamiento, y es generación silenciosa (no tiene sentido avisar contra
+  uno mismo cada día). `comprobar_conflicto_horario()` y
+  `crear_entrenamiento_puntual()` (techdebt #416) NO piden esa exclusión
+  — son avisos interactivos antes de una acción del entrenador, que puede no
+  haberse dado cuenta de que ya tiene horario ahí, o puede querer fusionar
+  canchas también para un puntual — así que el aviso se mantiene.
 - **Una sola sesión de cara al entrenador:** `asegurarSesionesDeHoy()` sigue
   generando 2 filas de `sesiones` (una por cancha, con balones de inventario
   propio), pero `app/entrenador/page.tsx` y `app/entrenador/sesion/[id]/`

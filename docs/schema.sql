@@ -475,49 +475,29 @@ begin
     return new;
   end if;
 
+  -- Issue #416: cancha y equipo unificadas en existe_solape() — solo la
+  -- rama "materializada" (ver nota de la migración) y con
+  -- p_excluir_fusionados para no avisar contra la propia otra mitad de un
+  -- par fusionado (issue #164/#259/#261).
   for v_conflicto in
-    select s.id, s.evento_id
-    from sesiones s
-    join eventos e on e.id = s.evento_id
-    where e.cancha_id = v_evento.cancha_id
-      and s.id <> new.id
-      and s.estado <> 'cancelada'
-      and e.fecha_hora < v_evento.fecha_hora + make_interval(mins => coalesce(v_evento.duracion_minutos, 90))
-      and v_evento.fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+    select evento_id, motivo
+    from existe_solape(
+      v_evento.cancha_id, v_evento.equipo_id, v_evento.fecha_hora,
+      coalesce(v_evento.duracion_minutos, 90),
+      p_horario_planificado_id => v_evento.horario_planificado_id,
+      p_excluir_sesion_id => new.id,
+      p_excluir_fusionados => true
+    )
+    where materializada
   loop
     v_hay_conflicto := true;
 
     update eventos
-       set conflicto_aviso = coalesce(conflicto_aviso, 'Otro entrenamiento coincide en horario y cancha con este.')
-     where id = v_conflicto.evento_id;
-  end loop;
-
-  -- Issue #164: el propio equipo ya entrena a la vez en OTRA cancha. Issue
-  -- #261: si las dos sesiones vienen de un par de horarios fusionados
-  -- (issue #259) son, por definición, el mismo entrenamiento repartido en
-  -- dos pistas — no un conflicto real, así que se excluyen.
-  for v_conflicto in
-    select s.id, s.evento_id
-    from sesiones s
-    join eventos e on e.id = s.evento_id
-    where e.equipo_id = v_evento.equipo_id
-      and e.cancha_id <> v_evento.cancha_id
-      and s.id <> new.id
-      and s.estado <> 'cancelada'
-      and e.fecha_hora < v_evento.fecha_hora + make_interval(mins => coalesce(v_evento.duracion_minutos, 90))
-      and v_evento.fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
-      and not exists (
-        select 1
-        from horarios_planificados hn
-        join horarios_planificados hs on hs.id = e.horario_planificado_id
-        where hn.id = v_evento.horario_planificado_id
-          and hn.fusionado_con_id = hs.id
-      )
-  loop
-    v_hay_conflicto := true;
-
-    update eventos
-       set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también entrena a la vez en otra cancha.')
+       set conflicto_aviso = coalesce(conflicto_aviso,
+         case v_conflicto.motivo
+           when 'cancha' then 'Otro entrenamiento coincide en horario y cancha con este.'
+           else 'Este mismo equipo también entrena a la vez en otra cancha.'
+         end)
      where id = v_conflicto.evento_id;
   end loop;
 
@@ -548,124 +528,35 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  with parametros as (
-    select (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local
-  ),
-  -- Ocurrencias candidatas de ayer, hoy y mañana (relativas a fecha_local):
-  -- un horario planificado que cruza la medianoche puede solaparse con la
-  -- franja comprobada aunque su día de la semana no coincida con el de
-  -- p_fecha_hora (bug #10).
-  dias_candidatos as (
-    select (par.fecha_local + d.desplazamiento)::date as fecha_ocurrencia,
-           extract(dow from par.fecha_local + d.desplazamiento)::int as dia_semana_ocurrencia
-    from parametros par
-    cross join (values (-1), (0), (1)) as d(desplazamiento)
+  -- Issue #416: cancha y equipo (materializada + planificada sin generar)
+  -- vienen de existe_solape(), unificadas con el trigger y con
+  -- crear_entrenamiento_puntual(). Las 2 ramas de partidos (issue #348) se
+  -- quedan aquí tal cual — existe_solape() solo cubre sesiones/horarios_planificados,
+  -- "partidos" es una tabla distinta y ajena a esta techdebt.
+  with sol as (
+    select * from existe_solape(p_cancha_id, p_equipo_id, p_fecha_hora, p_duracion_minutos)
   )
-  -- "motivo" distingue de dónde viene cada fila (issue #164): 'cancha'
-  -- (colisión con otro equipo en la misma cancha, el caso original) o
-  -- 'equipo' (el propio equipo ya entrena a la vez en otra cancha) — lo usa
-  -- el cliente para avisar sin bloquear en el caso 'equipo'.
-  select s.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
-  from sesiones s
-  join eventos e on e.id = s.evento_id
+  select sol.sesion_id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), sol.motivo
+  from sol
+  join eventos e on e.id = sol.evento_id
   join equipos eq on eq.id = e.equipo_id
-  where e.cancha_id = p_cancha_id
-    and s.estado <> 'cancelada'
-    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+  where sol.materializada
 
   union all
 
-  -- Horarios planificados vigentes cuya ocurrencia (de ayer, hoy o mañana)
-  -- todavía no tiene una sesión generada para esa fecha (se generan de
-  -- forma perezosa) — sin esto, ese hueco es invisible para el chequeo de
-  -- arriba, que solo mira "sesiones" ya materializadas.
-  select
-    null::uuid,
-    eq.nombre,
-    left(h.hora_inicio::text, 5),
-    'cancha'::text
-  from horarios_planificados h
+  select sol.sesion_id, eq.nombre, left(h.hora_inicio::text, 5), sol.motivo
+  from sol
+  join horarios_planificados h on h.id = sol.horario_planificado_id
   join equipos eq on eq.id = h.equipo_id
-  join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
-  where h.cancha_id = p_cancha_id
-    and h.vigente_desde <= dc.fecha_ocurrencia
-    and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-          < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora
-          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-            + make_interval(mins => coalesce(h.duracion_minutos, 90))
-    and not exists (
-      select 1 from sesiones s2
-      join eventos e2 on e2.id = s2.evento_id
-      where e2.horario_planificado_id = h.id
-        and s2.estado <> 'cancelada'
-        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
-    )
-    and not exists (
-      select 1 from horarios_ocurrencias_canceladas hoc
-      where hoc.horario_planificado_id = h.id
-        and hoc.fecha = dc.fecha_ocurrencia
-    )
-
-  union all
-
-  -- Issue #164: el propio equipo (p_equipo_id) ya entrena a la vez en OTRA
-  -- cancha — se excluye p_cancha_id para no duplicar la fila que ya cubre la
-  -- primera rama. Solo se activa si el llamante pasa p_equipo_id.
-  select s.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
-  from sesiones s
-  join eventos e on e.id = s.evento_id
-  join equipos eq on eq.id = e.equipo_id
-  where p_equipo_id is not null
-    and e.equipo_id = p_equipo_id
-    and e.cancha_id <> p_cancha_id
-    and s.estado <> 'cancelada'
-    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
-
-  union all
-
-  -- Mismo caso que la rama anterior pero contra un horario planificado del
-  -- propio equipo en otra cancha cuya ocurrencia de hoy aún no se ha generado.
-  select
-    null::uuid,
-    eq.nombre,
-    left(h.hora_inicio::text, 5),
-    'equipo'::text
-  from horarios_planificados h
-  join equipos eq on eq.id = h.equipo_id
-  join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
-  where p_equipo_id is not null
-    and h.equipo_id = p_equipo_id
-    and h.cancha_id <> p_cancha_id
-    and h.vigente_desde <= dc.fecha_ocurrencia
-    and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-          < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-    and p_fecha_hora
-          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-            + make_interval(mins => coalesce(h.duracion_minutos, 90))
-    and not exists (
-      select 1 from sesiones s2
-      join eventos e2 on e2.id = s2.evento_id
-      where e2.horario_planificado_id = h.id
-        and s2.estado <> 'cancelada'
-        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
-    )
-    and not exists (
-      select 1 from horarios_ocurrencias_canceladas hoc
-      where hoc.horario_planificado_id = h.id
-        and hoc.fecha = dc.fecha_ocurrencia
-    )
+  where not sol.materializada
 
   union all
 
   -- Issue #348: un partido programado en esta cancha también ocupa el hueco
-  -- — mismo criterio que la 1ª rama, pero contra "partidos". Un partido de
-  -- visitante (es_local = false) no tiene eventos.cancha_id, así que
-  -- e.cancha_id = p_cancha_id ya lo excluye sin comprobar es_local aparte.
+  -- — mismo criterio que la rama de cancha de existe_solape(), pero contra
+  -- "partidos". Un partido de visitante (es_local = false) no tiene
+  -- eventos.cancha_id, así que e.cancha_id = p_cancha_id ya lo excluye sin
+  -- comprobar es_local aparte.
   select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
   from partidos pa
   join eventos e on e.id = pa.evento_id
@@ -739,7 +630,6 @@ declare
   v_nueva_sesion_id uuid;
   v_conflicto record;
   v_hay_conflicto boolean := false;
-  v_fecha_local date;
 begin
   insert into eventos (
     tipo, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado
@@ -757,118 +647,33 @@ begin
   )
   returning id into v_nueva_sesion_id;
 
-  -- Conflicto con sesiones ya existentes (planificadas ya generadas, u otras puntuales)
+  -- Issue #416: cancha y equipo (materializada + planificada sin generar)
+  -- vienen de existe_solape(), unificadas con el trigger y con
+  -- comprobar_conflicto_horario(). Sin p_excluir_fusionados: a diferencia
+  -- del trigger, este es un alta interactiva — el entrenador puede no saber
+  -- que ya tiene horario ahí, o puede querer fusionar canchas también para
+  -- el puntual, así que el aviso se mantiene aunque el conflicto sea contra
+  -- la otra mitad de un par fusionado.
   for v_conflicto in
-    select s.id, s.evento_id
-    from sesiones s
-    join eventos e on e.id = s.evento_id
-    where e.cancha_id = p_cancha_id
-      and s.id <> v_nueva_sesion_id
-      and s.estado <> 'cancelada'
-      and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+    select evento_id, motivo, materializada
+    from existe_solape(p_cancha_id, p_equipo_id, p_fecha_hora, p_duracion_minutos, p_excluir_sesion_id => v_nueva_sesion_id)
   loop
     v_hay_conflicto := true;
 
-    update eventos
-       set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
-     where id = v_conflicto.evento_id;
+    if v_conflicto.materializada then
+      if v_conflicto.motivo = 'cancha' then
+        update eventos
+           set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
+             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
+         where id = v_conflicto.evento_id;
+      else
+        update eventos
+           set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también va a entrenar a la vez en otra cancha '
+             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').')
+         where id = v_conflicto.evento_id;
+      end if;
+    end if;
   end loop;
-
-  -- Conflicto con horarios planificados vigentes cuya sesión de este día
-  -- todavía no se ha generado. Se comprueban las ocurrencias de ayer, hoy y
-  -- mañana (relativas a la fecha local): un horario que cruza la
-  -- medianoche puede solaparse aunque su día de la semana no coincida con
-  -- el de p_fecha_hora (bug #10).
-  v_fecha_local := (p_fecha_hora at time zone 'Europe/Madrid')::date;
-
-  if exists (
-    select 1
-    from horarios_planificados h
-    join (
-      select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
-             extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
-      from generate_series(-1, 1) as gs(desplazamiento)
-    ) dc on dc.dia_semana_ocurrencia = h.dia_semana
-    where h.cancha_id = p_cancha_id
-      and h.vigente_desde <= dc.fecha_ocurrencia
-      and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-            < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora
-            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-              + make_interval(mins => coalesce(h.duracion_minutos, 90))
-      and not exists (
-        select 1 from sesiones s2
-        join eventos e2 on e2.id = s2.evento_id
-        where e2.horario_planificado_id = h.id
-          and s2.estado <> 'cancelada'
-          and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
-      )
-      and not exists (
-        select 1 from horarios_ocurrencias_canceladas hoc
-        where hoc.horario_planificado_id = h.id
-          and hoc.fecha = dc.fecha_ocurrencia
-      )
-  ) then
-    v_hay_conflicto := true;
-  end if;
-
-  -- Issue #164: el propio equipo ya entrena a la vez en OTRA cancha —
-  -- mismo par de comprobaciones de arriba (sesiones + horarios planificados
-  -- no generados todavía), pero filtrando por equipo_id en vez de cancha_id.
-  for v_conflicto in
-    select s.id, s.evento_id
-    from sesiones s
-    join eventos e on e.id = s.evento_id
-    where e.equipo_id = p_equipo_id
-      and e.cancha_id <> p_cancha_id
-      and s.id <> v_nueva_sesion_id
-      and s.estado <> 'cancelada'
-      and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
-  loop
-    v_hay_conflicto := true;
-
-    update eventos
-       set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también va a entrenar a la vez en otra cancha '
-         || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').')
-     where id = v_conflicto.evento_id;
-  end loop;
-
-  if exists (
-    select 1
-    from horarios_planificados h
-    join (
-      select (v_fecha_local + gs.desplazamiento)::date as fecha_ocurrencia,
-             extract(dow from v_fecha_local + gs.desplazamiento)::int as dia_semana_ocurrencia
-      from generate_series(-1, 1) as gs(desplazamiento)
-    ) dc on dc.dia_semana_ocurrencia = h.dia_semana
-    where h.equipo_id = p_equipo_id
-      and h.cancha_id <> p_cancha_id
-      and h.vigente_desde <= dc.fecha_ocurrencia
-      and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-            < p_fecha_hora + make_interval(mins => p_duracion_minutos)
-      and p_fecha_hora
-            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
-              + make_interval(mins => coalesce(h.duracion_minutos, 90))
-      and not exists (
-        select 1 from sesiones s2
-        join eventos e2 on e2.id = s2.evento_id
-        where e2.horario_planificado_id = h.id
-          and s2.estado <> 'cancelada'
-          and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
-      )
-      and not exists (
-        select 1 from horarios_ocurrencias_canceladas hoc
-        where hoc.horario_planificado_id = h.id
-          and hoc.fecha = dc.fecha_ocurrencia
-      )
-  ) then
-    v_hay_conflicto := true;
-  end if;
 
   if v_hay_conflicto then
     update eventos
@@ -1228,6 +1033,127 @@ $$;
 
 
 ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid" DEFAULT NULL::"uuid", "p_excluir_sesion_id" "uuid" DEFAULT NULL::"uuid", "p_excluir_fusionados" boolean DEFAULT false) RETURNS TABLE("evento_id" "uuid", "sesion_id" "uuid", "horario_planificado_id" "uuid", "motivo" "text", "materializada" boolean)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  with parametros as (
+    select (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local
+  ),
+  -- Ocurrencias candidatas de ayer, hoy y mañana (relativas a fecha_local):
+  -- un horario planificado que cruza la medianoche puede solaparse con la
+  -- franja comprobada aunque su día de la semana no coincida con el de
+  -- p_fecha_hora (bug #10).
+  dias_candidatos as (
+    select (par.fecha_local + d.desplazamiento)::date as fecha_ocurrencia,
+           extract(dow from par.fecha_local + d.desplazamiento)::int as dia_semana_ocurrencia
+    from parametros par
+    cross join (values (-1), (0), (1)) as d(desplazamiento)
+  )
+  -- cancha, sesión ya materializada.
+  select e.id, s.id, e.horario_planificado_id, 'cancha'::text, true
+  from sesiones s
+  join eventos e on e.id = s.evento_id
+  where e.cancha_id = p_cancha_id
+    and s.id is distinct from p_excluir_sesion_id
+    and s.estado <> 'cancelada'
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+
+  union all
+
+  -- cancha, horario planificado vigente cuya ocurrencia de ese día todavía
+  -- no tiene una sesión generada (se generan de forma perezosa).
+  select null::uuid, null::uuid, h.id, 'cancha'::text, false
+  from horarios_planificados h
+  join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
+  where h.cancha_id = p_cancha_id
+    and h.vigente_desde <= dc.fecha_ocurrencia
+    and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
+    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+          < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora
+          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+            + make_interval(mins => coalesce(h.duracion_minutos, 90))
+    and not exists (
+      select 1 from sesiones s2
+      join eventos e2 on e2.id = s2.evento_id
+      where e2.horario_planificado_id = h.id
+        and s2.estado <> 'cancelada'
+        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+    )
+    and not exists (
+      select 1 from horarios_ocurrencias_canceladas hoc
+      where hoc.horario_planificado_id = h.id
+        and hoc.fecha = dc.fecha_ocurrencia
+    )
+
+  union all
+
+  -- equipo (issue #164): el propio equipo (p_equipo_id) ya entrena a la vez
+  -- en OTRA cancha, sesión ya materializada. p_excluir_fusionados (issue
+  -- #259/#261) descarta la otra mitad del propio par fusionado cuando el
+  -- llamante lo pide (solo el trigger).
+  select e.id, s.id, e.horario_planificado_id, 'equipo'::text, true
+  from sesiones s
+  join eventos e on e.id = s.evento_id
+  where p_equipo_id is not null
+    and e.equipo_id = p_equipo_id
+    and e.cancha_id <> p_cancha_id
+    and s.id is distinct from p_excluir_sesion_id
+    and s.estado <> 'cancelada'
+    and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+    and (
+      not p_excluir_fusionados
+      or p_horario_planificado_id is null
+      or not exists (
+        select 1 from horarios_planificados hn
+        where hn.id = p_horario_planificado_id
+          and hn.fusionado_con_id = e.horario_planificado_id
+      )
+    )
+
+  union all
+
+  -- Mismo caso que la rama anterior pero contra un horario planificado del
+  -- propio equipo en otra cancha cuya ocurrencia de hoy aún no se ha generado.
+  select null::uuid, null::uuid, h.id, 'equipo'::text, false
+  from horarios_planificados h
+  join dias_candidatos dc on dc.dia_semana_ocurrencia = h.dia_semana
+  where p_equipo_id is not null
+    and h.equipo_id = p_equipo_id
+    and h.cancha_id <> p_cancha_id
+    and h.vigente_desde <= dc.fecha_ocurrencia
+    and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
+    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+          < p_fecha_hora + make_interval(mins => p_duracion_minutos)
+    and p_fecha_hora
+          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+            + make_interval(mins => coalesce(h.duracion_minutos, 90))
+    and not exists (
+      select 1 from sesiones s2
+      join eventos e2 on e2.id = s2.evento_id
+      where e2.horario_planificado_id = h.id
+        and s2.estado <> 'cancelada'
+        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+    )
+    and not exists (
+      select 1 from horarios_ocurrencias_canceladas hoc
+      where hoc.horario_planificado_id = h.id
+        and hoc.fecha = dc.fecha_ocurrencia
+    )
+    and (
+      not p_excluir_fusionados
+      or p_horario_planificado_id is null
+      or h.fusionado_con_id is distinct from p_horario_planificado_id
+    );
+$$;
+
+
+ALTER FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
@@ -2027,6 +1953,7 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 ALTER TABLE "public"."personas" OWNER TO "postgres";
 
 
+
 CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "code" "text" NOT NULL,
@@ -2123,6 +2050,8 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
 
 
 ALTER TABLE "public"."usuarios" OWNER TO "postgres";
+
+
 
 
 ALTER TABLE ONLY "public"."canchas"
@@ -2302,6 +2231,8 @@ ALTER TABLE ONLY "public"."personas"
 
 ALTER TABLE ONLY "public"."personas"
     ADD CONSTRAINT "personas_pkey" PRIMARY KEY ("id");
+
+
 
 
 
@@ -3014,6 +2945,8 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizacione
 
 
 
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" TO "authenticated", "anon" USING (false);
 
 
@@ -3235,6 +3168,7 @@ ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
 
 
+
 ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3369,6 +3303,11 @@ GRANT ALL ON FUNCTION "public"."es_admin"() TO "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) TO "service_role";
 
 
 
@@ -3573,6 +3512,11 @@ GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT ALL ON TABLE "public"."personas" TO "anon";
 GRANT ALL ON TABLE "public"."personas" TO "authenticated";
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
+
+
+
+
+
 
 
 

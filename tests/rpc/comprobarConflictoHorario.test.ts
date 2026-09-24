@@ -236,6 +236,123 @@ describe('comprobar_conflicto_horario', () => {
     expect(data?.[0]?.motivo).toBe('cancha')
   })
 
+  it('detecta conflicto contra un horario planificado vigente cuya sesión de esa ocurrencia no se ha generado todavía (rama cancha, sin p_equipo_id)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+
+    // Lunes (dia_semana=1), 10:00-11:30 hora de Madrid == 08:00-09:30 UTC en
+    // junio (verano, UTC+2). Ninguna sesión generada todavía para esta ocurrencia.
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string | null; equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3)',
+        [canchaId, '2026-06-15T08:30:00.000Z', 90] // 2026-06-15 es lunes
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.sesion_id).toBeNull()
+    expect(data?.[0]?.equipo_nombre).toBe(nombreEquipo)
+    expect(data?.[0]?.motivo).toBe('cancha')
+  })
+
+  it('issue #164: con p_equipo_id, detecta que el propio equipo ya tiene un horario planificado vigente sin generar todavía en OTRA cancha, con motivo "equipo"', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ sesion_id: string | null; equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [canchaId, '2026-06-15T08:30:00.000Z', 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    expect(data).toHaveLength(1)
+    expect(data?.[0]?.sesion_id).toBeNull()
+    expect(data?.[0]?.equipo_nombre).toBe(nombreEquipo)
+    expect(data?.[0]?.motivo).toBe('equipo')
+  })
+
+  it('issue #416: a diferencia del trigger comprobar_conflicto_al_generar_sesion(), NO excluye un par de horarios fusionados entre sí (comportamiento intencional: aquí es un aviso interactivo antes de una acción del usuario, no generación automática silenciosa)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const otraCanchaId = await crearCanchaDePrueba()
+    const terceraCanchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const nombreEquipo = await nombreDeEquipo(equipoId)
+
+    const horarioId = randomUUID()
+    const { error: errorHorario } = await admin.from('horarios_planificados').insert({
+      id: horarioId,
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+    expect(errorHorario).toBeNull()
+
+    const otroHorarioId = randomUUID()
+    const { error: errorOtroHorario } = await admin.from('horarios_planificados').insert({
+      id: otroHorarioId,
+      equipo_id: equipoId,
+      cancha_id: otraCanchaId,
+      dia_semana: 1,
+      hora_inicio: '10:00:00',
+      duracion_minutos: 90,
+      vigente_desde: '2020-01-01',
+    })
+    expect(errorOtroHorario).toBeNull()
+
+    // Fusión en ambos sentidos, igual que lib/db/fusionHorarios.ts.
+    await admin.from('horarios_planificados').update({ fusionado_con_id: otroHorarioId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioId }).eq('id', otroHorarioId)
+
+    // Se comprueba disponibilidad para el equipo en una TERCERA cancha, a la
+    // misma hora del par fusionado — como haría la pantalla de "crear
+    // puntual" o de partidos antes de guardar.
+    const { data, error } = await ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ equipo_nombre: string; motivo: string }>(
+        'select * from comprobar_conflicto_horario($1, $2, $3, $4)',
+        [terceraCanchaId, '2026-06-15T08:30:00.000Z', 90, equipoId]
+      )
+      return rows
+    })
+
+    expect(error).toBeNull()
+    // Las dos mitades del par fusionado aparecen, cada una por separado,
+    // como conflicto "equipo" — sin deduplicar entre sí pese a la fusión.
+    expect(data).toHaveLength(2)
+    expect(data?.every((f) => f.motivo === 'equipo' && f.equipo_nombre === nombreEquipo)).toBe(true)
+  })
+
   it('hora_texto está en horario de Madrid, no en UTC (regresión del desfase de 2h en verano)', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()
