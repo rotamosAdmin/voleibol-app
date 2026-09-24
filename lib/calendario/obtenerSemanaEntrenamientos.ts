@@ -1,5 +1,4 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -57,21 +56,36 @@ export async function obtenerSemanaEntrenamientos(
     return { dias: [], error: null }
   }
 
-  const supabase = await crearClienteSupabaseServidor()
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const finSemana = sumarDias(inicioSemana, 6)
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
-  const { data: puntualesSinFiltrar, error: errorPuntuales } = await supabase.rpc('cuadrante_entrenamientos_puntuales', {
-    p_desde: inicioSemana,
-    p_hasta: finSemana,
-  })
-  const puntuales = (puntualesSinFiltrar ?? []).filter((p: any) => equipoIds.includes(p.equipo_id))
+  const { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, nombrePorEntrenadorId } = await conTransaccion(async (client) => {
+    const { rows: puntualesSinFiltrar } = await client.query(
+      'select * from cuadrante_entrenamientos_puntuales($1, $2)',
+      [inicioSemana, finSemana]
+    )
+    const puntuales = puntualesSinFiltrar.filter((p: any) => equipoIds.includes(p.equipo_id))
 
-  const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await conTransaccion(
-    (client) => obtenerHorariosYEstadoReal(client, { equipoIds, inicioSemana, finSemana }),
-    usuarioId
-  )
+    const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+      equipoIds,
+      inicioSemana,
+      finSemana,
+    })
+
+    const idsEntrenadores = [
+      ...(horarios ?? []).flatMap((h: any) => [
+        h.equipos?.entrenador_principal_id,
+        h.equipos?.entrenador_secundario_id,
+        h.entrenador_habitual_id,
+      ]),
+      ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+      ...puntuales.flatMap((p: any) => [p.equipo_entrenador_principal_id, p.equipo_entrenador_secundario_id, p.entrenador_real_id]),
+    ]
+    const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
+
+    return { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, nombrePorEntrenadorId }
+  }, usuarioId)
 
   const motivoOcurrenciaPorClave = new Map(
     (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
@@ -79,17 +93,6 @@ export async function obtenerSemanaEntrenamientos(
   const sesionesPorOcurrencia = new Map(
     (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
-
-  const idsEntrenadores = [
-    ...(horarios ?? []).flatMap((h: any) => [
-      h.equipos?.entrenador_principal_id,
-      h.equipos?.entrenador_secundario_id,
-      h.entrenador_habitual_id,
-    ]),
-    ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-    ...puntuales.flatMap((p: any) => [p.equipo_entrenador_principal_id, p.equipo_entrenador_secundario_id, p.entrenador_real_id]),
-  ]
-  const nombrePorEntrenadorId = await mapaNombresEntrenadores(supabase, idsEntrenadores)
 
   const puntualesPorFecha = new Map<string, any[]>()
   for (const s of puntuales) {
@@ -160,5 +163,5 @@ export async function obtenerSemanaEntrenamientos(
     }
   })
 
-  return { dias, error: errorPuntuales ? errorPuntuales.message : null }
+  return { dias, error: null }
 }

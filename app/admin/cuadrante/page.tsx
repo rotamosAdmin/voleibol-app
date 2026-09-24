@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -58,19 +57,20 @@ export default async function PaginaCuadrante({
     (entrenadorFiltro ? `&entrenador=${entrenadorFiltro}` : '') +
     (mostrarPartidos ? '&partidos=1' : '')
 
-  // supabase (SDK) se conserva solo para las RPC nombres_usuarios /
-  // entrenadores_activos de más abajo — fuera de alcance de la 120.2, que
-  // solo migra la resolución de identidad.
-  const supabase = await crearClienteSupabaseServidor()
   const usuarioId = await obtenerUsuarioActual()
-  const { data: entrenadoresFiltro } = usuarioId
-    ? await supabase.rpc('entrenadores_activos')
-    : { data: [] as { id: string; nombre: string }[] }
+  const { rows: entrenadoresFiltro } = usuarioId
+    ? await conTransaccion((client) => client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()'), usuarioId)
+    : { rows: [] as { id: string; nombre: string }[] }
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarEsAdmin(client))) {
-          return { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+          return {
+            pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[],
+            ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[],
+            nombrePorEntrenadorId: new Map<string, string>(),
+            error: { message: 'Solo un administrador puede ver esto' },
+          }
         }
 
         const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
@@ -150,11 +150,44 @@ export default async function PaginaCuadrante({
           finSemana,
         })
 
-        return { pabellonesFiltroSinOrdenar, horarios, puntuales, partidos, ocurrenciasCanceladas, sesionesMaterializadas, error: null as { message: string } | null }
-      }, usuarioId)
-    : { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: null as { message: string } | null }
+        // El nombre de cada entrenador implicado (principal/secundario del
+        // equipo, habitual del horario, o real de la sesión/puntual ya
+        // materializada) se resuelve con nombres_usuarios() en vez de un join
+        // embebido a "usuarios" — mismo criterio que app/entrenador/cuadrante
+        // (aquí no haría falta por RLS, admin ya tiene acceso completo, pero se
+        // mantiene la misma lógica de cálculo de rol en ambas pantallas, issue
+        // #71: antes se mostraba siempre el entrenador principal DEL EQUIPO,
+        // nunca el entrenador real del horario o de la sesión en concreto).
+        const idsEntrenadores = [
+          ...(horarios ?? []).flatMap((h: any) => [
+            h.equipos?.entrenador_principal_id,
+            h.equipos?.entrenador_secundario_id,
+            h.entrenador_habitual_id,
+          ]),
+          ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
+          ...puntuales.flatMap((p: any) => [
+            p.equipos?.entrenador_principal_id,
+            p.equipos?.entrenador_secundario_id,
+            p.entrenador_real_id,
+          ]),
+          ...partidos.map((p: any) => p.entrenador_id),
+        ]
+        const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
 
-  const { pabellonesFiltroSinOrdenar, horarios, puntuales, partidos, ocurrenciasCanceladas, sesionesMaterializadas } = datos
+        return {
+          pabellonesFiltroSinOrdenar, horarios, puntuales, partidos, ocurrenciasCanceladas, sesionesMaterializadas,
+          nombrePorEntrenadorId,
+          error: null as { message: string } | null,
+        }
+      }, usuarioId)
+    : {
+        pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[],
+        ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[],
+        nombrePorEntrenadorId: new Map<string, string>(),
+        error: null as { message: string } | null,
+      }
+
+  const { pabellonesFiltroSinOrdenar, horarios, puntuales, partidos, ocurrenciasCanceladas, sesionesMaterializadas, nombrePorEntrenadorId } = datos
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
   const errorHorarios = datos.error
   const errorPuntuales = datos.error
@@ -165,30 +198,6 @@ export default async function PaginaCuadrante({
   const sesionesPorOcurrencia = new Map(
     (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
   )
-
-  // El nombre de cada entrenador implicado (principal/secundario del
-  // equipo, habitual del horario, o real de la sesión/puntual ya
-  // materializada) se resuelve con nombres_usuarios() en vez de un join
-  // embebido a "usuarios" — mismo criterio que app/entrenador/cuadrante
-  // (aquí no haría falta por RLS, admin ya tiene acceso completo, pero se
-  // mantiene la misma lógica de cálculo de rol en ambas pantallas, issue
-  // #71: antes se mostraba siempre el entrenador principal DEL EQUIPO,
-  // nunca el entrenador real del horario o de la sesión en concreto).
-  const idsEntrenadores = [
-    ...(horarios ?? []).flatMap((h: any) => [
-      h.equipos?.entrenador_principal_id,
-      h.equipos?.entrenador_secundario_id,
-      h.entrenador_habitual_id,
-    ]),
-    ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-    ...(puntuales ?? []).flatMap((p: any) => [
-      (p as any).equipos?.entrenador_principal_id,
-      (p as any).equipos?.entrenador_secundario_id,
-      (p as any).entrenador_real_id,
-    ]),
-    ...(partidos ?? []).map((p: any) => p.entrenador_id),
-  ]
-  const nombrePorEntrenadorId = await mapaNombresEntrenadores(supabase, idsEntrenadores)
 
   const error = errorHorarios || errorPuntuales
 

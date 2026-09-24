@@ -31,7 +31,6 @@ voleibol-app/
 ├── proxy.ts                   # Guarda de sesión + rutas públicas (convención "proxy", antes "middleware")
 ├── lib/
 │   ├── rutaExiste.ts          # rutaExiste(): recorre app/ con fs para saber si una ruta existe de verdad, sin lista paralela (issue #371) — usada por proxy.ts antes de redirigir a login a un anónimo
-│   ├── supabaseServer.ts      # Cliente Supabase para Server Components (cookies de servidor)
 │   ├── supabaseAdmin.ts       # Cliente con service role key — SOLO rutas API (se salta RLS)
 │   ├── generarSesiones.ts     # asegurarSesionesDeHoy(): genera sesiones del día desde horarios planificados, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
 │   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
@@ -561,12 +560,15 @@ Todo el resto del código servidor (~30 ficheros: `app/page.tsx`,
 páginas/`actions.ts`/`route.ts` bajo `app/admin/**`, `app/entrenador/**` y
 `app/api/**`) sustituye `crearClienteSupabaseServidor()` +
 `.auth.getUser()` por `obtenerUsuarioActual()` (mismo shape de uso:
-`if (!usuarioId) redirect(...)`, `usuarioId` en vez de `user.id`) — algunas
-páginas conservan además el cliente Supabase SDK para RPCs de lectura
+`if (!usuarioId) redirect(...)`, `usuarioId` en vez de `user.id`). Algunas
+páginas conservaron además el cliente Supabase SDK para RPCs de lectura
 todavía no migradas (`entrenadores_activos`, `balones_disponibles_cancha`,
 `sesion_sigue_en_conflicto`, `comprobar_conflicto_horario`,
-`nombres_perfiles`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
-de esta sub-issue. `solicitarRecuperacion()`/`restablecerContrasena()`
+`nombres_usuarios`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
+de esta sub-issue — migradas a `pg` directo en la techdebt #413 (cierra de
+verdad la migración a `pg` directo: `lib/supabaseServer.ts` se retira, sin
+ningún punto del código de aplicación dependiendo ya de PostgREST/RLS).
+`solicitarRecuperacion()`/`restablecerContrasena()`
 seguían en Supabase Auth (migradas en la 120.3, ver más abajo), igual que la
 invitación de entrenadores (migrada en la 120.4, ver más abajo). La FK
 `perfiles_id_fkey` hacia `auth.users` se retiró en esta misma sub-issue

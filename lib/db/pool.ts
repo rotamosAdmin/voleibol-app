@@ -11,9 +11,9 @@ types.setTypeParser(types.builtins.TIMESTAMP, (valor) => valor)
 types.setTypeParser(types.builtins.TIMESTAMPTZ, (valor) => valor)
 
 // Driver Postgres estándar (techdebt #149, fase 2 de la épica #33 —
-// "Independencia de Supabase"). Todavía no sustituye a ningún llamador:
-// convive con lib/supabaseServer.ts/supabaseAdmin.ts hasta que las
-// siguientes sub-issues de la #119 migren módulo a módulo.
+// "Independencia de Supabase"). lib/supabaseServer.ts se retiró en la
+// techdebt #413 (última RPC de lectura migrada); lib/supabaseAdmin.ts sigue
+// vivo para Storage y rutas API que necesitan saltarse RLS.
 //
 // `max` explícito (bugfix #264): `pool` es un singleton por proceso, y en
 // despliegue serverless (Vercel) cada instancia concurrente es su propio

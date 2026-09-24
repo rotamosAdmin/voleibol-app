@@ -452,16 +452,78 @@ describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)'
     expect(errorAuth).not.toBeNull()
   })
 
-  // entrenadores_activos sí se sigue llamando vía `.rpc()` con la anon key
-  // desde el servidor (tras comprobar la sesión propia de la app), así que
-  // debe seguir siendo ejecutable por anon a propósito; authenticated es un
-  // grant muerto en este modelo de identidad propia y se revoca igual.
-  it('entrenadores_activos: anónimo sí puede invocarla (a propósito), autenticado no', async () => {
+  // entrenadores_activos, nombres_usuarios, cuadrante_entrenamientos_puntuales,
+  // sesion_sigue_en_conflicto, comprobar_conflicto_horario y
+  // balones_disponibles_cancha ya NO se llaman vía `.rpc()` desde ningún
+  // sitio (techdebt #413 las migró a `pg` directo) — quedan en la misma
+  // situación que club_unico_id: ni anónimo ni autenticado deben poder
+  // invocarlas. Si alguna de estas aserciones empezara a fallar (anónimo
+  // volviendo a poder invocarla), significaría que se ha reabierto la
+  // superficie de PostgREST que cerró la #413 sin que el código de
+  // aplicación la use.
+  it('entrenadores_activos: ni anónimo ni autenticado pueden invocarla ya', async () => {
     const { error: errorAnon } = await clienteAnonimo().rpc('entrenadores_activos')
-    expect(errorAnon).toBeNull()
+    expect(errorAnon).not.toBeNull()
 
     const autenticado = await clienteAutenticadoAjeno()
     const { error: errorAuth } = await autenticado.rpc('entrenadores_activos')
+    expect(errorAuth).not.toBeNull()
+  })
+
+  it('nombres_usuarios: ni anónimo ni autenticado pueden invocarla ya', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('nombres_usuarios', { p_ids: [randomUUID()] })
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('nombres_usuarios', { p_ids: [randomUUID()] })
+    expect(errorAuth).not.toBeNull()
+  })
+
+  it('cuadrante_entrenamientos_puntuales: ni anónimo ni autenticado pueden invocarla ya', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('cuadrante_entrenamientos_puntuales', {
+      p_desde: '2026-01-01',
+      p_hasta: '2026-01-07',
+    })
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('cuadrante_entrenamientos_puntuales', {
+      p_desde: '2026-01-01',
+      p_hasta: '2026-01-07',
+    })
+    expect(errorAuth).not.toBeNull()
+  })
+
+  it('sesion_sigue_en_conflicto: ni anónimo ni autenticado pueden invocarla ya', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('sesion_sigue_en_conflicto', { p_sesion_id: randomUUID() })
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('sesion_sigue_en_conflicto', { p_sesion_id: randomUUID() })
+    expect(errorAuth).not.toBeNull()
+  })
+
+  it('comprobar_conflicto_horario: ni anónimo ni autenticado pueden invocarla ya', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('comprobar_conflicto_horario', {
+      p_cancha_id: CANCHA_SEED_ID,
+      p_fecha_hora: '2026-01-01T10:00:00+01:00',
+    })
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('comprobar_conflicto_horario', {
+      p_cancha_id: CANCHA_SEED_ID,
+      p_fecha_hora: '2026-01-01T10:00:00+01:00',
+    })
+    expect(errorAuth).not.toBeNull()
+  })
+
+  it('balones_disponibles_cancha: ni anónimo ni autenticado pueden invocarla ya', async () => {
+    const { error: errorAnon } = await clienteAnonimo().rpc('balones_disponibles_cancha', { p_cancha_id: CANCHA_SEED_ID })
+    expect(errorAnon).not.toBeNull()
+
+    const autenticado = await clienteAutenticadoAjeno()
+    const { error: errorAuth } = await autenticado.rpc('balones_disponibles_cancha', { p_cancha_id: CANCHA_SEED_ID })
     expect(errorAuth).not.toBeNull()
   })
 

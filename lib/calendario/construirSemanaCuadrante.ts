@@ -153,14 +153,14 @@ export async function obtenerPabellonesConCanchas(client: PoolClient) {
  * de reasignación.
  */
 export async function mapaNombresEntrenadores(
-  supabase: any,
+  client: PoolClient,
   ids: (string | null | undefined)[]
 ): Promise<Map<string, string>> {
   const idsUnicos = [...new Set(ids.filter(Boolean))] as string[]
-  const { data } = idsUnicos.length > 0
-    ? await supabase.rpc('nombres_usuarios', { p_ids: idsUnicos })
-    : { data: [] as { id: string; nombre: string }[] }
-  return new Map((data ?? []).map((p: any) => [p.id, p.nombre]))
+  const { rows } = idsUnicos.length > 0
+    ? await client.query<{ id: string; nombre: string }>('select * from nombres_usuarios($1::uuid[])', [idsUnicos])
+    : { rows: [] as { id: string; nombre: string }[] }
+  return new Map(rows.map((p) => [p.id, p.nombre]))
 }
 
 /**
