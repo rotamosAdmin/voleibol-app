@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import type { CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
@@ -41,8 +42,7 @@ export class CompetitionService {
       const competiciones = await this.provider.listCompetitions(temporadaExterna)
 
       const esAdmin = await conTransaccion(async (client) => {
-        const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!rows[0]?.es_admin) return false
+        if (!(await comprobarEsAdmin(client))) return false
 
         for (const c of competiciones) {
           await client.query(
@@ -86,8 +86,7 @@ export class CompetitionService {
     if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
     const previo = await conTransaccion(async (client) => {
-      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!adminRows[0]?.es_admin) return { esAdmin: false as const, competicion: null }
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const, competicion: null }
 
       const { rows } = await client.query<FilaCompeticion>(
         'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',

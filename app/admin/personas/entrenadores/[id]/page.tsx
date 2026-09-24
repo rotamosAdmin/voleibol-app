@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FichaEntrenador, { type DatosFichaEntrenador } from './FichaEntrenador'
 
@@ -9,8 +10,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
   if (!usuarioId) notFound()
 
   const datos = await conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) return null
+    if (!(await comprobarEsAdmin(client))) return null
 
     const { rows: entrenadorRows } = await client.query(
       `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,

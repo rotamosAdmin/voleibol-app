@@ -2,6 +2,7 @@
 
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { fusionarHorarios, actualizarFusionHorario, sincronizarEntrenadorFusion, dividirFusionHorario } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
@@ -40,8 +41,7 @@ export async function actualizarEntrenadoresEquipo(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -195,8 +195,7 @@ export async function crearHorarioEquipo(datos: {
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return { esAdmin: false as const }
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const }
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -242,8 +241,7 @@ export async function guardarHorarioEquipo(
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return { esAdmin: false as const }
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const }
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -278,8 +276,7 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -302,8 +299,7 @@ export async function añadirJugadorAEquipo(equipoId: string, personaId: string)
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -339,8 +335,7 @@ export async function guardarDorsalYPosicionesJugador(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -384,8 +379,7 @@ export async function darDeBajaJugador(equipoJugadorId: string): Promise<Resulta
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null

@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
@@ -19,8 +20,7 @@ export default async function PaginaReasignaciones({
 
   const { entrenadores, historial, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) {
+        if (!(await comprobarEsAdmin(client))) {
           return { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'Solo un administrador puede ver el historial de reasignaciones' }
         }
 

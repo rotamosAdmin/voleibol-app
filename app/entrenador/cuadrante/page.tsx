@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
@@ -157,8 +158,7 @@ export default async function PaginaCuadranteEntrenador({
       // policy real de SELECT de "partidos" (entrenador_id =
       // app_current_user_id() o admin), replicada a mano porque
       // conTransaccion no hereda RLS (techdebt #171).
-      const { rows: esAdminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      const esAdmin = esAdminRows[0]?.es_admin ?? false
+      const esAdmin = await comprobarEsAdmin(client)
       const { rows: partidosRows } = await client.query(
         `select
            pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, pa.entrenador_id,

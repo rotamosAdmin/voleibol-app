@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { crearClienteSupabaseServidor } from '@/lib/supabaseServer'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
@@ -78,8 +79,7 @@ export default async function PaginaCuadrante({
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) {
+        if (!(await comprobarEsAdmin(client))) {
           return { pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 

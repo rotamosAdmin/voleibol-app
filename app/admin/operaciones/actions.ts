@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
@@ -34,8 +35,7 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
       return true
@@ -66,8 +66,7 @@ export async function reasignarOperacion(
 
   try {
     return await conTransaccion(async (client) => {
-      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!adminRows[0]?.es_admin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarEsAdmin(client))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
 
       const { rows: actuales } = await client.query<{ area_responsable: string; responsable_id: string | null }>(
         'select area_responsable, responsable_id from operaciones where id = $1',
@@ -117,8 +116,7 @@ export async function crearTarea(datos: {
 
   try {
     return await conTransaccion(async (client) => {
-      const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!adminRows[0]?.es_admin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarEsAdmin(client))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
 
       const { rows } = await client.query<{ id: string }>(
         `insert into operaciones (tipo, area_responsable, prioridad, descripcion, creador_id)
@@ -148,8 +146,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         `update operaciones
@@ -174,8 +171,7 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
   if (!usuarioId) return []
 
   return conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) return []
+    if (!(await comprobarEsAdmin(client))) return []
 
     const { rows } = await client.query(
       `select

@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreDia } from '@/lib/diasSemana'
@@ -49,8 +50,7 @@ export async function crearPabellon(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
         'insert into pabellones (nombre, direccion, club_id) values ($1, $2, club_unico_id()) returning id',
@@ -84,8 +84,7 @@ export async function actualizarPabellon(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('update pabellones set nombre = $1, direccion = $2 where id = $3', [
         nombre.trim(),
@@ -108,8 +107,7 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('delete from pabellones where id = $1', [id])
       return true
@@ -133,8 +131,7 @@ export async function actualizarCancha(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('update canchas set nombre = $1, balones_v4000 = $2, balones_v5000 = $3 where id = $4', [
         nombre.trim(),
@@ -158,8 +155,7 @@ export async function borrarCancha(id: string, nombre: string): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query('delete from canchas where id = $1', [id])
       return true
@@ -183,8 +179,7 @@ export async function crearCancha(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
@@ -206,8 +201,7 @@ export async function cerrarPabellon(id: string, motivo: string, fechaFin: strin
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: afectados } = await client.query<FilaAfectado>(
         `select equipo_id, equipo_nombre, cancha_id, cancha_nombre, origen, dia_semana, hora_inicio, sesion_id, fecha_hora
@@ -242,8 +236,7 @@ export async function reabrirPabellon(id: string): Promise<ResultadoPabellones> 
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         'update pabellones set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',
@@ -265,8 +258,7 @@ export async function cerrarCancha(id: string, motivo: string, fechaFin: string 
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: canchaRows } = await client.query<{ pabellon_id: string }>(
         'select pabellon_id from canchas where id = $1',
@@ -311,8 +303,7 @@ export async function reabrirCancha(id: string): Promise<ResultadoPabellones> {
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         'update canchas set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',

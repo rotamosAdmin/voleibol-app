@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
@@ -108,8 +109,7 @@ export async function POST(peticion: Request) {
   }
 
   const datosIniciales = await conTransaccion(async (client) => {
-    const { rows: filasAdmin } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!filasAdmin[0]?.es_admin) return { esAdmin: false as const }
+    if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const }
 
     // Un mismo client de `pg` solo puede tener una consulta en vuelo a la
     // vez (a diferencia de supabase-js, donde cada llamada usaba su propia

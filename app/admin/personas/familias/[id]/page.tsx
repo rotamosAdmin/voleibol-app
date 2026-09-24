@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import FichaFamilia, { type DatosFichaFamilia } from './FichaFamilia'
@@ -10,8 +11,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
   if (!usuarioId) notFound()
 
   const datos = await conTransaccion(async (client) => {
-    const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-    if (!adminRows[0]?.es_admin) return null
+    if (!(await comprobarEsAdmin(client))) return null
 
     const { rows: familiaRows } = await client.query<{ id: string; activo: boolean; observaciones: string | null }>(
       'select id, activo, observaciones from familias where id = $1',

@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from './PersonasExplorer'
@@ -8,8 +9,7 @@ export default async function PaginaPersonas() {
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) {
+        if (!(await comprobarEsAdmin(client))) {
           return { entrenadores: [] as Entrenador[], deportistas: [] as Deportista[], familias: [] as Familia[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 

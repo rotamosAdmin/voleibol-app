@@ -1,6 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 
@@ -83,8 +84,7 @@ export async function crearTemporada(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         'insert into temporadas (nombre, fecha_inicio, fecha_fin, activa) values ($1, $2, $3, false)',
@@ -118,8 +118,7 @@ export async function actualizarTemporada(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerradaPorId(client, id)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -159,8 +158,7 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         `update temporadas set activa = false
@@ -195,8 +193,7 @@ export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> 
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       await client.query(
         'update temporadas set cerrada = true, cerrada_en = now(), cerrada_por = $1 where id = $2 and cerrada = false',
@@ -232,8 +229,7 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -280,8 +276,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: partidoRows } = await client.query<{ evento_id: string; equipo_id: string }>(
         `select p.evento_id, e.equipo_id
@@ -343,8 +338,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-      if (!rows[0]?.es_admin) return false
+      if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: partidoRows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id

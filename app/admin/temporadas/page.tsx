@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import TemporadasExplorer, { type Temporada } from './TemporadasExplorer'
 
@@ -7,8 +8,7 @@ export default async function PaginaTemporadas() {
 
   const { temporadas, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        const { rows: adminRows } = await client.query<{ es_admin: boolean }>('select es_admin() as es_admin')
-        if (!adminRows[0]?.es_admin) {
+        if (!(await comprobarEsAdmin(client))) {
           return { temporadas: [] as Temporada[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 
