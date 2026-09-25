@@ -24,9 +24,11 @@ import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import MiSemanaCard from '@/components/deportista/MiSemanaCard'
 import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard'
 import MiEquipoCard from '@/components/deportista/MiEquipoCard'
+import ClasificacionCard from '@/components/deportista/ClasificacionCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
+import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 
@@ -130,6 +132,40 @@ const DIAS_MI_SEMANA_DEMO: DiaMiSemana[] = [
     partidoEstado: 'ninguno',
     entrenamientoDetalle: null,
     partidoDetalle: null,
+  },
+]
+
+// Clasificación de ejemplo (issue #442, mockup clasificacion.png/
+// detalleClasificacion.png): 8 equipos, propio en 3ª posición (dentro del
+// top 5 visible en la tarjeta) para reproducir el mockup tal cual. La
+// segunda competición demuestra el desplegable del modal (más de una
+// clasificación disponible) y el caso del equipo propio fuera del top 5.
+const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
+  {
+    equipoId: 'demo-equipo',
+    competicionId: 'demo-competicion-1',
+    competicionEtiqueta: 'Cadete · Grupo A',
+    filas: [
+      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1 },
+      { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2 },
+      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 3, puntos: 24, partidosJugados: 10, partidosGanados: 7, partidosPerdidos: 3 },
+      { equipoNombre: 'Leganés', equipoId: 'demo-rival-3', posicion: 4, puntos: 20, partidosJugados: 10, partidosGanados: 6, partidosPerdidos: 4 },
+      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 5, puntos: 18, partidosJugados: 10, partidosGanados: 5, partidosPerdidos: 5 },
+      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 6, puntos: 16, partidosJugados: 10, partidosGanados: 4, partidosPerdidos: 6 },
+      { equipoNombre: 'Alcorcón', equipoId: 'demo-rival-6', posicion: 7, puntos: 12, partidosJugados: 10, partidosGanados: 2, partidosPerdidos: 8 },
+      { equipoNombre: 'Vallecas', equipoId: 'demo-rival-7', posicion: 8, puntos: 10, partidosJugados: 10, partidosGanados: 1, partidosPerdidos: 9 },
+    ],
+  },
+  {
+    equipoId: 'demo-equipo',
+    competicionId: 'demo-competicion-2',
+    competicionEtiqueta: 'Copa Comunidad · Fase final',
+    filas: [
+      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 9, partidosJugados: 3, partidosGanados: 3, partidosPerdidos: 0 },
+      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 2, puntos: 6, partidosJugados: 3, partidosGanados: 2, partidosPerdidos: 1 },
+      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 3, puntos: 3, partidosJugados: 3, partidosGanados: 1, partidosPerdidos: 2 },
+      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 4, puntos: 0, partidosJugados: 3, partidosGanados: 0, partidosPerdidos: 3 },
+    ],
   },
 ]
 
@@ -541,6 +577,18 @@ export default function PaginaDesignSystem() {
                 ],
               }}
             />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Clasificación</h2>
+          <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="max-w-sm">
+              <ClasificacionCard clasificaciones={CLASIFICACION_DEMO} />
+            </div>
+            <div className="max-w-sm">
+              <ClasificacionCard clasificaciones={[]} />
+            </div>
           </div>
         </section>
 

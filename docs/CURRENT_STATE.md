@@ -191,6 +191,22 @@ aparece activa en los dos mockups) — decisiones explícitas del usuario, ver
 (`pildora`/`subrayado`, issue #441) para esta pestañas en estado local —
 sin cambios en el uso existente de `/admin/personas`.
 
+La issue #442 añadió `ClasificacionCard`/`DetalleClasificacionModal` (mismo
+directorio, mismo criterio de visibilidad en `/design-system`), sobre
+`obtenerClasificaciones` (issue #363, ya existente — sin lib nueva). A
+diferencia del resto de tarjetas del dashboard, solo "Ver completa" abre el
+modal (lo pide la propia issue), no toda la tarjeta. La tarjeta muestra la
+primera clasificación de la lista (top 5 por posición, más el equipo propio
+al final si queda fuera del top 5); sin clasificaciones disponibles
+(ningún equipo con competición sincronizada) muestra el `EmptyState`
+"Clasificación no disponible" que pide la issue. Con más de una
+clasificación disponible (varios equipos, o un equipo en varias
+competiciones — nota "Preparado para múltiples competiciones" de la propia
+issue) el modal ofrece un `<select>` para elegir cuál ver; con una sola,
+texto plano. El mockup del modal tiene una pestaña "Resultados" además de
+"Clasificación"; queda fuera de la #442 (decisión explícita del usuario,
+los criterios de aceptación no la piden) — sub-issue aparte.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -208,6 +224,7 @@ sin cambios en el uso existente de `/admin/personas`.
 - `lib/entrenador/gestionarMensajeEquipo.ts` / `app/entrenador/mensaje/` (issue #440)
 - `lib/deportista/obtenerMiEquipoDeportista.ts` / `components/deportista/MiEquipoCard.tsx` / `components/deportista/DetalleMiEquipoModal.tsx` (issue #441)
 - `components/ui/SegmentTabs.tsx` (variante `subrayado`, issue #441)
+- `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
 
 ---
 
