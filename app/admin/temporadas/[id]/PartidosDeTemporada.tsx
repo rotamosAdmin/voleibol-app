@@ -26,6 +26,7 @@ export type PartidoRow = {
   canchaNombre: string | null
   pabellonNombre: string | null
   lugar: string | null
+  direccion: string | null
   jornada: string | null
   competicion: string | null
   entrenadorId: string | null

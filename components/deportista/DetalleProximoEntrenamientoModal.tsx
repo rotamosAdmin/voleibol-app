@@ -7,7 +7,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
-import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import { enlaceComoLlegar, enlaceEmbedMapa } from '@/lib/mapas/enlaceComoLlegar'
 
 type EstadoAsistencia = 'confirmado' | 'rechazado'
 
@@ -23,9 +23,12 @@ const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
 /**
  * Modal de detalle de "Próximo entrenamiento" — componente contractual, ver
  * mockup `public/components/detalleProximoEntrenamiento.png` (issue #435,
- * épica #430). Sin integración real de mapa embebido (issue #438 la
- * decidirá): el recuadro es un marcador de posición, "Cómo llegar" ya abre
- * Google Maps de verdad con la dirección guardada del pabellón.
+ * épica #430). El recuadro embebe un mapa real (issue #438,
+ * `lib/mapas/enlaceEmbedMapa`, sin API key) cuando hay dirección o nombre de
+ * pabellón; si no hay ninguno de los dos, se mantiene el marcador de
+ * posición (`MapPin`) — mismo criterio de "no simular datos que no existen"
+ * que el escudo neutro de `DetalleProximoPartidoModal`. "Cómo llegar" ya
+ * abre Google Maps de verdad con la dirección guardada del pabellón.
  *
  * Los botones "¿Asistirás?" quedan deshabilitados cuando `eventoId` es
  * `null` — el entrenamiento todavía no tiene fila en `eventos` (issue #458:
@@ -55,6 +58,7 @@ export default function DetalleProximoEntrenamientoModal({
   const fecha = new Date(`${entrenamiento.fecha}T12:00:00`)
   const lugar = [entrenamiento.pabellonNombre, entrenamiento.canchaNombre].filter(Boolean).join(' · ')
   const enlaceMaps = enlaceComoLlegar(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
+  const enlaceMapaEmbebido = enlaceEmbedMapa(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
   const puedeResponder = entrenamiento.eventoId !== null
 
   async function guardar() {
@@ -106,9 +110,18 @@ export default function DetalleProximoEntrenamientoModal({
 
       <StatusBadge label="Entrenamiento" tono="exito" />
 
-      <div className="mt-4 flex h-32 items-center justify-center rounded-lg border border-line bg-marfil" aria-hidden="true">
-        <MapPin size={28} strokeWidth={1.5} className="text-club/40" />
-      </div>
+      {enlaceMapaEmbebido ? (
+        <iframe
+          src={enlaceMapaEmbebido}
+          title={`Mapa de ${lugar || 'la ubicación del entrenamiento'}`}
+          className="mt-4 h-32 w-full rounded-lg border border-line"
+          loading="lazy"
+        />
+      ) : (
+        <div className="mt-4 flex h-32 items-center justify-center rounded-lg border border-line bg-marfil" aria-hidden="true">
+          <MapPin size={28} strokeWidth={1.5} className="text-club/40" />
+        </div>
+      )}
 
       {enlaceMaps && (
         <a

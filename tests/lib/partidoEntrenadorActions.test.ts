@@ -42,6 +42,7 @@ async function crearPartidoDePrueba(
     esLocal: true,
     canchaId: CANCHA_SEED_ID,
     lugar: null,
+    direccion: null,
     jornada: 'Jornada 3',
     competicion: 'Liga autonómica',
     entrenadorId,

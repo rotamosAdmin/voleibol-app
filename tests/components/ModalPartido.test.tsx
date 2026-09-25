@@ -30,6 +30,7 @@ const PARTIDO: PartidoRow = {
   canchaNombre: 'Pista 1',
   pabellonNombre: 'Benlliure',
   lugar: null,
+  direccion: null,
   jornada: null,
   competicion: null,
   entrenadorId: null,

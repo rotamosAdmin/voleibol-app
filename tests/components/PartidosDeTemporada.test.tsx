@@ -37,6 +37,7 @@ const PARTIDO_PENDIENTE: PartidoRow = {
   canchaNombre: null,
   pabellonNombre: null,
   lugar: 'Pabellón del rival',
+  direccion: null,
   jornada: 'Jornada 3',
   competicion: 'Liga autonómica',
   entrenadorId: null,

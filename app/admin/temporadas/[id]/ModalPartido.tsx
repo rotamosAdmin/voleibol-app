@@ -51,6 +51,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
   const [esLocal, setEsLocal] = useState(partido.esLocal)
   const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, partido.canchaId ?? undefined)
   const [lugar, setLugar] = useState(partido.lugar ?? '')
+  const [direccion, setDireccion] = useState(partido.direccion ?? '')
   const [jornada, setJornada] = useState(partido.jornada ?? '')
   const [competicion, setCompeticion] = useState(partido.competicion ?? '')
   const [entrenadorId, setEntrenadorId] = useState(partido.entrenadorId ?? SIN_ENTRENADOR)
@@ -123,6 +124,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       esLocal,
       canchaId: esLocal ? canchaId : null,
       lugar: esLocal ? null : lugar.trim(),
+      direccion: esLocal ? null : direccion.trim() || null,
       jornada: jornada.trim() || null,
       competicion: competicion.trim() || null,
       entrenadorId: entrenadorId || null,
@@ -255,15 +257,27 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
               disposicion="en-fila"
             />
           ) : (
-            <FormField label="Lugar" htmlFor="editar-partido-lugar">
-              <input
-                id="editar-partido-lugar"
-                type="text"
-                value={lugar}
-                onChange={(e) => setLugar(e.target.value)}
-                className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-              />
-            </FormField>
+            <>
+              <FormField label="Lugar" htmlFor="editar-partido-lugar">
+                <input
+                  id="editar-partido-lugar"
+                  type="text"
+                  value={lugar}
+                  onChange={(e) => setLugar(e.target.value)}
+                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                />
+              </FormField>
+              <FormField label="Dirección (opcional)" htmlFor="editar-partido-direccion">
+                <input
+                  id="editar-partido-direccion"
+                  type="text"
+                  value={direccion}
+                  onChange={(e) => setDireccion(e.target.value)}
+                  placeholder="Para el enlace 'Cómo llegar' del deportista"
+                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                />
+              </FormField>
+            </>
           )}
 
           <div className="flex gap-3">

@@ -1947,6 +1947,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "competicion_id" "uuid",
     "external_id" "text",
     "origen" "text" DEFAULT 'manual'::"text" NOT NULL,
+    "direccion" "text",
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
@@ -1984,6 +1985,32 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 
 
 ALTER TABLE "public"."personas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
+    "id" integer NOT NULL,
+    "name" character varying(255) NOT NULL,
+    "run_on" timestamp without time zone NOT NULL
+);
+
+
+ALTER TABLE "public"."pgmigrations" OWNER TO "postgres";
+
+
+CREATE SEQUENCE IF NOT EXISTS "public"."pgmigrations_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNER TO "postgres";
+
+
+ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNED BY "public"."pgmigrations"."id";
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
@@ -2082,6 +2109,10 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
 
 
 ALTER TABLE "public"."usuarios" OWNER TO "postgres";
+
+
+ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"('"public"."pgmigrations_id_seq"'::"regclass");
+
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
@@ -2276,6 +2307,11 @@ ALTER TABLE ONLY "public"."personas"
 
 ALTER TABLE ONLY "public"."personas"
     ADD CONSTRAINT "personas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."pgmigrations"
+    ADD CONSTRAINT "pgmigrations_pkey" PRIMARY KEY ("id");
 
 
 
@@ -3032,6 +3068,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo" TO "auth
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."pgmigrations" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" TO "authenticated", "anon" USING (false);
 
 
@@ -3257,6 +3297,9 @@ ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."pgmigrations" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
@@ -3614,6 +3657,18 @@ GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT ALL ON TABLE "public"."personas" TO "anon";
 GRANT ALL ON TABLE "public"."personas" TO "authenticated";
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."pgmigrations" TO "anon";
+GRANT ALL ON TABLE "public"."pgmigrations" TO "authenticated";
+GRANT ALL ON TABLE "public"."pgmigrations" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "service_role";
 
 
 

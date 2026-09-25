@@ -30,6 +30,7 @@ function datosVisitante(equipoId: string): DatosPartido {
     esLocal: false,
     canchaId: null,
     lugar: 'Pabellón del rival',
+    direccion: null,
     jornada: 'Jornada 3',
     competicion: 'Liga autonómica',
     entrenadorId: null,
@@ -64,9 +65,21 @@ describe('crearPartido', () => {
     expect(partido?.estado).toBe('pendiente_programacion')
   })
 
+  it('issue #438: un admin puede crear un partido de visitante con dirección', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const datos: DatosPartido = { ...datosVisitante(equipoId), direccion: 'Calle Falsa 123, Torrejón' }
+
+    const resultado = await accionComo('admin', () => crearPartido(datos))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: evento } = await admin.from('eventos').select('id').eq('equipo_id', equipoId).single()
+    const { data: partido } = await admin.from('partidos').select('direccion').eq('evento_id', evento!.id).single()
+    expect(partido?.direccion).toBe('Calle Falsa 123, Torrejón')
+  })
+
   it('un admin puede crear un partido local con cancha propia', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const datos: DatosPartido = { ...datosVisitante(equipoId), esLocal: true, canchaId: CANCHA_SEED_ID, lugar: null }
+    const datos: DatosPartido = { ...datosVisitante(equipoId), esLocal: true, canchaId: CANCHA_SEED_ID, lugar: null, direccion: null }
 
     const resultado = await accionComo('admin', () => crearPartido(datos))
     expect(resultado).toEqual({ ok: true })
@@ -127,6 +140,7 @@ describe('actualizarPartido / cambiarEstadoPartido', () => {
       esLocal: true,
       canchaId: CANCHA_SEED_ID,
       lugar: null,
+      direccion: null,
       jornada: 'Jornada 7',
       competicion: 'Copa',
       entrenadorId: null,

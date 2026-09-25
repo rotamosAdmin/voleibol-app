@@ -33,6 +33,7 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
   const [esLocal, setEsLocal] = useState(true)
   const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones)
   const [lugar, setLugar] = useState('')
+  const [direccion, setDireccion] = useState('')
   const [jornada, setJornada] = useState('')
   const [competicion, setCompeticion] = useState('')
   const [entrenadorId, setEntrenadorId] = useState(SIN_ENTRENADOR)
@@ -100,6 +101,7 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
       esLocal,
       canchaId: esLocal ? canchaId : null,
       lugar: esLocal ? null : lugar.trim(),
+      direccion: esLocal ? null : direccion.trim() || null,
       jornada: jornada.trim() || null,
       competicion: competicion.trim() || null,
       entrenadorId: entrenadorId || null,
@@ -192,16 +194,28 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
           disposicion="en-fila"
         />
       ) : (
-        <FormField label="Lugar" htmlFor="partido-lugar">
-          <input
-            id="partido-lugar"
-            type="text"
-            value={lugar}
-            onChange={(e) => setLugar(e.target.value)}
-            placeholder="Pabellón del rival, ciudad…"
-            className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
+        <>
+          <FormField label="Lugar" htmlFor="partido-lugar">
+            <input
+              id="partido-lugar"
+              type="text"
+              value={lugar}
+              onChange={(e) => setLugar(e.target.value)}
+              placeholder="Pabellón del rival, ciudad…"
+              className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            />
+          </FormField>
+          <FormField label="Dirección (opcional)" htmlFor="partido-direccion">
+            <input
+              id="partido-direccion"
+              type="text"
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+              placeholder="Para el enlace 'Cómo llegar' del deportista"
+              className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            />
+          </FormField>
+        </>
       )}
 
       <div className="flex gap-3">
