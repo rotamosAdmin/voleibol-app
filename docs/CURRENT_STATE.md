@@ -221,6 +221,23 @@ original de la #391) — `CompetitionService` los persiste por partido en
 cada sincronización. Solo partidos `origen = 'sincronizado'` y
 `estado = 'finalizado'`; un partido manual no tiene marcador que mostrar.
 
+La issue #444 añadió `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`/
+`DetallePartidoJugadoModal` (mismo directorio, mismo criterio de visibilidad
+en `/design-system`), sobre `obtenerCalendarioPartidosDeportista` (issue
+#432, ampliada con los mismos campos que `obtenerProximoPartidoDeportista` +
+`setsFavor`/`setsContra`). Un único componente de tarjeta cubre los dos
+mockups "Tus próximos partidos"/"Calendario de partidos" (`título`/`icono`
+por props): próximos partidos no cancelados, o resultados ya jugados si no
+hay ninguno próximo (regla de la propia issue). "Ver todos" abre el
+calendario completo de temporada, con navegación por mes y pestañas
+"Todos" + una por cada `tipoLiga` del equipo — el badge de tipo (y esas
+pestañas) reutiliza `tipoLiga` real del equipo, no una distinción
+"Liga"/"Amistoso" que no existe en `partidos` (mismo criterio ya fijado
+para `ProximoPartidoCard`/`BloqueProximosPartidos`, decisión explícita del
+usuario). Cada fila abre el detalle del partido: `DetalleProximoPartidoModal`
+tal cual si es futuro, o el nuevo `DetallePartidoJugadoModal` de solo
+lectura (con resultado en sets) si ya se jugó.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -240,6 +257,7 @@ cada sincronización. Solo partidos `origen = 'sincronizado'` y
 - `components/ui/SegmentTabs.tsx` (variante `subrayado`, issue #441)
 - `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
 - `components/deportista/ListaResultados.tsx` / `lib/competiciones/obtenerResultados.ts` (issue #467, pestaña "Resultados" del modal anterior; `partidos.sets_favor`/`sets_contra` sincronizados vía `FMVBAdapter`/`CompetitionService`)
+- `lib/deportista/obtenerCalendarioPartidosDeportista.ts` (issue #432, ampliada en la #444) / `components/deportista/CalendarioPartidosCard.tsx` / `components/deportista/DetalleCalendarioPartidosModal.tsx` / `components/deportista/DetallePartidoJugadoModal.tsx` (issue #444)
 
 ---
 

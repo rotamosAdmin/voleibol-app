@@ -1004,3 +1004,48 @@ layout completo del dashboard.
   que el estado (`ManualAdapter`/`CSVAdapter`, o un partido `finalizado`
   sincronizado antes de esta issue). Solo partidos `sincronizado` (un
   partido manual no tiene marcador real que mostrar).
+* public/components/misProximosPartidos.png / calendarioPartidos.png /
+  detalleCalendarioPartidos.png (`CalendarioPartidosCard`/
+  `DetalleCalendarioPartidosModal`, issue #444): un único componente para
+  los dos primeros mockups, `título`/`icono` por props (lo pide la propia
+  issue) — "Tus próximos partidos" con `Trophy`, "Calendario de partidos"
+  con `CalendarDays`. Fila con el mismo patrón que `BloqueProximosPartidos`
+  (issue #382), salvo dos detalles propios de este mockup: la casilla de
+  fecha lleva borde (`BloqueProximosPartidos` no) y el día de la semana usa
+  `text-club` en vez de `text-text-secondary`. El badge de cada fila (y las
+  pestañas "Todos"/"Liga"/"Amistoso" del mockup del modal) reutilizan el
+  `tipoLiga` real del equipo (`claseTipoLiga`/`TIPOS_LIGA`) en vez de esa
+  distinción literal — decisión explícita del usuario, mismo criterio ya
+  fijado para `ProximoPartidoCard`/`BloqueProximosPartidos`/
+  `DetalleProximoPartidoModal` (ver más arriba en esta sección): "Liga"/
+  "Amistoso" no es una distinción que exista en `partidos`. Las pestañas del
+  modal son "Todos" + un tab por cada `tipoLiga` presente entre los
+  partidos del deportista, no un `Liga`/`Amistoso` fijo.
+  Regla propia de la issue #444 ("solo tiene sentido si existe calendario
+  de partidos... si no lo hay, aparecerán solo los resultados históricos"):
+  la tarjeta muestra los próximos partidos no cancelados; si no hay
+  ninguno, cae a los resultados ya jugados (más reciente primero, con
+  marcador en sets en vez de hora/instalación) — sin mockup propio para ese
+  estado, mismo criterio de fila a mano que el resto del componente.
+  `obtenerCalendarioPartidosDeportista` (issue #432) se amplió con los
+  mismos campos que ya devuelve `obtenerProximoPartidoDeportista`
+  (`eventoId`, `tipoLiga`, `categoria`, `competicionGrupo`, `direccion`/
+  `pabellonDireccion`, `respuestaActual`) más `setsFavor`/`setsContra`
+  (mismo criterio que `obtenerResultados.ts`, issue #467).
+  "Ver todos" abre `DetalleCalendarioPartidosModal` (mockup
+  `detalleCalendarioPartidos.png`): navegación por mes (construida a mano,
+  empieza en el mes actual — sin componente reutilizable para esto,
+  `WeekSelector` es semánticamente de semanas) y, a diferencia de la
+  tarjeta, sí muestra los partidos `cancelado` (calendario completo de
+  temporada, no un resumen de próximos) — mismo criterio que `MiSemanaCard`/
+  `TrainingCard` con un evento cancelado: atenuado, etiquetado "Cancelado",
+  no pulsable.
+  Cada fila no cancelada abre el detalle del partido (tanto desde la
+  tarjeta como desde el modal de calendario completo): si es futuro,
+  `DetalleProximoPartidoModal` tal cual (issue #436, con Google Maps y
+  asistencia) — de ahí que el fetcher lleve los mismos campos que ese
+  componente ya necesita; si ya se jugó, `DetallePartidoJugadoModal`
+  (nuevo, sin mockup propio) reutiliza la misma composición visual pero de
+  solo lectura (sin mapa ni toggle de asistencia, sin sentido sobre un
+  partido ya ocurrido) y sustituye el "vs" del bloque de escudos por el
+  resultado en sets, mismo criterio de color que `ListaResultadosCompacta`.
