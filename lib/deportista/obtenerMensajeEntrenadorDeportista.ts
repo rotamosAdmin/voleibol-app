@@ -8,6 +8,7 @@ export type MensajeEntrenadorDeportista = {
   publicadoEn: string
   expiraEn: string | null
   entrenadorNombre: string | null
+  leido: boolean
 }
 
 /**
@@ -17,6 +18,10 @@ export type MensajeEntrenadorDeportista = {
  * interfaz ni Server Actions todavía). Vigencia con el mismo criterio que
  * la CHECK de la tabla (`expira_en is null or expira_en > publicado_en`):
  * `activo`, ya publicado y, si tiene `expira_en`, que no haya pasado.
+ *
+ * `leido` (issue #440, tabla `mensajes_equipo_lecturas`) es por usuario, no
+ * por mensaje: sin `usuarioId` (llamada sin sesión) se devuelve siempre
+ * `false`, ya que no hay quién marque nada como leído.
  */
 export async function obtenerMensajeEntrenadorDeportista(
   equipoIds: string[],
@@ -27,17 +32,19 @@ export async function obtenerMensajeEntrenadorDeportista(
   return conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select m.id, m.equipo_id, m.titulo, m.contenido, m.publicado_en, m.expira_en,
-              per.nombre as entrenador_nombre
+              per.nombre as entrenador_nombre,
+              (l.id is not null) as leido
          from mensajes_equipo m
          left join usuarios u on u.id = m.entrenador_id
          left join personas per on per.id = u.persona_id
+         left join mensajes_equipo_lecturas l on l.mensaje_id = m.id and l.usuario_id = $2::uuid
         where m.equipo_id = any($1::uuid[])
           and m.activo = true
           and m.publicado_en <= now()
           and (m.expira_en is null or m.expira_en > now())
         order by m.publicado_en desc
         limit 1`,
-      [equipoIds]
+      [equipoIds, usuarioId ?? null]
     )
     if (rows.length === 0) return null
 
@@ -50,6 +57,7 @@ export async function obtenerMensajeEntrenadorDeportista(
       publicadoEn: m.publicado_en,
       expiraEn: m.expira_en,
       entrenadorNombre: m.entrenador_nombre,
+      leido: m.leido,
     }
   }, usuarioId)
 }

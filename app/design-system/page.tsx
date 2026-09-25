@@ -22,6 +22,7 @@ import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import MiSemanaCard from '@/components/deportista/MiSemanaCard'
+import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
@@ -473,6 +474,36 @@ export default function PaginaDesignSystem() {
               rangoTexto={`${new Date(`${fechaDemo(0)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${new Date(`${fechaDemo(6)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`}
               onSemanaAnterior={() => {}}
               onSemanaSiguiente={() => {}}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mensaje del entrenador</h2>
+          <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <MensajeEntrenadorCard
+              mensaje={{
+                id: 'demo-nuevo',
+                equipoId: 'demo',
+                titulo: 'Cambio de horario esta semana',
+                contenido: 'El entrenamiento del jueves se adelanta a las 18:00 por la disponibilidad del pabellón. Avisad si no podéis llegar a esa hora.',
+                publicadoEn: '2026-09-24T09:00:00+02:00',
+                expiraEn: null,
+                entrenadorNombre: 'Marta Gómez',
+                leido: false,
+              }}
+            />
+            <MensajeEntrenadorCard
+              mensaje={{
+                id: 'demo-leido',
+                equipoId: 'demo',
+                titulo: 'Convocatoria para el torneo',
+                contenido: 'Recordad traer la equipación completa y llegar 30 minutos antes del inicio.',
+                publicadoEn: '2026-09-20T09:00:00+02:00',
+                expiraEn: '2026-10-01T00:00:00+02:00',
+                entrenadorNombre: 'Marta Gómez',
+                leido: true,
+              }}
             />
           </div>
         </section>
