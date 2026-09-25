@@ -1,14 +1,19 @@
 'use client'
 
 import { ReactNode, useState } from 'react'
-import { Info, Layers, MapPin, MessageSquareMore, Shield, Tag, User } from 'lucide-react'
+import { Check, CircleX, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { CATEGORIAS, TIPOS_LIGA, claseTipoLiga, etiquetaDe } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 
+type EstadoAsistencia = 'confirmado' | 'rechazado'
+
 type DetalleProximoPartidoModalProps = {
   partido: ProximoPartidoDeportista
+  estadoInicial?: EstadoAsistencia | null
   onCerrar: () => void
 }
 
@@ -33,16 +38,28 @@ type DetalleProximoPartidoModalProps = {
  * un escudo que no existe, mismo criterio que el recuadro de mapa sin
  * integración real de `DetalleProximoEntrenamientoModal`.
  *
- * Sin toggle confirmado/rechazado (a diferencia del modal de entrenamiento):
- * el mockup solo ofrece "Avisar ausencia" — la confirmación en positivo es
- * alcance de la #437, todavía abierta. `eventoId` de un partido nunca es
- * `null` (ver `obtenerProximoPartidoDeportista`), así que el botón nunca
- * necesita deshabilitarse por falta de evento materializado.
+ * Issue #437 (decisión explícita del usuario): el modal ya tiene el mismo
+ * toggle confirmado/rechazado (`Check`/`CircleX`) + `FormField` de motivo +
+ * "Guardar" que `DetalleProximoEntrenamientoModal` (issue #435) — se aparta
+ * a propósito del mockup `detalleProximoPartido.png`, que solo mostraba
+ * "Avisar ausencia" sin confirmación en positivo, porque los criterios de
+ * aceptación de la #437 piden "Sí asistiré" también para partidos y no solo
+ * para entrenamientos. Se reutiliza la misma composición en vez de inventar
+ * una variante nueva. Si ya había una respuesta guardada
+ * (`partido.respuestaActual`), el toggle y el motivo se precargan con ella
+ * (mismo criterio que el modal de entrenamiento) para poder modificarla;
+ * `estadoInicial` (botón rápido "Avisar ausencia" de la tarjeta) sigue
+ * ganando sobre la respuesta guardada. `eventoId` de un partido nunca es
+ * `null` (ver `obtenerProximoPartidoDeportista`), así que a diferencia del
+ * modal de entrenamiento el toggle nunca necesita deshabilitarse por falta
+ * de evento materializado.
  */
-export default function DetalleProximoPartidoModal({ partido, onCerrar }: DetalleProximoPartidoModalProps) {
-  const [enviando, setEnviando] = useState(false)
+export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar }: DetalleProximoPartidoModalProps) {
+  const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
+  const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
+  const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [avisado, setAvisado] = useState(false)
+  const [guardado, setGuardado] = useState(false)
 
   // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
@@ -62,28 +79,30 @@ export default function DetalleProximoPartidoModal({ partido, onCerrar }: Detall
   const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
 
-  async function avisarAusencia() {
-    setEnviando(true)
+  async function guardar() {
+    if (!estado) return
+
+    setGuardando(true)
     setError(null)
 
     try {
       const respuesta = await fetch('/api/deportistas/asistencia', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventoId: partido.eventoId, estado: 'rechazado' }),
+        body: JSON.stringify({ eventoId: partido.eventoId, estado, motivo }),
       })
       const datos = await respuesta.json()
 
       if (!respuesta.ok) {
-        setError(datos.error ?? 'No se ha podido avisar de la ausencia.')
+        setError(datos.error ?? 'No se ha podido guardar tu respuesta.')
         return
       }
 
-      setAvisado(true)
+      setGuardado(true)
     } catch {
-      setError('No se ha podido avisar de la ausencia.')
+      setError('No se ha podido guardar tu respuesta.')
     } finally {
-      setEnviando(false)
+      setGuardando(false)
     }
   }
 
@@ -151,31 +170,52 @@ export default function DetalleProximoPartidoModal({ partido, onCerrar }: Detall
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>
 
-      {!avisado ? (
-        <div className="mt-4 rounded-lg border border-success/20 bg-success/10 p-3">
-          <div className="flex items-start gap-2">
-            <Info size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" aria-hidden="true" />
-            <div>
-              <p className="font-body text-sm font-bold text-ink">¿No puedes asistir?</p>
-              <p className="font-body text-sm text-text-secondary">Avísalo al entrenador.</p>
-            </div>
-          </div>
+      <hr className="my-4 border-line" />
 
-          <button
-            type="button"
-            onClick={avisarAusencia}
-            disabled={enviando}
-            className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 font-body text-sm font-medium text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <MessageSquareMore size={16} strokeWidth={1.75} aria-hidden="true" />
-            {enviando ? 'Avisando…' : 'Avisar ausencia'}
-          </button>
+      <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
 
-          {error && <p className="mt-2 font-body text-sm text-danger">{error}</p>}
-        </div>
-      ) : (
-        <p className="mt-4 font-body text-sm text-success">Ausencia avisada al entrenador.</p>
-      )}
+      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
+        <button
+          type="button"
+          onClick={() => setEstado('confirmado')}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
+            estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
+          }`}
+        >
+          <Check size={16} strokeWidth={2} aria-hidden="true" />
+          Sí asistiré
+        </button>
+        <button
+          type="button"
+          onClick={() => setEstado('rechazado')}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
+            estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
+          }`}
+        >
+          <CircleX size={16} strokeWidth={2} aria-hidden="true" />
+          No puedo ir
+        </button>
+      </div>
+
+      <div className="mt-3">
+        <FormField label="Motivo (opcional)" htmlFor="motivo-asistencia-partido">
+          <textarea
+            id="motivo-asistencia-partido"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            rows={2}
+            placeholder="Escribe un motivo…"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+          />
+        </FormField>
+      </div>
+
+      {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
+      {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
+
+      <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando} className="mt-4 w-full">
+        {guardando ? 'Guardando…' : 'Guardar'}
+      </PrimaryButton>
     </Modal>
   )
 }

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CalendarDays, ChevronRight, MapPin, TriangleAlert, Trophy } from 'lucide-react'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 
 type ProximoPartidoCardProps = {
@@ -20,14 +21,25 @@ type ProximoPartidoCardProps = {
  * Toda la tarjeta abre el detalle (mockup `detalleProximoPartido.png`) salvo
  * "Google Maps" (enlace externo directo, solo si el partido es local — un
  * partido de visitante usa `lugar` en texto libre, sin dirección real que
- * consultar) y "Avisar ausencia", que abre el mismo modal: a diferencia de
- * `ProximoEntrenamientoCard`, el modal de partido no tiene un toggle
- * confirmado/rechazado que preseleccionar (el mockup solo ofrece avisar la
- * ausencia, issue #437 cubrirá la confirmación en positivo más adelante) —
- * el botón de la tarjeta y el del modal disparan la misma acción.
+ * consultar) y "Avisar ausencia", que abre el mismo modal con "No puedo ir"
+ * preseleccionado — mismo patrón que "No puedo asistir" de
+ * `ProximoEntrenamientoCard` (issue #435).
+ *
+ * Issue #437 (decisión explícita del usuario, se aparta a propósito del
+ * mockup `detalleProximoPartido.png`, que solo mostraba "Avisar ausencia"):
+ * el modal ahora sí tiene el mismo toggle confirmado/rechazado que el de
+ * entrenamiento, y esta tarjeta muestra `StatusBadge` cuando ya existe una
+ * respuesta guardada — antes el modal de partido no tenía forma de
+ * confirmar en positivo ni de ver/modificar una respuesta previa.
  */
 export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
+  const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
+
+  function abrirDetalle(estado: 'rechazado' | null = null) {
+    setEstadoInicial(estado)
+    setDetalleAbierto(true)
+  }
 
   const enlaceMaps = partido.esLocal ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre) : null
   const lugar = partido.esLocal
@@ -39,23 +51,31 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
       <div
         role="button"
         tabIndex={0}
-        onClick={() => setDetalleAbierto(true)}
+        onClick={() => abrirDetalle()}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            setDetalleAbierto(true)
+            abrirDetalle()
           }
         }}
         className="cursor-pointer rounded-lg border border-line bg-surface p-4"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
               <Trophy size={20} strokeWidth={1.75} />
             </span>
-            <h3 className="font-body text-base font-bold text-ink">Próximo partido</h3>
+            <h3 className="truncate font-body text-base font-bold text-ink">Próximo partido</h3>
           </div>
-          <ChevronRight size={20} strokeWidth={1.75} className="mt-2 shrink-0 text-text-secondary" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-2">
+            {partido.respuestaActual && (
+              <StatusBadge
+                label={partido.respuestaActual.estado === 'confirmado' ? 'Confirmado' : 'No asiste'}
+                tono={partido.respuestaActual.estado === 'confirmado' ? 'exito' : 'error'}
+              />
+            )}
+            <ChevronRight size={20} strokeWidth={1.75} className="mt-2 text-text-secondary" aria-hidden="true" />
+          </div>
         </div>
 
         <p className="mt-3 font-body text-sm font-bold text-ink">
@@ -88,7 +108,7 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
           )}
           <button
             type="button"
-            onClick={() => setDetalleAbierto(true)}
+            onClick={() => abrirDetalle('rechazado')}
             className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 font-body text-sm font-medium text-danger transition-colors hover:bg-danger/10"
           >
             <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -97,7 +117,13 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
         </div>
       </div>
 
-      {detalleAbierto && <DetalleProximoPartidoModal partido={partido} onCerrar={() => setDetalleAbierto(false)} />}
+      {detalleAbierto && (
+        <DetalleProximoPartidoModal
+          partido={partido}
+          estadoInicial={estadoInicial}
+          onCerrar={() => setDetalleAbierto(false)}
+        />
+      )}
     </>
   )
 }

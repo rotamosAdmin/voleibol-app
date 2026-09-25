@@ -288,6 +288,7 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 esPuntual: false,
                 eventoId: null,
+                respuestaActual: null,
               }}
             />
             <ProximoEntrenamientoCard
@@ -303,6 +304,7 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 esPuntual: false,
                 eventoId: 'demo-evento',
+                respuestaActual: { estado: 'confirmado', motivo: null },
               }}
             />
           </div>
@@ -328,6 +330,7 @@ export default function PaginaDesignSystem() {
                 pabellonNombre: 'Pabellón Príncipe de Asturias',
                 pabellonDireccion: 'Calle del Príncipe de Asturias, 28400 Collado Villalba',
                 canchaNombre: null,
+                respuestaActual: { estado: 'rechazado', motivo: 'Lesión de rodilla' },
               }}
             />
             <ProximoPartidoCard
@@ -347,6 +350,7 @@ export default function PaginaDesignSystem() {
                 pabellonNombre: null,
                 pabellonDireccion: null,
                 canchaNombre: null,
+                respuestaActual: null,
               }}
             />
           </div>

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 
@@ -57,7 +57,7 @@ async function crearPartidoDePrueba(opciones: {
   esLocal?: boolean
   lugar?: string | null
   estado?: string
-}): Promise<void> {
+}): Promise<string> {
   const { data: evento } = await admin
     .from('eventos')
     .insert({
@@ -78,6 +78,16 @@ async function crearPartidoDePrueba(opciones: {
     rival: opciones.rival ?? `Rival de prueba ${randomUUID()}`,
     estado: opciones.estado ?? 'confirmado',
   })
+
+  return evento!.id as string
+}
+
+async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
+  const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
+  limpieza.usuario(usuarioId)
+  const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
+  await admin.from('equipo_deportistas').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
+  return usuarioId
 }
 
 describe('obtenerProximoPartidoDeportista', () => {
@@ -165,6 +175,21 @@ describe('obtenerProximoPartidoDeportista', () => {
     const proximo = await obtenerProximoPartidoDeportista([equipoId])
 
     expect(proximo!.eventoId).toBeTruthy()
+    expect(proximo!.respuestaActual).toBeNull()
+  })
+
+  it('issue #437: si el deportista ya respondió, devuelve esa respuesta', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    await admin
+      .from('asistencias_evento')
+      .insert({ evento_id: eventoId, deportista_id: usuarioId, estado: 'rechazado', motivo: 'Lesión', respondido_en: new Date().toISOString() })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioId)
+
+    expect(proximo!.respuestaActual).toEqual({ estado: 'rechazado', motivo: 'Lesión' })
   })
 
   it('incluye el tipo de liga y la categoría del equipo (issue #436)', async () => {

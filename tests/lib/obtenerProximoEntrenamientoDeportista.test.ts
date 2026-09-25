@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 
@@ -26,6 +26,14 @@ async function crearEquipoDePrueba(): Promise<string> {
 
 function diaSemanaDe(fechaISO: string): number {
   return new Date(`${fechaISO}T12:00:00`).getDay()
+}
+
+async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
+  const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
+  limpieza.usuario(usuarioId)
+  const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
+  await admin.from('equipo_deportistas').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
+  return usuarioId
 }
 
 describe('obtenerProximoEntrenamientoDeportista', () => {
@@ -100,6 +108,52 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
     const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
 
     expect(proximo).toMatchObject({ fecha: hoy, equipoId, esPuntual: false, eventoId: evento!.id })
+    expect(proximo!.respuestaActual).toBeNull()
+  })
+
+  it('issue #437: si el deportista ya respondió, devuelve esa respuesta', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const dentroDeUnaHora = new Date(Date.now() + 60 * 60 * 1000)
+    const horaFutura = dentroDeUnaHora.toLocaleTimeString('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Madrid',
+    })
+    const { data: horario } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        dia_semana: diaSemanaDe(hoy),
+        hora_inicio: horaFutura,
+        duracion_minutos: 90,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horario!.id,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, horaFutura),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+    await admin
+      .from('asistencias_evento')
+      .insert({ evento_id: evento!.id, deportista_id: usuarioId, estado: 'confirmado', motivo: null, respondido_en: new Date().toISOString() })
+
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioId)
+
+    expect(proximo!.respuestaActual).toEqual({ estado: 'confirmado', motivo: null })
   })
 
   it('salta una ocurrencia cancelada y encuentra la siguiente semana', async () => {

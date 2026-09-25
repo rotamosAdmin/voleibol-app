@@ -32,14 +32,22 @@ const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
  * un horario recurrente futuro no se materializa hasta que el entrenador
  * visita su Inicio ese mismo día), así que no hay dónde guardar la
  * respuesta todavía. No se simula un guardado que no persiste nada.
+ *
+ * Issue #437: si el deportista ya había respondido, el toggle y el motivo
+ * se precargan con `entrenamiento.respuestaActual` — así "modificar la
+ * respuesta antes del evento" es algo que se puede hacer de verdad desde la
+ * interfaz, no solo algo que el `upsert` de `registrarRespuestaAsistenciaDeportista`
+ * ya soportaba desde la #432. `estadoInicial` (botón rápido "No puedo
+ * asistir" de la tarjeta) sigue ganando sobre la respuesta guardada: es una
+ * intención explícita y más reciente del propio clic.
  */
 export default function DetalleProximoEntrenamientoModal({
   entrenamiento,
   estadoInicial = null,
   onCerrar,
 }: DetalleProximoEntrenamientoModalProps) {
-  const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial)
-  const [motivo, setMotivo] = useState('')
+  const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? entrenamiento.respuestaActual?.estado ?? null)
+  const [motivo, setMotivo] = useState(entrenamiento.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)

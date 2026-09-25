@@ -828,12 +828,17 @@ layout completo del dashboard.
   (`ProximoPartidoCard`/`DetalleProximoPartidoModal`, issue #436): mismo
   patrón de tarjeta/modal que "Próximo entrenamiento", con icono `Trophy` en
   vez de `CalendarDays`. A diferencia de esa tarjeta, `partidos.evento_id` es
-  `NOT NULL` desde su creación, así que `eventoId` nunca falta y el botón de
-  "Avisar ausencia" nunca se deshabilita por evento no materializado. El
-  modal no tiene el toggle confirmado/rechazado del entrenamiento: el
-  mockup solo pide avisar la ausencia (confirmar en positivo es alcance de
-  la #437, todavía abierta), así que "Avisar ausencia" de la tarjeta y del
-  modal disparan la misma acción — no hay nada que preseleccionar. El botón
+  `NOT NULL` desde su creación, así que `eventoId` nunca falta y el toggle
+  de asistencia nunca se deshabilita por evento no materializado. Issue
+  #437 (decisión explícita del usuario): el modal ya tiene el mismo toggle
+  confirmado/rechazado (`Check`/`CircleX`) + `FormField` de motivo +
+  "Guardar" que el de entrenamiento, apartándose a propósito del mockup
+  `detalleProximoPartido.png` — ese mockup solo mostraba "Avisar ausencia"
+  sin confirmación en positivo, pero los criterios de aceptación de la #437
+  piden "Sí asistiré" también para partidos. "Avisar ausencia" de la
+  tarjeta abre el modal con "No puedo ir" preseleccionado (mismo patrón que
+  "No puedo asistir" del entrenamiento) en vez de disparar la acción
+  directamente. El botón
   "Ver en Google Maps" del modal es sólido (`bg-club`), a diferencia del
   outline "Cómo llegar" del resto de la app — así lo pide este mockup en
   concreto. El badge de tipo (mockup: pastilla verde "Liga") y la fila
@@ -853,3 +858,15 @@ layout completo del dashboard.
   mapa sin integración real de `DetalleProximoEntrenamientoModal`; la
   integración real con la API de escudos de FMVB es la issue #460
   (sub-issue de la épica #430).
+* Issue #437: ambas tarjetas (`ProximoEntrenamientoCard`/`ProximoPartidoCard`)
+  muestran un `StatusBadge` (tono `exito`/`error`, junto al `ChevronRight`)
+  cuando el deportista ya tiene una respuesta guardada para ese evento
+  (`respuestaActual` de `obtenerProximoEntrenamientoDeportista`/
+  `obtenerProximoPartidoDeportista`), y el modal correspondiente precarga el
+  toggle/motivo con ella. Sin esto, "el jugador puede modificar su
+  respuesta antes del evento" (criterio de aceptación de la #437) solo
+  existía a nivel de `upsert` en `registrarRespuestaAsistenciaDeportista`
+  (issue #432) — la interfaz siempre partía en blanco al reabrir. El botón
+  rápido de la tarjeta ("No puedo asistir"/"Avisar ausencia", que
+  preselecciona `rechazado`) sigue ganando sobre la respuesta guardada: es
+  una intención explícita y más reciente del propio clic.
