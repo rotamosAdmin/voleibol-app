@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import PaginaCalendarioJugador from '@/app/jugador/calendario/page'
+import PaginaCalendarioDeportista from '@/app/deportista/calendario/page'
 import PaginaCalendarioFamilia from '@/app/familia/calendario/page'
 import { crearSesion } from '@/lib/auth/sesion'
 import { construirCookieSesion } from '../setup/peticionComo'
@@ -21,9 +21,9 @@ async function comoPersonaDePrueba<T>(usuarioId: string, accion: () => Promise<T
   return almacenCookiePeticion.run(construirCookieSesion(token), accion)
 }
 
-async function crearJugadorDePrueba(): Promise<{ usuarioId: string; personaId: string }> {
-  const email = `jugador-${randomUUID()}@test.local`
-  const usuarioId = await crearPerfilDePrueba(email, { rol: 'jugador' })
+async function crearDeportistaDePrueba(): Promise<{ usuarioId: string; personaId: string }> {
+  const email = `deportista-${randomUUID()}@test.local`
+  const usuarioId = await crearPerfilDePrueba(email, { rol: 'deportista' })
   usuariosCreados.push(usuarioId)
   const { data } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
   return { usuarioId, personaId: data!.persona_id as string }
@@ -37,7 +37,7 @@ async function crearTutorDePrueba(): Promise<{ usuarioId: string; personaId: str
   return { usuarioId, personaId: data!.persona_id as string }
 }
 
-/** Un hijo no necesita login propio — solo persona + rol jugador (igual que tests/lib/obtenerHijosFamilia.test.ts). */
+/** Un hijo no necesita login propio — solo persona + rol deportista (igual que tests/lib/obtenerHijosFamilia.test.ts). */
 async function crearHijoDePrueba(): Promise<string> {
   const { data: persona, error } = await admin
     .from('personas')
@@ -45,7 +45,7 @@ async function crearHijoDePrueba(): Promise<string> {
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
-  await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'jugador' })
+  await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
   return persona.id as string
 }
 
@@ -74,25 +74,25 @@ async function crearEquipoConHorario(nombre: string): Promise<string> {
   return equipoId
 }
 
-describe('PaginaCalendarioJugador', () => {
+describe('PaginaCalendarioDeportista', () => {
   it('sin equipos, muestra el EmptyState de "sin equipo"', async () => {
-    const { usuarioId } = await crearJugadorDePrueba()
+    const { usuarioId } = await crearDeportistaDePrueba()
 
     const elemento = await comoPersonaDePrueba(usuarioId, () =>
-      PaginaCalendarioJugador({ searchParams: Promise.resolve({}) })
+      PaginaCalendarioDeportista({ searchParams: Promise.resolve({}) })
     )
 
     expect(contieneTexto(elemento, 'Sin equipo todavía')).toBe(true)
   })
 
   it('con un equipo con horario, muestra el entrenamiento en el calendario', async () => {
-    const { usuarioId, personaId } = await crearJugadorDePrueba()
-    const nombreEquipo = `Equipo jugador ${randomUUID()}`
+    const { usuarioId, personaId } = await crearDeportistaDePrueba()
+    const nombreEquipo = `Equipo deportista ${randomUUID()}`
     const equipoId = await crearEquipoConHorario(nombreEquipo)
-    await admin.from('equipo_jugadores').insert({ persona_id: personaId, equipo_id: equipoId })
+    await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoId })
 
     const elemento = await comoPersonaDePrueba(usuarioId, () =>
-      PaginaCalendarioJugador({ searchParams: Promise.resolve({}) })
+      PaginaCalendarioDeportista({ searchParams: Promise.resolve({}) })
     )
 
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
@@ -115,11 +115,11 @@ describe('PaginaCalendarioFamilia', () => {
     const hijoPersonaId = await crearHijoDePrueba()
     const nombreEquipo = `Equipo hijo ${randomUUID()}`
     const equipoId = await crearEquipoConHorario(nombreEquipo)
-    await admin.from('equipo_jugadores').insert({ persona_id: hijoPersonaId, equipo_id: equipoId })
+    await admin.from('equipo_deportistas').insert({ persona_id: hijoPersonaId, equipo_id: equipoId })
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutorPersonaId, es_contacto_principal: true })
-    await admin.from('familiares_jugador').insert({ familia_id: familia!.id, persona_jugador_id: hijoPersonaId })
+    await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijoPersonaId })
 
     const elemento = await comoPersonaDePrueba(tutorUsuarioId, () =>
       PaginaCalendarioFamilia({ searchParams: Promise.resolve({}) })

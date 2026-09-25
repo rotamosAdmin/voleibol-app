@@ -5,7 +5,7 @@ import type { PoolClient } from 'pg'
  * mismo criterio que el resto de `lib/db/` (sin RLS real) y mismo patrón que
  * `errorCanchaNoDisponible` — bloquea cualquier alta/edición sobre un equipo
  * cuya temporada esté cerrada. Reutilizable desde cualquier acción que
- * escriba sobre `equipos`, `equipo_jugadores`, `horarios_planificados`,
+ * escriba sobre `equipos`, `equipo_deportistas`, `horarios_planificados`,
  * `eventos`/`partidos`/`sesiones` o `competiciones`, todas colgadas de
  * `equipo_id`.
  *

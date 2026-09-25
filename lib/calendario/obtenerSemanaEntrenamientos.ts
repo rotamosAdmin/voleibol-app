@@ -40,7 +40,7 @@ export type DiaSemana = {
 
 /**
  * Semana de entrenamientos (solo lectura, sin acciones) para uno o varios
- * equipos — compartido por `/jugador/calendario` (equipos propios) y
+ * equipos — compartido por `/deportista/calendario` (equipos propios) y
  * `/familia/calendario` (equipos de los hijos vinculados). Devuelve datos
  * puros (sin JSX, techdebt #412): el Server Component que llama monta
  * `TrainingCard`/`StatusBadge` con estos datos como props. Sin `acciones`

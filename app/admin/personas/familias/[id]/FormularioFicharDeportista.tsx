@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { ficharComoJugador } from './actions'
+import { ficharComoDeportista } from './actions'
 
 export type EquipoDisponible = { id: string; nombre: string; temporadaNombre: string }
 
-export default function FormularioFicharJugador({
+export default function FormularioFicharDeportista({
   personaId,
   equiposDisponibles,
   onCerrar,
@@ -33,7 +33,7 @@ export default function FormularioFicharJugador({
     setError(null)
     setGuardando(true)
 
-    const resultado = await ficharComoJugador(personaId, equipoId)
+    const resultado = await ficharComoDeportista(personaId, equipoId)
     setGuardando(false)
 
     if (!resultado.ok) {
@@ -70,7 +70,7 @@ export default function FormularioFicharJugador({
       {error && <p className="text-sm font-body text-danger">{error}</p>}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
-        {guardando ? 'Fichando…' : 'Fichar como jugador'}
+        {guardando ? 'Fichando…' : 'Fichar como deportista'}
       </PrimaryButton>
     </form>
   )

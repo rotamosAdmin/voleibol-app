@@ -12,7 +12,7 @@ export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
 /**
- * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreJugador`/
+ * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
  * `actualizarNombreFamilia` (issue #276): las tres eran idénticas salvo el
  * nombre — `usuarios.id` ya identifica a la persona sin ambigüedad, no hace
  * falta una función por rol. Amplía además a `telefono` (issue #276), a
@@ -109,7 +109,7 @@ export async function subirFotoPersona(id: string, foto: File): Promise<Resultad
   }
 }
 
-/** Sustituye a `alternarActivoEntrenador`/`alternarActivoJugador`/`alternarActivoFamilia` (issue #276). */
+/** Sustituye a `alternarActivoEntrenador`/`alternarActivoDeportista`/`alternarActivoFamilia` (issue #276). */
 export async function alternarActivoPersona(id: string, activo: boolean): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -161,7 +161,7 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
   }
 }
 
-/** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Jugador,Familia}` (issue #276). */
+/** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Deportista,Familia}` (issue #276). */
 export async function enviarEnlaceRestablecerContrasenaPersona(email: string): Promise<ResultadoPersonas> {
   try {
     await enviarEnlaceRecuperacion(email)

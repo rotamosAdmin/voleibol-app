@@ -62,11 +62,11 @@ cerrada — ver docs/CURRENT_STATE.md "Partidos (entrenador)"). Solo #348
 Quedan fuera de esta fase (decidido en el análisis #291): resultado,
 marcador, acta y dorsal de juego. Issue #281 (épica #24, F-005.5) sigue
 pendiente para cuando se construya el acta del partido: el dorsal de
-juego, distinto del `equipo_jugadores.dorsal_camiseta` fijo
+juego, distinto del `equipo_deportistas.dorsal_camiseta` fijo
 (docs/DATABASE.md), puede variar por partido (p. ej. una cinta adhesiva
 que convierte visualmente el 7 en 17) aunque muchas veces coincida con el
 de camiseta. Necesitará su propia tabla (algo como `partido_dorsales` con
-`partido_id` + `equipo_jugador_id` + `dorsal`), que no existe todavía.
+`partido_id` + `equipo_deportista_id` + `dorsal`), que no existe todavía.
 
 **Archivos afectados**
 
@@ -78,14 +78,14 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 ---
 
-### Convocatoria de partido (Entrenador/Jugador/Familia)
+### Convocatoria de partido (Entrenador/Deportista/Familia)
 
 **Prioridad:** Media
 
 **Objetivo**
 
 La issue #356 nombra "Convocatoria" como responsabilidad de pantalla para
-Entrenador (citar jugadores), Jugador y Familia (ver si han sido citados),
+Entrenador (citar deportistas), Deportista y Familia (ver si han sido citados),
 pero no define qué es: no hay tabla, ni campo, ni criterio de quién cita a
 quién ni qué datos guarda. Decisión explícita del usuario al cerrar el
 análisis #356: no abordarla en esa tanda de issues — queda pendiente de su
@@ -98,8 +98,8 @@ que se usó para separar Partidos del resto en el análisis #291).
 
 **Impacto**
 
-Sin esto, un partido no tiene lista de jugadores citados — ni el entrenador
-puede marcarla ni la familia/jugador puede consultarla.
+Sin esto, un partido no tiene lista de deportistas citados — ni el entrenador
+puede marcarla ni la familia/deportista puede consultarla.
 
 ---
 

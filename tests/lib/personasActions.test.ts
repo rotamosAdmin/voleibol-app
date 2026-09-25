@@ -54,7 +54,7 @@ beforeEach(() => {
 const SIN_DATOS_AMPLIADOS = { dni: '', emailContacto: '', direccion: '' }
 
 // Regresión de la techdebt #151 (heredada por la issue #276, que consolida
-// las 3 pantallas de entrenadores/jugadores/familias en Personas):
+// las 3 pantallas de entrenadores/deportistas/familias en Personas):
 // `actualizarDatosPersona`/`alternarActivoPersona` solo están protegidas por
 // la policy RLS "Solo el admin gestiona usuarios". Al leer/escribir vía
 // lib/db/ (conexión como "postgres", que Postgres exime de RLS por ser el

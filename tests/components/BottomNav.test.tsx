@@ -47,16 +47,16 @@ describe('BottomNav', () => {
     expect(screen.getByRole('link', { name: /Inicio/ })).toHaveClass('text-text-secondary')
   })
 
-  // Issue #305: jugador/tutor con doble rol usa BottomNav con solo 2 accesos.
+  // Issue #305: deportista/tutor con doble rol usa BottomNav con solo 2 accesos.
   it('usa grid-cols-2 (no grid-cols-4) cuando recibe solo dos items', () => {
-    pathname = '/jugador'
+    pathname = '/deportista'
     const dosItems = [
-      { href: '/jugador', label: 'Mis equipos', icon: <Home size={20} /> },
+      { href: '/deportista', label: 'Mis equipos', icon: <Home size={20} /> },
       { href: '/familia', label: 'Familia', icon: <Home size={20} /> },
     ]
     render(<BottomNav items={dosItems} />)
 
-    expect(screen.getByRole('link', { name: /Mis equipos/ })).toHaveAttribute('href', '/jugador')
+    expect(screen.getByRole('link', { name: /Mis equipos/ })).toHaveAttribute('href', '/deportista')
     expect(screen.getByRole('navigation')).toHaveClass('grid-cols-2')
     expect(screen.getByRole('navigation')).not.toHaveClass('grid-cols-4')
   })

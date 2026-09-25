@@ -6,18 +6,18 @@ import EmptyState from '@/components/ui/EmptyState'
 import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
-import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
+import { obtenerFichaDeportista } from '@/lib/deportista/obtenerFichaDeportista'
 import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
 
-export default async function PaginaJugador() {
+export default async function PaginaDeportista() {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
   const identidad = await obtenerIdentidad(usuarioId)
   if (!identidad) redirect('/login')
 
-  const ficha = await obtenerFichaJugador(identidad.personaId)
+  const ficha = await obtenerFichaDeportista(identidad.personaId)
   if (!ficha) redirect('/login')
 
   const clasificaciones = await obtenerClasificaciones(

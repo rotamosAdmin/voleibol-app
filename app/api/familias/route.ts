@@ -5,18 +5,18 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
-const ERROR_SIN_HIJOS = 'Selecciona al menos un jugador para vincular a la familia.'
-const ERROR_JUGADOR_INVALIDO = 'Uno de los jugadores seleccionados ya no es válido.'
+const ERROR_SIN_HIJOS = 'Selecciona al menos un deportista para vincular a la familia.'
+const ERROR_DEPORTISTA_INVALIDO = 'Uno de los deportistas seleccionados ya no es válido.'
 const ERROR_PERSONA_INEXISTENTE = 'Esa persona ya no existe.'
 const ERROR_PERSONA_SIN_USUARIO = 'Esa persona todavía no tiene acceso propio a la aplicación.'
 const ERROR_EMAIL_ADMIN = 'Ese email está restringido y no se puede usar como tutor. Elige otro.'
 
 // Alta de tutor con cuenta propia (issue #251, Fase 1 del análisis #239;
 // modelo de familia como unidad desde la issue #302) — mismo patrón que
-// POST /api/jugadores (persona + usuario + persona_roles + enviarInvitacion),
+// POST /api/deportistas (persona + usuario + persona_roles + enviarInvitacion),
 // añadiendo una fila en familias, el vínculo del tutor como su contacto
-// principal (familia_tutores) y el vínculo con uno o varios jugadores ya
-// existentes (familiares_jugador, colgado de la familia, no del tutor).
+// principal (familia_tutores) y el vínculo con uno o varios deportistas ya
+// existentes (familiares_deportista, colgado de la familia, no del tutor).
 // Alimenta app/familia (vista mínima de hijos vinculados).
 //
 // Desde la issue #304: `personaId` en vez de `nombre`/`email` vincula como
@@ -30,14 +30,14 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, email, personaId, jugadorIds } = await peticion.json()
+  const { nombre, email, personaId, deportistaIds } = await peticion.json()
   const vinculaPersonaExistente = !!personaId
 
   if (!vinculaPersonaExistente && (!nombre?.trim() || !email?.trim())) {
     return NextResponse.json({ error: 'Nombre y email son obligatorios' }, { status: 400 })
   }
 
-  if (!Array.isArray(jugadorIds) || jugadorIds.length === 0) {
+  if (!Array.isArray(deportistaIds) || deportistaIds.length === 0) {
     return NextResponse.json({ error: ERROR_SIN_HIJOS }, { status: 400 })
   }
 
@@ -49,15 +49,15 @@ export async function POST(peticion: Request) {
       const esAdmin = await comprobarEsAdmin(client)
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null }
 
-      const { rows: jugadoresValidos } = await client.query<{ id: string }>(
+      const { rows: deportistasValidos } = await client.query<{ id: string }>(
         `select p.id
            from personas p
-           join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+           join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
           where p.id = any($1::uuid[])`,
-        [jugadorIds]
+        [deportistaIds]
       )
-      if (jugadoresValidos.length !== new Set(jugadorIds).size) {
-        return { esAdmin, error: ERROR_JUGADOR_INVALIDO, nuevoUsuarioId: null }
+      if (deportistasValidos.length !== new Set(deportistaIds).size) {
+        return { esAdmin, error: ERROR_DEPORTISTA_INVALIDO, nuevoUsuarioId: null }
       }
 
       let tutorPersonaId: string
@@ -126,10 +126,10 @@ export async function POST(peticion: Request) {
         [familiaId, tutorPersonaId]
       )
 
-      for (const jugadorId of jugadorIds) {
+      for (const deportistaId of deportistaIds) {
         await client.query(
-          'insert into familiares_jugador (familia_id, persona_jugador_id) values ($1, $2)',
-          [familiaId, jugadorId]
+          'insert into familiares_deportista (familia_id, persona_deportista_id) values ($1, $2)',
+          [familiaId, deportistaId]
         )
       }
 

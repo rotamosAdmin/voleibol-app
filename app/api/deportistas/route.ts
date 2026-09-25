@@ -6,11 +6,11 @@ import { enviarInvitacion } from '@/lib/auth/invitacion'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
 
-// Alta de jugador con cuenta propia (issue #250, Fase 1 del análisis #239) —
+// Alta de deportista con cuenta propia (issue #250, Fase 1 del análisis #239) —
 // mismo patrón que POST /api/entrenadores (persona + usuario + persona_roles
 // + enviarInvitacion), en ruta propia porque esa ruta da de alta
-// explícitamente admin/entrenador, no jugador/familia (ver su propio
-// comentario). Alimenta la lista de "jugadores disponibles" que
+// explícitamente admin/entrenador, no deportista/familia (ver su propio
+// comentario). Alimenta la lista de "deportistas disponibles" que
 // app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
@@ -56,7 +56,7 @@ export async function POST(peticion: Request) {
       )
 
       await client.query(
-        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'jugador', club_unico_id())",
+        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())",
         [personaId]
       )
 
@@ -71,7 +71,7 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
     }
 
-    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'jugador')
+    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'deportista')
 
     return NextResponse.json({ ok: true })
   } catch (error) {
@@ -80,7 +80,7 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al invitar jugador:', error)
+    console.error('Error al invitar deportista:', error)
     return NextResponse.json(
       { error: 'No se ha podido invitar: ' + (error as Error).message },
       { status: 500 }

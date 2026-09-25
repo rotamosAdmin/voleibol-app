@@ -43,7 +43,7 @@ vi.mock('@/app/admin/personas/actions', () => ({
 vi.mock('@/app/admin/personas/FormularioEntrenador', () => ({
   default: () => <p>formulario-entrenador</p>,
 }))
-vi.mock('@/app/admin/personas/FormularioJugador', () => ({
+vi.mock('@/app/admin/personas/FormularioDeportista', () => ({
   default: () => <p>formulario-deportista</p>,
 }))
 vi.mock('@/app/admin/personas/FormularioFamilia', () => ({
@@ -122,7 +122,7 @@ function renderExplorer(overrides: { familiasIniciales?: Familia[] } = {}) {
       entrenadoresIniciales={ENTRENADORES}
       deportistasIniciales={DEPORTISTAS}
       familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
-      jugadoresDisponibles={[]}
+      deportistasDisponibles={[]}
       personasVinculables={[]}
       error={null}
     />

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 
-export default function FormularioJugador() {
+export default function FormularioDeportista() {
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +25,7 @@ export default function FormularioJugador() {
     setExito(false)
     setGuardando(true)
 
-    const respuesta = await fetch('/api/jugadores', {
+    const respuesta = await fetch('/api/deportistas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ nombre: nombre.trim(), email: email.trim() }),
@@ -47,9 +47,9 @@ export default function FormularioJugador() {
 
   return (
     <form onSubmit={invitar} className="flex flex-col gap-3">
-      <FormField label="Nombre" htmlFor="jugador-nombre">
+      <FormField label="Nombre" htmlFor="deportista-nombre">
         <input
-          id="jugador-nombre"
+          id="deportista-nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Ana Ruiz"
@@ -57,9 +57,9 @@ export default function FormularioJugador() {
         />
       </FormField>
 
-      <FormField label="Email" htmlFor="jugador-email">
+      <FormField label="Email" htmlFor="deportista-email">
         <input
-          id="jugador-email"
+          id="deportista-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

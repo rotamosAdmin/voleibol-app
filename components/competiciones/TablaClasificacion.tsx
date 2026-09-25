@@ -14,7 +14,7 @@ type TablaClasificacionProps = {
 /**
  * Bugfix #426: `columnas` incluye funciones `render`, que no pueden cruzar
  * el límite servidor→cliente de React Server Components. Las 3 pantallas de
- * rol (`/jugador`, `/familia`, `/entrenador/partido`, issue #363) las
+ * rol (`/deportista`, `/familia`, `/entrenador/partido`, issue #363) las
  * construían dentro del propio Server Component y se las pasaban a
  * `DataTable` (`'use client'`), lo que rompía en Producción en cuanto había
  * clasificación sincronizada. Este componente es quien las construye,

@@ -9,9 +9,9 @@ import {
   dividirHorarioEquipo,
   borrarEntrenamientoPuntual,
   comprobarSolapamientoHorarios,
-  añadirJugadorAEquipo,
-  darDeBajaJugador,
-  guardarDorsalYPosicionesJugador,
+  añadirDeportistaAEquipo,
+  darDeBajaDeportista,
+  guardarDorsalYPosicionesDeportista,
 } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -73,17 +73,17 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data.id as string
 }
 
-// Issue #249: equipo_jugadores solo referencia personas.id, no usuarios.id —
-// una "persona jugador" de prueba mínima para estos tests de pertenencia a
-// equipo no necesita usuario/login (aunque desde la #250 un jugador dado de
-// alta por invitación sí lo tenga, ver tests/api/jugadores.test.ts).
-async function crearPersonaJugadorDePrueba(): Promise<string> {
-  const nombre = `Jugador de prueba ${randomUUID()}`
+// Issue #249: equipo_deportistas solo referencia personas.id, no usuarios.id —
+// una "persona deportista" de prueba mínima para estos tests de pertenencia a
+// equipo no necesita usuario/login (aunque desde la #250 un deportista dado de
+// alta por invitación sí lo tenga, ver tests/api/deportistas.test.ts).
+async function crearPersonaDeportistaDePrueba(): Promise<string> {
+  const nombre = `Deportista de prueba ${randomUUID()}`
   const { data: persona, error } = await admin.from('personas').insert({ nombre }).select('id').single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
 
-  const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'jugador' })
-  if (errorRol) throw new Error(`No se pudo asignar el rol jugador: ${errorRol.message}`)
+  const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
+  if (errorRol) throw new Error(`No se pudo asignar el rol deportista: ${errorRol.message}`)
 
   return persona.id as string
 }
@@ -583,16 +583,16 @@ describe('comprobarSolapamientoHorarios', () => {
   })
 })
 
-describe('añadirJugadorAEquipo / darDeBajaJugador', () => {
-  it('un admin puede añadir un jugador a un equipo y darlo de baja después', async () => {
+describe('añadirDeportistaAEquipo / darDeBajaDeportista', () => {
+  it('un admin puede añadir un deportista a un equipo y darlo de baja después', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const personaId = await crearPersonaJugadorDePrueba()
+    const personaId = await crearPersonaDeportistaDePrueba()
 
-    const añadido = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    const añadido = await accionComo('admin', () => añadirDeportistaAEquipo(equipoId, personaId))
     expect(añadido).toEqual({ ok: true })
 
     const { data: alta } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('id, fecha_baja')
       .eq('equipo_id', equipoId)
       .eq('persona_id', personaId)
@@ -600,68 +600,68 @@ describe('añadirJugadorAEquipo / darDeBajaJugador', () => {
     expect(alta).toBeTruthy()
     expect(alta?.fecha_baja).toBeNull()
 
-    const baja = await accionComo('admin', () => darDeBajaJugador(alta!.id))
+    const baja = await accionComo('admin', () => darDeBajaDeportista(alta!.id))
     expect(baja).toEqual({ ok: true })
 
     const { data: filaTrasBaja } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('fecha_baja')
       .eq('id', alta!.id)
       .single()
     expect(filaTrasBaja?.fecha_baja).not.toBeNull()
   })
 
-  it('un entrenador (no admin) NO puede añadir ni dar de baja jugadores', async () => {
+  it('un entrenador (no admin) NO puede añadir ni dar de baja deportistas', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const personaId = await crearPersonaJugadorDePrueba()
+    const personaId = await crearPersonaDeportistaDePrueba()
 
-    const añadido = await accionComo('entrenadorPrincipal', () => añadirJugadorAEquipo(equipoId, personaId))
+    const añadido = await accionComo('entrenadorPrincipal', () => añadirDeportistaAEquipo(equipoId, personaId))
     expect(añadido.ok).toBe(false)
     if (!añadido.ok) expect(añadido.error).toMatch(/administrador/i)
 
     const { data: alta, error } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .insert({ equipo_id: equipoId, persona_id: personaId })
       .select('id')
       .single()
     if (error || !alta) throw new Error(`No se pudo sembrar el alta de prueba: ${error?.message}`)
 
-    const baja = await accionComo('entrenadorPrincipal', () => darDeBajaJugador(alta.id))
+    const baja = await accionComo('entrenadorPrincipal', () => darDeBajaDeportista(alta.id))
     expect(baja.ok).toBe(false)
     if (!baja.ok) expect(baja.error).toMatch(/administrador/i)
 
-    const { data: sigueActivo } = await admin.from('equipo_jugadores').select('fecha_baja').eq('id', alta.id).single()
+    const { data: sigueActivo } = await admin.from('equipo_deportistas').select('fecha_baja').eq('id', alta.id).single()
     expect(sigueActivo?.fecha_baja).toBeNull()
   })
 
-  it('un jugador puede tener histórico en más de un equipo, y volver a un equipo del que ya causó baja', async () => {
+  it('un deportista puede tener histórico en más de un equipo, y volver a un equipo del que ya causó baja', async () => {
     const equipoA = await crearEquipoDePrueba()
     const equipoB = await crearEquipoDePrueba()
-    const personaId = await crearPersonaJugadorDePrueba()
+    const personaId = await crearPersonaDeportistaDePrueba()
 
     // Convocatoria puntual de categoría superior (issue #249, nota de
     // contexto): alta activa en dos equipos a la vez.
-    const altaA = await accionComo('admin', () => añadirJugadorAEquipo(equipoA, personaId))
+    const altaA = await accionComo('admin', () => añadirDeportistaAEquipo(equipoA, personaId))
     expect(altaA).toEqual({ ok: true })
-    const altaB = await accionComo('admin', () => añadirJugadorAEquipo(equipoB, personaId))
+    const altaB = await accionComo('admin', () => añadirDeportistaAEquipo(equipoB, personaId))
     expect(altaB).toEqual({ ok: true })
 
     const { data: filaA } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('id')
       .eq('equipo_id', equipoA)
       .eq('persona_id', personaId)
       .single()
 
-    const bajaA = await accionComo('admin', () => darDeBajaJugador(filaA!.id))
+    const bajaA = await accionComo('admin', () => darDeBajaDeportista(filaA!.id))
     expect(bajaA).toEqual({ ok: true })
 
     // Vuelve a fichar por el equipo A del que ya había causado baja.
-    const nuevaAltaA = await accionComo('admin', () => añadirJugadorAEquipo(equipoA, personaId))
+    const nuevaAltaA = await accionComo('admin', () => añadirDeportistaAEquipo(equipoA, personaId))
     expect(nuevaAltaA).toEqual({ ok: true })
 
     const { data: historicoEquipoA } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('id, fecha_baja')
       .eq('equipo_id', equipoA)
       .eq('persona_id', personaId)
@@ -669,24 +669,24 @@ describe('añadirJugadorAEquipo / darDeBajaJugador', () => {
     expect(historicoEquipoA?.filter((f) => f.fecha_baja === null)).toHaveLength(1)
   })
 
-  it('no permite una segunda alta activa del mismo jugador en el mismo equipo', async () => {
+  it('no permite una segunda alta activa del mismo deportista en el mismo equipo', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const personaId = await crearPersonaJugadorDePrueba()
+    const personaId = await crearPersonaDeportistaDePrueba()
 
-    const primera = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    const primera = await accionComo('admin', () => añadirDeportistaAEquipo(equipoId, personaId))
     expect(primera).toEqual({ ok: true })
 
-    const segunda = await accionComo('admin', () => añadirJugadorAEquipo(equipoId, personaId))
+    const segunda = await accionComo('admin', () => añadirDeportistaAEquipo(equipoId, personaId))
     expect(segunda.ok).toBe(false)
   })
 })
 
-describe('guardarDorsalYPosicionesJugador (issue #281)', () => {
+describe('guardarDorsalYPosicionesDeportista (issue #281)', () => {
   async function crearAltaDePrueba(): Promise<string> {
     const equipoId = await crearEquipoDePrueba()
-    const personaId = await crearPersonaJugadorDePrueba()
+    const personaId = await crearPersonaDeportistaDePrueba()
     const { data: alta, error } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .insert({ equipo_id: equipoId, persona_id: personaId })
       .select('id')
       .single()
@@ -695,10 +695,10 @@ describe('guardarDorsalYPosicionesJugador (issue #281)', () => {
   }
 
   it('un admin puede fijar el dorsal de camiseta y las posiciones, con una marcada como principal', async () => {
-    const equipoJugadorId = await crearAltaDePrueba()
+    const equipoDeportistaId = await crearAltaDePrueba()
 
     const guardado = await accionComo('admin', () =>
-      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [
+      guardarDorsalYPosicionesDeportista(equipoDeportistaId, 7, [
         { posicion: 'central', esPrincipal: true },
         { posicion: 'opuesto', esPrincipal: false },
       ])
@@ -706,16 +706,16 @@ describe('guardarDorsalYPosicionesJugador (issue #281)', () => {
     expect(guardado).toEqual({ ok: true })
 
     const { data: fila } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('dorsal_camiseta')
-      .eq('id', equipoJugadorId)
+      .eq('id', equipoDeportistaId)
       .single()
     expect(fila?.dorsal_camiseta).toBe(7)
 
     const { data: posiciones } = await admin
-      .from('equipo_jugador_posiciones')
+      .from('equipo_deportista_posiciones')
       .select('posicion, es_principal')
-      .eq('equipo_jugador_id', equipoJugadorId)
+      .eq('equipo_deportista_id', equipoDeportistaId)
       .order('posicion')
     expect(posiciones).toEqual([
       { posicion: 'central', es_principal: true },
@@ -724,45 +724,45 @@ describe('guardarDorsalYPosicionesJugador (issue #281)', () => {
   })
 
   it('un segundo guardado reemplaza por completo las posiciones anteriores', async () => {
-    const equipoJugadorId = await crearAltaDePrueba()
+    const equipoDeportistaId = await crearAltaDePrueba()
 
     await accionComo('admin', () =>
-      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [{ posicion: 'central', esPrincipal: true }])
+      guardarDorsalYPosicionesDeportista(equipoDeportistaId, 7, [{ posicion: 'central', esPrincipal: true }])
     )
     const segundo = await accionComo('admin', () =>
-      guardarDorsalYPosicionesJugador(equipoJugadorId, 17, [{ posicion: 'libero', esPrincipal: true }])
+      guardarDorsalYPosicionesDeportista(equipoDeportistaId, 17, [{ posicion: 'libero', esPrincipal: true }])
     )
     expect(segundo).toEqual({ ok: true })
 
     const { data: posiciones } = await admin
-      .from('equipo_jugador_posiciones')
+      .from('equipo_deportista_posiciones')
       .select('posicion')
-      .eq('equipo_jugador_id', equipoJugadorId)
+      .eq('equipo_deportista_id', equipoDeportistaId)
     expect(posiciones).toEqual([{ posicion: 'libero' }])
   })
 
   it('un entrenador (no admin) NO puede guardar dorsal ni posiciones', async () => {
-    const equipoJugadorId = await crearAltaDePrueba()
+    const equipoDeportistaId = await crearAltaDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      guardarDorsalYPosicionesJugador(equipoJugadorId, 7, [{ posicion: 'central', esPrincipal: true }])
+      guardarDorsalYPosicionesDeportista(equipoDeportistaId, 7, [{ posicion: 'central', esPrincipal: true }])
     )
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
 
     const { data: fila } = await admin
-      .from('equipo_jugadores')
+      .from('equipo_deportistas')
       .select('dorsal_camiseta')
-      .eq('id', equipoJugadorId)
+      .eq('id', equipoDeportistaId)
       .single()
     expect(fila?.dorsal_camiseta).toBeNull()
   })
 
   it('no permite la misma posición repetida en la misma asignación a equipo', async () => {
-    const equipoJugadorId = await crearAltaDePrueba()
+    const equipoDeportistaId = await crearAltaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      guardarDorsalYPosicionesJugador(equipoJugadorId, null, [
+      guardarDorsalYPosicionesDeportista(equipoDeportistaId, null, [
         { posicion: 'central', esPrincipal: true },
         { posicion: 'central', esPrincipal: false },
       ])

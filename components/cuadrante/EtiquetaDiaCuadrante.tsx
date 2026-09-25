@@ -4,7 +4,7 @@ import { NOMBRES_DIA_CORTO } from '@/lib/calendario/construirSemanaCuadrante'
 /**
  * Etiqueta de cabecera de un día del cuadrante ("Lun 24 nov" + badge "Hoy")
  * — idéntica en las 4 pantallas que arman una semana de cuadrante (admin,
- * entrenador, jugador, familia), extraída como parte de la unificación de
+ * entrenador, deportista, familia), extraída como parte de la unificación de
  * la techdebt #412.
  */
 export default function EtiquetaDiaCuadrante({ fecha, esHoy }: { fecha: string; esHoy: boolean }) {

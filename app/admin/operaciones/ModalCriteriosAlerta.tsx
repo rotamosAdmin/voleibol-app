@@ -32,7 +32,7 @@ export default function ModalCriteriosAlerta() {
         <p className="font-medium text-ink">Puede saltar sin que el equipo haya entrenado realmente de menos, si:</p>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-text-secondary">
           <li>El entrenador no ha abierto la app ese día — la sesión no llega a registrarse aunque el entrenamiento se celebrara.</li>
-          <li>Se cancela una sesión ya registrada el mismo día, sea cual sea el motivo (entrenador, pabellón, clima, material, jugadores…).</li>
+          <li>Se cancela una sesión ya registrada el mismo día, sea cual sea el motivo (entrenador, pabellón, clima, material, deportistas…).</li>
         </ul>
       </div>
 

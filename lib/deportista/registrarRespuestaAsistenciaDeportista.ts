@@ -18,14 +18,14 @@ export type ResultadoRespuestaAsistencia =
  * Registra o actualiza la respuesta de asistencia de un deportista a un
  * evento (entrenamiento o partido) — issue #432 (`setAttendanceResponse`).
  * Un único `INSERT ... ON CONFLICT` sobre la unicidad ya existente
- * `(evento_id, jugador_id)` (issue #431) cubre alta y actualización con la
+ * `(evento_id, deportista_id)` (issue #431) cubre alta y actualización con la
  * misma función, sin duplicar la comprobación de pertenencia al equipo.
  *
  * `asistencias_evento` tiene RLS deny-all (issue #431, mismo criterio que
  * `competiciones`/`clasificaciones` de la #356): la única barrera de
  * permisos real es esta comprobación en código — el evento debe pertenecer
  * a un equipo donde el propio llamante (`usuarioId`) tiene alta activa
- * como jugador. `jugador_id` en `asistencias_evento` referencia
+ * como deportista. `deportista_id` en `asistencias_evento` referencia
  * `usuarios(id)`, no `personas(id)` (ver `docs/DATABASE.md`), así que se
  * compara directamente con `usuarioId`.
  */
@@ -39,7 +39,7 @@ export async function registrarRespuestaAsistenciaDeportista(
     const { rows: autorizacion } = await client.query(
       `select 1
          from eventos e
-         join equipo_jugadores ej on ej.equipo_id = e.equipo_id
+         join equipo_deportistas ej on ej.equipo_id = e.equipo_id
          join usuarios u on u.persona_id = ej.persona_id
         where e.id = $1 and u.id = $2 and ej.fecha_baja is null`,
       [eventoId, usuarioId]
@@ -49,9 +49,9 @@ export async function registrarRespuestaAsistenciaDeportista(
     }
 
     const { rows } = await client.query(
-      `insert into asistencias_evento (evento_id, jugador_id, estado, motivo, respondido_en)
+      `insert into asistencias_evento (evento_id, deportista_id, estado, motivo, respondido_en)
        values ($1, $2, $3, $4, now())
-       on conflict (evento_id, jugador_id)
+       on conflict (evento_id, deportista_id)
        do update set estado = excluded.estado, motivo = excluded.motivo, respondido_en = excluded.respondido_en
        returning id, evento_id, estado, motivo, respondido_en`,
       [eventoId, usuarioId, estado, motivo]

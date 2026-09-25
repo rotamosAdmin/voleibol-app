@@ -1,6 +1,6 @@
 export const MOTIVOS_CANCELACION = [
   { valor: 'ausencia_entrenador', etiqueta: 'Ausencia entrenador' },
-  { valor: 'faltan_jugadores', etiqueta: 'Faltan jugadores' },
+  { valor: 'faltan_jugadores', etiqueta: 'Faltan deportistas' },
   { valor: 'problema_pabellon', etiqueta: 'Problema pabellón' },
   { valor: 'climatologia_adversa', etiqueta: 'Climatología adversa' },
   { valor: 'material_insuficiente', etiqueta: 'Material insuficiente' },

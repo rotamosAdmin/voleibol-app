@@ -1499,7 +1499,7 @@ SET default_table_access_method = "heap";
 CREATE TABLE IF NOT EXISTS "public"."asistencias_evento" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "evento_id" "uuid" NOT NULL,
-    "jugador_id" "uuid" NOT NULL,
+    "deportista_id" "uuid" NOT NULL,
     "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
     "motivo" "text",
     "respondido_en" timestamp with time zone,
@@ -1596,20 +1596,20 @@ CREATE TABLE IF NOT EXISTS "public"."competiciones" (
 ALTER TABLE "public"."competiciones" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."equipo_jugador_posiciones" (
+CREATE TABLE IF NOT EXISTS "public"."equipo_deportista_posiciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "equipo_jugador_id" "uuid" NOT NULL,
+    "equipo_deportista_id" "uuid" NOT NULL,
     "posicion" "text" NOT NULL,
     "es_principal" boolean DEFAULT false NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "equipo_jugador_posiciones_posicion_check" CHECK (("posicion" = ANY (ARRAY['colocador'::"text", 'central'::"text", 'receptor_atacante'::"text", 'opuesto'::"text", 'libero'::"text"])))
+    CONSTRAINT "equipo_deportista_posiciones_posicion_check" CHECK (("posicion" = ANY (ARRAY['colocador'::"text", 'central'::"text", 'receptor_atacante'::"text", 'opuesto'::"text", 'libero'::"text"])))
 );
 
 
-ALTER TABLE "public"."equipo_jugador_posiciones" OWNER TO "postgres";
+ALTER TABLE "public"."equipo_deportista_posiciones" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."equipo_jugadores" (
+CREATE TABLE IF NOT EXISTS "public"."equipo_deportistas" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "persona_id" "uuid" NOT NULL,
     "equipo_id" "uuid" NOT NULL,
@@ -1617,11 +1617,11 @@ CREATE TABLE IF NOT EXISTS "public"."equipo_jugadores" (
     "fecha_baja" "date",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "dorsal_camiseta" integer,
-    CONSTRAINT "equipo_jugadores_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
+    CONSTRAINT "equipo_deportistas_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
 );
 
 
-ALTER TABLE "public"."equipo_jugadores" OWNER TO "postgres";
+ALTER TABLE "public"."equipo_deportistas" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."equipos" (
@@ -1679,15 +1679,15 @@ CREATE TABLE IF NOT EXISTS "public"."familia_tutores" (
 ALTER TABLE "public"."familia_tutores" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."familiares_jugador" (
+CREATE TABLE IF NOT EXISTS "public"."familiares_deportista" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "familia_id" "uuid" NOT NULL,
-    "persona_jugador_id" "uuid" NOT NULL,
+    "persona_deportista_id" "uuid" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
 
-ALTER TABLE "public"."familiares_jugador" OWNER TO "postgres";
+ALTER TABLE "public"."familiares_deportista" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."familias" (
@@ -1961,7 +1961,7 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
     "rol" "text" NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'jugador'::"text"])))
+    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'deportista'::"text"])))
 );
 
 
@@ -1983,8 +1983,6 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 
 
 ALTER TABLE "public"."personas" OWNER TO "postgres";
-
-
 
 
 CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
@@ -2086,7 +2084,7 @@ ALTER TABLE "public"."usuarios" OWNER TO "postgres";
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
-    ADD CONSTRAINT "asistencias_evento_evento_jugador_unico" UNIQUE ("evento_id", "jugador_id");
+    ADD CONSTRAINT "asistencias_evento_evento_deportista_unico" UNIQUE ("evento_id", "deportista_id");
 
 
 
@@ -2130,13 +2128,13 @@ ALTER TABLE ONLY "public"."competiciones"
 
 
 
-ALTER TABLE ONLY "public"."equipo_jugador_posiciones"
-    ADD CONSTRAINT "equipo_jugador_posiciones_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."equipo_deportista_posiciones"
+    ADD CONSTRAINT "equipo_deportista_posiciones_pkey" PRIMARY KEY ("id");
 
 
 
-ALTER TABLE ONLY "public"."equipo_jugadores"
-    ADD CONSTRAINT "equipo_jugadores_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."equipo_deportistas"
+    ADD CONSTRAINT "equipo_deportistas_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2170,8 +2168,8 @@ ALTER TABLE ONLY "public"."familia_tutores"
 
 
 
-ALTER TABLE ONLY "public"."familiares_jugador"
-    ADD CONSTRAINT "familiares_jugador_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."familiares_deportista"
+    ADD CONSTRAINT "familiares_deportista_pkey" PRIMARY KEY ("id");
 
 
 
@@ -2280,7 +2278,6 @@ ALTER TABLE ONLY "public"."personas"
 
 
 
-
 ALTER TABLE ONLY "public"."proveedores_competicion"
     ADD CONSTRAINT "proveedores_competicion_code_key" UNIQUE ("code");
 
@@ -2326,15 +2323,15 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 
-CREATE UNIQUE INDEX "equipo_jugador_posiciones_sin_repetir" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id", "posicion");
+CREATE UNIQUE INDEX "equipo_deportista_posiciones_sin_repetir" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id", "posicion");
 
 
 
-CREATE UNIQUE INDEX "equipo_jugador_posiciones_una_principal" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id") WHERE ("es_principal" = true);
+CREATE UNIQUE INDEX "equipo_deportista_posiciones_una_principal" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id") WHERE ("es_principal" = true);
 
 
 
-CREATE UNIQUE INDEX "equipo_jugadores_una_alta_activa" ON "public"."equipo_jugadores" USING "btree" ("persona_id", "equipo_id") WHERE ("fecha_baja" IS NULL);
+CREATE UNIQUE INDEX "equipo_deportistas_una_alta_activa" ON "public"."equipo_deportistas" USING "btree" ("persona_id", "equipo_id") WHERE ("fecha_baja" IS NULL);
 
 
 
@@ -2342,7 +2339,7 @@ CREATE UNIQUE INDEX "familia_tutores_un_contacto_principal" ON "public"."familia
 
 
 
-CREATE UNIQUE INDEX "familiares_jugador_una_vez" ON "public"."familiares_jugador" USING "btree" ("familia_id", "persona_jugador_id");
+CREATE UNIQUE INDEX "familiares_deportista_una_vez" ON "public"."familiares_deportista" USING "btree" ("familia_id", "persona_deportista_id");
 
 
 
@@ -2350,11 +2347,11 @@ CREATE INDEX "historial_cierres_automaticos_sesion_id_idx" ON "public"."historia
 
 
 
+CREATE INDEX "idx_asistencias_evento_deportista_id" ON "public"."asistencias_evento" USING "btree" ("deportista_id");
+
+
+
 CREATE INDEX "idx_asistencias_evento_evento_id" ON "public"."asistencias_evento" USING "btree" ("evento_id");
-
-
-
-CREATE INDEX "idx_asistencias_evento_jugador_id" ON "public"."asistencias_evento" USING "btree" ("jugador_id");
 
 
 
@@ -2378,15 +2375,15 @@ CREATE INDEX "idx_competiciones_proveedor_id" ON "public"."competiciones" USING 
 
 
 
-CREATE INDEX "idx_equipo_jugador_posiciones_equipo_jugador_id" ON "public"."equipo_jugador_posiciones" USING "btree" ("equipo_jugador_id");
+CREATE INDEX "idx_equipo_deportista_posiciones_equipo_deportista_id" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id");
 
 
 
-CREATE INDEX "idx_equipo_jugadores_equipo_id" ON "public"."equipo_jugadores" USING "btree" ("equipo_id");
+CREATE INDEX "idx_equipo_deportistas_equipo_id" ON "public"."equipo_deportistas" USING "btree" ("equipo_id");
 
 
 
-CREATE INDEX "idx_equipo_jugadores_persona_id" ON "public"."equipo_jugadores" USING "btree" ("persona_id");
+CREATE INDEX "idx_equipo_deportistas_persona_id" ON "public"."equipo_deportistas" USING "btree" ("persona_id");
 
 
 
@@ -2398,11 +2395,11 @@ CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("te
 
 
 
-CREATE INDEX "idx_familiares_jugador_familia_id" ON "public"."familiares_jugador" USING "btree" ("familia_id");
+CREATE INDEX "idx_familiares_deportista_familia_id" ON "public"."familiares_deportista" USING "btree" ("familia_id");
 
 
 
-CREATE INDEX "idx_familiares_jugador_persona_jugador_id" ON "public"."familiares_jugador" USING "btree" ("persona_jugador_id");
+CREATE INDEX "idx_familiares_deportista_persona_deportista_id" ON "public"."familiares_deportista" USING "btree" ("persona_deportista_id");
 
 
 
@@ -2483,12 +2480,12 @@ CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AF
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
-    ADD CONSTRAINT "asistencias_evento_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "asistencias_evento_deportista_id_fkey" FOREIGN KEY ("deportista_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
-    ADD CONSTRAINT "asistencias_evento_jugador_id_fkey" FOREIGN KEY ("jugador_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "asistencias_evento_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
 
 
 
@@ -2527,18 +2524,18 @@ ALTER TABLE ONLY "public"."competiciones"
 
 
 
-ALTER TABLE ONLY "public"."equipo_jugador_posiciones"
-    ADD CONSTRAINT "equipo_jugador_posiciones_equipo_jugador_id_fkey" FOREIGN KEY ("equipo_jugador_id") REFERENCES "public"."equipo_jugadores"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."equipo_deportista_posiciones"
+    ADD CONSTRAINT "equipo_deportista_posiciones_equipo_deportista_id_fkey" FOREIGN KEY ("equipo_deportista_id") REFERENCES "public"."equipo_deportistas"("id") ON DELETE CASCADE;
 
 
 
-ALTER TABLE ONLY "public"."equipo_jugadores"
-    ADD CONSTRAINT "equipo_jugadores_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+ALTER TABLE ONLY "public"."equipo_deportistas"
+    ADD CONSTRAINT "equipo_deportistas_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
 
 
 
-ALTER TABLE ONLY "public"."equipo_jugadores"
-    ADD CONSTRAINT "equipo_jugadores_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."equipo_deportistas"
+    ADD CONSTRAINT "equipo_deportistas_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
 
 
 
@@ -2592,13 +2589,13 @@ ALTER TABLE ONLY "public"."familia_tutores"
 
 
 
-ALTER TABLE ONLY "public"."familiares_jugador"
-    ADD CONSTRAINT "familiares_jugador_familia_id_fkey" FOREIGN KEY ("familia_id") REFERENCES "public"."familias"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."familiares_deportista"
+    ADD CONSTRAINT "familiares_deportista_familia_id_fkey" FOREIGN KEY ("familia_id") REFERENCES "public"."familias"("id") ON DELETE CASCADE;
 
 
 
-ALTER TABLE ONLY "public"."familiares_jugador"
-    ADD CONSTRAINT "familiares_jugador_persona_jugador_id_fkey" FOREIGN KEY ("persona_jugador_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."familiares_deportista"
+    ADD CONSTRAINT "familiares_deportista_persona_deportista_id_fkey" FOREIGN KEY ("persona_deportista_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
 
 
 
@@ -2955,11 +2952,11 @@ CREATE POLICY "Lectura para autenticados" ON "public"."clubes" FOR SELECT USING 
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."equipo_jugador_posiciones" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+CREATE POLICY "Lectura para autenticados" ON "public"."equipo_deportista_posiciones" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."equipo_jugadores" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+CREATE POLICY "Lectura para autenticados" ON "public"."equipo_deportistas" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
@@ -2971,7 +2968,7 @@ CREATE POLICY "Lectura para autenticados" ON "public"."familia_tutores" FOR SELE
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."familiares_jugador" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
+CREATE POLICY "Lectura para autenticados" ON "public"."familiares_deportista" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
@@ -3034,8 +3031,6 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo" TO "auth
 
 
 
-
-
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" TO "authenticated", "anon" USING (false);
 
 
@@ -3080,11 +3075,11 @@ CREATE POLICY "Solo admin gestiona clubes" ON "public"."clubes" USING ("public".
 
 
 
-CREATE POLICY "Solo admin gestiona equipo_jugador_posiciones" ON "public"."equipo_jugador_posiciones" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+CREATE POLICY "Solo admin gestiona equipo_deportista_posiciones" ON "public"."equipo_deportista_posiciones" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
-CREATE POLICY "Solo admin gestiona equipo_jugadores" ON "public"."equipo_jugadores" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+CREATE POLICY "Solo admin gestiona equipo_deportistas" ON "public"."equipo_deportistas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -3096,7 +3091,7 @@ CREATE POLICY "Solo admin gestiona familia_tutores" ON "public"."familia_tutores
 
 
 
-CREATE POLICY "Solo admin gestiona familiares_jugador" ON "public"."familiares_jugador" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
+CREATE POLICY "Solo admin gestiona familiares_deportista" ON "public"."familiares_deportista" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -3194,10 +3189,10 @@ ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."competiciones" ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE "public"."equipo_jugador_posiciones" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."equipo_deportista_posiciones" ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE "public"."equipo_jugadores" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."equipo_deportistas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
@@ -3209,7 +3204,7 @@ ALTER TABLE "public"."eventos" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."familia_tutores" ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE "public"."familiares_jugador" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."familiares_deportista" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."familias" ENABLE ROW LEVEL SECURITY;
@@ -3261,7 +3256,6 @@ ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
-
 
 
 ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
@@ -3484,15 +3478,15 @@ GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "anon";
-GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "authenticated";
-GRANT ALL ON TABLE "public"."equipo_jugador_posiciones" TO "service_role";
+GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "anon";
+GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "authenticated";
+GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."equipo_jugadores" TO "anon";
-GRANT ALL ON TABLE "public"."equipo_jugadores" TO "authenticated";
-GRANT ALL ON TABLE "public"."equipo_jugadores" TO "service_role";
+GRANT ALL ON TABLE "public"."equipo_deportistas" TO "anon";
+GRANT ALL ON TABLE "public"."equipo_deportistas" TO "authenticated";
+GRANT ALL ON TABLE "public"."equipo_deportistas" TO "service_role";
 
 
 
@@ -3514,9 +3508,9 @@ GRANT ALL ON TABLE "public"."familia_tutores" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."familiares_jugador" TO "anon";
-GRANT ALL ON TABLE "public"."familiares_jugador" TO "authenticated";
-GRANT ALL ON TABLE "public"."familiares_jugador" TO "service_role";
+GRANT ALL ON TABLE "public"."familiares_deportista" TO "anon";
+GRANT ALL ON TABLE "public"."familiares_deportista" TO "authenticated";
+GRANT ALL ON TABLE "public"."familiares_deportista" TO "service_role";
 
 
 

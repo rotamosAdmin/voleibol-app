@@ -15,9 +15,9 @@ async function equipoDeHorario(client: PoolClient, horarioId: string): Promise<s
   return rows[0]?.equipo_id ?? null
 }
 
-/** Resuelve el `equipo_id` de una fila de `equipo_jugadores`, para comprobar su temporada antes de escribir (issue #361). */
-async function equipoDeEquipoJugador(client: PoolClient, equipoJugadorId: string): Promise<string | null> {
-  const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from equipo_jugadores where id = $1', [equipoJugadorId])
+/** Resuelve el `equipo_id` de una fila de `equipo_deportistas`, para comprobar su temporada antes de escribir (issue #361). */
+async function equipoDeEquipoDeportista(client: PoolClient, equipoDeportistaId: string): Promise<string | null> {
+  const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from equipo_deportistas where id = $1', [equipoDeportistaId])
   return rows[0]?.equipo_id ?? null
 }
 
@@ -293,7 +293,7 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
   }
 }
 
-export async function añadirJugadorAEquipo(equipoId: string, personaId: string): Promise<ResultadoEquipoFicha> {
+export async function añadirDeportistaAEquipo(equipoId: string, personaId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -305,7 +305,7 @@ export async function añadirJugadorAEquipo(equipoId: string, personaId: string)
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
-        'insert into equipo_jugadores (persona_id, equipo_id) values ($1, $2)',
+        'insert into equipo_deportistas (persona_id, equipo_id) values ($1, $2)',
         [personaId, equipoId]
       )
       return true
@@ -319,14 +319,14 @@ export async function añadirJugadorAEquipo(equipoId: string, personaId: string)
       ok: false,
       error:
         pgError.code === '23505'
-          ? 'Ese jugador ya está de alta en este equipo.'
+          ? 'Ese deportista ya está de alta en este equipo.'
           : 'No se ha podido añadir: ' + pgError.message,
     }
   }
 }
 
-export async function guardarDorsalYPosicionesJugador(
-  equipoJugadorId: string,
+export async function guardarDorsalYPosicionesDeportista(
+  equipoDeportistaId: string,
   dorsalCamiseta: number | null,
   posiciones: { posicion: string; esPrincipal: boolean }[]
 ): Promise<ResultadoEquipoFicha> {
@@ -337,23 +337,23 @@ export async function guardarDorsalYPosicionesJugador(
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarEsAdmin(client))) return false
 
-      const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
+      const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
-        'update equipo_jugadores set dorsal_camiseta = $1 where id = $2',
-        [dorsalCamiseta, equipoJugadorId]
+        'update equipo_deportistas set dorsal_camiseta = $1 where id = $2',
+        [dorsalCamiseta, equipoDeportistaId]
       )
 
       // Reemplazo completo en vez de diff: la lista es corta (como mucho
       // las 5 posiciones del catálogo) y así no hace falta distinguir altas
       // de bajas de posiciones fila a fila.
-      await client.query('delete from equipo_jugador_posiciones where equipo_jugador_id = $1', [equipoJugadorId])
+      await client.query('delete from equipo_deportista_posiciones where equipo_deportista_id = $1', [equipoDeportistaId])
       for (const p of posiciones) {
         await client.query(
-          'insert into equipo_jugador_posiciones (equipo_jugador_id, posicion, es_principal) values ($1, $2, $3)',
-          [equipoJugadorId, p.posicion, p.esPrincipal]
+          'insert into equipo_deportista_posiciones (equipo_deportista_id, posicion, es_principal) values ($1, $2, $3)',
+          [equipoDeportistaId, p.posicion, p.esPrincipal]
         )
       }
       return true
@@ -373,7 +373,7 @@ export async function guardarDorsalYPosicionesJugador(
   }
 }
 
-export async function darDeBajaJugador(equipoJugadorId: string): Promise<ResultadoEquipoFicha> {
+export async function darDeBajaDeportista(equipoDeportistaId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -381,13 +381,13 @@ export async function darDeBajaJugador(equipoJugadorId: string): Promise<Resulta
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarEsAdmin(client))) return false
 
-      const equipoId = await equipoDeEquipoJugador(client, equipoJugadorId)
+      const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
-        'update equipo_jugadores set fecha_baja = current_date where id = $1 and fecha_baja is null',
-        [equipoJugadorId]
+        'update equipo_deportistas set fecha_baja = current_date where id = $1 and fecha_baja is null',
+        [equipoDeportistaId]
       )
       return true
     }, usuarioId)

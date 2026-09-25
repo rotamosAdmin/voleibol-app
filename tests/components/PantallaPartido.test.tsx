@@ -97,10 +97,10 @@ describe('PantallaPartido', () => {
     render(<PantallaPartido partido={partidoBase()} />)
 
     await usuario.click(screen.getByRole('button', { name: /aplazamiento/i }))
-    await usuario.type(screen.getByLabelText('Motivo'), 'Lesión de varias jugadoras')
+    await usuario.type(screen.getByLabelText('Motivo'), 'Lesión de varias deportistas')
     await usuario.click(screen.getByRole('button', { name: /enviar solicitud/i }))
 
-    await waitFor(() => expect(crearSolicitud).toHaveBeenCalledWith('Lesión de varias jugadoras', 'p1'))
+    await waitFor(() => expect(crearSolicitud).toHaveBeenCalledWith('Lesión de varias deportistas', 'p1'))
     expect(await screen.findByText('Solicitud de aplazamiento')).toBeInTheDocument()
   })
 

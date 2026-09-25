@@ -5,26 +5,26 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import FormField from '@/components/ui/FormField'
-import { POSICIONES, type Posicion } from '@/lib/posicionesJugador'
-import { guardarDorsalYPosicionesJugador } from './actions'
+import { POSICIONES, type Posicion } from '@/lib/posicionesDeportista'
+import { guardarDorsalYPosicionesDeportista } from './actions'
 
-export type PosicionJugador = { posicion: string; esPrincipal: boolean }
+export type PosicionDeportista = { posicion: string; esPrincipal: boolean }
 
 // Issue #281: dorsal de camiseta (fijo por asignación a equipo, es el que
 // se muestra en la ficha) y las posiciones en las que puede jugar — no cabe
-// inline en la fila estrecha de JugadoresEquipo, de ahí el Modal (issue #203).
+// inline en la fila estrecha de DeportistasEquipo, de ahí el Modal (issue #203).
 export default function ModalDorsalPosiciones({
-  equipoJugadorId,
+  equipoDeportistaId,
   nombre,
   dorsalCamiseta,
   posiciones,
   onCerrar,
   onGuardado,
 }: {
-  equipoJugadorId: string
+  equipoDeportistaId: string
   nombre: string
   dorsalCamiseta: number | null
-  posiciones: PosicionJugador[]
+  posiciones: PosicionDeportista[]
   onCerrar: () => void
   onGuardado: () => void
 }) {
@@ -56,8 +56,8 @@ export default function ModalDorsalPosiciones({
     setError(null)
     setGuardando(true)
 
-    const resultado = await guardarDorsalYPosicionesJugador(
-      equipoJugadorId,
+    const resultado = await guardarDorsalYPosicionesDeportista(
+      equipoDeportistaId,
       dorsal.trim() === '' ? null : Number(dorsal),
       [...seleccionadas].map((posicion) => ({ posicion, esPrincipal: posicion === principal }))
     )

@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 
-type EquipoDeJugador = {
+type EquipoDeDeportista = {
   id: string
   nombre: string
   tipoLiga: string | null
@@ -8,22 +8,22 @@ type EquipoDeJugador = {
   genero: string | null
 }
 
-export type FichaJugador = {
+export type FichaDeportista = {
   nombre: string
   fechaNacimiento: string | null
-  equipos: EquipoDeJugador[]
+  equipos: EquipoDeDeportista[]
 }
 
 /**
- * Ficha mínima de un jugador (issue #250): sus datos propios y los equipos en
- * los que tiene alta activa (`equipo_jugadores.fecha_baja is null`, issue
- * #249) — un jugador puede tener alta activa en más de un equipo a la vez
+ * Ficha mínima de un deportista (issue #250): sus datos propios y los equipos en
+ * los que tiene alta activa (`equipo_deportistas.fecha_baja is null`, issue
+ * #249) — un deportista puede tener alta activa en más de un equipo a la vez
  * (convocatorias puntuales de categoría superior), así que se listan todos.
  * `personaId` viene siempre de la identidad ya resuelta en el servidor
  * (`obtenerIdentidad()`), nunca de un dato ajeno — no hace falta ninguna
  * comprobación de permisos adicional (lectura de los propios datos).
  */
-export async function obtenerFichaJugador(personaId: string): Promise<FichaJugador | null> {
+export async function obtenerFichaDeportista(personaId: string): Promise<FichaDeportista | null> {
   return conTransaccion(async (client) => {
     const { rows: personaRows } = await client.query<{ nombre: string; fecha_nacimiento: string | null }>(
       'select nombre, fecha_nacimiento from personas where id = $1',
@@ -39,7 +39,7 @@ export async function obtenerFichaJugador(personaId: string): Promise<FichaJugad
       genero: string | null
     }>(
       `select eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero
-         from equipo_jugadores ej
+         from equipo_deportistas ej
          join equipos eq on eq.id = ej.equipo_id
         where ej.persona_id = $1 and ej.fecha_baja is null
         order by eq.nombre`,

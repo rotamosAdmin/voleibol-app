@@ -20,9 +20,9 @@ export type ClasificacionDeEquipo = {
 
 /**
  * Clasificación de una o varias competiciones enlazadas a `equipoIds`
- * (issue #363) — compartida por `/entrenador/partido`, `/jugador` y
+ * (issue #363) — compartida por `/entrenador/partido`, `/deportista` y
  * `/familia`, mismo patrón que `lib/calendario/obtenerSemanaEntrenamientos.tsx`
- * (compartida por Jugador/Familia). Mismas dos consultas que ya hace
+ * (compartida por Deportista/Familia). Mismas dos consultas que ya hace
  * `app/admin/temporadas/[id]/page.tsx` para alimentar `ModalCompeticion`:
  * `competiciones` por equipo y `clasificaciones` por competición, ordenada
  * por posición. Un equipo sin competición enlazada, o una competición sin

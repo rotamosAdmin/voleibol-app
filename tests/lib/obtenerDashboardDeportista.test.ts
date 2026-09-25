@@ -18,7 +18,7 @@ async function crearEquipoDePrueba(): Promise<string> {
 async function crearDeportistaDePrueba(): Promise<{ usuarioId: string; personaId: string; nombre: string }> {
   const id = randomUUID()
   const nombre = `Deportista de prueba ${id}`
-  const usuarioId = await crearPerfilDePrueba(`deportista-dashboard-${id}@test.local`, { nombre, rol: 'jugador' })
+  const usuarioId = await crearPerfilDePrueba(`deportista-dashboard-${id}@test.local`, { nombre, rol: 'deportista' })
   limpieza.usuario(usuarioId)
   const { data } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
   return { usuarioId, personaId: data!.persona_id as string, nombre }
@@ -47,7 +47,7 @@ describe('obtenerDashboardDeportista', () => {
   it('agrega próximo partido y mensaje del entrenador del equipo con alta activa', async () => {
     const { usuarioId, personaId } = await crearDeportistaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    await admin.from('equipo_jugadores').insert({ persona_id: personaId, equipo_id: equipoId })
+    await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoId })
 
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     const { data: evento } = await admin

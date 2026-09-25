@@ -8,22 +8,22 @@ import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
 
 // Mis equipos/Calendario siempre visibles (issue #328); Familia se añade
-// solo cuando la persona tiene también rol tutor (issue #305) — jugador y
+// solo cuando la persona tiene también rol tutor (issue #305) — deportista y
 // tutor son rutas independientes que ya no se expulsan entre sí, así que esa
 // tab de más es la forma de moverse entre ambas.
 const TABS_BASE = [
-  { href: '/jugador', label: 'Mis equipos' },
-  { href: '/jugador/calendario', label: 'Calendario' },
+  { href: '/deportista', label: 'Mis equipos' },
+  { href: '/deportista/calendario', label: 'Calendario' },
 ]
 const TAB_FAMILIA = { href: '/familia', label: 'Familia' }
 
 const TABS_MOBILE_BASE = [
-  { href: '/jugador', label: 'Mis equipos', icon: <VolleyballIcon size={20} /> },
-  { href: '/jugador/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
+  { href: '/deportista', label: 'Mis equipos', icon: <VolleyballIcon size={20} /> },
+  { href: '/deportista/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
 ]
 const TAB_MOBILE_FAMILIA = { href: '/familia', label: 'Familia', icon: <Home size={20} strokeWidth={2.25} /> }
 
-export default async function LayoutJugador({ children }: { children: React.ReactNode }) {
+export default async function LayoutDeportista({ children }: { children: React.ReactNode }) {
   const club = await obtenerClubActual()
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
@@ -32,7 +32,7 @@ export default async function LayoutJugador({ children }: { children: React.Reac
 
   if (tieneRol(identidad, 'admin')) redirect('/admin')
   if (tieneRol(identidad, 'entrenador')) redirect('/entrenador')
-  if (!tieneRol(identidad, 'jugador')) redirect('/')
+  if (!tieneRol(identidad, 'deportista')) redirect('/')
 
   const esTambienTutor = tieneRol(identidad, 'tutor')
 

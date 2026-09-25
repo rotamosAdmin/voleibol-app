@@ -56,7 +56,7 @@ async function crearPartidoDePrueba(entrenadorId: string | null, estado?: string
 // Feature #335 (Fase 4, análisis #290): segundo tipo de "operaciones" que se
 // crea fuera de /admin (tras incidencia). Solo entrenador o tutor puede
 // solicitar (confirmado con el usuario) — mismo patrón "usuario creado al
-// vuelo" que tests/lib/paginaCalendarioJugadorFamilia.test.ts para el tutor,
+// vuelo" que tests/lib/paginaCalendarioDeportistaFamilia.test.ts para el tutor,
 // ya que no hay ningún tutor en tests/setup/seedUsuarios.ts.
 async function comoPersonaDePrueba<T>(usuarioId: string, accion: () => Promise<T>): Promise<T> {
   const token = await crearSesion(usuarioId)
@@ -69,8 +69,8 @@ async function crearTutorDePrueba(): Promise<string> {
   return usuarioId
 }
 
-async function crearJugadorDePrueba(): Promise<string> {
-  const usuarioId = await crearPerfilDePrueba(`jugador-${randomUUID()}@test.local`, { rol: 'jugador' })
+async function crearDeportistaDePrueba(): Promise<string> {
+  const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
   usuariosCreados.push(usuarioId)
   return usuarioId
 }
@@ -110,10 +110,10 @@ describe('crearSolicitud', () => {
     expect(data?.creador_id).toBe(tutorId)
   })
 
-  it('un jugador (ni entrenador ni tutor) NO puede enviar una solicitud', async () => {
-    const jugadorId = await crearJugadorDePrueba()
+  it('un deportista (ni entrenador ni tutor) NO puede enviar una solicitud', async () => {
+    const deportistaId = await crearDeportistaDePrueba()
 
-    const resultado = await comoPersonaDePrueba(jugadorId, () => crearSolicitud('Solicitud no permitida'))
+    const resultado = await comoPersonaDePrueba(deportistaId, () => crearSolicitud('Solicitud no permitida'))
     expect(resultado).toEqual({ ok: false, error: 'Solo un entrenador o un tutor puede enviar una solicitud.' })
 
     const { data } = await admin.from('operaciones').select('id').eq('descripcion', 'Solicitud no permitida').maybeSingle()

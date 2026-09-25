@@ -1,4 +1,4 @@
-// Catálogo de equipo_jugador_posiciones.posicion (issue #281, épica #24
+// Catálogo de equipo_deportista_posiciones.posicion (issue #281, épica #24
 // F-005.5): la base guarda un código neutro en minúscula, el texto
 // inclusivo que ve la persona usuaria es cosa de esta etiqueta — mismo
 // criterio que persona_roles.rol (lib/auth/roles.ts).

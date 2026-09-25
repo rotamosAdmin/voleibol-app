@@ -15,7 +15,7 @@ const ERROR_EMAIL_ADMIN = 'Ese email está restringido y no se puede usar como t
  * Añade un segundo (o sucesivo) tutor a una familia ya existente (issue
  * #303) — mismo mecanismo de invitación que `POST /api/familias` (persona +
  * usuario + persona_roles 'tutor' + enviarInvitacion), pero sin crear una
- * familia nueva ni vincular jugadores: solo la fila en `familia_tutores`,
+ * familia nueva ni vincular deportistas: solo la fila en `familia_tutores`,
  * siempre con `es_contacto_principal = false` (quien ya lo sea no cambia;
  * marcar a otro como principal es una acción aparte, ver `marcarContactoPrincipal`).
  *

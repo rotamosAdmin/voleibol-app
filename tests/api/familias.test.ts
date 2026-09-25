@@ -21,10 +21,10 @@ afterAll(async () => {
   await limpieza.limpiar()
 })
 
-// Mismo mecanismo que tests/api/jugadores.test.ts (issue #250) — la
+// Mismo mecanismo que tests/api/deportistas.test.ts (issue #250) — la
 // invitación de familia (issue #251) reutiliza enviarInvitacion(), en ruta
 // propia porque además de persona + usuario + persona_roles hay que
-// vincular uno o varios jugadores ya existentes en familiares_jugador.
+// vincular uno o varios deportistas ya existentes en familiares_deportista.
 vi.mock('nodemailer', () => ({
   default: { createTransport: vi.fn() },
 }))
@@ -47,11 +47,11 @@ beforeEach(() => {
 })
 
 describe('POST /api/familias', () => {
-  it('un admin puede invitar a una familia vinculando a dos jugadores existentes', async () => {
-    const jugadorAId = limpieza.usuario(await crearPerfilDePrueba(`hijo-a-${randomUUID()}@test.local`, { rol: 'jugador' }))
-    const jugadorBId = limpieza.usuario(await crearPerfilDePrueba(`hijo-b-${randomUUID()}@test.local`, { rol: 'jugador' }))
-    const { data: personaA } = await admin.from('usuarios').select('persona_id').eq('id', jugadorAId).single()
-    const { data: personaB } = await admin.from('usuarios').select('persona_id').eq('id', jugadorBId).single()
+  it('un admin puede invitar a una familia vinculando a dos deportistas existentes', async () => {
+    const deportistaAId = limpieza.usuario(await crearPerfilDePrueba(`hijo-a-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const deportistaBId = limpieza.usuario(await crearPerfilDePrueba(`hijo-b-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const { data: personaA } = await admin.from('usuarios').select('persona_id').eq('id', deportistaAId).single()
+    const { data: personaB } = await admin.from('usuarios').select('persona_id').eq('id', deportistaBId).single()
 
     const email = `nueva-familia-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
@@ -59,7 +59,7 @@ describe('POST /api/familias', () => {
       body: {
         nombre: `Familia de prueba ${randomUUID()}`,
         email,
-        jugadorIds: [personaA!.persona_id, personaB!.persona_id],
+        deportistaIds: [personaA!.persona_id, personaB!.persona_id],
       },
     })
 
@@ -84,10 +84,10 @@ describe('POST /api/familias', () => {
     expect(tutorLink?.es_contacto_principal).toBe(true)
 
     const { data: vinculos } = await admin
-      .from('familiares_jugador')
-      .select('persona_jugador_id')
+      .from('familiares_deportista')
+      .select('persona_deportista_id')
       .eq('familia_id', tutorLink!.familia_id)
-    expect(vinculos?.map((v) => v.persona_jugador_id).sort()).toEqual(
+    expect(vinculos?.map((v) => v.persona_deportista_id).sort()).toEqual(
       [personaA!.persona_id, personaB!.persona_id].sort()
     )
 
@@ -96,22 +96,22 @@ describe('POST /api/familias', () => {
     expect(sendMail.mock.calls[0][0].text).toMatch(/tutor/i)
   })
 
-  it('sin ningún jugador seleccionado no se puede invitar', async () => {
+  it('sin ningún deportista seleccionado no se puede invitar', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, jugadorIds: [] },
+      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [] },
     })
 
     expect(response.status).toBe(400)
     const cuerpo = await response.json()
-    expect(cuerpo.error).toMatch(/al menos un jugador/i)
+    expect(cuerpo.error).toMatch(/al menos un deportista/i)
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it('un jugadorId que no corresponde a un jugador real es rechazado', async () => {
+  it('un deportistaId que no corresponde a un deportista real es rechazado', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, jugadorIds: [randomUUID()] },
+      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
     })
 
     expect(response.status).toBe(400)
@@ -121,12 +121,12 @@ describe('POST /api/familias', () => {
   })
 
   it('un entrenador (no admin) no puede invitar', async () => {
-    const jugadorId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
-    const { data: persona } = await admin.from('usuarios').select('persona_id').eq('id', jugadorId).single()
+    const deportistaId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const { data: persona } = await admin.from('usuarios').select('persona_id').eq('id', deportistaId).single()
 
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, jugadorIds: [persona!.persona_id] },
+      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [persona!.persona_id] },
     })
 
     expect(response.status).toBe(403)
@@ -136,20 +136,20 @@ describe('POST /api/familias', () => {
   it('sin sesión no se puede invitar', async () => {
     const response = await peticionSinSesion(POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, jugadorIds: [randomUUID()] },
+      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
     })
 
     expect(response.status).toBe(401)
   })
 
-  it('invitar → fijar contraseña → la identidad resuelve solo el rol tutor (no admin ni jugador)', async () => {
-    const jugadorId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
-    const { data: persona } = await admin.from('usuarios').select('persona_id').eq('id', jugadorId).single()
+  it('invitar → fijar contraseña → la identidad resuelve solo el rol tutor (no admin ni deportista)', async () => {
+    const deportistaId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const { data: persona } = await admin.from('usuarios').select('persona_id').eq('id', deportistaId).single()
 
     const email = `flujo-familia-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Familia de prueba ${randomUUID()}`, email, jugadorIds: [persona!.persona_id] },
+      body: { nombre: `Familia de prueba ${randomUUID()}`, email, deportistaIds: [persona!.persona_id] },
     })
     expect(response.status).toBe(200)
 
@@ -164,36 +164,36 @@ describe('POST /api/familias', () => {
     const identidad = await obtenerIdentidad(perfil!.id)
     expect(identidad?.roles).toEqual(['tutor'])
     expect(tieneRol(identidad, 'admin')).toBe(false)
-    expect(tieneRol(identidad, 'jugador')).toBe(false)
+    expect(tieneRol(identidad, 'deportista')).toBe(false)
     expect(tieneRol(identidad, 'tutor')).toBe(true)
   })
 
   // Issue #304: vincular como tutor a una persona ya existente (p. ej. un
   // deportista) en vez de invitar siempre a alguien nuevo, conservando su
   // usuario/login actual.
-  it('un admin puede vincular como tutor a un jugador ya existente, sin crear una segunda persona', async () => {
-    const jugadorUsuarioId = limpieza.usuario(
-      await crearPerfilDePrueba(`ya-jugador-${randomUUID()}@test.local`, { rol: 'jugador' })
+  it('un admin puede vincular como tutor a un deportista ya existente, sin crear una segunda persona', async () => {
+    const deportistaUsuarioId = limpieza.usuario(
+      await crearPerfilDePrueba(`ya-deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
     )
-    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
-    const { data: jugadorPersona } = await admin.from('usuarios').select('persona_id').eq('id', jugadorUsuarioId).single()
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const { data: deportistaPersona } = await admin.from('usuarios').select('persona_id').eq('id', deportistaUsuarioId).single()
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId: jugadorPersona!.persona_id, jugadorIds: [hijoPersona!.persona_id] },
+      body: { personaId: deportistaPersona!.persona_id, deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(200)
     expect(sendMail).not.toHaveBeenCalled()
 
-    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', jugadorPersona!.persona_id)
-    expect(roles?.map((r) => r.rol).sort()).toEqual(['jugador', 'tutor'])
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', deportistaPersona!.persona_id)
+    expect(roles?.map((r) => r.rol).sort()).toEqual(['deportista', 'tutor'])
 
     const { data: tutorLink } = await admin
       .from('familia_tutores')
       .select('familia_id, es_contacto_principal')
-      .eq('persona_id', jugadorPersona!.persona_id)
+      .eq('persona_id', deportistaPersona!.persona_id)
       .single()
     limpiezaExtra.push(() =>
       conTransaccion((client) => client.query('delete from familias where id = $1', [tutorLink!.familia_id]))
@@ -202,7 +202,7 @@ describe('POST /api/familias', () => {
   })
 
   it('vincular como tutor a una persona sin usuario propio es rechazado', async () => {
-    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
 
     const personaSinUsuarioId = await conTransaccion(async (client) => {
@@ -218,7 +218,7 @@ describe('POST /api/familias', () => {
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId: personaSinUsuarioId, jugadorIds: [hijoPersona!.persona_id] },
+      body: { personaId: personaSinUsuarioId, deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(400)
@@ -232,7 +232,7 @@ describe('POST /api/familias', () => {
   // cascada a todos sus tutores). Ni por personaId ni por email libre debe
   // poder vincularse/crearse una persona con rol admin como tutor.
   it('vincular como tutor a una persona con rol admin es rechazado (issue #387)', async () => {
-    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
     const otroAdminUsuarioId = limpieza.usuario(
       await crearPerfilDePrueba(`otro-admin-${randomUUID()}@test.local`, { rol: 'admin' })
@@ -241,7 +241,7 @@ describe('POST /api/familias', () => {
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId: otroAdminPersona!.persona_id, jugadorIds: [hijoPersona!.persona_id] },
+      body: { personaId: otroAdminPersona!.persona_id, deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(400)
@@ -251,14 +251,14 @@ describe('POST /api/familias', () => {
   })
 
   it('invitar con el email de una persona admin es rechazado (issue #387)', async () => {
-    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
     const emailAdmin = `otro-admin-${randomUUID()}@test.local`
     limpieza.usuario(await crearPerfilDePrueba(emailAdmin, { rol: 'admin' }))
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Cualquiera', email: emailAdmin, jugadorIds: [hijoPersona!.persona_id] },
+      body: { nombre: 'Cualquiera', email: emailAdmin, deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(400)
@@ -268,12 +268,12 @@ describe('POST /api/familias', () => {
   })
 
   it('vincular como tutor a una persona que ya no existe es rechazado', async () => {
-    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' }))
+    const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId: randomUUID(), jugadorIds: [hijoPersona!.persona_id] },
+      body: { personaId: randomUUID(), deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(400)

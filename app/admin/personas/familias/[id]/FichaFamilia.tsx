@@ -14,7 +14,7 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import FormularioAnadirTutor from './FormularioAnadirTutor'
-import FormularioFicharJugador, { type EquipoDisponible } from './FormularioFicharJugador'
+import FormularioFicharDeportista, { type EquipoDisponible } from './FormularioFicharDeportista'
 import { type PersonaVinculable } from '../../SelectorPersonaExistente'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia } from './actions'
 
@@ -34,7 +34,7 @@ export type DatosFichaFamilia = {
     esContactoPrincipal: boolean
     activo: boolean
     ultimoLoginEn: string | null
-    esJugador: boolean
+    esDeportista: boolean
   }[]
   hijos: { id: string | null; nombre: string }[]
   personasVinculables: PersonaVinculable[]
@@ -96,18 +96,18 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
         ),
     },
     {
-      id: 'jugador',
-      etiqueta: 'Jugador',
+      id: 'deportista',
+      etiqueta: 'Deportista',
       render: (t) =>
-        t.esJugador ? (
-          <StatusBadge label="Jugador" tono="info" />
+        t.esDeportista ? (
+          <StatusBadge label="Deportista" tono="info" />
         ) : (
           <button
             type="button"
             onClick={() => setFichando({ personaId: t.personaId, nombre: t.nombre })}
             className="font-body text-sm text-info hover:underline"
           >
-            Fichar como jugador
+            Fichar como deportista
           </button>
         ),
     },
@@ -150,7 +150,7 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
               nombre={t.nombre}
               subtitulo={[t.telefono, t.email].filter(Boolean).join(' · ')}
               acciones={
-                (!t.esContactoPrincipal || !t.esJugador) && (
+                (!t.esContactoPrincipal || !t.esDeportista) && (
                   <div className="flex flex-wrap items-center justify-end gap-3">
                     {!t.esContactoPrincipal && (
                       <button
@@ -162,13 +162,13 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
                         Marcar como principal
                       </button>
                     )}
-                    {!t.esJugador && (
+                    {!t.esDeportista && (
                       <button
                         type="button"
                         onClick={() => setFichando({ personaId: t.personaId, nombre: t.nombre })}
                         className="font-body text-sm text-info hover:underline"
                       >
-                        Fichar como jugador
+                        Fichar como deportista
                       </button>
                     )}
                   </div>
@@ -264,8 +264,8 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
       )}
 
       {fichando && (
-        <Modal titulo={`Fichar a ${fichando.nombre} como jugador`} onCerrar={() => setFichando(null)}>
-          <FormularioFicharJugador
+        <Modal titulo={`Fichar a ${fichando.nombre} como deportista`} onCerrar={() => setFichando(null)}>
+          <FormularioFicharDeportista
             personaId={fichando.personaId}
             equiposDisponibles={equiposDisponibles}
             onCerrar={() => setFichando(null)}

@@ -18,7 +18,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
               u.email, u.activo, u.ultimo_login_en
          from usuarios u
          join personas p on p.id = u.persona_id
-         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
         where u.id = $1`,
       [id]
     )
@@ -28,10 +28,10 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     const personaId = deportista.persona_id as string
 
     const { rows: activosRows } = await client.query(
-      `select ej.id as equipo_jugador_id, ej.dorsal_camiseta, ej.fecha_alta,
+      `select ej.id as equipo_deportista_id, ej.dorsal_camiseta, ej.fecha_alta,
               e.id as equipo_id, e.nombre as equipo_nombre, e.categoria, e.temporada_id,
               t.nombre as temporada_nombre
-         from equipo_jugadores ej
+         from equipo_deportistas ej
          join equipos e on e.id = ej.equipo_id
          join temporadas t on t.id = e.temporada_id
         where ej.persona_id = $1 and ej.fecha_baja is null
@@ -40,9 +40,9 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     )
 
     const { rows: historialRows } = await client.query(
-      `select ej.id as equipo_jugador_id, ej.dorsal_camiseta, ej.fecha_alta,
+      `select ej.id as equipo_deportista_id, ej.dorsal_camiseta, ej.fecha_alta,
               e.nombre as equipo_nombre, e.categoria, t.nombre as temporada_nombre
-         from equipo_jugadores ej
+         from equipo_deportistas ej
          join equipos e on e.id = ej.equipo_id
          join temporadas t on t.id = e.temporada_id
         where ej.persona_id = $1
@@ -50,38 +50,38 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       [personaId]
     )
 
-    const idsEquipoJugador = Array.from(new Set([...activosRows, ...historialRows].map((r: any) => r.equipo_jugador_id as string)))
+    const idsEquipoDeportista = Array.from(new Set([...activosRows, ...historialRows].map((r: any) => r.equipo_deportista_id as string)))
     const { rows: posicionesRows } =
-      idsEquipoJugador.length > 0
-        ? await client.query<{ equipo_jugador_id: string; posicion: string; es_principal: boolean }>(
-            'select equipo_jugador_id, posicion, es_principal from equipo_jugador_posiciones where equipo_jugador_id = any($1::uuid[])',
-            [idsEquipoJugador]
+      idsEquipoDeportista.length > 0
+        ? await client.query<{ equipo_deportista_id: string; posicion: string; es_principal: boolean }>(
+            'select equipo_deportista_id, posicion, es_principal from equipo_deportista_posiciones where equipo_deportista_id = any($1::uuid[])',
+            [idsEquipoDeportista]
           )
-        : { rows: [] as { equipo_jugador_id: string; posicion: string; es_principal: boolean }[] }
+        : { rows: [] as { equipo_deportista_id: string; posicion: string; es_principal: boolean }[] }
 
-    function posicionesDe(equipoJugadorId: string) {
+    function posicionesDe(equipoDeportistaId: string) {
       return posicionesRows
-        .filter((p) => p.equipo_jugador_id === equipoJugadorId)
+        .filter((p) => p.equipo_deportista_id === equipoDeportistaId)
         .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal }))
     }
 
     const { rows: tutoresRows } = await client.query<{ nombre: string; telefono: string | null; email: string | null }>(
       `select p2.nombre, p2.telefono, p2.email
-         from familiares_jugador fj
+         from familiares_deportista fj
          join familia_tutores ft on ft.familia_id = fj.familia_id
          join personas p2 on p2.id = ft.persona_id
-        where fj.persona_jugador_id = $1
+        where fj.persona_deportista_id = $1
         order by p2.nombre`,
       [personaId]
     )
 
     const { rows: hermanosRows } = await client.query<{ persona_id: string; nombre: string; usuario_id: string | null }>(
       `select distinct p2.id as persona_id, p2.nombre, u2.id as usuario_id
-         from familiares_jugador fj1
-         join familiares_jugador fj2 on fj2.familia_id = fj1.familia_id and fj2.persona_jugador_id <> fj1.persona_jugador_id
-         join personas p2 on p2.id = fj2.persona_jugador_id
+         from familiares_deportista fj1
+         join familiares_deportista fj2 on fj2.familia_id = fj1.familia_id and fj2.persona_deportista_id <> fj1.persona_deportista_id
+         join personas p2 on p2.id = fj2.persona_deportista_id
          left join usuarios u2 on u2.persona_id = p2.id
-        where fj1.persona_jugador_id = $1
+        where fj1.persona_deportista_id = $1
         order by p2.nombre`,
       [personaId]
     )
@@ -118,7 +118,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
             temporadaId: equipoActual.temporada_id as string,
             temporadaNombre: equipoActual.temporada_nombre as string,
             dorsal: equipoActual.dorsal_camiseta as number | null,
-            posiciones: posicionesDe(equipoActual.equipo_jugador_id as string),
+            posiciones: posicionesDe(equipoActual.equipo_deportista_id as string),
           }
         : null,
       equiposActivos: activosRows.map((r: any) => ({
@@ -127,7 +127,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         temporadaId: r.temporada_id as string,
       })),
       historial: historialRows.map((r: any) => ({
-        id: r.equipo_jugador_id as string,
+        id: r.equipo_deportista_id as string,
         equipoNombre: r.equipo_nombre as string,
         categoria: r.categoria as string | null,
         temporadaNombre: r.temporada_nombre as string,
