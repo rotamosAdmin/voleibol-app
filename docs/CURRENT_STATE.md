@@ -70,6 +70,18 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   (prioridad `jugador` > `tutor`) sin preferencia persistida — decisión
   acordada con el usuario
 
+### En marcha — épica #430 (rediseño del dashboard del deportista)
+
+Rediseño completo de `/jugador` sobre un mockup propio (`VistaJugador_Desktop.png`/
+`VistaJugador_Mobile.png` en `public/Mocks/Player`). La issue #432 solo
+construyó la capa de datos (`lib/deportista/`, sin interfaz todavía):
+próximo entrenamiento/partido, calendario de partidos, mensaje vigente del
+entrenador (primer consumo real de `mensajes_equipo`, issue #431) y
+alta/actualización de la respuesta de asistencia (primer consumo real de
+`asistencias_evento`, issue #431). La pantalla actual descrita arriba sigue
+siendo la que ve el jugador hasta que una feature posterior de la propia
+épica monte la interfaz sobre estos servicios.
+
 ### Archivos principales
 
 - `app/api/jugadores/route.ts`
@@ -77,6 +89,7 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `app/jugador`
 - `lib/jugador/obtenerFichaJugador.ts`
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/familia/calendario`)
+- `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard, sin interfaz todavía)
 
 ---
 

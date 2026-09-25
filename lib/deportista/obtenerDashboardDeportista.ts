@@ -1,0 +1,51 @@
+import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
+import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerProximoEntrenamientoDeportista, type ProximoEntrenamientoDeportista } from './obtenerProximoEntrenamientoDeportista'
+import { obtenerProximoPartidoDeportista, type ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
+import { obtenerMensajeEntrenadorDeportista, type MensajeEntrenadorDeportista } from './obtenerMensajeEntrenadorDeportista'
+
+export type DashboardDeportista = {
+  nombre: string
+  equipos: { id: string; nombre: string }[]
+  proximoEntrenamiento: ProximoEntrenamientoDeportista | null
+  proximoPartido: ProximoPartidoDeportista | null
+  clasificaciones: ClasificacionDeEquipo[]
+  mensajeEntrenador: MensajeEntrenadorDeportista | null
+}
+
+/**
+ * Punto de entrada único del dashboard del deportista (issue #432,
+ * `getPlayerDashboard`, épica #430) — resuelve la ficha (equipos con alta
+ * activa vía `obtenerFichaJugador`, issue #250) y lanza el resto de
+ * bloques en paralelo (`Promise.all`, mismo patrón que `app/admin/page.tsx`
+ * del Resumen, issue #385): ninguno depende del resultado de otro.
+ *
+ * Sin JSX (mismo criterio que `lib/calendario/obtenerSemanaEntrenamientos.ts`):
+ * el renderizado pertenece a las features de interfaz de la propia épica.
+ * `getWeeklySchedule`/`getTeamMatches` no forman parte de este bundle
+ * porque alimentan pantallas/parámetros propios (semana concreta, "ver
+ * todos"), igual que `/jugador/calendario` y `/entrenador/partido` son
+ * rutas separadas de `/jugador`.
+ */
+export async function obtenerDashboardDeportista(usuarioId: string, personaId: string): Promise<DashboardDeportista | null> {
+  const ficha = await obtenerFichaJugador(personaId)
+  if (!ficha) return null
+
+  const equipoIds = ficha.equipos.map((e) => e.id)
+
+  const [proximoEntrenamiento, proximoPartido, clasificaciones, mensajeEntrenador] = await Promise.all([
+    obtenerProximoEntrenamientoDeportista(equipoIds, usuarioId),
+    obtenerProximoPartidoDeportista(equipoIds, usuarioId),
+    obtenerClasificaciones(equipoIds, usuarioId),
+    obtenerMensajeEntrenadorDeportista(equipoIds, usuarioId),
+  ])
+
+  return {
+    nombre: ficha.nombre,
+    equipos: ficha.equipos.map((e) => ({ id: e.id, nombre: e.nombre })),
+    proximoEntrenamiento,
+    proximoPartido,
+    clasificaciones,
+    mensajeEntrenador,
+  }
+}

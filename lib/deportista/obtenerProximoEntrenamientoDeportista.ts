@@ -1,0 +1,146 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import {
+  obtenerHorariosYEstadoReal,
+  entradasRecurrentesDelDia,
+} from '@/lib/calendario/construirSemanaCuadrante'
+
+export type ProximoEntrenamientoDeportista = {
+  fecha: string
+  horaInicio: string
+  horaFin: string
+  equipoId: string
+  equipoNombre: string
+  pabellonId: string | null
+  pabellonNombre: string | null
+  canchaNombre: string | null
+  esPuntual: boolean
+}
+
+const SEMANAS_VENTANA = 6
+
+/**
+ * Próximo entrenamiento no cancelado de cualquiera de los equipos del
+ * deportista (issue #432, épica #430). Los recurrentes usan los mismos
+ * helpers que `lib/calendario/obtenerSemanaEntrenamientos.ts`
+ * (`obtenerHorariosYEstadoReal`/`entradasRecurrentesDelDia`) para no
+ * duplicar la proyección de `horarios_planificados`; los puntuales se leen
+ * directamente de `sesiones`/`eventos` filtrando por `equipo_id` (mismo
+ * patrón que `lib/resumen/obtenerAgendaHoy.ts`) en vez de la RPC
+ * `cuadrante_entrenamientos_puntuales`, que no devuelve `equipo_id` y no
+ * sirve para acotar por equipo.
+ *
+ * Ventana de búsqueda de 6 semanas: un equipo sin entrenamientos en ese
+ * horizonte (pretemporada, parón) simplemente no tiene "próximo
+ * entrenamiento" todavía — se devuelve `null`, no se amplía la ventana.
+ */
+export async function obtenerProximoEntrenamientoDeportista(
+  equipoIds: string[],
+  usuarioId?: string
+): Promise<ProximoEntrenamientoDeportista | null> {
+  if (equipoIds.length === 0) return null
+
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const finVentana = sumarDias(hoy, SEMANAS_VENTANA * 7)
+  const inicioVentanaHora = construirFechaHora(hoy, '00:00')
+  const finVentanaHora = construirFechaHora(sumarDias(finVentana, 1), '00:00')
+
+  const { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales } = await conTransaccion(async (client) => {
+    const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+      equipoIds,
+      inicioSemana: hoy,
+      finSemana: finVentana,
+    })
+
+    const { rows: puntuales } = await client.query(
+      `select
+         s.id, s.estado, e.fecha_hora, e.duracion_minutos,
+         eq.id as equipo_id, eq.nombre as equipo_nombre,
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where e.horario_planificado_id is null
+         and e.equipo_id = any($1::uuid[])
+         and e.fecha_hora >= $2 and e.fecha_hora < $3`,
+      [equipoIds, inicioVentanaHora, finVentanaHora]
+    )
+
+    return { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales }
+  }, usuarioId)
+
+  const motivoOcurrenciaPorClave = new Map(
+    ocurrenciasCanceladas.map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
+  )
+  const sesionesPorOcurrencia = new Map(
+    sesionesMaterializadas.map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
+  )
+
+  const diasDeLaVentana = Array.from({ length: SEMANAS_VENTANA * 7 }, (_, i) => sumarDias(hoy, i))
+
+  const candidatosRecurrentes = diasDeLaVentana.flatMap((fecha) =>
+    entradasRecurrentesDelDia(fecha, horarios, {
+      sesionesPorOcurrencia,
+      motivoOcurrenciaPorClave,
+      nombrePorEntrenadorId: new Map(),
+    })
+      .filter((e: any) => !e.cancelada)
+      .map((e: any) => {
+        const [horaInicio, horaFin] = e.hora.split('–')
+        return {
+          fechaHoraISO: construirFechaHora(fecha, horaInicio),
+          fecha,
+          horaInicio,
+          horaFin,
+          equipoId: e.equipo?.id,
+          equipoNombre: e.equipo?.nombre ?? '—',
+          pabellonId: e.cancha?.pabellones?.id ?? null,
+          pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
+          canchaNombre: e.canchaNombre ?? null,
+          esPuntual: false,
+        }
+      })
+  )
+
+  const candidatosPuntuales = puntuales
+    .filter((s: any) => s.estado !== 'cancelada')
+    .map((s: any) => {
+      const horaInicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+      const duracionMin = s.duracion_minutos ?? 90
+      const finMinutos = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
+      const horaFin = `${String(Math.floor((finMinutos % 1440) / 60)).padStart(2, '0')}:${String((finMinutos % 1440) % 60).padStart(2, '0')}`
+      return {
+        fechaHoraISO: s.fecha_hora,
+        fecha: fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO,
+        horaInicio,
+        horaFin,
+        equipoId: s.equipo_id,
+        equipoNombre: s.equipo_nombre,
+        pabellonId: s.pabellon_id,
+        pabellonNombre: s.pabellon_nombre,
+        canchaNombre: s.cancha_nombre,
+        esPuntual: true,
+      }
+    })
+
+  const ahora = new Date()
+  const proximo = [...candidatosRecurrentes, ...candidatosPuntuales]
+    .filter((c) => new Date(c.fechaHoraISO) >= ahora)
+    .sort((a, b) => new Date(a.fechaHoraISO).getTime() - new Date(b.fechaHoraISO).getTime())[0]
+
+  if (!proximo) return null
+
+  return {
+    fecha: proximo.fecha,
+    horaInicio: proximo.horaInicio,
+    horaFin: proximo.horaFin,
+    equipoId: proximo.equipoId,
+    equipoNombre: proximo.equipoNombre,
+    pabellonId: proximo.pabellonId,
+    pabellonNombre: proximo.pabellonNombre,
+    canchaNombre: proximo.canchaNombre,
+    esPuntual: proximo.esPuntual,
+  }
+}

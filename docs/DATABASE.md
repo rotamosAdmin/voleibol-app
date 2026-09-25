@@ -72,8 +72,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
-| asistencias_evento | Confirmación de asistencia de un jugador a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Modelo de datos únicamente, sin interfaz ni Server Actions todavía |
-| mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Modelo de datos únicamente, sin interfaz ni Server Actions todavía |
+| asistencias_evento | Confirmación de asistencia de un jugador a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Consumida desde la issue #432 por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (todavía sin interfaz) |
+| mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Consumida desde la issue #432 por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (todavía sin interfaz) |
 
 `personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas`,
 `familias` y `proveedores_competicion` (issue #357) tienen `club_id` (FK a
@@ -256,8 +256,17 @@ que el resto de columnas que identifican a "quien" (ver más abajo,
 "Identidad del usuario actual"). `mensajes_equipo.entrenador_id` es nullable
 con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`);
 `mensajes_equipo.equipo_id` es `NOT NULL` con `ON DELETE CASCADE` porque un
-mensaje no tiene sentido sin su equipo. Ninguna de las dos tablas tiene
-todavía interfaz ni Server Actions que las consuman.
+mensaje no tiene sentido sin su equipo.
+
+**Issue #432:** primer consumo real de ambas tablas, desde `lib/deportista/`
+(capa de datos del dashboard del deportista, épica #430) — todavía sin
+interfaz ni Server Actions, solo funciones de lectura/escritura directa
+sobre `pg`. Como las dos tienen RLS deny-all (policy "Sin acceso vía
+PostgREST"), la única barrera de permisos es código: antes de escribir en
+`asistencias_evento`, `registrarRespuestaAsistenciaDeportista()` comprueba
+que el evento pertenece a un equipo donde el llamante tiene alta activa en
+`equipo_jugadores` (mismo criterio ya aceptado para `competiciones`/
+`clasificaciones`, épica #356).
 
 ---
 
