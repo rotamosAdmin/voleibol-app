@@ -1,0 +1,117 @@
+'use client'
+
+import { useState } from 'react'
+import { CalendarDays, ChevronRight, MapPin, TriangleAlert, Trophy } from 'lucide-react'
+import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
+import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
+
+type ProximoPartidoCardProps = {
+  partido: ProximoPartidoDeportista
+}
+
+/**
+ * Tarjeta "Próximo partido" del Dashboard del Jugador — componente
+ * contractual, ver mockup `public/components/proximoPartido.png` (issue
+ * #436, épica #430). Vive en `components/deportista/` (no en
+ * `components/ui/`), mismo criterio que `ProximoEntrenamientoCard` (issue
+ * #435).
+ *
+ * Toda la tarjeta abre el detalle (mockup `detalleProximoPartido.png`) salvo
+ * "Google Maps" (enlace externo directo, solo si el partido es local — un
+ * partido de visitante usa `lugar` en texto libre, sin dirección real que
+ * consultar) y "Avisar ausencia", que abre el mismo modal: a diferencia de
+ * `ProximoEntrenamientoCard`, el modal de partido no tiene un toggle
+ * confirmado/rechazado que preseleccionar (el mockup solo ofrece avisar la
+ * ausencia, issue #437 cubrirá la confirmación en positivo más adelante) —
+ * el botón de la tarjeta y el del modal disparan la misma acción.
+ */
+export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps) {
+  const [detalleAbierto, setDetalleAbierto] = useState(false)
+
+  const enlaceMaps = partido.esLocal ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre) : null
+  const lugar = partido.esLocal
+    ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
+    : partido.lugar
+
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setDetalleAbierto(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setDetalleAbierto(true)
+          }
+        }}
+        className="cursor-pointer rounded-lg border border-line bg-surface p-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+              <Trophy size={20} strokeWidth={1.75} />
+            </span>
+            <h3 className="font-body text-base font-bold text-ink">Próximo partido</h3>
+          </div>
+          <ChevronRight size={20} strokeWidth={1.75} className="mt-2 shrink-0 text-text-secondary" aria-hidden="true" />
+        </div>
+
+        <p className="mt-3 font-body text-sm font-bold text-ink">
+          {partido.equipoNombre} vs {partido.rival}
+        </p>
+
+        <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
+          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+          {formatearFechaLarga(partido.fechaHora)} · {formatearHora(partido.fechaHora)}
+        </p>
+
+        {lugar && (
+          <p className="mt-1 flex items-center gap-1.5 font-body text-sm text-text-secondary">
+            <MapPin size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+            {lugar}
+          </p>
+        )}
+
+        <div className="mt-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
+          {enlaceMaps && (
+            <a
+              href={enlaceMaps}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-club/30 bg-club/5 font-body text-sm font-medium text-club transition-colors hover:bg-club/10"
+            >
+              <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
+              Google Maps
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => setDetalleAbierto(true)}
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 font-body text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+          >
+            <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
+            Avisar ausencia
+          </button>
+        </div>
+      </div>
+
+      {detalleAbierto && <DetalleProximoPartidoModal partido={partido} onCerrar={() => setDetalleAbierto(false)} />}
+    </>
+  )
+}
+
+function formatearFechaLarga(fechaHoraISO: string): string {
+  const texto = new Date(fechaHoraISO).toLocaleDateString('es-ES', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Europe/Madrid',
+  })
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+function formatearHora(fechaHoraISO: string): string {
+  return new Date(fechaHoraISO).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+}

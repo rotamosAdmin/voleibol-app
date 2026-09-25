@@ -17,16 +17,41 @@ async function crearCanchaDePrueba(): Promise<string> {
   return canchaId
 }
 
-async function crearEquipoDePrueba(): Promise<string> {
+async function crearEquipoDePrueba(opciones: { tipoLiga?: string | null; categoria?: string | null } = {}): Promise<string> {
   const id = randomUUID()
-  await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  await admin.from('equipos').insert({
+    id,
+    nombre: `Equipo de prueba ${id}`,
+    tipo_liga: opciones.tipoLiga ?? null,
+    categoria: opciones.categoria ?? null,
+  })
   limpieza.equipo(id)
   return id
+}
+
+// Sembrado por la migración de la #357 — mismo helper que
+// tests/lib/obtenerClasificaciones.test.ts.
+async function obtenerProveedorManualId(): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor 'manual' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearCompeticionDePrueba(equipoId: string, grupo: string | null): Promise<string> {
+  const proveedorId = await obtenerProveedorManualId()
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: `manual-${randomUUID()}`, grupo })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  return limpieza.competicion(data.id as string)
 }
 
 async function crearPartidoDePrueba(opciones: {
   equipoId: string
   canchaId?: string | null
+  competicionId?: string | null
   fechaHoraISO: string
   rival?: string
   esLocal?: boolean
@@ -49,6 +74,7 @@ async function crearPartidoDePrueba(opciones: {
     evento_id: evento!.id,
     es_local: opciones.esLocal ?? true,
     lugar: opciones.lugar ?? null,
+    competicion_id: opciones.competicionId ?? null,
     rival: opciones.rival ?? `Rival de prueba ${randomUUID()}`,
     estado: opciones.estado ?? 'confirmado',
   })
@@ -129,5 +155,46 @@ describe('obtenerProximoPartidoDeportista', () => {
     await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00'), rival: 'Ajeno' })
 
     expect(await obtenerProximoPartidoDeportista([equipoPropio])).toBeNull()
+  })
+
+  it('incluye el eventoId, siempre presente (a diferencia del próximo entrenamiento)', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.eventoId).toBeTruthy()
+  })
+
+  it('incluye el tipo de liga y la categoría del equipo (issue #436)', async () => {
+    const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado', categoria: 'cadete' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo).toMatchObject({ tipoLiga: 'federado', categoria: 'cadete' })
+  })
+
+  it('sin competición enlazada, competicionGrupo es null', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.competicionGrupo).toBeNull()
+  })
+
+  it('con competición sincronizada enlazada, devuelve su grupo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A')
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.competicionGrupo).toBe('Grupo A')
   })
 })

@@ -2,14 +2,20 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 
 export type ProximoPartidoDeportista = {
   id: string
+  eventoId: string
   rival: string
   esLocal: boolean
   fechaHora: string
   duracionMinutos: number | null
   estado: string
   equipoNombre: string
+  tipoLiga: string | null
+  categoria: string | null
+  /** Grupo de la competición sincronizada enlazada al partido (`competiciones.grupo`), si la hay — `null` en partidos manuales/amistosos. */
+  competicionGrupo: string | null
   lugar: string | null
   pabellonNombre: string | null
+  pabellonDireccion: string | null
   canchaNombre: string | null
 }
 
@@ -22,6 +28,14 @@ const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
  * `entrenador_id` (un deportista no depende de quién entrena el partido).
  * `pabellonNombre`/`canchaNombre` solo se rellenan si el partido es en
  * casa; fuera, el lugar de referencia es `lugar` (texto libre).
+ * `eventoId` nunca es `null` (a diferencia de
+ * `obtenerProximoEntrenamientoDeportista`): `partidos.evento_id` es `NOT
+ * NULL` desde su creación, así que "Avisar ausencia" (issue #436) nunca
+ * necesita deshabilitarse por falta de evento materializado.
+ * `tipoLiga`/`categoria` vienen de `equipos` (issue #436, tarjeta "Próximo
+ * partido"); `competicionGrupo` solo existe si el partido está enlazado a
+ * una competición sincronizada (`competiciones.grupo` vía
+ * `partidos.competicion_id`) — `null` en partidos manuales/amistosos.
  */
 export async function obtenerProximoPartidoDeportista(
   equipoIds: string[],
@@ -32,13 +46,15 @@ export async function obtenerProximoPartidoDeportista(
   return conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         p.id, p.rival, p.es_local, p.lugar, p.estado,
+         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.estado,
          e.fecha_hora, e.duracion_minutos,
-         eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
+         c.grupo as competicion_grupo,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
+       left join competiciones c on c.id = p.competicion_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        where e.equipo_id = any($1::uuid[])
@@ -53,14 +69,19 @@ export async function obtenerProximoPartidoDeportista(
     const p = rows[0]
     return {
       id: p.id,
+      eventoId: p.evento_id,
       rival: p.rival,
       esLocal: p.es_local,
       fechaHora: p.fecha_hora,
       duracionMinutos: p.duracion_minutos,
       estado: p.estado,
       equipoNombre: p.equipo_nombre,
+      tipoLiga: p.tipo_liga,
+      categoria: p.categoria,
+      competicionGrupo: p.competicion_grupo,
       lugar: p.lugar,
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,
+      pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
       canchaNombre: p.es_local ? p.cancha_nombre : null,
     }
   }, usuarioId)
