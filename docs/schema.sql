@@ -726,7 +726,7 @@ $$;
 ALTER FUNCTION "public"."crear_operacion_para_incidencia"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "duracion_minutos" integer)
+CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "duracion_minutos" integer, "equipo_id" "uuid")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -746,7 +746,8 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
     p.nombre,
     c.id,
     c.nombre,
-    e.duracion_minutos
+    e.duracion_minutos,
+    eq.id
   from sesiones s
   join eventos e on e.id = s.evento_id
   join equipos eq on eq.id = e.equipo_id
@@ -755,8 +756,8 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
   left join usuarios epu on epu.id = eq.entrenador_principal_id
   left join personas ep on ep.id = epu.persona_id
   where e.horario_planificado_id is null
-    and e.fecha_hora >= p_desde::timestamptz
-    and e.fecha_hora < (p_hasta + 1)::timestamptz;
+    and e.fecha_hora >= (p_desde::timestamp at time zone 'Europe/Madrid')
+    and e.fecha_hora < ((p_hasta + 1)::timestamp at time zone 'Europe/Madrid');
 $$;
 
 

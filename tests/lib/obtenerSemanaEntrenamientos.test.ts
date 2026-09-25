@@ -124,4 +124,64 @@ describe('obtenerSemanaEntrenamientos', () => {
     expect(dias).toEqual([])
     expect(error).toBeNull()
   })
+
+  // Regresión de la issue #454: cuadrante_entrenamientos_puntuales() no
+  // devolvía equipo_id, así que `puntuales.filter(p => equipoIds.includes(p.equipo_id))`
+  // comparaba siempre contra undefined y descartaba todos los puntuales.
+  it('un entrenamiento puntual del equipo aparece en la semana', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    const inicioSemana = inicioDeEstaSemana()
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(inicioSemana, '18:00'),
+        duracion_minutos: 60,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana)
+
+    expect(error).toBeNull()
+    expect(contieneTexto(dias, nombreEquipo)).toBe(true)
+  })
+
+  // Regresión de la issue #454: el filtro de fecha de
+  // cuadrante_entrenamientos_puntuales() casteaba p_desde/p_hasta (date)
+  // directamente a timestamptz, interpretado por Postgres en UTC — un
+  // puntual a primera hora del lunes en Europe/Madrid cae, en UTC, todavía
+  // en la noche del domingo, y quedaba fuera del rango de la semana.
+  it('un entrenamiento puntual a primera hora del lunes (Europe/Madrid) aparece igualmente', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    const inicioSemana = inicioDeEstaSemana()
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(inicioSemana, '00:30'),
+        duracion_minutos: 60,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana)
+
+    expect(error).toBeNull()
+    expect(contieneTexto(dias, nombreEquipo)).toBe(true)
+  })
 })

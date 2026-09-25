@@ -96,7 +96,11 @@ export async function obtenerSemanaEntrenamientos(
 
   const puntualesPorFecha = new Map<string, any[]>()
   for (const s of puntuales) {
-    const fecha = s.fecha_hora.slice(0, 10)
+    // fecha_hora llega como texto en UTC (lib/db/pool.ts no parsea
+    // TIMESTAMPTZ) — slice(0, 10) daría el día de calendario en UTC, no en
+    // Europe/Madrid, y un puntual de madrugada quedaría bajo el día
+    // anterior, fuera de diasDeLaSemana (issue #454).
+    const fecha = fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const cancelada = s.estado === 'cancelada'
     const equipoParaRol = {
