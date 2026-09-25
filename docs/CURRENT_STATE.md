@@ -238,6 +238,18 @@ usuario). Cada fila abre el detalle del partido: `DetalleProximoPartidoModal`
 tal cual si es futuro, o el nuevo `DetallePartidoJugadoModal` de solo
 lectura (con resultado en sets) si ya se jugó.
 
+La issue #445 añadió `AccesosRapidosCard` (mismo directorio, mismo criterio
+de visibilidad en `/design-system`): navegación estática a Calendario/
+Clasificación/Pabellones y canchas (iconos reutilizados tal cual de sus
+usos existentes, `ChevronRight` por tarjeta). El mockup
+`accesosRapìdosPlayer.png` (y `VistaJugador_Desktop.png`) solo muestra esas
+3 tarjetas, aunque las notas de la issue mencionaban también "Mi perfil" —
+decisión explícita: se sigue el mockup (ya tiene su propia entrada en el
+sidebar del mismo mockup, añadirla aquí sería redundante). Cabecera con
+`LayoutGrid` en vez del `Zap` del mockup, mismo criterio ya fijado en el
+bloque equivalente de Admin (issue #384): `Zap` está reservado en
+CLAUDE.md para "Entrenamiento puntual".
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -258,6 +270,7 @@ lectura (con resultado en sets) si ya se jugó.
 - `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
 - `components/deportista/ListaResultados.tsx` / `lib/competiciones/obtenerResultados.ts` (issue #467, pestaña "Resultados" del modal anterior; `partidos.sets_favor`/`sets_contra` sincronizados vía `FMVBAdapter`/`CompetitionService`)
 - `lib/deportista/obtenerCalendarioPartidosDeportista.ts` (issue #432, ampliada en la #444) / `components/deportista/CalendarioPartidosCard.tsx` / `components/deportista/DetalleCalendarioPartidosModal.tsx` / `components/deportista/DetallePartidoJugadoModal.tsx` (issue #444)
+- `components/deportista/AccesosRapidosCard.tsx` (issue #445, sin lib nueva — navegación estática)
 
 ---
 

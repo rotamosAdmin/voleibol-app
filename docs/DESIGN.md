@@ -1049,3 +1049,24 @@ layout completo del dashboard.
   solo lectura (sin mapa ni toggle de asistencia, sin sentido sobre un
   partido ya ocurrido) y sustituye el "vs" del bloque de escudos por el
   resultado en sets, mismo criterio de color que `ListaResultadosCompacta`.
+* public/components/accesosRapìdosPlayer.png (`AccesosRapidosCard`, issue
+  #445): bloque de navegación estática, sin datos de base de datos, mismo
+  patrón que `components/resumen/BloqueAccesosRapidos.tsx` (Admin, issue
+  #384). Las "Notas" de la issue mencionan 4 accesos (Calendario,
+  Clasificación, Pabellones y canchas, Mi perfil), pero el mockup que la
+  propia issue cita como formato vinculante solo muestra 3 tarjetas —
+  coincide con el bloque equivalente de `VistaJugador_Desktop.png` —
+  decisión explícita: se sigue el mockup (regla de CLAUDE.md, el mockup
+  prevalece) y no se añade "Mi perfil", que ya tiene su propia entrada en
+  el sidebar del mismo mockup. Iconos reutilizados tal cual de sus
+  asociaciones ya existentes: `CalendarDays` (Calendario, como
+  `CalendarioPartidosCard`), `Trophy` (Clasificación, como
+  `ClasificacionCard`), `MapPin` (Pabellones y canchas, igual que en
+  `AdminSidebar`/`BottomNav`). A diferencia de `BloqueAccesosRapidos` de
+  Admin, este mockup sí muestra `ChevronRight` en cada tarjeta (icono
+  reservado en CLAUDE.md justo para "entrar en una pantalla"), así que se
+  incluye. El mockup usa `Zap` en la cabecera — reservado en CLAUDE.md para
+  "Entrenamiento puntual" — se sustituye por `LayoutGrid`, mismo criterio
+  ya fijado en la #384 para no introducir una segunda alternativa al mismo
+  conflicto de icono. Sin integrar en `app/deportista/page.tsx` — solo en
+  `/design-system` hasta que la #433 monte el layout completo.
