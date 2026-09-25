@@ -21,8 +21,115 @@ import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
+import MiSemanaCard from '@/components/deportista/MiSemanaCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
+import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
+
+const { fechaISO: HOY_DEMO } = fechaHoyEnZonaClub()
+const INICIO_SEMANA_DEMO = lunesDeLaSemana(HOY_DEMO)
+
+function fechaDemo(offset: number) {
+  return sumarDias(INICIO_SEMANA_DEMO, offset)
+}
+
+const ENTRENAMIENTO_DEMO_BASE = {
+  horaInicio: '18:00',
+  horaFin: '19:30',
+  equipoId: 'demo',
+  equipoNombre: 'Infantil A',
+  pabellonId: 'kike-blas',
+  pabellonNombre: 'Pabellón Kike Blas 2',
+  pabellonDireccion: 'Calle Guadarrama, 6, 28400 Collado Villalba',
+  canchaNombre: null,
+  esPuntual: false,
+  eventoId: 'demo-evento',
+  respuestaActual: null,
+}
+
+const PARTIDO_DEMO_BASE = {
+  id: 'demo',
+  eventoId: 'demo-evento-partido',
+  rival: 'Leganés',
+  esLocal: true,
+  duracionMinutos: 90,
+  estado: 'confirmado',
+  equipoNombre: 'Infantil A',
+  tipoLiga: 'federado',
+  categoria: 'infantil',
+  competicionGrupo: 'Grupo A',
+  lugar: null,
+  direccion: null,
+  pabellonNombre: 'Pabellón Kike Blas 2',
+  pabellonDireccion: 'Calle Guadarrama, 6, 28400 Collado Villalba',
+  canchaNombre: null,
+  respuestaActual: null,
+}
+
+// Semana de ejemplo con los 6 estados posibles de un día (issue #439): solo
+// entrenamiento, solo partido, ambos a la vez, entrenamiento cancelado, y
+// sin nada — más el resaltado de "hoy" (decisión del usuario, no está en el
+// mockup) en cualquiera de esos estados según en qué día caiga hoy.
+const DIAS_MI_SEMANA_DEMO: DiaMiSemana[] = [
+  {
+    fecha: fechaDemo(0),
+    esHoy: fechaDemo(0) === HOY_DEMO,
+    entrenamientoEstado: 'activo',
+    partidoEstado: 'ninguno',
+    entrenamientoDetalle: { ...ENTRENAMIENTO_DEMO_BASE, fecha: fechaDemo(0) },
+    partidoDetalle: null,
+  },
+  {
+    fecha: fechaDemo(1),
+    esHoy: fechaDemo(1) === HOY_DEMO,
+    entrenamientoEstado: 'activo',
+    partidoEstado: 'ninguno',
+    entrenamientoDetalle: { ...ENTRENAMIENTO_DEMO_BASE, fecha: fechaDemo(1) },
+    partidoDetalle: null,
+  },
+  {
+    fecha: fechaDemo(2),
+    esHoy: fechaDemo(2) === HOY_DEMO,
+    entrenamientoEstado: 'cancelado',
+    partidoEstado: 'ninguno',
+    entrenamientoDetalle: { ...ENTRENAMIENTO_DEMO_BASE, fecha: fechaDemo(2) },
+    partidoDetalle: null,
+  },
+  {
+    fecha: fechaDemo(3),
+    esHoy: fechaDemo(3) === HOY_DEMO,
+    entrenamientoEstado: 'activo',
+    partidoEstado: 'activo',
+    entrenamientoDetalle: { ...ENTRENAMIENTO_DEMO_BASE, fecha: fechaDemo(3) },
+    partidoDetalle: { ...PARTIDO_DEMO_BASE, fechaHora: `${fechaDemo(3)}T18:00:00+02:00` },
+  },
+  {
+    fecha: fechaDemo(4),
+    esHoy: fechaDemo(4) === HOY_DEMO,
+    entrenamientoEstado: 'ninguno',
+    partidoEstado: 'ninguno',
+    entrenamientoDetalle: null,
+    partidoDetalle: null,
+  },
+  {
+    fecha: fechaDemo(5),
+    esHoy: fechaDemo(5) === HOY_DEMO,
+    entrenamientoEstado: 'ninguno',
+    partidoEstado: 'activo',
+    entrenamientoDetalle: null,
+    partidoDetalle: { ...PARTIDO_DEMO_BASE, fechaHora: `${fechaDemo(5)}T18:00:00+02:00`, rival: 'Torrejón' },
+  },
+  {
+    fecha: fechaDemo(6),
+    esHoy: fechaDemo(6) === HOY_DEMO,
+    entrenamientoEstado: 'ninguno',
+    partidoEstado: 'ninguno',
+    entrenamientoDetalle: null,
+    partidoDetalle: null,
+  },
+]
 
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
@@ -354,6 +461,18 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 respuestaActual: null,
               }}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mi semana</h2>
+          <div className="max-w-3xl">
+            <MiSemanaCard
+              dias={DIAS_MI_SEMANA_DEMO}
+              rangoTexto={`${new Date(`${fechaDemo(0)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${new Date(`${fechaDemo(6)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`}
+              onSemanaAnterior={() => {}}
+              onSemanaSiguiente={() => {}}
             />
           </div>
         </section>

@@ -127,6 +127,31 @@ partido de visitante puede ahora tener su propia dirección postal
 Maps" funcione también fuera de casa cuando se conoce — antes esos botones
 solo existían para eventos en instalaciones propias del club.
 
+La issue #439 añadió `MiSemanaCard` (mismo directorio, mismo criterio de
+visibilidad en `/design-system`): resumen de 7 días (lunes-domingo,
+navegable con `<`/`>`) con entrenamientos/partidos de cualquiera de los
+equipos del deportista, sobre `obtenerMiSemanaDeportista` — no sustituye a
+`/deportista/calendario` (solo entrenamientos, detalle completo), es un
+resumen compacto. No reutiliza `lib/calendario/obtenerSemanaEntrenamientos.ts`
+para los puntuales: esa función depende de la RPC
+`cuadrante_entrenamientos_puntuales()`, que no expone `evento_id` (solo el
+id de la sesión) y no permite abrir el modal de detalle de asistencia al
+pulsar un día — en su lugar reutiliza los mismos helpers que
+`obtenerProximoEntrenamientoDeportista` (`obtenerHorariosYEstadoReal` +
+`entradasRecurrentesDelDia` para recurrentes, `sesiones`/`eventos` directo
+para puntuales). Decisiones explícitas del usuario no cubiertas por el
+mockup `public/components/miSemana.png`: el día "hoy" lleva un borde
+`border-club` (el mockup, confirmado contra `VistaJugador_Desktop.png`, no
+lo muestra — se añade a propósito, aparte); un día con entrenamiento y
+partido a la vez divide la franja de estado en dos mitades apiladas, cada
+una independientemente pulsable; un evento cancelado no se oculta (el día
+se sigue mostrando teñido, atenuado, con la etiqueta "Cancelado"). El texto
+"Partido" usa `bg-competicion/20 text-ink` en vez de `text-competicion`
+(mismo criterio que `StatusBadge` tono `advertencia`): el amarillo
+institucional (#F2C230) tiene muy poco contraste como color de texto.
+`WeekSelector` ganó una prop `variante` (`completa`/`compacta`, issue #439)
+para su cabecera — sin cambios en los usos existentes de Cuadrante.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -138,6 +163,8 @@ solo existían para eventos en instalaciones propias del club.
 - `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard)
 - `components/deportista/` (issue #435 — componentes de interfaz de la épica, no genéricos)
 - `lib/mapas/enlaceComoLlegar.ts` (`enlaceComoLlegar` issue #435, `enlaceEmbedMapa` issue #438)
+- `lib/deportista/obtenerMiSemanaDeportista.ts` / `components/deportista/MiSemanaCard.tsx` (issue #439)
+- `components/ui/WeekSelector.tsx` (variante `compacta`, issue #439)
 
 ---
 
