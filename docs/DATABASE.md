@@ -72,6 +72,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
+| asistencias_evento | Confirmación de asistencia de un jugador a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Modelo de datos únicamente, sin interfaz ni Server Actions todavía |
+| mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Modelo de datos únicamente, sin interfaz ni Server Actions todavía |
 
 `personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas`,
 `familias` y `proveedores_competicion` (issue #357) tienen `club_id` (FK a
@@ -243,6 +245,19 @@ solo avisan. La comprobación se hace en código de aplicación
 lee directamente las mismas dos columnas sin más lógica. No depende de
 `cierre_fecha_fin`: al no auto-expirar el cierre (reabrir es manual), el
 estado `disponible` en el momento de guardar es la única fuente de verdad.
+
+**Issue #431:** `asistencias_evento.evento_id` referencia `eventos` directamente,
+sin columna `tipo_evento` propia — `eventos.tipo` ya distingue
+entrenamiento/partido/... desde la Fase 3/5 del análisis #239, y duplicarlo
+aquí abriría la puerta a que se desincronizara. Único `(evento_id,
+jugador_id)`: una sola respuesta de asistencia por jugador y evento.
+`jugador_id` referencia `usuarios(id)`, no `personas(id)` — mismo criterio
+que el resto de columnas que identifican a "quien" (ver más abajo,
+"Identidad del usuario actual"). `mensajes_equipo.entrenador_id` es nullable
+con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`);
+`mensajes_equipo.equipo_id` es `NOT NULL` con `ON DELETE CASCADE` porque un
+mensaje no tiene sentido sin su equipo. Ninguna de las dos tablas tiene
+todavía interfaz ni Server Actions que las consuman.
 
 ---
 
