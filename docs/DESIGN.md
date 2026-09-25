@@ -798,8 +798,8 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
 
 Componentes en `components/deportista/` (no en `components/ui/`: no son de
 uso genérico en el resto de la app, mismo criterio que `components/resumen/`
-de la épica #377). Visibles en `/design-system` hasta que la #433 monte el
-layout completo del dashboard.
+de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
+#433 (siguen también visibles en `/design-system`).
 
 * public/components/proximoEntrenamiento.png / detalleProximoEntrenamiento.png
   (`ProximoEntrenamientoCard`/`DetalleProximoEntrenamientoModal`, issue
@@ -1068,5 +1068,35 @@ layout completo del dashboard.
   incluye. El mockup usa `Zap` en la cabecera — reservado en CLAUDE.md para
   "Entrenamiento puntual" — se sustituye por `LayoutGrid`, mismo criterio
   ya fijado en la #384 para no introducir una segunda alternativa al mismo
-  conflicto de icono. Sin integrar en `app/deportista/page.tsx` — solo en
-  `/design-system` hasta que la #433 monte el layout completo.
+  conflicto de icono. Integrado en `app/deportista/page.tsx` (issue #433):
+  "Pabellones y canchas" no se muestra ahí (`hrefPabellonesCanchas` pasó a
+  ser opcional) — hoy no existe ninguna pantalla de pabellones accesible
+  para un deportista (`/admin/pabellones` es solo admin), decisión explícita
+  del usuario.
+
+* Layout completo (`app/deportista/page.tsx`, issue #433): cabecera propia
+  (icono `User` en círculo verde sólido — mismo criterio de icono sólido que
+  `BloqueHoyEnElClub`, no el tinte `bg-club/10` de `KpiCard` — con saludo por
+  franja horaria (`saludoPorHora`) + fecha larga + "Temporada X/Y" (nueva
+  `lib/temporadaActiva.ts`, sin exigir rol admin a diferencia de
+  `obtenerEquiposActivos`), fila de 3 tarjetas (Próximo entrenamiento/Próximo
+  partido/Mensaje del entrenador, cada una con su propio `EmptyState
+  compacta` si no hay dato) y, debajo, un grid de 2 columnas — mismo patrón
+  que `ResumenGridPrincipal` (cada columna una caja independiente) pero SIN
+  `ResizeObserver`: a diferencia del Resumen de Admin, ninguna columna
+  necesita igualar la altura de la otra aquí (el mockup deja que la columna
+  derecha siga más abajo que la izquierda). Izquierda: `MiSemanaCard` (vía
+  `MiSemanaNavegable`, adaptador cliente que traduce sus callbacks a
+  `router.push('/deportista?semana=...')` — mismo patrón de navegación que
+  `/deportista/calendario` con `?inicio=`, sin tocar `MiSemanaCard`), la fila
+  `MiEquipoCard`/`ClasificacionCard` y `AccesosRapidosCard`. Derecha: dos
+  `CalendarioPartidosCard` sobre los mismos `partidosCalendario` — "Tus
+  próximos partidos" con la nueva prop opcional `limite={2}` (recorta la
+  lista ya resuelta entre próximos/históricos, nunca la entrada: si se
+  recortara antes, un equipo sin partidos próximos perdería el fallback a
+  históricos) y "Calendario de partidos" sin recorte. Decisión explícita del
+  usuario: ni `AppHeader` ni `TopTabs` cambian en esta issue, aunque
+  `VistaJugador_Desktop.png` muestra un sidebar propio de Deportista — la
+  mayoría de sus enlaces (Partidos, Mi perfil, Ajustes) no tienen pantalla
+  real todavía y el sidebar es exclusivo de Admin (CLAUDE.md). Responsive de
+  detalle (orden/breakpoints de móvil) queda para la #446.
