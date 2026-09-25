@@ -919,3 +919,36 @@ layout completo del dashboard.
   como pantalla propia (mini-tira de días + lista, ver
   `VistaJugador_Mobile.png`) queda fuera de esta issue — es la "siguiente
   sub-issue" que menciona el propio cuerpo de la #433, todavía sin número.
+* public/components/miEquipo.png / detalleMiEquipo.png (`MiEquipoCard`/
+  `DetalleMiEquipoModal`, issue #441): el mockup rotula la tarjeta "Tu
+  equipo"; se cambia a "Mi equipo" por coherencia con el resto del
+  dashboard (lo pide la propia issue). Toda la tarjeta abre
+  `DetalleMiEquipoModal` (mismo patrón que `ProximoPartidoCard`), salvo las
+  pestañas propias (`stopPropagation`, cambian solo el contenido visible
+  dentro de la tarjeta, no abren el modal). Ninguno de los dos mockups
+  muestra el contenido de las pestañas "Cuerpo técnico"/"Información" (solo
+  "Jugadores" aparece activa en ambos) — tres decisiones explícitas del
+  usuario ante ese hueco: (1) "Cuerpo técnico" muestra entrenador principal +
+  secundario (`equipos.entrenador_principal_id`/`entrenador_secundario_id`,
+  únicos roles que existen en el modelo de datos); (2) "Información" muestra
+  la ficha del equipo (categoría/género/grupo/tipo de liga) vía
+  `InfoBlockCampo` (`components/ui/InfoBlock.tsx`); (3) el avatar del propio
+  deportista (`jugador.esYo`) se destaca en verde sólido sobre el resto en
+  gris en la tarjeta resumen — con significado ("soy yo" dentro de mi
+  equipo), no decorativo — mientras que en el modal de detalle todos los
+  avatares son iguales, tal cual el mockup. La posición de cada jugador en
+  el modal combina `POSICIONES` (`lib/posicionesDeportista.ts`, issue #281)
+  en vez del texto literal gendered del mockup ("Colocadora", "Líbero"…) —
+  mismo criterio inclusivo ya fijado en ese catálogo. Sin escudo por equipo
+  en el modelo de datos: se reutiliza el del club (`clubes.escudo_url`),
+  coherente con que solo existe un club — si el proyecto pasa a
+  multi-club de verdad habrá que revisar. Un deportista puede tener alta
+  activa en más de un equipo (convocatorias puntuales); sin mockup que
+  contemple varios a la vez, la tarjeta muestra el primero de la lista
+  (mismo orden que `obtenerFichaDeportista`, por nombre).
+  `SegmentTabs` (`components/ui/SegmentTabs.tsx`, issue #276) se amplía en
+  vez de crear un componente nuevo para las pestañas de subrayado en estado
+  local que pide este mockup: `icono` pasa a opcional y se añade
+  `variante?: 'pildora' | 'subrayado'` (`'pildora'` por defecto, sin cambios
+  para el uso existente en `/admin/personas`) — mismo criterio que
+  `WeekSelector`/`SelectorPabellonCancha`.

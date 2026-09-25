@@ -176,6 +176,21 @@ con una entrada de navegación simple en su lugar. Sin histórico de
 mensajes (tampoco pedido): guardar actualiza en el sitio el mensaje
 vigente del equipo si ya hay uno, en vez de insertar uno nuevo.
 
+La issue #441 añadió `MiEquipoCard`/`DetalleMiEquipoModal` (mismo directorio,
+mismo criterio de visibilidad en `/design-system`), sobre
+`obtenerMiEquipoDeportista` — escudo (del club, no hay escudo por equipo),
+categoría/género/grupo/tipo de liga, jugadores con alta activa (ordenados
+por dorsal, posición combinada, destacando al propio deportista logueado) y
+cuerpo técnico (entrenador principal/secundario). Mismo patrón tarjeta+modal
+que "Próximo partido"; añade pestañas propias en estado local (Jugadores/
+Cuerpo técnico/Información) que no abren el modal al cambiarlas. Sin mockup
+para el contenido de "Cuerpo técnico"/"Información" (solo "Jugadores"
+aparece activa en los dos mockups) — decisiones explícitas del usuario, ver
+`docs/DESIGN.md` §"Deportista (épica #430)". `SegmentTabs`
+(`components/ui/SegmentTabs.tsx`) ganó una prop `variante`
+(`pildora`/`subrayado`, issue #441) para esta pestañas en estado local —
+sin cambios en el uso existente de `/admin/personas`.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -191,6 +206,8 @@ vigente del equipo si ya hay uno, en vez de insertar uno nuevo.
 - `components/ui/WeekSelector.tsx` (variante `compacta`, issue #439)
 - `lib/deportista/marcarMensajeEntrenadorLeido.ts` / `app/api/deportistas/mensaje-leido/route.ts` / `components/deportista/MensajeEntrenadorCard.tsx` (issue #440)
 - `lib/entrenador/gestionarMensajeEquipo.ts` / `app/entrenador/mensaje/` (issue #440)
+- `lib/deportista/obtenerMiEquipoDeportista.ts` / `components/deportista/MiEquipoCard.tsx` / `components/deportista/DetalleMiEquipoModal.tsx` (issue #441)
+- `components/ui/SegmentTabs.tsx` (variante `subrayado`, issue #441)
 
 ---
 

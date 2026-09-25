@@ -3,6 +3,7 @@ import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/compet
 import { obtenerProximoEntrenamientoDeportista, type ProximoEntrenamientoDeportista } from './obtenerProximoEntrenamientoDeportista'
 import { obtenerProximoPartidoDeportista, type ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
 import { obtenerMensajeEntrenadorDeportista, type MensajeEntrenadorDeportista } from './obtenerMensajeEntrenadorDeportista'
+import { obtenerMiEquipoDeportista, type MiEquipoDeportista } from './obtenerMiEquipoDeportista'
 
 export type DashboardDeportista = {
   nombre: string
@@ -11,6 +12,7 @@ export type DashboardDeportista = {
   proximoPartido: ProximoPartidoDeportista | null
   clasificaciones: ClasificacionDeEquipo[]
   mensajeEntrenador: MensajeEntrenadorDeportista | null
+  miEquipo: MiEquipoDeportista | null
 }
 
 /**
@@ -33,11 +35,12 @@ export async function obtenerDashboardDeportista(usuarioId: string, personaId: s
 
   const equipoIds = ficha.equipos.map((e) => e.id)
 
-  const [proximoEntrenamiento, proximoPartido, clasificaciones, mensajeEntrenador] = await Promise.all([
+  const [proximoEntrenamiento, proximoPartido, clasificaciones, mensajeEntrenador, miEquipo] = await Promise.all([
     obtenerProximoEntrenamientoDeportista(equipoIds, usuarioId),
     obtenerProximoPartidoDeportista(equipoIds, usuarioId),
     obtenerClasificaciones(equipoIds, usuarioId),
     obtenerMensajeEntrenadorDeportista(equipoIds, usuarioId),
+    obtenerMiEquipoDeportista(equipoIds, personaId, usuarioId),
   ])
 
   return {
@@ -47,5 +50,6 @@ export async function obtenerDashboardDeportista(usuarioId: string, personaId: s
     proximoPartido,
     clasificaciones,
     mensajeEntrenador,
+    miEquipo,
   }
 }
