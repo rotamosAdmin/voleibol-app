@@ -824,3 +824,32 @@ layout completo del dashboard.
   simula un guardado que no persiste nada. "Guardar" llama a
   `POST /api/deportistas/asistencia`, que envuelve
   `registrarRespuestaAsistenciaDeportista` (issue #432).
+* public/components/proximoPartido.png / detalleProximoPartido.png
+  (`ProximoPartidoCard`/`DetalleProximoPartidoModal`, issue #436): mismo
+  patrón de tarjeta/modal que "Próximo entrenamiento", con icono `Trophy` en
+  vez de `CalendarDays`. A diferencia de esa tarjeta, `partidos.evento_id` es
+  `NOT NULL` desde su creación, así que `eventoId` nunca falta y el botón de
+  "Avisar ausencia" nunca se deshabilita por evento no materializado. El
+  modal no tiene el toggle confirmado/rechazado del entrenamiento: el
+  mockup solo pide avisar la ausencia (confirmar en positivo es alcance de
+  la #437, todavía abierta), así que "Avisar ausencia" de la tarjeta y del
+  modal disparan la misma acción — no hay nada que preseleccionar. El botón
+  "Ver en Google Maps" del modal es sólido (`bg-club`), a diferencia del
+  outline "Cómo llegar" del resto de la app — así lo pide este mockup en
+  concreto. El badge de tipo (mockup: pastilla verde "Liga") y la fila
+  "Tipo" de "Información del partido" reutilizan
+  `tipoLiga`/`claseTipoLiga`/`TIPOS_LIGA` de `lib/clasificacionEquipos.ts`
+  en vez del texto literal del mockup — mismo criterio ya fijado por el
+  usuario para `BloqueProximosPartidos` (issue #382, ver más abajo): "Liga"
+  no es una distinción que exista en `partidos`, y el tipo de liga real del
+  equipo sí. "Categoría" combina la categoría del equipo con el grupo de la
+  competición sincronizada enlazada al partido (`competiciones.grupo` vía
+  `partidos.competicion_id`), si la hay — solo la categoría en partidos
+  manuales/amistosos, sin grupo que mostrar. El mockup muestra los escudos
+  reales de ambos equipos; hoy no hay ningún dato en el código para
+  obtenerlos (`FMVBAdapter` descarta los IDs de club de la API al
+  sincronizar) — el hueco "equipo vs rival" usa un icono `Shield` neutro en
+  vez de simular un escudo que no existe, mismo criterio que el recuadro de
+  mapa sin integración real de `DetalleProximoEntrenamientoModal`; la
+  integración real con la API de escudos de FMVB es la issue #460
+  (sub-issue de la épica #430).

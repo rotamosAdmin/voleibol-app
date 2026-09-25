@@ -20,6 +20,7 @@ import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
+import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -302,6 +303,50 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 esPuntual: false,
                 eventoId: 'demo-evento',
+              }}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Próximo partido</h2>
+          <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <ProximoPartidoCard
+              partido={{
+                id: 'demo',
+                eventoId: '00000000-0000-0000-0000-000000000001',
+                rival: 'Leganés',
+                esLocal: true,
+                fechaHora: '2026-09-27T18:00:00+02:00',
+                duracionMinutos: 90,
+                estado: 'confirmado',
+                equipoNombre: 'Cadete Negro',
+                tipoLiga: 'federado',
+                categoria: 'cadete',
+                competicionGrupo: 'Grupo A',
+                lugar: null,
+                pabellonNombre: 'Pabellón Príncipe de Asturias',
+                pabellonDireccion: 'Calle del Príncipe de Asturias, 28400 Collado Villalba',
+                canchaNombre: null,
+              }}
+            />
+            <ProximoPartidoCard
+              partido={{
+                id: 'demo-visitante',
+                eventoId: '00000000-0000-0000-0000-000000000002',
+                rival: 'Torrejón',
+                esLocal: false,
+                fechaHora: '2026-10-04T11:00:00+02:00',
+                duracionMinutos: 90,
+                estado: 'confirmado',
+                equipoNombre: 'Cadete Negro',
+                tipoLiga: 'federado',
+                categoria: 'cadete',
+                competicionGrupo: null,
+                lugar: 'Polideportivo de Torrejón',
+                pabellonNombre: null,
+                pabellonDireccion: null,
+                canchaNombre: null,
               }}
             />
           </div>

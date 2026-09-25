@@ -88,9 +88,19 @@ guardada del pabellón) y la confirmación de asistencia contra
 deshabilitados cuando el entrenamiento todavía no tiene `eventoId` — ver
 issue #458 (análisis abierto) sobre por qué un horario recurrente futuro no
 tiene fila en `eventos` hasta que el entrenador visita su Inicio ese mismo
-día. La pantalla actual descrita arriba sigue siendo la que ve el deportista
-hasta que la #433 monte el layout completo con este y el resto de
-componentes de la épica.
+día.
+
+La issue #436 añadió `ProximoPartidoCard`/`DetalleProximoPartidoModal`
+(mismo directorio, mismo criterio de visibilidad en `/design-system`), sobre
+`obtenerProximoPartidoDeportista` (issue #432, ampliada con `eventoId`,
+`tipoLiga`/`categoria` del equipo y el grupo de la competición sincronizada
+enlazada al partido). Solo ofrece "Avisar ausencia" (mismo endpoint que la
+#435, con `estado: 'rechazado'`) — la confirmación en positivo es alcance de
+la #437, todavía abierta. Sin escudos reales de los equipos todavía (issue
+#460, sub-issue de esta misma épica): el hueco usa un icono neutro. La
+pantalla actual descrita arriba sigue siendo la que ve el deportista hasta
+que la #433 monte el layout completo con estos y el resto de componentes de
+la épica.
 
 ### Archivos principales
 
