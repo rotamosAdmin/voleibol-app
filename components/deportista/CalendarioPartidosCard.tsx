@@ -16,6 +16,15 @@ type CalendarioPartidosCardProps = {
   /** "Tus próximos partidos" (mockup `misProximosPartidos.png`) o "Calendario de partidos" (mockup `calendarioPartidos.png`) — mismo componente, título/icono por props (issue #444). */
   titulo: string
   icono: ReactNode
+  /**
+   * Recorta la lista visible en la tarjeta a los N primeros (issue #433,
+   * dashboard: "Tus próximos partidos" muestra solo 2, "Calendario de
+   * partidos" los muestra todos) — se aplica después de decidir
+   * próximos/históricos, nunca antes: si se recortara `partidos` de entrada
+   * un `equipo` sin próximos perdería el fallback a históricos. "Ver
+   * todos"/el modal de detalle siguen viendo la lista completa sin recorte.
+   */
+  limite?: number
 }
 
 /**
@@ -52,7 +61,7 @@ type CalendarioPartidosCardProps = {
  * lectura (con resultado) si ya se jugó — mismo criterio en las dos listas
  * de este componente y en el modal de calendario completo.
  */
-export default function CalendarioPartidosCard({ partidos, titulo, icono }: CalendarioPartidosCardProps) {
+export default function CalendarioPartidosCard({ partidos, titulo, icono, limite }: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
   // Fija "ahora" al montar (lazy init de useState) en vez de leer Date.now()
@@ -64,6 +73,7 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono }: Cale
   const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && new Date(p.fechaHora).getTime() >= ahora)
   const historicos = partidos.filter((p) => p.estado === 'finalizado').slice().reverse()
   const lista = proximos.length > 0 ? proximos : historicos
+  const listaVisible = limite ? lista.slice(0, limite) : lista
 
   return (
     <>
@@ -96,7 +106,7 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono }: Cale
           />
         ) : (
           <div>
-            {lista.map((partido) => (
+            {listaVisible.map((partido) => (
               <FilaPartido key={partido.id} partido={partido} onAbrir={() => setPartidoAbierto(partido)} />
             ))}
           </div>

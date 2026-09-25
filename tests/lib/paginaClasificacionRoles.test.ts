@@ -94,7 +94,7 @@ describe('PaginaPartidosEntrenador — bloque Clasificación', () => {
 })
 
 describe('PaginaDeportista — bloque Posición', () => {
-  it('con equipo pero sin competición enlazada, muestra el EmptyState de "sin clasificación"', async () => {
+  it('con equipo pero sin competición enlazada, no filtra ningún nombre de competición', async () => {
     const email = `deportista-${randomUUID()}@test.local`
     const usuarioId = await crearPerfilDePrueba(email, { rol: 'deportista' })
     usuariosCreados.push(usuarioId)
@@ -104,7 +104,13 @@ describe('PaginaDeportista — bloque Posición', () => {
 
     const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaDeportista())
 
-    expect(contieneTexto(elemento, 'Sin clasificación')).toBe(true)
+    // El EmptyState "Clasificación no disponible" de `ClasificacionCard`
+    // (issue #442, integrada en `/deportista` por la #433) no es visible
+    // para `contieneTexto` — no renderiza componentes de función, ver
+    // tests/setup/contieneTexto.ts — así que esa cobertura vive en
+    // tests/components/ClasificacionCard.test.tsx. Aquí solo se comprueba
+    // que no se filtra ningún nombre de competición cuando no hay ninguna.
+    expect(contieneTexto(elemento, 'Liga')).toBe(false)
   })
 
   it('con clasificación sincronizada, la muestra', async () => {

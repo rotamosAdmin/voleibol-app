@@ -1,0 +1,33 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import MiSemanaCard from './MiSemanaCard'
+import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
+
+type MiSemanaNavegableProps = {
+  dias: DiaMiSemana[]
+  rangoTexto: string
+  hrefAnterior: string
+  hrefSiguiente: string
+}
+
+/**
+ * Adapta `MiSemanaCard` (callbacks `onSemanaAnterior`/`onSemanaSiguiente`,
+ * issue #439) a la navegación por `?semana=` de `app/deportista/page.tsx`
+ * (issue #433) — mismo patrón de re-render en el servidor que ya usa
+ * `/deportista/calendario` con `?inicio=`, solo que aquí hace falta un
+ * componente cliente porque `MiSemanaCard` espera funciones, no `href`.
+ * `MiSemanaCard` no se modifica.
+ */
+export default function MiSemanaNavegable({ dias, rangoTexto, hrefAnterior, hrefSiguiente }: MiSemanaNavegableProps) {
+  const router = useRouter()
+
+  return (
+    <MiSemanaCard
+      dias={dias}
+      rangoTexto={rangoTexto}
+      onSemanaAnterior={() => router.push(hrefAnterior)}
+      onSemanaSiguiente={() => router.push(hrefSiguiente)}
+    />
+  )
+}

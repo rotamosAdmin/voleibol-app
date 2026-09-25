@@ -4,7 +4,14 @@ import { LayoutGrid, CalendarDays, Trophy, MapPin, ChevronRight } from 'lucide-r
 type AccesosRapidosCardProps = {
   hrefCalendario: string
   hrefClasificacion: string
-  hrefPabellonesCanchas: string
+  /**
+   * Opcional (issue #433): hoy no existe ninguna pantalla de pabellones
+   * accesible para un deportista (`/admin/pabellones` es solo admin) — sin
+   * este href, la tarjeta "Pabellones y canchas" no se muestra, en vez de
+   * enlazar a un destino que redirigiría al deportista fuera de la
+   * pantalla. Decisión explícita del usuario.
+   */
+  hrefPabellonesCanchas?: string
 }
 
 type AccesoRapidoClave = 'calendario' | 'clasificacion' | 'pabellonesCanchas'
@@ -32,20 +39,22 @@ const FILAS: { clave: AccesoRapidoClave; titulo: string; descripcion: string; ic
  * Cada tarjeta es un único enlace (icono + título + descripción +
  * `ChevronRight`, así lo muestra el mockup — a diferencia del bloque de
  * Admin, que no lo lleva) a una pantalla ya existente o prevista — sin
- * datos de base de datos, es navegación estática. Aún no integrado en
- * `app/deportista/page.tsx` — solo en `app/design-system` hasta la
- * integración del layout completo (issue #433).
+ * datos de base de datos, es navegación estática. Integrado en
+ * `app/deportista/page.tsx` (issue #433); "Pabellones y canchas" no se
+ * muestra ahí (sin `hrefPabellonesCanchas`, ver arriba).
  */
 export default function AccesosRapidosCard({
   hrefCalendario,
   hrefClasificacion,
   hrefPabellonesCanchas,
 }: AccesosRapidosCardProps) {
-  const hrefPorClave: Record<AccesoRapidoClave, string> = {
+  const hrefPorClave: Record<AccesoRapidoClave, string | undefined> = {
     calendario: hrefCalendario,
     clasificacion: hrefClasificacion,
     pabellonesCanchas: hrefPabellonesCanchas,
   }
+  const filasVisibles = FILAS.filter((fila) => hrefPorClave[fila.clave])
+  const clasesColumnas = filasVisibles.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4 md:p-6">
@@ -54,11 +63,11 @@ export default function AccesosRapidosCard({
         <h3 className="font-body text-base font-bold text-ink">Accesos rápidos</h3>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {FILAS.map((fila) => (
+      <div className={`grid grid-cols-1 gap-3 ${clasesColumnas}`}>
+        {filasVisibles.map((fila) => (
           <a
             key={fila.clave}
-            href={hrefPorClave[fila.clave]}
+            href={hrefPorClave[fila.clave]!}
             className="flex items-center gap-3 rounded-lg bg-marfil p-4 hover:bg-line/40"
           >
             <span className="shrink-0 text-club" aria-hidden="true">

@@ -250,6 +250,30 @@ sidebar del mismo mockup, añadirla aquí sería redundante). Cabecera con
 bloque equivalente de Admin (issue #384): `Zap` está reservado en
 CLAUDE.md para "Entrenamiento puntual".
 
+La issue #433 integró todos los componentes anteriores en `/deportista`
+(`app/deportista/page.tsx` sustituido por completo), cerrando la pantalla
+provisional que había hasta ahora. Decisiones explícitas del usuario, fuera
+de los criterios de aceptación textuales de la issue: la navegación no
+cambia (`TopTabs`/`AppHeader` intactos) aunque `VistaJugador_Desktop.png`
+muestra un sidebar propio — no hay pantallas reales detrás de la mayoría de
+sus enlaces todavía, y el sidebar es exclusivo de Admin (CLAUDE.md); "Pabellones
+y canchas" no aparece en "Accesos rápidos" (`hrefPabellonesCanchas` opcional
+en `AccesosRapidosCard`) porque la única pantalla de pabellones
+(`/admin/pabellones`) es solo-admin y redirigiría a un deportista fuera de
+ella. "Tus próximos partidos" (2 filas) y "Calendario de partidos" (todas)
+son dos instancias de `CalendarioPartidosCard` sobre los mismos datos —
+nueva prop opcional `limite` (recorta la lista ya decidida entre
+próximos/históricos, nunca antes: si se recortara la entrada, un equipo sin
+partidos próximos perdería el fallback a históricos). `MiSemanaCard`
+navega por `?semana=` (mismo patrón que `/deportista/calendario` con
+`?inicio=`) a través de un adaptador cliente nuevo, `MiSemanaNavegable`
+(traduce los `href` a `router.push` porque `MiSemanaCard` espera funciones,
+no strings — el propio componente no se toca). Nueva
+`lib/temporadaActiva.ts` (`select nombre from temporadas where activa =
+true`, sin exigir rol admin a diferencia de `obtenerEquiposActivos`) resuelve
+el "Temporada 2025/2026" de la cabecera. La versión responsive
+(orden/breakpoints de móvil) queda para la #446.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -270,7 +294,10 @@ CLAUDE.md para "Entrenamiento puntual".
 - `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
 - `components/deportista/ListaResultados.tsx` / `lib/competiciones/obtenerResultados.ts` (issue #467, pestaña "Resultados" del modal anterior; `partidos.sets_favor`/`sets_contra` sincronizados vía `FMVBAdapter`/`CompetitionService`)
 - `lib/deportista/obtenerCalendarioPartidosDeportista.ts` (issue #432, ampliada en la #444) / `components/deportista/CalendarioPartidosCard.tsx` / `components/deportista/DetalleCalendarioPartidosModal.tsx` / `components/deportista/DetallePartidoJugadoModal.tsx` (issue #444)
-- `components/deportista/AccesosRapidosCard.tsx` (issue #445, sin lib nueva — navegación estática)
+- `components/deportista/AccesosRapidosCard.tsx` (issue #445, sin lib nueva — navegación estática; `hrefPabellonesCanchas` opcional desde la #433)
+- `app/deportista/page.tsx` (issue #433 — layout completo, sustituye la pantalla provisional)
+- `components/deportista/MiSemanaNavegable.tsx` (issue #433 — adapta `MiSemanaCard` a navegación `?semana=`)
+- `lib/temporadaActiva.ts` (issue #433 — nombre de la temporada activa, sin exigir rol admin)
 
 ---
 
