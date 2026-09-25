@@ -962,10 +962,11 @@ layout completo del dashboard.
   tarjeta entera por el `EmptyState` "Clasificación no disponible" que pide
   la issue, no un estado vacío específico. El mockup del modal tiene dos
   pestañas, "Clasificación" y "Resultados"; los criterios de aceptación de
-  la #442 no piden "Resultados" (solo posición/equipo/puntos/PJ/resaltado/
-  enlace) — decisión explícita del usuario: queda fuera de esta issue, como
-  sub-issue aparte, y el modal no monta ningún `SegmentTabs` mientras solo
-  haya una pestaña funcional. El desplegable "Cadete · Grupo A" del mockup
+  la #442 no pedían "Resultados" (solo posición/equipo/puntos/PJ/resaltado/
+  enlace) — decisión explícita del usuario: quedó fuera de esa issue, como
+  sub-issue aparte (#467, ver más abajo), y el modal no montaba ningún
+  `SegmentTabs` mientras solo hubiera una pestaña funcional. El desplegable
+  "Cadete · Grupo A" del mockup
   (nota "Preparado para múltiples competiciones" de la propia issue)
   también decisión explícita del usuario: con más de una clasificación
   disponible (varios equipos del deportista, o un equipo en varias
@@ -988,3 +989,18 @@ layout completo del dashboard.
   para cumplir el criterio de aceptación "Resaltar el equipo del jugador"
   cuando no va entre los 5 primeros); el modal muestra la lista completa,
   sin recorte.
+* Pestaña "Resultados" de `detalleClasificacion.png` (issue #467, sub-issue
+  de la #442): el mockup solo llega a marcar la pestaña como existente
+  (`SegmentTabs`, `variante="subrayado"`, sin iconos — a diferencia de
+  `DetalleMiEquipoModal`, aquí el mockup no los tiene), su contenido no
+  está especificado en ningún mockup. `ListaResultadosCompacta`
+  (`components/deportista/ListaResultados.tsx`) se construye a mano con el
+  mismo criterio que `TablaClasificacionCompacta`: una fila por partido
+  jugado (rival, fecha, marcador en sets), sin componente nuevo en
+  `components/ui/`. El marcador (`sets_favor`-`sets_contra`, issue #467,
+  `obtenerResultados.ts`) sigue la perspectiva del equipo propio, igual que
+  `rival` — verde (`text-club`) si se ganó, rojo (`text-danger`) si se
+  perdió, `text-text-secondary` con `—` si el proveedor no distinguió más
+  que el estado (`ManualAdapter`/`CSVAdapter`, o un partido `finalizado`
+  sincronizado antes de esta issue). Solo partidos `sincronizado` (un
+  partido manual no tiene marcador real que mostrar).

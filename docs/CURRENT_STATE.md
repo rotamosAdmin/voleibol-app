@@ -204,8 +204,22 @@ clasificación disponible (varios equipos, o un equipo en varias
 competiciones — nota "Preparado para múltiples competiciones" de la propia
 issue) el modal ofrece un `<select>` para elegir cuál ver; con una sola,
 texto plano. El mockup del modal tiene una pestaña "Resultados" además de
-"Clasificación"; queda fuera de la #442 (decisión explícita del usuario,
-los criterios de aceptación no la piden) — sub-issue aparte.
+"Clasificación"; quedó fuera de la #442 (decisión explícita del usuario,
+los criterios de aceptación no la pedían) — sub-issue aparte, #467.
+
+La issue #467 añadió esa pestaña "Resultados": `SegmentTabs`
+(`variante="subrayado"`) para alternar entre ambas, y
+`ListaResultadosCompacta` (`components/deportista/ListaResultados.tsx`,
+construida a mano sin mockup propio de contenido) lista los partidos ya
+jugados (rival, fecha, marcador en sets) de `lib/competiciones/obtenerResultados.ts`
+(nueva, mismo patrón que `obtenerClasificaciones.ts`). Requirió adelantar
+una porción mínima de "resultado, marcador" del análisis #291 (docs/TODO.md,
+decisión explícita del usuario): `partidos.sets_favor`/`sets_contra`
+(`integer`, `NULL`), sincronizados desde `FMVBAdapter.getResults()` (la API
+de FMVB sí distingue el marcador en sets, aunque no lo hacía el DTO
+original de la #391) — `CompetitionService` los persiste por partido en
+cada sincronización. Solo partidos `origen = 'sincronizado'` y
+`estado = 'finalizado'`; un partido manual no tiene marcador que mostrar.
 
 ### Archivos principales
 
@@ -225,6 +239,7 @@ los criterios de aceptación no la piden) — sub-issue aparte.
 - `lib/deportista/obtenerMiEquipoDeportista.ts` / `components/deportista/MiEquipoCard.tsx` / `components/deportista/DetalleMiEquipoModal.tsx` (issue #441)
 - `components/ui/SegmentTabs.tsx` (variante `subrayado`, issue #441)
 - `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
+- `components/deportista/ListaResultados.tsx` / `lib/competiciones/obtenerResultados.ts` (issue #467, pestaña "Resultados" del modal anterior; `partidos.sets_favor`/`sets_contra` sincronizados vía `FMVBAdapter`/`CompetitionService`)
 
 ---
 

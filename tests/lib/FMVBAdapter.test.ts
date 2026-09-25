@@ -195,7 +195,7 @@ describe('FMVBAdapter.getResults', () => {
           esAplazado: false,
         },
         {
-          id: 57002, // finalizado
+          id: 57002, // finalizado, visitante: sets_favor/sets_contra se leen de sets_visitante/sets_local
           fecha: '03/10/2026',
           hora: '9:30',
           pabellon: 'X',
@@ -206,6 +206,8 @@ describe('FMVBAdapter.getResults', () => {
           clubVisitanteId: '21',
           finalizado: true,
           esAplazado: false,
+          sets_local: '1',
+          sets_visitante: '3',
         },
         {
           id: 57003, // aplazado
@@ -255,10 +257,38 @@ describe('FMVBAdapter.getResults', () => {
 
     expect(resultados).toEqual([
       { externalId: '57001', estado: 'confirmado' },
-      { externalId: '57002', estado: 'finalizado' },
+      { externalId: '57002', estado: 'finalizado', setsFavor: 3, setsContra: 1 },
       { externalId: '57003', estado: 'aplazado' },
       { externalId: '57004', estado: 'pendiente_programacion' },
     ])
+  })
+
+  it('un partido finalizado local lee sets_favor/sets_contra de sets_local/sets_visitante (sin invertir)', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=40506': [
+        {
+          id: 57006,
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'CV COLLADO VILLALBA  A',
+          equipo_visitante: 'RIVAL',
+          clubLocalId: '21',
+          clubVisitanteId: '30',
+          finalizado: true,
+          esAplazado: false,
+          sets_local: '3',
+          sets_visitante: '0',
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(resultados).toEqual([{ externalId: '57006', estado: 'finalizado', setsFavor: 3, setsContra: 0 }])
   })
 })
 

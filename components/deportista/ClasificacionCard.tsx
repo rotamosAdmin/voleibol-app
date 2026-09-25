@@ -4,12 +4,15 @@ import { useState } from 'react'
 import { BarChart3, ChevronRight } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
+import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
 
 const FILAS_VISIBLES_CARD = 5
 
 type ClasificacionCardProps = {
   clasificaciones: ClasificacionDeEquipo[]
+  /** Issue #467: partidos jugados por competición, para la pestaña "Resultados" del modal de detalle. */
+  resultados: ResultadosDeEquipo[]
 }
 
 /**
@@ -39,7 +42,7 @@ type ClasificacionCardProps = {
  * `ProximoPartidoCard` (issue #460 pendiente) que sí tiene un único escudo
  * que resolver.
  */
-export default function ClasificacionCard({ clasificaciones }: ClasificacionCardProps) {
+export default function ClasificacionCard({ clasificaciones, resultados }: ClasificacionCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const principal = clasificaciones[0] ?? null
 
@@ -90,6 +93,7 @@ export default function ClasificacionCard({ clasificaciones }: ClasificacionCard
       {detalleAbierto && principal && (
         <DetalleClasificacionModal
           clasificaciones={clasificaciones}
+          resultados={resultados}
           competicionInicialId={principal.competicionId}
           onCerrar={() => setDetalleAbierto(false)}
         />

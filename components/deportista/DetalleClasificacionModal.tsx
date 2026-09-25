@@ -2,14 +2,23 @@
 
 import { useState } from 'react'
 import Modal from '@/components/ui/Modal'
+import SegmentTabs from '@/components/ui/SegmentTabs'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import { TablaClasificacionCompacta } from './ClasificacionCard'
+import { ListaResultadosCompacta } from './ListaResultados'
 
 type DetalleClasificacionModalProps = {
   clasificaciones: ClasificacionDeEquipo[]
+  resultados: ResultadosDeEquipo[]
   competicionInicialId: string
   onCerrar: () => void
 }
+
+const PESTANAS = [
+  { id: 'clasificacion', etiqueta: 'Clasificación' },
+  { id: 'resultados', etiqueta: 'Resultados' },
+]
 
 /**
  * Modal de detalle de "Clasificación" — componente contractual, ver mockup
@@ -17,11 +26,15 @@ type DetalleClasificacionModalProps = {
  * Reutiliza `Modal` (issue #203) sin su `titulo` estándar, mismo criterio
  * que `DetalleMiEquipoModal`.
  *
- * El mockup tiene dos pestañas ("Clasificación"/"Resultados"); los
- * criterios de aceptación de la #442 solo piden la clasificación en sí
- * (posición/equipo/puntos/PJ/resaltado/enlace) — "Resultados" queda fuera
- * de esta issue (decisión explícita del usuario) y se deja como sub-issue
- * aparte, así que aquí no se monta ningún `SegmentTabs`.
+ * El mockup tiene dos pestañas ("Clasificación"/"Resultados"); la #442 solo
+ * pedía la clasificación en sí (decisión explícita del usuario, "Resultados"
+ * quedó como sub-issue aparte). Esta es esa sub-issue (#467): añade
+ * `SegmentTabs` (`variante="subrayado"`, sin iconos — el mockup no los
+ * tiene aquí, a diferencia de `DetalleMiEquipoModal`) para alternar entre
+ * ambas. El contenido de "Resultados" no está en ningún mockup (la #442 lo
+ * dejó fuera antes de llegar a especificarlo) — se construye con el mismo
+ * criterio que `TablaClasificacionCompacta`: lista a mano, sin componente
+ * nuevo en `components/ui/`.
  *
  * El desplegable "Cadete · Grupo A" del mockup solo tiene sentido con más
  * de una clasificación disponible (varios equipos del deportista, o un
@@ -29,11 +42,19 @@ type DetalleClasificacionModalProps = {
  * competiciones" de la propia issue, decisión explícita del usuario): con
  * una sola, se muestra como texto plano, igual que en `ClasificacionCard`.
  * `<select>` nativo con el mismo estilo que `FilterBar` — sin componente de
- * desplegable propio en `components/ui/` que cubra este caso.
+ * desplegable propio en `components/ui/` que cubra este caso. Aplica a
+ * ambas pestañas por igual (misma competición seleccionada en las dos).
  */
-export default function DetalleClasificacionModal({ clasificaciones, competicionInicialId, onCerrar }: DetalleClasificacionModalProps) {
+export default function DetalleClasificacionModal({
+  clasificaciones,
+  resultados,
+  competicionInicialId,
+  onCerrar,
+}: DetalleClasificacionModalProps) {
   const [competicionId, setCompeticionId] = useState(competicionInicialId)
+  const [pestanaActiva, setPestanaActiva] = useState('clasificacion')
   const seleccionada = clasificaciones.find((c) => c.competicionId === competicionId) ?? clasificaciones[0]
+  const resultadosSeleccionados = resultados.find((r) => r.competicionId === seleccionada.competicionId)
 
   return (
     <Modal onCerrar={onCerrar}>
@@ -53,8 +74,16 @@ export default function DetalleClasificacionModal({ clasificaciones, competicion
         <p className="font-body text-sm font-medium text-ink">{seleccionada.competicionEtiqueta}</p>
       )}
 
+      <div className="mt-4">
+        <SegmentTabs opciones={PESTANAS} activa={pestanaActiva} onCambiar={setPestanaActiva} variante="subrayado" />
+      </div>
+
       <div className="mt-4 max-h-96 overflow-y-auto">
-        <TablaClasificacionCompacta filas={seleccionada.filas} equipoPropioId={seleccionada.equipoId} />
+        {pestanaActiva === 'clasificacion' ? (
+          <TablaClasificacionCompacta filas={seleccionada.filas} equipoPropioId={seleccionada.equipoId} />
+        ) : (
+          <ListaResultadosCompacta partidos={resultadosSeleccionados?.partidos ?? []} />
+        )}
       </div>
     </Modal>
   )

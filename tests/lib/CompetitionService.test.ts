@@ -173,6 +173,61 @@ describe('CompetitionService.sincronizarCompeticion — fixtures (CSVAdapter)', 
   })
 })
 
+describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () => {
+  it('persiste sets_favor/sets_contra por partido cuando el proveedor los distingue', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalIdGanado = `g-${randomUUID()}`
+    const externalIdPerdido = `p-${randomUUID()}`
+
+    const resultado = await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          fixtures: [
+            { externalId: externalIdGanado, rival: 'Rival ganado', fechaHoraISO: '2030-10-05T18:00:00+02:00', esLocal: true, jornada: '1', lugar: null },
+            { externalId: externalIdPerdido, rival: 'Rival perdido', fechaHoraISO: '2030-10-12T18:00:00+02:00', esLocal: false, jornada: '2', lugar: null },
+          ],
+          resultados: [
+            { externalId: externalIdGanado, estado: 'finalizado', setsFavor: 3, setsContra: 1 },
+            { externalId: externalIdPerdido, estado: 'finalizado', setsFavor: 0, setsContra: 3 },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: partidos } = await admin
+      .from('partidos')
+      .select('external_id, sets_favor, sets_contra')
+      .eq('competicion_id', competicionId)
+
+    expect(partidos!.find((p) => p.external_id === externalIdGanado)).toMatchObject({ sets_favor: 3, sets_contra: 1 })
+    expect(partidos!.find((p) => p.external_id === externalIdPerdido)).toMatchObject({ sets_favor: 0, sets_contra: 3 })
+  })
+
+  it('un proveedor que solo distingue estado (CSVAdapter) no toca sets_favor/sets_contra', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalId = `csv-${randomUUID()}`
+    const csv = 'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' + `${externalId};Jornada 1;Rival;local;2030-10-05;18:00;;si\n`
+
+    const resultado = await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv)).sincronizarCompeticion(competicionId))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: partido } = await admin
+      .from('partidos')
+      .select('sets_favor, sets_contra')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    expect(partido).toMatchObject({ sets_favor: null, sets_contra: null })
+  })
+})
+
 describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => {
   it('reemplaza el snapshot completo en cada sincronización', async () => {
     const equipoId = await crearEquipoDePrueba()
