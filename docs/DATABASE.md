@@ -542,6 +542,15 @@ hasta que se reprograman de verdad. Usada por `crearPartido`/
 `actualizarPartido` (`app/admin/temporadas/actions.ts`) igual que ya la usa
 `crear_entrenamiento_puntual`: aviso no bloqueante, nunca impide guardar.
 
+**Issue #438:** `partidos.direccion` (`text`, `NULL`) guarda la dirección
+postal del pabellón rival en un partido de visitante, para el botón "Cómo
+llegar" del Dashboard del Jugador (`lib/mapas/enlaceComoLlegar.ts`). Solo se
+rellena cuando `es_local = false` — independiente de `lugar` (nombre en
+texto libre del pabellón/ciudad, ya existente desde el #346). No reutiliza
+`pabellones` (issue #258: esa tabla es solo instalaciones propias del club,
+con su propia gestión de disponibilidad/cierre, que no aplica a un pabellón
+rival).
+
 **Techdebt #416 (auditoría #402, Fase 4):** `existe_solape(p_cancha_id,
 p_equipo_id, p_fecha_hora, p_duracion_minutos, p_horario_planificado_id,
 p_excluir_sesion_id, p_excluir_fusionados)` es la función de bajo nivel

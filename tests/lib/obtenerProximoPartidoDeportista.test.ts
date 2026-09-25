@@ -56,6 +56,7 @@ async function crearPartidoDePrueba(opciones: {
   rival?: string
   esLocal?: boolean
   lugar?: string | null
+  direccion?: string | null
   estado?: string
 }): Promise<string> {
   const { data: evento } = await admin
@@ -74,6 +75,7 @@ async function crearPartidoDePrueba(opciones: {
     evento_id: evento!.id,
     es_local: opciones.esLocal ?? true,
     lugar: opciones.lugar ?? null,
+    direccion: opciones.direccion ?? null,
     competicion_id: opciones.competicionId ?? null,
     rival: opciones.rival ?? `Rival de prueba ${randomUUID()}`,
     estado: opciones.estado ?? 'confirmado',
@@ -128,6 +130,38 @@ describe('obtenerProximoPartidoDeportista', () => {
     const proximo = await obtenerProximoPartidoDeportista([equipoId])
 
     expect(proximo).toMatchObject({ lugar: 'Polideportivo de Torrejón', pabellonNombre: null, canchaNombre: null })
+  })
+
+  it('issue #438: un partido de visitante devuelve su dirección si se conoce', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({
+      equipoId,
+      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      rival: 'Torrejón',
+      esLocal: false,
+      lugar: 'Polideportivo de Torrejón',
+      direccion: 'Calle Falsa 123, Torrejón',
+    })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo).toMatchObject({ direccion: 'Calle Falsa 123, Torrejón' })
+  })
+
+  it('issue #438: un partido de visitante sin dirección conocida la devuelve null', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({
+      equipoId,
+      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      esLocal: false,
+      lugar: 'Polideportivo sin dirección conocida',
+    })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.direccion).toBeNull()
   })
 
   it('un partido pasado no se devuelve', async () => {

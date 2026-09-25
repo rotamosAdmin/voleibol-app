@@ -16,6 +16,7 @@ export type DatosPartido = {
   esLocal: boolean
   canchaId: string | null
   lugar: string | null
+  direccion: string | null
   jornada: string | null
   competicion: string | null
   entrenadorId: string | null
@@ -243,14 +244,15 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
       const eventoId = eventoRows[0].id
 
       await client.query(
-        `insert into partidos (evento_id, rival, entrenador_id, es_local, lugar, jornada, competicion)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
+        `insert into partidos (evento_id, rival, entrenador_id, es_local, lugar, direccion, jornada, competicion)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           eventoId,
           datos.rival.trim(),
           datos.entrenadorId,
           datos.esLocal,
           datos.esLocal ? null : datos.lugar!.trim(),
+          datos.esLocal ? null : datos.direccion?.trim() || null,
           datos.jornada?.trim() || null,
           datos.competicion?.trim() || null,
         ]
@@ -301,13 +303,14 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
 
       await client.query(
         `update partidos
-            set rival = $1, entrenador_id = $2, es_local = $3, lugar = $4, jornada = $5, competicion = $6
-          where id = $7`,
+            set rival = $1, entrenador_id = $2, es_local = $3, lugar = $4, direccion = $5, jornada = $6, competicion = $7
+          where id = $8`,
         [
           datos.rival.trim(),
           datos.entrenadorId,
           datos.esLocal,
           datos.esLocal ? null : datos.lugar!.trim(),
+          datos.esLocal ? null : datos.direccion?.trim() || null,
           datos.jornada?.trim() || null,
           datos.competicion?.trim() || null,
           partidoId,

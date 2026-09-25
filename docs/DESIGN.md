@@ -811,8 +811,12 @@ layout completo del dashboard.
   duplicar el formulario de motivo/Guardar). Toda la tarjeta salvo esas dos
   acciones abre el modal de detalle. El modal reutiliza `Modal` (issue
   #203) como envoltorio pero con composición propia (sin su `titulo`
-  estándar): recuadro de mapa sin integración real (marcador de posición,
-  la #438 decidirá si se embebe un mapa de verdad), badge de tipo
+  estándar): recuadro con mapa embebido real (issue #438,
+  `lib/mapas/enlaceComoLlegar.ts` → `enlaceEmbedMapa()` — iframe
+  `output=embed` sin API key, gratis y sin gestión de proyecto/facturación
+  de Google Cloud) cuando hay dirección o nombre de pabellón; si no hay
+  ninguno de los dos se mantiene el marcador de posición (`MapPin`), badge
+  de tipo
   (`StatusBadge` tono `exito`), toggle "¿Asistirás?" (`Check`/`CircleX`,
   mismo patrón de botones seleccionables que "Tipo de incidencia" en
   `IncidentForm`) y `FormField` de motivo opcional. Los botones de
@@ -854,10 +858,14 @@ layout completo del dashboard.
   reales de ambos equipos; hoy no hay ningún dato en el código para
   obtenerlos (`FMVBAdapter` descarta los IDs de club de la API al
   sincronizar) — el hueco "equipo vs rival" usa un icono `Shield` neutro en
-  vez de simular un escudo que no existe, mismo criterio que el recuadro de
-  mapa sin integración real de `DetalleProximoEntrenamientoModal`; la
-  integración real con la API de escudos de FMVB es la issue #460
-  (sub-issue de la épica #430).
+  vez de simular un escudo que no existe; la integración real con la API de
+  escudos de FMVB es la issue #460 (sub-issue de la épica #430). Este modal
+  no lleva recuadro de mapa embebido (a diferencia del de entrenamiento): el
+  mockup `detalleProximoPartido.png` no lo trae, así que no se añade uno
+  nuevo (issue #438 — el mockup prevalece). "Ver en Google Maps"/"Google
+  Maps" (issue #438) también aparece en un partido de visitante cuando
+  `partidos.direccion` está rellena (docs/DATABASE.md) — sin ella, solo se
+  muestra `lugar` en texto libre, sin botón.
 * Issue #437: ambas tarjetas (`ProximoEntrenamientoCard`/`ProximoPartidoCard`)
   muestran un `StatusBadge` (tono `exito`/`error`, junto al `ChevronRight`)
   cuando el deportista ya tiene una respuesta guardada para ese evento

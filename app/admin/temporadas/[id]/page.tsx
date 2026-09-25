@@ -104,6 +104,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       entrenador_id: string | null
       es_local: boolean
       lugar: string | null
+      direccion: string | null
       jornada: string | null
       competicion: string | null
       estado: string
@@ -116,7 +117,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       entrenador_nombre: string | null
     }>(
       `select
-         p.id, p.rival, p.entrenador_id, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+         p.id, p.rival, p.entrenador_id, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado,
          e.equipo_id, e.fecha_hora, e.cancha_id,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
@@ -143,6 +144,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       canchaNombre: p.cancha_nombre,
       pabellonNombre: p.pabellon_nombre,
       lugar: p.lugar,
+      direccion: p.direccion,
       jornada: p.jornada,
       competicion: p.competicion,
       entrenadorId: p.entrenador_id,

@@ -50,8 +50,28 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
     expect(comprobarConflictoHorarioPartido).not.toHaveBeenCalled()
     expect(crearPartido).toHaveBeenCalledWith(
-      expect.objectContaining({ esLocal: false, lugar: 'Pabellón del rival', canchaId: null })
+      expect.objectContaining({ esLocal: false, lugar: 'Pabellón del rival', direccion: null, canchaId: null })
     )
+  })
+
+  it('issue #438: partido de visitante con dirección la envía para el enlace "Cómo llegar" del deportista', async () => {
+    const usuario = userEvent.setup()
+    const onCreado = vi.fn()
+    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+
+    fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
+    await usuario.selectOptions(screen.getByLabelText('Sede'), 'visitante')
+    fireEvent.change(screen.getByLabelText('Lugar'), { target: { value: 'Pabellón del rival' } })
+    fireEvent.change(screen.getByLabelText('Dirección (opcional)'), { target: { value: 'Calle Falsa 123' } })
+
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(crearPartido).toHaveBeenCalledWith(expect.objectContaining({ direccion: 'Calle Falsa 123' }))
   })
 
   it('partido local sin conflicto: comprueba disponibilidad con la duración por defecto y crea directamente', async () => {

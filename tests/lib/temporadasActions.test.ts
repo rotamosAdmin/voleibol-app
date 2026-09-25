@@ -228,6 +228,7 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
         esLocal: false,
         canchaId: null,
         lugar: 'Pabellón visitante',
+        direccion: null,
         jornada: null,
         competicion: null,
         entrenadorId: null,

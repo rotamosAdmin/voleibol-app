@@ -19,11 +19,11 @@ type ProximoPartidoCardProps = {
  * #435).
  *
  * Toda la tarjeta abre el detalle (mockup `detalleProximoPartido.png`) salvo
- * "Google Maps" (enlace externo directo, solo si el partido es local — un
- * partido de visitante usa `lugar` en texto libre, sin dirección real que
- * consultar) y "Avisar ausencia", que abre el mismo modal con "No puedo ir"
- * preseleccionado — mismo patrón que "No puedo asistir" de
- * `ProximoEntrenamientoCard` (issue #435).
+ * "Google Maps" (enlace externo directo — en casa usa la dirección del
+ * pabellón propio, fuera usa `partido.direccion` si se conoce, issue #438;
+ * sin ella no hay botón, solo el `lugar` en texto libre) y "Avisar ausencia",
+ * que abre el mismo modal con "No puedo ir" preseleccionado — mismo patrón
+ * que "No puedo asistir" de `ProximoEntrenamientoCard` (issue #435).
  *
  * Issue #437 (decisión explícita del usuario, se aparta a propósito del
  * mockup `detalleProximoPartido.png`, que solo mostraba "Avisar ausencia"):
@@ -41,7 +41,9 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
     setDetalleAbierto(true)
   }
 
-  const enlaceMaps = partido.esLocal ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre) : null
+  const enlaceMaps = partido.esLocal
+    ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
+    : enlaceComoLlegar(partido.direccion, partido.lugar)
   const lugar = partido.esLocal
     ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
     : partido.lugar

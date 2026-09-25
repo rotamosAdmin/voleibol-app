@@ -116,6 +116,17 @@ para cuando esa comunicación se implemente. La pantalla actual descrita
 arriba sigue siendo la que ve el deportista hasta que la #433 monte el
 layout completo con estos y el resto de componentes de la épica.
 
+La issue #438 (Integración con Google Maps) cerró lo que #435/#436 habían
+dejado pendiente: el recuadro de `DetalleProximoEntrenamientoModal` ahora
+embebe un mapa real (`enlaceEmbedMapa()` en `lib/mapas/enlaceComoLlegar.ts`,
+iframe `output=embed` sin API key — sin coste ni gestión de proyecto de
+Google Cloud); no se
+añadió a `DetalleProximoPartidoModal` porque su mockup nunca lo llevó. Y un
+partido de visitante puede ahora tener su propia dirección postal
+(`partidos.direccion`, docs/DATABASE.md) para que "Cómo llegar"/"Google
+Maps" funcione también fuera de casa cuando se conoce — antes esos botones
+solo existían para eventos en instalaciones propias del club.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -126,7 +137,7 @@ layout completo con estos y el resto de componentes de la épica.
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/familia/calendario`)
 - `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard)
 - `components/deportista/` (issue #435 — componentes de interfaz de la épica, no genéricos)
-- `lib/mapas/enlaceComoLlegar.ts` (issue #435)
+- `lib/mapas/enlaceComoLlegar.ts` (`enlaceComoLlegar` issue #435, `enlaceEmbedMapa` issue #438)
 
 ---
 

@@ -35,8 +35,7 @@ type DetalleProximoPartidoModalProps = {
  * dato en el código para obtenerlos (issue #460, sub-issue de la épica #430,
  * cubrirá la integración real con la API de escudos de FMVB más adelante) —
  * el hueco "equipo vs rival" usa un icono `Shield` neutro en vez de simular
- * un escudo que no existe, mismo criterio que el recuadro de mapa sin
- * integración real de `DetalleProximoEntrenamientoModal`.
+ * un escudo que no existe.
  *
  * Issue #437 (decisión explícita del usuario): el modal ya tiene el mismo
  * toggle confirmado/rechazado (`Check`/`CircleX`) + `FormField` de motivo +
@@ -75,7 +74,9 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
   const lugar = partido.esLocal
     ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
     : partido.lugar
-  const enlaceMaps = partido.esLocal ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre) : null
+  const enlaceMaps = partido.esLocal
+    ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
+    : enlaceComoLlegar(partido.direccion, partido.lugar)
   const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
 

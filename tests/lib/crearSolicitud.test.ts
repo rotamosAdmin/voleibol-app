@@ -39,6 +39,7 @@ async function crearPartidoDePrueba(entrenadorId: string | null, estado?: string
     esLocal: true,
     canchaId: CANCHA_SEED_ID,
     lugar: null,
+    direccion: null,
     jornada: null,
     competicion: null,
     entrenadorId,
