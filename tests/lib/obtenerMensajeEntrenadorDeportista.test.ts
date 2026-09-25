@@ -95,4 +95,27 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
 
     expect(await obtenerMensajeEntrenadorDeportista([equipoPropio])).toBeNull()
   })
+
+  it('leido es false sin marca de lectura del usuario', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId })
+    const usuarioId = await crearPerfilDePrueba(`deportista-mensaje-${randomUUID()}@test.local`, { rol: 'deportista' })
+    limpieza.usuario(usuarioId)
+
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioId)
+    expect(mensaje?.leido).toBe(false)
+  })
+
+  it('leido es true cuando el usuario ya tiene marca de lectura', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId })
+    const usuarioId = await crearPerfilDePrueba(`deportista-mensaje-${randomUUID()}@test.local`, { rol: 'deportista' })
+    limpieza.usuario(usuarioId)
+
+    const primeraLectura = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioId)
+    await admin.from('mensajes_equipo_lecturas').insert({ mensaje_id: primeraLectura!.id, usuario_id: usuarioId })
+
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioId)
+    expect(mensaje?.leido).toBe(true)
+  })
 })

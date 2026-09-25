@@ -152,6 +152,30 @@ institucional (#F2C230) tiene muy poco contraste como color de texto.
 `WeekSelector` ganó una prop `variante` (`completa`/`compacta`, issue #439)
 para su cabecera — sin cambios en los usos existentes de Cuadrante.
 
+La issue #440 añadió `MensajeEntrenadorCard` (mismo directorio, mismo
+criterio de visibilidad en `/design-system`), sobre
+`obtenerMensajeEntrenadorDeportista` (issue #432, ampliada con `leido` —
+nueva tabla `mensajes_equipo_lecturas`, marca de lectura por deportista y
+mensaje, escrita por `lib/deportista/marcarMensajeEntrenadorLeido.ts` a
+través de `POST /api/deportistas/mensaje-leido` al montarse la tarjeta). A
+diferencia de `ProximoEntrenamientoCard`/`ProximoPartidoCard`, no abre
+ningún modal de detalle: el contenido del mensaje ya cabe entero en la
+tarjeta, así que un segundo nivel no aportaba nada. Sin mockup propio.
+
+Esta misma issue cerró también el lado de escritura, que la #431/#432
+habían dejado sin ninguna interfaz: `lib/entrenador/gestionarMensajeEquipo.ts`
+(listar los equipos del entrenador, cargar el mensaje vigente del equipo
+elegido y guardar) y la pantalla `/entrenador/mensaje`
+(`FormularioMensajeEquipo`, nueva entrada "Mensaje al equipo" en el tab bar
+de Entrenador y en `/entrenador/mas`). Decisión explícita del usuario: la
+nota original de la issue hablaba de generar el mensaje "desde la ventana
+de detalle del equipo", pero esa pantalla no existe todavía para
+Entrenador (solo la de Admin, `comprobarEsAdmin`-only) — se aplaza a
+cuando llegue el rediseño de la vista Entrenador, y esta issue se resuelve
+con una entrada de navegación simple en su lugar. Sin histórico de
+mensajes (tampoco pedido): guardar actualiza en el sitio el mensaje
+vigente del equipo si ya hay uno, en vez de insertar uno nuevo.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -165,6 +189,8 @@ para su cabecera — sin cambios en los usos existentes de Cuadrante.
 - `lib/mapas/enlaceComoLlegar.ts` (`enlaceComoLlegar` issue #435, `enlaceEmbedMapa` issue #438)
 - `lib/deportista/obtenerMiSemanaDeportista.ts` / `components/deportista/MiSemanaCard.tsx` (issue #439)
 - `components/ui/WeekSelector.tsx` (variante `compacta`, issue #439)
+- `lib/deportista/marcarMensajeEntrenadorLeido.ts` / `app/api/deportistas/mensaje-leido/route.ts` / `components/deportista/MensajeEntrenadorCard.tsx` (issue #440)
+- `lib/entrenador/gestionarMensajeEquipo.ts` / `app/entrenador/mensaje/` (issue #440)
 
 ---
 

@@ -13,6 +13,7 @@ const TABS = [
   { href: '/entrenador/partido', label: 'Partidos' },
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general' },
   { href: '/entrenador/solicitud/nueva', label: 'Solicitud' },
+  { href: '/entrenador/mensaje', label: 'Mensaje al equipo' },
 ]
 
 // BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"

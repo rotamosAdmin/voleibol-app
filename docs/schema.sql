@@ -1881,6 +1881,17 @@ CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
 ALTER TABLE "public"."mensajes_equipo" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo_lecturas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "mensaje_id" "uuid" NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
+    "leido_en" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."mensajes_equipo_lecturas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."operaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tipo" "text" NOT NULL,
@@ -2265,6 +2276,16 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."mensajes_equipo_lecturas"
+    ADD CONSTRAINT "mensajes_equipo_lecturas_mensaje_usuario_unico" UNIQUE ("mensaje_id", "usuario_id");
+
+
+
+ALTER TABLE ONLY "public"."mensajes_equipo_lecturas"
+    ADD CONSTRAINT "mensajes_equipo_lecturas_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo"
     ADD CONSTRAINT "mensajes_equipo_pkey" PRIMARY KEY ("id");
 
@@ -2453,6 +2474,10 @@ CREATE INDEX "idx_mensajes_equipo_equipo_id" ON "public"."mensajes_equipo" USING
 
 
 CREATE INDEX "idx_mensajes_equipo_equipo_id_publicado_en" ON "public"."mensajes_equipo" USING "btree" ("equipo_id", "publicado_en");
+
+
+
+CREATE INDEX "idx_mensajes_equipo_lecturas_usuario_id" ON "public"."mensajes_equipo_lecturas" USING "btree" ("usuario_id");
 
 
 
@@ -2816,6 +2841,16 @@ ALTER TABLE ONLY "public"."mensajes_equipo"
 
 
 
+ALTER TABLE ONLY "public"."mensajes_equipo_lecturas"
+    ADD CONSTRAINT "mensajes_equipo_lecturas_mensaje_id_fkey" FOREIGN KEY ("mensaje_id") REFERENCES "public"."mensajes_equipo"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."mensajes_equipo_lecturas"
+    ADD CONSTRAINT "mensajes_equipo_lecturas_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."operaciones"
     ADD CONSTRAINT "operaciones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
 
@@ -3068,6 +3103,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo" TO "auth
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."pgmigrations" TO "authenticated", "anon" USING (false);
 
 
@@ -3282,6 +3321,9 @@ ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."mensajes_equipo_lecturas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."operaciones" ENABLE ROW LEVEL SECURITY;
@@ -3627,6 +3669,12 @@ GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "anon";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "authenticated";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "anon";
+GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "authenticated";
+GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "service_role";
 
 
 
