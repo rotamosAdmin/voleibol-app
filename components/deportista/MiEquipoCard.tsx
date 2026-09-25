@@ -1,0 +1,201 @@
+'use client'
+
+import { useState } from 'react'
+import { ChevronRight, Shield, Users } from 'lucide-react'
+import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import SegmentTabs from '@/components/ui/SegmentTabs'
+import { InfoBlockCampo } from '@/components/ui/InfoBlock'
+import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
+import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
+import DetalleMiEquipoModal from './DetalleMiEquipoModal'
+
+type MiEquipoCardProps = {
+  equipo: MiEquipoDeportista
+}
+
+type Pestana = 'jugadores' | 'tecnico' | 'informacion'
+
+const LIMITE_AVATARES = 5
+
+const PESTANAS: { id: Pestana; etiqueta: string }[] = [
+  { id: 'jugadores', etiqueta: 'Jugadores' },
+  { id: 'tecnico', etiqueta: 'Cuerpo técnico' },
+  { id: 'informacion', etiqueta: 'Información' },
+]
+
+export function iniciales(nombre: string): string {
+  return nombre
+    .split(' ')
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+}
+
+/**
+ * Tarjeta "Mi equipo" del Dashboard del Jugador — componente contractual,
+ * ver mockup `public/components/miEquipo.png` (issue #441, épica #430). El
+ * mockup rotula la tarjeta "Tu equipo"; se cambia a "Mi equipo" por
+ * coherencia con el resto del dashboard (lo pide la propia issue).
+ *
+ * Toda la tarjeta abre `DetalleMiEquipoModal` (mismo patrón que
+ * `ProximoPartidoCard`), salvo las pestañas (`stopPropagation`, cambian solo
+ * qué contenido se ve dentro de la propia tarjeta). Sin mockup propio para
+ * "Cuerpo técnico"/"Información" (issue #441, decisión explícita del
+ * usuario): "Cuerpo técnico" muestra entrenador principal + secundario
+ * (únicos roles que existen en `equipos`); "Información" muestra la ficha
+ * del equipo (categoría/género/grupo/tipo de liga) vía `InfoBlockCampo`.
+ *
+ * El avatar del propio deportista (`jugador.esYo`) se destaca en verde
+ * sólido sobre el resto en gris (decisión explícita del usuario, mismo
+ * criterio de color-con-significado que el resto del sistema de diseño) —
+ * en el modal de detalle no hace falta la distinción, cada fila ya lleva el
+ * nombre completo (mockup `detalleMiEquipo.png`: todos los avatares iguales).
+ */
+export default function MiEquipoCard({ equipo }: MiEquipoCardProps) {
+  const [pestana, setPestana] = useState<Pestana>('jugadores')
+  const [detalleAbierto, setDetalleAbierto] = useState(false)
+
+  const subtitulo = [etiquetaDe(CATEGORIAS, equipo.categoria), equipo.grupo].filter(Boolean).join(' · ')
+
+  return (
+    <>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setDetalleAbierto(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setDetalleAbierto(true)
+          }
+        }}
+        className="cursor-pointer rounded-lg border border-line bg-surface p-4"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+              <Users size={20} strokeWidth={1.75} />
+            </span>
+            <h3 className="truncate font-body text-base font-bold text-ink">Mi equipo</h3>
+          </div>
+          <span className="flex shrink-0 items-center gap-1 font-body text-sm font-medium text-club">
+            Ver todos
+            <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="mt-4 flex items-center gap-3">
+          {equipo.escudoUrl ? (
+            <img src={equipo.escudoUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-contain" />
+          ) : (
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-line/40 text-text-secondary" aria-hidden="true">
+              <Shield size={22} strokeWidth={1.75} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate font-body text-base font-bold text-ink">{equipo.nombre}</p>
+            <p className="truncate font-body text-sm text-text-secondary">{subtitulo}</p>
+          </div>
+        </div>
+
+        <div className="mt-4" onClick={(e) => e.stopPropagation()}>
+          <SegmentTabs
+            variante="subrayado"
+            opciones={PESTANAS}
+            activa={pestana}
+            onCambiar={(id) => setPestana(id as Pestana)}
+          />
+        </div>
+
+        <div className="mt-4">
+          {pestana === 'jugadores' && <FilaAvatares jugadores={equipo.jugadores} />}
+          {pestana === 'tecnico' && <FilaCuerpoTecnico cuerpoTecnico={equipo.cuerpoTecnico} />}
+          {pestana === 'informacion' && <BloqueInformacion equipo={equipo} />}
+        </div>
+      </div>
+
+      {detalleAbierto && <DetalleMiEquipoModal equipo={equipo} onCerrar={() => setDetalleAbierto(false)} />}
+    </>
+  )
+}
+
+function FilaAvatares({ jugadores }: { jugadores: MiEquipoDeportista['jugadores'] }) {
+  if (jugadores.length === 0) {
+    return <p className="font-body text-sm text-text-secondary">Todavía no hay jugadores dados de alta.</p>
+  }
+
+  const visibles = jugadores.slice(0, LIMITE_AVATARES)
+  const restantes = jugadores.length - visibles.length
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      {visibles.map((jugador) => (
+        <div key={jugador.personaId} className="flex w-14 flex-col items-center gap-1 text-center">
+          <span
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-body text-sm font-bold ${
+              jugador.esYo ? 'bg-club text-white' : 'border border-line bg-line/40 text-text-secondary'
+            }`}
+            aria-hidden="true"
+          >
+            {iniciales(jugador.nombre)}
+          </span>
+          <span className="line-clamp-2 font-body text-xs text-ink">{jugador.nombre}</span>
+        </div>
+      ))}
+
+      {restantes > 0 && (
+        <div className="flex w-14 flex-col items-center gap-1 text-center">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-marfil font-body text-sm font-bold text-text-secondary" aria-hidden="true">
+            +{restantes}
+          </span>
+          <span className="font-body text-xs text-text-secondary">Ver todos</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FilaCuerpoTecnico({ cuerpoTecnico }: { cuerpoTecnico: MiEquipoDeportista['cuerpoTecnico'] }) {
+  if (cuerpoTecnico.length === 0) {
+    return <p className="font-body text-sm text-text-secondary">Todavía no hay entrenadores asignados.</p>
+  }
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      {cuerpoTecnico.map((miembro) => (
+        <div key={miembro.rol} className="flex w-20 flex-col items-center gap-1 text-center">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 font-body text-sm font-bold text-club" aria-hidden="true">
+            {iniciales(miembro.nombre)}
+          </span>
+          <span className="line-clamp-2 font-body text-xs text-ink">{miembro.nombre}</span>
+          <span className="font-body text-[11px] text-text-secondary">
+            {miembro.rol === 'principal' ? 'Entrenador/a principal' : 'Entrenador/a secundario/a'}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function BloqueInformacion({ equipo }: { equipo: MiEquipoDeportista }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Categoría">
+        {etiquetaDe(CATEGORIAS, equipo.categoria)}
+      </InfoBlockCampo>
+      <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Género">
+        {etiquetaDe(GENEROS, equipo.genero)}
+      </InfoBlockCampo>
+      {equipo.grupo && (
+        <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Grupo">
+          {equipo.grupo}
+        </InfoBlockCampo>
+      )}
+      <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Tipo de liga">
+        {etiquetaDe(TIPOS_LIGA, equipo.tipoLiga)}
+      </InfoBlockCampo>
+    </div>
+  )
+}

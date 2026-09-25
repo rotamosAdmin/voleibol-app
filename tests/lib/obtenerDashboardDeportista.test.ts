@@ -41,6 +41,7 @@ describe('obtenerDashboardDeportista', () => {
       proximoPartido: null,
       clasificaciones: [],
       mensajeEntrenador: null,
+      miEquipo: null,
     })
   })
 
@@ -74,5 +75,6 @@ describe('obtenerDashboardDeportista', () => {
     expect(dashboard?.equipos.map((e) => e.id)).toEqual([equipoId])
     expect(dashboard?.proximoPartido).toMatchObject({ rival: 'Rival del dashboard' })
     expect(dashboard?.mensajeEntrenador).toMatchObject({ titulo: 'Aviso del dashboard' })
+    expect(dashboard?.miEquipo).toMatchObject({ id: equipoId })
   })
 })

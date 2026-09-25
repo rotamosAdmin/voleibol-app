@@ -23,4 +23,22 @@ describe('SegmentTabs', () => {
     await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
     expect(onCambiar).toHaveBeenCalledWith('b')
   })
+
+  // Issue #441 (MiEquipoCard/DetalleMiEquipoModal): variante de subrayado,
+  // sin icono, para pestañas en estado local que no navegan por href.
+  it('variante subrayado: sin icono, marca la activa igual que la píldora', async () => {
+    const usuario = userEvent.setup()
+    const onCambiar = vi.fn()
+    const opcionesSinIcono = [
+      { id: 'jugadores', etiqueta: 'Jugadores' },
+      { id: 'tecnico', etiqueta: 'Cuerpo técnico' },
+    ]
+    render(<SegmentTabs variante="subrayado" opciones={opcionesSinIcono} activa="jugadores" onCambiar={onCambiar} />)
+
+    expect(screen.getByRole('button', { name: 'Jugadores' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Cuerpo técnico' })).toHaveAttribute('aria-pressed', 'false')
+
+    await usuario.click(screen.getByRole('button', { name: 'Cuerpo técnico' }))
+    expect(onCambiar).toHaveBeenCalledWith('tecnico')
+  })
 })

@@ -23,6 +23,7 @@ import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamien
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import MiSemanaCard from '@/components/deportista/MiSemanaCard'
 import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard'
+import MiEquipoCard from '@/components/deportista/MiEquipoCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
@@ -503,6 +504,41 @@ export default function PaginaDesignSystem() {
                 expiraEn: '2026-10-01T00:00:00+02:00',
                 entrenadorNombre: 'Marta Gómez',
                 leido: true,
+              }}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mi equipo</h2>
+          <div className="max-w-md">
+            <MiEquipoCard
+              equipo={{
+                id: 'demo-equipo',
+                nombre: 'Cadete Negro',
+                categoria: 'cadete',
+                genero: 'femenino',
+                tipoLiga: 'federado',
+                grupo: 'Grupo A',
+                escudoUrl: null,
+                jugadores: [
+                  { personaId: 'demo-yo', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], esYo: true },
+                  { personaId: 'demo-2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [{ posicion: 'colocador', esPrincipal: true }], esYo: false },
+                  { personaId: 'demo-3', nombre: 'Carla Gómez', dorsal: 8, posiciones: [{ posicion: 'receptor_atacante', esPrincipal: true }], esYo: false },
+                  { personaId: 'demo-4', nombre: 'Sara Vila', dorsal: 10, posiciones: [{ posicion: 'central', esPrincipal: true }], esYo: false },
+                  { personaId: 'demo-5', nombre: 'Julia Martín', dorsal: 12, posiciones: [{ posicion: 'opuesto', esPrincipal: true }], esYo: false },
+                  ...Array.from({ length: 12 }, (_, i) => ({
+                    personaId: `demo-extra-${i}`,
+                    nombre: `Jugadora ${i + 6}`,
+                    dorsal: 14 + i,
+                    posiciones: [],
+                    esYo: false,
+                  })),
+                ],
+                cuerpoTecnico: [
+                  { rol: 'principal' as const, nombre: 'Marta Gómez' },
+                  { rol: 'secundario' as const, nombre: 'Javier Ruiz' },
+                ],
               }}
             />
           </div>
