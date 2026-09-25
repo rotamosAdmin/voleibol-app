@@ -56,6 +56,50 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
 
     expect(proximo).toMatchObject({ fecha: manana, horaInicio: '10:00', equipoId, esPuntual: false })
     expect(proximo!.canchaNombre).toBeTruthy()
+    // Issue #458: una ocurrencia futura de un horario recurrente no tiene
+    // `eventos` propio hasta que el entrenador visita su Inicio ese día.
+    expect(proximo!.eventoId).toBeNull()
+  })
+
+  it('un horario recurrente ya materializado sí devuelve eventoId', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const dentroDeUnaHora = new Date(Date.now() + 60 * 60 * 1000)
+    const horaFutura = dentroDeUnaHora.toLocaleTimeString('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Madrid',
+    })
+    const { data: horario } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        dia_semana: diaSemanaDe(hoy),
+        hora_inicio: horaFutura,
+        duracion_minutos: 90,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horario!.id,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, horaFutura),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
+
+    expect(proximo).toMatchObject({ fecha: hoy, equipoId, esPuntual: false, eventoId: evento!.id })
   })
 
   it('salta una ocurrencia cancelada y encuentra la siguiente semana', async () => {
@@ -120,7 +164,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
 
     const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
 
-    expect(proximo).toMatchObject({ fecha: pasadoManana, esPuntual: true, equipoId })
+    expect(proximo).toMatchObject({ fecha: pasadoManana, esPuntual: true, equipoId, eventoId: eventoPuntual!.id })
   })
 
   it('un entrenamiento puntual cancelado no se devuelve', async () => {

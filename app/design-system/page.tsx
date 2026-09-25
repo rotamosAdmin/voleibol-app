@@ -19,6 +19,7 @@ import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesP
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
+import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 
@@ -266,6 +267,42 @@ export default function PaginaDesignSystem() {
               hrefPersonas="#"
               hrefCuadrante="#"
               hrefEstadisticas="#"
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Próximo entrenamiento</h2>
+          <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <ProximoEntrenamientoCard
+              entrenamiento={{
+                fecha: '2026-09-29',
+                horaInicio: '18:00',
+                horaFin: '19:30',
+                equipoId: 'demo',
+                equipoNombre: 'Infantil A',
+                pabellonId: 'kike-blas',
+                pabellonNombre: 'Pabellón Kike Blas 2',
+                pabellonDireccion: 'Calle Guadarrama, 6, 28400 Collado Villalba',
+                canchaNombre: null,
+                esPuntual: false,
+                eventoId: null,
+              }}
+            />
+            <ProximoEntrenamientoCard
+              entrenamiento={{
+                fecha: '2026-09-25',
+                horaInicio: '18:00',
+                horaFin: '19:30',
+                equipoId: 'demo',
+                equipoNombre: 'Infantil A',
+                pabellonId: 'kike-blas',
+                pabellonNombre: 'Pabellón Kike Blas 2',
+                pabellonDireccion: 'Calle Guadarrama, 6, 28400 Collado Villalba',
+                canchaNombre: null,
+                esPuntual: false,
+                eventoId: 'demo-evento',
+              }}
             />
           </div>
         </section>

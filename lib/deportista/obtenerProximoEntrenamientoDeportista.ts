@@ -13,8 +13,17 @@ export type ProximoEntrenamientoDeportista = {
   equipoNombre: string
   pabellonId: string | null
   pabellonNombre: string | null
+  pabellonDireccion: string | null
   canchaNombre: string | null
   esPuntual: boolean
+  /**
+   * Solo existe si el evento ya está materializado (issue #458): un
+   * entrenamiento recurrente futuro no tiene fila en `eventos` hasta que el
+   * entrenador visita su Inicio ese mismo día. Sin `eventoId` no hay dónde
+   * registrar `asistencias_evento` — la interfaz debe reflejarlo (botones
+   * deshabilitados), no simular un guardado que no persiste nada.
+   */
+  eventoId: string | null
 }
 
 const SEMANAS_VENTANA = 6
@@ -54,9 +63,9 @@ export async function obtenerProximoEntrenamientoDeportista(
 
     const { rows: puntuales } = await client.query(
       `select
-         s.id, s.estado, e.fecha_hora, e.duracion_minutos,
+         s.id, s.evento_id, s.estado, e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from sesiones s
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
@@ -98,8 +107,10 @@ export async function obtenerProximoEntrenamientoDeportista(
           equipoNombre: e.equipo?.nombre ?? '—',
           pabellonId: e.cancha?.pabellones?.id ?? null,
           pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
+          pabellonDireccion: e.cancha?.pabellones?.direccion ?? null,
           canchaNombre: e.canchaNombre ?? null,
           esPuntual: false,
+          eventoId: e.eventoId,
         }
       })
   )
@@ -120,8 +131,10 @@ export async function obtenerProximoEntrenamientoDeportista(
         equipoNombre: s.equipo_nombre,
         pabellonId: s.pabellon_id,
         pabellonNombre: s.pabellon_nombre,
+        pabellonDireccion: s.pabellon_direccion,
         canchaNombre: s.cancha_nombre,
         esPuntual: true,
+        eventoId: s.evento_id,
       }
     })
 
@@ -140,7 +153,9 @@ export async function obtenerProximoEntrenamientoDeportista(
     equipoNombre: proximo.equipoNombre,
     pabellonId: proximo.pabellonId,
     pabellonNombre: proximo.pabellonNombre,
+    pabellonDireccion: proximo.pabellonDireccion,
     canchaNombre: proximo.canchaNombre,
     esPuntual: proximo.esPuntual,
+    eventoId: proximo.eventoId,
   }
 }
