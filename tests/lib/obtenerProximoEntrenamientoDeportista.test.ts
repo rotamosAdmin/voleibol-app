@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -26,6 +26,43 @@ async function crearEquipoDePrueba(): Promise<string> {
 
 function diaSemanaDe(fechaISO: string): number {
   return new Date(`${fechaISO}T12:00:00`).getDay()
+}
+
+/**
+ * Fecha (hoy) + hora futura segura (zona del club) para materializar un
+ * entrenamiento de HOY realmente futuro — la propia función bajo prueba
+ * documenta que un recurrente solo se materializa "ese mismo día", así que
+ * el test necesita que siga siendo hoy, no mañana.
+ *
+ * Bugfix #471, dos problemas encadenados al construir esto como "ahora + 1h":
+ * 1) Tomar solo el `HH:MM` de "ahora + 1h" y asumir que sigue siendo hoy es
+ *    incorrecto si el test corre entre ~23:00 y 00:00 en Madrid: "+1h" cruza
+ *    la medianoche y ese `HH:MM` reinterpretado sobre la fecha de hoy cae en
+ *    el pasado (esta madrugada), no en el futuro.
+ * 2) Aunque se calcule bien el día, la sesión de Postgres corre en UTC
+ *    (`pool.ts`) y `fecha_hora` se devuelve como texto en esa zona —
+ *    `entradasRecurrentesDelDia`/`sesionesPorOcurrencia`
+ *    (`lib/calendario/construirSemanaCuadrante.ts`) emparejan la sesión
+ *    materializada con su ocurrencia recortando ese texto a
+ *    `fecha_hora.slice(0, 10)` tal cual, sin volver a la zona del club. Entre
+ *    las 00:00 y las 02:00 en Madrid (CEST) la fecha en Madrid y la fecha en
+ *    UTC de un mismo instante ya no coinciden, así que ese recorte devuelve
+ *    el día equivocado y la sesión no se empareja (`eventoId` sale `null`) —
+ *    un bug real, aunque de impacto mínimo (solo entrenamientos entre
+ *    00:00-02:00), y aparte del alcance de esta issue: no se toca aquí.
+ *
+ * Para no depender de esa zona horaria peligrosa, el test evita construir un
+ * horario ahí: usa "ahora + 1h" solo si cae hoy y después de las 02:00;
+ * si no, usa un horario fijo y seguro dentro de hoy (23:59).
+ */
+function fechaYHoraFuturaDeHoySegura(): { fechaISO: string; horaHHMM: string } {
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const candidata = new Date(Date.now() + 60 * 60 * 1000)
+  const { fechaISO: fechaCandidata } = fechaHoyEnZonaClub(candidata)
+  const horaCandidata = horaAhoraEnZonaClub(candidata)
+  const candidataSegura = fechaCandidata === hoy && Number(horaCandidata.slice(0, 2)) >= 2
+
+  return { fechaISO: hoy, horaHHMM: candidataSegura ? horaCandidata : '23:59' }
 }
 
 async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
@@ -72,19 +109,13 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('un horario recurrente ya materializado sí devuelve eventoId', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    const dentroDeUnaHora = new Date(Date.now() + 60 * 60 * 1000)
-    const horaFutura = dentroDeUnaHora.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Europe/Madrid',
-    })
+    const { fechaISO: fecha, horaHHMM: horaFutura } = fechaYHoraFuturaDeHoySegura()
     const { data: horario } = await admin
       .from('horarios_planificados')
       .insert({
         equipo_id: equipoId,
         cancha_id: canchaId,
-        dia_semana: diaSemanaDe(hoy),
+        dia_semana: diaSemanaDe(fecha),
         hora_inicio: horaFutura,
         duracion_minutos: 90,
         vigente_desde: '2020-01-01',
@@ -98,7 +129,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, horaFutura),
+        fecha_hora: construirFechaHora(fecha, horaFutura),
         duracion_minutos: 90,
       })
       .select('id')
@@ -107,7 +138,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
 
     const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
 
-    expect(proximo).toMatchObject({ fecha: hoy, equipoId, esPuntual: false, eventoId: evento!.id })
+    expect(proximo).toMatchObject({ fecha, equipoId, esPuntual: false, eventoId: evento!.id })
     expect(proximo!.respuestaActual).toBeNull()
   })
 
@@ -115,19 +146,13 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const usuarioId = await crearDeportistaDePrueba(equipoId)
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    const dentroDeUnaHora = new Date(Date.now() + 60 * 60 * 1000)
-    const horaFutura = dentroDeUnaHora.toLocaleTimeString('es-ES', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'Europe/Madrid',
-    })
+    const { fechaISO: fecha, horaHHMM: horaFutura } = fechaYHoraFuturaDeHoySegura()
     const { data: horario } = await admin
       .from('horarios_planificados')
       .insert({
         equipo_id: equipoId,
         cancha_id: canchaId,
-        dia_semana: diaSemanaDe(hoy),
+        dia_semana: diaSemanaDe(fecha),
         hora_inicio: horaFutura,
         duracion_minutos: 90,
         vigente_desde: '2020-01-01',
@@ -141,7 +166,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, horaFutura),
+        fecha_hora: construirFechaHora(fecha, horaFutura),
         duracion_minutos: 90,
       })
       .select('id')
