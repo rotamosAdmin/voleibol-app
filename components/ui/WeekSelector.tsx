@@ -4,13 +4,48 @@ type WeekSelectorProps = {
   rangoTexto: string
   onAnterior: () => void
   onSiguiente: () => void
-  onHoy: () => void
+  onHoy?: () => void
+  /**
+   * `completa` (por defecto): flechas con borde + rango + botón "Hoy" — usada
+   * por Cuadrante (`SelectorSemanaCuadrante`). `compacta` (issue #439, mockup
+   * `public/components/miSemana.png`): rango + flechas sin borde, sin botón
+   * "Hoy" — cabecera de `MiSemanaCard`, donde no cabe la variante completa en
+   * una tarjeta estrecha. Prop nueva en vez de un componente aparte (mismo
+   * criterio que `SelectorPabellonCancha`, issue #198): no se cambia nada
+   * del comportamiento de los usos existentes.
+   */
+  variante?: 'completa' | 'compacta'
 }
 
 /**
- * Flechas + botón "Hoy" + rango de fechas — ver docs/DESIGN.md.
+ * Flechas + rango de fechas (+ botón "Hoy" en la variante `completa`) — ver
+ * docs/DESIGN.md.
  */
-export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy }: WeekSelectorProps) {
+export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa' }: WeekSelectorProps) {
+  if (variante === 'compacta') {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium font-body text-text-secondary">{rangoTexto}</span>
+        <button
+          type="button"
+          onClick={onAnterior}
+          aria-label="Semana anterior"
+          className="flex h-6 w-6 items-center justify-center text-ink hover:text-club"
+        >
+          <ChevronLeft size={18} strokeWidth={1.75} />
+        </button>
+        <button
+          type="button"
+          onClick={onSiguiente}
+          aria-label="Semana siguiente"
+          className="flex h-6 w-6 items-center justify-center text-ink hover:text-club"
+        >
+          <ChevronRight size={18} strokeWidth={1.75} />
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center gap-3">
       <button
@@ -30,13 +65,15 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
       >
         <ChevronRight size={18} />
       </button>
-      <button
-        type="button"
-        onClick={onHoy}
-        className="h-9 rounded-lg border border-line px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
-      >
-        Hoy
-      </button>
+      {onHoy && (
+        <button
+          type="button"
+          onClick={onHoy}
+          className="h-9 rounded-lg border border-line px-3 text-sm font-medium font-body text-ink hover:bg-marfil"
+        >
+          Hoy
+        </button>
+      )}
     </div>
   )
 }

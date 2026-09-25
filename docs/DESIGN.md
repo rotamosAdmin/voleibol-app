@@ -878,3 +878,44 @@ layout completo del dashboard.
   rápido de la tarjeta ("No puedo asistir"/"Avisar ausencia", que
   preselecciona `rechazado`) sigue ganando sobre la respuesta guardada: es
   una intención explícita y más reciente del propio clic.
+* public/components/miSemana.png (`MiSemanaCard`, issue #439): resumen
+  compacto de 7 días (lunes-domingo) sobre `obtenerMiSemanaDeportista` — no
+  sustituye a `/deportista/calendario` (criterio de aceptación de la #439).
+  Cabecera propia (icono `CalendarDays` + "Mi semana", sin círculo, mismo
+  patrón que `BloqueProximosPartidos`) con `WeekSelector` en su nueva
+  variante `compacta` (issue #439: rango + flechas sin borde, sin botón
+  "Hoy" — el mockup no lo lleva y no cabe la variante `completa` en una
+  tarjeta estrecha; prop nueva en vez de un componente aparte, mismo
+  criterio que `SelectorPabellonCancha`). Cada día: fondo neutro y "–" sin
+  eventos; `bg-club/10`/`text-club` y "ENTRENAMIENTO" con entrenamiento;
+  `bg-competicion/20`/`text-ink` y "PARTIDO" con partido (el amarillo
+  institucional #F2C230 tiene muy poco contraste como color de texto,
+  ~1.7:1 — mismo criterio que `StatusBadge` tono `advertencia`, no una
+  excepción nueva). Tres decisiones explícitas del usuario, ninguna cubierta
+  por el mockup: (1) el día "hoy" lleva además un borde `border-club` más
+  grueso — el mockup de la tarjeta no lo muestra (confirmado también contra
+  `VistaJugador_Desktop.png`, que sitúa esa misma tarjeta en el dashboard
+  completo con la fecha de hoy visible en la cabecera de la página: ahí
+  tampoco lleva ningún tratamiento especial), pero la tarjeta aislada no
+  tiene, como el dashboard completo, una fecha de hoy visible en otro sitio
+  de la pantalla; (2) un día con entrenamiento y partido a la vez (caso no
+  cubierto por el mockup) divide la franja de estado en dos mitades
+  apiladas — entrenamiento arriba, partido abajo —, cada una
+  independientemente pulsable, en vez de que un tipo gane sobre el otro;
+  (3) un evento cancelado no se oculta ("–"): el día se sigue mostrando
+  teñido con `opacity-60` y la etiqueta cambiada a "Cancelado" en
+  `text-danger` — mismo criterio que `TrainingCard`, no un estado nuevo —
+  para que se note que "pasó algo" en vez de que la actividad desaparezca
+  sin más; no es pulsable (nada que confirmar de un evento que no va a
+  ocurrir). Por debajo de `md:` las etiquetas se abrevian ("Entreno" en vez
+  de "Entrenamiento", "Cancel." en vez de "Cancelado") para no desbordar la
+  celda — "Partido" ya cabe igual en ambos anchos. Al pulsar un día se abre
+  el mismo modal de detalle que `ProximoEntrenamientoCard`/
+  `ProximoPartidoCard` (`DetalleProximoEntrenamientoModal`/
+  `DetalleProximoPartidoModal`), con el entrenamiento/partido más próximo de
+  ese día entre los activos (o el cancelado, si todos lo están) — reutiliza
+  esos componentes en vez de crear una vista de detalle nueva. No es
+  pulsable sin evento activo. La versión responsive completa de "Mi semana"
+  como pantalla propia (mini-tira de días + lista, ver
+  `VistaJugador_Mobile.png`) queda fuera de esta issue — es la "siguiente
+  sub-issue" que menciona el propio cuerpo de la #433, todavía sin número.
