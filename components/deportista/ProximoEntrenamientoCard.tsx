@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CalendarDays, ChevronRight, MapPin, TriangleAlert } from 'lucide-react'
 import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoEntrenamientoModal from './DetalleProximoEntrenamientoModal'
 
 type ProximoEntrenamientoCardProps = {
@@ -21,6 +22,12 @@ type ProximoEntrenamientoCardProps = {
  * salvo "Cómo llegar" (enlace externo directo) y "No puedo asistir" (abre el
  * mismo detalle con "No puedo ir" preseleccionado, para no duplicar el
  * formulario de motivo/Guardar en dos sitios).
+ *
+ * `StatusBadge` junto al `ChevronRight` cuando ya existe una respuesta
+ * guardada (issue #437): sin esto, "el jugador puede modificar su
+ * respuesta" no tenía ningún punto de entrada real en la interfaz, aunque
+ * `registrarRespuestaAsistenciaDeportista` (issue #432) ya soportaba el
+ * upsert desde el principio.
  */
 export default function ProximoEntrenamientoCard({ entrenamiento }: ProximoEntrenamientoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
@@ -50,13 +57,21 @@ export default function ProximoEntrenamientoCard({ entrenamiento }: ProximoEntre
         className="cursor-pointer rounded-lg border border-line bg-surface p-4"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
               <CalendarDays size={20} strokeWidth={1.75} />
             </span>
-            <h3 className="font-body text-base font-bold text-ink">Próximo entrenamiento</h3>
+            <h3 className="truncate font-body text-base font-bold text-ink">Próximo entrenamiento</h3>
           </div>
-          <ChevronRight size={20} strokeWidth={1.75} className="mt-2 shrink-0 text-text-secondary" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-2">
+            {entrenamiento.respuestaActual && (
+              <StatusBadge
+                label={entrenamiento.respuestaActual.estado === 'confirmado' ? 'Confirmado' : 'No asiste'}
+                tono={entrenamiento.respuestaActual.estado === 'confirmado' ? 'exito' : 'error'}
+              />
+            )}
+            <ChevronRight size={20} strokeWidth={1.75} className="mt-2 text-text-secondary" aria-hidden="true" />
+          </div>
         </div>
 
         <p className="mt-3 font-body text-sm font-medium text-ink">

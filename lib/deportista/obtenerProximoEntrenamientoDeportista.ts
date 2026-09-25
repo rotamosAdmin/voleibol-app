@@ -24,6 +24,14 @@ export type ProximoEntrenamientoDeportista = {
    * deshabilitados), no simular un guardado que no persiste nada.
    */
   eventoId: string | null
+  /**
+   * Respuesta de asistencia ya guardada por el propio deportista para este
+   * evento (issue #437), si la hay — permite precargar el toggle/motivo del
+   * modal y mostrar un `StatusBadge` en la tarjeta en vez de partir siempre
+   * en blanco. `null` tanto si `eventoId` es `null` como si el deportista
+   * nunca ha respondido.
+   */
+  respuestaActual: { estado: 'confirmado' | 'rechazado'; motivo: string | null } | null
 }
 
 const SEMANAS_VENTANA = 6
@@ -145,6 +153,8 @@ export async function obtenerProximoEntrenamientoDeportista(
 
   if (!proximo) return null
 
+  const respuestaActual = await obtenerRespuestaActual(proximo.eventoId, usuarioId)
+
   return {
     fecha: proximo.fecha,
     horaInicio: proximo.horaInicio,
@@ -157,5 +167,29 @@ export async function obtenerProximoEntrenamientoDeportista(
     canchaNombre: proximo.canchaNombre,
     esPuntual: proximo.esPuntual,
     eventoId: proximo.eventoId,
+    respuestaActual,
   }
+}
+
+/**
+ * Respuesta ya guardada del propio deportista para el evento ganador (issue
+ * #437) — solo se consulta una vez, para el evento que ya se ha elegido
+ * como "próximo", no para todos los candidatos descartados.
+ */
+async function obtenerRespuestaActual(
+  eventoId: string | null,
+  usuarioId?: string
+): Promise<ProximoEntrenamientoDeportista['respuestaActual']> {
+  if (!eventoId || !usuarioId) return null
+
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query(
+      `select estado, motivo
+         from asistencias_evento
+        where evento_id = $1 and deportista_id = $2`,
+      [eventoId, usuarioId]
+    )
+    if (rows.length === 0 || rows[0].estado === 'pendiente') return null
+    return { estado: rows[0].estado, motivo: rows[0].motivo }
+  }, usuarioId)
 }

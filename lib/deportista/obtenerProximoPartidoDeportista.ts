@@ -17,6 +17,12 @@ export type ProximoPartidoDeportista = {
   pabellonNombre: string | null
   pabellonDireccion: string | null
   canchaNombre: string | null
+  /**
+   * Respuesta de asistencia ya guardada por el propio deportista para este
+   * partido (issue #437), si la hay — mismo criterio que
+   * `obtenerProximoEntrenamientoDeportista`.
+   */
+  respuestaActual: { estado: 'confirmado' | 'rechazado'; motivo: string | null } | null
 }
 
 const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
@@ -67,6 +73,20 @@ export async function obtenerProximoPartidoDeportista(
     if (rows.length === 0) return null
 
     const p = rows[0]
+
+    let respuestaActual: ProximoPartidoDeportista['respuestaActual'] = null
+    if (usuarioId) {
+      const { rows: respuestas } = await client.query(
+        `select estado, motivo
+           from asistencias_evento
+          where evento_id = $1 and deportista_id = $2`,
+        [p.evento_id, usuarioId]
+      )
+      if (respuestas.length > 0 && respuestas[0].estado !== 'pendiente') {
+        respuestaActual = { estado: respuestas[0].estado, motivo: respuestas[0].motivo }
+      }
+    }
+
     return {
       id: p.id,
       eventoId: p.evento_id,
@@ -83,6 +103,7 @@ export async function obtenerProximoPartidoDeportista(
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,
       pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
       canchaNombre: p.es_local ? p.cancha_nombre : null,
+      respuestaActual,
     }
   }, usuarioId)
 }

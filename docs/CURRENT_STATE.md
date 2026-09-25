@@ -94,13 +94,27 @@ La issue #436 añadió `ProximoPartidoCard`/`DetalleProximoPartidoModal`
 (mismo directorio, mismo criterio de visibilidad en `/design-system`), sobre
 `obtenerProximoPartidoDeportista` (issue #432, ampliada con `eventoId`,
 `tipoLiga`/`categoria` del equipo y el grupo de la competición sincronizada
-enlazada al partido). Solo ofrece "Avisar ausencia" (mismo endpoint que la
-#435, con `estado: 'rechazado'`) — la confirmación en positivo es alcance de
-la #437, todavía abierta. Sin escudos reales de los equipos todavía (issue
-#460, sub-issue de esta misma épica): el hueco usa un icono neutro. La
-pantalla actual descrita arriba sigue siendo la que ve el deportista hasta
-que la #433 monte el layout completo con estos y el resto de componentes de
-la épica.
+enlazada al partido). Sin escudos reales de los equipos todavía (issue #460,
+sub-issue de esta misma épica): el hueco usa un icono neutro.
+
+La issue #437 cerró la confirmación de asistencia: `DetalleProximoPartidoModal`
+ya tiene el mismo toggle "Sí asistiré"/"No puedo ir" + motivo opcional que
+`DetalleProximoEntrenamientoModal` (issue #435) — decisión explícita del
+usuario, apartándose a propósito del mockup `detalleProximoPartido.png`, que
+solo mostraba "Avisar ausencia" sin confirmación en positivo. Ambos
+fetchers (`obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista`)
+devuelven ahora `respuestaActual` (la respuesta ya guardada del propio
+deportista para ese evento, si la hay): las tarjetas muestran un
+`StatusBadge` cuando existe, y el modal correspondiente precarga el
+toggle/motivo con ella para poder modificarla antes del evento — sin esto,
+"modificar la respuesta" solo existía a nivel de `upsert` en
+`registrarRespuestaAsistenciaDeportista` (issue #432), sin ningún punto de
+entrada real en la interfaz. "El entrenador recibe la incidencia en
+Operaciones" queda fuera de esta issue (épica de notificaciones aparte, ver
+`docs/TODO.md`); `respondido_en` ya guarda la fecha/hora de cada respuesta
+para cuando esa comunicación se implemente. La pantalla actual descrita
+arriba sigue siendo la que ve el deportista hasta que la #433 monte el
+layout completo con estos y el resto de componentes de la épica.
 
 ### Archivos principales
 
