@@ -952,3 +952,39 @@ layout completo del dashboard.
   `variante?: 'pildora' | 'subrayado'` (`'pildora'` por defecto, sin cambios
   para el uso existente en `/admin/personas`) — mismo criterio que
   `WeekSelector`/`SelectorPabellonCancha`.
+* public/components/clasificacion.png / detalleClasificacion.png
+  (`ClasificacionCard`/`DetalleClasificacionModal`, issue #442): a
+  diferencia del resto de tarjetas del dashboard, el mockup solo marca "Ver
+  completa" como punto de entrada al modal — el resto de la tarjeta no es
+  interactivo (la propia issue lo pide así, no es una interpretación
+  distinta al criterio de `MiEquipoCard`/`ProximoPartidoCard`). Sin
+  conectividad con el organizador (`clasificaciones` vacío) se sustituye la
+  tarjeta entera por el `EmptyState` "Clasificación no disponible" que pide
+  la issue, no un estado vacío específico. El mockup del modal tiene dos
+  pestañas, "Clasificación" y "Resultados"; los criterios de aceptación de
+  la #442 no piden "Resultados" (solo posición/equipo/puntos/PJ/resaltado/
+  enlace) — decisión explícita del usuario: queda fuera de esta issue, como
+  sub-issue aparte, y el modal no monta ningún `SegmentTabs` mientras solo
+  haya una pestaña funcional. El desplegable "Cadete · Grupo A" del mockup
+  (nota "Preparado para múltiples competiciones" de la propia issue)
+  también decisión explícita del usuario: con más de una clasificación
+  disponible (varios equipos del deportista, o un equipo en varias
+  competiciones) se muestra un `<select>` nativo (mismo estilo que
+  `FilterBar`) para elegir cuál ver; con una sola, texto plano igual que en
+  la tarjeta — la propia tarjeta del mockup no tiene desplegable, solo el
+  modal. Ninguna de las dos pantallas del mockup tiene escudo/color por
+  equipo rival en el modelo de datos (`clasificaciones.equipo_nombre` es
+  texto libre sin id ni imagen, a diferencia de `equipos`/`clubes`): no se
+  inventan colores ni iconos decorativos por fila que el mockup muestra
+  pero el modelo de datos no respalda — la tabla (`TablaClasificacionCompacta`,
+  exportada desde `ClasificacionCard.tsx` y reutilizada por el modal) solo
+  pinta Pos/Equipo/Pts/PJ, con la fila del equipo propio resaltada en verde
+  (`bg-club/10`, texto `text-club` en negrita) — distinta de
+  `components/competiciones/TablaClasificacion.tsx` (issue #363, sobre
+  `DataTable`, con cabecera marfil y columnas PJ/PG/PP): ningún mockup de
+  esta issue reproduce ese estilo de tabla administrativa. La tarjeta
+  recorta a los 5 primeros por posición y añade el equipo propio al final
+  si queda fuera de ese top 5 (sin mockup para ese caso, pero necesario
+  para cumplir el criterio de aceptación "Resaltar el equipo del jugador"
+  cuando no va entre los 5 primeros); el modal muestra la lista completa,
+  sin recorte.
