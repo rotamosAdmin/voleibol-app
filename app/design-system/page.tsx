@@ -29,6 +29,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 
@@ -166,6 +167,29 @@ const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
       { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 3, puntos: 3, partidosJugados: 3, partidosGanados: 1, partidosPerdidos: 2 },
       { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 4, puntos: 0, partidosJugados: 3, partidosGanados: 0, partidosPerdidos: 3 },
     ],
+  },
+]
+
+// Resultados de ejemplo (issue #467, pestaña "Resultados" del mismo modal):
+// mismas competiciones/equipo propio que CLASIFICACION_DEMO, con un
+// partido ganado y otro perdido para mostrar ambos colores, y un tercero
+// `finalizado` sin sets (backfill sin marcador) para el caso "—".
+const RESULTADOS_DEMO: ResultadosDeEquipo[] = [
+  {
+    equipoId: 'demo-equipo',
+    competicionId: 'demo-competicion-1',
+    competicionEtiqueta: 'Cadete · Grupo A',
+    partidos: [
+      { id: 'demo-partido-1', rival: 'A. Sanse', esLocal: true, fechaHora: `${fechaDemo(-2)}T18:00:00+02:00`, setsFavor: 3, setsContra: 1 },
+      { id: 'demo-partido-2', rival: 'Rivas', esLocal: false, fechaHora: `${fechaDemo(-9)}T12:00:00+02:00`, setsFavor: 1, setsContra: 3 },
+      { id: 'demo-partido-3', rival: 'Leganés', esLocal: true, fechaHora: `${fechaDemo(-16)}T18:00:00+02:00`, setsFavor: null, setsContra: null },
+    ],
+  },
+  {
+    equipoId: 'demo-equipo',
+    competicionId: 'demo-competicion-2',
+    competicionEtiqueta: 'Copa Comunidad · Fase final',
+    partidos: [],
   },
 ]
 
@@ -584,10 +608,10 @@ export default function PaginaDesignSystem() {
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">Clasificación</h2>
           <div className="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="max-w-sm">
-              <ClasificacionCard clasificaciones={CLASIFICACION_DEMO} />
+              <ClasificacionCard clasificaciones={CLASIFICACION_DEMO} resultados={RESULTADOS_DEMO} />
             </div>
             <div className="max-w-sm">
-              <ClasificacionCard clasificaciones={[]} />
+              <ClasificacionCard clasificaciones={[]} resultados={[]} />
             </div>
           </div>
         </section>

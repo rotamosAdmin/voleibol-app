@@ -60,10 +60,14 @@ cerrada — ver docs/CURRENT_STATE.md "Partidos (entrenador)"). Solo #348
 (cuadrante) sigue pendiente.
 
 Quedan fuera de esta fase (decidido en el análisis #291): resultado,
-marcador, acta y dorsal de juego. Issue #281 (épica #24, F-005.5) sigue
-pendiente para cuando se construya el acta del partido: el dorsal de
-juego, distinto del `equipo_deportistas.dorsal_camiseta` fijo
-(docs/DATABASE.md), puede variar por partido (p. ej. una cinta adhesiva
+marcador, acta y dorsal de juego. La issue #467 (épica #430) adelantó una
+porción mínima de "resultado, marcador" — `partidos.sets_favor`/
+`sets_contra`, solo el marcador en sets, sincronizado desde `FMVBAdapter` —
+decisión explícita del usuario, sin tocar el resto (puntos por set, acta,
+dorsal de juego). Issue #281 (épica #24, F-005.5) sigue pendiente para
+cuando se construya el acta del partido: el dorsal de juego, distinto del
+`equipo_deportistas.dorsal_camiseta` fijo (docs/DATABASE.md), puede variar
+por partido (p. ej. una cinta adhesiva
 que convierte visualmente el 7 en 17) aunque muchas veces coincida con el
 de camiseta. Necesitará su propia tabla (algo como `partido_dorsales` con
 `partido_id` + `equipo_deportista_id` + `dorsal`), que no existe todavía.

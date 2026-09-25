@@ -160,6 +160,17 @@ export class CompetitionService {
           )
         }
 
+        // Issue #467: marcador en sets, cuando el proveedor lo distingue
+        // (FMVBAdapter) — por partido, a diferencia del bloque de estado de
+        // arriba, porque el marcador varía partido a partido.
+        for (const r of resultados) {
+          if (r.setsFavor == null && r.setsContra == null) continue
+          await client.query(
+            `update partidos set sets_favor = $1, sets_contra = $2 where competicion_id = $3 and external_id = $4`,
+            [r.setsFavor, r.setsContra, competicionId, r.externalId]
+          )
+        }
+
         await client.query('delete from clasificaciones where competicion_id = $1', [competicionId])
         if (clasificacion.length > 0) {
           const { rows: equipoRows } = await client.query<{ nombre: string }>('select nombre from equipos where id = $1', [

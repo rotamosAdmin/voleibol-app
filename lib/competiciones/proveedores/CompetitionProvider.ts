@@ -40,15 +40,22 @@ export type FixtureDTO = {
   lugar: string | null
 }
 
-// DTO de `getResults()`: `partidos` no tiene columna de marcador todavía
-// (docs/schema.sql), así que esto solo distingue el estado del partido
-// (issue #391) — CompetitionService vuelca `estado` directamente en
-// `partidos.estado`. Un adaptador que no distinga más que "jugado o no"
-// (CSVAdapter, ManualAdapter) solo devuelve entradas con estado
-// 'finalizado'; el resto de partidos no cambia de estado en esa sincronización.
+// DTO de `getResults()`: issue #391, solo distingue el estado del partido —
+// CompetitionService vuelca `estado` directamente en `partidos.estado`. Un
+// adaptador que no distinga más que "jugado o no" (CSVAdapter, ManualAdapter)
+// solo devuelve entradas con estado 'finalizado'; el resto de partidos no
+// cambia de estado en esa sincronización.
+//
+// `setsFavor`/`setsContra` (issue #467, `partidos.sets_favor`/`sets_contra`):
+// marcador en sets desde la perspectiva del equipo propio, igual que
+// `FixtureDTO.rival` ya normaliza a esa perspectiva. `undefined`/`null` en
+// ambos si el proveedor no distingue más que el estado (CSVAdapter,
+// ManualAdapter) — CompetitionService no toca las columnas de sets en ese caso.
 export type ResultadoDTO = {
   externalId: string
   estado: EstadoPartido
+  setsFavor?: number | null
+  setsContra?: number | null
 }
 
 // DTO de `getStandings()`: una fila de la clasificación. Mismos campos que

@@ -40,6 +40,7 @@ describe('obtenerDashboardDeportista', () => {
       proximoEntrenamiento: null,
       proximoPartido: null,
       clasificaciones: [],
+      resultados: [],
       mensajeEntrenador: null,
       miEquipo: null,
     })

@@ -52,6 +52,9 @@ type PartidoFMVB = {
   clubVisitanteId: string
   finalizado: boolean
   esAplazado: boolean
+  // Solo presentes (y solo fiables) cuando `finalizado` es true — issue #467.
+  sets_local?: string
+  sets_visitante?: string
 }
 
 type PartidoConJornada = PartidoFMVB & { jornadaNumero: string }
@@ -234,7 +237,20 @@ export class FMVBAdapter implements CompetitionProvider {
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
-      .map((p) => ({ externalId: String(p.id), estado: estadoPartidoFMVB(p) }))
+      .map((p): ResultadoDTO => {
+        const estado = estadoPartidoFMVB(p)
+        if (estado !== 'finalizado') return { externalId: String(p.id), estado }
+
+        const esLocal = p.clubLocalId === miClubId
+        const setsLocal = numeroONulo(p.sets_local)
+        const setsVisitante = numeroONulo(p.sets_visitante)
+        return {
+          externalId: String(p.id),
+          estado,
+          setsFavor: esLocal ? setsLocal : setsVisitante,
+          setsContra: esLocal ? setsVisitante : setsLocal,
+        }
+      })
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {

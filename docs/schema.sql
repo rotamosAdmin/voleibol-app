@@ -1959,6 +1959,8 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "external_id" "text",
     "origen" "text" DEFAULT 'manual'::"text" NOT NULL,
     "direccion" "text",
+    "sets_favor" integer,
+    "sets_contra" integer,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
