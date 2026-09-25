@@ -23,11 +23,11 @@ import { borrarUsuarioDePrueba } from './seedUsuarios'
 /**
  * Borra un equipo de prueba, junto con todo lo que impediría borrarlo por FK
  * ON DELETE RESTRICT (eventos —de donde cuelgan sesiones y partidos—,
- * horarios_planificados, equipo_jugadores). El resto de dependientes
+ * horarios_planificados, equipo_deportistas). El resto de dependientes
  * (historial_balones, historial_reasignaciones, historial_cancelaciones,
- * incidencias con sesion_id/partido_id, equipo_jugador_posiciones,
+ * incidencias con sesion_id/partido_id, equipo_deportista_posiciones,
  * horarios_ocurrencias_canceladas) caen solos vía ON DELETE CASCADE al
- * borrar eventos/horarios_planificados/equipo_jugadores.
+ * borrar eventos/horarios_planificados/equipo_deportistas.
  *
  * Se borra `horarios_planificados` ANTES que `eventos`, y se
  * reintenta ante un 23503 (foreign_key_violation): varios ficheros de test
@@ -52,7 +52,7 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
         // ahora (partidos.evento_id ON DELETE CASCADE), mismo motivo — basta
         // con borrar eventos.
         await client.query('delete from eventos where equipo_id = $1', [equipoId])
-        await client.query('delete from equipo_jugadores where equipo_id = $1', [equipoId])
+        await client.query('delete from equipo_deportistas where equipo_id = $1', [equipoId])
         await client.query('delete from equipos where id = $1', [equipoId])
       })
       return

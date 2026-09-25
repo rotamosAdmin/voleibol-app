@@ -43,12 +43,12 @@ export default async function PaginaPersonas() {
                   coalesce(eq.temporadas, '{}') as temporadas
              from usuarios u
              join personas p on p.id = u.persona_id
-             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
              left join lateral (
                select array_agg(distinct e.nombre order by e.nombre) as equipos,
                       array_agg(distinct e.categoria) as categorias,
                       array_agg(distinct t.nombre) as temporadas
-                 from equipo_jugadores ej
+                 from equipo_deportistas ej
                  join equipos e on e.id = ej.equipo_id
                  join temporadas t on t.id = e.temporada_id
                 where ej.persona_id = p.id and ej.fecha_baja is null
@@ -74,15 +74,15 @@ export default async function PaginaPersonas() {
              from familias f
              left join lateral (
                select array_agg(distinct ph.nombre order by ph.nombre) as hijos
-                 from familiares_jugador fj
-                 join personas ph on ph.id = fj.persona_jugador_id
+                 from familiares_deportista fj
+                 join personas ph on ph.id = fj.persona_deportista_id
                 where fj.familia_id = f.id
              ) hi on true
              left join lateral (
                select array_agg(distinct e.nombre order by e.nombre) as equipos,
                       array_agg(distinct t.nombre) as temporadas
-                 from familiares_jugador fj
-                 join equipo_jugadores ej on ej.persona_id = fj.persona_jugador_id and ej.fecha_baja is null
+                 from familiares_deportista fj
+                 join equipo_deportistas ej on ej.persona_id = fj.persona_deportista_id and ej.fecha_baja is null
                  join equipos e on e.id = ej.equipo_id
                  join temporadas t on t.id = e.temporada_id
                 where fj.familia_id = f.id
@@ -127,10 +127,10 @@ export default async function PaginaPersonas() {
           }
         })
 
-        const { rows: jugadoresDisponibles } = await client.query<{ id: string; nombre: string }>(
+        const { rows: deportistasDisponibles } = await client.query<{ id: string; nombre: string }>(
           `select p.id, p.nombre
              from personas p
-             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'jugador'
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
             order by p.nombre`
         )
 
@@ -148,13 +148,13 @@ export default async function PaginaPersonas() {
             order by p.nombre`
         )
 
-        return { entrenadores, deportistas, familias, jugadoresDisponibles, personasVinculables, error: null as { message: string } | null }
+        return { entrenadores, deportistas, familias, deportistasDisponibles, personasVinculables, error: null as { message: string } | null }
       }, usuarioId)
     : {
         entrenadores: [] as Entrenador[],
         deportistas: [] as Deportista[],
         familias: [] as Familia[],
-        jugadoresDisponibles: [] as { id: string; nombre: string }[],
+        deportistasDisponibles: [] as { id: string; nombre: string }[],
         personasVinculables: [] as { id: string; nombre: string; email: string }[],
         error: null as { message: string } | null,
       }
@@ -164,7 +164,7 @@ export default async function PaginaPersonas() {
       entrenadoresIniciales={datos.entrenadores}
       deportistasIniciales={datos.deportistas}
       familiasIniciales={datos.familias}
-      jugadoresDisponibles={datos.jugadoresDisponibles ?? []}
+      deportistasDisponibles={datos.deportistasDisponibles ?? []}
       personasVinculables={datos.personasVinculables ?? []}
       error={datos.error?.message ?? null}
     />

@@ -253,7 +253,7 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
   })
 
   // Issue #357: las 5 tablas del modelo de datos de Competiciones nacen sin
-  // ningún consumidor todavía (ni admin #359 ni Entrenador/Jugador/Familia
+  // ningún consumidor todavía (ni admin #359 ni Entrenador/Deportista/Familia
   // #363 existen aún) — mismo criterio deny-all que el resto de este bloque.
   // proveedores_competicion ya trae sembrada la fila 'manual' en la propia
   // migración, así que no hace falta insertarla aquí.

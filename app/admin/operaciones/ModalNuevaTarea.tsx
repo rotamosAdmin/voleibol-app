@@ -20,7 +20,7 @@ type ModalNuevaTareaProps = {
  * decisión del análisis #290 ("cada tipo nuevo recibe pantalla propia, no
  * un formulario genérico compartido"), reutilizando FormField/PrimaryButton
  * dentro del Modal que abre OperacionesExplorer, mismo patrón que
- * FormularioEntrenador/FormularioJugador en app/admin/personas.
+ * FormularioEntrenador/FormularioDeportista en app/admin/personas.
  */
 export default function ModalNuevaTarea({ onCreada }: ModalNuevaTareaProps) {
   const [descripcion, setDescripcion] = useState('')

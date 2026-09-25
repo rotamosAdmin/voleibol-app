@@ -13,7 +13,7 @@ import Modal from '@/components/ui/Modal'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { formatoFecha } from '@/lib/formatoFecha'
 import FormularioEntrenador from './FormularioEntrenador'
-import FormularioJugador from './FormularioJugador'
+import FormularioDeportista from './FormularioDeportista'
 import FormularioFamilia from './FormularioFamilia'
 import { type PersonaVinculable } from './SelectorPersonaExistente'
 import { alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from './actions'
@@ -78,7 +78,7 @@ type PersonasExplorerProps = {
   entrenadoresIniciales: Entrenador[]
   deportistasIniciales: Deportista[]
   familiasIniciales: Familia[]
-  jugadoresDisponibles: { id: string; nombre: string }[]
+  deportistasDisponibles: { id: string; nombre: string }[]
   personasVinculables: PersonaVinculable[]
   error: string | null
 }
@@ -116,7 +116,7 @@ export default function PersonasExplorer({
   entrenadoresIniciales,
   deportistasIniciales,
   familiasIniciales,
-  jugadoresDisponibles,
+  deportistasDisponibles,
   personasVinculables,
   error,
 }: PersonasExplorerProps) {
@@ -417,7 +417,7 @@ export default function PersonasExplorer({
         { id: 'equipo', etiqueta: 'Equipo', opciones: opcionesDe(deportistasIniciales.flatMap((d) => d.equipos), 'Todos') },
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
       ],
-      formulario: <FormularioJugador />,
+      formulario: <FormularioDeportista />,
     },
     familias: {
       botonLabel: 'Nueva familia',
@@ -429,7 +429,7 @@ export default function PersonasExplorer({
         { id: 'temporada', etiqueta: 'Temporada', opciones: opcionesDe(familiasIniciales.flatMap((f) => f.temporadas), 'Todas') },
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
       ],
-      formulario: <FormularioFamilia jugadoresDisponibles={jugadoresDisponibles} personasVinculables={personasVinculables} />,
+      formulario: <FormularioFamilia deportistasDisponibles={deportistasDisponibles} personasVinculables={personasVinculables} />,
     },
   } as const
 

@@ -6,12 +6,12 @@ import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
  * Techdebt #412 (auditoría #402, Fase 2): motor de datos compartido por las
  * 3 pantallas que arman "la semana con overlay de estado real" —
  * `app/admin/cuadrante`, `app/entrenador/cuadrante` y
- * `lib/calendario/obtenerSemanaEntrenamientos.ts` (jugador/familia) —, hasta
+ * `lib/calendario/obtenerSemanaEntrenamientos.ts` (deportista/familia) —, hasta
  * ahora tres implementaciones paralelas del mismo algoritmo. Lo que NO se
  * unifica aquí a propósito, porque diverge de verdad entre pantallas y no es
  * duplicación: el origen de los entrenamientos puntuales (admin lee
  * `sesiones`/`eventos` a mano con incidencias/balones perdidos; entrenador y
- * jugador/familia usan la RPC `cuadrante_entrenamientos_puntuales`), los
+ * deportista/familia usan la RPC `cuadrante_entrenamientos_puntuales`), los
  * partidos (solo admin/entrenador), los filtros de pabellón/cancha/entrenador
  * (solo admin/entrenador), el hueco-libre y el objetivo de pareja fusionada
  * para las acciones de cancelar/deshacer (solo entrenador), y el montaje de
@@ -47,13 +47,13 @@ export function lunesDeLaSemana(fechaISO: string): string {
  * propia todavía.
  *
  * `equipoIds`: `null`/`undefined` = todos los equipos (admin, entrenador);
- * un array = solo esos equipos (jugador/familia, issue #328).
+ * un array = solo esos equipos (deportista/familia, issue #328).
  *
  * `filtrarVisibilidadEntrenador`: replica a mano las 2 policies de SELECT de
  * `sesiones` (ver `app/entrenador/sesion/[id]/page.tsx`) — un entrenador
  * cualquiera solo ve, de las sesiones ya materializadas, las suyas
  * (asignado/real) o las de un equipo donde es segundo. Solo lo necesita
- * `app/entrenador/cuadrante`; admin ya tiene acceso completo y jugador/familia
+ * `app/entrenador/cuadrante`; admin ya tiene acceso completo y deportista/familia
  * no tiene acciones que proteger.
  */
 export async function obtenerHorariosYEstadoReal(
@@ -172,7 +172,7 @@ export async function mapaNombresEntrenadores(
  * acciones de cancelar/deshacer (`app/entrenador/cuadrante`): hueco libre,
  * el objetivo de la pareja fusionada, y los datos para el email de
  * hueco liberado/ocupado (issue #99). Sin él, se devuelve el subconjunto de
- * solo lectura que usan admin y jugador/familia.
+ * solo lectura que usan admin y deportista/familia.
  */
 export function entradasRecurrentesDelDia(
   fecha: string,

@@ -14,7 +14,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
-import { POSICIONES } from '@/lib/posicionesJugador'
+import { POSICIONES } from '@/lib/posicionesDeportista'
 
 export type DatosFichaDeportista = {
   deportista: {

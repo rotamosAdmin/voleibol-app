@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import PaginaPartidosEntrenador from '@/app/entrenador/partido/page'
-import PaginaJugador from '@/app/jugador/page'
+import PaginaDeportista from '@/app/deportista/page'
 import PaginaFamilia from '@/app/familia/page'
 import { crearSesion } from '@/lib/auth/sesion'
 import { construirCookieSesion } from '../setup/peticionComo'
@@ -93,35 +93,35 @@ describe('PaginaPartidosEntrenador — bloque Clasificación', () => {
   })
 })
 
-describe('PaginaJugador — bloque Posición', () => {
+describe('PaginaDeportista — bloque Posición', () => {
   it('con equipo pero sin competición enlazada, muestra el EmptyState de "sin clasificación"', async () => {
-    const email = `jugador-${randomUUID()}@test.local`
-    const usuarioId = await crearPerfilDePrueba(email, { rol: 'jugador' })
+    const email = `deportista-${randomUUID()}@test.local`
+    const usuarioId = await crearPerfilDePrueba(email, { rol: 'deportista' })
     usuariosCreados.push(usuarioId)
     const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
-    const equipoId = await crearEquipoDePrueba(`Equipo jugador ${randomUUID()}`)
-    await admin.from('equipo_jugadores').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
+    const equipoId = await crearEquipoDePrueba(`Equipo deportista ${randomUUID()}`)
+    await admin.from('equipo_deportistas').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
 
-    const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaJugador())
+    const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaDeportista())
 
     expect(contieneTexto(elemento, 'Sin clasificación')).toBe(true)
   })
 
   it('con clasificación sincronizada, la muestra', async () => {
-    const email = `jugador-${randomUUID()}@test.local`
-    const usuarioId = await crearPerfilDePrueba(email, { rol: 'jugador' })
+    const email = `deportista-${randomUUID()}@test.local`
+    const usuarioId = await crearPerfilDePrueba(email, { rol: 'deportista' })
     usuariosCreados.push(usuarioId)
     const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
-    const nombreEquipo = `Equipo jugador ${randomUUID()}`
+    const nombreEquipo = `Equipo deportista ${randomUUID()}`
     const equipoId = await crearEquipoDePrueba(nombreEquipo)
-    await admin.from('equipo_jugadores').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
-    await crearCompeticionConClasificacion(equipoId, 'Liga jugador', [
+    await admin.from('equipo_deportistas').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
+    await crearCompeticionConClasificacion(equipoId, 'Liga deportista', [
       { equipoNombre: nombreEquipo, equipoId, posicion: 4, puntos: 6 },
     ])
 
-    const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaJugador())
+    const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaDeportista())
 
-    expect(contieneTexto(elemento, 'Liga jugador')).toBe(true)
+    expect(contieneTexto(elemento, 'Liga deportista')).toBe(true)
   })
 })
 
@@ -138,14 +138,14 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
-    await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'jugador' })
+    await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'deportista' })
 
     const equipoId = await crearEquipoDePrueba(`Equipo hijo ${randomUUID()}`)
-    await admin.from('equipo_jugadores').insert({ persona_id: hijo.id, equipo_id: equipoId })
+    await admin.from('equipo_deportistas').insert({ persona_id: hijo.id, equipo_id: equipoId })
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
-    await admin.from('familiares_jugador').insert({ familia_id: familia!.id, persona_jugador_id: hijo.id })
+    await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
 
     const elemento = await comoPersonaDePrueba(tutorUsuarioId, () => PaginaFamilia())
 
@@ -164,18 +164,18 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
-    await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'jugador' })
+    await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'deportista' })
 
     const nombreEquipo = `Equipo hijo ${randomUUID()}`
     const equipoId = await crearEquipoDePrueba(nombreEquipo)
-    await admin.from('equipo_jugadores').insert({ persona_id: hijo.id, equipo_id: equipoId })
+    await admin.from('equipo_deportistas').insert({ persona_id: hijo.id, equipo_id: equipoId })
     await crearCompeticionConClasificacion(equipoId, 'Liga familia', [
       { equipoNombre: nombreEquipo, equipoId, posicion: 2, puntos: 9 },
     ])
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
-    await admin.from('familiares_jugador').insert({ familia_id: familia!.id, persona_jugador_id: hijo.id })
+    await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
 
     const elemento = await comoPersonaDePrueba(tutorUsuarioId, () => PaginaFamilia())
 

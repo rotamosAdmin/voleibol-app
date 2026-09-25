@@ -47,7 +47,7 @@ export async function POST(peticion: Request) {
     // invitaciones chocaran. Persona (nombre) y usuario (email/credenciales)
     // se crean juntos aquí porque esta ruta siempre da de alta a alguien con
     // login (admin/entrenador, issue #247) — invitar a una persona sin
-    // usuario (familia/jugador) no pasa por aquí.
+    // usuario (familia/deportista) no pasa por aquí.
     const resultado = await conTransaccion(async (client) => {
       const esAdmin = await comprobarEsAdmin(client)
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null }

@@ -39,14 +39,14 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
 }
 
 /**
- * Ficha como jugador de un equipo a una persona que hoy es tutora pero no
- * jugadora (issue #304, sentido inverso de vincular una persona existente) —
- * añade el rol `jugador` (si no lo tenía ya) y da de alta en `equipo_jugadores`
- * en la misma transacción, mismo insert que `añadirJugadorAEquipo` de la
+ * Ficha como deportista de un equipo a una persona que hoy es tutora pero no
+ * deportista (issue #304, sentido inverso de vincular una persona existente) —
+ * añade el rol `deportista` (si no lo tenía ya) y da de alta en `equipo_deportistas`
+ * en la misma transacción, mismo insert que `añadirDeportistaAEquipo` de la
  * ficha de equipo. A partir de aquí ya aparece en el selector "Añadir
- * jugador" de cualquier otro equipo, sin duplicar ese mecanismo.
+ * deportista" de cualquier otro equipo, sin duplicar ese mecanismo.
  */
-export async function ficharComoJugador(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
+export async function ficharComoDeportista(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -58,11 +58,11 @@ export async function ficharComoJugador(personaId: string, equipoId: string): Pr
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query(
-        `insert into persona_roles (persona_id, rol, club_id) values ($1, 'jugador', club_unico_id())
+        `insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())
          on conflict (persona_id, rol, club_id) do nothing`,
         [personaId]
       )
-      await client.query('insert into equipo_jugadores (persona_id, equipo_id) values ($1, $2)', [personaId, equipoId])
+      await client.query('insert into equipo_deportistas (persona_id, equipo_id) values ($1, $2)', [personaId, equipoId])
       return true
     }, usuarioId)
 

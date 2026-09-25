@@ -16,13 +16,13 @@ export default async function PaginaInicio() {
     redirect('/entrenador')
   }
 
-  // jugador/tutor no son excluyentes entre sí (issue #305): una persona con
-  // ambos roles aterriza aquí en jugador por defecto, pero conserva acceso
-  // a /familia mediante las tabs que jugador/familia layout muestran cuando
+  // deportista/tutor no son excluyentes entre sí (issue #305): una persona con
+  // ambos roles aterriza aquí en deportista por defecto, pero conserva acceso
+  // a /familia mediante las tabs que deportista/familia layout muestran cuando
   // detectan el rol doble — este orden es solo el de aterrizaje, no expulsa
   // del otro rol.
-  if (tieneRol(identidad, 'jugador')) {
-    redirect('/jugador')
+  if (tieneRol(identidad, 'deportista')) {
+    redirect('/deportista')
   }
 
   if (tieneRol(identidad, 'tutor')) {

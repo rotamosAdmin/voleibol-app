@@ -480,7 +480,7 @@ describe('PaginaTemporadas (admin, issue #263)', () => {
 })
 
 describe('PaginaDetalleTemporada (admin, issue #263)', () => {
-  it('un admin ve los equipos de la temporada y los agregados no duplican jugadores ni entrenadores', async () => {
+  it('un admin ve los equipos de la temporada y los agregados no duplican deportistas ni entrenadores', async () => {
     const idPrincipal = (
       await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
     ).data!.id as string
@@ -502,19 +502,19 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
 
     const { data: persona } = await admin
       .from('personas')
-      .insert({ nombre: `Jugador de prueba ${randomUUID()}` })
+      .insert({ nombre: `Deportista de prueba ${randomUUID()}` })
       .select('id')
       .single()
-    await admin.from('persona_roles').insert({ persona_id: persona!.id, rol: 'jugador' })
-    await admin.from('equipo_jugadores').insert({ equipo_id: equipoId, persona_id: persona!.id })
+    await admin.from('persona_roles').insert({ persona_id: persona!.id, rol: 'deportista' })
+    await admin.from('equipo_deportistas').insert({ equipo_id: equipoId, persona_id: persona!.id })
 
     const elemento = await accionComo('admin', () =>
       PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) })
     )
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
-    // Un único equipo, un único jugador de alta y un único entrenador —
+    // Un único equipo, un único deportista de alta y un único entrenador —
     // los `join`/`count(distinct …)` de la página no deben multiplicar
-    // estas cifras (p. ej. al cruzar con equipo_jugadores).
+    // estas cifras (p. ej. al cruzar con equipo_deportistas).
     expect(contieneTexto(elemento, '1')).toBe(true)
   })
 

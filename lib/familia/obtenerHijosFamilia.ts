@@ -18,10 +18,10 @@ export type HijoFamilia = {
 /**
  * Hijos vinculados a la familia de un tutor (issue #251; unidad familiar
  * desde la issue #302) y los equipos en los que cada uno tiene alta activa
- * — mismo criterio que `lib/jugador/obtenerFichaJugador.ts`. El JOIN
+ * — mismo criterio que `lib/deportista/obtenerFichaDeportista.ts`. El JOIN
  * resuelve primero la familia del tutor vía `familia_tutores` y de ahí sus
- * hijos vía `familiares_jugador`: es la comprobación explícita que exige la
- * issue (un tutor nunca ve un jugador que no esté vinculado a su familia),
+ * hijos vía `familiares_deportista`: es la comprobación explícita que exige la
+ * issue (un tutor nunca ve un deportista que no esté vinculado a su familia),
  * sin depender de RLS (decorativo sobre `lib/db/`, ver docs/DATABASE.md).
  * Como los hijos cuelgan de la familia y no del tutor, dos tutores de la
  * misma familia ven siempre los mismos sin depender de que cada uno se haya
@@ -37,8 +37,8 @@ export async function obtenerHijosFamilia(personaTutorId: string): Promise<HijoF
     }>(
       `select p.id, p.nombre, p.fecha_nacimiento
          from familia_tutores ft
-         join familiares_jugador fj on fj.familia_id = ft.familia_id
-         join personas p on p.id = fj.persona_jugador_id
+         join familiares_deportista fj on fj.familia_id = ft.familia_id
+         join personas p on p.id = fj.persona_deportista_id
         where ft.persona_id = $1
         order by p.nombre`,
       [personaTutorId]
@@ -54,7 +54,7 @@ export async function obtenerHijosFamilia(personaTutorId: string): Promise<HijoF
         genero: string | null
       }>(
         `select eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero
-           from equipo_jugadores ej
+           from equipo_deportistas ej
            join equipos eq on eq.id = ej.equipo_id
           where ej.persona_id = $1 and ej.fecha_baja is null
           order by eq.nombre`,

@@ -22,7 +22,7 @@ type BottomNavProps = {
  * (useHrefActivo) para no duplicar estado de navegación.
  */
 // Columnas por nº de items — solo Entrenador usa 4 hoy (docs/DESIGN.md
-// §BottomNavigation); jugador/tutor con doble rol (issue #305) usa 2. Mapa
+// §BottomNavigation); deportista/tutor con doble rol (issue #305) usa 2. Mapa
 // de clases literales porque Tailwind no genera `grid-cols-${n}` dinámico.
 const COLUMNAS: Record<number, string> = {
   2: 'grid-cols-2',

@@ -10,7 +10,7 @@ export type Rol =
   | 'responsable_material'
   | 'entrenador'
   | 'tutor'
-  | 'jugador'
+  | 'deportista'
 
 export type IdentidadUsuario = {
   usuarioId: string

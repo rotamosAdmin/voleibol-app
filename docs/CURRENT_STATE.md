@@ -42,18 +42,18 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
-## Rol jugador
+## Rol deportista
 
 **Estado:** Implementado
 
 ### Incluye
 
-- Alta de jugador desde Admin por invitación por email (mismo mecanismo de
+- Alta de deportista desde Admin por invitación por email (mismo mecanismo de
   token de un solo uso que entrenador/admin)
 - Login propio, sin distinción por edad
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
   nacimiento) y el/los equipo(s) con alta activa
-- Calendario (`/jugador/calendario`, issue #328, Fase 3 del análisis #239):
+- Calendario (`/deportista/calendario`, issue #328, Fase 3 del análisis #239):
   vista semanal de los entrenamientos de tus equipos (`WeekGrid`/
   `TrainingCard`, mismo criterio que Cuadrante), sin acciones — solo lectura.
   Sigue leyendo `horarios_planificados` (el patrón recurrente, siempre
@@ -61,33 +61,33 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   existe sesión materializada, porque `eventos` solo tiene fila para HOY y
   solo si el entrenador ya visitó su Inicio (`lib/generarSesiones.ts`) — los
   días futuros no tendrían datos si se leyera `eventos` a secas
-- Vista de inicio con doble rol (issue #305): una persona jugador y tutor a
-  la vez ya no es expulsada de `/familia` al entrar en `/jugador` ni
+- Vista de inicio con doble rol (issue #305): una persona deportista y tutor a
+  la vez ya no es expulsada de `/familia` al entrar en `/deportista` ni
   viceversa — ambas rutas siguen siendo independientes. `TopTabs`
   (desktop)/`BottomNav` (móvil) muestran siempre "Mis equipos"/"Calendario"
   (issue #328) y añaden "Familia" solo si detectan el rol doble, para moverse
-  entre las dos. `app/page.tsx` sigue aterrizando en `/jugador` por defecto
-  (prioridad `jugador` > `tutor`) sin preferencia persistida — decisión
+  entre las dos. `app/page.tsx` sigue aterrizando en `/deportista` por defecto
+  (prioridad `deportista` > `tutor`) sin preferencia persistida — decisión
   acordada con el usuario
 
 ### En marcha — épica #430 (rediseño del dashboard del deportista)
 
-Rediseño completo de `/jugador` sobre un mockup propio (`VistaJugador_Desktop.png`/
-`VistaJugador_Mobile.png` en `public/Mocks/Player`). La issue #432 solo
+Rediseño completo de `/deportista` sobre un mockup propio (`VistaDeportista_Desktop.png`/
+`VistaDeportista_Mobile.png` en `public/Mocks/Player`). La issue #432 solo
 construyó la capa de datos (`lib/deportista/`, sin interfaz todavía):
 próximo entrenamiento/partido, calendario de partidos, mensaje vigente del
 entrenador (primer consumo real de `mensajes_equipo`, issue #431) y
 alta/actualización de la respuesta de asistencia (primer consumo real de
 `asistencias_evento`, issue #431). La pantalla actual descrita arriba sigue
-siendo la que ve el jugador hasta que una feature posterior de la propia
+siendo la que ve el deportista hasta que una feature posterior de la propia
 épica monte la interfaz sobre estos servicios.
 
 ### Archivos principales
 
-- `app/api/jugadores/route.ts`
+- `app/api/deportistas/route.ts`
 - `app/admin/personas` (pestaña Deportistas)
-- `app/jugador`
-- `lib/jugador/obtenerFichaJugador.ts`
+- `app/deportista`
+- `lib/deportista/obtenerFichaDeportista.ts`
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/familia/calendario`)
 - `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard, sin interfaz todavía)
 
@@ -100,22 +100,22 @@ siendo la que ve el jugador hasta que una feature posterior de la propia
 ### Incluye
 
 - Alta de tutor desde Admin por invitación por email (mismo mecanismo de
-  token de un solo uso que entrenador/admin/jugador). El alta crea también
+  token de un solo uso que entrenador/admin/deportista). El alta crea también
   la unidad familiar (`familias`) del tutor, lo vincula como su contacto
-  principal (`familia_tutores`) y vincula uno o varios jugadores ya
-  existentes a esa familia (`familiares_jugador`, issue #302)
+  principal (`familia_tutores`) y vincula uno o varios deportistas ya
+  existentes a esa familia (`familiares_deportista`, issue #302)
 - Login propio
 - Pantalla mínima tras iniciar sesión: hijos vinculados a su familia y
-  el/los equipo(s) con alta activa de cada uno; nunca se ve un jugador no
+  el/los equipo(s) con alta activa de cada uno; nunca se ve un deportista no
   vinculado a la familia del tutor
 - El rol se llamaba `familia` hasta la issue #302 — renombrado a `tutor`
   para no confundirlo con la unidad familiar, que ahora es su propia tabla
 - Calendario (`/familia/calendario`, issue #328, Fase 3 del análisis #239):
-  igual que el calendario de jugador, pero de los equipos de todos los hijos
+  igual que el calendario de deportista, pero de los equipos de todos los hijos
   vinculados (deduplicados si comparten equipo) — mismo criterio de lectura
   desde `horarios_planificados` con superposición de `eventos`/`sesiones`
-- Vista de inicio con doble rol (tutor + jugador a la vez): ver nota de la
-  issue #305 en "Rol jugador" — mismas tabs, misma regla de aterrizaje
+- Vista de inicio con doble rol (tutor + deportista a la vez): ver nota de la
+  issue #305 en "Rol deportista" — mismas tabs, misma regla de aterrizaje
 
 ### Archivos principales
 
@@ -123,7 +123,7 @@ siendo la que ve el jugador hasta que una feature posterior de la propia
 - `app/admin/personas` (pestaña Familias)
 - `app/familia`
 - `lib/familia/obtenerHijosFamilia.ts`
-- `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/jugador/calendario`)
+- `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/deportista/calendario`)
 
 ---
 
@@ -372,9 +372,9 @@ duración usada para posicionar la tarjeta es una estimación fija
 - CRUD completo
 - Horarios planificados
 - Entrenadores principales y secundarios
-- Alta/baja de jugadores por equipo, con dorsal de camiseta y posiciones de
-  juego editables por jugador (issue #281, épica #24 F-005.5) — una jugadora
-  o jugador puede tener varias posiciones, una marcada como principal
+- Alta/baja de deportistas por equipo, con dorsal de camiseta y posiciones de
+  juego editables por deportista (issue #281, épica #24 F-005.5) — un
+  deportista puede tener varias posiciones, una marcada como principal
 
 ---
 
@@ -398,7 +398,7 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Detalle (`/admin/temporadas/[id]`): equipos con esa `temporada_id`
   (nombre/categoría/género, enlazando a
   `app/admin/temporadas/[id]/equipos/[equipoId]`, issue #362) más
-  agregados (nº equipos, nº jugadores distintos con alta activa, nº
+  agregados (nº equipos, nº deportistas distintos con alta activa, nº
   entrenadores distintos); cabecera "Equipos de la temporada" con acción
   "Ver todos" hacia `/admin/temporadas/[id]/equipos` (índice con alta y
   filtros, antigua sección `/admin/equipos` — retirada de `AdminSidebar`/
@@ -467,9 +467,9 @@ datos en #357, `CompetitionService`/adaptadores en #358, `FMVBAdapter` (con
 acceso real a la API de la Federación Madrileña de Voleibol) en #360.
 Cierre de temporada con histórico inmutable en #361 (ver sección
 "Temporadas" más arriba) — oculta "Sincronizar ahora" para las competiciones
-de una temporada cerrada. Clasificación visible para Entrenador/Jugador/
+de una temporada cerrada. Clasificación visible para Entrenador/Deportista/
 Familia en #363 (cierra el análisis #356) — ver sección "Clasificación
-(Entrenador/Jugador/Familia)" más abajo.
+(Entrenador/Deportista/Familia)" más abajo.
 
 Sección "Competiciones" dentro de `/admin/temporadas/[id]`
 (`CompeticionesDeTemporada`) — mismo patrón que "Partidos": sin ruta ni
@@ -512,12 +512,12 @@ temporada:
 
 ---
 
-## Clasificación (Entrenador/Jugador/Familia)
+## Clasificación (Entrenador/Deportista/Familia)
 
 **Estado:** Implementado (issue #363, cierra el análisis #356) — cierra el
 círculo de consumo de `clasificaciones`, hasta ahora solo visible para Admin
 (`ModalCompeticion`, ver sección anterior). Solo lectura, sin acciones —
-mismo criterio que el calendario de jugador (#328).
+mismo criterio que el calendario de deportista (#328).
 
 `lib/competiciones/obtenerClasificaciones.ts` resuelve las competiciones
 enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
@@ -528,7 +528,7 @@ compartida por los tres roles, mismo patrón que
 - **Entrenador**: bloque "Clasificación" en `/entrenador/partido` (no en
   Inicio — esa pantalla es de consulta diaria; Clasificación, como Partidos
   #347, es puntual). Columnas completas (#, Equipo, Puntos, PJ, PG, PP).
-- **Jugador**: bloque "Posición" en `/jugador` (Inicio), justo debajo de
+- **Deportista**: bloque "Posición" en `/deportista` (Inicio), justo debajo de
   "Mis equipos". Mismas columnas completas.
 - **Familia**: bloque "Clasificación" simplificado (solo # y Puntos, sin
   PJ/PG/PP) debajo de los equipos de cada hijo en `/familia` — un bloque por
@@ -536,7 +536,7 @@ compartida por los tres roles, mismo patrón que
   sincronizada todavía.
 
 Fila del equipo propio en negrita/`text-club` en los tres casos. Entrenador
-y Jugador muestran siempre el bloque, con `EmptyState` compacto si no hay
+y Deportista muestran siempre el bloque, con `EmptyState` compacto si no hay
 clasificación todavía; Familia omite el bloque por completo para un hijo sin
 clasificación sincronizada, para no repetir el mismo `EmptyState` una vez
 por cada hijo cuando la familia tiene varios.
@@ -577,7 +577,7 @@ por cada hijo cuando la familia tiene varios.
 **Estado:** Implementado
 
 Módulo único (`/admin/personas`, issue #276, épica #24 F-005.1) que
-sustituye a las antiguas pantallas separadas de Entrenadores, Jugadores y
+sustituye a las antiguas pantallas separadas de Entrenadores, Deportistas y
 Familias:
 
 - Pestañas Entrenadores / Deportistas / Familias (mismo buscador, cambia el
@@ -588,7 +588,7 @@ Familias:
   usa `DataCard` en variante compacta (issue #283, épica #24 F-005.5)
 - Alta contextual por pestaña ("+ Nuevo entrenador"/"+ Nuevo deportista"/
   "+ Nueva familia"), reutilizando sin cambios los flujos de invitación por
-  email ya existentes (`POST /api/entrenadores`, `/api/jugadores`,
+  email ya existentes (`POST /api/entrenadores`, `/api/deportistas`,
   `/api/familias` — invitación de familia vincula en el mismo alta uno o
   varios deportistas ya existentes)
 - Editar nombre/email de login/teléfono/DNI/email de contacto/dirección,
@@ -600,8 +600,8 @@ Familias:
   obligatorio y único (valida duplicados); el de contacto es opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `incidencias.reportado_por`) — Deportistas muestra "—", sin relación
-  incidencia↔jugador todavía
-- Alimenta la lista de "jugadores disponibles" para fichar por equipo
+  incidencia↔deportista todavía
+- Alimenta la lista de "deportistas disponibles" para fichar por equipo
   (ficha de equipo, Admin)
 - En las tres pestañas, tanto la fila/tarjeta (`ChevronRight`, prop
   `filaHref` de `DataTable`) como el lápiz de acciones rápidas llevan a la
@@ -676,15 +676,15 @@ la ficha de Entrenador):
   equipo con alta más reciente si hay varias, preview de Historial
   deportivo con "Ver todo", Relación familiar, Administración) /
   **Equipos** (todos los equipos con alta activa) / **Historial** (tabla
-  completa temporada/equipo/categoría/dorsal vía `equipo_jugadores` +
+  completa temporada/equipo/categoría/dorsal vía `equipo_deportistas` +
   `equipos` + `temporadas`, orden descendente) / **Familia** (tutores vía
-  `familia_tutores` + `familiares_jugador` con teléfono/email, y
+  `familia_tutores` + `familiares_deportista` con teléfono/email, y
   hermanos/familiares — enlazados a su propia ficha solo si tienen
   `usuario` propio)
 - Licencia federativa, datos físicos (altura, diestro/zurdo), Rendimiento
   (sin sistema de estadísticas individuales) y la nota "Observaciones" del
   mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco
-  hay columna de parentesco (Madre/Padre) en `familiares_jugador`
+  hay columna de parentesco (Madre/Padre) en `familiares_deportista`
 
 ### Ficha de familia
 
@@ -715,7 +715,7 @@ contacto principal, en vez de los de una única persona.
   fuera de alcance: no hay tabla que los respalde
 - `app/admin/personas/deportistas/[id]/FichaDeportista.tsx` (bloque
   "Relación familiar"/"Familia") ya leía tutores vía el modelo nuevo
-  (`familia_tutores` + `familiares_jugador`) desde la propia issue #302, sin
+  (`familia_tutores` + `familiares_deportista`) desde la propia issue #302, sin
   cambios adicionales en la #303
 
 **Rol adicional a una persona existente (issue #304).** Tanto "+ Nueva
@@ -726,13 +726,13 @@ cliente por nombre/email) entre las personas del club con usuario propio y,
 al elegir una, `POST /api/familias`/`POST /api/familias/[id]/tutores` reciben
 `personaId` en vez de `nombre`/`email` — no crean una segunda persona/usuario
 ni envían invitación, solo añaden el rol `tutor` (si no lo tenía) y el
-vínculo `familia_tutores`. En sentido inverso, cada tutor sin rol `jugador`
+vínculo `familia_tutores`. En sentido inverso, cada tutor sin rol `deportista`
 en el bloque "Tutores" de la ficha de familia tiene la acción "Fichar como
-jugador": `FormularioFicharJugador` pide un equipo y `ficharComoJugador()`
-añade el rol `jugador` y la alta en `equipo_jugadores` en la misma
-transacción — a partir de ahí ya aparece en el selector "Añadir jugador" de
+deportista": `FormularioFicharDeportista` pide un equipo y `ficharComoDeportista()`
+añade el rol `deportista` y la alta en `equipo_deportistas` en la misma
+transacción — a partir de ahí ya aparece en el selector "Añadir deportista" de
 cualquier ficha de equipo
-(`app/admin/temporadas/[id]/equipos/[equipoId]/JugadoresEquipo.tsx`), sin
+(`app/admin/temporadas/[id]/equipos/[equipoId]/DeportistasEquipo.tsx`), sin
 duplicar ese mecanismo.
 
 ---

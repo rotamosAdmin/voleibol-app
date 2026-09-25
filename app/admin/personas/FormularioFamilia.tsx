@@ -11,13 +11,13 @@ import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from './SelectorPersonaExistente'
 
-type Jugador = { id: string; nombre: string }
+type Deportista = { id: string; nombre: string }
 
 export default function FormularioFamilia({
-  jugadoresDisponibles,
+  deportistasDisponibles,
   personasVinculables,
 }: {
-  jugadoresDisponibles: Jugador[]
+  deportistasDisponibles: Deportista[]
   personasVinculables: PersonaVinculable[]
 }) {
   const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
@@ -32,7 +32,7 @@ export default function FormularioFamilia({
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
-  const nombresSeleccionados = jugadoresDisponibles.filter((j) => seleccionados.includes(j.id))
+  const nombresSeleccionados = deportistasDisponibles.filter((j) => seleccionados.includes(j.id))
 
   function alternarSeleccion(id: string) {
     setSeleccionados((actual) => (actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id]))
@@ -67,8 +67,8 @@ export default function FormularioFamilia({
 
     const cuerpo =
       modo === 'existente'
-        ? { personaId: personaExistente!.id, jugadorIds: seleccionados }
-        : { nombre: nombre.trim(), email: email.trim(), jugadorIds: seleccionados }
+        ? { personaId: personaExistente!.id, deportistaIds: seleccionados }
+        : { nombre: nombre.trim(), email: email.trim(), deportistaIds: seleccionados }
 
     const respuesta = await fetch('/api/familias', {
       method: 'POST',
@@ -179,13 +179,13 @@ export default function FormularioFamilia({
       {modalAbierto && (
         <Modal titulo="Seleccionar hijos" onCerrar={() => setModalAbierto(false)}>
           <div className="flex flex-col gap-2">
-            {jugadoresDisponibles.length === 0 && (
+            {deportistasDisponibles.length === 0 && (
               <p className="text-sm font-body text-text-secondary">
                 Todavía no hay ningún deportista dado de alta para vincular.
               </p>
             )}
             <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-              {jugadoresDisponibles.map((j) => (
+              {deportistasDisponibles.map((j) => (
                 <label key={j.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-body text-ink hover:bg-marfil">
                   <input
                     type="checkbox"

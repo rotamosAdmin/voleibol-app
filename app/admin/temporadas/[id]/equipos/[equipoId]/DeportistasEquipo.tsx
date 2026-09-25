@@ -6,25 +6,25 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import FormField from '@/components/ui/FormField'
-import { POSICIONES } from '@/lib/posicionesJugador'
-import { añadirJugadorAEquipo, darDeBajaJugador } from './actions'
-import ModalDorsalPosiciones, { type PosicionJugador } from './ModalDorsalPosiciones'
+import { POSICIONES } from '@/lib/posicionesDeportista'
+import { añadirDeportistaAEquipo, darDeBajaDeportista } from './actions'
+import ModalDorsalPosiciones, { type PosicionDeportista } from './ModalDorsalPosiciones'
 
-export type Jugador = {
+export type Deportista = {
   id: string
   personaId: string
   nombre: string
   fechaAlta: string
   fechaBaja: string | null
   dorsalCamiseta: number | null
-  posiciones: PosicionJugador[]
+  posiciones: PosicionDeportista[]
 }
 
 function etiquetaPosicion(valor: string): string {
   return POSICIONES.find((p) => p.valor === valor)?.etiqueta ?? valor
 }
 
-export type PersonaJugador = { id: string; nombre: string }
+export type PersonaDeportista = { id: string; nombre: string }
 
 // fechaAlta/fechaBaja son "YYYY-MM-DD" (columnas date, sin componente de
 // hora ni zona horaria — lib/db/pool.ts las deja como texto) — se formatean
@@ -35,35 +35,35 @@ function formatearFecha(iso: string): string {
   return `${dia}/${mes}/${anio}`
 }
 
-export default function JugadoresEquipo({
+export default function DeportistasEquipo({
   equipoId,
-  jugadores,
+  deportistas,
   disponibles,
 }: {
   equipoId: string
-  jugadores: Jugador[]
-  disponibles: PersonaJugador[]
+  deportistas: Deportista[]
+  disponibles: PersonaDeportista[]
 }) {
   const [personaId, setPersonaId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
-  const [editando, setEditando] = useState<Jugador | null>(null)
+  const [editando, setEditando] = useState<Deportista | null>(null)
   const router = useRouter()
 
-  const activos = jugadores.filter((j) => !j.fechaBaja)
-  const historicos = jugadores.filter((j) => j.fechaBaja)
+  const activos = deportistas.filter((j) => !j.fechaBaja)
+  const historicos = deportistas.filter((j) => j.fechaBaja)
 
   async function añadir(evento: React.FormEvent) {
     evento.preventDefault()
     if (!personaId) {
-      setError('Selecciona un jugador.')
+      setError('Selecciona un deportista.')
       return
     }
 
     setError(null)
     setProcesando(true)
 
-    const resultado = await añadirJugadorAEquipo(equipoId, personaId)
+    const resultado = await añadirDeportistaAEquipo(equipoId, personaId)
 
     setProcesando(false)
 
@@ -76,12 +76,12 @@ export default function JugadoresEquipo({
     router.refresh()
   }
 
-  async function darDeBaja(equipoJugadorId: string) {
-    if (!confirm('¿Dar de baja a este jugador del equipo?')) return
+  async function darDeBaja(equipoDeportistaId: string) {
+    if (!confirm('¿Dar de baja a este deportista del equipo?')) return
     setProcesando(true)
     setError(null)
 
-    const resultado = await darDeBajaJugador(equipoJugadorId)
+    const resultado = await darDeBajaDeportista(equipoDeportistaId)
 
     setProcesando(false)
 
@@ -96,9 +96,9 @@ export default function JugadoresEquipo({
   return (
     <div>
       <div className="bg-surface border border-line rounded-lg divide-y divide-line mb-2">
-        {jugadores.length === 0 && (
+        {deportistas.length === 0 && (
           <p className="p-4 text-sm font-body text-text-secondary">
-            Este equipo todavía no tiene jugadores dados de alta.
+            Este equipo todavía no tiene deportistas dados de alta.
           </p>
         )}
         {[...activos, ...historicos].map((j) => {
@@ -151,7 +151,7 @@ export default function JugadoresEquipo({
 
       {editando && (
         <ModalDorsalPosiciones
-          equipoJugadorId={editando.id}
+          equipoDeportistaId={editando.id}
           nombre={editando.nombre}
           dorsalCamiseta={editando.dorsalCamiseta}
           posiciones={editando.posiciones}
@@ -165,9 +165,9 @@ export default function JugadoresEquipo({
 
       {disponibles.length > 0 && (
         <form onSubmit={añadir} className="bg-surface border border-line rounded-lg p-4 flex flex-wrap gap-3 items-end">
-          <FormField label="Añadir jugador" htmlFor="jugador-a-anadir">
+          <FormField label="Añadir deportista" htmlFor="deportista-a-anadir">
             <select
-              id="jugador-a-anadir"
+              id="deportista-a-anadir"
               value={personaId}
               onChange={(e) => setPersonaId(e.target.value)}
               className="h-11 rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club"

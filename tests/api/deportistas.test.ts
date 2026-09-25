@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
-import { POST } from '@/app/api/jugadores/route'
+import { POST } from '@/app/api/deportistas/route'
 import { aceptarInvitacion } from '@/lib/actions/auth'
 import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
@@ -13,9 +13,9 @@ const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
 // Mismo mecanismo que tests/api/entrenadores.test.ts (issue #180) — la
-// invitación de jugador (issue #250) reutiliza enviarInvitacion(), solo en
+// invitación de deportista (issue #250) reutiliza enviarInvitacion(), solo en
 // una ruta propia porque /api/entrenadores da de alta explícitamente
-// admin/entrenador, no jugador (ver su propio comentario).
+// admin/entrenador, no deportista (ver su propio comentario).
 vi.mock('nodemailer', () => ({
   default: { createTransport: vi.fn() },
 }))
@@ -37,12 +37,12 @@ beforeEach(() => {
   sendMail.mockClear()
 })
 
-describe('POST /api/jugadores', () => {
-  it('un admin puede invitar a un jugador', async () => {
-    const email = `nuevo-jugador-${randomUUID()}@test.local`
+describe('POST /api/deportistas', () => {
+  it('un admin puede invitar a un deportista', async () => {
+    const email = `nuevo-deportista-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Jugador de prueba ${randomUUID()}`, email },
+      body: { nombre: `Deportista de prueba ${randomUUID()}`, email },
     })
 
     expect(response.status).toBe(200)
@@ -57,20 +57,20 @@ describe('POST /api/jugadores', () => {
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
     expect((perfil as any)?.personas?.club_id).toBeTruthy()
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['jugador'])
+    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['deportista'])
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
-    expect(sendMail.mock.calls[0][0].text).toMatch(/jugador/i)
+    expect(sendMail.mock.calls[0][0].text).toMatch(/deportista/i)
   })
 
   it('no se puede invitar con un email ya existente', async () => {
-    const emailRepetido = `repetido-jugador-${randomUUID()}@test.local`
-    limpieza.usuario(await crearPerfilDePrueba(emailRepetido, { rol: 'jugador' }))
+    const emailRepetido = `repetido-deportista-${randomUUID()}@test.local`
+    limpieza.usuario(await crearPerfilDePrueba(emailRepetido, { rol: 'deportista' }))
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Jugador de prueba ${randomUUID()}`, email: emailRepetido.toUpperCase() },
+      body: { nombre: `Deportista de prueba ${randomUUID()}`, email: emailRepetido.toUpperCase() },
     })
 
     expect(response.status).toBe(400)
@@ -82,7 +82,7 @@ describe('POST /api/jugadores', () => {
   it('un entrenador (no admin) no puede invitar', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { nombre: 'Jugador de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { nombre: 'Deportista de prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(403)
@@ -92,17 +92,17 @@ describe('POST /api/jugadores', () => {
   it('sin sesión no se puede invitar', async () => {
     const response = await peticionSinSesion(POST, {
       method: 'POST',
-      body: { nombre: 'Jugador de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { nombre: 'Deportista de prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(401)
   })
 
-  it('invitar → fijar contraseña → la identidad resuelve solo el rol jugador (no admin ni entrenador)', async () => {
-    const email = `flujo-jugador-${randomUUID()}@test.local`
+  it('invitar → fijar contraseña → la identidad resuelve solo el rol deportista (no admin ni entrenador)', async () => {
+    const email = `flujo-deportista-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Jugador de prueba ${randomUUID()}`, email },
+      body: { nombre: `Deportista de prueba ${randomUUID()}`, email },
     })
     expect(response.status).toBe(200)
 
@@ -115,9 +115,9 @@ describe('POST /api/jugadores', () => {
     expect(resultado).toEqual({ ok: true })
 
     const identidad = await obtenerIdentidad(perfil!.id)
-    expect(identidad?.roles).toEqual(['jugador'])
+    expect(identidad?.roles).toEqual(['deportista'])
     expect(tieneRol(identidad, 'admin')).toBe(false)
     expect(tieneRol(identidad, 'entrenador')).toBe(false)
-    expect(tieneRol(identidad, 'jugador')).toBe(true)
+    expect(tieneRol(identidad, 'deportista')).toBe(true)
   })
 })

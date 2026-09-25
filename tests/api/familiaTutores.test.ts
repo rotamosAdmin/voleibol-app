@@ -32,7 +32,7 @@ async function personaIdDe(usuarioId: string): Promise<string> {
 }
 
 async function crearFamiliaDePrueba() {
-  const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'jugador' })
+  const hijoUsuarioId = await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' })
   const tutorUsuarioId = await crearPerfilDePrueba(`tutor-${randomUUID()}@test.local`, { rol: 'tutor' })
   const hijoPersonaId = await personaIdDe(hijoUsuarioId)
   const tutorPersonaId = await personaIdDe(tutorUsuarioId)
@@ -44,7 +44,7 @@ async function crearFamiliaDePrueba() {
       id,
       tutorPersonaId,
     ])
-    await client.query('insert into familiares_jugador (familia_id, persona_jugador_id) values ($1, $2)', [id, hijoPersonaId])
+    await client.query('insert into familiares_deportista (familia_id, persona_deportista_id) values ($1, $2)', [id, hijoPersonaId])
     return id
   })
 
@@ -131,25 +131,25 @@ describe('POST /api/familias/[id]/tutores', () => {
   // club, en vez de invitar siempre a alguien nuevo.
   it('un admin puede vincular como tutor a una persona ya existente, sin crear una segunda persona', async () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
-    const otroJugadorUsuarioId = await crearPerfilDePrueba(`ya-jugador-${randomUUID()}@test.local`, { rol: 'jugador' })
-    const otroJugadorPersonaId = await personaIdDe(otroJugadorUsuarioId)
+    const otroDeportistaUsuarioId = await crearPerfilDePrueba(`ya-deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
+    const otroDeportistaPersonaId = await personaIdDe(otroDeportistaUsuarioId)
 
-    const response = await invitarTutorComo('admin', familiaId, { personaId: otroJugadorPersonaId })
+    const response = await invitarTutorComo('admin', familiaId, { personaId: otroDeportistaPersonaId })
     expect(response.status).toBe(200)
     expect(sendMail).not.toHaveBeenCalled()
 
-    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', otroJugadorPersonaId)
-    expect(roles?.map((r) => r.rol).sort()).toEqual(['jugador', 'tutor'])
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', otroDeportistaPersonaId)
+    expect(roles?.map((r) => r.rol).sort()).toEqual(['deportista', 'tutor'])
 
     const { data: vinculo } = await admin
       .from('familia_tutores')
       .select('familia_id, es_contacto_principal')
-      .eq('persona_id', otroJugadorPersonaId)
+      .eq('persona_id', otroDeportistaPersonaId)
       .single()
     expect(vinculo?.familia_id).toBe(familiaId)
     expect(vinculo?.es_contacto_principal).toBe(false)
 
-    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, otroJugadorUsuarioId)
+    await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, otroDeportistaUsuarioId)
   })
 
   it('vincular como tutor a quien ya lo es de esa familia es rechazado', async () => {

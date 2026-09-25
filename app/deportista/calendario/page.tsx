@@ -9,11 +9,11 @@ import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadra
 import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
-import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
+import { obtenerFichaDeportista } from '@/lib/deportista/obtenerFichaDeportista'
 import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
-export default async function PaginaCalendarioJugador({
+export default async function PaginaCalendarioDeportista({
   searchParams,
 }: {
   searchParams: Promise<{ inicio?: string }>
@@ -25,7 +25,7 @@ export default async function PaginaCalendarioJugador({
   const identidad = await obtenerIdentidad(usuarioId)
   if (!identidad) redirect('/login')
 
-  const ficha = await obtenerFichaJugador(identidad.personaId)
+  const ficha = await obtenerFichaDeportista(identidad.personaId)
   if (!ficha) redirect('/login')
 
   const equipoIds = ficha.equipos.map((e) => e.id)
@@ -33,7 +33,7 @@ export default async function PaginaCalendarioJugador({
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
   const finSemana = sumarDias(inicioSemana, 6)
-  const hrefSemana = (inicio: string) => `/jugador/calendario?inicio=${inicio}`
+  const hrefSemana = (inicio: string) => `/deportista/calendario?inicio=${inicio}`
   const rangoTexto =
     `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
     ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
@@ -84,7 +84,7 @@ export default async function PaginaCalendarioJugador({
             rangoTexto={rangoTexto}
             hrefAnterior={hrefSemana(sumarDias(inicioSemana, -7))}
             hrefSiguiente={hrefSemana(sumarDias(inicioSemana, 7))}
-            hrefHoy="/jugador/calendario"
+            hrefHoy="/deportista/calendario"
           />
 
           {error && <p className="text-sm font-body text-danger">No se ha podido cargar el calendario: {error}</p>}

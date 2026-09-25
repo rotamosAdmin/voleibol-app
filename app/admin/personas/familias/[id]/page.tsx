@@ -29,13 +29,13 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       es_contacto_principal: boolean
       activo: boolean
       ultimo_login_en: string | null
-      es_jugador: boolean
+      es_deportista: boolean
     }>(
       `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email,
               ft.es_contacto_principal, u.activo, u.ultimo_login_en,
               exists (
-                select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'jugador'
-              ) as es_jugador
+                select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista'
+              ) as es_deportista
          from familia_tutores ft
          join personas p on p.id = ft.persona_id
          join usuarios u on u.persona_id = p.id
@@ -46,8 +46,8 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
 
     const { rows: hijosRows } = await client.query<{ usuario_id: string | null; nombre: string }>(
       `select u2.id as usuario_id, p2.nombre
-         from familiares_jugador fj
-         join personas p2 on p2.id = fj.persona_jugador_id
+         from familiares_deportista fj
+         join personas p2 on p2.id = fj.persona_deportista_id
          left join usuarios u2 on u2.persona_id = p2.id
         where fj.familia_id = $1
         order by p2.nombre`,
@@ -72,9 +72,9 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       [id]
     )
 
-    // Equipos del club, para fichar como jugador a un tutor que todavía no
-    // tiene ese rol (issue #304) — mismo insert en equipo_jugadores que
-    // `añadirJugadorAEquipo` de la ficha de equipo.
+    // Equipos del club, para fichar como deportista a un tutor que todavía no
+    // tiene ese rol (issue #304) — mismo insert en equipo_deportistas que
+    // `añadirDeportistaAEquipo` de la ficha de equipo.
     const { rows: equiposRows } = await client.query<{ id: string; nombre: string; temporada_nombre: string }>(
       `select e.id, e.nombre, t.nombre as temporada_nombre
          from equipos e
@@ -98,7 +98,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         esContactoPrincipal: t.es_contacto_principal,
         activo: t.activo,
         ultimoLoginEn: t.ultimo_login_en,
-        esJugador: t.es_jugador,
+        esDeportista: t.es_deportista,
       })),
       hijos: hijosRows.map((h) => ({ id: h.usuario_id, nombre: h.nombre })),
       personasVinculables,

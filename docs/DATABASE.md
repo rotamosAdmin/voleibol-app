@@ -45,11 +45,11 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
-| equipo_jugadores | Pertenencia de un jugador a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |
-| equipo_jugador_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, una jugadora o jugador puede ser polivalente (issue #281) |
+| equipo_deportistas | Pertenencia de un deportista a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |
+| equipo_deportista_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, un deportista puede ser polivalente (issue #281) |
 | familias | Unidad familiar (issue #302), separada del rol de sus tutores |
 | familia_tutores | Vínculo entre una familia y sus tutores (personas con rol `tutor`), con contacto principal (issue #302) |
-| familiares_jugador | Vínculo entre una familia y sus hijos jugadores (issue #251, reapuntado a `familias` en la #302) |
+| familiares_deportista | Vínculo entre una familia y sus hijos deportistas (issue #251, reapuntado a `familias` en la #302) |
 | pabellones | Instalaciones |
 | canchas | Pistas e inventario |
 | horarios_planificados | Plantillas semanales |
@@ -72,7 +72,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
-| asistencias_evento | Confirmación de asistencia de un jugador a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Consumida desde la issue #432 por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (todavía sin interfaz) |
+| asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Consumida desde la issue #432 por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (todavía sin interfaz) |
 | mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Consumida desde la issue #432 por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (todavía sin interfaz) |
 
 `personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas`,
@@ -85,23 +85,23 @@ través de estas, sin duplicar la FK — `competiciones`/
 (ver "Funciones principales") actúa como `DEFAULT` de esa columna, así que
 un `INSERT` no necesita indicarla.
 
-`equipo_jugadores.dorsal_camiseta` (issue #281) es el dorsal fijo de la
+`equipo_deportistas.dorsal_camiseta` (issue #281) es el dorsal fijo de la
 camiseta por asignación a equipo — el que se muestra como principal en la
-ficha de la jugadora o jugador. Es distinto del dorsal de juego que puede
+ficha del deportista. Es distinto del dorsal de juego que puede
 figurar en el acta de un partido concreto (p. ej. una cinta adhesiva que
 convierte visualmente el 7 en 17): ese dato es por partido, no por
 asignación a equipo, y queda sin modelar hasta que `partidos` tenga
 interfaz/acta propia (ver `docs/TODO.md`).
 
-`equipo_jugador_posiciones.posicion` (issue #281) usa el mismo criterio que
+`equipo_deportista_posiciones.posicion` (issue #281) usa el mismo criterio que
 `persona_roles.rol`: la base guarda un código neutro en minúscula
 (`colocador`, `central`, `receptor_atacante`, `opuesto`, `libero`) y el
 texto inclusivo que ve la persona usuaria es cosa de la UI
-(`lib/posicionesJugador.ts`). Como máximo una posición puede ser
+(`lib/posicionesDeportista.ts`). Como máximo una posición puede ser
 `es_principal = true` por asignación a equipo (índice único parcial).
 
 `temporadas` (issue #248) agrupa a los equipos de un curso deportivo
-concreto: un mismo nombre de equipo repetido en dos temporadas (jugadoras,
+concreto: un mismo nombre de equipo repetido en dos temporadas (deportistas,
 entrenador...) es un equipo distinto, no el mismo arrastrado. Solo puede
 haber una temporada `activa = true` por club (índice único parcial
 `temporadas_una_activa_por_club`); `fecha_inicio`/`fecha_fin` son
@@ -118,7 +118,7 @@ escritura. Mismo patrón de columnas de auditoría que `pabellones`/`canchas`
 desde la interfaz. La comprobación es de código, no de RLS (igual que el
 resto de este documento): `lib/db/comprobarTemporadaAbierta.ts` la centraliza
 y se invoca desde cada punto de escritura que depende de `equipo_id`/
-`temporada_id` (equipos, `equipo_jugadores`, `horarios_planificados`,
+`temporada_id` (equipos, `equipo_deportistas`, `horarios_planificados`,
 `eventos`/`partidos`, `competiciones`) — auditado con grep amplio sobre esas
 tablas, mismo criterio que la techdebt #240.
 
@@ -128,22 +128,22 @@ principales") actúa como `DEFAULT` de esa columna, mismo patrón que
 `club_unico_id()` — un `INSERT` no necesita indicarla mientras exista una
 única temporada activa por club.
 
-`equipo_jugadores` (issue #249) modela la pertenencia de un jugador
-(persona con rol `jugador`) a un equipo, con histórico: `fecha_alta` /
-`fecha_baja` (`NULL` = pertenencia activa). Un jugador puede acumular varias
+`equipo_deportistas` (issue #249) modela la pertenencia de un deportista
+(persona con rol `deportista`) a un equipo, con histórico: `fecha_alta` /
+`fecha_baja` (`NULL` = pertenencia activa). Un deportista puede acumular varias
 filas — distintos equipos y/o temporadas — sin perder el histórico, y puede
 tener altas activas en más de un equipo a la vez (convocatorias puntuales de
 categoría superior); por eso la unicidad de "alta activa" (índice único
-parcial `equipo_jugadores_una_alta_activa`) es por (`persona_id`,
+parcial `equipo_deportistas_una_alta_activa`) es por (`persona_id`,
 `equipo_id`), no por persona sola. Los entrenadores no pasan por esta tabla:
 siguen en `equipos.entrenador_principal_id`/`entrenador_secundario_id`. La
-creación de personas con rol `jugador` (alta con cuenta propia por
-invitación, `POST /api/jugadores`) es el alcance de la issue #250 — desde
-entonces alimenta la lista de "jugadores disponibles" para fichar por equipo
+creación de personas con rol `deportista` (alta con cuenta propia por
+invitación, `POST /api/deportistas`) es el alcance de la issue #250 — desde
+entonces alimenta la lista de "deportistas disponibles" para fichar por equipo
 de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts`.
 
 `familias` (issue #302) modela la unidad familiar por separado del rol de
-la persona que la compone: antes `familiares_jugador` vinculaba
+la persona que la compone: antes `familiares_deportista` vinculaba
 directamente una persona con rol `familia` a sus hijos, así que dos
 tutores de la misma familia con cuenta propia tenían que vincularse cada
 uno por su lado al mismo hijo para ver lo mismo. `familia_tutores` vincula
@@ -153,23 +153,23 @@ renombrado en la misma issue para no confundir el rol con la unidad);
 `familia_id` garantiza como máximo un `es_contacto_principal = true` por
 familia, y el único `familia_tutores_familia_persona_unico` evita duplicar
 el mismo vínculo. Una persona puede seguir acumulando varios roles a la vez
-(`persona_roles` ya lo soporta) — un tutor puede ser también jugador de un
+(`persona_roles` ya lo soporta) — un tutor puede ser también deportista de un
 equipo.
 
-`familiares_jugador` (issue #251) vincula una familia con uno o varios
-hijos (persona con rol `jugador`) colgando de `familia_id`, no de un tutor
-concreto: índice único `familiares_jugador_una_vez` sobre (`familia_id`,
-`persona_jugador_id`) evita duplicar el mismo vínculo, pero no hay unicidad
-sobre `persona_jugador_id` sola — un jugador podría en teoría tener más de
+`familiares_deportista` (issue #251) vincula una familia con uno o varios
+hijos (persona con rol `deportista`) colgando de `familia_id`, no de un tutor
+concreto: índice único `familiares_deportista_una_vez` sobre (`familia_id`,
+`persona_deportista_id`) evita duplicar el mismo vínculo, pero no hay unicidad
+sobre `persona_deportista_id` sola — un deportista podría en teoría tener más de
 una familia vinculada. Se indexan ambas columnas: `familia_id` es el camino
 caliente de hoy (listar los hijos de una familia al iniciar sesión,
 resolviendo antes la familia del tutor vía `familia_tutores`,
-`lib/familia/obtenerHijosFamilia.ts`); `persona_jugador_id` deja resuelto,
-sin rediseño, "qué familiares hay que notificar dado un jugador" para la
+`lib/familia/obtenerHijosFamilia.ts`); `persona_deportista_id` deja resuelto,
+sin rediseño, "qué familiares hay que notificar dado un deportista" para la
 notificación automática de ausencias prevista en una fase posterior (no
 implementada todavía). La creación de personas con rol `tutor` (alta con
 cuenta propia por invitación, que crea la familia, el tutor como su
-contacto principal y el vínculo a uno o varios jugadores ya existentes,
+contacto principal y el vínculo a uno o varios deportistas ya existentes,
 `POST /api/familias`) es el alcance de la issue #251, reapuntada a la
 unidad familiar en la #302. Sin datos reales en producción a fecha de la
 #302, la migración no hizo backfill: cualquier vínculo previo se vació.
@@ -250,8 +250,8 @@ estado `disponible` en el momento de guardar es la única fuente de verdad.
 sin columna `tipo_evento` propia — `eventos.tipo` ya distingue
 entrenamiento/partido/... desde la Fase 3/5 del análisis #239, y duplicarlo
 aquí abriría la puerta a que se desincronizara. Único `(evento_id,
-jugador_id)`: una sola respuesta de asistencia por jugador y evento.
-`jugador_id` referencia `usuarios(id)`, no `personas(id)` — mismo criterio
+deportista_id)`: una sola respuesta de asistencia por deportista y evento.
+`deportista_id` referencia `usuarios(id)`, no `personas(id)` — mismo criterio
 que el resto de columnas que identifican a "quien" (ver más abajo,
 "Identidad del usuario actual"). `mensajes_equipo.entrenador_id` es nullable
 con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`);
@@ -265,7 +265,7 @@ sobre `pg`. Como las dos tienen RLS deny-all (policy "Sin acceso vía
 PostgREST"), la única barrera de permisos es código: antes de escribir en
 `asistencias_evento`, `registrarRespuestaAsistenciaDeportista()` comprueba
 que el evento pertenece a un equipo donde el llamante tiene alta activa en
-`equipo_jugadores` (mismo criterio ya aceptado para `competiciones`/
+`equipo_deportistas` (mismo criterio ya aceptado para `competiciones`/
 `clasificaciones`, épica #356).
 
 ---
@@ -275,13 +275,13 @@ que el evento pertenece a un equipo donde el llamante tiene alta activa en
 ## Roles
 
 Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
-`tesorero`, `responsable_material`, `entrenador`, `tutor`, `jugador` (`tutor`
+`tesorero`, `responsable_material`, `entrenador`, `tutor`, `deportista` (`tutor`
 antes `familia`, renombrado en la issue #302 para no confundir el rol con la
 unidad familiar). Una persona puede tener varias filas (varios roles a la
 vez) sin duplicarse — desde la issue #304, `/admin/personas` permite añadir
-un rol adicional a una persona ya existente (p. ej. fichar como jugador a un
+un rol adicional a una persona ya existente (p. ej. fichar como deportista a un
 tutor, o vincular como tutor a un deportista) en vez de crear siempre una
-persona/usuario nueva. Hoy `admin`, `entrenador`, `jugador` (issue #250) y
+persona/usuario nueva. Hoy `admin`, `entrenador`, `deportista` (issue #250) y
 `tutor` (issue #251) tienen usuario/login y pantallas propias;
 `director_tecnico`, `tesorero` y `responsable_material` siguen catalogados
 como roles asignables pero sin ninguna pantalla ni permiso todavía.
@@ -292,7 +292,7 @@ Puede gestionar:
 
 - equipos
 - entrenadores
-- jugadores (alta con cuenta propia — issue #250)
+- deportistas (alta con cuenta propia — issue #250)
 - familias (alta con cuenta propia y vínculo con sus hijos — issue #251)
 - pabellones
 - horarios
@@ -309,20 +309,20 @@ Puede:
 - reportar incidencias
 - enviar solicitudes (issue #335)
 
-### Jugador
+### Deportista
 
 Puede (issue #250):
 
 - consultar su propia ficha (nombre, fecha de nacimiento) y el/los equipo(s)
-  en los que tiene alta activa (`equipo_jugadores`, issue #249)
+  en los que tiene alta activa (`equipo_deportistas`, issue #249)
 
 ### Familia
 
 Puede (issue #251):
 
-- consultar los hijos vinculados (`familiares_jugador`) y el/los equipo(s)
-  en los que cada uno tiene alta activa (`equipo_jugadores`, issue #249) —
-  mismo dato que ve el propio jugador, sin acceso a nada de un jugador no
+- consultar los hijos vinculados (`familiares_deportista`) y el/los equipo(s)
+  en los que cada uno tiene alta activa (`equipo_deportistas`, issue #249) —
+  mismo dato que ve el propio deportista, sin acceso a nada de un deportista no
   vinculado a ella
 - el calendario/entrenamientos no forma parte de esta vista todavía (llega
   en la Fase 3 del análisis #239)
@@ -374,7 +374,7 @@ Las 5 tablas del modelo de datos de Competiciones (issue #357:
 `1790013705627_357-modelo-datos-competiciones`) tienen la misma policy
 `"Sin acceso vía PostgREST"`, pero por un motivo distinto a las 4 de arriba:
 no son de uso exclusivo de `lib/db/`, sino que nacen sin ningún consumidor
-todavía — ni admin (`#359`) ni Entrenador/Jugador/Familia (`#363`) las leen
+todavía — ni admin (`#359`) ni Entrenador/Deportista/Familia (`#363`) las leen
 aún. Las policies reales (quién puede ver/editar qué) llegan con esas
 issues; hasta entonces, deny-all explícito en vez de dejarlas sin ninguna
 policy.

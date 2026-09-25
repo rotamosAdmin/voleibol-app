@@ -34,7 +34,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
   const {
     temporada,
     equipos,
-    totalJugadores,
+    totalDeportistas,
     totalEntrenadores,
     partidos,
     equipoOpciones,
@@ -48,7 +48,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     const vacio = {
       temporada: null,
       equipos: [] as EquipoDeTemporada[],
-      totalJugadores: 0,
+      totalDeportistas: 0,
       totalEntrenadores: 0,
       partidos: [] as PartidoRow[],
       equipoOpciones: [] as EquipoOpcion[],
@@ -80,9 +80,9 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       entrenadorPrincipalId: e.entrenador_principal_id,
     }))
 
-    const { rows: jugadoresRows } = await client.query<{ total: number }>(
+    const { rows: deportistasRows } = await client.query<{ total: number }>(
       `select count(distinct ej.persona_id)::int as total
-         from equipo_jugadores ej
+         from equipo_deportistas ej
          join equipos e on e.id = ej.equipo_id
         where e.temporada_id = $1 and ej.fecha_baja is null`,
       [id]
@@ -273,7 +273,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     return {
       temporada,
       equipos,
-      totalJugadores: jugadoresRows[0]?.total ?? 0,
+      totalDeportistas: deportistasRows[0]?.total ?? 0,
       totalEntrenadores: entrenadoresRows[0]?.total ?? 0,
       partidos,
       equipoOpciones,
@@ -331,8 +331,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
         <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipos">
           {equipos.length}
         </InfoBlockCampo>
-        <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Jugadores">
-          {totalJugadores}
+        <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Deportistas">
+          {totalDeportistas}
         </InfoBlockCampo>
         <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Entrenadores">
           {totalEntrenadores}

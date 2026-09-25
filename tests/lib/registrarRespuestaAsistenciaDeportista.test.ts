@@ -25,13 +25,13 @@ async function crearEventoDePrueba(equipoId: string): Promise<string> {
 }
 
 async function crearDeportistaDePrueba(equipoId: string, opciones: { fechaBaja?: string } = {}): Promise<string> {
-  const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, { rol: 'jugador' })
+  const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, { rol: 'deportista' })
   limpieza.usuario(usuarioId)
   const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
-  const { error } = await admin.from('equipo_jugadores').insert({
+  const { error } = await admin.from('equipo_deportistas').insert({
     persona_id: usuario!.persona_id,
     equipo_id: equipoId,
-    // `equipo_jugadores_fechas_check` exige fecha_baja >= fecha_alta — fijar
+    // `equipo_deportistas_fechas_check` exige fecha_baja >= fecha_alta — fijar
     // ambas en el pasado (en vez de solo fecha_baja) para simular una baja
     // ya cerrada sin violar la constraint (fecha_alta por defecto es hoy).
     fecha_alta: opciones.fechaBaja ? '2019-01-01' : undefined,
@@ -74,7 +74,7 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
       .from('asistencias_evento')
       .select('id')
       .eq('evento_id', eventoId)
-      .eq('jugador_id', usuarioId)
+      .eq('deportista_id', usuarioId)
     expect(filas).toHaveLength(1)
   })
 

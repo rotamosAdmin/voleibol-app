@@ -1,4 +1,4 @@
-import { obtenerFichaJugador } from '@/lib/jugador/obtenerFichaJugador'
+import { obtenerFichaDeportista } from '@/lib/deportista/obtenerFichaDeportista'
 import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import { obtenerProximoEntrenamientoDeportista, type ProximoEntrenamientoDeportista } from './obtenerProximoEntrenamientoDeportista'
 import { obtenerProximoPartidoDeportista, type ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
@@ -16,7 +16,7 @@ export type DashboardDeportista = {
 /**
  * Punto de entrada único del dashboard del deportista (issue #432,
  * `getPlayerDashboard`, épica #430) — resuelve la ficha (equipos con alta
- * activa vía `obtenerFichaJugador`, issue #250) y lanza el resto de
+ * activa vía `obtenerFichaDeportista`, issue #250) y lanza el resto de
  * bloques en paralelo (`Promise.all`, mismo patrón que `app/admin/page.tsx`
  * del Resumen, issue #385): ninguno depende del resultado de otro.
  *
@@ -24,11 +24,11 @@ export type DashboardDeportista = {
  * el renderizado pertenece a las features de interfaz de la propia épica.
  * `getWeeklySchedule`/`getTeamMatches` no forman parte de este bundle
  * porque alimentan pantallas/parámetros propios (semana concreta, "ver
- * todos"), igual que `/jugador/calendario` y `/entrenador/partido` son
- * rutas separadas de `/jugador`.
+ * todos"), igual que `/deportista/calendario` y `/entrenador/partido` son
+ * rutas separadas de `/deportista`.
  */
 export async function obtenerDashboardDeportista(usuarioId: string, personaId: string): Promise<DashboardDeportista | null> {
-  const ficha = await obtenerFichaJugador(personaId)
+  const ficha = await obtenerFichaDeportista(personaId)
   if (!ficha) return null
 
   const equipoIds = ficha.equipos.map((e) => e.id)

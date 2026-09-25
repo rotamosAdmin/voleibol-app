@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import JugadoresEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/JugadoresEquipo'
-import { añadirJugadorAEquipo, darDeBajaJugador, guardarDorsalYPosicionesJugador } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import DeportistasEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/DeportistasEquipo'
+import { añadirDeportistaAEquipo, darDeBajaDeportista, guardarDorsalYPosicionesDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 const routerRefresh = vi.fn()
 
@@ -11,12 +11,12 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
-  añadirJugadorAEquipo: vi.fn(),
-  darDeBajaJugador: vi.fn(),
-  guardarDorsalYPosicionesJugador: vi.fn(),
+  añadirDeportistaAEquipo: vi.fn(),
+  darDeBajaDeportista: vi.fn(),
+  guardarDorsalYPosicionesDeportista: vi.fn(),
 }))
 
-const JUGADORES = [
+const DEPORTISTAS = [
   {
     id: 'ej-1',
     personaId: 'per-1',
@@ -39,22 +39,22 @@ const JUGADORES = [
 
 const DISPONIBLES = [{ id: 'per-3', nombre: 'Carla Díaz' }]
 
-function renderComponente(props: Partial<Parameters<typeof JugadoresEquipo>[0]> = {}) {
+function renderComponente(props: Partial<Parameters<typeof DeportistasEquipo>[0]> = {}) {
   return render(
-    <JugadoresEquipo equipoId="equipo-1" jugadores={JUGADORES} disponibles={DISPONIBLES} {...props} />
+    <DeportistasEquipo equipoId="equipo-1" deportistas={DEPORTISTAS} disponibles={DISPONIBLES} {...props} />
   )
 }
 
-describe('JugadoresEquipo', () => {
+describe('DeportistasEquipo', () => {
   beforeEach(() => {
     routerRefresh.mockClear()
-    vi.mocked(añadirJugadorAEquipo).mockReset()
-    vi.mocked(darDeBajaJugador).mockReset()
-    vi.mocked(guardarDorsalYPosicionesJugador).mockReset()
+    vi.mocked(añadirDeportistaAEquipo).mockReset()
+    vi.mocked(darDeBajaDeportista).mockReset()
+    vi.mocked(guardarDorsalYPosicionesDeportista).mockReset()
     vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
-  it('muestra a los jugadores activos con su fecha de alta y a los de baja con su fecha de baja', () => {
+  it('muestra a los deportistas activos con su fecha de alta y a los de baja con su fecha de baja', () => {
     renderComponente()
     expect(screen.getByText('Ana López')).toBeInTheDocument()
     expect(screen.getByText('Alta el 01/09/2026')).toBeInTheDocument()
@@ -62,7 +62,7 @@ describe('JugadoresEquipo', () => {
     expect(screen.getByText('Baja el 30/06/2026')).toBeInTheDocument()
   })
 
-  it('muestra el dorsal de camiseta y la posición principal de un jugador', () => {
+  it('muestra el dorsal de camiseta y la posición principal de un deportista', () => {
     renderComponente()
     expect(screen.getByText('#7', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('Central')).toBeInTheDocument()
@@ -70,7 +70,7 @@ describe('JugadoresEquipo', () => {
 
   it('editar dorsal y posiciones abre el modal, guarda y refresca', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(guardarDorsalYPosicionesJugador).mockResolvedValue({ ok: true })
+    vi.mocked(guardarDorsalYPosicionesDeportista).mockResolvedValue({ ok: true })
     renderComponente()
 
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
@@ -78,59 +78,59 @@ describe('JugadoresEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(guardarDorsalYPosicionesJugador).toHaveBeenCalledWith('ej-1', 7, [
+    expect(guardarDorsalYPosicionesDeportista).toHaveBeenCalledWith('ej-1', 7, [
       { posicion: 'central', esPrincipal: true },
     ])
     expect(routerRefresh).toHaveBeenCalled()
   })
 
-  it('solo ofrece "Dar de baja" a los jugadores activos', () => {
+  it('solo ofrece "Dar de baja" a los deportistas activos', () => {
     renderComponente()
     expect(screen.getAllByRole('button', { name: 'Dar de baja' })).toHaveLength(1)
   })
 
-  it('sin jugadores dados de alta, muestra el mensaje vacío', () => {
-    renderComponente({ jugadores: [] })
-    expect(screen.getByText('Este equipo todavía no tiene jugadores dados de alta.')).toBeInTheDocument()
+  it('sin deportistas dados de alta, muestra el mensaje vacío', () => {
+    renderComponente({ deportistas: [] })
+    expect(screen.getByText('Este equipo todavía no tiene deportistas dados de alta.')).toBeInTheDocument()
   })
 
-  it('camino feliz: añade un jugador disponible y refresca', async () => {
+  it('camino feliz: añade un deportista disponible y refresca', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(añadirJugadorAEquipo).mockResolvedValue({ ok: true })
+    vi.mocked(añadirDeportistaAEquipo).mockResolvedValue({ ok: true })
     renderComponente()
 
-    await usuario.selectOptions(screen.getByLabelText('Añadir jugador'), 'per-3')
+    await usuario.selectOptions(screen.getByLabelText('Añadir deportista'), 'per-3')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
-    expect(añadirJugadorAEquipo).toHaveBeenCalledWith('equipo-1', 'per-3')
+    expect(añadirDeportistaAEquipo).toHaveBeenCalledWith('equipo-1', 'per-3')
     expect(await screen.findByText('Alta el 01/09/2026')).toBeInTheDocument()
     expect(routerRefresh).toHaveBeenCalled()
   })
 
-  it('sin ningún jugador seleccionado, no llama a la acción', async () => {
+  it('sin ningún deportista seleccionado, no llama a la acción', async () => {
     const usuario = userEvent.setup()
     renderComponente()
 
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
-    expect(screen.getByText('Selecciona un jugador.')).toBeInTheDocument()
-    expect(añadirJugadorAEquipo).not.toHaveBeenCalled()
+    expect(screen.getByText('Selecciona un deportista.')).toBeInTheDocument()
+    expect(añadirDeportistaAEquipo).not.toHaveBeenCalled()
   })
 
-  it('sin jugadores disponibles, no muestra el formulario de alta', () => {
+  it('sin deportistas disponibles, no muestra el formulario de alta', () => {
     renderComponente({ disponibles: [] })
-    expect(screen.queryByLabelText('Añadir jugador')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir deportista')).not.toBeInTheDocument()
   })
 
   it('dar de baja pide confirmación y refresca', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(darDeBajaJugador).mockResolvedValue({ ok: true })
+    vi.mocked(darDeBajaDeportista).mockResolvedValue({ ok: true })
     renderComponente()
 
     await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }))
 
     expect(confirm).toHaveBeenCalled()
-    expect(darDeBajaJugador).toHaveBeenCalledWith('ej-1')
+    expect(darDeBajaDeportista).toHaveBeenCalledWith('ej-1')
     expect(routerRefresh).toHaveBeenCalled()
   })
 
@@ -141,18 +141,18 @@ describe('JugadoresEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }))
 
-    expect(darDeBajaJugador).not.toHaveBeenCalled()
+    expect(darDeBajaDeportista).not.toHaveBeenCalled()
   })
 
   it('en error al añadir, muestra el mensaje', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(añadirJugadorAEquipo).mockResolvedValue({ ok: false, error: 'Ese jugador ya está de alta en este equipo.' })
+    vi.mocked(añadirDeportistaAEquipo).mockResolvedValue({ ok: false, error: 'Ese deportista ya está de alta en este equipo.' })
     renderComponente()
 
-    await usuario.selectOptions(screen.getByLabelText('Añadir jugador'), 'per-3')
+    await usuario.selectOptions(screen.getByLabelText('Añadir deportista'), 'per-3')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
-    expect(await screen.findByText('Ese jugador ya está de alta en este equipo.')).toBeInTheDocument()
+    expect(await screen.findByText('Ese deportista ya está de alta en este equipo.')).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 })
