@@ -73,7 +73,7 @@ export async function obtenerHorariosYEstadoReal(
        h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
        eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria, eq.temporada_id as equipo_temporada_id,
        eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
-       ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+       ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
      from horarios_planificados h
      join equipos eq on eq.id = h.equipo_id
      left join canchas ca on ca.id = h.cancha_id
@@ -94,7 +94,7 @@ export async function obtenerHorariosYEstadoReal(
       id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria, temporada_id: h.equipo_temporada_id,
       entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
     },
-    canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre } },
+    canchas: { id: h.cancha_id, nombre: h.cancha_nombre, pabellones: { id: h.pabellon_id, nombre: h.pabellon_nombre, direccion: h.pabellon_direccion } },
   }))
 
   const horarioIds = horarios.map((h) => h.id)
@@ -117,7 +117,7 @@ export async function obtenerHorariosYEstadoReal(
     : [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
   const { rows: sesionesMaterializadas } = horarioIds.length > 0
     ? await client.query(
-        `select s.id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id, e.duracion_minutos
+        `select s.id, s.evento_id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id, e.duracion_minutos
          from sesiones s
          join eventos e on e.id = s.evento_id
          where e.horario_planificado_id = any($1::uuid[])
@@ -240,6 +240,10 @@ export function entradasRecurrentesDelDia(
         canchaNombre,
         cancelada,
         motivoCancelacion,
+        // eventoId solo existe si la ocurrencia ya se materializó (issue
+        // #458): un horario recurrente futuro no tiene fila en `eventos`
+        // hasta que el entrenador visita su Inicio ese mismo día.
+        eventoId: sesionMaterializada?.evento_id ?? null,
       }
 
       if (!paraAcciones) return base

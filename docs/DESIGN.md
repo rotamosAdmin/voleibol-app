@@ -793,3 +793,34 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   tamaño, sin `ChevronRight`: toda la tarjeta es el enlace, así lo muestra
   el mockup. Navegación estática a módulos ya existentes, sin datos de base
   de datos. Integrado en `app/admin/page.tsx` (issue #385).
+
+## Deportista (épica #430)
+
+Componentes en `components/deportista/` (no en `components/ui/`: no son de
+uso genérico en el resto de la app, mismo criterio que `components/resumen/`
+de la épica #377). Visibles en `/design-system` hasta que la #433 monte el
+layout completo del dashboard.
+
+* public/components/proximoEntrenamiento.png / detalleProximoEntrenamiento.png
+  (`ProximoEntrenamientoCard`/`DetalleProximoEntrenamientoModal`, issue
+  #435): tarjeta con icono en círculo `bg-club/10` (mismo patrón que
+  `KpiCard`, no la caja sólida de `BloqueHoyEnElClub`), fecha/hora, lugar
+  (`MapPin`) y dos acciones — "Cómo llegar" (enlace real a Google Maps con
+  la dirección del pabellón, `lib/mapas/enlaceComoLlegar.ts`) y "No puedo
+  asistir" (abre el detalle con "No puedo ir" preseleccionado, para no
+  duplicar el formulario de motivo/Guardar). Toda la tarjeta salvo esas dos
+  acciones abre el modal de detalle. El modal reutiliza `Modal` (issue
+  #203) como envoltorio pero con composición propia (sin su `titulo`
+  estándar): recuadro de mapa sin integración real (marcador de posición,
+  la #438 decidirá si se embebe un mapa de verdad), badge de tipo
+  (`StatusBadge` tono `exito`), toggle "¿Asistirás?" (`Check`/`CircleX`,
+  mismo patrón de botones seleccionables que "Tipo de incidencia" en
+  `IncidentForm`) y `FormField` de motivo opcional. Los botones de
+  asistencia y el campo de motivo quedan deshabilitados cuando
+  `entrenamiento.eventoId` es `null` — el entrenamiento todavía no tiene
+  fila en `eventos` (issue #458, análisis abierto: un horario recurrente
+  futuro no se materializa hasta que el entrenador visita su Inicio ese
+  mismo día), así que no hay dónde guardar la respuesta todavía; no se
+  simula un guardado que no persiste nada. "Guardar" llama a
+  `POST /api/deportistas/asistencia`, que envuelve
+  `registrarRespuestaAsistenciaDeportista` (issue #432).

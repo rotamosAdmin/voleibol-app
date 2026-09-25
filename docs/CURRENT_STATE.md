@@ -73,23 +73,36 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 ### En marcha — épica #430 (rediseño del dashboard del deportista)
 
 Rediseño completo de `/deportista` sobre un mockup propio (`VistaDeportista_Desktop.png`/
-`VistaDeportista_Mobile.png` en `public/Mocks/Player`). La issue #432 solo
-construyó la capa de datos (`lib/deportista/`, sin interfaz todavía):
-próximo entrenamiento/partido, calendario de partidos, mensaje vigente del
-entrenador (primer consumo real de `mensajes_equipo`, issue #431) y
-alta/actualización de la respuesta de asistencia (primer consumo real de
-`asistencias_evento`, issue #431). La pantalla actual descrita arriba sigue
-siendo la que ve el deportista hasta que una feature posterior de la propia
-épica monte la interfaz sobre estos servicios.
+`VistaDeportista_Mobile.png` en `public/Mocks/Player`). La issue #432
+construyó la capa de datos (`lib/deportista/`): próximo entrenamiento/partido,
+calendario de partidos, mensaje vigente del entrenador (primer consumo real
+de `mensajes_equipo`, issue #431) y alta/actualización de la respuesta de
+asistencia (primer consumo real de `asistencias_evento`, issue #431).
+
+La issue #435 construyó el primer componente de interfaz que consume esa
+capa: `ProximoEntrenamientoCard`/`DetalleProximoEntrenamientoModal`
+(`components/deportista/`, visibles en `/design-system`), con el botón
+"Cómo llegar" ya funcional (`lib/mapas/enlaceComoLlegar.ts`, dirección
+guardada del pabellón) y la confirmación de asistencia contra
+`POST /api/deportistas/asistencia`. Los botones de asistencia quedan
+deshabilitados cuando el entrenamiento todavía no tiene `eventoId` — ver
+issue #458 (análisis abierto) sobre por qué un horario recurrente futuro no
+tiene fila en `eventos` hasta que el entrenador visita su Inicio ese mismo
+día. La pantalla actual descrita arriba sigue siendo la que ve el deportista
+hasta que la #433 monte el layout completo con este y el resto de
+componentes de la épica.
 
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
+- `app/api/deportistas/asistencia/route.ts` (issue #435)
 - `app/admin/personas` (pestaña Deportistas)
 - `app/deportista`
 - `lib/deportista/obtenerFichaDeportista.ts`
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/familia/calendario`)
-- `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard, sin interfaz todavía)
+- `lib/deportista/` (issue #432, épica #430 — capa de datos del dashboard)
+- `components/deportista/` (issue #435 — componentes de interfaz de la épica, no genéricos)
+- `lib/mapas/enlaceComoLlegar.ts` (issue #435)
 
 ---
 
