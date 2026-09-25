@@ -1,0 +1,98 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import { obtenerMensajeEntrenadorDeportista } from '@/lib/deportista/obtenerMensajeEntrenadorDeportista'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function crearEquipoDePrueba(): Promise<string> {
+  const id = randomUUID()
+  await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  limpieza.equipo(id)
+  return id
+}
+
+async function crearMensajeDePrueba(opciones: {
+  equipoId: string
+  entrenadorId?: string | null
+  titulo?: string
+  publicadoEn?: string
+  expiraEn?: string | null
+  activo?: boolean
+}): Promise<void> {
+  const { error } = await admin.from('mensajes_equipo').insert({
+    equipo_id: opciones.equipoId,
+    entrenador_id: opciones.entrenadorId ?? null,
+    titulo: opciones.titulo ?? `Mensaje de prueba ${randomUUID()}`,
+    contenido: 'Contenido de prueba',
+    publicado_en: opciones.publicadoEn ?? new Date().toISOString(),
+    expira_en: opciones.expiraEn ?? null,
+    activo: opciones.activo ?? true,
+  })
+  if (error) throw new Error(`No se pudo crear el mensaje de prueba: ${error.message}`)
+}
+
+describe('obtenerMensajeEntrenadorDeportista', () => {
+  it('sin equipoIds, devuelve null sin consultar', async () => {
+    expect(await obtenerMensajeEntrenadorDeportista([])).toBeNull()
+  })
+
+  it('devuelve el mensaje activo y vigente más reciente', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId, titulo: 'Antiguo', publicadoEn: new Date(Date.now() - 60_000).toISOString() })
+    await crearMensajeDePrueba({ equipoId, titulo: 'Reciente', publicadoEn: new Date().toISOString() })
+
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+
+    expect(mensaje?.titulo).toBe('Reciente')
+  })
+
+  it('un mensaje inactivo no aparece', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId, activo: false })
+
+    expect(await obtenerMensajeEntrenadorDeportista([equipoId])).toBeNull()
+  })
+
+  it('un mensaje ya expirado no aparece', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({
+      equipoId,
+      publicadoEn: new Date(Date.now() - 120_000).toISOString(),
+      expiraEn: new Date(Date.now() - 60_000).toISOString(),
+    })
+
+    expect(await obtenerMensajeEntrenadorDeportista([equipoId])).toBeNull()
+  })
+
+  it('un mensaje sin expira_en sigue vigente', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId, titulo: 'Sin caducidad', expiraEn: null })
+
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+    expect(mensaje?.titulo).toBe('Sin caducidad')
+  })
+
+  it('resuelve el nombre del entrenador autor', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const entrenadorId = await crearPerfilDePrueba(`entrenador-mensaje-${randomUUID()}@test.local`, {
+      nombre: 'Entrenador de prueba',
+      rol: 'entrenador',
+    })
+    limpieza.usuario(entrenadorId)
+    await crearMensajeDePrueba({ equipoId, entrenadorId })
+
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+    expect(mensaje?.entrenadorNombre).toBe('Entrenador de prueba')
+  })
+
+  it('un mensaje de otro equipo no aparece', async () => {
+    const equipoPropio = await crearEquipoDePrueba()
+    const equipoAjeno = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId: equipoAjeno })
+
+    expect(await obtenerMensajeEntrenadorDeportista([equipoPropio])).toBeNull()
+  })
+})
