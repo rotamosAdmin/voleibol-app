@@ -25,11 +25,13 @@ import MiSemanaCard from '@/components/deportista/MiSemanaCard'
 import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard'
 import MiEquipoCard from '@/components/deportista/MiEquipoCard'
 import ClasificacionCard from '@/components/deportista/ClasificacionCard'
+import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin } from 'lucide-react'
+import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
+import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 
@@ -190,6 +192,77 @@ const RESULTADOS_DEMO: ResultadosDeEquipo[] = [
     competicionId: 'demo-competicion-2',
     competicionEtiqueta: 'Copa Comunidad · Fase final',
     partidos: [],
+  },
+]
+
+// Calendario de partidos (issue #444): dos próximos con tipoLiga distinto
+// (Federado/ADS) para reproducir el contraste de badges de
+// `misProximosPartidos.png` — sin usar "Liga"/"Amistoso" literal, ver
+// docs/DESIGN.md §"Deportista (épica #430)".
+const CALENDARIO_PARTIDOS_DEMO: PartidoCalendarioDeportista[] = [
+  {
+    ...PARTIDO_DEMO_BASE,
+    id: 'demo-calendario-1',
+    eventoId: 'demo-calendario-evento-1',
+    equipoId: 'demo-equipo',
+    equipoNombre: 'Cadete Negro',
+    rival: 'Leganés',
+    tipoLiga: 'federado',
+    fechaHora: `${fechaDemo(6)}T18:00:00+02:00`,
+    pabellonNombre: 'Príncipe de Asturias',
+    canchaNombre: null,
+    setsFavor: null,
+    setsContra: null,
+  },
+  {
+    ...PARTIDO_DEMO_BASE,
+    id: 'demo-calendario-2',
+    eventoId: 'demo-calendario-evento-2',
+    equipoId: 'demo-equipo-2',
+    equipoNombre: 'Juvenil Verde',
+    rival: 'Torrejón',
+    tipoLiga: 'ads',
+    esLocal: false,
+    lugar: 'Kike Blas',
+    pabellonNombre: null,
+    fechaHora: `${fechaDemo(7)}T12:30:00+02:00`,
+    setsFavor: null,
+    setsContra: null,
+  },
+]
+
+// Sin próximos: la tarjeta cae a los resultados históricos (regla de la
+// propia issue #444 — "si no hay calendario, solo resultados históricos").
+const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
+  {
+    ...PARTIDO_DEMO_BASE,
+    id: 'demo-historico-1',
+    eventoId: 'demo-historico-evento-1',
+    equipoId: 'demo-equipo',
+    equipoNombre: 'Cadete Negro',
+    rival: 'Rivas',
+    tipoLiga: 'federado',
+    estado: 'finalizado',
+    fechaHora: `${fechaDemo(-8)}T18:00:00+02:00`,
+    pabellonNombre: 'Príncipe de Asturias',
+    canchaNombre: null,
+    setsFavor: 3,
+    setsContra: 1,
+  },
+  {
+    ...PARTIDO_DEMO_BASE,
+    id: 'demo-historico-2',
+    eventoId: 'demo-historico-evento-2',
+    equipoId: 'demo-equipo',
+    equipoNombre: 'Cadete Negro',
+    rival: 'Sanse',
+    tipoLiga: 'federado',
+    estado: 'finalizado',
+    fechaHora: `${fechaDemo(-15)}T18:00:00+02:00`,
+    pabellonNombre: 'Príncipe de Asturias',
+    canchaNombre: null,
+    setsFavor: 1,
+    setsContra: 3,
   },
 ]
 
@@ -612,6 +685,24 @@ export default function PaginaDesignSystem() {
             </div>
             <div className="max-w-sm">
               <ClasificacionCard clasificaciones={[]} resultados={[]} />
+            </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Calendario de partidos</h2>
+          <div className="grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="max-w-sm">
+              <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_DEMO} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />
+            </div>
+            <div className="max-w-sm">
+              <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_DEMO} titulo="Calendario de partidos" icono={<CalendarDays size={22} strokeWidth={1.75} />} />
+            </div>
+            <div className="max-w-sm">
+              <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_HISTORICO_DEMO} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />
+            </div>
+            <div className="max-w-sm">
+              <CalendarioPartidosCard partidos={[]} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />
             </div>
           </div>
         </section>

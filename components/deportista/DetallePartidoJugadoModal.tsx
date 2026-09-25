@@ -1,0 +1,110 @@
+import { ReactNode } from 'react'
+import { Layers, MapPin, Shield, Tag, User } from 'lucide-react'
+import Modal from '@/components/ui/Modal'
+import { CATEGORIAS, TIPOS_LIGA, claseTipoLiga, etiquetaDe } from '@/lib/clasificacionEquipos'
+import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+
+type DetallePartidoJugadoModalProps = {
+  partido: PartidoCalendarioDeportista
+  onCerrar: () => void
+}
+
+/**
+ * Detalle de solo lectura de un partido ya jugado, abierto desde una fila de
+ * `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal` (issue #444,
+ * épica #430). Sin mockup propio (los mockups de la #444 no cubren el
+ * detalle de un partido pasado) — reutiliza la misma composición visual que
+ * `DetalleProximoPartidoModal` (issue #436: cabecera con fecha/equipos/badge
+ * de tipo, bloque de escudos, "Información del partido") pero sin el
+ * recuadro de Google Maps ni el toggle de asistencia: no tienen sentido
+ * sobre un partido que ya ocurrió. El bloque de escudos añade el resultado
+ * en sets entre ambos (en vez de "vs"), con el mismo criterio de color que
+ * `ListaResultadosCompacta` (issue #467): verde si se ganó, rojo si no.
+ */
+export default function DetallePartidoJugadoModal({ partido, onCerrar }: DetallePartidoJugadoModalProps) {
+  const fecha = new Date(partido.fechaHora)
+  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+  const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
+  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+
+  const lugar = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
+  const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
+  const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
+  const haySets = partido.setsFavor !== null && partido.setsContra !== null
+  const gano = haySets && partido.setsFavor! > partido.setsContra!
+
+  return (
+    <Modal onCerrar={onCerrar}>
+      <div className="flex items-start gap-3">
+        <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
+          <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
+          <span className="font-display text-xl font-bold text-ink">{dia}</span>
+          <span className="text-[10px] font-semibold text-text-secondary">{mes}</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h2 className="font-body text-base font-bold text-ink">
+            {partido.equipoNombre} vs {partido.rival}
+          </h2>
+          <p className="mt-0.5 truncate font-body text-sm text-text-secondary">
+            {hora}
+            {lugar ? ` · ${lugar}` : ''}
+          </p>
+        </div>
+
+        <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
+          {etiquetaTipoLiga}
+        </span>
+      </div>
+
+      <div className="mt-4 flex items-center justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
+        <div className="flex flex-col items-center gap-1">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+            <Shield size={22} strokeWidth={1.75} />
+          </span>
+          <span className="font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
+        </div>
+        {haySets ? (
+          <span className={`font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+            {partido.setsFavor} - {partido.setsContra}
+          </span>
+        ) : (
+          <span className="font-body text-xs font-medium text-text-secondary">vs</span>
+        )}
+        <div className="flex flex-col items-center gap-1">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
+            <Shield size={22} strokeWidth={1.75} />
+          </span>
+          <span className="font-body text-xs font-medium text-ink">{partido.rival}</span>
+        </div>
+      </div>
+
+      <hr className="my-4 border-line" />
+
+      <h3 className="font-body text-sm font-bold text-ink">Información del partido</h3>
+
+      <dl className="mt-3 flex flex-col gap-3">
+        <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
+        <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
+        <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
+        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipoLiga} />
+        {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
+      </dl>
+    </Modal>
+  )
+}
+
+function FilaInformacion({ icono, etiqueta, valor }: { icono: ReactNode; etiqueta: string; valor: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 shrink-0 text-text-secondary" aria-hidden="true">
+        {icono}
+      </span>
+      <div>
+        <dt className="font-body text-xs text-text-secondary">{etiqueta}</dt>
+        <dd className="font-body text-sm font-medium text-ink">{valor}</dd>
+      </div>
+    </div>
+  )
+}
