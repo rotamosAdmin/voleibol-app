@@ -484,10 +484,12 @@ los partidos de la semana se mezclan con los entrenamientos, reutilizando
 `equipoNombre` como "Equipo vs Rival", sede real si es local o el `lugar`
 en texto libre si es visitante, `estadoBadge` con el catálogo de 6 estados
 de `partidos` (primer uso de esa prop en `disposicion="cuadrante"`), y
-tachado solo si `estado = 'cancelado'` (no en aplazado/solicitud). Admin ve
-los partidos de todos los equipos; Entrenador solo los suyos
-(`partidos.entrenador_id`, misma restricción que la RLS real, replicada a
-mano por `conTransaccion` — techdebt #171). Sin acciones en la tarjeta: la
+tachado solo si `estado = 'cancelado'` (no en aplazado/solicitud). Admin y
+Entrenador ven los partidos de todos los equipos, sin filtrar por
+`entrenador_id` — mismo criterio que los entrenamientos de esta misma
+pantalla (bugfix #476: hasta entonces un entrenador ajeno al partido no lo
+veía aquí, restricción que sí sigue aplicando en su propia lista de "Tus
+partidos", `/entrenador/partido`, issue #347). Sin acciones en la tarjeta: la
 gestión sigue en `/admin/temporadas/[id]` y `/entrenador/partido/[id]`. La
 duración usada para posicionar la tarjeta es una estimación fija
 (`lib/duracionPartido.ts`, 120 min) — un partido no guarda
