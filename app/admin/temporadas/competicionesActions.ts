@@ -179,6 +179,62 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
 }
 
 /**
+ * Borrado de una competición ya enlazada (issue #490, épica #486) — única
+ * vía para corregir un enlace mal hecho una vez ya hay partidos finalizados
+ * bajo él (la edición queda bloqueada, `actualizarCompeticion`). Mismo
+ * criterio de autenticación/`es_admin()`/temporada abierta que el resto de
+ * acciones de este archivo.
+ *
+ * `clasificaciones` y `historial_sincronizaciones_competicion` cascadean
+ * solos por FK (`ON DELETE CASCADE`), pero `partidos.competicion_id` es
+ * `ON DELETE SET NULL` — así que hay que borrar explícitamente sus
+ * `eventos`/`partidos` (jugados o no, sin filtrar por `estado` ni por
+ * `origen`) antes de borrar la fila de `competiciones`, o el join ya no
+ * encontraría nada. Mismo patrón de `delete from eventos using partidos`
+ * que ya usa `CompetitionService.sincronizarCompeticion()` para partidos
+ * obsoletos (issue #483), aquí sin el filtro por `external_id`: se borra
+ * todo lo que cuelgue de esta competición, no solo lo obsoleto. Al borrar
+ * `eventos` cascadean también `incidencias`, `operaciones`,
+ * `asistencias_evento` y `sesiones` de esos partidos.
+ */
+export async function borrarCompeticion(competicionId: string): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const }
+
+      const { rows } = await client.query<{ equipo_id: string }>(
+        'select equipo_id from competiciones where id = $1',
+        [competicionId]
+      )
+      const actual = rows[0]
+      if (!actual) throw new Error('La competición no existe.')
+
+      const errorTemporada = await errorTemporadaCerrada(client, actual.equipo_id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      await client.query(
+        `delete from eventos using partidos
+           where partidos.evento_id = eventos.id
+             and partidos.competicion_id = $1`,
+        [competicionId]
+      )
+
+      await client.query('delete from competiciones where id = $1', [competicionId])
+
+      return { esAdmin: true as const }
+    }, usuarioId)
+
+    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido borrar la competición: ' + (error as Error).message }
+  }
+}
+
+/**
  * Refresca `catalogo_competiciones_proveedor` para un proveedor con catálogo
  * (issue #359) — construye el adaptador a partir de `proveedores_competicion.adaptador`
  * (`construirAdaptador`, nunca `CompetitionService` sabe de adaptadores

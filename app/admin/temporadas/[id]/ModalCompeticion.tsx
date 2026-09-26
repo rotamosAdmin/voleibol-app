@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Pencil, RefreshCw } from 'lucide-react'
+import { Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -10,7 +10,7 @@ import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { sincronizarCompeticionAction } from '../competicionesActions'
+import { sincronizarCompeticionAction, borrarCompeticion } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import type { CompeticionRow, ClasificacionRow, ProveedorOpcion, CatalogoOpcion } from './CompeticionesDeTemporada'
 import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTemporada'
@@ -25,24 +25,29 @@ type ModalCompeticionProps = {
   temporadaCerrada: boolean
   onCerrar: () => void
   onSincronizado: () => void
+  onBorrado: () => void
 }
 
 /**
  * Detalle de una competición (issue #359): datos de enlace, estado/último
  * error de sincronización y su tabla de Clasificación — mismo criterio que
  * `ModalPartido` (un único sitio para ver+actuar), pero de solo lectura salvo
- * "Sincronizar ahora" (oculto para proveedor manual) y, desde la issue #489,
- * "Editar" (deshabilitado + aviso si ya hay algún partido finalizado bajo
- * esta competición — en ese caso solo se puede borrar, issue #490). Editar
- * sustituye esta vista de detalle por `FormularioCompeticion` en modo
- * edición dentro del propio modal, sin necesidad de una entrada aparte por
- * fila en `CompeticionesDeTemporada` — mismo único punto de entrada que ya
- * tenía esta pantalla.
+ * "Sincronizar ahora" (oculto para proveedor manual), "Editar" (issue #489,
+ * deshabilitado + aviso si ya hay algún partido finalizado bajo esta
+ * competición — en ese caso solo se puede borrar) y "Borrar" (issue #490,
+ * `Trash2`, docs/DESIGN.md). Editar sustituye esta vista de detalle por
+ * `FormularioCompeticion` en modo edición y Borrar por un aviso de
+ * confirmación — mismo patrón de swap dentro del propio modal, sin necesidad
+ * de una entrada aparte por fila en `CompeticionesDeTemporada` ni de apilar
+ * un segundo `Modal` (mismo criterio de confirmación explícita que
+ * `CerrarTemporada`/`BotonCancelarCuadrante`).
  */
-export default function ModalCompeticion({ competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado }: ModalCompeticionProps) {
+export default function ModalCompeticion({ competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado, onBorrado }: ModalCompeticionProps) {
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
+  const [borrando, setBorrando] = useState(false)
 
   async function sincronizar() {
     setSincronizando(true)
@@ -57,10 +62,51 @@ export default function ModalCompeticion({ competicion, clasificacion, equipos, 
     onSincronizado()
   }
 
+  async function borrar() {
+    setBorrando(true)
+    setError(null)
+    const resultado = await borrarCompeticion(competicion.id)
+    setBorrando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+    onBorrado()
+  }
+
   if (editando) {
     return (
       <Modal titulo="Editar competición" onCerrar={onCerrar}>
         <FormularioCompeticion equipos={equipos} proveedores={proveedores} catalogo={catalogo} competicion={competicion} onCreado={onSincronizado} />
+      </Modal>
+    )
+  }
+
+  if (confirmandoBorrado) {
+    return (
+      <Modal titulo="Borrar competición" onCerrar={onCerrar}>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-body text-text-secondary">
+            Vas a borrar <strong className="text-ink">{etiquetaCompeticion(competicion)}</strong> de{' '}
+            <strong className="text-ink">{competicion.equipoNombre}</strong>. Se borrarán también todos sus
+            partidos (jugados o no) y su clasificación. Esta acción no se puede deshacer.
+          </p>
+          {error && <p className="text-sm font-body text-danger">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <SecondaryButton type="button" onClick={() => setConfirmandoBorrado(false)} disabled={borrando}>
+              Volver
+            </SecondaryButton>
+            <button
+              type="button"
+              onClick={borrar}
+              disabled={borrando}
+              className="h-11 rounded-lg bg-danger px-4 font-medium font-body text-white transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {borrando ? 'Borrando…' : 'Borrar competición'}
+            </button>
+          </div>
+        </div>
       </Modal>
     )
   }
@@ -107,6 +153,14 @@ export default function ModalCompeticion({ competicion, clasificacion, equipos, 
                   {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
                 </SecondaryButton>
               )}
+              <button
+                type="button"
+                onClick={() => setConfirmandoBorrado(true)}
+                className="flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-surface px-4 font-body font-medium text-danger transition-colors hover:bg-marfil"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                Borrar
+              </button>
             </div>
           )}
           {competicion.tienePartidoFinalizado && (
