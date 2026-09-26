@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MessageSquare } from 'lucide-react'
+import { Megaphone } from 'lucide-react'
 import type { MensajeEntrenadorDeportista } from '@/lib/deportista/obtenerMensajeEntrenadorDeportista'
 import StatusBadge from '@/components/ui/StatusBadge'
 
@@ -15,11 +15,20 @@ type MensajeEntrenadorCardProps = {
  * `ProximoPartidoCard` (icono circular + título), pero sin modal de
  * detalle: a diferencia de esas tarjetas, aquí no hay más información que
  * mostrar aparte de lo que ya cabe en la propia tarjeta (título, contenido,
- * fecha), así que un segundo nivel de detalle no aportaría nada. Sin
- * mockup propio (a diferencia de `proximoEntrenamiento.png`/
- * `proximoPartido.png`): compone el `StatusBadge` de leído/no leído
- * siguiendo el mismo criterio que el de confirmado/no asiste de esas
- * tarjetas.
+ * fecha), así que un segundo nivel de detalle no aportaría nada. Compone
+ * el `StatusBadge` de leído/no leído siguiendo el mismo criterio que el de
+ * confirmado/no asiste de esas tarjetas.
+ *
+ * Icono `Megaphone` (bugfix #480, sobre mockup `mensajeEntrenador.png`) —
+ * antes `MessageSquare`, no correspondía al rediseño. Fecha y hora siempre
+ * en Europe/Madrid: no existe una zona horaria por usuario en el modelo de
+ * datos, así que "la zona horaria del usuario" de la issue se resuelve con
+ * el valor por defecto que la propia issue indica (Madrid, España), igual
+ * que el resto de fechas de la app. Contenido y fecha van dentro de una
+ * caja `bg-club/5` (mismo tinte que el fondo "hoy" de `WeekGridDesktop`/
+ * `DiaColumnaCuadrante`, aquí para destacar el mensaje en sí, tal y como
+ * lo muestra el mock) en vez de sueltos sobre el fondo blanco de la
+ * tarjeta.
  *
  * El `StatusBadge` refleja el estado de lectura tal y como llegó del
  * servidor en esta carga de página (no se actualiza de forma optimista al
@@ -44,9 +53,16 @@ export default function MensajeEntrenadorCard({ mensaje }: MensajeEntrenadorCard
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mensaje.id])
 
-  const fecha = new Date(mensaje.publicadoEn).toLocaleDateString('es-ES', {
+  const fechaPublicacion = new Date(mensaje.publicadoEn)
+  const fecha = fechaPublicacion.toLocaleDateString('es-ES', {
     day: 'numeric',
-    month: 'long',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Europe/Madrid',
+  })
+  const hora = fechaPublicacion.toLocaleTimeString('es-ES', {
+    hour: '2-digit',
+    minute: '2-digit',
     timeZone: 'Europe/Madrid',
   })
 
@@ -55,19 +71,21 @@ export default function MensajeEntrenadorCard({ mensaje }: MensajeEntrenadorCard
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-            <MessageSquare size={20} strokeWidth={1.75} />
+            <Megaphone size={20} strokeWidth={1.75} />
           </span>
           <h3 className="truncate font-body text-base font-bold text-ink">{mensaje.titulo}</h3>
         </div>
         <StatusBadge label={leidoInicial ? 'Leído' : 'Nuevo'} tono={leidoInicial ? 'neutral' : 'info'} />
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap font-body text-sm text-ink">{mensaje.contenido}</p>
+      <div className="mt-3 rounded-lg bg-club/5 p-3">
+        <p className="whitespace-pre-wrap font-body text-sm text-ink">{mensaje.contenido}</p>
 
-      <p className="mt-3 font-body text-xs text-text-secondary">
-        {fecha}
-        {mensaje.entrenadorNombre ? ` · ${mensaje.entrenadorNombre}` : ''}
-      </p>
+        <p className="mt-3 font-body text-xs text-text-secondary">
+          {fecha}, {hora}
+          {mensaje.entrenadorNombre ? ` · ${mensaje.entrenadorNombre}` : ''}
+        </p>
+      </div>
     </div>
   )
 }
