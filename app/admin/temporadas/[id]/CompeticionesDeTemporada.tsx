@@ -244,6 +244,10 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
             setCompeticionSeleccionada(null)
             router.refresh()
           }}
+          onBorrado={() => {
+            setCompeticionSeleccionada(null)
+            router.refresh()
+          }}
         />
       )}
     </InfoBlock>

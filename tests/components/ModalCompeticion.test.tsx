@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
 import type { CompeticionRow, ClasificacionRow, ProveedorOpcion } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
 import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
-import { sincronizarCompeticionAction, actualizarCompeticion } from '@/app/admin/temporadas/competicionesActions'
+import { sincronizarCompeticionAction, actualizarCompeticion, borrarCompeticion } from '@/app/admin/temporadas/competicionesActions'
 
 // DataTable (Clasificación) llama a useRouter() incondicionalmente aunque no
 // se use `filaHref` aquí — mismo mock que PartidosDeTemporada.test.tsx.
@@ -16,6 +16,7 @@ vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
   actualizarCompeticion: vi.fn(),
   actualizarCatalogoDeProveedor: vi.fn(),
+  borrarCompeticion: vi.fn(),
 }))
 
 const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
@@ -64,6 +65,7 @@ function renderModal(props: Partial<React.ComponentProps<typeof ModalCompeticion
       catalogo={[]}
       onCerrar={vi.fn()}
       onSincronizado={vi.fn()}
+      onBorrado={vi.fn()}
       temporadaCerrada={false}
       {...props}
     />
@@ -74,6 +76,7 @@ describe('ModalCompeticion (issue #359)', () => {
   beforeEach(() => {
     vi.mocked(sincronizarCompeticionAction).mockReset()
     vi.mocked(actualizarCompeticion).mockReset()
+    vi.mocked(borrarCompeticion).mockReset()
   })
 
   it('muestra el último error de sincronización', () => {
@@ -101,11 +104,12 @@ describe('ModalCompeticion (issue #359)', () => {
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
   })
 
-  it('issue #361: con la temporada cerrada, oculta "Sincronizar ahora" y "Editar" aunque el proveedor no sea manual', () => {
+  it('issue #361: con la temporada cerrada, oculta "Sincronizar ahora", "Editar" y "Borrar" aunque el proveedor no sea manual', () => {
     renderModal({ temporadaCerrada: true })
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Borrar/i })).not.toBeInTheDocument()
   })
 
   it('sincroniza y avisa al padre cuando termina bien', async () => {
@@ -167,5 +171,54 @@ describe('ModalCompeticion (issue #359)', () => {
       COMPETICION_MANUAL.id,
       expect.objectContaining({ proveedorId: COMPETICION_MANUAL.proveedorId, categoria: COMPETICION_MANUAL.categoria })
     )
+  })
+
+  // Issue #490: borrado de una competición ya enlazada, única vía para
+  // corregir el enlace una vez la edición queda bloqueada (#489).
+  it('issue #490: "Borrar" pide confirmación antes de borrar', async () => {
+    const usuario = userEvent.setup()
+    renderModal()
+
+    await usuario.click(screen.getByRole('button', { name: /Borrar/i }))
+
+    expect(screen.getByRole('heading', { name: 'Borrar competición' })).toBeInTheDocument()
+    expect(borrarCompeticion).not.toHaveBeenCalled()
+  })
+
+  it('issue #490: "Volver" descarta la confirmación sin borrar', async () => {
+    const usuario = userEvent.setup()
+    renderModal()
+
+    await usuario.click(screen.getByRole('button', { name: /Borrar/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Volver' }))
+
+    expect(screen.getByText('Detalle de competición')).toBeInTheDocument()
+    expect(borrarCompeticion).not.toHaveBeenCalled()
+  })
+
+  it('issue #490: confirmar borra y avisa al padre cuando termina bien', async () => {
+    const usuario = userEvent.setup()
+    const onBorrado = vi.fn()
+    vi.mocked(borrarCompeticion).mockResolvedValue({ ok: true })
+    renderModal({ onBorrado })
+
+    await usuario.click(screen.getByRole('button', { name: /Borrar/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Borrar competición' }))
+
+    await waitFor(() => expect(onBorrado).toHaveBeenCalled())
+    expect(borrarCompeticion).toHaveBeenCalledWith(COMPETICION_FMVB.id)
+  })
+
+  it('issue #490: si falla el borrado, muestra el error sin cerrar', async () => {
+    const usuario = userEvent.setup()
+    const onBorrado = vi.fn()
+    vi.mocked(borrarCompeticion).mockResolvedValue({ ok: false, error: 'No se ha podido borrar la competición: la temporada está cerrada' })
+    renderModal({ onBorrado })
+
+    await usuario.click(screen.getByRole('button', { name: /Borrar/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Borrar competición' }))
+
+    await waitFor(() => expect(screen.getByText(/la temporada está cerrada/)).toBeInTheDocument())
+    expect(onBorrado).not.toHaveBeenCalled()
   })
 })

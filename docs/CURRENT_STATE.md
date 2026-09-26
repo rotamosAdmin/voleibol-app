@@ -751,11 +751,22 @@ temporada:
   catálogo aunque el proveedor no cambie: se obliga a reelegirla. Bloqueada
   (botón deshabilitado + aviso) si ya existe algún `partidos.estado =
   'finalizado'` bajo esa competición — en ese caso solo queda borrarla
-  (#490, todavía sin implementar). Si el proveedor o el `external_id`
-  resultan distintos a los que tenía, `actualizarCompeticion()` dispara
+  (#490). Si el proveedor o el `external_id` resultan distintos a los que
+  tenía, `actualizarCompeticion()` dispara
   `CompetitionService.sincronizarCompeticion()` justo después de guardar: los
   partidos ya sincronizados con el vínculo anterior se limpian solos ahí
   (mismo mecanismo del #483 para partidos obsoletos)
+- Borrado (issue #490, épica #486): botón "Borrar" en `ModalCompeticion`
+  (mismo único punto de entrada que "Editar"), con confirmación explícita
+  que sustituye el detalle por un aviso dentro del propio modal —
+  `borrarCompeticion()` borra explícitamente en código sus `eventos`/
+  `partidos` asociados (jugados o no, sin filtro por `estado` ni por
+  `origen`), ya que `partidos.competicion_id` es `ON DELETE SET NULL` y no
+  cascadea solo; al borrar `eventos` cascadean también `incidencias`,
+  `operaciones`, `asistencias_evento` y `sesiones` de esos partidos.
+  `clasificaciones` y `historial_sincronizaciones_competicion` sí cascadean
+  solos por FK al borrar la fila de `competiciones`. Bloqueado si la
+  temporada está cerrada, mismo criterio que el resto de escrituras
 - `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
   `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
   (`manual`→`ManualAdapter`, `fmvb`→`FMVBAdapter`); `csv`/`rfevb` lanzan
