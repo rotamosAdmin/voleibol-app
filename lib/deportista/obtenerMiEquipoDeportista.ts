@@ -22,7 +22,7 @@ export type MiEquipoDeportista = {
   tipoLiga: string | null
   /** `competiciones.grupo` del equipo (si hay competición sincronizada enlazada), `null` si no. */
   grupo: string | null
-  /** Escudo del club (`clubes.escudo_url`) — no existe escudo por equipo. */
+  /** Escudo del club — no existe escudo por equipo. Ver la función para el origen. */
   escudoUrl: string | null
   jugadores: JugadorDeMiEquipo[]
   cuerpoTecnico: MiembroCuerpoTecnico[]
@@ -36,8 +36,12 @@ export type MiEquipoDeportista = {
  * que contemple varios equipos en esta tarjeta, se toma el primero de
  * `equipoIds` (ya viene ordenado por nombre desde `obtenerFichaDeportista`).
  *
- * El escudo es el del club (`clubes.escudo_url` vía `equipos.club_id`), no
- * hay escudo por equipo en el modelo de datos. El grupo no vive en `equipos`
+ * El escudo es el del club (no hay escudo por equipo en el modelo de datos):
+ * si `FMVB_CLUB_ID` está configurado se usa el proxy `/api/escudos/[clubIdExterno]`
+ * (mismo mecanismo que `ClasificacionCard`/`DetalleProximoPartidoModal`,
+ * issues #460/#477 — antes de la #479 esta pantalla era la única que no lo
+ * usaba), con `clubes.escudo_url` como respaldo manual si no hay
+ * `FMVB_CLUB_ID` (p. ej. clubes sin competición sincronizada). El grupo no vive en `equipos`
  * sino en `competiciones.grupo` (vía `competiciones.equipo_id`, mismo
  * origen que `obtenerClasificaciones`) — a diferencia de
  * `obtenerProximoPartidoDeportista` no hay un partido concreto que
@@ -142,7 +146,7 @@ export async function obtenerMiEquipoDeportista(
       genero: equipo.genero,
       tipoLiga: equipo.tipo_liga,
       grupo: grupoRows[0]?.grupo ?? null,
-      escudoUrl: equipo.escudo_url,
+      escudoUrl: process.env.FMVB_CLUB_ID ? `/api/escudos/${process.env.FMVB_CLUB_ID}` : equipo.escudo_url,
       jugadores,
       cuerpoTecnico,
     }
