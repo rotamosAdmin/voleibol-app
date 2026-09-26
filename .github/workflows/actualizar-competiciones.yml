@@ -1,0 +1,27 @@
+name: Actualizar competiciones
+
+# Disparador programado del job de actualización masiva de competiciones
+# (issue #491) — un workflow más entre varios cron HTTP posibles, ver
+# app/api/actualizar-competiciones/route.ts: no contiene lógica de negocio,
+# solo invoca el endpoint. Sustituirlo por otra herramienta de cron no
+# requiere tocar ningún fichero de la app.
+#
+# El trigger "schedule" (cada 48h) está retirado a propósito hasta el
+# despliegue a Producción (ver "Desplegar la aplicación en producción" en
+# docs/TODO.md), mismo motivo y mismo criterio que
+# .github/workflows/cerrar-sesiones-vencidas.yml (issue #32): sin
+# vars.APP_URL configurado, el cron dispararía contra una URL inexistente.
+# Mientras tanto, "workflow_dispatch" permite lanzarlo a mano para probar el
+# endpoint una vez esté configurado.
+on:
+  workflow_dispatch:
+
+jobs:
+  actualizar-competiciones:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invocar el endpoint de actualización
+        run: |
+          curl --fail --silent --show-error \
+            -X POST "${{ vars.APP_URL }}/api/actualizar-competiciones" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

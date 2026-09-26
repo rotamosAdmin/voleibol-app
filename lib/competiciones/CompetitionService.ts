@@ -1,3 +1,4 @@
+import { pool } from '@/lib/db/pool'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -97,8 +98,32 @@ export class CompetitionService {
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (!previo.competicion) return { ok: false, error: 'La competición no existe.' }
-    const competicion = previo.competicion
+    return this.ejecutarSincronizacion(previo.competicion, usuarioId)
+  }
 
+  /**
+   * Misma sincronización que `sincronizarCompeticion()`, sin la comprobación
+   * de sesión/admin (issue #491, job de actualización masiva sin sesión de
+   * admin, mismo criterio que `cerrarSesionesVencidas()` — issue #32): lee la
+   * competición con `pool.query` directo, igual que ese cron. Pensada para
+   * invocarse desde `sincronizarCompeticionesActivas()`, nunca desde una
+   * pantalla con usuario autenticado.
+   */
+  async sincronizarSinSesion(competicionId: string): Promise<ResultadoCompetitionService> {
+    const { rows } = await pool.query<FilaCompeticion>(
+      'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
+      [competicionId]
+    )
+    const competicion = rows[0]
+    if (!competicion) return { ok: false, error: 'La competición no existe.' }
+    return this.ejecutarSincronizacion(competicion)
+  }
+
+  private async ejecutarSincronizacion(
+    competicion: FilaCompeticion,
+    usuarioId?: string
+  ): Promise<ResultadoCompetitionService> {
+    const competicionId = competicion.id
     const ref: CompetitionRef = {
       externalId: competicion.external_id,
       temporadaExterna: competicion.temporada_externa ?? '',

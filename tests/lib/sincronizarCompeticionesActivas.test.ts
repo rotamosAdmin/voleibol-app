@@ -1,0 +1,144 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+// Mismo mock que tests/lib/FMVBAdapter.test.ts: la única forma de que una
+// competición del proveedor 'fmvb' sincronice de verdad en un test sin
+// llamar a intranet.fmvoley.com.
+const URL_BASE = 'https://intranet.fmvoley.com/api/'
+const CLUB_ID = '21'
+
+// Solo se sustituye el fetch contra intranet.fmvoley.com — el resto (las
+// llamadas de `admin.from(...)` al PostgREST local, usadas por este propio
+// test para verificar el resultado) sigue yendo al fetch real, o de lo
+// contrario también quedaría interceptado y roto.
+function mockFetchFMVB(respuestas: Record<string, unknown>) {
+  const fetchOriginal = globalThis.fetch
+  const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    const urlObj = new URL(url.toString())
+    if (!urlObj.href.startsWith(URL_BASE)) return fetchOriginal(url, init)
+
+    const clave = urlObj.pathname.replace(/^\/api\//, '') + urlObj.search
+    const cuerpo = respuestas[clave]
+    if (cuerpo === undefined) {
+      throw new Error(`Mock de fetch sin respuesta configurada para: ${clave}`)
+    }
+    return new Response(JSON.stringify({ content: cuerpo, Error: { Message: null, HasError: false } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+beforeEach(() => {
+  process.env.FMVB_API_BASE_URL = URL_BASE
+  process.env.FMVB_CLUB_ID = CLUB_ID
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete process.env.FMVB_API_BASE_URL
+  delete process.env.FMVB_CLUB_ID
+})
+
+async function obtenerProveedorId(code: string): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', code).single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor '${code}' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearEquipoDePrueba(temporadaId?: string): Promise<string> {
+  const id = randomUUID()
+  const fila: Record<string, unknown> = { id, nombre: `Equipo de prueba ${id}` }
+  if (temporadaId) fila.temporada_id = temporadaId
+  const { error } = await admin.from('equipos').insert(fila)
+  if (error) throw new Error(`No se pudo crear el equipo de prueba: ${error.message}`)
+  limpieza.equipo(id)
+  return id
+}
+
+async function crearTemporadaCerradaDePrueba(): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('temporadas').insert({
+    id,
+    nombre: `Temporada cerrada de prueba ${id}`,
+    fecha_inicio: '2000-09-01',
+    fecha_fin: '2001-06-30',
+    activa: false,
+    cerrada: true,
+    cerrada_en: new Date().toISOString(),
+  })
+  if (error) throw new Error(`No se pudo crear la temporada de prueba: ${error.message}`)
+  limpieza.temporada(id)
+  return id
+}
+
+async function crearCompeticionDePrueba(equipoId: string, proveedorId: string, externalId: string): Promise<string> {
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: externalId, temporada_externa: '2025-2026' })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  return limpieza.competicion(data.id as string)
+}
+
+describe('sincronizarCompeticionesActivas', () => {
+  it('sincroniza solo las competiciones con proveedor real y activo y temporada del equipo abierta', async () => {
+    const proveedorManualId = await obtenerProveedorId('manual')
+    const proveedorFmvbId = await obtenerProveedorId('fmvb')
+
+    const equipoAbierto = await crearEquipoDePrueba()
+    const temporadaCerrada = await crearTemporadaCerradaDePrueba()
+    const equipoTemporadaCerrada = await crearEquipoDePrueba(temporadaCerrada)
+
+    const idProveedorInactivo = randomUUID()
+    const { error: errorProveedorInactivo } = await admin.from('proveedores_competicion').insert({
+      id: idProveedorInactivo,
+      code: `prueba-inactivo-${idProveedorInactivo}`,
+      nombre: 'Proveedor de prueba inactivo',
+      tipo: 'federacion',
+      adaptador: 'fmvb',
+      activo: false,
+    })
+    if (errorProveedorInactivo) {
+      throw new Error(`No se pudo crear el proveedor de prueba: ${errorProveedorInactivo.message}`)
+    }
+
+    try {
+      const externalIdIncluida = `grp-${randomUUID()}`
+      const competicionManual = await crearCompeticionDePrueba(equipoAbierto, proveedorManualId, `grp-${randomUUID()}`)
+      const competicionTemporadaCerrada = await crearCompeticionDePrueba(equipoTemporadaCerrada, proveedorFmvbId, `grp-${randomUUID()}`)
+      const competicionProveedorInactivo = await crearCompeticionDePrueba(equipoAbierto, idProveedorInactivo, `grp-${randomUUID()}`)
+      const competicionIncluida = await crearCompeticionDePrueba(equipoAbierto, proveedorFmvbId, externalIdIncluida)
+
+      mockFetchFMVB({
+        [`competiciones/getJornadasGrupo?grupoId=${externalIdIncluida}`]: [],
+        [`competiciones/getClasificacionGrupo?grupoId=${externalIdIncluida}`]: [],
+      })
+
+      const resultados = await sincronizarCompeticionesActivas()
+      const idsResultado = resultados.map((r) => r.competicionId)
+
+      expect(idsResultado).toContain(competicionIncluida)
+      expect(idsResultado).not.toContain(competicionManual)
+      expect(idsResultado).not.toContain(competicionTemporadaCerrada)
+      expect(idsResultado).not.toContain(competicionProveedorInactivo)
+
+      const resultadoIncluida = resultados.find((r) => r.competicionId === competicionIncluida)
+      expect(resultadoIncluida?.resultado.ok).toBe(true)
+
+      const { data: filaTrasSync } = await admin.from('competiciones').select('estado_sync').eq('id', competicionIncluida).single()
+      expect(filaTrasSync?.estado_sync).toBe('sincronizado')
+    } finally {
+      await admin.from('proveedores_competicion').delete().eq('id', idProveedorInactivo)
+    }
+  })
+})
