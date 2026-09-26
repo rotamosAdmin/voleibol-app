@@ -306,8 +306,26 @@ describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => 
       new CompetitionService(
         new ProveedorPrueba({
           clasificacion: [
-            { equipoNombre: nombreEquipoPropio, posicion: 1, puntos: 10, partidosJugados: 4, partidosGanados: 4, partidosPerdidos: 0 },
-            { equipoNombre: 'Otro equipo', posicion: 2, puntos: 8, partidosJugados: 4, partidosGanados: 3, partidosPerdidos: 1 },
+            {
+              equipoNombre: nombreEquipoPropio,
+              posicion: 1,
+              puntos: 10,
+              partidosJugados: 4,
+              partidosGanados: 4,
+              partidosPerdidos: 0,
+              clubIdExterno: null,
+              esEquipoPropio: false,
+            },
+            {
+              equipoNombre: 'Otro equipo',
+              posicion: 2,
+              puntos: 8,
+              partidosJugados: 4,
+              partidosGanados: 3,
+              partidosPerdidos: 1,
+              clubIdExterno: null,
+              esEquipoPropio: false,
+            },
           ],
         })
       ).sincronizarCompeticion(competicionId)
@@ -325,7 +343,16 @@ describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => 
       new CompetitionService(
         new ProveedorPrueba({
           clasificacion: [
-            { equipoNombre: 'Solo este equipo', posicion: 1, puntos: 12, partidosJugados: 5, partidosGanados: 5, partidosPerdidos: 0 },
+            {
+              equipoNombre: 'Solo este equipo',
+              posicion: 1,
+              puntos: 12,
+              partidosJugados: 5,
+              partidosGanados: 5,
+              partidosPerdidos: 0,
+              clubIdExterno: null,
+              esEquipoPropio: false,
+            },
           ],
         })
       ).sincronizarCompeticion(competicionId)
@@ -334,6 +361,53 @@ describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => 
     const { data: segundas } = await admin.from('clasificaciones').select('equipo_nombre').eq('competicion_id', competicionId)
     expect(segundas).toHaveLength(1)
     expect(segundas![0].equipo_nombre).toBe('Solo este equipo')
+  })
+
+  // Issue #477: cuando el proveedor distingue id de club (FMVBAdapter),
+  // esEquipoPropio prevalece sobre la comparación de equipo_nombre — el
+  // nombre de la fila puede no coincidir en absoluto con equipos.nombre y
+  // aun así debe resolverse como el equipo propio. También se persiste
+  // club_id_externo, usado luego para el escudo.
+  it('con esEquipoPropio, identifica el equipo propio por id aunque el nombre no coincida, y persiste club_id_externo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          clasificacion: [
+            {
+              equipoNombre: 'Nombre completamente distinto de equipos.nombre',
+              posicion: 1,
+              puntos: 10,
+              partidosJugados: 4,
+              partidosGanados: 4,
+              partidosPerdidos: 0,
+              clubIdExterno: '21',
+              esEquipoPropio: true,
+            },
+            {
+              equipoNombre: 'Rival',
+              posicion: 2,
+              puntos: 8,
+              partidosJugados: 4,
+              partidosGanados: 3,
+              partidosPerdidos: 1,
+              clubIdExterno: '30',
+              esEquipoPropio: false,
+            },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const { data: filas } = await admin
+      .from('clasificaciones')
+      .select('equipo_nombre, equipo_id, club_id_externo')
+      .eq('competicion_id', competicionId)
+    expect(filas!.find((f) => f.club_id_externo === '21')).toMatchObject({ equipo_id: equipoId })
+    expect(filas!.find((f) => f.club_id_externo === '30')).toMatchObject({ equipo_id: null })
   })
 })
 

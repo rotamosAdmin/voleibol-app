@@ -66,8 +66,19 @@ export type ResultadoDTO = {
 }
 
 // DTO de `getStandings()`: una fila de la clasificación. Mismos campos que
-// `clasificaciones` salvo `equipo_id` (lo resuelve CompetitionService
-// comparando `equipoNombre` con el equipo propio de la competición).
+// `clasificaciones` salvo `equipo_id` (lo resuelve CompetitionService,
+// priorizando `clubIdExterno` cuando el proveedor lo da y si no comparando
+// `equipoNombre` con el equipo propio de la competición).
+//
+// `clubIdExterno`/`esEquipoPropio` (issue #477, escudos y resaltado de
+// "Clasificación"): `clubIdExterno` es, igual que `FixtureDTO.clubIdExterno`,
+// el id de club del proveedor externo para esta fila (para el escudo).
+// `esEquipoPropio` la resuelve el adaptador comparando ids (mismo criterio
+// que `esLocal` en `getFixtures`), más fiable que comparar `equipoNombre`
+// contra el nombre guardado en `equipos`. Ambos quedan `null`/`false` en
+// proveedores que no distinguen id de club (CSVAdapter, ManualAdapter) —
+// CompetitionService sigue resolviendo el equipo propio por nombre en ese
+// caso, y no escribe escudo alguno.
 export type ClasificacionDTO = {
   equipoNombre: string
   posicion: number | null
@@ -75,6 +86,8 @@ export type ClasificacionDTO = {
   partidosJugados: number | null
   partidosGanados: number | null
   partidosPerdidos: number | null
+  clubIdExterno: string | null
+  esEquipoPropio: boolean
 }
 
 export interface CompetitionProvider {

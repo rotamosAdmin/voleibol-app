@@ -6,6 +6,13 @@ type ModalProps = {
   titulo?: string
   onCerrar: () => void
   children: ReactNode
+  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. */
+  ancho?: 'sm' | 'md'
+}
+
+const ANCHO_CLASE: Record<'sm' | 'md', string> = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
 }
 
 /**
@@ -13,7 +20,7 @@ type ModalProps = {
  * popovers/menús flotantes) donde se permite sombra. Cierra con Escape o
  * al pulsar fuera del panel.
  */
-export default function Modal({ titulo, onCerrar, children }: ModalProps) {
+export default function Modal({ titulo, onCerrar, children, ancho = 'sm' }: ModalProps) {
   useEffect(() => {
     function alPulsarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape') onCerrar()
@@ -35,7 +42,7 @@ export default function Modal({ titulo, onCerrar, children }: ModalProps) {
         aria-modal="true"
         aria-label={titulo}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-lg border border-line bg-surface p-4 shadow-md"
+        className={`w-full ${ANCHO_CLASE[ancho]} rounded-lg border border-line bg-surface p-4 shadow-md`}
       >
         {titulo && (
           <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink">{titulo}</h2>

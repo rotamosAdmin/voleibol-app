@@ -1556,7 +1556,8 @@ CREATE TABLE IF NOT EXISTS "public"."clasificaciones" (
     "partidos_jugados" integer,
     "partidos_ganados" integer,
     "partidos_perdidos" integer,
-    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL
+    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "club_id_externo" "text"
 );
 
 
