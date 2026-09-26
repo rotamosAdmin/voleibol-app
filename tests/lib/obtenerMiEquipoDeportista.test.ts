@@ -112,13 +112,34 @@ describe('obtenerMiEquipoDeportista', () => {
     expect(miEquipo).toMatchObject({ categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado' })
   })
 
-  it('el escudo es el del club único (no hay escudo por equipo)', async () => {
-    const equipoId = await crearEquipoDePrueba()
-    const { data: club } = await admin.from('clubes').select('escudo_url').single()
+  it('sin FMVB_CLUB_ID, el escudo es el respaldo manual del club único (no hay escudo por equipo)', async () => {
+    const original = process.env.FMVB_CLUB_ID
+    delete process.env.FMVB_CLUB_ID
+    try {
+      const equipoId = await crearEquipoDePrueba()
+      const { data: club } = await admin.from('clubes').select('escudo_url').single()
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
 
-    expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
+      expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
+    } finally {
+      if (original !== undefined) process.env.FMVB_CLUB_ID = original
+    }
+  })
+
+  it('con FMVB_CLUB_ID, el escudo es el del proxy de escudos (issue #479)', async () => {
+    const original = process.env.FMVB_CLUB_ID
+    process.env.FMVB_CLUB_ID = '21'
+    try {
+      const equipoId = await crearEquipoDePrueba()
+
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+
+      expect(miEquipo!.escudoUrl).toBe('/api/escudos/21')
+    } finally {
+      if (original === undefined) delete process.env.FMVB_CLUB_ID
+      else process.env.FMVB_CLUB_ID = original
+    }
   })
 
   it('sin competición enlazada, el grupo es null', async () => {

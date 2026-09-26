@@ -23,6 +23,34 @@ const PESTANAS: { id: Pestana; etiqueta: string }[] = [
   { id: 'informacion', etiqueta: 'Información' },
 ]
 
+const TAMANO_CLASE = {
+  tarjeta: { contenedor: 'h-11 w-11', icono: 22 },
+  modal: { contenedor: 'h-12 w-12', icono: 24 },
+} as const
+
+/** Escudo de "Mi equipo" — mismo patrón `onError`→`Shield` que `EscudoEquipo` de `ClasificacionCard` (issues #460/#477). */
+export function EscudoMiEquipo({ escudoUrl, tamano }: { escudoUrl: string | null; tamano: keyof typeof TAMANO_CLASE }) {
+  const [fallo, setFallo] = useState(false)
+  const { contenedor, icono } = TAMANO_CLASE[tamano]
+
+  if (!escudoUrl || fallo) {
+    return (
+      <span className={`flex ${contenedor} shrink-0 items-center justify-center rounded-lg bg-line/40 text-text-secondary`} aria-hidden="true">
+        <Shield size={icono} strokeWidth={1.75} />
+      </span>
+    )
+  }
+
+  return (
+    <img
+      src={escudoUrl}
+      alt=""
+      className={`${contenedor} shrink-0 rounded-lg object-contain`}
+      onError={() => setFallo(true)}
+    />
+  )
+}
+
 export function iniciales(nombre: string): string {
   return nombre
     .split(' ')
@@ -38,6 +66,10 @@ export function iniciales(nombre: string): string {
  * ver mockup `public/components/miEquipo.png` (issue #441, épica #430). El
  * mockup rotula la tarjeta "Tu equipo"; se cambia a "Mi equipo" por
  * coherencia con el resto del dashboard (lo pide la propia issue).
+ *
+ * Escudo (issue #479, corrige la #441): mismo patrón `onError`→`Shield` que
+ * `EscudoEquipo` de `ClasificacionCard` (issues #460/#477) — ver
+ * `obtenerMiEquipoDeportista` para el origen de la URL.
  *
  * Toda la tarjeta abre `DetalleMiEquipoModal` (mismo patrón que
  * `ProximoPartidoCard`), salvo las pestañas (`stopPropagation`, cambian solo
@@ -87,13 +119,7 @@ export default function MiEquipoCard({ equipo }: MiEquipoCardProps) {
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          {equipo.escudoUrl ? (
-            <img src={equipo.escudoUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-contain" />
-          ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-line/40 text-text-secondary" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
+          <EscudoMiEquipo escudoUrl={equipo.escudoUrl} tamano="tarjeta" />
           <div className="min-w-0">
             <p className="truncate font-body text-base font-bold text-ink">{equipo.nombre}</p>
             <p className="truncate font-body text-sm text-text-secondary">{subtitulo}</p>

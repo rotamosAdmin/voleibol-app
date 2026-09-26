@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Shield } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import { InfoBlockCampo } from '@/components/ui/InfoBlock'
@@ -9,7 +8,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { POSICIONES } from '@/lib/posicionesDeportista'
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
-import { iniciales } from './MiEquipoCard'
+import { EscudoMiEquipo, iniciales } from './MiEquipoCard'
 
 type DetalleMiEquipoModalProps = {
   equipo: MiEquipoDeportista
@@ -44,6 +43,10 @@ function combinarPosiciones(posiciones: MiEquipoDeportista['jugadores'][number][
  * literal gendered del mockup ("Colocadora", "Líbero"…) — mismo criterio ya
  * fijado en ese catálogo (etiquetas inclusivas "/a") y reutilizado en la
  * ficha de deportista de Administración.
+ *
+ * Ancho `md` (issue #479, corrige la #441) — mismo criterio que
+ * `DetalleClasificacionModal` (issue #477): contenido con listas completas,
+ * el `max-w-sm` por defecto se quedaba estrecho.
  */
 export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEquipoModalProps) {
   const [pestana, setPestana] = useState<Pestana>('jugadores')
@@ -51,15 +54,9 @@ export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEqui
   const subtitulo = [etiquetaDe(CATEGORIAS, equipo.categoria), equipo.grupo].filter(Boolean).join(' · ')
 
   return (
-    <Modal onCerrar={onCerrar}>
+    <Modal onCerrar={onCerrar} ancho="md">
       <div className="flex items-center gap-3">
-        {equipo.escudoUrl ? (
-          <img src={equipo.escudoUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg object-contain" />
-        ) : (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-line/40 text-text-secondary" aria-hidden="true">
-            <Shield size={24} strokeWidth={1.75} />
-          </span>
-        )}
+        <EscudoMiEquipo escudoUrl={equipo.escudoUrl} tamano="modal" />
         <div className="min-w-0">
           <h2 className="truncate font-body text-base font-bold text-ink">{equipo.nombre}</h2>
           <p className="truncate font-body text-sm text-text-secondary">{subtitulo}</p>

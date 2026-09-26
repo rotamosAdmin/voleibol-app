@@ -943,7 +943,10 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   el modal combina `POSICIONES` (`lib/posicionesDeportista.ts`, issue #281)
   en vez del texto literal gendered del mockup ("Colocadora", "Líbero"…) —
   mismo criterio inclusivo ya fijado en ese catálogo. Sin escudo por equipo
-  en el modelo de datos: se reutiliza el del club (`clubes.escudo_url`),
+  en el modelo de datos: se reutiliza el del club, vía el proxy
+  `/api/escudos/[clubIdExterno]` con `FMVB_CLUB_ID` (mismo mecanismo que
+  `ClasificacionCard`/`DetalleProximoPartidoModal`, issues #460/#477/#479),
+  con `clubes.escudo_url` como respaldo manual si no hay `FMVB_CLUB_ID` —
   coherente con que solo existe un club — si el proyecto pasa a
   multi-club de verdad habrá que revisar. Un deportista puede tener alta
   activa en más de un equipo (convocatorias puntuales); sin mockup que
