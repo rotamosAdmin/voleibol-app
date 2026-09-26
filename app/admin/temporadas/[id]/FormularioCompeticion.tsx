@@ -6,9 +6,9 @@ import { RefreshCw } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import { crearCompeticion, actualizarCatalogoDeProveedor, type DatosCompeticion } from '../competicionesActions'
+import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor, type DatosCompeticion } from '../competicionesActions'
 import type { EquipoOpcion } from './PartidosDeTemporada'
-import type { ProveedorOpcion, CatalogoOpcion } from './CompeticionesDeTemporada'
+import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from './CompeticionesDeTemporada'
 
 const PROVEEDOR_MANUAL = 'manual'
 const SIN_SELECCION = ''
@@ -25,25 +25,34 @@ type FormularioCompeticionProps = {
   equipos: EquipoOpcion[]
   proveedores: ProveedorOpcion[]
   catalogo: CatalogoOpcion[]
+  /** Presente en modo edición (issue #489) — el equipo queda fijo y el resto de campos se precargan. */
+  competicion?: CompeticionRow
   onCreado: () => void
 }
 
 /**
- * Alta de competición (issue #359) — equipo + proveedor; si el proveedor no
- * es manual, selector sobre el catálogo cacheado (`catalogo_competiciones_proveedor`,
- * con acción "Actualizar catálogo" antes de poder elegir); si es manual, los
- * mismos campos en texto libre, como ya se hace hoy a mano con `partidos`.
+ * Alta y edición de competición (issues #359/#489) — equipo + proveedor; si
+ * el proveedor no es manual, selector sobre el catálogo cacheado
+ * (`catalogo_competiciones_proveedor`, con acción "Actualizar catálogo"
+ * antes de poder elegir); si es manual, los mismos campos en texto libre,
+ * como ya se hace hoy a mano con `partidos`.
+ *
+ * En modo edición (`competicion` presente) el equipo queda fijo — cambiarlo
+ * equivale a borrar y crear otro enlace (issue #490) — y, si el proveedor
+ * tiene catálogo, no se preselecciona ninguna entrada: se obliga a
+ * reelegirla explícitamente (la propia issue #489 lo pide así), sin asumir
+ * que la entrada original siga existiendo tal cual en el catálogo cacheado.
  */
-export default function FormularioCompeticion({ equipos, proveedores, catalogo, onCreado }: FormularioCompeticionProps) {
+export default function FormularioCompeticion({ equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
   const router = useRouter()
-  const [equipoId, setEquipoId] = useState(equipos[0]?.id ?? '')
-  const [proveedorId, setProveedorId] = useState(proveedores[0]?.id ?? '')
+  const [equipoId, setEquipoId] = useState(competicion?.equipoId ?? equipos[0]?.id ?? '')
+  const [proveedorId, setProveedorId] = useState(competicion?.proveedorId ?? proveedores[0]?.id ?? '')
   const [catalogoSeleccionado, setCatalogoSeleccionado] = useState(SIN_SELECCION)
-  const [categoria, setCategoria] = useState('')
-  const [genero, setGenero] = useState('')
-  const [division, setDivision] = useState('')
-  const [grupo, setGrupo] = useState('')
-  const [nombre, setNombre] = useState('')
+  const [categoria, setCategoria] = useState(competicion?.categoria ?? '')
+  const [genero, setGenero] = useState(competicion?.genero ?? '')
+  const [division, setDivision] = useState(competicion?.division ?? '')
+  const [grupo, setGrupo] = useState(competicion?.grupo ?? '')
+  const [nombre, setNombre] = useState(competicion?.nombre ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [actualizandoCatalogo, setActualizandoCatalogo] = useState(false)
@@ -106,7 +115,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
           nombre: nombre.trim() || null,
         }
 
-    const resultado = await crearCompeticion(datos)
+    const resultado = competicion ? await actualizarCompeticion(competicion.id, datos) : await crearCompeticion(datos)
     setGuardando(false)
 
     if (!resultado.ok) {
@@ -118,12 +127,17 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
 
   return (
     <form onSubmit={crear} className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto pr-1">
-      <FormField label="Equipo" htmlFor="competicion-equipo">
+      <FormField
+        label="Equipo"
+        htmlFor="competicion-equipo"
+        helper={competicion ? 'El equipo no se puede cambiar — para eso hay que borrar y crear otro enlace.' : undefined}
+      >
         <select
           id="competicion-equipo"
           value={equipoId}
           onChange={(e) => setEquipoId(e.target.value)}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+          disabled={!!competicion}
+          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
         >
           {equipos.map((eq) => (
             <option key={eq.id} value={eq.id}>
@@ -255,7 +269,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
 
       <PrimaryButton type="submit" tono="accion" disabled={guardando} className="self-end">
-        {guardando ? 'Creando…' : 'Crear competición'}
+        {competicion ? (guardando ? 'Guardando…' : 'Guardar cambios') : guardando ? 'Creando…' : 'Crear competición'}
       </PrimaryButton>
     </form>
   )

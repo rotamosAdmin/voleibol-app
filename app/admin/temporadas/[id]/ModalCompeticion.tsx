@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Pencil, RefreshCw } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -11,12 +11,17 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { sincronizarCompeticionAction } from '../competicionesActions'
-import type { CompeticionRow, ClasificacionRow } from './CompeticionesDeTemporada'
+import FormularioCompeticion from './FormularioCompeticion'
+import type { CompeticionRow, ClasificacionRow, ProveedorOpcion, CatalogoOpcion } from './CompeticionesDeTemporada'
 import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTemporada'
+import type { EquipoOpcion } from './PartidosDeTemporada'
 
 type ModalCompeticionProps = {
   competicion: CompeticionRow
   clasificacion: ClasificacionRow[]
+  equipos: EquipoOpcion[]
+  proveedores: ProveedorOpcion[]
+  catalogo: CatalogoOpcion[]
   temporadaCerrada: boolean
   onCerrar: () => void
   onSincronizado: () => void
@@ -26,12 +31,18 @@ type ModalCompeticionProps = {
  * Detalle de una competición (issue #359): datos de enlace, estado/último
  * error de sincronización y su tabla de Clasificación — mismo criterio que
  * `ModalPartido` (un único sitio para ver+actuar), pero de solo lectura salvo
- * el botón "Sincronizar ahora" (oculto para proveedor manual, sin
- * sincronización real — `lib/competiciones/proveedores/ManualAdapter.ts`).
+ * "Sincronizar ahora" (oculto para proveedor manual) y, desde la issue #489,
+ * "Editar" (deshabilitado + aviso si ya hay algún partido finalizado bajo
+ * esta competición — en ese caso solo se puede borrar, issue #490). Editar
+ * sustituye esta vista de detalle por `FormularioCompeticion` en modo
+ * edición dentro del propio modal, sin necesidad de una entrada aparte por
+ * fila en `CompeticionesDeTemporada` — mismo único punto de entrada que ya
+ * tenía esta pantalla.
  */
-export default function ModalCompeticion({ competicion, clasificacion, temporadaCerrada, onCerrar, onSincronizado }: ModalCompeticionProps) {
+export default function ModalCompeticion({ competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado }: ModalCompeticionProps) {
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
+  const [editando, setEditando] = useState(false)
 
   async function sincronizar() {
     setSincronizando(true)
@@ -44,6 +55,14 @@ export default function ModalCompeticion({ competicion, clasificacion, temporada
       return
     }
     onSincronizado()
+  }
+
+  if (editando) {
+    return (
+      <Modal titulo="Editar competición" onCerrar={onCerrar}>
+        <FormularioCompeticion equipos={equipos} proveedores={proveedores} catalogo={catalogo} competicion={competicion} onCreado={onSincronizado} />
+      </Modal>
+    )
   }
 
   const columnas: DataTableColumna<ClasificacionRow>[] = [
@@ -70,11 +89,30 @@ export default function ModalCompeticion({ competicion, clasificacion, temporada
           </div>
           {competicion.ultimoError && <p className="mt-1 text-sm font-body text-danger">{competicion.ultimoError}</p>}
 
-          {competicion.proveedorCode !== 'manual' && !temporadaCerrada && (
-            <SecondaryButton type="button" onClick={sincronizar} disabled={sincronizando} className="mt-2 flex w-fit items-center gap-2">
-              <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''} aria-hidden="true" />
-              {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
-            </SecondaryButton>
+          {!temporadaCerrada && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <SecondaryButton
+                type="button"
+                onClick={() => setEditando(true)}
+                disabled={competicion.tienePartidoFinalizado}
+                className="flex w-fit items-center gap-2"
+                title={competicion.tienePartidoFinalizado ? 'Ya hay partidos finalizados: solo se puede borrar, no editar.' : undefined}
+              >
+                <Pencil size={16} aria-hidden="true" />
+                Editar
+              </SecondaryButton>
+              {competicion.proveedorCode !== 'manual' && (
+                <SecondaryButton type="button" onClick={sincronizar} disabled={sincronizando} className="flex w-fit items-center gap-2">
+                  <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''} aria-hidden="true" />
+                  {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
+                </SecondaryButton>
+              )}
+            </div>
+          )}
+          {competicion.tienePartidoFinalizado && (
+            <p className="mt-1 text-sm font-body text-text-secondary">
+              Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.
+            </p>
           )}
           {error && <p className="text-sm font-body text-danger">{error}</p>}
         </div>

@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
-import type { CompeticionRow, ClasificacionRow } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
-import { sincronizarCompeticionAction } from '@/app/admin/temporadas/competicionesActions'
+import type { CompeticionRow, ClasificacionRow, ProveedorOpcion } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
+import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import { sincronizarCompeticionAction, actualizarCompeticion } from '@/app/admin/temporadas/competicionesActions'
 
 // DataTable (Clasificación) llama a useRouter() incondicionalmente aunque no
 // se use `filaHref` aquí — mismo mock que PartidosDeTemporada.test.tsx.
@@ -13,7 +14,13 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
+  actualizarCompeticion: vi.fn(),
+  actualizarCatalogoDeProveedor: vi.fn(),
 }))
+
+const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
+const PROVEEDOR_MANUAL: ProveedorOpcion = { id: 'prov-manual', code: 'manual', nombre: 'Manual', tipo: 'manual' }
+const PROVEEDOR_FMVB: ProveedorOpcion = { id: 'prov-fmvb', code: 'fmvb', nombre: 'FMVB', tipo: 'federacion' }
 
 const COMPETICION_FMVB: CompeticionRow = {
   id: 'comp-1',
@@ -30,6 +37,7 @@ const COMPETICION_FMVB: CompeticionRow = {
   estadoSync: 'error',
   ultimaSincronizacionEn: null,
   ultimoError: 'La API no respondió',
+  tienePartidoFinalizado: false,
 }
 
 const COMPETICION_MANUAL: CompeticionRow = {
@@ -46,47 +54,65 @@ const CLASIFICACION: ClasificacionRow[] = [
   { competicionId: COMPETICION_FMVB.id, equipoNombre: 'Rival FC', equipoId: null, posicion: 1, puntos: 10, partidosJugados: 5, partidosGanados: 5, partidosPerdidos: 0 },
 ]
 
+function renderModal(props: Partial<React.ComponentProps<typeof ModalCompeticion>> = {}) {
+  return render(
+    <ModalCompeticion
+      competicion={COMPETICION_FMVB}
+      clasificacion={[]}
+      equipos={[EQUIPO]}
+      proveedores={[PROVEEDOR_MANUAL, PROVEEDOR_FMVB]}
+      catalogo={[]}
+      onCerrar={vi.fn()}
+      onSincronizado={vi.fn()}
+      temporadaCerrada={false}
+      {...props}
+    />
+  )
+}
+
 describe('ModalCompeticion (issue #359)', () => {
   beforeEach(() => {
     vi.mocked(sincronizarCompeticionAction).mockReset()
+    vi.mocked(actualizarCompeticion).mockReset()
   })
 
   it('muestra el último error de sincronización', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
+    renderModal()
 
     expect(screen.getByText('La API no respondió')).toBeInTheDocument()
   })
 
   it('sin clasificación, muestra el estado vacío', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
+    renderModal()
 
     expect(screen.getByText('Sin clasificación')).toBeInTheDocument()
   })
 
   it('con clasificación, la muestra en la tabla', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={CLASIFICACION} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
+    renderModal({ clasificacion: CLASIFICACION })
 
     expect(screen.getByText('Rival FC')).toBeInTheDocument()
     expect(screen.getByText('10')).toBeInTheDocument()
   })
 
   it('oculta "Sincronizar ahora" para proveedor manual', () => {
-    render(<ModalCompeticion competicion={COMPETICION_MANUAL} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={false} />)
+    renderModal({ competicion: COMPETICION_MANUAL })
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
   })
 
-  it('issue #361: con la temporada cerrada, oculta "Sincronizar ahora" aunque el proveedor no sea manual', () => {
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={vi.fn()} temporadaCerrada={true} />)
+  it('issue #361: con la temporada cerrada, oculta "Sincronizar ahora" y "Editar" aunque el proveedor no sea manual', () => {
+    renderModal({ temporadaCerrada: true })
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument()
   })
 
   it('sincroniza y avisa al padre cuando termina bien', async () => {
     const usuario = userEvent.setup()
     const onSincronizado = vi.fn()
     vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: true })
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} temporadaCerrada={false} />)
+    renderModal({ onSincronizado })
 
     await usuario.click(screen.getByRole('button', { name: /Sincronizar ahora/i }))
 
@@ -98,11 +124,48 @@ describe('ModalCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onSincronizado = vi.fn()
     vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: false, error: 'No se ha podido sincronizar: timeout' })
-    render(<ModalCompeticion competicion={COMPETICION_FMVB} clasificacion={[]} onCerrar={vi.fn()} onSincronizado={onSincronizado} temporadaCerrada={false} />)
+    renderModal({ onSincronizado })
 
     await usuario.click(screen.getByRole('button', { name: /Sincronizar ahora/i }))
 
     await waitFor(() => expect(screen.getByText(/No se ha podido sincronizar: timeout/)).toBeInTheDocument())
     expect(onSincronizado).not.toHaveBeenCalled()
+  })
+
+  // Issue #489: edición de competición ya enlazada, bloqueada si ya hay
+  // algún partido finalizado bajo ella (en ese caso solo se puede borrar,
+  // issue #490).
+  it('issue #489: "Editar" deshabilitado y con aviso si ya hay un partido finalizado', () => {
+    renderModal({ competicion: { ...COMPETICION_FMVB, tienePartidoFinalizado: true } })
+
+    expect(screen.getByRole('button', { name: /Editar/i })).toBeDisabled()
+    expect(screen.getByText(/solo se puede borrar, no editar/i)).toBeInTheDocument()
+  })
+
+  it('issue #489: "Editar" abre el formulario en modo edición con el equipo fijo', async () => {
+    const usuario = userEvent.setup()
+    renderModal()
+
+    await usuario.click(screen.getByRole('button', { name: /Editar/i }))
+
+    expect(screen.getByText('Editar competición')).toBeInTheDocument()
+    expect(screen.getByLabelText('Equipo')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument()
+  })
+
+  it('issue #489: guarda la edición y avisa al padre cuando termina bien', async () => {
+    const usuario = userEvent.setup()
+    const onSincronizado = vi.fn()
+    vi.mocked(actualizarCompeticion).mockResolvedValue({ ok: true })
+    renderModal({ competicion: COMPETICION_MANUAL, onSincronizado })
+
+    await usuario.click(screen.getByRole('button', { name: /Editar/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(onSincronizado).toHaveBeenCalled())
+    expect(actualizarCompeticion).toHaveBeenCalledWith(
+      COMPETICION_MANUAL.id,
+      expect.objectContaining({ proveedorId: COMPETICION_MANUAL.proveedorId, categoria: COMPETICION_MANUAL.categoria })
+    )
   })
 })

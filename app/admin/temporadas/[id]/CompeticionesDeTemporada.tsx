@@ -31,6 +31,8 @@ export type CompeticionRow = {
   estadoSync: string
   ultimaSincronizacionEn: string | null
   ultimoError: string | null
+  /** Issue #489: bloquea la edición (solo permite borrar, #490) si ya hay algún `partidos.estado = 'finalizado'` bajo esta competición. */
+  tienePartidoFinalizado: boolean
 }
 
 export type ProveedorOpcion = { id: string; nombre: string; code: string; tipo: string }
@@ -233,6 +235,9 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
         <ModalCompeticion
           competicion={competicionSeleccionada}
           clasificacion={clasificaciones.filter((c) => c.competicionId === competicionSeleccionada.id)}
+          equipos={equipos}
+          proveedores={proveedores}
+          catalogo={catalogo}
           temporadaCerrada={temporadaCerrada}
           onCerrar={() => setCompeticionSeleccionada(null)}
           onSincronizado={() => {
