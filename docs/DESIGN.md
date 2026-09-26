@@ -855,12 +855,15 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   competición sincronizada enlazada al partido (`competiciones.grupo` vía
   `partidos.competicion_id`), si la hay — solo la categoría en partidos
   manuales/amistosos, sin grupo que mostrar. El mockup muestra los escudos
-  reales de ambos equipos; hoy no hay ningún dato en el código para
-  obtenerlos (`FMVBAdapter` descarta los IDs de club de la API al
-  sincronizar) — el hueco "equipo vs rival" usa un icono `Shield` neutro en
-  vez de simular un escudo que no existe; la integración real con la API de
-  escudos de FMVB es la issue #460 (sub-issue de la épica #430). Este modal
-  no lleva recuadro de mapa embebido (a diferencia del de entrenamiento): el
+  reales de ambos equipos — issue #460: se muestran solo cuando el partido
+  viene de una competición sincronizada (`partidos.origen = 'sincronizado'`)
+  y FMVB dio el id de club de ambos equipos (`club_id_externo`/
+  `rival_club_id_externo`), vía `GET /api/escudos/[clubIdExterno]` (proxy de
+  `FMVBAdapter.obtenerEscudoFMVB`, docs/ARCHITECTURE.md); en partidos
+  manuales/amistosos, o si la imagen falla al cargar (`onError`), se
+  mantiene el icono `Shield` neutro en vez de simular un escudo que no
+  existe. Este modal no lleva recuadro de mapa embebido (a diferencia del de
+  entrenamiento): el
   mockup `detalleProximoPartido.png` no lo trae, así que no se añade uno
   nuevo (issue #438 — el mockup prevalece). "Ver en Google Maps"/"Google
   Maps" (issue #438) también aparece en un partido de visitante cuando

@@ -42,6 +42,9 @@ export async function obtenerCalendarioPartidosDeportista(
       lugar: string | null
       direccion: string | null
       estado: string
+      origen: string
+      club_id_externo: string | null
+      rival_club_id_externo: string | null
       sets_favor: number | null
       sets_contra: number | null
       fecha_hora: string
@@ -59,6 +62,7 @@ export async function obtenerCalendarioPartidosDeportista(
     }>(
       `select
          p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado,
+         p.origen, p.club_id_externo, p.rival_club_id_externo,
          p.sets_favor, p.sets_contra,
          e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
@@ -95,6 +99,9 @@ export async function obtenerCalendarioPartidosDeportista(
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,
       pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
       canchaNombre: p.es_local ? p.cancha_nombre : null,
+      origen: p.origen,
+      clubIdExterno: p.club_id_externo,
+      rivalClubIdExterno: p.rival_club_id_externo,
       respuestaActual:
         p.asistencia_estado && p.asistencia_estado !== 'pendiente'
           ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FMVBAdapter, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
+import { FMVBAdapter, obtenerEscudoFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
 
 // Issue #360: FMVBAdapter es el primer CompetitionProvider que habla con una
 // API real de terceros. Los payloads mockeados aquí son formas reducidas de
@@ -168,6 +168,8 @@ describe('FMVBAdapter.getFixtures', () => {
         esLocal: false,
         jornada: '1',
         lugar: 'JOSE HIERRO, POLIDEPORTIVO, AV JOSE HIERRO 86',
+        clubIdExterno: '21',
+        rivalClubIdExterno: '30',
       },
     ])
   })
@@ -320,5 +322,33 @@ describe('FMVBAdapter.getStandings', () => {
         partidosPerdidos: 1,
       },
     ])
+  })
+})
+
+describe('obtenerEscudoFMVB', () => {
+  it('pide el escudo por id de club y devuelve cuerpo + content-type', async () => {
+    const bytes = new Uint8Array([9, 9, 9])
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      expect(url.toString()).toBe(`${URL_BASE}escudos/fotoEscudoClub?Id=21`)
+      return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const escudo = await obtenerEscudoFMVB('21')
+
+    expect(escudo).not.toBeNull()
+    expect(escudo!.contentType).toBe('image/jpeg')
+    expect(new Uint8Array(escudo!.cuerpo)).toEqual(bytes)
+  })
+
+  it('devuelve null si FMVB responde con error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 }))
+    )
+
+    const escudo = await obtenerEscudoFMVB('id-inexistente')
+
+    expect(escudo).toBeNull()
   })
 })

@@ -31,11 +31,13 @@ type DetalleProximoPartidoModalProps = {
  * no es una distinción que exista en `partidos`, y el tipo de liga real del
  * equipo sí.
  *
- * El mockup muestra los escudos reales de ambos equipos; hoy no hay ningún
- * dato en el código para obtenerlos (issue #460, sub-issue de la épica #430,
- * cubrirá la integración real con la API de escudos de FMVB más adelante) —
- * el hueco "equipo vs rival" usa un icono `Shield` neutro en vez de simular
- * un escudo que no existe.
+ * El mockup muestra los escudos reales de ambos equipos — issue #460: solo
+ * disponibles cuando el partido viene de una competición sincronizada
+ * (`partido.origen === 'sincronizado'`) y FMVB nos dio el id de club de
+ * ambos equipos (`clubIdExterno`/`rivalClubIdExterno`, vía el proxy
+ * `/api/escudos/[clubIdExterno]`, issue #460). En partidos manuales/amistosos,
+ * o si la imagen falla al cargar (p. ej. FMVB caído), se mantiene el icono
+ * `Shield` neutro de siempre en vez de simular un escudo que no existe.
  *
  * Issue #437 (decisión explícita del usuario): el modal ya tiene el mismo
  * toggle confirmado/rechazado (`Check`/`CircleX`) + `FormField` de motivo +
@@ -59,6 +61,8 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
+  const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
+  const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
 
   // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
@@ -79,6 +83,10 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
     : enlaceComoLlegar(partido.direccion, partido.lugar)
   const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
+
+  const esSincronizado = partido.origen === 'sincronizado'
+  const escudoPropioSrc = esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.clubIdExterno}` : null
+  const escudoRivalSrc = esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.rivalClubIdExterno}` : null
 
   async function guardar() {
     if (!estado) return
@@ -133,16 +141,36 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
 
       <div className="mt-4 flex items-center justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
         <div className="flex flex-col items-center gap-1">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-            <Shield size={22} strokeWidth={1.75} />
-          </span>
+          {escudoPropioSrc && !escudoPropioFallo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={escudoPropioSrc}
+              alt=""
+              className="h-12 w-12 rounded-full border border-line object-contain"
+              onError={() => setEscudoPropioFallo(true)}
+            />
+          ) : (
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+              <Shield size={22} strokeWidth={1.75} />
+            </span>
+          )}
           <span className="font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
         </div>
         <span className="font-body text-xs font-medium text-text-secondary">vs</span>
         <div className="flex flex-col items-center gap-1">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
-            <Shield size={22} strokeWidth={1.75} />
-          </span>
+          {escudoRivalSrc && !escudoRivalFallo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={escudoRivalSrc}
+              alt=""
+              className="h-12 w-12 rounded-full border border-line object-contain"
+              onError={() => setEscudoRivalFallo(true)}
+            />
+          ) : (
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
+              <Shield size={22} strokeWidth={1.75} />
+            </span>
+          )}
           <span className="font-body text-xs font-medium text-ink">{partido.rival}</span>
         </div>
       </div>

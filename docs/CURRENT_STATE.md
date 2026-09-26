@@ -94,8 +94,18 @@ La issue #436 añadió `ProximoPartidoCard`/`DetalleProximoPartidoModal`
 (mismo directorio, mismo criterio de visibilidad en `/design-system`), sobre
 `obtenerProximoPartidoDeportista` (issue #432, ampliada con `eventoId`,
 `tipoLiga`/`categoria` del equipo y el grupo de la competición sincronizada
-enlazada al partido). Sin escudos reales de los equipos todavía (issue #460,
-sub-issue de esta misma épica): el hueco usa un icono neutro.
+enlazada al partido).
+
+La issue #460 cerró los escudos reales de ambos equipos en
+`DetalleProximoPartidoModal`: solo cuando el partido viene de una
+competición sincronizada (`partidos.origen = 'sincronizado'`) y FMVB dio el
+id de club de ambos equipos (`partidos.club_id_externo`/`rival_club_id_externo`,
+ya capturados por `FMVBAdapter` pero descartados hasta ahora). Las imágenes
+se sirven vía `GET /api/escudos/[clubIdExterno]` (proxy de
+`FMVBAdapter.obtenerEscudoFMVB`, docs/ARCHITECTURE.md) para no hotlinkear
+`intranet.fmvoley.com` desde el navegador. Partidos manuales/amistosos, y
+cualquier fallo al cargar la imagen (`onError`), siguen mostrando el icono
+`Shield` neutro de siempre — nunca un escudo simulado.
 
 La issue #437 cerró la confirmación de asistencia: `DetalleProximoPartidoModal`
 ya tiene el mismo toggle "Sí asistiré"/"No puedo ir" + motivo opcional que
