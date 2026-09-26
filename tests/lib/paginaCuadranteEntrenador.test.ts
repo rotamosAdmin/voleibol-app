@@ -137,9 +137,13 @@ describe('PaginaCuadranteEntrenador', () => {
     expect(contieneTexto(comoPrincipal, 'Climatología adversa')).toBe(true)
   })
 
-  // Issue #348: partidos.entrenador_id = app_current_user_id() (RLS real,
-  // replicada a mano — conTransaccion no la hereda, techdebt #171).
-  it('un entrenador ve su propio partido con "Mostrar partidos" activo, pero no el de otro entrenador', async () => {
+  // Issue #476: el Cuadrante muestra los partidos de cualquier equipo con
+  // "Mostrar partidos" activo, sin filtrar por entrenador_id — igual que ya
+  // pasa con los horarios planificados (test de arriba). El #348 replicaba
+  // a mano la policy real de SELECT de "partidos" (RLS, techdebt #171), pero
+  // esa restricción no correspondía en esta pantalla; sigue viva solo en
+  // "Tus partidos" (issue #347, app/entrenador/partido/page.tsx).
+  it('un entrenador ve en el Cuadrante los partidos de cualquier equipo con "Mostrar partidos" activo', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = randomUUID()
@@ -170,6 +174,6 @@ describe('PaginaCuadranteEntrenador', () => {
     const comoAjeno = await accionComo('entrenadorAjeno', () =>
       PaginaCuadranteEntrenador({ searchParams: Promise.resolve({ partidos: '1' }) })
     )
-    expect(contieneTexto(comoAjeno, `${nombreEquipo} vs ${rival}`)).toBe(false)
+    expect(contieneTexto(comoAjeno, `${nombreEquipo} vs ${rival}`)).toBe(true)
   })
 })

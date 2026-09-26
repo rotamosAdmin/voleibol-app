@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
@@ -87,11 +86,14 @@ export default async function PaginaCuadranteEntrenador({
       filtrarVisibilidadEntrenador: true,
     })
 
-    // Issue #348: partidos propios de la semana — mismo filtro que la
-    // policy real de SELECT de "partidos" (entrenador_id =
-    // app_current_user_id() o admin), replicada a mano porque
-    // conTransaccion no hereda RLS (techdebt #171).
-    const esAdmin = await comprobarEsAdmin(client)
+    // Issue #476: los partidos de la semana se ven sin filtrar por
+    // entrenador, igual que el resto del Cuadrante (horarios_planificados
+    // no filtra por entrenador — cualquiera tiene acceso a todo el club).
+    // Antes (issue #348) replicaba a mano la policy real de SELECT de
+    // "partidos" (entrenador_id = app_current_user_id() o admin), pero esa
+    // restricción no corresponde en esta pantalla — sigue viva para
+    // "Tus partidos" (issue #347, app/entrenador/partido/page.tsx), donde sí
+    // aplica. conTransaccion no hereda RLS (techdebt #171).
     const { rows: partidosRows } = await client.query(
       `select
          pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, pa.entrenador_id,
@@ -103,9 +105,8 @@ export default async function PaginaCuadranteEntrenador({
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pab on pab.id = ca.pabellon_id
-       where e.fecha_hora >= $1 and e.fecha_hora < $2
-         and (pa.entrenador_id = $3 or $4)`,
-      [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId, esAdmin]
+       where e.fecha_hora >= $1 and e.fecha_hora < $2`,
+      [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
     )
     const partidos = partidosRows.map((p: any) => ({
       id: p.id,
