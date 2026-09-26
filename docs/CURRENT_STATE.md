@@ -732,6 +732,15 @@ temporada:
   `CSVAdapter`/`ManualAdapter` solo distinguen `finalizado`. No hay backfill
   de partidos ya cargados: su estado se corrige en la siguiente
   sincronización
+- Cada sincronización también borra los partidos `origen = 'sincronizado'`
+  de esa competición cuyo `external_id` ya no aparece en la respuesta del
+  proveedor (issue #483): cuando FMVB reprograma o corrige un
+  enfrentamiento asignándole un `external_id` nuevo, la fila antigua
+  quedaba huérfana para siempre (duplicado con rival/estado obsoletos) —
+  ninguna resincronización posterior la tocaba. El conjunto "vigente" es la
+  unión de `fixtures`+`resultados` (`CSVAdapter` solo pone en `resultados`
+  los partidos jugados); se omite el borrado si esa unión sale vacía, para
+  no arrasar lo ya sincronizado ante un fallo transitorio del proveedor
 - Detalle de una competición (`ModalCompeticion`): estado/último error de
   sincronización y su tabla de Clasificación (`clasificaciones`)
 - `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
