@@ -743,6 +743,19 @@ temporada:
   no arrasar lo ya sincronizado ante un fallo transitorio del proveedor
 - Detalle de una competición (`ModalCompeticion`): estado/último error de
   sincronización y su tabla de Clasificación (`clasificaciones`)
+- Edición (issue #489, épica #486): botón "Editar" en `ModalCompeticion`
+  (único punto de entrada, sin icono aparte por fila) que sustituye el
+  detalle por `FormularioCompeticion` en modo edición — mismo formulario del
+  alta, pero con el equipo fijo/deshabilitado (cambiarlo equivale a borrar y
+  crear otro enlace, issue #490) y sin preseleccionar ninguna entrada del
+  catálogo aunque el proveedor no cambie: se obliga a reelegirla. Bloqueada
+  (botón deshabilitado + aviso) si ya existe algún `partidos.estado =
+  'finalizado'` bajo esa competición — en ese caso solo queda borrarla
+  (#490, todavía sin implementar). Si el proveedor o el `external_id`
+  resultan distintos a los que tenía, `actualizarCompeticion()` dispara
+  `CompetitionService.sincronizarCompeticion()` justo después de guardar: los
+  partidos ya sincronizados con el vínculo anterior se limpian solos ahí
+  (mismo mecanismo del #483 para partidos obsoletos)
 - `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
   `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
   (`manual`→`ManualAdapter`, `fmvb`→`FMVBAdapter`); `csv`/`rfevb` lanzan

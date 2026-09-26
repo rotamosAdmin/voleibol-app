@@ -182,12 +182,14 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       estado_sync: string
       ultima_sincronizacion_en: string | null
       ultimo_error: string | null
+      tiene_partido_finalizado: boolean
     }>(
       `select
          c.id, c.equipo_id, eq.nombre as equipo_nombre,
          c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code,
          c.categoria, c.genero, c.division, c.grupo, c.nombre,
-         c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error
+         c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error,
+         exists(select 1 from partidos p where p.competicion_id = c.id and p.estado = 'finalizado') as tiene_partido_finalizado
        from competiciones c
        join equipos eq on eq.id = c.equipo_id
        join proveedores_competicion pc on pc.id = c.proveedor_id
@@ -210,6 +212,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       estadoSync: c.estado_sync,
       ultimaSincronizacionEn: c.ultima_sincronizacion_en,
       ultimoError: c.ultimo_error,
+      tienePartidoFinalizado: c.tiene_partido_finalizado,
     }))
 
     const idsCompeticiones = competiciones.map((c) => c.id)

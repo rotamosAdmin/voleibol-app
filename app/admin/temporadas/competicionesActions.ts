@@ -85,6 +85,100 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 }
 
 /**
+ * Edición de una competición ya enlazada (issue #489, épica #486) — mismo
+ * criterio de autenticación/`es_admin()` que `crearCompeticion`, pero
+ * `equipo_id` nunca se toca aquí (cambiarlo equivale a borrar y crear otro
+ * enlace, issue #490) y se bloquea por completo si ya hay algún
+ * `partidos.estado = 'finalizado'` bajo esta competición — en ese caso solo
+ * queda borrarla (#490). Si el proveedor o el `external_id` resultan
+ * distintos a los que tenía, dispara `CompetitionService.sincronizarCompeticion()`
+ * justo después de guardar: los partidos ya sincronizados con el vínculo
+ * anterior se limpian solos ahí (mismo mecanismo que ya usa esa
+ * sincronización para partidos obsoletos, issue #483), así que no hace falta
+ * borrarlos aquí a mano. Un fallo de esa sincronización posterior no hace
+ * fallar esta acción: la edición del vínculo ya ha quedado guardada, y el
+ * error queda visible como cualquier otro (`estado_sync`/`ultimo_error`,
+ * reintentable con "Sincronizar ahora").
+ */
+export async function actualizarCompeticion(competicionId: string, datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
+
+  const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
+
+  try {
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return { esAdmin: false as const, adaptador: null }
+
+      const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string }>(
+        'select equipo_id, proveedor_id, external_id from competiciones where id = $1',
+        [competicionId]
+      )
+      const actual = rows[0]
+      if (!actual) throw new Error('La competición no existe.')
+
+      const errorTemporada = await errorTemporadaCerrada(client, actual.equipo_id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      const { rows: partidoFinalizadoRows } = await client.query(
+        `select 1 from partidos where competicion_id = $1 and estado = 'finalizado' limit 1`,
+        [competicionId]
+      )
+      if (partidoFinalizadoRows.length > 0) {
+        throw new Error('Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.')
+      }
+
+      await client.query(
+        `update competiciones
+            set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
+                division = $6, grupo = $7, nombre = $8, updated_at = now()
+          where id = $9`,
+        [
+          datos.proveedorId,
+          externalId,
+          datos.temporadaExterna?.trim() || null,
+          datos.categoria?.trim() || null,
+          datos.genero?.trim() || null,
+          datos.division?.trim() || null,
+          datos.grupo?.trim() || null,
+          datos.nombre?.trim() || null,
+          competicionId,
+        ]
+      )
+
+      const cambioVinculo = actual.proveedor_id !== datos.proveedorId || actual.external_id !== externalId
+      if (!cambioVinculo) return { esAdmin: true as const, adaptador: null }
+
+      const { rows: proveedorRows } = await client.query<{ adaptador: string }>(
+        'select adaptador from proveedores_competicion where id = $1',
+        [datos.proveedorId]
+      )
+      return { esAdmin: true as const, adaptador: proveedorRows[0]?.adaptador ?? null }
+    }, usuarioId)
+
+    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+
+    if (resultado.adaptador) {
+      const servicio = new CompetitionService(construirAdaptador(resultado.adaptador))
+      await servicio.sincronizarCompeticion(competicionId)
+    }
+
+    return { ok: true }
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    return {
+      ok: false,
+      error:
+        pgError.code === '23505'
+          ? 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
+          : 'No se ha podido actualizar la competición: ' + pgError.message,
+    }
+  }
+}
+
+/**
  * Refresca `catalogo_competiciones_proveedor` para un proveedor con catálogo
  * (issue #359) — construye el adaptador a partir de `proveedores_competicion.adaptador`
  * (`construirAdaptador`, nunca `CompetitionService` sabe de adaptadores

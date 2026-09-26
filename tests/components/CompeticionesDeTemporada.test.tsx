@@ -49,6 +49,7 @@ const COMPETICION_MANUAL: CompeticionRow = {
   estadoSync: 'pendiente',
   ultimaSincronizacionEn: null,
   ultimoError: null,
+  tienePartidoFinalizado: false,
 }
 
 const COMPETICION_FMVB: CompeticionRow = {
