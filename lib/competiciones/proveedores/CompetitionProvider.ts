@@ -31,6 +31,11 @@ export type CompeticionCatalogoDTO = {
 // proveedor — un adaptador externo no conoce nuestras canchas/pabellones
 // (mismo criterio que ya usa `crearPartido` para partidos de visitante,
 // app/admin/temporadas/actions.ts).
+//
+// `clubIdExterno`/`rivalClubIdExterno` (issue #460, escudos de "Próximo
+// partido"): igual que `rival`, ya normalizados a la perspectiva del equipo
+// propio. `null` en proveedores que no distinguen id de club (CSVAdapter,
+// ManualAdapter) — CompetitionService no escribe escudo alguno en ese caso.
 export type FixtureDTO = {
   externalId: string
   rival: string
@@ -38,6 +43,8 @@ export type FixtureDTO = {
   esLocal: boolean
   jornada: string | null
   lugar: string | null
+  clubIdExterno: string | null
+  rivalClubIdExterno: string | null
 }
 
 // DTO de `getResults()`: issue #391, solo distingue el estado del partido —

@@ -73,6 +73,12 @@ const PARTIDO_DEMO_BASE = {
   pabellonNombre: 'Pabellón Kike Blas 2',
   pabellonDireccion: 'Calle Guadarrama, 6, 28400 Collado Villalba',
   canchaNombre: null,
+  // Issue #460: demo sin escudos reales (mismo aspecto que antes de la
+  // issue, `Shield` neutro) — el proxy `/api/escudos/` no tiene nada real
+  // que servir para un partido de mentira.
+  origen: 'manual',
+  clubIdExterno: null,
+  rivalClubIdExterno: null,
   respuestaActual: null,
 }
 
@@ -574,6 +580,9 @@ export default function PaginaDesignSystem() {
                 pabellonNombre: 'Pabellón Príncipe de Asturias',
                 pabellonDireccion: 'Calle del Príncipe de Asturias, 28400 Collado Villalba',
                 canchaNombre: null,
+                origen: 'manual',
+                clubIdExterno: null,
+                rivalClubIdExterno: null,
                 respuestaActual: { estado: 'rechazado', motivo: 'Lesión de rodilla' },
               }}
             />
@@ -595,6 +604,9 @@ export default function PaginaDesignSystem() {
                 pabellonNombre: null,
                 pabellonDireccion: null,
                 canchaNombre: null,
+                origen: 'manual',
+                clubIdExterno: null,
+                rivalClubIdExterno: null,
                 respuestaActual: null,
               }}
             />

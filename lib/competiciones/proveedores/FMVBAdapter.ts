@@ -157,6 +157,22 @@ function estadoPartidoFMVB(p: PartidoFMVB): EstadoPartido {
   return 'confirmado'
 }
 
+// Escudo de un club de FMVB por su id externo (issue #460) — endpoint fuera
+// de la interfaz CompetitionProvider (devuelve una imagen, no JSON, así que
+// no encaja en `obtenerJSON`) pero comparte `urlBase()` con el resto del
+// adaptador. Usado por la ruta de proxy `app/api/escudos/[clubIdExterno]`
+// para no hotlinkear `intranet.fmvoley.com` directamente desde el navegador.
+export async function obtenerEscudoFMVB(clubIdExterno: string): Promise<{ cuerpo: ArrayBuffer; contentType: string } | null> {
+  const url = new URL('escudos/fotoEscudoClub', urlBase())
+  url.searchParams.set('Id', clubIdExterno)
+  const respuesta = await fetch(url.toString())
+  if (!respuesta.ok) return null
+  return {
+    cuerpo: await respuesta.arrayBuffer(),
+    contentType: respuesta.headers.get('content-type') ?? 'image/png',
+  }
+}
+
 export class FMVBAdapter implements CompetitionProvider {
   // getFixtures/getResults comparten el mismo fetch de jornadas+partidos —
   // CompetitionService las llama juntas (Promise.all en
@@ -228,6 +244,8 @@ export class FMVBAdapter implements CompetitionProvider {
           esLocal,
           jornada: p.jornadaNumero,
           lugar,
+          clubIdExterno: miClubId,
+          rivalClubIdExterno: esLocal ? p.clubVisitanteId : p.clubLocalId,
         }
       })
   }

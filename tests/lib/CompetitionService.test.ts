@@ -186,8 +186,26 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
       new CompetitionService(
         new ProveedorPrueba({
           fixtures: [
-            { externalId: externalIdGanado, rival: 'Rival ganado', fechaHoraISO: '2030-10-05T18:00:00+02:00', esLocal: true, jornada: '1', lugar: null },
-            { externalId: externalIdPerdido, rival: 'Rival perdido', fechaHoraISO: '2030-10-12T18:00:00+02:00', esLocal: false, jornada: '2', lugar: null },
+            {
+              externalId: externalIdGanado,
+              rival: 'Rival ganado',
+              fechaHoraISO: '2030-10-05T18:00:00+02:00',
+              esLocal: true,
+              jornada: '1',
+              lugar: null,
+              clubIdExterno: null,
+              rivalClubIdExterno: null,
+            },
+            {
+              externalId: externalIdPerdido,
+              rival: 'Rival perdido',
+              fechaHoraISO: '2030-10-12T18:00:00+02:00',
+              esLocal: false,
+              jornada: '2',
+              lugar: null,
+              clubIdExterno: null,
+              rivalClubIdExterno: null,
+            },
           ],
           resultados: [
             { externalId: externalIdGanado, estado: 'finalizado', setsFavor: 3, setsContra: 1 },
@@ -225,6 +243,53 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
       .eq('external_id', externalId)
       .single()
     expect(partido).toMatchObject({ sets_favor: null, sets_contra: null })
+  })
+})
+
+describe('CompetitionService.sincronizarCompeticion — escudos (issue #460)', () => {
+  it('persiste club_id_externo/rival_club_id_externo al crear y al actualizar un partido ya existente', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalId = `esc-${randomUUID()}`
+    const fixtureBase: FixtureDTO = {
+      externalId,
+      rival: 'Rival con escudo',
+      fechaHoraISO: '2030-10-05T18:00:00+02:00',
+      esLocal: true,
+      jornada: '1',
+      lugar: null,
+      clubIdExterno: '21',
+      rivalClubIdExterno: '30',
+    }
+
+    await accionComo('admin', () =>
+      new CompetitionService(new ProveedorPrueba({ fixtures: [fixtureBase] })).sincronizarCompeticion(competicionId)
+    )
+
+    const { data: creado } = await admin
+      .from('partidos')
+      .select('club_id_externo, rival_club_id_externo')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    expect(creado).toMatchObject({ club_id_externo: '21', rival_club_id_externo: '30' })
+
+    // Segunda sincronización con un rival distinto (p. ej. el CSV/proveedor cambió de id): debe actualizar, no solo insertar.
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({ fixtures: [{ ...fixtureBase, rivalClubIdExterno: '99' }] })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const { data: actualizado } = await admin
+      .from('partidos')
+      .select('club_id_externo, rival_club_id_externo')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    expect(actualizado).toMatchObject({ club_id_externo: '21', rival_club_id_externo: '99' })
   })
 })
 

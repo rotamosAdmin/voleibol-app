@@ -19,6 +19,11 @@ export type ProximoPartidoDeportista = {
   pabellonNombre: string | null
   pabellonDireccion: string | null
   canchaNombre: string | null
+  /** `partidos.origen` — 'sincronizado' es el único caso con escudos reales disponibles (issue #460). */
+  origen: string
+  /** Id de club en el proveedor externo (`partidos.club_id_externo`/`rival_club_id_externo`), solo en partidos `origen = 'sincronizado'` — issue #460. */
+  clubIdExterno: string | null
+  rivalClubIdExterno: string | null
   /**
    * Respuesta de asistencia ya guardada por el propio deportista para este
    * partido (issue #437), si la hay — mismo criterio que
@@ -55,6 +60,7 @@ export async function obtenerProximoPartidoDeportista(
     const { rows } = await client.query(
       `select
          p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado,
+         p.origen, p.club_id_externo, p.rival_club_id_externo,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo,
@@ -106,6 +112,9 @@ export async function obtenerProximoPartidoDeportista(
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,
       pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
       canchaNombre: p.es_local ? p.cancha_nombre : null,
+      origen: p.origen,
+      clubIdExterno: p.club_id_externo,
+      rivalClubIdExterno: p.rival_club_id_externo,
       respuestaActual,
     }
   }, usuarioId)

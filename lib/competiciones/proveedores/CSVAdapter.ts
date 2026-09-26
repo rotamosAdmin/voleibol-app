@@ -147,6 +147,10 @@ export class CSVAdapter implements CompetitionProvider {
       esLocal,
       jornada,
       lugar,
+      // Issue #460: el CSV no trae ids de club de ningún proveedor federado
+      // — sin escudo, como los partidos manuales.
+      clubIdExterno: null,
+      rivalClubIdExterno: null,
     }))
   }
 
