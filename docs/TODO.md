@@ -113,17 +113,18 @@ puede marcarla ni la familia/deportista puede consultarla.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` (retirado temporalmente porque, sin despliegue, disparaba cada 15 min contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting.
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting.
 
 **Archivos afectados**
 
 - Configuración del proveedor de hosting
 - Variables de entorno
 - .github/workflows/cerrar-sesiones-vencidas.yml
+- .github/workflows/actualizar-competiciones.yml
 
 **Impacto**
 
-Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32) empiece a ejecutarse solo, sin depender de disparos manuales (`workflow_dispatch`).
+Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32) y la actualización masiva de competiciones (issue #491) empiecen a ejecutarse solos, sin depender de disparos manuales (`workflow_dispatch`).
 
 ## Prioridad media
 

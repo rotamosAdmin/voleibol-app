@@ -1,0 +1,55 @@
+import { pool } from '@/lib/db/pool'
+import { CompetitionService, type ResultadoCompetitionService } from './CompetitionService'
+import { construirAdaptador } from './proveedores/construirAdaptador'
+
+export type ResultadoSincronizacionMasiva = {
+  competicionId: string
+  resultado: ResultadoCompetitionService
+}
+
+type FilaCompeticionActiva = { id: string; adaptador: string }
+
+/**
+ * Sincroniza todas las competiciones activas sin depender de una sesión de
+ * admin (issue #491), mismo criterio que `cerrarSesionesVencidas()` (issue
+ * #32): `pool.query` directo, pensada para invocarse desde un cron.
+ *
+ * "Activa" = proveedor con sincronización real (`activo` y distinto de
+ * 'manual', que no tiene nada que sincronizar) y temporada del equipo
+ * todavía abierta (`temporadas.cerrada = false`).
+ *
+ * Un fallo al sincronizar una competición (incluido que su adaptador no
+ * esté implementado todavía, ver `construirAdaptador`) no debe impedir
+ * sincronizar el resto — cada una ya audita su propio resultado en
+ * `historial_sincronizaciones_competicion`, igual que hace hoy una
+ * sincronización manual.
+ */
+export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincronizacionMasiva[]> {
+  const { rows } = await pool.query<FilaCompeticionActiva>(
+    `select c.id, pc.adaptador
+       from competiciones c
+       join proveedores_competicion pc on pc.id = c.proveedor_id
+       join equipos e on e.id = c.equipo_id
+       join temporadas t on t.id = e.temporada_id
+      where pc.activo = true
+        and pc.adaptador <> 'manual'
+        and t.cerrada = false`
+  )
+
+  const resultados: ResultadoSincronizacionMasiva[] = []
+
+  for (const fila of rows) {
+    try {
+      const servicio = new CompetitionService(construirAdaptador(fila.adaptador))
+      const resultado = await servicio.sincronizarSinSesion(fila.id)
+      resultados.push({ competicionId: fila.id, resultado })
+    } catch (error) {
+      resultados.push({
+        competicionId: fila.id,
+        resultado: { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message },
+      })
+    }
+  }
+
+  return resultados
+}
