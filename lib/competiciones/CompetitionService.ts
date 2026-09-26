@@ -153,6 +153,37 @@ export class CompetitionService {
           }
         }
 
+        // Issue #483: si el proveedor reemplaza un partido por otro nuevo
+        // (external_id distinto) al corregir o reprogramar el
+        // enfrentamiento — visto en Producción con FMVB —, la fila antigua
+        // deja de aparecer en `fixtures`/`resultados` pero nunca se
+        // borraba: quedaba como duplicado con datos obsoletos (rival y/o
+        // estado ya superados) junto a la fila nueva y correcta, y ni
+        // siquiera una resincronización posterior lo corregía. Cada
+        // sincronización borra ahora los partidos ya sincronizados de esta
+        // competición cuyo external_id ya no está entre los que el
+        // proveedor devuelve ahora mismo (unión de fixtures/resultados:
+        // CSVAdapter solo pone en `resultados` los partidos jugados, así
+        // que por sí solo no basta como "todo lo vigente"). Se salta por
+        // completo si esa unión sale vacía: es más probable un fallo
+        // transitorio del proveedor que una competición real sin partidos,
+        // y no interesa borrar todo lo sincronizado hasta ahora por eso.
+        const externalIdsVigentes = [
+          ...new Set([...fixtures.map((f) => f.externalId), ...resultados.map((r) => r.externalId)]),
+        ]
+        let partidosEliminados = 0
+        if (externalIdsVigentes.length > 0) {
+          const resultadoBorrado = await client.query(
+            `delete from eventos using partidos
+               where partidos.evento_id = eventos.id
+                 and partidos.competicion_id = $1
+                 and partidos.origen = 'sincronizado'
+                 and not (partidos.external_id = any($2::text[]))`,
+            [competicionId, externalIdsVigentes]
+          )
+          partidosEliminados = resultadoBorrado.rowCount ?? 0
+        }
+
         // Issue #391: cada sincronización recalcula y aplica el estado que
         // devuelve el proveedor para cada partido (no solo 'finalizado') —
         // no hace falta backfill de los partidos ya cargados, su estado se
@@ -226,7 +257,12 @@ export class CompetitionService {
         await client.query(
           `insert into historial_sincronizaciones_competicion (competicion_id, proveedor_id, resultado, detalle)
            values ($1, $2, 'exito', $3)`,
-          [competicionId, competicion.proveedor_id, `${fixtures.length} partido(s), ${clasificacion.length} clasificado(s)`]
+          [
+            competicionId,
+            competicion.proveedor_id,
+            `${fixtures.length} partido(s), ${clasificacion.length} clasificado(s)` +
+              (partidosEliminados > 0 ? `, ${partidosEliminados} obsoleto(s) eliminado(s)` : ''),
+          ]
         )
       }, usuarioId)
 

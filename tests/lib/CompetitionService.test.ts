@@ -173,6 +173,62 @@ describe('CompetitionService.sincronizarCompeticion — fixtures (CSVAdapter)', 
   })
 })
 
+describe('CompetitionService.sincronizarCompeticion — limpieza de obsoletos (issue #483)', () => {
+  it('borra el partido (y su evento) cuyo external_id ya no aparece en el proveedor', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalIdVigente = `v-${randomUUID()}`
+    const externalIdObsoleto = `o-${randomUUID()}`
+    const csvInicial =
+      'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' +
+      `${externalIdObsoleto};Jornada 1;Rival viejo;local;2030-10-05;18:00;;no\n` +
+      `${externalIdVigente};Jornada 2;Rival nuevo;local;2030-10-12;18:00;;no\n`
+    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csvInicial)).sincronizarCompeticion(competicionId))
+
+    const { data: trasPrimera } = await admin.from('partidos').select('external_id').eq('competicion_id', competicionId)
+    expect(trasPrimera).toHaveLength(2)
+
+    // El proveedor "corrige" el calendario: el partido obsoleto ya no aparece
+    // (visto en Producción con FMVB tras reprogramar un encuentro con un id
+    // nuevo, issue #483).
+    const csvCorregido =
+      'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' +
+      `${externalIdVigente};Jornada 2;Rival nuevo;local;2030-10-12;18:00;;no\n`
+    const resultado = await accionComo('admin', () =>
+      new CompetitionService(new CSVAdapter(csvCorregido)).sincronizarCompeticion(competicionId)
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: trasSegunda } = await admin.from('partidos').select('external_id').eq('competicion_id', competicionId)
+    expect(trasSegunda).toHaveLength(1)
+    expect(trasSegunda![0].external_id).toBe(externalIdVigente)
+
+    const { data: eventosRestantes } = await admin.from('eventos').select('id').eq('equipo_id', equipoId)
+    expect(eventosRestantes).toHaveLength(1)
+  })
+
+  it('no borra nada si el proveedor devuelve fixtures y resultados vacíos (probable fallo transitorio)', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalId = `x-${randomUUID()}`
+    const csv = 'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' + `${externalId};Jornada 1;Rival;local;2030-10-05;18:00;;no\n`
+    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv)).sincronizarCompeticion(competicionId))
+
+    const resultado = await accionComo('admin', () =>
+      new CompetitionService(new ProveedorPrueba({})).sincronizarCompeticion(competicionId)
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('partidos').select('external_id').eq('competicion_id', competicionId)
+    expect(data).toHaveLength(1)
+    expect(data![0].external_id).toBe(externalId)
+  })
+})
+
 describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () => {
   it('persiste sets_favor/sets_contra por partido cuando el proveedor los distingue', async () => {
     const equipoId = await crearEquipoDePrueba()
