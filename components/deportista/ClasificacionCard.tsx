@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BarChart3, ChevronRight } from 'lucide-react'
+import { BarChart3, ChevronRight, Shield } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
@@ -36,11 +36,12 @@ type ClasificacionCardProps = {
  * el desplegable "Cadete · Grupo A" solo aparece en `detalleClasificacion.png`).
  *
  * Reutiliza `obtenerClasificaciones` (issue #363) tal cual — sin lib nueva.
- * Sin escudos por equipo rival en el modelo de datos (`clasificaciones.equipo_nombre`
- * es texto libre, sin id ni imagen): no se inventan iconos/colores por
- * equipo que no están en el mockup como dato real, a diferencia de
- * `ProximoPartidoCard` (issue #460 pendiente) que sí tiene un único escudo
- * que resolver.
+ *
+ * Escudo por equipo (issue #477, corrige la #442): cada fila pinta el
+ * escudo real vía el proxy `/api/escudos/[clubIdExterno]` (issue #460)
+ * cuando el proveedor da id de club (`FilaClasificacion.clubIdExterno`,
+ * FMVBAdapter); si no hay id, o la imagen falla al cargar, se mantiene el
+ * icono `Shield` neutro — mismo patrón que `DetalleProximoPartidoModal`.
  */
 export default function ClasificacionCard({ clasificaciones, resultados }: ClasificacionCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
@@ -143,7 +144,12 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
           return (
             <tr key={`${fila.equipoNombre}-${indice}`} className={esPropio ? 'bg-club/10' : ''}>
               <td className={`rounded-l-lg py-2 pl-2 ${claseTexto}`}>{fila.posicion ?? '—'}</td>
-              <td className={`truncate py-2 ${claseTexto}`}>{fila.equipoNombre}</td>
+              <td className={`py-2 ${claseTexto}`}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <EscudoEquipo clubIdExterno={fila.clubIdExterno} />
+                  <span className="truncate">{fila.equipoNombre}</span>
+                </span>
+              </td>
               <td className={`py-2 text-right ${claseTexto}`}>{fila.puntos ?? '—'}</td>
               <td className={`rounded-r-lg py-2 pr-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
                 {fila.partidosJugados ?? '—'}
@@ -153,5 +159,32 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
         })}
       </tbody>
     </table>
+  )
+}
+
+/**
+ * Escudo de una fila de clasificación (issue #477) — mismo patrón que los
+ * escudos de `DetalleProximoPartidoModal` (issue #460): proxy
+ * `/api/escudos/[clubIdExterno]` con fallback a un icono `Shield` neutro
+ * cuando no hay id de club (ManualAdapter/CSVAdapter) o la imagen falla.
+ */
+function EscudoEquipo({ clubIdExterno }: { clubIdExterno: string | null }) {
+  const [fallo, setFallo] = useState(false)
+
+  if (!clubIdExterno || fallo) {
+    return (
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-text-secondary" aria-hidden="true">
+        <Shield size={16} strokeWidth={1.75} />
+      </span>
+    )
+  }
+
+  return (
+    <img
+      src={`/api/escudos/${clubIdExterno}`}
+      alt=""
+      className="h-5 w-5 shrink-0 rounded object-contain"
+      onError={() => setFallo(true)}
+    />
   )
 }

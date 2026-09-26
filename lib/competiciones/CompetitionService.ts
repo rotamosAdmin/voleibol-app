@@ -188,14 +188,20 @@ export class CompetitionService {
           ])
           const nombreEquipoPropio = equipoRows[0]?.nombre.trim().toLowerCase()
           for (const fila of clasificacion) {
-            const equipoIdPropio =
-              nombreEquipoPropio && fila.equipoNombre.trim().toLowerCase() === nombreEquipoPropio
+            // Issue #477: si el proveedor distingue id de club (FMVBAdapter),
+            // prevalece sobre la comparación por nombre — más fiable ante
+            // cualquier variación de formato (tildes, mayúsculas, sufijos).
+            // ManualAdapter/CSVAdapter, sin id de club, siguen resolviéndose
+            // por nombre como hasta ahora.
+            const equipoIdPropio = fila.esEquipoPropio
+              ? competicion.equipo_id
+              : nombreEquipoPropio && fila.equipoNombre.trim().toLowerCase() === nombreEquipoPropio
                 ? competicion.equipo_id
                 : null
             await client.query(
               `insert into clasificaciones
-                 (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos)
-               values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                 (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
               [
                 competicionId,
                 fila.equipoNombre,
@@ -205,6 +211,7 @@ export class CompetitionService {
                 fila.partidosJugados,
                 fila.partidosGanados,
                 fila.partidosPerdidos,
+                fila.clubIdExterno,
               ]
             )
           }

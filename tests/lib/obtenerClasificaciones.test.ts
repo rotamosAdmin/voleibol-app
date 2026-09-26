@@ -38,7 +38,7 @@ async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: s
 
 async function insertarFilaClasificacion(
   competicionId: string,
-  fila: { equipoNombre: string; equipoId?: string | null; posicion: number; puntos: number }
+  fila: { equipoNombre: string; equipoId?: string | null; posicion: number; puntos: number; clubIdExterno?: string | null }
 ): Promise<void> {
   const { error } = await admin.from('clasificaciones').insert({
     competicion_id: competicionId,
@@ -49,6 +49,7 @@ async function insertarFilaClasificacion(
     partidos_jugados: fila.posicion + 3,
     partidos_ganados: fila.posicion + 1,
     partidos_perdidos: 1,
+    club_id_externo: fila.clubIdExterno ?? null,
   })
   if (error) throw new Error(`No se pudo insertar la fila de clasificación de prueba: ${error.message}`)
 }
@@ -96,5 +97,22 @@ describe('obtenerClasificaciones', () => {
     const resultado = await obtenerClasificaciones([equipoA, equipoB])
 
     expect(resultado.map((c) => c.equipoId).sort()).toEqual([equipoA, equipoB].sort())
+  })
+
+  // Issue #477: clubIdExterno viaja hasta FilaClasificacion para poder
+  // resolver el escudo (/api/escudos/[clubIdExterno]); null cuando la fila
+  // no tiene id de club (ManualAdapter/CSVAdapter, o filas sincronizadas
+  // antes de la #477).
+  it('expone clubIdExterno por fila, null cuando no hay id de club', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId)
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Con escudo', posicion: 1, puntos: 10, clubIdExterno: '21' })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Sin escudo', posicion: 2, puntos: 8 })
+
+    const resultado = await obtenerClasificaciones([equipoId])
+
+    const filas = resultado[0].filas
+    expect(filas.find((f) => f.equipoNombre === 'Con escudo')?.clubIdExterno).toBe('21')
+    expect(filas.find((f) => f.equipoNombre === 'Sin escudo')?.clubIdExterno).toBeNull()
   })
 })

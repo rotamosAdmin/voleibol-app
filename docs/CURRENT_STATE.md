@@ -231,6 +231,21 @@ original de la #391) — `CompetitionService` los persiste por partido en
 cada sincronización. Solo partidos `origen = 'sincronizado'` y
 `estado = 'finalizado'`; un partido manual no tiene marcador que mostrar.
 
+La issue #477 (bugfix sobre la #442) añadió el escudo real por equipo y
+corrigió el resaltado del equipo propio en `ClasificacionCard`/
+`DetalleClasificacionModal`, ambos ausentes hasta entonces pese al mockup:
+`clasificaciones` gana `club_id_externo` (mismo patrón que
+`partidos.club_id_externo`, issue #460) y `FMVBAdapter.getStandings()` lo
+resuelve por fila junto a `esEquipoPropio` (comparando ids de club, como ya
+hace `esLocal` en `getFixtures`) — más fiable que la comparación anterior
+por `equipo_nombre`, que `CompetitionService` sigue usando como único
+criterio para `ManualAdapter`/`CSVAdapter` (sin id de club). El escudo se
+sirve por el mismo proxy `/api/escudos/[clubIdExterno]` de "Próximo
+partido", con idéntico fallback al icono `Shield` neutro. De paso, `Modal`
+(`components/ui/Modal.tsx`) ganó una prop opcional `ancho` (`"sm"` por
+defecto, `"md"` nuevo) para que `DetalleClasificacionModal` deje de ser tan
+estrecho — sin tocar ningún otro de sus usos existentes.
+
 La issue #444 añadió `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`/
 `DetallePartidoJugadoModal` (mismo directorio, mismo criterio de visibilidad
 en `/design-system`), sobre `obtenerCalendarioPartidosDeportista` (issue

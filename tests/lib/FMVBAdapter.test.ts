@@ -305,6 +305,7 @@ describe('FMVBAdapter.getStandings', () => {
           jugados: '6',
           ganados: '5',
           perdidos: '1',
+          club_Id: '21',
         },
       ],
     })
@@ -320,7 +321,37 @@ describe('FMVBAdapter.getStandings', () => {
         partidosJugados: 6,
         partidosGanados: 5,
         partidosPerdidos: 1,
+        clubIdExterno: '21',
+        esEquipoPropio: true,
       },
+    ])
+  })
+
+  // Issue #477: identificar el equipo propio comparando ids de club (como
+  // ya hace esLocal en getFixtures), no comparando equipoNombre — evita el
+  // fallo de siempre ante cualquier variación de formato del nombre.
+  it('marca esEquipoPropio solo en la fila cuyo club_Id coincide con FMVB_CLUB_ID', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getClasificacionGrupo?grupoId=33915': [
+        { nombre: 'RIVAL A', posicion: '1', puntos: '18', jugados: '6', ganados: '6', perdidos: '0', club_Id: '30' },
+        {
+          nombre: 'CV COLLADO VILLALBA  A',
+          posicion: '2',
+          puntos: '15',
+          jugados: '6',
+          ganados: '5',
+          perdidos: '1',
+          club_Id: '21',
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const clasificacion = await adapter.getStandings({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(clasificacion.map((f) => ({ equipoNombre: f.equipoNombre, clubIdExterno: f.clubIdExterno, esEquipoPropio: f.esEquipoPropio }))).toEqual([
+      { equipoNombre: 'RIVAL A', clubIdExterno: '30', esEquipoPropio: false },
+      { equipoNombre: 'CV COLLADO VILLALBA  A', clubIdExterno: '21', esEquipoPropio: true },
     ])
   })
 })

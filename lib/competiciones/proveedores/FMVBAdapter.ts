@@ -66,6 +66,7 @@ type ClasificacionFilaFMVB = {
   jugados: string
   ganados: string
   perdidos: string
+  club_Id: string
 }
 
 function quitarAcentos(texto: string): string {
@@ -272,16 +273,25 @@ export class FMVBAdapter implements CompetitionProvider {
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {
+    const miClubId = idClub()
     const filas = await obtenerJSON<ClasificacionFilaFMVB[]>('competiciones/getClasificacionGrupo', {
       grupoId: ref.externalId,
     })
-    return filas.map((f) => ({
-      equipoNombre: f.nombre.trim(),
-      posicion: numeroONulo(f.posicion),
-      puntos: numeroONulo(f.puntos),
-      partidosJugados: numeroONulo(f.jugados),
-      partidosGanados: numeroONulo(f.ganados),
-      partidosPerdidos: numeroONulo(f.perdidos),
-    }))
+    return filas.map((f) => {
+      const clubIdExterno = f.club_Id ? String(f.club_Id) : null
+      return {
+        equipoNombre: f.nombre.trim(),
+        posicion: numeroONulo(f.posicion),
+        puntos: numeroONulo(f.puntos),
+        partidosJugados: numeroONulo(f.jugados),
+        partidosGanados: numeroONulo(f.ganados),
+        partidosPerdidos: numeroONulo(f.perdidos),
+        // Issue #477: id de club de FMVB por fila, para el escudo y para
+        // identificar el equipo propio comparando ids (como ya hace esLocal
+        // en getFixtures) en vez de por nombre.
+        clubIdExterno,
+        esEquipoPropio: clubIdExterno === miClubId,
+      }
+    })
   }
 }
