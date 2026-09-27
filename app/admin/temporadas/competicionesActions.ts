@@ -4,9 +4,10 @@ import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 
 export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
 
@@ -307,5 +308,42 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
     return await servicio.sincronizarCompeticion(competicionId)
   } catch (error) {
     return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
+  }
+}
+
+export type ResultadoSincronizacionTemporada = { ok: true; sincronizadas: number; errores: number } | { ok: false; error: string }
+
+/**
+ * Botón "Actualizar todo" de `CompeticionesDeTemporada` (issue #494, épica
+ * #486) — sincroniza de una vez todas las competiciones de proveedor no
+ * manual de esta temporada, en vez de una a una con
+ * `sincronizarCompeticionAction`. Comprueba `es_admin()`/temporada abierta
+ * una sola vez aquí y delega el resto en
+ * `sincronizarCompeticionesDeTemporada()` (misma lógica de sincronización
+ * por competición ya construida para el cron de la issue #491, sin volver a
+ * comprobar sesión por cada una). Un fallo al sincronizar una competición no
+ * impide sincronizar el resto, igual que ese cron.
+ */
+export async function sincronizarTemporadaAction(temporadaId: string): Promise<ResultadoSincronizacionTemporada> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return false
+
+      const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+
+    const resultados = await sincronizarCompeticionesDeTemporada(temporadaId)
+    const errores = resultados.filter((r) => !r.resultado.ok).length
+    return { ok: true, sincronizadas: resultados.length, errores }
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
   }
 }

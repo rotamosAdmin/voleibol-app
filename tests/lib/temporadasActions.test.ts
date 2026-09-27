@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada, crearPartido } from '@/app/admin/temporadas/actions'
-import { crearCompeticion } from '@/app/admin/temporadas/competicionesActions'
+import { crearCompeticion, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { accionComo } from '../setup/peticionComo'
@@ -81,6 +81,36 @@ describe('crearTemporada / actualizarTemporada', () => {
 
     const { data: sigueAhi } = await admin.from('temporadas').select('nombre').eq('id', temporadaId).single()
     expect(sigueAhi?.nombre).toBe(nombreOriginal)
+  })
+})
+
+// Issue #494 (épica #486): botón "Actualizar todo" de `CompeticionesDeTemporada`
+// — comprobación de permisos/temporada abierta; el detalle de qué
+// competiciones sincroniza vive en tests/lib/sincronizarCompeticionesActivas.test.ts.
+describe('sincronizarTemporadaAction', () => {
+  it('un admin puede lanzar la sincronización masiva de una temporada abierta', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+
+    const resultado = await accionComo('admin', () => sincronizarTemporadaAction(temporadaId))
+    expect(resultado).toEqual({ ok: true, sincronizadas: 0, errores: 0 })
+  })
+
+  it('un entrenador (no admin) NO puede lanzar la sincronización masiva', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => sincronizarTemporadaAction(temporadaId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
+  })
+
+  it('rechaza sincronizar una temporada cerrada', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const cerrado = await admin.from('temporadas').update({ cerrada: true, cerrada_en: new Date().toISOString() }).eq('id', temporadaId)
+    if (cerrado.error) throw cerrado.error
+
+    const resultado = await accionComo('admin', () => sincronizarTemporadaAction(temporadaId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
   })
 })
 

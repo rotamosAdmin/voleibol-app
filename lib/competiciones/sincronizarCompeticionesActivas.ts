@@ -36,6 +36,32 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
         and t.cerrada = false`
   )
 
+  return sincronizarFilas(rows)
+}
+
+/**
+ * Misma sincronización que `sincronizarCompeticionesActivas()`, pero
+ * limitada a las competiciones de una temporada concreta (issue #494,
+ * botón "Actualizar todo" de `CompeticionesDeTemporada`) en vez de a todas
+ * las temporadas abiertas — el llamante (`sincronizarTemporadaAction`) ya
+ * comprueba `es_admin()`/temporada abierta antes de invocarla.
+ */
+export async function sincronizarCompeticionesDeTemporada(temporadaId: string): Promise<ResultadoSincronizacionMasiva[]> {
+  const { rows } = await pool.query<FilaCompeticionActiva>(
+    `select c.id, pc.adaptador
+       from competiciones c
+       join proveedores_competicion pc on pc.id = c.proveedor_id
+       join equipos e on e.id = c.equipo_id
+      where e.temporada_id = $1
+        and pc.activo = true
+        and pc.adaptador <> 'manual'`,
+    [temporadaId]
+  )
+
+  return sincronizarFilas(rows)
+}
+
+async function sincronizarFilas(rows: FilaCompeticionActiva[]): Promise<ResultadoSincronizacionMasiva[]> {
   const resultados: ResultadoSincronizacionMasiva[] = []
 
   for (const fila of rows) {

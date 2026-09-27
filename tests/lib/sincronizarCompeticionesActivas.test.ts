@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { sincronizarCompeticionesActivas, sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -61,6 +61,20 @@ async function crearEquipoDePrueba(temporadaId?: string): Promise<string> {
   const { error } = await admin.from('equipos').insert(fila)
   if (error) throw new Error(`No se pudo crear el equipo de prueba: ${error.message}`)
   limpieza.equipo(id)
+  return id
+}
+
+async function crearTemporadaAbiertaDePrueba(): Promise<string> {
+  const id = randomUUID()
+  const { error } = await admin.from('temporadas').insert({
+    id,
+    nombre: `Temporada abierta de prueba ${id}`,
+    fecha_inicio: '2030-09-01',
+    fecha_fin: '2031-06-30',
+    activa: false,
+  })
+  if (error) throw new Error(`No se pudo crear la temporada de prueba: ${error.message}`)
+  limpieza.temporada(id)
   return id
 }
 
@@ -140,5 +154,44 @@ describe('sincronizarCompeticionesActivas', () => {
     } finally {
       await admin.from('proveedores_competicion').delete().eq('id', idProveedorInactivo)
     }
+  })
+})
+
+// Issue #494 (épica #486): botón "Actualizar todo" de `CompeticionesDeTemporada`
+// — misma lógica de sincronización que el cron (#491), pero limitada a una
+// temporada concreta en vez de a todas las abiertas.
+describe('sincronizarCompeticionesDeTemporada', () => {
+  it('sincroniza solo las competiciones de proveedor no manual y activo de la temporada indicada', async () => {
+    const proveedorManualId = await obtenerProveedorId('manual')
+    const proveedorFmvbId = await obtenerProveedorId('fmvb')
+
+    const temporadaObjetivo = await crearTemporadaAbiertaDePrueba()
+    const equipoObjetivo = await crearEquipoDePrueba(temporadaObjetivo)
+
+    const otraTemporada = await crearTemporadaAbiertaDePrueba()
+    const equipoOtraTemporada = await crearEquipoDePrueba(otraTemporada)
+
+    const externalIdIncluida = `grp-${randomUUID()}`
+    const competicionManual = await crearCompeticionDePrueba(equipoObjetivo, proveedorManualId, `grp-${randomUUID()}`)
+    const competicionOtraTemporada = await crearCompeticionDePrueba(equipoOtraTemporada, proveedorFmvbId, `grp-${randomUUID()}`)
+    const competicionIncluida = await crearCompeticionDePrueba(equipoObjetivo, proveedorFmvbId, externalIdIncluida)
+
+    mockFetchFMVB({
+      [`competiciones/getJornadasGrupo?grupoId=${externalIdIncluida}`]: [],
+      [`competiciones/getClasificacionGrupo?grupoId=${externalIdIncluida}`]: [],
+    })
+
+    const resultados = await sincronizarCompeticionesDeTemporada(temporadaObjetivo)
+    const idsResultado = resultados.map((r) => r.competicionId)
+
+    expect(idsResultado).toContain(competicionIncluida)
+    expect(idsResultado).not.toContain(competicionManual)
+    expect(idsResultado).not.toContain(competicionOtraTemporada)
+
+    const resultadoIncluida = resultados.find((r) => r.competicionId === competicionIncluida)
+    expect(resultadoIncluida?.resultado.ok).toBe(true)
+
+    const { data: filaTrasSync } = await admin.from('competiciones').select('estado_sync').eq('id', competicionIncluida).single()
+    expect(filaTrasSync?.estado_sync).toBe('sincronizado')
   })
 })
