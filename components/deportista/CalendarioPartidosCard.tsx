@@ -38,9 +38,11 @@ type CalendarioPartidosCardProps = {
  * `obtenerProximoPartidoDeportista` + `setsFavor`/`setsContra`).
  *
  * Fila con el mismo patrón visual que `BloqueProximosPartidos` (issue #382),
- * salvo dos detalles propios de este mockup: la casilla de fecha no lleva
- * borde en `BloqueProximosPartidos` mientras que aquí sí (`misProximosPartidos.png`),
- * y el día de la semana usa `text-club` en vez de `text-text-secondary`. El
+ * salvo un detalle propio de este mockup (`misProximosPartidos.png`): la
+ * casilla de fecha va rellena (`bg-club/10`, sin borde) con los tres textos
+ * en `text-club`, no bordeada con `text-ink`/`text-text-secondary` como en
+ * `BloqueProximosPartidos` (issue #481: el mock la establece rellena, no con
+ * el mismo fondo que la tarjeta). El
  * badge de tipo (mockup: "Liga"/"Amistoso") reutiliza `tipoLiga` del equipo
  * (`claseTipoLiga`/`TIPOS_LIGA`) en vez de esa distinción literal — no existe
  * en `partidos` (decisión explícita del usuario, mismo criterio ya fijado
@@ -145,10 +147,10 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
       onClick={onAbrir}
       className="flex w-full items-center gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil"
     >
-      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-line px-1 py-1 font-body text-xs leading-tight">
+      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-club/10 px-1 py-1 font-body text-xs leading-tight">
         <span className="text-club">{diaSemana}</span>
-        <span className="text-base font-bold text-ink">{diaNumero}</span>
-        <span className="text-text-secondary">{mes}</span>
+        <span className="text-base font-bold text-club">{diaNumero}</span>
+        <span className="text-club">{mes}</span>
       </div>
 
       <div className="min-w-0 flex-1">
