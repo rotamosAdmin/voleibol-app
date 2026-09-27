@@ -1016,9 +1016,12 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   los dos primeros mockups, `título`/`icono` por props (lo pide la propia
   issue) — "Tus próximos partidos" con `Trophy`, "Calendario de partidos"
   con `CalendarDays`. Fila con el mismo patrón que `BloqueProximosPartidos`
-  (issue #382), salvo dos detalles propios de este mockup: la casilla de
-  fecha lleva borde (`BloqueProximosPartidos` no) y el día de la semana usa
-  `text-club` en vez de `text-text-secondary`. El badge de cada fila (y las
+  (issue #382), salvo un detalle propio de este mockup: la casilla de fecha
+  va rellena (`bg-club/10`, sin borde) con día de la semana, número y mes en
+  `text-club`, no bordeada con `text-ink`/`text-text-secondary`
+  (`BloqueProximosPartidos` sí lleva borde) — corregido en la issue #481
+  (el mock la establece rellena, la implementación original la dejó con el
+  mismo fondo que la tarjeta). El badge de cada fila (y las
   pestañas "Todos"/"Liga"/"Amistoso" del mockup del modal) reutilizan el
   `tipoLiga` real del equipo (`claseTipoLiga`/`TIPOS_LIGA`) en vez de esa
   distinción literal — decisión explícita del usuario, mismo criterio ya
