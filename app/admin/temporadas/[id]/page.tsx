@@ -370,6 +370,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       />
 
       <CompeticionesDeTemporada
+        temporadaId={temporada.id}
         competiciones={competiciones}
         clasificaciones={clasificaciones}
         equipos={equipoOpciones}

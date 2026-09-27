@@ -6,7 +6,7 @@ import CompeticionesDeTemporada, {
   type ProveedorOpcion,
 } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
 import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
-import { sincronizarCompeticionAction } from '@/app/admin/temporadas/competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -19,7 +19,10 @@ vi.mock('@/app/admin/temporadas/[id]/ModalCompeticion', () => ({ default: () => 
 
 vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
+  sincronizarTemporadaAction: vi.fn(),
 }))
+
+const TEMPORADA_ID = 'temporada-1'
 
 function selectDeFiltro(etiqueta: string): HTMLSelectElement {
   const candidato = screen.getAllByText(etiqueta).find((el) => el.tagName === 'SPAN')
@@ -66,7 +69,7 @@ const COMPETICION_FMVB: CompeticionRow = {
 
 describe('CompeticionesDeTemporada (issue #359)', () => {
   it('sin equipos en la temporada, muestra el estado vacío sin botón de alta', () => {
-    render(<CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[]} proveedores={[]} catalogo={[]} temporadaCerrada={false} />)
+    render(<CompeticionesDeTemporada temporadaId={TEMPORADA_ID} competiciones={[]} clasificaciones={[]} equipos={[]} proveedores={[]} catalogo={[]} temporadaCerrada={false} />)
 
     expect(screen.getByText(/todavía no tiene ningún equipo/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Nueva competición/i })).not.toBeInTheDocument()
@@ -75,7 +78,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
   it('con equipos pero sin competiciones, ofrece el botón de alta y abre el formulario', async () => {
     const usuario = userEvent.setup()
     render(
-      <CompeticionesDeTemporada competiciones={[]} clasificaciones={[]} equipos={[EQUIPO_A]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} temporadaCerrada={false} />
+      <CompeticionesDeTemporada temporadaId={TEMPORADA_ID} competiciones={[]} clasificaciones={[]} equipos={[EQUIPO_A]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} temporadaCerrada={false} />
     )
 
     expect(screen.getByText(/todavía no hay ninguna competición enlazada/i)).toBeInTheDocument()
@@ -88,6 +91,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
     const usuario = userEvent.setup()
     render(
       <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
         competiciones={[COMPETICION_MANUAL, COMPETICION_FMVB]}
         clasificaciones={[]}
         equipos={[EQUIPO_A, EQUIPO_B]}
@@ -117,6 +121,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
     const usuario = userEvent.setup()
     render(
       <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
         competiciones={[COMPETICION_MANUAL]}
         clasificaciones={[]}
         equipos={[EQUIPO_A]}
@@ -133,6 +138,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
   it('oculta "Sincronizar ahora" para una competición de proveedor manual', () => {
     render(
       <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
         competiciones={[COMPETICION_MANUAL]}
         clasificaciones={[]}
         equipos={[EQUIPO_A]}
@@ -143,11 +149,13 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
     )
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Actualizar todo/i })).not.toBeInTheDocument()
   })
 
   it('issue #361: con la temporada cerrada, oculta el alta y "Sincronizar ahora" aunque el proveedor no sea manual', () => {
     render(
       <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
         competiciones={[COMPETICION_FMVB]}
         clasificaciones={[]}
         equipos={[EQUIPO_A, EQUIPO_B]}
@@ -159,6 +167,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
 
     expect(screen.queryByRole('button', { name: /Nueva competición/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Actualizar todo/i })).not.toBeInTheDocument()
   })
 
   it('sincroniza desde la fila de una competición con proveedor no manual', async () => {
@@ -166,6 +175,7 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
     vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: true })
     render(
       <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
         competiciones={[COMPETICION_FMVB]}
         clasificaciones={[]}
         equipos={[EQUIPO_B]}
@@ -177,5 +187,66 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
 
     await usuario.click(screen.getAllByRole('button', { name: /Sincronizar ahora/i })[0])
     expect(sincronizarCompeticionAction).toHaveBeenCalledWith(COMPETICION_FMVB.id)
+  })
+
+  // Issue #494 (épica #486): botón "Actualizar todo" en vez de sincronizar
+  // una a una con "Sincronizar ahora".
+  describe('"Actualizar todo"', () => {
+    it('no aparece si ninguna competición tiene proveedor no manual', () => {
+      render(
+        <CompeticionesDeTemporada
+          temporadaId={TEMPORADA_ID}
+          competiciones={[COMPETICION_MANUAL]}
+          clasificaciones={[]}
+          equipos={[EQUIPO_A]}
+          proveedores={[PROVEEDOR_MANUAL]}
+          catalogo={[]}
+          temporadaCerrada={false}
+        />
+      )
+
+      expect(screen.queryByRole('button', { name: /Actualizar todo/i })).not.toBeInTheDocument()
+    })
+
+    it('sincroniza toda la temporada al pulsarlo y muestra el resumen', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(sincronizarTemporadaAction).mockResolvedValue({ ok: true, sincronizadas: 2, errores: 0 })
+      render(
+        <CompeticionesDeTemporada
+          temporadaId={TEMPORADA_ID}
+          competiciones={[COMPETICION_MANUAL, COMPETICION_FMVB]}
+          clasificaciones={[]}
+          equipos={[EQUIPO_A, EQUIPO_B]}
+          proveedores={[PROVEEDOR_MANUAL, PROVEEDOR_FMVB]}
+          catalogo={[]}
+          temporadaCerrada={false}
+        />
+      )
+
+      await usuario.click(screen.getByRole('button', { name: /Actualizar todo/i }))
+
+      expect(sincronizarTemporadaAction).toHaveBeenCalledWith(TEMPORADA_ID)
+      expect(await screen.findByText(/2 competición\(es\) actualizada\(s\)\./i)).toBeInTheDocument()
+    })
+
+    it('muestra el error si la sincronización masiva falla', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(sincronizarTemporadaAction).mockResolvedValue({ ok: false, error: 'No se ha podido sincronizar todo.' })
+      render(
+        <CompeticionesDeTemporada
+          temporadaId={TEMPORADA_ID}
+          competiciones={[COMPETICION_FMVB]}
+          clasificaciones={[]}
+          equipos={[EQUIPO_B]}
+          proveedores={[PROVEEDOR_FMVB]}
+          catalogo={[]}
+          temporadaCerrada={false}
+        />
+      )
+
+      await usuario.click(screen.getByRole('button', { name: /Actualizar todo/i }))
+
+      expect(await screen.findByText('No se ha podido sincronizar todo.')).toBeInTheDocument()
+    })
   })
 })

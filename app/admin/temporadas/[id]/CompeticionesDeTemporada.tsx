@@ -11,7 +11,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { sincronizarCompeticionAction } from '../competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import ModalCompeticion from './ModalCompeticion'
 import type { EquipoOpcion } from './PartidosDeTemporada'
@@ -74,6 +74,7 @@ const PROVEEDOR_MANUAL = 'manual'
 const TODOS = 'todos'
 
 type CompeticionesDeTemporadaProps = {
+  temporadaId: string
   competiciones: CompeticionRow[]
   clasificaciones: ClasificacionRow[]
   equipos: EquipoOpcion[]
@@ -88,13 +89,32 @@ type CompeticionesDeTemporadaProps = {
  * issue #346): `InfoBlock` con alta vía `Modal` + `FilterBar` + `DataTable`.
  * Sin ruta ni entrada de menú propia, sin mockup (la issue no lo pide).
  */
-export default function CompeticionesDeTemporada({ competiciones, clasificaciones, equipos, proveedores, catalogo, temporadaCerrada }: CompeticionesDeTemporadaProps) {
+export default function CompeticionesDeTemporada({ temporadaId, competiciones, clasificaciones, equipos, proveedores, catalogo, temporadaCerrada }: CompeticionesDeTemporadaProps) {
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, proveedor: TODOS })
   const [modalNuevoAbierto, setModalNuevoAbierto] = useState(false)
   const [competicionSeleccionada, setCompeticionSeleccionada] = useState<CompeticionRow | null>(null)
   const [sincronizandoId, setSincronizandoId] = useState<string | null>(null)
   const [errorSincronizacion, setErrorSincronizacion] = useState<string | null>(null)
+  const [sincronizandoTodo, setSincronizandoTodo] = useState(false)
+  const [resumenSincronizacionTodo, setResumenSincronizacionTodo] = useState<{ sincronizadas: number; errores: number } | null>(null)
+
+  const hayCompeticionSincronizable = competiciones.some((c) => c.proveedorCode !== PROVEEDOR_MANUAL)
+
+  async function sincronizarTodo() {
+    setSincronizandoTodo(true)
+    setErrorSincronizacion(null)
+    setResumenSincronizacionTodo(null)
+    const resultado = await sincronizarTemporadaAction(temporadaId)
+    setSincronizandoTodo(false)
+
+    if (!resultado.ok) {
+      setErrorSincronizacion(resultado.error)
+      return
+    }
+    setResumenSincronizacionTodo({ sincronizadas: resultado.sincronizadas, errores: resultado.errores })
+    router.refresh()
+  }
 
   const competicionesFiltradas = useMemo(
     () =>
@@ -139,7 +159,7 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
           <button
             type="button"
             onClick={() => sincronizarFila(competicion)}
-            disabled={sincronizandoId === competicion.id}
+            disabled={sincronizandoId === competicion.id || sincronizandoTodo}
             className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-club disabled:opacity-50"
             aria-label="Sincronizar ahora"
             title="Sincronizar ahora"
@@ -190,6 +210,12 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
       accion={equipos.length > 0 && !temporadaCerrada ? { label: '+ Nueva competición', onClick: () => setModalNuevoAbierto(true) } : undefined}
     >
       {errorSincronizacion && <p className="text-sm font-body text-danger">{errorSincronizacion}</p>}
+      {resumenSincronizacionTodo && (
+        <p className={`text-sm font-body ${resumenSincronizacionTodo.errores > 0 ? 'text-danger' : 'text-success'}`}>
+          {resumenSincronizacionTodo.sincronizadas} competición(es) actualizada(s)
+          {resumenSincronizacionTodo.errores > 0 ? `, ${resumenSincronizacionTodo.errores} con error` : ''}.
+        </p>
+      )}
 
       {competiciones.length === 0 ? (
         <EmptyState
@@ -205,6 +231,19 @@ export default function CompeticionesDeTemporada({ competiciones, clasificacione
         />
       ) : (
         <div className="flex flex-col gap-4">
+          {hayCompeticionSincronizable && !temporadaCerrada && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={sincronizarTodo}
+                disabled={sincronizandoTodo || sincronizandoId !== null}
+                className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 font-body text-sm text-text-secondary hover:bg-marfil disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RefreshCw size={16} aria-hidden="true" className={sincronizandoTodo ? 'animate-spin' : ''} />
+                Actualizar todo
+              </button>
+            </div>
+          )}
           <FilterBar filtros={filtrosBarra} valores={filtros} onCambiar={(id, valor) => setFiltros((f) => ({ ...f, [id]: valor }))} resultados={competicionesFiltradas.length} />
           <DataTable
             columnas={columnas}

@@ -725,6 +725,17 @@ temporada:
 - Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
   `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
   `ultima_sincronizacion_en`/`ultimo_error`
+- Botón "Actualizar todo" (issue #494, épica #486; oculto si la temporada
+  está cerrada o si ninguna competición tiene proveedor no manual) —
+  sincroniza de una vez todas las competiciones no manuales de esta
+  temporada. `sincronizarTemporadaAction()` comprueba `es_admin()`/temporada
+  abierta una sola vez y delega en
+  `sincronizarCompeticionesDeTemporada()` (`lib/competiciones/sincronizarCompeticionesActivas.ts`),
+  que reutiliza el mismo bucle de sincronización sin sesión ya construido
+  para el cron de la issue #491 (`CompetitionService.sincronizarSinSesion()`),
+  filtrado por `temporada_id` en vez de por "todas las temporadas abiertas".
+  Un fallo al sincronizar una competición no impide sincronizar el resto —
+  el resumen ("N actualizadas, M con error") se muestra tras terminar
 - Cada sincronización también recalcula y aplica `partidos.estado` a partir
   de `ResultadoDTO.estado` (issue #391): `FMVBAdapter` deriva
   `pendiente_programacion`/`confirmado`/`finalizado`/`aplazado` de los
