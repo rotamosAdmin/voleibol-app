@@ -35,6 +35,7 @@ const COMPETICION_FMVB: CompeticionRow = {
   division: 'Primera',
   grupo: '3',
   nombre: null,
+  tipoCompeticion: null,
   estadoSync: 'error',
   ultimaSincronizacionEn: null,
   ultimoError: 'La API no respondió',

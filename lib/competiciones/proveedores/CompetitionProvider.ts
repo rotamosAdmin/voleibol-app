@@ -25,6 +25,13 @@ export type CompeticionCatalogoDTO = {
   genero: string | null
   division: string | null
   grupo: string | null
+  /**
+   * Tipo de competición del proveedor (issue #501), p. ej. "Federadas" o
+   * "Copa CAM" en FMVB — texto libre, igual que `categoria`/`genero`, no un
+   * catálogo propio. `undefined`/`null` en proveedores que no distinguen más
+   * de un tipo (CSVAdapter/ManualAdapter, que ni siquiera tienen catálogo).
+   */
+  tipoCompeticion?: string | null
 }
 
 // DTO de `getFixtures()`: un partido programado. `lugar` es texto libre del

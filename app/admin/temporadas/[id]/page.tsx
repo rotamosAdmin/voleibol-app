@@ -179,6 +179,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       division: string | null
       grupo: string | null
       nombre: string | null
+      tipo_competicion: string | null
       estado_sync: string
       ultima_sincronizacion_en: string | null
       ultimo_error: string | null
@@ -187,7 +188,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       `select
          c.id, c.equipo_id, eq.nombre as equipo_nombre,
          c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code,
-         c.categoria, c.genero, c.division, c.grupo, c.nombre,
+         c.categoria, c.genero, c.division, c.grupo, c.nombre, c.tipo_competicion,
          c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error,
          exists(select 1 from partidos p where p.competicion_id = c.id and p.estado = 'finalizado') as tiene_partido_finalizado
        from competiciones c
@@ -209,6 +210,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       division: c.division,
       grupo: c.grupo,
       nombre: c.nombre,
+      tipoCompeticion: c.tipo_competicion,
       estadoSync: c.estado_sync,
       ultimaSincronizacionEn: c.ultima_sincronizacion_en,
       ultimoError: c.ultimo_error,
@@ -260,10 +262,11 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       genero: string | null
       division: string | null
       grupo: string | null
+      tipo_competicion: string | null
     }>(
-      `select proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo
+      `select proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion
          from catalogo_competiciones_proveedor
-        order by categoria, genero, division, grupo`
+        order by tipo_competicion, categoria, genero, division, grupo`
     )
     const catalogo: CatalogoOpcion[] = catalogoRows.map((c) => ({
       proveedorId: c.proveedor_id,
@@ -273,6 +276,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       genero: c.genero,
       division: c.division,
       grupo: c.grupo,
+      tipoCompeticion: c.tipo_competicion,
     }))
 
     return {

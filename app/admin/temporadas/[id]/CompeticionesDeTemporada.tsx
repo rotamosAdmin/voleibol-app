@@ -28,6 +28,8 @@ export type CompeticionRow = {
   division: string | null
   grupo: string | null
   nombre: string | null
+  /** Tipo de competición del proveedor (issue #501), p. ej. "Federadas"/"Copa CAM" en FMVB — `null` para manual. */
+  tipoCompeticion: string | null
   estadoSync: string
   ultimaSincronizacionEn: string | null
   ultimoError: string | null
@@ -45,6 +47,8 @@ export type CatalogoOpcion = {
   genero: string | null
   division: string | null
   grupo: string | null
+  /** Tipo de competición del proveedor (issue #501), p. ej. "Federadas"/"Copa CAM" en FMVB — `null` si el proveedor no lo distingue. */
+  tipoCompeticion: string | null
 }
 
 export type ClasificacionRow = {

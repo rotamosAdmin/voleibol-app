@@ -1539,7 +1539,8 @@ CREATE TABLE IF NOT EXISTS "public"."catalogo_competiciones_proveedor" (
     "genero" "text",
     "division" "text",
     "grupo" "text",
-    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL
+    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "tipo_competicion" "text"
 );
 
 
@@ -1591,6 +1592,7 @@ CREATE TABLE IF NOT EXISTS "public"."competiciones" (
     "ultimo_error" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "tipo_competicion" "text",
     CONSTRAINT "competiciones_estado_sync_check" CHECK (("estado_sync" = ANY (ARRAY['pendiente'::"text", 'sincronizado'::"text", 'error'::"text"])))
 );
 

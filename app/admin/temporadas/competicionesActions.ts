@@ -24,6 +24,8 @@ export type DatosCompeticion = {
   division: string | null
   grupo: string | null
   nombre: string | null
+  /** Tipo de competición del proveedor (issue #501), p. ej. "Federadas"/"Copa CAM" en FMVB — `null` para manual. */
+  tipoCompeticion: string | null
 }
 
 /**
@@ -54,8 +56,8 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
       await client.query(
         `insert into competiciones
-           (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre, tipo_competicion)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           datos.equipoId,
           datos.proveedorId,
@@ -66,6 +68,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
           datos.division?.trim() || null,
           datos.grupo?.trim() || null,
           datos.nombre?.trim() || null,
+          datos.tipoCompeticion?.trim() || null,
         ]
       )
       return true
@@ -134,8 +137,8 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       await client.query(
         `update competiciones
             set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
-                division = $6, grupo = $7, nombre = $8, updated_at = now()
-          where id = $9`,
+                division = $6, grupo = $7, nombre = $8, tipo_competicion = $9, updated_at = now()
+          where id = $10`,
         [
           datos.proveedorId,
           externalId,
@@ -145,6 +148,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
           datos.division?.trim() || null,
           datos.grupo?.trim() || null,
           datos.nombre?.trim() || null,
+          datos.tipoCompeticion?.trim() || null,
           competicionId,
         ]
       )
