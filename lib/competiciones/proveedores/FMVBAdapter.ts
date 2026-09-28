@@ -33,6 +33,10 @@ type DatosGrupoFMVB = {
   nombre: string
   division: string
   competicion: string
+  // Issue #501: nombre del tipo de competición de FMVB (p. ej. "Federadas",
+  // "Copa CAM") — ya viene en esta misma respuesta, así que no hace falta
+  // llamar aparte a getTiposCompeticion/getCompeticiones.
+  tipoCompeticion: string
 }
 
 type JornadaFMVB = {
@@ -258,6 +262,7 @@ export class FMVBAdapter implements CompetitionProvider {
           genero: normalizarGenero(datos.competicion),
           division: datos.division || null,
           grupo: datos.nombre || null,
+          tipoCompeticion: datos.tipoCompeticion || null,
         }
       })
     )

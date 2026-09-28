@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioCompeticion from '@/app/admin/temporadas/[id]/FormularioCompeticion'
 import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
@@ -39,6 +39,7 @@ const COMPETICION_MANUAL: CompeticionRow = {
   division: null,
   grupo: null,
   nombre: 'Liga Manual',
+  tipoCompeticion: null,
   estadoSync: 'pendiente',
   ultimaSincronizacionEn: null,
   ultimoError: null,
@@ -54,6 +55,32 @@ const CATALOGO: CatalogoOpcion[] = [
     genero: 'Femenino',
     division: 'Primera',
     grupo: '3',
+    tipoCompeticion: null,
+  },
+]
+
+// Issue #501: catálogo con tipo de competición — dos entradas de tipos
+// distintos ("Federadas"/"Copa CAM") para probar el selector en dos niveles.
+const CATALOGO_CON_TIPOS: CatalogoOpcion[] = [
+  {
+    proveedorId: PROVEEDOR_FMVB.id,
+    externalId: 'ext-fed',
+    temporadaExterna: '2025-2026',
+    categoria: 'Infantil',
+    genero: 'Femenino',
+    division: 'Primera',
+    grupo: '3',
+    tipoCompeticion: 'Federadas',
+  },
+  {
+    proveedorId: PROVEEDOR_FMVB.id,
+    externalId: 'ext-copa',
+    temporadaExterna: '2025-2026',
+    categoria: 'Superliga 2',
+    genero: 'Masculino',
+    division: null,
+    grupo: 'P6',
+    tipoCompeticion: 'Copa CAM',
   },
 ]
 
@@ -205,5 +232,52 @@ describe('FormularioCompeticion (issue #359)', () => {
 
     expect(screen.getByText(/Selecciona una competición del catálogo/i)).toBeInTheDocument()
     expect(actualizarCompeticion).not.toHaveBeenCalled()
+  })
+
+  // Issue #501: cuando el catálogo del proveedor distingue tipo de
+  // competición, hay que elegir el tipo antes de poder elegir competición
+  // (que solo lista las del tipo elegido).
+  describe('proveedor con catálogo que distingue tipo de competición (issue #501)', () => {
+    it('exige elegir el tipo antes de poder elegir competición', async () => {
+      render(
+        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+      )
+
+      const selectCatalogo = screen.getByLabelText('Competición del catálogo')
+      expect(selectCatalogo).toBeDisabled()
+      expect(within(selectCatalogo).queryByRole('option', { name: /P6/i })).not.toBeInTheDocument()
+    })
+
+    it('al elegir el tipo, filtra la competición a las de ese tipo y envía el tipo elegido', async () => {
+      const usuario = userEvent.setup()
+      const onCreado = vi.fn()
+      render(
+        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={onCreado} />
+      )
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo de competición'), 'Copa CAM')
+      const selectCatalogo = screen.getByLabelText('Competición del catálogo')
+      expect(selectCatalogo).not.toBeDisabled()
+      expect(within(selectCatalogo).queryByRole('option', { name: /Infantil/i })).not.toBeInTheDocument()
+
+      await usuario.selectOptions(screen.getByLabelText('Competición del catálogo'), '2025-2026||ext-copa')
+      vi.mocked(crearCompeticion).mockResolvedValue({ ok: true })
+      await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
+
+      await waitFor(() => expect(onCreado).toHaveBeenCalled())
+      expect(crearCompeticion).toHaveBeenCalledWith(expect.objectContaining({ externalId: 'ext-copa', tipoCompeticion: 'Copa CAM' }))
+    })
+
+    it('exige seleccionar el tipo si aún no se ha elegido', async () => {
+      const usuario = userEvent.setup()
+      render(
+        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+      )
+
+      await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
+
+      expect(screen.getByText(/Selecciona el tipo de competición/i)).toBeInTheDocument()
+      expect(crearCompeticion).not.toHaveBeenCalled()
+    })
   })
 })

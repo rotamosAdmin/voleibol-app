@@ -47,6 +47,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
   const router = useRouter()
   const [equipoId, setEquipoId] = useState(competicion?.equipoId ?? equipos[0]?.id ?? '')
   const [proveedorId, setProveedorId] = useState(competicion?.proveedorId ?? proveedores[0]?.id ?? '')
+  const [tipoSeleccionado, setTipoSeleccionado] = useState(SIN_SELECCION)
   const [catalogoSeleccionado, setCatalogoSeleccionado] = useState(SIN_SELECCION)
   const [categoria, setCategoria] = useState(competicion?.categoria ?? '')
   const [genero, setGenero] = useState(competicion?.genero ?? '')
@@ -60,6 +61,16 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
   const proveedor = proveedores.find((p) => p.id === proveedorId)
   const esManual = !proveedor || proveedor.code === PROVEEDOR_MANUAL
   const catalogoDelProveedor = catalogo.filter((c) => c.proveedorId === proveedorId)
+  // Issue #501: si el catálogo del proveedor distingue tipo de competición
+  // (FMVB: "Federadas"/"Copa CAM"/...), se elige primero el tipo y el
+  // desplegable de competición se filtra a ese tipo — igual que hace la
+  // propia intranet de FMVB. Si el catálogo no trae ese dato (proveedor sin
+  // el concepto, o caché sin refrescar desde antes de esta issue), se cae al
+  // único desplegable de siempre, sin el paso de tipo.
+  const tiposDelProveedor = [...new Set(catalogoDelProveedor.map((c) => c.tipoCompeticion).filter((t): t is string => !!t))].sort((a, b) =>
+    a.localeCompare(b)
+  )
+  const catalogoDelTipo = tiposDelProveedor.length > 0 ? catalogoDelProveedor.filter((c) => c.tipoCompeticion === tipoSeleccionado) : catalogoDelProveedor
 
   async function actualizarCatalogo() {
     setActualizandoCatalogo(true)
@@ -79,6 +90,10 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
 
     if (!equipoId || !proveedorId) {
       setError('Selecciona el equipo y el proveedor.')
+      return
+    }
+    if (!esManual && tiposDelProveedor.length > 0 && !tipoSeleccionado) {
+      setError('Selecciona el tipo de competición.')
       return
     }
     if (!esManual && !catalogoSeleccionado) {
@@ -102,6 +117,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
           division: division.trim() || null,
           grupo: grupo.trim() || null,
           nombre: nombre.trim() || null,
+          tipoCompeticion: null,
         }
       : {
           equipoId,
@@ -113,6 +129,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
           division: elegida?.division ?? null,
           grupo: elegida?.grupo ?? null,
           nombre: nombre.trim() || null,
+          tipoCompeticion: elegida?.tipoCompeticion ?? null,
         }
 
     const resultado = competicion ? await actualizarCompeticion(competicion.id, datos) : await crearCompeticion(datos)
@@ -153,6 +170,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
           value={proveedorId}
           onChange={(e) => {
             setProveedorId(e.target.value)
+            setTipoSeleccionado(SIN_SELECCION)
             setCatalogoSeleccionado(SIN_SELECCION)
           }}
           className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
@@ -222,37 +240,60 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
           </div>
         </>
       ) : (
-        <FormField
-          label="Competición del catálogo"
-          htmlFor="competicion-catalogo"
-          helper={catalogoDelProveedor.length === 0 ? 'Sin catálogo todavía — actualízalo para poder elegir.' : undefined}
-        >
-          <div className="flex gap-2">
-            <select
-              id="competicion-catalogo"
-              value={catalogoSeleccionado}
-              onChange={(e) => setCatalogoSeleccionado(e.target.value)}
-              disabled={catalogoDelProveedor.length === 0}
-              className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
-            >
-              <option value={SIN_SELECCION}>Selecciona…</option>
-              {catalogoDelProveedor.map((c) => (
-                <option key={claveCatalogo(c)} value={claveCatalogo(c)}>
-                  {etiquetaCatalogo(c)}
-                </option>
-              ))}
-            </select>
-            <SecondaryButton
-              type="button"
-              onClick={actualizarCatalogo}
-              disabled={actualizandoCatalogo}
-              className="flex shrink-0 items-center gap-2"
-            >
-              <RefreshCw size={16} className={actualizandoCatalogo ? 'animate-spin' : ''} aria-hidden="true" />
-              {actualizandoCatalogo ? 'Actualizando…' : 'Actualizar catálogo'}
-            </SecondaryButton>
-          </div>
-        </FormField>
+        <>
+          {tiposDelProveedor.length > 0 && (
+            <FormField label="Tipo de competición" htmlFor="competicion-tipo">
+              <select
+                id="competicion-tipo"
+                value={tipoSeleccionado}
+                onChange={(e) => {
+                  setTipoSeleccionado(e.target.value)
+                  setCatalogoSeleccionado(SIN_SELECCION)
+                }}
+                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+              >
+                <option value={SIN_SELECCION}>Selecciona…</option>
+                {tiposDelProveedor.map((tipo) => (
+                  <option key={tipo} value={tipo}>
+                    {tipo}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+
+          <FormField
+            label="Competición del catálogo"
+            htmlFor="competicion-catalogo"
+            helper={catalogoDelProveedor.length === 0 ? 'Sin catálogo todavía — actualízalo para poder elegir.' : undefined}
+          >
+            <div className="flex gap-2">
+              <select
+                id="competicion-catalogo"
+                value={catalogoSeleccionado}
+                onChange={(e) => setCatalogoSeleccionado(e.target.value)}
+                disabled={catalogoDelProveedor.length === 0 || (tiposDelProveedor.length > 0 && !tipoSeleccionado)}
+                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
+              >
+                <option value={SIN_SELECCION}>Selecciona…</option>
+                {catalogoDelTipo.map((c) => (
+                  <option key={claveCatalogo(c)} value={claveCatalogo(c)}>
+                    {etiquetaCatalogo(c)}
+                  </option>
+                ))}
+              </select>
+              <SecondaryButton
+                type="button"
+                onClick={actualizarCatalogo}
+                disabled={actualizandoCatalogo}
+                className="flex shrink-0 items-center gap-2"
+              >
+                <RefreshCw size={16} className={actualizandoCatalogo ? 'animate-spin' : ''} aria-hidden="true" />
+                {actualizandoCatalogo ? 'Actualizando…' : 'Actualizar catálogo'}
+              </SecondaryButton>
+            </div>
+          </FormField>
+        </>
       )}
 
       <FormField label="Nombre" htmlFor="competicion-nombre">

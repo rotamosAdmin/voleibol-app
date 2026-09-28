@@ -761,6 +761,17 @@ temporada:
   texto libre — `competiciones.external_id` (`NOT NULL`) se genera
   sintético (`manual-<uuid>`) para este caso, sin catálogo real que lo
   provea
+- Selector del catálogo en dos niveles (issue #501): si el catálogo del
+  proveedor distingue tipo de competición (`tipo_competicion`, FMVB —
+  "Federadas"/"Copa CAM"/"Copa Federación"/...), primero hay que elegir el
+  tipo y el desplegable de competición se filtra a ese tipo, igual que la
+  propia intranet de FMVB. `FMVBAdapter.listCompetitions()` sigue trayendo
+  solo grupos en los que participa algún equipo del club (issue #360, vía
+  `getEquiposByClubDeVoley`) — nunca el catálogo completo de la federación —,
+  y captura el tipo de cada uno de `getDatosGrupoCompeticion` (ya lo
+  devuelve esa respuesta, sin llamada aparte a `getTiposCompeticion`). Cae
+  al único desplegable de siempre si el catálogo no distingue tipos
+  (Manual, o caché de un proveedor con tipos sin refrescar todavía)
 - Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
   `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
   `ultima_sincronizacion_en`/`ultimo_error`

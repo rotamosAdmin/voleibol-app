@@ -48,16 +48,17 @@ export class CompetitionService {
         for (const c of competiciones) {
           await client.query(
             `insert into catalogo_competiciones_proveedor
-               (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, actualizado_en)
-             values ($1, $2, $3, $4, $5, $6, $7, now())
+               (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion, actualizado_en)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, now())
              on conflict (proveedor_id, temporada_externa, external_id)
              do update set
                categoria = excluded.categoria,
                genero = excluded.genero,
                division = excluded.division,
                grupo = excluded.grupo,
+               tipo_competicion = excluded.tipo_competicion,
                actualizado_en = now()`,
-            [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo]
+            [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo, c.tipoCompeticion ?? null]
           )
         }
         return true

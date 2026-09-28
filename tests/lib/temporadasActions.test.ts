@@ -284,6 +284,7 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
         division: null,
         grupo: null,
         nombre: null,
+        tipoCompeticion: null,
       })
     )
     expect(resultado.ok).toBe(false)

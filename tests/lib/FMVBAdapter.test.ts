@@ -74,6 +74,7 @@ describe('FMVBAdapter.listCompetitions', () => {
         fase: 'Fase Regular',
         division: '1ª DIVISIÓN AUT. PREFERENTE',
         competicion: 'INFANTIL FEMENINO',
+        tipoCompeticion: 'Federadas',
       },
       'competiciones/getDatosGrupoCompeticion?grupoId=33995': {
         id: 33995,
@@ -81,6 +82,7 @@ describe('FMVBAdapter.listCompetitions', () => {
         fase: '1/8',
         division: 'ÚNICA',
         competicion: 'Copa Federación Masculina',
+        tipoCompeticion: 'Copa Federación',
       },
     })
 
@@ -96,6 +98,7 @@ describe('FMVBAdapter.listCompetitions', () => {
           genero: 'femenino',
           division: '1ª DIVISIÓN AUT. PREFERENTE',
           grupo: 'Unico',
+          tipoCompeticion: 'Federadas',
         },
         {
           externalId: '33995',
@@ -104,6 +107,7 @@ describe('FMVBAdapter.listCompetitions', () => {
           genero: 'masculino',
           division: 'ÚNICA',
           grupo: 'P4',
+          tipoCompeticion: 'Copa Federación',
         },
       ])
     )

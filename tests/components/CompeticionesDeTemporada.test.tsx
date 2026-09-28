@@ -49,6 +49,7 @@ const COMPETICION_MANUAL: CompeticionRow = {
   division: null,
   grupo: null,
   nombre: 'Liga Manual',
+  tipoCompeticion: null,
   estadoSync: 'pendiente',
   ultimaSincronizacionEn: null,
   ultimoError: null,

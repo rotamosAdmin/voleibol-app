@@ -94,7 +94,9 @@ describe('CompetitionService.actualizarCatalogo', () => {
       const resultado1 = await accionComo('admin', () =>
         new CompetitionService(
           new ProveedorPrueba({
-            catalogo: [{ externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'A' }],
+            catalogo: [
+              { externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'A', tipoCompeticion: 'Federadas' },
+            ],
           })
         ).actualizarCatalogo(proveedorId, temporadaExterna)
       )
@@ -102,16 +104,19 @@ describe('CompetitionService.actualizarCatalogo', () => {
 
       const { data: filas1 } = await admin
         .from('catalogo_competiciones_proveedor')
-        .select('grupo')
+        .select('grupo, tipo_competicion')
         .eq('proveedor_id', proveedorId)
         .eq('external_id', externalId)
       expect(filas1).toHaveLength(1)
       expect(filas1![0].grupo).toBe('A')
+      expect(filas1![0].tipo_competicion).toBe('Federadas')
 
       const resultado2 = await accionComo('admin', () =>
         new CompetitionService(
           new ProveedorPrueba({
-            catalogo: [{ externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'B' }],
+            catalogo: [
+              { externalId, temporadaExterna, categoria: 'senior', genero: 'femenino', division: '1', grupo: 'B', tipoCompeticion: 'Copa CAM' },
+            ],
           })
         ).actualizarCatalogo(proveedorId, temporadaExterna)
       )
@@ -119,11 +124,12 @@ describe('CompetitionService.actualizarCatalogo', () => {
 
       const { data: filas2 } = await admin
         .from('catalogo_competiciones_proveedor')
-        .select('grupo')
+        .select('grupo, tipo_competicion')
         .eq('proveedor_id', proveedorId)
         .eq('external_id', externalId)
       expect(filas2).toHaveLength(1)
       expect(filas2![0].grupo).toBe('B')
+      expect(filas2![0].tipo_competicion).toBe('Copa CAM')
     } finally {
       await admin.from('catalogo_competiciones_proveedor').delete().eq('proveedor_id', proveedorId).eq('external_id', externalId)
     }
