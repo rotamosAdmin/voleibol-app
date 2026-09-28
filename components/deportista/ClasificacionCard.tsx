@@ -1,13 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BarChart3, ChevronRight, Shield } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
 
-const FILAS_VISIBLES_CARD = 5
+/** Respaldo antes de medir el contenedor (issue #516) — mismo valor que el límite fijo previo. */
+const FILAS_VISIBLES_INICIAL = 5
+
+// Altura real de cada fila de `TablaClasificacionCompacta` (issue #516):
+// cabecera `text-xs`/`py-1.5` (16px de line-height + 12px de padding) y fila
+// de datos `text-sm`/`py-2` (20px de line-height + 16px de padding) — mismo
+// criterio de constantes estimadas por CSS que `AVATAR_ALTO_PX` de
+// `MiEquipoCard` o `ALTURA_FILA_PX` de `CalendarioPartidosCard`, no medidas
+// en el navegador.
+const ALTURA_CABECERA_TABLA_PX = 28
+const ALTURA_FILA_TABLA_PX = 36
 
 type ClasificacionCardProps = {
   clasificaciones: ClasificacionDeEquipo[]
@@ -42,14 +52,42 @@ type ClasificacionCardProps = {
  * cuando el proveedor da id de club (`FilaClasificacion.clubIdExterno`,
  * FMVBAdapter); si no hay id, o la imagen falla al cargar, se mantiene el
  * icono `Shield` neutro — mismo patrón que `DetalleProximoPartidoModal`.
+ *
+ * Issue #516: el recorte a los 5 primeros ya no es un límite fijo. Desde
+ * que la fila "Mi equipo"/Clasificación sincroniza su alto con la columna
+ * derecha (`DeportistaGridPrincipal`, issue #510), la tarjeta dispone de más
+ * alto del que necesitaba antes y quedaba espacio en blanco bajo la tabla
+ * — mismo problema, mismo `ResizeObserver` sobre el contenedor ya resuelto
+ * en `MiEquipoCard` (issue #504): `contenidoRef` mide el alto disponible
+ * bajo la cabecera de la tarjeta y de ahí se calcula cuántas filas
+ * (`ALTURA_CABECERA_TABLA_PX`/`ALTURA_FILA_TABLA_PX`) caben.
+ * `FILAS_VISIBLES_INICIAL` es el respaldo mientras no se ha medido todavía.
  */
 export default function ClasificacionCard({ clasificaciones, resultados }: ClasificacionCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
+  const contenidoRef = useRef<HTMLDivElement>(null)
+  const [maxFilas, setMaxFilas] = useState(FILAS_VISIBLES_INICIAL)
   const principal = clasificaciones[0] ?? null
+
+  useEffect(() => {
+    const el = contenidoRef.current
+    if (!el) return
+
+    function recalcular() {
+      if (!el) return
+      const disponible = el.clientHeight - ALTURA_CABECERA_TABLA_PX
+      setMaxFilas(Math.max(1, Math.floor(disponible / ALTURA_FILA_TABLA_PX)))
+    }
+
+    recalcular()
+    const ro = new ResizeObserver(recalcular)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   return (
     <>
-      <div className="rounded-lg border border-line bg-surface p-4">
+      <div className="flex h-full flex-col rounded-lg border border-line bg-surface p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
@@ -72,9 +110,9 @@ export default function ClasificacionCard({ clasificaciones, resultados }: Clasi
         {principal ? (
           <>
             <p className="mt-4 font-body text-sm text-text-secondary">{principal.competicionEtiqueta}</p>
-            <div className="mt-2">
+            <div ref={contenidoRef} className="mt-2 min-h-0 flex-1">
               <TablaClasificacionCompacta
-                filas={filasDestacadas(principal.filas, principal.equipoId)}
+                filas={filasDestacadas(principal.filas, principal.equipoId, maxFilas)}
                 equipoPropioId={principal.equipoId}
               />
             </div>
@@ -103,9 +141,9 @@ export default function ClasificacionCard({ clasificaciones, resultados }: Clasi
   )
 }
 
-/** Top 5 por posición; si el equipo propio queda fuera, se añade al final. */
-function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string): FilaClasificacion[] {
-  const top = filas.slice(0, FILAS_VISIBLES_CARD)
+/** Top `limite` por posición (issue #516, antes fijo a 5); si el equipo propio queda fuera, se añade al final. */
+function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string, limite: number): FilaClasificacion[] {
+  const top = filas.slice(0, limite)
   if (top.some((f) => f.equipoId === equipoPropioId)) return top
 
   const propia = filas.find((f) => f.equipoId === equipoPropioId)
@@ -120,7 +158,7 @@ function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string): Fi
  * esta issue reproduce ese estilo de tabla administrativa, así que se
  * construye a mano, mismo criterio que `MiEquipoCard`/`DetalleMiEquipoModal`
  * con sus propias listas. Reutilizada tal cual por
- * `DetalleClasificacionModal` (lista completa, sin recorte de 5).
+ * `DetalleClasificacionModal` (lista completa, sin recorte de filas).
  */
 export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: FilaClasificacion[]; equipoPropioId: string }) {
   if (filas.length === 0) {
