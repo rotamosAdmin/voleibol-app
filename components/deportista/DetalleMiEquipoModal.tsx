@@ -47,6 +47,25 @@ function combinarPosiciones(posiciones: MiEquipoDeportista['jugadores'][number][
  * Ancho `md` (issue #479, corrige la #441) — mismo criterio que
  * `DetalleClasificacionModal` (issue #477): contenido con listas completas,
  * el `max-w-sm` por defecto se quedaba estrecho.
+ *
+ * Issue #504: el dorsal pasa a ser la primera columna de `ListaJugadores`
+ * (antes iba al final, como en el mockup) y la fila de la propia jugadora
+ * (`jugador.esYo`) se resalta con `bg-club/10` — mismo criterio ya usado en
+ * la fila propia de la tabla de `ClasificacionCard`. Ambos cambios se piden
+ * explícitos en la issue y sustituyen, a propósito, lo que documentaba antes
+ * `docs/DESIGN.md` sobre este modal ("todos los avatares son iguales").
+ *
+ * Corrección sobre la #504: el avatar de cada jugadora usa el mismo criterio
+ * de color que la fila de avatares de `MiEquipoCard` (verde sólido para
+ * `esYo`, gris para el resto) en vez de verde sólido para todas — si no,
+ * destacar la fila entera con `bg-club/10` no se notaba porque el propio
+ * avatar ya era idéntico al de cualquier otra jugadora. Y `first:pt-0
+ * last:pb-0` (pensado solo para no añadir aire de más arriba/abajo de la
+ * lista) se quita: al recortar el padding de un extremo justo cuando esa
+ * fila era además la resaltada, el fondo `bg-club/10` quedaba descuadrado
+ * (topaba con el borde del círculo en vez de dejar el mismo margen que
+ * arriba) — el padding uniforme en todas las filas es el precio a pagar por
+ * mantener el resaltado simétrico en cualquier posición.
  */
 export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEquipoModalProps) {
   const [pestana, setPestana] = useState<Pestana>('jugadores')
@@ -101,8 +120,17 @@ function ListaJugadores({ jugadores }: { jugadores: MiEquipoDeportista['jugadore
   return (
     <div className="divide-y divide-line">
       {jugadores.map((jugador) => (
-        <div key={jugador.personaId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-club text-white font-body text-sm font-bold" aria-hidden="true">
+        <div
+          key={jugador.personaId}
+          className={`flex items-center gap-3 rounded-lg px-2 py-3 ${jugador.esYo ? 'bg-club/10' : ''}`}
+        >
+          <span className="w-6 shrink-0 text-center font-body text-sm text-text-secondary">{jugador.dorsal ?? ''}</span>
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-body text-sm font-bold ${
+              jugador.esYo ? 'bg-club text-white' : 'border border-line bg-line/40 text-text-secondary'
+            }`}
+            aria-hidden="true"
+          >
             {iniciales(jugador.nombre)}
           </span>
           <div className="min-w-0 flex-1">
@@ -111,7 +139,6 @@ function ListaJugadores({ jugadores }: { jugadores: MiEquipoDeportista['jugadore
               <p className="truncate font-body text-xs text-club">{combinarPosiciones(jugador.posiciones)}</p>
             )}
           </div>
-          {jugador.dorsal !== null && <span className="shrink-0 font-body text-sm text-text-secondary">{jugador.dorsal}</span>}
         </div>
       ))}
     </div>
