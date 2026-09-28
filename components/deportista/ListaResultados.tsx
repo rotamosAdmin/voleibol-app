@@ -11,6 +11,10 @@ import type { PartidoResultado } from '@/lib/competiciones/obtenerResultados'
  * a leerlo contra `esLocal` — en verde si se ganó, en rojo si se perdió,
  * `text-text-secondary` si el proveedor no lo distinguió (partido
  * `finalizado` sin sets, p. ej. un backfill antiguo).
+ *
+ * Issue #518: con `jornada` conocida, se antepone a "vs"/"@" — mismo
+ * criterio ya usado en `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`
+ * (issue #488) para un partido con sets.
  */
 export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResultado[] }) {
   if (partidos.length === 0) {
@@ -28,6 +32,7 @@ export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResulta
           <li key={partido.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
             <div className="min-w-0">
               <p className="truncate font-body text-sm font-medium text-ink">
+                {partido.jornada && <span className="font-normal text-text-secondary">Jornada {partido.jornada} · </span>}
                 {partido.esLocal ? 'vs' : '@'} {partido.rival}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 font-body text-xs text-text-secondary">

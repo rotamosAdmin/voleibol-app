@@ -43,8 +43,9 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId?: st
       genero: string | null
       division: string | null
       grupo: string | null
+      tipo_competicion: string | null
     }>(
-      `select id, equipo_id, nombre, categoria, genero, division, grupo
+      `select id, equipo_id, nombre, categoria, genero, division, grupo, tipo_competicion
          from competiciones
         where equipo_id = any($1::uuid[])`,
       [equipoIds]
@@ -74,7 +75,7 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId?: st
       .map((c): ClasificacionDeEquipo => ({
         equipoId: c.equipo_id,
         competicionId: c.id,
-        competicionEtiqueta: etiquetaCompeticion(c),
+        competicionEtiqueta: etiquetaCompeticion({ ...c, tipoCompeticion: c.tipo_competicion }),
         filas: clasificaciones
           .filter((f) => f.competicion_id === c.id)
           .map((f) => ({

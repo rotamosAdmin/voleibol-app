@@ -20,7 +20,10 @@ async function obtenerProveedorManualId(): Promise<string> {
   return data.id as string
 }
 
-async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: string } = {}): Promise<string> {
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  opciones: { nombre?: string; tipoCompeticion?: string } = {}
+): Promise<string> {
   const proveedorId = await obtenerProveedorManualId()
   const { data, error } = await admin
     .from('competiciones')
@@ -29,6 +32,7 @@ async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: s
       proveedor_id: proveedorId,
       external_id: `manual-${randomUUID()}`,
       nombre: opciones.nombre ?? null,
+      tipo_competicion: opciones.tipoCompeticion ?? null,
     })
     .select('id')
     .single()
@@ -47,6 +51,7 @@ async function crearPartidoDePrueba(
     origen?: string
     setsFavor?: number | null
     setsContra?: number | null
+    jornada?: string | null
   } = {}
 ): Promise<void> {
   const { data: evento, error: errorEvento } = await admin
@@ -66,6 +71,7 @@ async function crearPartidoDePrueba(
     origen: opciones.origen ?? 'sincronizado',
     sets_favor: opciones.setsFavor ?? null,
     sets_contra: opciones.setsContra ?? null,
+    jornada: opciones.jornada ?? null,
   })
   if (errorPartido) throw new Error(`No se pudo crear el partido de prueba: ${errorPartido.message}`)
 }
@@ -132,5 +138,19 @@ describe('obtenerResultados', () => {
     const resultado = await obtenerResultados([equipoId])
 
     expect(resultado[0].partidos[0]).toMatchObject({ setsFavor: null, setsContra: null })
+  })
+
+  // Issue #518: la etiqueta debe llevar el tipo de competición delante
+  // (issue #513), y cada partido su jornada, para el prefijo "Jornada X"
+  // delante de "vs rival" en `ListaResultadosCompacta`.
+  it('antepone el tipo de competición a la etiqueta e incluye la jornada de cada partido', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba', tipoCompeticion: 'Federadas' })
+    await crearPartidoDePrueba(equipoId, competicionId, { jornada: '5' })
+
+    const resultado = await obtenerResultados([equipoId])
+
+    expect(resultado[0].competicionEtiqueta).toBe('Federadas · Liga de prueba')
+    expect(resultado[0].partidos[0].jornada).toBe('5')
   })
 })

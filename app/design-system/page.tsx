@@ -154,7 +154,7 @@ const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
   {
     equipoId: 'demo-equipo',
     competicionId: 'demo-competicion-1',
-    competicionEtiqueta: 'Cadete · Grupo A',
+    competicionEtiqueta: 'Federadas · Cadete · Grupo A',
     filas: [
       { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1, clubIdExterno: null },
       { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2, clubIdExterno: null },
@@ -169,7 +169,7 @@ const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
   {
     equipoId: 'demo-equipo',
     competicionId: 'demo-competicion-2',
-    competicionEtiqueta: 'Copa Comunidad · Fase final',
+    competicionEtiqueta: 'Copa CAM · Copa Comunidad · Fase final',
     filas: [
       { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 9, partidosJugados: 3, partidosGanados: 3, partidosPerdidos: 0, clubIdExterno: null },
       { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 2, puntos: 6, partidosJugados: 3, partidosGanados: 2, partidosPerdidos: 1, clubIdExterno: null },
@@ -187,17 +187,17 @@ const RESULTADOS_DEMO: ResultadosDeEquipo[] = [
   {
     equipoId: 'demo-equipo',
     competicionId: 'demo-competicion-1',
-    competicionEtiqueta: 'Cadete · Grupo A',
+    competicionEtiqueta: 'Federadas · Cadete · Grupo A',
     partidos: [
-      { id: 'demo-partido-1', rival: 'A. Sanse', esLocal: true, fechaHora: `${fechaDemo(-2)}T18:00:00+02:00`, setsFavor: 3, setsContra: 1 },
-      { id: 'demo-partido-2', rival: 'Rivas', esLocal: false, fechaHora: `${fechaDemo(-9)}T12:00:00+02:00`, setsFavor: 1, setsContra: 3 },
-      { id: 'demo-partido-3', rival: 'Leganés', esLocal: true, fechaHora: `${fechaDemo(-16)}T18:00:00+02:00`, setsFavor: null, setsContra: null },
+      { id: 'demo-partido-1', rival: 'A. Sanse', esLocal: true, fechaHora: `${fechaDemo(-2)}T18:00:00+02:00`, setsFavor: 3, setsContra: 1, jornada: '10' },
+      { id: 'demo-partido-2', rival: 'Rivas', esLocal: false, fechaHora: `${fechaDemo(-9)}T12:00:00+02:00`, setsFavor: 1, setsContra: 3, jornada: '9' },
+      { id: 'demo-partido-3', rival: 'Leganés', esLocal: true, fechaHora: `${fechaDemo(-16)}T18:00:00+02:00`, setsFavor: null, setsContra: null, jornada: null },
     ],
   },
   {
     equipoId: 'demo-equipo',
     competicionId: 'demo-competicion-2',
-    competicionEtiqueta: 'Copa Comunidad · Fase final',
+    competicionEtiqueta: 'Copa CAM · Copa Comunidad · Fase final',
     partidos: [],
   },
 ]

@@ -20,7 +20,10 @@ async function obtenerProveedorManualId(): Promise<string> {
   return data.id as string
 }
 
-async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: string } = {}): Promise<string> {
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  opciones: { nombre?: string; tipoCompeticion?: string } = {}
+): Promise<string> {
   const proveedorId = await obtenerProveedorManualId()
   const { data, error } = await admin
     .from('competiciones')
@@ -29,6 +32,7 @@ async function crearCompeticionDePrueba(equipoId: string, opciones: { nombre?: s
       proveedor_id: proveedorId,
       external_id: `manual-${randomUUID()}`,
       nombre: opciones.nombre ?? null,
+      tipo_competicion: opciones.tipoCompeticion ?? null,
     })
     .select('id')
     .single()
@@ -84,6 +88,19 @@ describe('obtenerClasificaciones', () => {
     expect(resultado[0].competicionEtiqueta).toBe('Liga de prueba')
     expect(resultado[0].filas.map((f) => f.equipoNombre)).toEqual(['Primero', 'Segundo'])
     expect(resultado[0].filas[0].equipoId).toBe(equipoId)
+  })
+
+  // Issue #518: la etiqueta debe llevar el tipo de competición delante,
+  // mismo criterio que `etiquetaCompeticion` (issue #513) — se había
+  // quedado sin consultar `tipo_competicion` en esta lib.
+  it('antepone el tipo de competición a la etiqueta cuando lo hay', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba', tipoCompeticion: 'Federadas' })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Primero', equipoId, posicion: 1, puntos: 10 })
+
+    const resultado = await obtenerClasificaciones([equipoId])
+
+    expect(resultado[0].competicionEtiqueta).toBe('Federadas · Liga de prueba')
   })
 
   it('agrupa varios equipos propios en entradas independientes', async () => {

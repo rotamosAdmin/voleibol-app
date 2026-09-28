@@ -151,14 +151,17 @@ function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string, lim
 }
 
 /**
- * Tabla compacta Pos/Equipo/Pts/PJ — mockups `clasificacion.png`/
- * `detalleClasificacion.png` (issue #442). Distinta de
+ * Tabla compacta Pos/Equipo/Pts/PJ/PG/PP — mockups `clasificacion.png`/
+ * `detalleClasificacion.png` (issue #442) más las columnas PG/PP que
+ * añadió la #518 (ningún mockup las incluye, ampliación deliberada a
+ * petición del usuario). Distinta de
  * `components/competiciones/TablaClasificacion.tsx` (issue #363, sobre
- * `DataTable`, con columnas PJ/PG/PP y cabecera marfil): ningún mockup de
- * esta issue reproduce ese estilo de tabla administrativa, así que se
- * construye a mano, mismo criterio que `MiEquipoCard`/`DetalleMiEquipoModal`
- * con sus propias listas. Reutilizada tal cual por
- * `DetalleClasificacionModal` (lista completa, sin recorte de filas).
+ * `DataTable`, con las mismas columnas PJ/PG/PP pero cabecera marfil):
+ * ningún mockup de esta issue reproduce ese estilo de tabla administrativa,
+ * así que se construye a mano, mismo criterio que
+ * `MiEquipoCard`/`DetalleMiEquipoModal` con sus propias listas. Reutilizada
+ * tal cual por `DetalleClasificacionModal` (lista completa, sin recorte de
+ * filas).
  */
 export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: FilaClasificacion[]; equipoPropioId: string }) {
   if (filas.length === 0) {
@@ -173,6 +176,8 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
           <th className="py-1.5 font-normal">Equipo</th>
           <th className="py-1.5 text-right font-normal">Pts</th>
           <th className="w-10 py-1.5 text-right font-normal">PJ</th>
+          <th className="w-10 py-1.5 text-right font-normal">PG</th>
+          <th className="w-10 py-1.5 text-right font-normal">PP</th>
         </tr>
       </thead>
       <tbody>
@@ -189,8 +194,14 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
                 </span>
               </td>
               <td className={`py-2 text-right ${claseTexto}`}>{fila.puntos ?? '—'}</td>
-              <td className={`rounded-r-lg py-2 pr-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
+              <td className={`py-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
                 {fila.partidosJugados ?? '—'}
+              </td>
+              <td className={`py-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
+                {fila.partidosGanados ?? '—'}
+              </td>
+              <td className={`rounded-r-lg py-2 pr-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
+                {fila.partidosPerdidos ?? '—'}
               </td>
             </tr>
           )

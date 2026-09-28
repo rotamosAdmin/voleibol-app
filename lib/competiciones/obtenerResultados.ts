@@ -8,6 +8,8 @@ export type PartidoResultado = {
   fechaHora: string
   setsFavor: number | null
   setsContra: number | null
+  /** Número/código de jornada (`partidos.jornada`), si se conoce — issue #518, mismo campo que `obtenerProximoPartidoDeportista.ts` (issue #488). */
+  jornada: string | null
 }
 
 export type ResultadosDeEquipo = {
@@ -43,8 +45,9 @@ export async function obtenerResultados(equipoIds: string[], usuarioId?: string)
       genero: string | null
       division: string | null
       grupo: string | null
+      tipo_competicion: string | null
     }>(
-      `select id, equipo_id, nombre, categoria, genero, division, grupo
+      `select id, equipo_id, nombre, categoria, genero, division, grupo, tipo_competicion
          from competiciones
         where equipo_id = any($1::uuid[])`,
       [equipoIds]
@@ -60,8 +63,9 @@ export async function obtenerResultados(equipoIds: string[], usuarioId?: string)
       fecha_hora: string
       sets_favor: number | null
       sets_contra: number | null
+      jornada: string | null
     }>(
-      `select p.id, p.competicion_id, p.rival, p.es_local, e.fecha_hora, p.sets_favor, p.sets_contra
+      `select p.id, p.competicion_id, p.rival, p.es_local, e.fecha_hora, p.sets_favor, p.sets_contra, p.jornada
          from partidos p
          join eventos e on e.id = p.evento_id
         where p.competicion_id = any($1::uuid[])
@@ -75,7 +79,7 @@ export async function obtenerResultados(equipoIds: string[], usuarioId?: string)
       .map((c): ResultadosDeEquipo => ({
         equipoId: c.equipo_id,
         competicionId: c.id,
-        competicionEtiqueta: etiquetaCompeticion(c),
+        competicionEtiqueta: etiquetaCompeticion({ ...c, tipoCompeticion: c.tipo_competicion }),
         partidos: partidos
           .filter((p) => p.competicion_id === c.id)
           .map((p) => ({
@@ -85,6 +89,7 @@ export async function obtenerResultados(equipoIds: string[], usuarioId?: string)
             fechaHora: p.fecha_hora,
             setsFavor: p.sets_favor,
             setsContra: p.sets_contra,
+            jornada: p.jornada,
           })),
       }))
       .filter((c) => c.partidos.length > 0)
