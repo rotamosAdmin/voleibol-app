@@ -1144,21 +1144,53 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `obtenerEquiposActivos`), fila de 3 tarjetas (Próximo entrenamiento/Próximo
   partido/Mensaje del entrenador, cada una con su propio `EmptyState
   compacta` si no hay dato) y, debajo, un grid de 2 columnas — mismo patrón
-  que `ResumenGridPrincipal` (cada columna una caja independiente) pero SIN
-  `ResizeObserver`: a diferencia del Resumen de Admin, ninguna columna
-  necesita igualar la altura de la otra aquí (el mockup deja que la columna
-  derecha siga más abajo que la izquierda). Izquierda: `MiSemanaCard` (vía
+  que `ResumenGridPrincipal` (cada columna una caja independiente). En esta
+  primera versión, sin `ResizeObserver`: a diferencia del Resumen de Admin,
+  ninguna columna necesitaba igualar la altura de la otra (el mockup dejaba
+  que la columna derecha siguiera más abajo que la izquierda) — revertido
+  por la issue #510 (ver más abajo) al retirar `AccesosRapidosCard`.
+  Izquierda: `MiSemanaCard` (vía
   `MiSemanaNavegable`, adaptador cliente que traduce sus callbacks a
   `router.push('/deportista?semana=...')` — mismo patrón de navegación que
-  `/deportista/calendario` con `?inicio=`, sin tocar `MiSemanaCard`), la fila
-  `MiEquipoCard`/`ClasificacionCard` y `AccesosRapidosCard`. Derecha: dos
-  `CalendarioPartidosCard` sobre los mismos `partidosCalendario` — "Tus
-  próximos partidos" con la nueva prop opcional `limite={2}` (recorta la
-  lista ya resuelta entre próximos/históricos, nunca la entrada: si se
-  recortara antes, un equipo sin partidos próximos perdería el fallback a
-  históricos) y "Calendario de partidos" sin recorte. Decisión explícita del
-  usuario: ni `AppHeader` ni `TopTabs` cambian en esta issue, aunque
-  `VistaJugador_Desktop.png` muestra un sidebar propio de Deportista — la
-  mayoría de sus enlaces (Partidos, Mi perfil, Ajustes) no tienen pantalla
-  real todavía y el sidebar es exclusivo de Admin (CLAUDE.md). Responsive de
-  detalle (orden/breakpoints de móvil) queda para la #446.
+  `/deportista/calendario` con `?inicio=`, sin tocar `MiSemanaCard`) y la fila
+  `MiEquipoCard`/`ClasificacionCard`. Derecha: dos `CalendarioPartidosCard`
+  sobre los mismos `partidosCalendario` — "Tus próximos partidos" con la
+  nueva prop opcional `limite={2}` (recorta la lista ya resuelta entre
+  próximos/históricos, nunca la entrada: si se recortara antes, un equipo sin
+  partidos próximos perdería el fallback a históricos) y "Calendario de
+  partidos" sin recorte. Decisión explícita del usuario: ni `AppHeader` ni
+  `TopTabs` cambian en esta issue, aunque `VistaJugador_Desktop.png` muestra
+  un sidebar propio de Deportista — la mayoría de sus enlaces (Partidos, Mi
+  perfil, Ajustes) no tienen pantalla real todavía y el sidebar es exclusivo
+  de Admin (CLAUDE.md). Responsive de detalle (orden/breakpoints de móvil)
+  queda para la #446.
+
+* Issue #510: se retira `AccesosRapidosCard` de la columna izquierda (sus
+  accesos —Calendario, Clasificación— ya son alcanzables desde otras
+  tarjetas de la misma pantalla; "Pabellones y canchas" tampoco tenía href
+  desde la #433). A cambio, las dos `CalendarioPartidosCard` de la columna
+  derecha reciben la nueva prop opcional `filasMinimas` (2 en "Tus próximos
+  partidos", 3 en "Últimos resultados"): reserva altura mínima para ese
+  número de filas vía `min-height` en el contenedor de filas, aunque haya
+  menos partidos — deja espacio en blanco al final en vez de que la tarjeta
+  encoja, para aprovechar el espacio que dejó libre `AccesosRapidosCard`.
+  Sin mockup propio (`VistaJugador_Desktop.png` sigue vigente para el resto
+  de la composición): la altura reservada (`ALTURA_FILA_PX`/
+  `ALTURA_FILA_EXTRA_PX` en `CalendarioPartidosCard.tsx`) es una estimación
+  a partir de la altura real de `FilaPartido`, no un valor de mockup.
+
+  Ajuste posterior, pedido explícitamente por el usuario tras ver el
+  resultado: retirar `AccesosRapidosCard` dejó la columna izquierda
+  visiblemente más corta que la derecha, con los finales de ambas columnas
+  desalineados. Se revierte la decisión original de la #433 ("ninguna
+  columna necesita igualar la altura de la otra") y se sincronizan con el
+  mismo mecanismo de `ResumenGridPrincipal`: nuevo componente
+  `components/deportista/DeportistaGridPrincipal.tsx`, `ResizeObserver`
+  midiendo la altura de la columna derecha y de "Mi semana", aplicando el
+  resto como alto mínimo a la fila `MiEquipoCard`/`ClasificacionCard`. A
+  diferencia de "Hoy en el club" en el Resumen (que absorbe el resto con
+  scroll interno), aquí no hace falta scroll: cada tarjeta de esa fila es
+  directamente el grid item, así que `align-items: stretch` (el valor por
+  defecto) ya estira cada una al aplicar el alto mínimo a la fila —
+  dejando espacio en blanco al final en vez de encoger, mismo criterio que
+  `filasMinimas` en la columna derecha.

@@ -8,7 +8,7 @@ import MiSemanaNavegable from '@/components/deportista/MiSemanaNavegable'
 import MiEquipoCard from '@/components/deportista/MiEquipoCard'
 import ClasificacionCard from '@/components/deportista/ClasificacionCard'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
-import AccesosRapidosCard from '@/components/deportista/AccesosRapidosCard'
+import DeportistaGridPrincipal from '@/components/deportista/DeportistaGridPrincipal'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerFichaDeportista } from '@/lib/deportista/obtenerFichaDeportista'
@@ -47,11 +47,22 @@ function fechaHoyLarga(): string {
  * Composición (mismo patrón de grid de 2 columnas independientes que
  * `ResumenGridPrincipal`, sin sincronización de alturas: aquí ninguna
  * columna necesita igualar a la otra): izquierda — Mi semana, y debajo la
- * fila Mi equipo/Clasificación, y debajo Accesos rápidos; derecha — Tus
- * próximos partidos (los 2 más próximos) y Últimos resultados (todos los
- * partidos ya jugados — issue #488, sustituye a "Calendario de partidos":
- * mismo componente `CalendarioPartidosCard` con `soloResultados`, icono
- * `History` en vez de `CalendarDays`).
+ * fila Mi equipo/Clasificación; derecha — Tus próximos partidos (los 2 más
+ * próximos) y Últimos resultados (todos los partidos ya jugados — issue
+ * #488, sustituye a "Calendario de partidos": mismo componente
+ * `CalendarioPartidosCard` con `soloResultados`, icono `History` en vez de
+ * `CalendarDays`).
+ *
+ * Issue #510: se retira el bloque "Accesos rápidos" (no aportaba valor
+ * suficiente — sus accesos ya están en otras tarjetas de la misma
+ * pantalla) y, a cambio, las dos tarjetas de la derecha reservan más
+ * altura con `filasMinimas` (2 en "Tus próximos partidos", 3 en "Últimos
+ * resultados") para aprovechar el espacio liberado — con menos partidos de
+ * los reservados, la tarjeta deja espacio en blanco en vez de encogerse.
+ * El grid de 2 columnas pasa a sincronizar alturas vía
+ * `DeportistaGridPrincipal` (mismo `ResizeObserver` que `ResumenGridPrincipal`)
+ * para que el final de ambas columnas quede alineado — a petición explícita
+ * del usuario tras notar el desajuste que dejó retirar "Accesos rápidos".
  */
 export default async function PaginaDeportista({
   searchParams = Promise.resolve({}),
@@ -154,16 +165,17 @@ export default async function PaginaDeportista({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.7fr_1fr]">
-            <div className="flex flex-col gap-4">
+          <DeportistaGridPrincipal
+            miSemana={
               <MiSemanaNavegable
                 dias={diasMiSemana}
                 rangoTexto={rangoTexto}
                 hrefAnterior={hrefSemana(sumarDias(inicioSemana, -7))}
                 hrefSiguiente={hrefSemana(sumarDias(inicioSemana, 7))}
               />
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            }
+            miEquipoClasificacion={
+              <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
                 {dashboard.miEquipo ? (
                   <MiEquipoCard equipo={dashboard.miEquipo} />
                 ) : (
@@ -174,29 +186,28 @@ export default async function PaginaDeportista({
                     descripcion="No se ha podido cargar la información de tu equipo."
                   />
                 )}
-                <div id="clasificacion">
-                  <ClasificacionCard clasificaciones={dashboard.clasificaciones} resultados={dashboard.resultados} />
-                </div>
+                <ClasificacionCard clasificaciones={dashboard.clasificaciones} resultados={dashboard.resultados} />
               </div>
-
-              <AccesosRapidosCard hrefCalendario="/deportista/calendario" hrefClasificacion="/deportista#clasificacion" />
-            </div>
-
-            <div className="flex flex-col gap-4">
+            }
+            proximosPartidos={
               <CalendarioPartidosCard
                 partidos={partidosCalendario}
                 titulo="Tus próximos partidos"
                 icono={<Trophy size={22} strokeWidth={1.75} aria-hidden="true" />}
                 limite={PARTIDOS_VISIBLES_TARJETA}
+                filasMinimas={PARTIDOS_VISIBLES_TARJETA}
               />
+            }
+            ultimosResultados={
               <CalendarioPartidosCard
                 partidos={partidosCalendario}
                 titulo="Últimos resultados"
                 icono={<History size={22} strokeWidth={1.75} aria-hidden="true" />}
                 soloResultados
+                filasMinimas={3}
               />
-            </div>
-          </div>
+            }
+          />
         </>
       )}
     </div>

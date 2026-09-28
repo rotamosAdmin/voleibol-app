@@ -26,7 +26,6 @@ import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard
 import MiEquipoCard from '@/components/deportista/MiEquipoCard'
 import ClasificacionCard from '@/components/deportista/ClasificacionCard'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
-import AccesosRapidosCard from '@/components/deportista/AccesosRapidosCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
@@ -739,17 +738,6 @@ export default function PaginaDesignSystem() {
             <div className="max-w-sm">
               <CalendarioPartidosCard partidos={[]} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />
             </div>
-          </div>
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Accesos rápidos (Jugador)</h2>
-          <div className="max-w-4xl">
-            <AccesosRapidosCard
-              hrefCalendario="#"
-              hrefClasificacion="#"
-              hrefPabellonesCanchas="#"
-            />
           </div>
         </section>
 

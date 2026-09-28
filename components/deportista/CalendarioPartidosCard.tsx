@@ -36,7 +36,24 @@ type CalendarioPartidosCardProps = {
    * que "Ver todos" muestre también solo resultados.
    */
   soloResultados?: boolean
+  /**
+   * Issue #510: reserva altura para al menos N filas (vía `min-height` en el
+   * contenedor de filas), aunque haya menos partidos que mostrar — deja
+   * espacio en blanco al final en vez de que la tarjeta encoja. Sin mockup
+   * propio: ajuste de aprovechamiento de espacio tras retirar
+   * `AccesosRapidosCard` de la columna izquierda, no una pieza del mockup de
+   * la #444. `ALTURA_FILA_PX`/`ALTURA_FILA_EXTRA_PX` son una estimación de la
+   * altura real de `FilaPartido` (medida en `/design-system`), no un valor
+   * de mockup.
+   */
+  filasMinimas?: number
 }
+
+// Altura aproximada de una fila de una sola línea de detalle (hora/lugar) y
+// el extra que añade una segunda línea (desglose por set en un resultado).
+// Ver `filasMinimas` arriba.
+const ALTURA_FILA_PX = 76
+const ALTURA_FILA_EXTRA_PX = 20
 
 /**
  * Tarjeta "Calendario de partidos" del Dashboard del Jugador — componente
@@ -85,7 +102,7 @@ type CalendarioPartidosCardProps = {
  * lectura (con resultado) si ya se jugó — mismo criterio en las dos listas
  * de este componente y en el modal de calendario completo.
  */
-export default function CalendarioPartidosCard({ partidos, titulo, icono, limite, soloResultados }: CalendarioPartidosCardProps) {
+export default function CalendarioPartidosCard({ partidos, titulo, icono, limite, soloResultados, filasMinimas }: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
   // Fija "ahora" al montar (lazy init de useState) en vez de leer Date.now()
@@ -129,7 +146,7 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
             descripcion={soloResultados ? 'Todavía no hay resultados de partidos jugados.' : 'No hay partidos programados ni resultados todavía.'}
           />
         ) : (
-          <div>
+          <div style={filasMinimas ? { minHeight: filasMinimas * ALTURA_FILA_PX + ALTURA_FILA_EXTRA_PX } : undefined}>
             {listaVisible.map((partido) => (
               <FilaPartido key={partido.id} partido={partido} onAbrir={() => setPartidoAbierto(partido)} />
             ))}
