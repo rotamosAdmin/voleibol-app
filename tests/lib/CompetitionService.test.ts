@@ -264,7 +264,18 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
             },
           ],
           resultados: [
-            { externalId: externalIdGanado, estado: 'finalizado', setsFavor: 3, setsContra: 1 },
+            {
+              externalId: externalIdGanado,
+              estado: 'finalizado',
+              setsFavor: 3,
+              setsContra: 1,
+              detalleSets: [
+                { favor: 25, contra: 20 },
+                { favor: 17, contra: 25 },
+                { favor: 25, contra: 18 },
+                { favor: 25, contra: 23 },
+              ],
+            },
             { externalId: externalIdPerdido, estado: 'finalizado', setsFavor: 0, setsContra: 3 },
           ],
         })
@@ -274,11 +285,32 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
 
     const { data: partidos } = await admin
       .from('partidos')
-      .select('external_id, sets_favor, sets_contra')
+      .select(
+        'external_id, sets_favor, sets_contra, set1_favor, set1_contra, set2_favor, set2_contra, set3_favor, set3_contra, set4_favor, set4_contra, set5_favor, set5_contra'
+      )
       .eq('competicion_id', competicionId)
 
-    expect(partidos!.find((p) => p.external_id === externalIdGanado)).toMatchObject({ sets_favor: 3, sets_contra: 1 })
-    expect(partidos!.find((p) => p.external_id === externalIdPerdido)).toMatchObject({ sets_favor: 0, sets_contra: 3 })
+    expect(partidos!.find((p) => p.external_id === externalIdGanado)).toMatchObject({
+      sets_favor: 3,
+      sets_contra: 1,
+      set1_favor: 25,
+      set1_contra: 20,
+      set2_favor: 17,
+      set2_contra: 25,
+      set3_favor: 25,
+      set3_contra: 18,
+      set4_favor: 25,
+      set4_contra: 23,
+      set5_favor: null,
+      set5_contra: null,
+    })
+    // Issue #488: sin detalleSets del proveedor, las 5 parejas de columnas quedan en null (solo se toca sets_favor/sets_contra).
+    expect(partidos!.find((p) => p.external_id === externalIdPerdido)).toMatchObject({
+      sets_favor: 0,
+      sets_contra: 3,
+      set1_favor: null,
+      set1_contra: null,
+    })
   })
 
   it('un proveedor que solo distingue estado (CSVAdapter) no toca sets_favor/sets_contra', async () => {

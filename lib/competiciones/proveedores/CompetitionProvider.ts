@@ -58,11 +58,19 @@ export type FixtureDTO = {
 // `FixtureDTO.rival` ya normaliza a esa perspectiva. `undefined`/`null` en
 // ambos si el proveedor no distingue más que el estado (CSVAdapter,
 // ManualAdapter) — CompetitionService no toca las columnas de sets en ese caso.
+//
+// `detalleSets` (issue #488, `partidos.set1_favor`/`set1_contra` …
+// `set5_favor`/`set5_contra`): puntos de cada set jugado, mismo orden y
+// perspectiva "favor/contra" que `setsFavor`/`setsContra` — no la acta de
+// partido (issue #281, épica #24, pendiente), solo el desglose que un
+// proveedor como FMVB ya da junto al resultado. `undefined`/`null`/`[]` si
+// el proveedor no lo distingue.
 export type ResultadoDTO = {
   externalId: string
   estado: EstadoPartido
   setsFavor?: number | null
   setsContra?: number | null
+  detalleSets?: { favor: number; contra: number }[] | null
 }
 
 // DTO de `getStandings()`: una fila de la clasificación. Mismos campos que

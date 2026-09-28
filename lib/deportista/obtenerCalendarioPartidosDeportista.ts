@@ -6,6 +6,8 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   /** Resultado en sets si el partido está `finalizado` y `origen = 'sincronizado'` (mismo criterio que `obtenerResultados.ts`, issue #467) — `null` en cualquier otro caso. */
   setsFavor: number | null
   setsContra: number | null
+  /** Puntos de cada set jugado (issue #488, `partidos.set1_favor`/`set1_contra` … `set5_favor`/`set5_contra`), mismo criterio/disponibilidad que `setsFavor`/`setsContra` — `null` si el proveedor no dio este desglose. */
+  detalleSets: { favor: number; contra: number }[] | null
 }
 
 /**
@@ -25,7 +27,10 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  * badge de tipo sigue siendo el `tipoLiga` real del equipo (no existe una
  * distinción Liga/Amistoso en `partidos`, mismo criterio ya fijado para
  * `ProximoPartidoCard`/`BloqueProximosPartidos`, ver
- * docs/DESIGN.md §"Deportista (épica #430)").
+ * docs/DESIGN.md §"Deportista (épica #430)"). Issue #488 añadió `jornada`
+ * (ya en `partidos`, sin ampliar el esquema) y `detalleSets` (puntos por
+ * set, `partidos.set1_favor`/`set1_contra` … `set5_favor`/`set5_contra`,
+ * mismo criterio/disponibilidad que `setsFavor`/`setsContra`).
  */
 export async function obtenerCalendarioPartidosDeportista(
   equipoIds: string[],
@@ -42,11 +47,22 @@ export async function obtenerCalendarioPartidosDeportista(
       lugar: string | null
       direccion: string | null
       estado: string
+      jornada: string | null
       origen: string
       club_id_externo: string | null
       rival_club_id_externo: string | null
       sets_favor: number | null
       sets_contra: number | null
+      set1_favor: number | null
+      set1_contra: number | null
+      set2_favor: number | null
+      set2_contra: number | null
+      set3_favor: number | null
+      set3_contra: number | null
+      set4_favor: number | null
+      set4_contra: number | null
+      set5_favor: number | null
+      set5_contra: number | null
       fecha_hora: string
       duracion_minutos: number | null
       equipo_id: string
@@ -61,9 +77,11 @@ export async function obtenerCalendarioPartidosDeportista(
       asistencia_motivo: string | null
     }>(
       `select
-         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado,
+         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
          p.origen, p.club_id_externo, p.rival_club_id_externo,
          p.sets_favor, p.sets_contra,
+         p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
+         p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
          e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo,
@@ -94,6 +112,7 @@ export async function obtenerCalendarioPartidosDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,
@@ -108,6 +127,36 @@ export async function obtenerCalendarioPartidosDeportista(
           : null,
       setsFavor: p.sets_favor,
       setsContra: p.sets_contra,
+      detalleSets: construirDetalleSets(p),
     }))
   }, usuarioId)
+}
+
+/** Arma el desglose por set (issue #488) a partir de las 5 parejas de columnas fijas de `partidos` — `null` en cuanto falta un set (sin agujeros: un proveedor los da en orden desde el primero). */
+function construirDetalleSets(p: {
+  set1_favor: number | null
+  set1_contra: number | null
+  set2_favor: number | null
+  set2_contra: number | null
+  set3_favor: number | null
+  set3_contra: number | null
+  set4_favor: number | null
+  set4_contra: number | null
+  set5_favor: number | null
+  set5_contra: number | null
+}): { favor: number; contra: number }[] | null {
+  const pares = [
+    [p.set1_favor, p.set1_contra],
+    [p.set2_favor, p.set2_contra],
+    [p.set3_favor, p.set3_contra],
+    [p.set4_favor, p.set4_contra],
+    [p.set5_favor, p.set5_contra],
+  ] as const
+
+  const sets: { favor: number; contra: number }[] = []
+  for (const [favor, contra] of pares) {
+    if (favor === null || contra === null) break
+    sets.push({ favor, contra })
+  }
+  return sets.length > 0 ? sets : null
 }

@@ -1,7 +1,10 @@
-import { ReactNode } from 'react'
-import { Layers, MapPin, Shield, Tag, User } from 'lucide-react'
+'use client'
+
+import { ReactNode, useState } from 'react'
+import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import { CATEGORIAS, TIPOS_LIGA, claseTipoLiga, etiquetaDe } from '@/lib/clasificacionEquipos'
+import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 type DetallePartidoJugadoModalProps = {
@@ -20,6 +23,12 @@ type DetallePartidoJugadoModalProps = {
  * sobre un partido que ya ocurrió. El bloque de escudos añade el resultado
  * en sets entre ambos (en vez de "vs"), con el mismo criterio de color que
  * `ListaResultadosCompacta` (issue #467): verde si se ganó, rojo si no.
+ * Escudos reales de ambos equipos (issue #460, corregido en la #488: esta
+ * composición se quedó con el icono `Shield` fijo al copiarse de
+ * `DetalleProximoPartidoModal`, sin la lógica de la #460) — mismo criterio
+ * que ese modal: solo si `origen === 'sincronizado'` y FMVB dio el id de
+ * club, con fallback a `Shield` si no hay id o si la imagen falla al
+ * cargar.
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar }: DetallePartidoJugadoModalProps) {
   const fecha = new Date(partido.fechaHora)
@@ -33,6 +42,13 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
+  const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
+
+  const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
+  const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
+  const esSincronizado = partido.origen === 'sincronizado'
+  const escudoPropioSrc = esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.clubIdExterno}` : null
+  const escudoRivalSrc = esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.rivalClubIdExterno}` : null
 
   return (
     <Modal onCerrar={onCerrar}>
@@ -60,9 +76,19 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
 
       <div className="mt-4 flex items-center justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
         <div className="flex flex-col items-center gap-1">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-            <Shield size={22} strokeWidth={1.75} />
-          </span>
+          {escudoPropioSrc && !escudoPropioFallo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={escudoPropioSrc}
+              alt=""
+              className="h-12 w-12 rounded-full border border-line object-contain"
+              onError={() => setEscudoPropioFallo(true)}
+            />
+          ) : (
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+              <Shield size={22} strokeWidth={1.75} />
+            </span>
+          )}
           <span className="font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
         </div>
         {haySets ? (
@@ -73,12 +99,24 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
           <span className="font-body text-xs font-medium text-text-secondary">vs</span>
         )}
         <div className="flex flex-col items-center gap-1">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
-            <Shield size={22} strokeWidth={1.75} />
-          </span>
+          {escudoRivalSrc && !escudoRivalFallo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={escudoRivalSrc}
+              alt=""
+              className="h-12 w-12 rounded-full border border-line object-contain"
+              onError={() => setEscudoRivalFallo(true)}
+            />
+          ) : (
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
+              <Shield size={22} strokeWidth={1.75} />
+            </span>
+          )}
           <span className="font-body text-xs font-medium text-ink">{partido.rival}</span>
         </div>
       </div>
+
+      {detalleSetsTexto && <p className="mt-2 text-center font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
 
       <hr className="my-4 border-line" />
 
@@ -89,6 +127,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
         <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
         <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipoLiga} />
+        {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>
     </Modal>

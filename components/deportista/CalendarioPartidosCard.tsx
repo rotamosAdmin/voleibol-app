@@ -1,9 +1,10 @@
 'use client'
 
 import { ReactNode, useState } from 'react'
-import { ChevronRight, Clock, MapPin } from 'lucide-react'
+import { ChevronRight, Clock, Hash, MapPin } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import { claseTipoLiga, etiquetaDe, TIPOS_LIGA } from '@/lib/clasificacionEquipos'
+import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
@@ -13,18 +14,28 @@ const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
 type CalendarioPartidosCardProps = {
   partidos: PartidoCalendarioDeportista[]
-  /** "Tus próximos partidos" (mockup `misProximosPartidos.png`) o "Calendario de partidos" (mockup `calendarioPartidos.png`) — mismo componente, título/icono por props (issue #444). */
+  /** "Tus próximos partidos" (mockup `misProximosPartidos.png`) o "Últimos resultados" — mismo componente, título/icono por props (issue #444, ampliado en la #488). */
   titulo: string
   icono: ReactNode
   /**
    * Recorta la lista visible en la tarjeta a los N primeros (issue #433,
-   * dashboard: "Tus próximos partidos" muestra solo 2, "Calendario de
-   * partidos" los muestra todos) — se aplica después de decidir
+   * dashboard: "Tus próximos partidos" muestra solo 2, "Últimos resultados"
+   * los muestra todos) — se aplica después de decidir
    * próximos/históricos, nunca antes: si se recortara `partidos` de entrada
    * un `equipo` sin próximos perdería el fallback a históricos. "Ver
    * todos"/el modal de detalle siguen viendo la lista completa sin recorte.
    */
   limite?: number
+  /**
+   * Issue #488: sustituye "Calendario de partidos" en el dashboard por
+   * "Últimos resultados" — en vez de próximos partidos con fallback a
+   * históricos, muestra siempre los partidos ya jugados (más reciente
+   * primero), nunca los próximos. Prop nueva en vez de un componente
+   * aparte, mismo criterio ya fijado por la propia issue #444 para
+   * "título"/"icono". Se propaga a `DetalleCalendarioPartidosModal` para
+   * que "Ver todos" muestre también solo resultados.
+   */
+  soloResultados?: boolean
 }
 
 /**
@@ -51,10 +62,21 @@ type CalendarioPartidosCardProps = {
  *
  * Regla de la propia issue #444 ("solo tiene sentido si existe calendario de
  * partidos... si no lo hay, aparecerán solo los resultados históricos"):
- * muestra los próximos partidos no cancelados; si no hay ninguno, cae a los
- * resultados ya jugados (más reciente primero) — sin mockup propio para ese
- * estado, mismo criterio de fila a mano que el resto de la tarjeta. Sin
- * ningún partido en ninguno de los dos casos, `EmptyState`.
+ * sin `soloResultados`, muestra los próximos partidos no cancelados; si no
+ * hay ninguno, cae a los resultados ya jugados (más reciente primero) — sin
+ * mockup propio para ese estado, mismo criterio de fila a mano que el resto
+ * de la tarjeta. Con `soloResultados` (issue #488, tarjeta "Últimos
+ * resultados" del dashboard) siempre muestra los resultados ya jugados,
+ * nunca los próximos. Sin ningún partido en ninguno de los dos casos,
+ * `EmptyState`. Issue #488, sin mockup propio para ninguna de las dos (piezas
+ * nuevas sobre la composición ya fijada por el mockup de la #444, no una
+ * reinterpretación de ella): en un partido jugado con `detalleSets`, una
+ * segunda línea bajo el marcador muestra el desglose por set
+ * (`lib/formatearDetalleSets.ts`); con `jornada` conocida, en un próximo va
+ * junto a hora/instalación (icono `Hash`), y en uno jugado antepuesta al
+ * nombre de los equipos ("Jornada 1 · Equipo vs Rival", en gris — ajuste
+ * tras el primer intento, que la dejaba al final del marcador y no quedaba
+ * bien).
  *
  * "Ver todos" abre `DetalleCalendarioPartidosModal` con el calendario
  * completo de la temporada (mockup `detalleCalendarioPartidos.png`). Cada
@@ -63,7 +85,7 @@ type CalendarioPartidosCardProps = {
  * lectura (con resultado) si ya se jugó — mismo criterio en las dos listas
  * de este componente y en el modal de calendario completo.
  */
-export default function CalendarioPartidosCard({ partidos, titulo, icono, limite }: CalendarioPartidosCardProps) {
+export default function CalendarioPartidosCard({ partidos, titulo, icono, limite, soloResultados }: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
   // Fija "ahora" al montar (lazy init de useState) en vez de leer Date.now()
@@ -74,7 +96,7 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
 
   const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && new Date(p.fechaHora).getTime() >= ahora)
   const historicos = partidos.filter((p) => p.estado === 'finalizado').slice().reverse()
-  const lista = proximos.length > 0 ? proximos : historicos
+  const lista = soloResultados ? historicos : proximos.length > 0 ? proximos : historicos
   const listaVisible = limite ? lista.slice(0, limite) : lista
 
   return (
@@ -103,8 +125,8 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
           <EmptyState
             compacta
             icono={<span className="text-club">{icono}</span>}
-            titulo="Sin partidos"
-            descripcion="No hay partidos programados ni resultados todavía."
+            titulo={soloResultados ? 'Sin resultados' : 'Sin partidos'}
+            descripcion={soloResultados ? 'Todavía no hay resultados de partidos jugados.' : 'No hay partidos programados ni resultados todavía.'}
           />
         ) : (
           <div>
@@ -122,7 +144,9 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
         ))}
 
-      {calendarioAbierto && <DetalleCalendarioPartidosModal partidos={partidos} onCerrar={() => setCalendarioAbierto(false)} />}
+      {calendarioAbierto && (
+        <DetalleCalendarioPartidosModal partidos={partidos} onCerrar={() => setCalendarioAbierto(false)} soloResultados={soloResultados} />
+      )}
     </>
   )
 }
@@ -140,6 +164,7 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
   const instalacion = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
+  const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   return (
     <button
@@ -155,12 +180,16 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
 
       <div className="min-w-0 flex-1">
         <p className="truncate font-body text-sm font-semibold text-ink">
+          {haySets && partido.jornada && <span className="font-normal text-text-secondary">Jornada {partido.jornada} · </span>}
           {partido.equipoNombre} vs {partido.rival}
         </p>
         {haySets ? (
-          <p className={`mt-0.5 font-body text-xs font-bold ${gano ? 'text-club' : 'text-danger'}`}>
-            {partido.setsFavor} - {partido.setsContra}
-          </p>
+          <>
+            <p className={`mt-0.5 font-body text-xs font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+              {partido.setsFavor} - {partido.setsContra}
+            </p>
+            {detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
+          </>
         ) : (
           <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-body text-xs text-text-secondary">
             <span className="flex items-center gap-1">
@@ -171,6 +200,12 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
               <span className="flex items-center gap-1 truncate">
                 <MapPin size={14} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
                 {instalacion}
+              </span>
+            )}
+            {partido.jornada && (
+              <span className="flex items-center gap-1">
+                <Hash size={14} strokeWidth={2.5} aria-hidden="true" />
+                Jornada {partido.jornada}
               </span>
             )}
           </p>

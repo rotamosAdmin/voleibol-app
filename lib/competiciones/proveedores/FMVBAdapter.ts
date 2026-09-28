@@ -55,6 +55,19 @@ type PartidoFMVB = {
   // Solo presentes (y solo fiables) cuando `finalizado` es true — issue #467.
   sets_local?: string
   sets_visitante?: string
+  // Puntos por set, mismo criterio que sets_local/sets_visitante — issue
+  // #488. Un set no jugado (partido decidido en menos de 5) viene como
+  // "0"/"0", no ausente — se descarta en setsDetalleFMVB, no aquí.
+  puntos_local_juego_1?: string
+  puntos_visitante_juego_1?: string
+  puntos_local_juego_2?: string
+  puntos_visitante_juego_2?: string
+  puntos_local_juego_3?: string
+  puntos_visitante_juego_3?: string
+  puntos_local_juego_4?: string
+  puntos_visitante_juego_4?: string
+  puntos_local_juego_5?: string
+  puntos_visitante_juego_5?: string
 }
 
 type PartidoConJornada = PartidoFMVB & { jornadaNumero: string }
@@ -144,6 +157,31 @@ function numeroONulo(valor: string | undefined): number | null {
   if (valor === undefined || valor === '') return null
   const n = Number(valor)
   return Number.isFinite(n) ? n : null
+}
+
+// Desglose de puntos por set (issue #488), normalizado a la perspectiva del
+// equipo propio igual que sets_local/sets_visitante. Un set "0"-"0" no es un
+// resultado real (un set no puede acabar así) — es como FMVB representa un
+// set que no se llegó a jugar (partido decidido en menos de 5), así que se
+// descarta en vez de mostrar un quinto set fantasma.
+function setsDetalleFMVB(p: PartidoFMVB, esLocal: boolean): { favor: number; contra: number }[] | null {
+  const pares: [string | undefined, string | undefined][] = [
+    [p.puntos_local_juego_1, p.puntos_visitante_juego_1],
+    [p.puntos_local_juego_2, p.puntos_visitante_juego_2],
+    [p.puntos_local_juego_3, p.puntos_visitante_juego_3],
+    [p.puntos_local_juego_4, p.puntos_visitante_juego_4],
+    [p.puntos_local_juego_5, p.puntos_visitante_juego_5],
+  ]
+
+  const sets = pares.flatMap(([localStr, visitanteStr]) => {
+    const local = numeroONulo(localStr)
+    const visitante = numeroONulo(visitanteStr)
+    if (local === null || visitante === null) return []
+    if (local === 0 && visitante === 0) return []
+    return [esLocal ? { favor: local, contra: visitante } : { favor: visitante, contra: local }]
+  })
+
+  return sets.length > 0 ? sets : null
 }
 
 // Mapeo de estado (issue #391): FMVB no expone un campo de estado directo,
@@ -263,11 +301,13 @@ export class FMVBAdapter implements CompetitionProvider {
         const esLocal = p.clubLocalId === miClubId
         const setsLocal = numeroONulo(p.sets_local)
         const setsVisitante = numeroONulo(p.sets_visitante)
+        const detalleSets = setsDetalleFMVB(p, esLocal)
         return {
           externalId: String(p.id),
           estado,
           setsFavor: esLocal ? setsLocal : setsVisitante,
           setsContra: esLocal ? setsVisitante : setsLocal,
+          ...(detalleSets && { detalleSets }),
         }
       })
   }

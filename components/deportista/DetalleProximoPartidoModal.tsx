@@ -1,7 +1,7 @@
 'use client'
 
 import { ReactNode, useState } from 'react'
-import { Check, CircleX, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
+import { Check, CircleX, Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
@@ -53,7 +53,8 @@ type DetalleProximoPartidoModalProps = {
  * ganando sobre la respuesta guardada. `eventoId` de un partido nunca es
  * `null` (ver `obtenerProximoPartidoDeportista`), así que a diferencia del
  * modal de entrenamiento el toggle nunca necesita deshabilitarse por falta
- * de evento materializado.
+ * de evento materializado. Issue #488 (sin mockup propio): con `jornada`
+ * conocida, una fila más en "Información del partido" (icono `Hash`).
  */
 export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar }: DetalleProximoPartidoModalProps) {
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
@@ -196,6 +197,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
         <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
         <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipoLiga} />
+        {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>
 

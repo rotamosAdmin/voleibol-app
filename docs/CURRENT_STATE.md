@@ -263,6 +263,45 @@ usuario). Cada fila abre el detalle del partido: `DetalleProximoPartidoModal`
 tal cual si es futuro, o el nuevo `DetallePartidoJugadoModal` de solo
 lectura (con resultado en sets) si ya se jugó.
 
+La issue #488 amplió `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`
+con una prop `soloResultados`: en vez de caer a resultados solo cuando no
+hay próximos, muestra siempre los partidos ya jugados (más reciente
+primero), sin próximos ni cancelados. En el dashboard (`app/deportista/page.tsx`)
+sustituye a la segunda instancia "Calendario de partidos" (ahora "Últimos
+resultados", icono `History`). El marcador en sets de los partidos
+federados ya se sincronizaba correctamente desde `FMVBAdapter.getResults`
+(issue #467); la #488 no tocó esa lógica.
+
+La misma issue #488, a petición del usuario tras la primera pasada, añadió
+el desglose de puntos por set ("20-25 / 25-17 / …", `lib/formatearDetalleSets.ts`)
+en "Últimos resultados" y `DetallePartidoJugadoModal` —
+`partidos.set1_favor`/`set1_contra` … `set5_favor`/`set5_contra` (migración
+`1790611348080_488-detalle-sets-partido.sql`, 5 columnas fijas por set, no
+jsonb ni tabla nueva), rellenas por `FMVBAdapter.getResults` desde
+`puntos_local_juego_1..5`/`puntos_visitante_juego_1..5` — y "Jornada N"
+(`partidos.jornada`) en cualquier partido próximo o disputado con jornada
+conocida. Ninguna pieza tiene mockup propio. `docs/DATABASE.md` documenta
+las columnas nuevas; migración ya aplicada en local y Producción, con
+`docs/schema.sql` regenerado.
+
+Ajuste posterior, corrección visual pedida por el usuario tras la primera
+pasada: en un partido disputado (fila de `CalendarioPartidosCard`/
+`DetalleCalendarioPartidosModal`), "Jornada N" ya no va al final de la
+línea de marcador — queda antepuesta al nombre de los equipos
+("Jornada 1 · Equipo vs Rival", `text-text-secondary`), y el desglose por
+set queda solo en su propia línea. En un partido próximo sigue con icono
+`Hash` junto a hora/instalación (`CalendarioPartidosCard`,
+`ProximoPartidoCard`), y en "Información del partido" de
+`DetalleProximoPartidoModal`/`DetallePartidoJugadoModal` sigue como fila
+propia — ninguna de las dos estaba mal, no se tocaron.
+
+Mismo ajuste: `DetallePartidoJugadoModal` no mostraba los escudos reales de
+los equipos (siempre el icono `Shield` genérico) — bug de la propia issue
+#444, que copió la composición de `DetalleProximoPartidoModal` antes de que
+la #460 le añadiera esa lógica y nunca la heredó. Corregido con el mismo
+criterio que ese modal (`origen === 'sincronizado'` + `clubIdExterno`/
+`rivalClubIdExterno`, `onError` con fallback a `Shield`).
+
 La issue #445 añadió `AccesosRapidosCard` (mismo directorio, mismo criterio
 de visibilidad en `/design-system`): navegación estática a Calendario/
 Clasificación/Pabellones y canchas (iconos reutilizados tal cual de sus
@@ -285,8 +324,8 @@ sus enlaces todavía, y el sidebar es exclusivo de Admin (CLAUDE.md); "Pabellone
 y canchas" no aparece en "Accesos rápidos" (`hrefPabellonesCanchas` opcional
 en `AccesosRapidosCard`) porque la única pantalla de pabellones
 (`/admin/pabellones`) es solo-admin y redirigiría a un deportista fuera de
-ella. "Tus próximos partidos" (2 filas) y "Calendario de partidos" (todas)
-son dos instancias de `CalendarioPartidosCard` sobre los mismos datos —
+ella. "Tus próximos partidos" (2 filas) y "Últimos resultados" (todas, issue
+#488) son dos instancias de `CalendarioPartidosCard` sobre los mismos datos —
 nueva prop opcional `limite` (recorta la lista ya decidida entre
 próximos/históricos, nunca antes: si se recortara la entrada, un equipo sin
 partidos próximos perdería el fallback a históricos). `MiSemanaCard`
