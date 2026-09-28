@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, ChevronRight, MapPin, TriangleAlert, Trophy } from 'lucide-react'
+import { CalendarDays, ChevronRight, Hash, MapPin, TriangleAlert, Trophy } from 'lucide-react'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -30,7 +30,9 @@ type ProximoPartidoCardProps = {
  * el modal ahora sí tiene el mismo toggle confirmado/rechazado que el de
  * entrenamiento, y esta tarjeta muestra `StatusBadge` cuando ya existe una
  * respuesta guardada — antes el modal de partido no tenía forma de
- * confirmar en positivo ni de ver/modificar una respuesta previa.
+ * confirmar en positivo ni de ver/modificar una respuesta previa. Issue
+ * #488 (sin mockup propio): con `jornada` conocida, una línea más bajo el
+ * lugar (icono `Hash`).
  */
 export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
@@ -93,6 +95,13 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
           <p className="mt-1 flex items-center gap-1.5 font-body text-sm text-text-secondary">
             <MapPin size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             {lugar}
+          </p>
+        )}
+
+        {partido.jornada && (
+          <p className="mt-1 flex items-center gap-1.5 font-body text-sm text-text-secondary">
+            <Hash size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+            Jornada {partido.jornada}
           </p>
         )}
 

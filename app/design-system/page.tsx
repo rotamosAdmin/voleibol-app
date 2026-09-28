@@ -28,7 +28,7 @@ import ClasificacionCard from '@/components/deportista/ClasificacionCard'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import AccesosRapidosCard from '@/components/deportista/AccesosRapidosCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import { CalendarDays, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
+import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
@@ -68,6 +68,7 @@ const PARTIDO_DEMO_BASE = {
   tipoLiga: 'federado',
   categoria: 'infantil',
   competicionGrupo: 'Grupo A',
+  jornada: '5',
   lugar: null,
   direccion: null,
   pabellonNombre: 'Pabellón Kike Blas 2',
@@ -220,6 +221,7 @@ const CALENDARIO_PARTIDOS_DEMO: PartidoCalendarioDeportista[] = [
     canchaNombre: null,
     setsFavor: null,
     setsContra: null,
+    detalleSets: null,
   },
   {
     ...PARTIDO_DEMO_BASE,
@@ -235,6 +237,7 @@ const CALENDARIO_PARTIDOS_DEMO: PartidoCalendarioDeportista[] = [
     fechaHora: `${fechaDemo(7)}T12:30:00+02:00`,
     setsFavor: null,
     setsContra: null,
+    detalleSets: null,
   },
 ]
 
@@ -255,6 +258,12 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
     canchaNombre: null,
     setsFavor: 3,
     setsContra: 1,
+    detalleSets: [
+      { favor: 25, contra: 20 },
+      { favor: 17, contra: 25 },
+      { favor: 25, contra: 18 },
+      { favor: 25, contra: 23 },
+    ],
   },
   {
     ...PARTIDO_DEMO_BASE,
@@ -270,6 +279,12 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
     canchaNombre: null,
     setsFavor: 1,
     setsContra: 3,
+    detalleSets: [
+      { favor: 20, contra: 25 },
+      { favor: 25, contra: 17 },
+      { favor: 18, contra: 25 },
+      { favor: 23, contra: 25 },
+    ],
   },
 ]
 
@@ -575,6 +590,7 @@ export default function PaginaDesignSystem() {
                 tipoLiga: 'federado',
                 categoria: 'cadete',
                 competicionGrupo: 'Grupo A',
+                jornada: '5',
                 lugar: null,
                 direccion: null,
                 pabellonNombre: 'Pabellón Príncipe de Asturias',
@@ -599,6 +615,7 @@ export default function PaginaDesignSystem() {
                 tipoLiga: 'federado',
                 categoria: 'cadete',
                 competicionGrupo: null,
+                jornada: null,
                 lugar: 'Polideportivo de Torrejón',
                 direccion: 'Calle del Deporte, 3, 28850 Torrejón de Ardoz',
                 pabellonNombre: null,
@@ -709,7 +726,12 @@ export default function PaginaDesignSystem() {
               <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_DEMO} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />
             </div>
             <div className="max-w-sm">
-              <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_DEMO} titulo="Calendario de partidos" icono={<CalendarDays size={22} strokeWidth={1.75} />} />
+              <CalendarioPartidosCard
+                partidos={CALENDARIO_PARTIDOS_DEMO}
+                titulo="Últimos resultados"
+                icono={<History size={22} strokeWidth={1.75} />}
+                soloResultados
+              />
             </div>
             <div className="max-w-sm">
               <CalendarioPartidosCard partidos={CALENDARIO_PARTIDOS_HISTORICO_DEMO} titulo="Tus próximos partidos" icono={<Trophy size={22} strokeWidth={1.75} />} />

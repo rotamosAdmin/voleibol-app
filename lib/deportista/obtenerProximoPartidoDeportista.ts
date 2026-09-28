@@ -13,6 +13,8 @@ export type ProximoPartidoDeportista = {
   categoria: string | null
   /** Grupo de la competición sincronizada enlazada al partido (`competiciones.grupo`), si la hay — `null` en partidos manuales/amistosos. */
   competicionGrupo: string | null
+  /** Número/código de jornada (`partidos.jornada`), si se conoce — issue #488. Texto libre en un partido manual, o el que dio el proveedor en uno sincronizado (`FixtureDTO.jornada`). */
+  jornada: string | null
   lugar: string | null
   /** Dirección postal del pabellón rival (issue #438), solo si el partido es fuera y se conoce — independiente de `lugar` (nombre en texto libre). */
   direccion: string | null
@@ -59,7 +61,7 @@ export async function obtenerProximoPartidoDeportista(
   return conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado,
+         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
          p.origen, p.club_id_externo, p.rival_club_id_externo,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
@@ -107,6 +109,7 @@ export async function obtenerProximoPartidoDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,

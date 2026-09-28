@@ -99,7 +99,7 @@ export async function obtenerMiSemanaDeportista(
 
     const { rows: partidosFilas } = await client.query(
       `select
-         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado,
+         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
          p.origen, p.club_id_externo, p.rival_club_id_externo,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
@@ -200,6 +200,7 @@ export async function obtenerMiSemanaDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,
       pabellonNombre: p.es_local ? p.pabellon_nombre : null,

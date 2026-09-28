@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { CalendarDays, Trophy, User } from 'lucide-react'
+import { CalendarDays, History, Trophy, User } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
@@ -48,7 +48,10 @@ function fechaHoyLarga(): string {
  * `ResumenGridPrincipal`, sin sincronización de alturas: aquí ninguna
  * columna necesita igualar a la otra): izquierda — Mi semana, y debajo la
  * fila Mi equipo/Clasificación, y debajo Accesos rápidos; derecha — Tus
- * próximos partidos (los 2 más próximos) y Calendario de partidos (todos).
+ * próximos partidos (los 2 más próximos) y Últimos resultados (todos los
+ * partidos ya jugados — issue #488, sustituye a "Calendario de partidos":
+ * mismo componente `CalendarioPartidosCard` con `soloResultados`, icono
+ * `History` en vez de `CalendarDays`).
  */
 export default async function PaginaDeportista({
   searchParams = Promise.resolve({}),
@@ -188,8 +191,9 @@ export default async function PaginaDeportista({
               />
               <CalendarioPartidosCard
                 partidos={partidosCalendario}
-                titulo="Calendario de partidos"
-                icono={<CalendarDays size={22} strokeWidth={1.75} aria-hidden="true" />}
+                titulo="Últimos resultados"
+                icono={<History size={22} strokeWidth={1.75} aria-hidden="true" />}
+                soloResultados
               />
             </div>
           </div>

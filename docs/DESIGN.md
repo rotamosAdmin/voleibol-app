@@ -1015,7 +1015,10 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `DetalleCalendarioPartidosModal`, issue #444): un único componente para
   los dos primeros mockups, `título`/`icono` por props (lo pide la propia
   issue) — "Tus próximos partidos" con `Trophy`, "Calendario de partidos"
-  con `CalendarDays`. Fila con el mismo patrón que `BloqueProximosPartidos`
+  con `CalendarDays` (issue #488: en el dashboard la segunda tarjeta pasó a
+  llamarse "Últimos resultados", icono `History`, ver más abajo — el mockup
+  `calendarioPartidos.png` sigue documentando la composición visual de la
+  fila, solo cambian título/icono/filtro). Fila con el mismo patrón que `BloqueProximosPartidos`
   (issue #382), salvo un detalle propio de este mockup: la casilla de fecha
   va rellena (`bg-club/10`, sin borde) con día de la semana, número y mes en
   `text-club`, no bordeada con `text-ink`/`text-text-secondary`
@@ -1058,6 +1061,56 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   solo lectura (sin mapa ni toggle de asistencia, sin sentido sobre un
   partido ya ocurrido) y sustituye el "vs" del bloque de escudos por el
   resultado en sets, mismo criterio de color que `ListaResultadosCompacta`.
+  Issue #488 ("Últimos resultados" sustituye a "Calendario de partidos" en
+  el dashboard del deportista, `app/deportista/page.tsx`): sin mockup
+  propio, prop nueva `soloResultados` en vez de una variante — la tarjeta
+  deja de caer a próximos partidos y muestra siempre los ya jugados (más
+  reciente primero), y "Ver todos" abre el mismo
+  `DetalleCalendarioPartidosModal` pero acotado de antemano a partidos
+  `finalizado` (sin próximos ni cancelados, ambos fuera de lugar en una
+  vista de resultados). Icono `History` (sin reservar en CLAUDE.md), para no
+  repetir `CalendarDays`/`Trophy` ya usados por otras tarjetas del mismo
+  dashboard. El marcador en sets ya se sincroniza correctamente para
+  partidos federados (`FMVBAdapter.getResults`, issue #467, a partir de
+  `sets_local`/`sets_visitante` de `getPartidosByJornada`) — no hacía falta
+  tocar esa lógica.
+  A petición del usuario tras la primera pasada de la #488, "Últimos
+  resultados" (y `DetallePartidoJugadoModal`) también muestran el desglose
+  de puntos por set ("20-25 / 25-17 / 18-25 / 25-23 / 12-15",
+  `lib/formatearDetalleSets.ts`): `partidos.set1_favor`/`set1_contra` …
+  `set5_favor`/`set5_contra` (migración
+  `1790611348080_488-detalle-sets-partido.sql`, 5 parejas de columna fija en
+  vez de jsonb — sin precedente de jsonb en el resto del esquema — o de una
+  tabla nueva), rellenas por `FMVBAdapter.getResults` desde
+  `puntos_local_juego_1..5`/`puntos_visitante_juego_1..5` (un set "0"-"0" se
+  descarta: no es un resultado real, es como FMVB marca un set no jugado).
+  No es la acta de partido (issue #281, épica #24, pendiente: dorsal de
+  juego e introducción manual por el entrenador) — solo el desglose que un
+  proveedor como FMVB ya da junto al resultado, ver docs/DATABASE.md.
+  También a petición del usuario: `partidos.jornada` (ya en el modelo de
+  datos desde el análisis #291, y ya rellenado por una sincronización real
+  desde la #357/#360, solo sin mostrar hasta ahora) pasa a mostrarse como
+  "Jornada N" en cualquier partido con jornada conocida, tanto próximo como
+  disputado. En un partido próximo (fila de `CalendarioPartidosCard`, y
+  `ProximoPartidoCard`): icono `Hash` junto a hora/instalación. En un
+  partido disputado (fila de `CalendarioPartidosCard`/
+  `DetalleCalendarioPartidosModal`): corregido tras el primer intento (el
+  usuario lo pidió al final de la línea de marcador, no quedaba bien) —
+  ahora antepuesto al nombre de los equipos, mismo `text-text-secondary`
+  que el desglose por set, p. ej. "Jornada 1 · JUVE FEM A vs ASSA ABLOY
+  SANSE"; el desglose por set queda en su propia línea, sin jornada
+  mezclada. En "Información del partido" de
+  `DetalleProximoPartidoModal`/`DetallePartidoJugadoModal`: fila propia
+  (icono `Hash`), sin cambios. Ninguna pieza tiene mockup propio — son
+  adiciones sobre la composición ya fijada por el mockup de la #444, no una
+  reinterpretación de ella.
+  `DetallePartidoJugadoModal` tenía además un bug de la propia #444: el
+  bloque de escudos se copió de `DetalleProximoPartidoModal` antes de que
+  la #460 le añadiera los escudos reales, y se quedó con el icono `Shield`
+  fijo aunque el partido fuera `sincronizado` — corregido en la misma
+  pasada de la #488, con el mismo criterio de esa issue (`origen ===
+  'sincronizado'` + `clubIdExterno`/`rivalClubIdExterno`, `onError` con
+  fallback a `Shield`).
 * public/components/accesosRapìdosPlayer.png (`AccesosRapidosCard`, issue
   #445): bloque de navegación estática, sin datos de base de datos, mismo
   patrón que `components/resumen/BloqueAccesosRapidos.tsx` (Admin, issue

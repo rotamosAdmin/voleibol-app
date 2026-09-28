@@ -228,12 +228,39 @@ export class CompetitionService {
 
         // Issue #467: marcador en sets, cuando el proveedor lo distingue
         // (FMVBAdapter) — por partido, a diferencia del bloque de estado de
-        // arriba, porque el marcador varía partido a partido.
+        // arriba, porque el marcador varía partido a partido. Issue #488:
+        // junto al marcador, los puntos de cada set (`r.detalleSets`, mismo
+        // orden/perspectiva) en las 5 parejas de columnas fijas de
+        // `partidos` — `null` en las que no aplican (set no jugado, o
+        // proveedor sin este desglose).
         for (const r of resultados) {
           if (r.setsFavor == null && r.setsContra == null) continue
+          const sets = r.detalleSets ?? []
           await client.query(
-            `update partidos set sets_favor = $1, sets_contra = $2 where competicion_id = $3 and external_id = $4`,
-            [r.setsFavor, r.setsContra, competicionId, r.externalId]
+            `update partidos set
+               sets_favor = $1, sets_contra = $2,
+               set1_favor = $3, set1_contra = $4,
+               set2_favor = $5, set2_contra = $6,
+               set3_favor = $7, set3_contra = $8,
+               set4_favor = $9, set4_contra = $10,
+               set5_favor = $11, set5_contra = $12
+             where competicion_id = $13 and external_id = $14`,
+            [
+              r.setsFavor,
+              r.setsContra,
+              sets[0]?.favor ?? null,
+              sets[0]?.contra ?? null,
+              sets[1]?.favor ?? null,
+              sets[1]?.contra ?? null,
+              sets[2]?.favor ?? null,
+              sets[2]?.contra ?? null,
+              sets[3]?.favor ?? null,
+              sets[3]?.contra ?? null,
+              sets[4]?.favor ?? null,
+              sets[4]?.contra ?? null,
+              competicionId,
+              r.externalId,
+            ]
           )
         }
 

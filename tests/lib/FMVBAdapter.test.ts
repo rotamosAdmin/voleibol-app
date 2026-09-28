@@ -292,6 +292,60 @@ describe('FMVBAdapter.getResults', () => {
 
     expect(resultados).toEqual([{ externalId: '57006', estado: 'finalizado', setsFavor: 3, setsContra: 0 }])
   })
+
+  // Issue #488: desglose de puntos por set, misma perspectiva "favor/contra"
+  // que sets_favor/sets_contra — normalizado aunque el club propio sea el
+  // visitante, y descartando un quinto set "0"-"0" (partido decidido en 4).
+  it('mapea detalleSets desde puntos_local_juego_1..5/puntos_visitante_juego_1..5, invirtiendo si el club propio es visitante', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=40506': [
+        {
+          id: 57007,
+          fecha: '03/10/2026',
+          hora: '9:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'RIVAL',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: true,
+          esAplazado: false,
+          sets_local: '1',
+          sets_visitante: '3',
+          puntos_local_juego_1: '20',
+          puntos_visitante_juego_1: '25',
+          puntos_local_juego_2: '25',
+          puntos_visitante_juego_2: '17',
+          puntos_local_juego_3: '18',
+          puntos_visitante_juego_3: '25',
+          puntos_local_juego_4: '25',
+          puntos_visitante_juego_4: '23',
+          puntos_local_juego_5: '0',
+          puntos_visitante_juego_5: '0',
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(resultados).toEqual([
+      {
+        externalId: '57007',
+        estado: 'finalizado',
+        setsFavor: 3,
+        setsContra: 1,
+        detalleSets: [
+          { favor: 25, contra: 20 },
+          { favor: 17, contra: 25 },
+          { favor: 25, contra: 18 },
+          { favor: 23, contra: 25 },
+        ],
+      },
+    ])
+  })
 })
 
 describe('FMVBAdapter.getStandings', () => {
