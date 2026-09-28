@@ -938,8 +938,30 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `InfoBlockCampo` (`components/ui/InfoBlock.tsx`); (3) el avatar del propio
   deportista (`jugador.esYo`) se destaca en verde sólido sobre el resto en
   gris en la tarjeta resumen — con significado ("soy yo" dentro de mi
-  equipo), no decorativo — mientras que en el modal de detalle todos los
-  avatares son iguales, tal cual el mockup. La posición de cada jugador en
+  equipo), no decorativo. Issue #504 (corrige la #441): en la tarjeta
+  resumen ese avatar propio pasa además a aparecer siempre en primer lugar
+  de la fila (antes seguía el orden por dorsal/nombre del backend); en el
+  modal de detalle su fila también se resalta ahora con `bg-club/10` (mismo
+  criterio que la fila propia de `ClasificacionCard`) — sustituye a la
+  decisión anterior de dejar "todos los avatares iguales" en el modal, tal
+  cual el mockup. El avatar de esa fila usa además el mismo criterio de color
+  que la fila de avatares de la tarjeta resumen (verde sólido para `esYo`,
+  gris para el resto) — con todos los avatares en verde sólido, como antes,
+  el resaltado de la fila pasaba desapercibido. Y todas las filas de
+  `ListaJugadores` usan el mismo padding vertical (se quita el
+  `first:pt-0 last:pb-0` que tenían solo para no añadir aire de más
+  arriba/abajo de la lista): recortarlo justo en el extremo que coincidía con
+  la fila resaltada dejaba el fondo `bg-club/10` descuadrado, sin el mismo
+  margen arriba y abajo del avatar. También por la #504, el dorsal de `ListaJugadores` pasa a
+  ser la primera columna en vez de la última que muestra el mockup —
+  decisión explícita de la issue, no una reinterpretación. Y, en la tarjeta
+  resumen, la fila de avatares deja de recortar a un número fijo: desde que
+  `DeportistaGridPrincipal` (issue #510) sincroniza el alto de esta fila con
+  la columna derecha, sobraba espacio en blanco bajo los 5 avatares
+  originales — ahora se calcula (mismo patrón `ResizeObserver` que
+  `DeportistaGridPrincipal`/`ResumenGridPrincipal`) cuántos caben de verdad
+  en el espacio disponible, dejando "+N Ver todos" solo cuando no quepan
+  todos. La posición de cada jugador en
   el modal combina `POSICIONES` (`lib/posicionesDeportista.ts`, issue #281)
   en vez del texto literal gendered del mockup ("Colocadora", "Líbero"…) —
   mismo criterio inclusivo ya fijado en ese catálogo. Sin escudo por equipo

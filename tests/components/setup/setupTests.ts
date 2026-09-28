@@ -21,3 +21,21 @@ beforeEach(() => {
     vi.fn(() => Promise.resolve({ ok: true, json: async () => ({}) } as Response))
   )
 })
+
+// jsdom no implementa ResizeObserver. Varios componentes lo usan para medir
+// contenedores ya renderizados (`DeportistaGridPrincipal`, `MiEquipoCard`...,
+// issue #504); sin este stub, montarlos en un test revienta con
+// "ResizeObserver is not defined" al primer `useEffect`. Es un stub inerte
+// (no dispara el callback): el valor medido en jsdom no es representativo de
+// un layout real, así que los tests de estos componentes verifican el
+// respaldo/estado inicial, no el resultado de una medición concreta.
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+})
