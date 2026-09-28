@@ -206,8 +206,9 @@ directorio, mismo criterio de visibilidad en `/design-system`), sobre
 `obtenerClasificaciones` (issue #363, ya existente — sin lib nueva). A
 diferencia del resto de tarjetas del dashboard, solo "Ver completa" abre el
 modal (lo pide la propia issue), no toda la tarjeta. La tarjeta muestra la
-primera clasificación de la lista (top 5 por posición, más el equipo propio
-al final si queda fuera del top 5); sin clasificaciones disponibles
+primera clasificación de la lista (top N por posición según el alto
+disponible de la tarjeta — issue #516, ver más abajo —, más el equipo propio
+al final si queda fuera de ese top N); sin clasificaciones disponibles
 (ningún equipo con competición sincronizada) muestra el `EmptyState`
 "Clasificación no disponible" que pide la issue. Con más de una
 clasificación disponible (varios equipos, o un equipo en varias
@@ -355,6 +356,14 @@ tarjeta de esa fila, al ser el grid item directo, se estira sola
 (`align-items: stretch`) dejando espacio en blanco al final si hace falta,
 sin necesidad de scroll interno.
 
+La issue #516 corrigió el espacio en blanco que dejaba esa sincronización
+de altura bajo `ClasificacionCard`: su tabla recortaba siempre a los 5
+primeros por posición, sin usar el alto extra que la tarjeta ya tenía
+disponible desde la #510. Mismo patrón `ResizeObserver` que ya resolvió
+esto para la fila de avatares de `MiEquipoCard` (issue #504): en vez del
+límite fijo, se calcula cuántas filas caben de verdad en el espacio
+disponible bajo la cabecera de la tarjeta.
+
 ### Archivos principales
 
 - `app/api/deportistas/route.ts`
@@ -372,7 +381,7 @@ sin necesidad de scroll interno.
 - `lib/entrenador/gestionarMensajeEquipo.ts` / `app/entrenador/mensaje/` (issue #440)
 - `lib/deportista/obtenerMiEquipoDeportista.ts` / `components/deportista/MiEquipoCard.tsx` / `components/deportista/DetalleMiEquipoModal.tsx` (issue #441)
 - `components/ui/SegmentTabs.tsx` (variante `subrayado`, issue #441)
-- `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente)
+- `components/deportista/ClasificacionCard.tsx` / `components/deportista/DetalleClasificacionModal.tsx` (issue #442, sobre `lib/competiciones/obtenerClasificaciones.ts` existente; issue #516 sustituye el recorte fijo a 5 filas por uno calculado con `ResizeObserver`)
 - `components/deportista/ListaResultados.tsx` / `lib/competiciones/obtenerResultados.ts` (issue #467, pestaña "Resultados" del modal anterior; `partidos.sets_favor`/`sets_contra` sincronizados vía `FMVBAdapter`/`CompetitionService`)
 - `lib/deportista/obtenerCalendarioPartidosDeportista.ts` (issue #432, ampliada en la #444) / `components/deportista/CalendarioPartidosCard.tsx` / `components/deportista/DetalleCalendarioPartidosModal.tsx` / `components/deportista/DetallePartidoJugadoModal.tsx` (issue #444)
 - `app/deportista/page.tsx` (issue #433 — layout completo, sustituye la pantalla provisional; issue #510 retira `AccesosRapidosCard`)

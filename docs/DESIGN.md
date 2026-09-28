@@ -1012,11 +1012,18 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `components/competiciones/TablaClasificacion.tsx` (issue #363, sobre
   `DataTable`, con cabecera marfil y columnas PJ/PG/PP): ningún mockup de
   esta issue reproduce ese estilo de tabla administrativa. La tarjeta
-  recorta a los 5 primeros por posición y añade el equipo propio al final
-  si queda fuera de ese top 5 (sin mockup para ese caso, pero necesario
+  recorta a los primeros por posición y añade el equipo propio al final
+  si queda fuera de ese recorte (sin mockup para ese caso, pero necesario
   para cumplir el criterio de aceptación "Resaltar el equipo del jugador"
-  cuando no va entre los 5 primeros); el modal muestra la lista completa,
-  sin recorte.
+  cuando no va entre los primeros); el modal muestra la lista completa,
+  sin recorte. Issue #516 (corrige la #442): ese recorte deja de ser fijo a
+  5. Desde que `DeportistaGridPrincipal` (issue #510) sincroniza el alto de
+  la fila "Mi equipo"/Clasificación con la columna derecha, sobraba espacio
+  en blanco bajo la tabla de 5 filas — mismo problema, mismo patrón
+  `ResizeObserver` que ya resolvió esto para la fila de avatares de
+  `MiEquipoCard` (issue #504): se calcula cuántas filas caben de verdad en
+  el espacio disponible (`ALTURA_CABECERA_TABLA_PX`/`ALTURA_FILA_TABLA_PX`,
+  estimadas por CSS, no medidas en el navegador).
 * Pestaña "Resultados" de `detalleClasificacion.png` (issue #467, sub-issue
   de la #442): el mockup solo llega a marcar la pestaña como existente
   (`SegmentTabs`, `variante="subrayado"`, sin iconos — a diferencia de
