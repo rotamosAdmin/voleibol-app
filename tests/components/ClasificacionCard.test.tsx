@@ -57,6 +57,24 @@ describe('ClasificacionCard', () => {
     expect(screen.queryByText('Clasificación no disponible')).not.toBeInTheDocument()
   })
 
+  // Issue #518: además de Pts/PJ ya existentes, la tabla muestra PG/PP.
+  it('muestra partidos ganados y perdidos de cada fila', () => {
+    // Cabecera 28px + 2 filas de 36px = 100px, para que quepan las 2 filas del fixture.
+    stubAltoContenedor(100)
+
+    render(<ClasificacionCard clasificaciones={[CLASIFICACION]} resultados={[]} />)
+
+    const filaPropia = screen.getByText('Cadete Negro').closest('tr')
+    expect(filaPropia).not.toBeNull()
+    expect(filaPropia!.textContent).toContain('3') // PG del equipo propio
+    expect(filaPropia!.textContent).toContain('0') // PP del equipo propio
+
+    const filaRival = screen.getByText('Rival sin escudo').closest('tr')
+    expect(filaRival).not.toBeNull()
+    expect(filaRival!.textContent).toContain('2') // PG del rival
+    expect(filaRival!.textContent).toContain('1') // PP del rival
+  })
+
   // Issue #477: escudo real solo en la fila con clubIdExterno; sin él, se
   // mantiene el icono neutro (sin <img>) en vez de un escudo inventado.
   it('pinta el escudo solo en la fila con clubIdExterno', () => {

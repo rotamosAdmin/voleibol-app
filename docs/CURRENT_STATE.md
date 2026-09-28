@@ -890,9 +890,24 @@ compartida por los tres roles, mismo patrón que
 
 - **Entrenador**: bloque "Clasificación" en `/entrenador/partido` (no en
   Inicio — esa pantalla es de consulta diaria; Clasificación, como Partidos
-  #347, es puntual). Columnas completas (#, Equipo, Puntos, PJ, PG, PP).
-- **Deportista**: bloque "Posición" en `/deportista` (Inicio), justo debajo de
-  "Mis equipos". Mismas columnas completas.
+  #347, es puntual), sobre `TablaClasificacion`
+  (`components/competiciones/TablaClasificacion.tsx`). Columnas completas
+  (#, Equipo, Puntos, PJ, PG, PP).
+- **Deportista**: `ClasificacionCard`/`DetalleClasificacionModal`
+  (`components/deportista/`, issue #442/#467/#477/#516, ver más arriba) en
+  el Dashboard — reemplazó al bloque "Posición" original de esta issue
+  #363. Columnas Pos/Equipo/Pts/PJ desde el rediseño #442; la #518 añadió
+  PG/PP (mismo orden y etiquetas que `TablaClasificacion`) tanto en la
+  tarjeta como en el modal de detalle, y `Modal` ganó la opción de ancho
+  `"lg"` para que la tabla ampliada quepa sin apretarse. La misma #518
+  corrigió dos usos de `etiquetaCompeticion` que llevaban desde la #363 sin
+  consultar `tipo_competicion` (`lib/competiciones/obtenerClasificaciones.ts`
+  y `obtenerResultados.ts`) — la #513 ya anteponía el tipo en la etiqueta,
+  pero ninguna de las dos consultas se lo pasaba, así que nunca se veía
+  aquí — y añadió `jornada` a `PartidoResultado`: la pestaña "Resultados"
+  del modal antepone "Jornada N · " a "vs"/"@ rival" cuando se conoce,
+  mismo criterio que `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`
+  (issue #488).
 - **Familia**: bloque "Clasificación" simplificado (solo # y Puntos, sin
   PJ/PG/PP) debajo de los equipos de cada hijo en `/familia` — un bloque por
   competición con datos, sin bloque para un hijo sin clasificación

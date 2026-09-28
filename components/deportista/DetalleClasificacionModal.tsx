@@ -57,7 +57,7 @@ export default function DetalleClasificacionModal({
   const resultadosSeleccionados = resultados.find((r) => r.competicionId === seleccionada.competicionId)
 
   return (
-    <Modal onCerrar={onCerrar} ancho="md">
+    <Modal onCerrar={onCerrar} ancho="lg">
       {clasificaciones.length > 1 ? (
         <select
           value={seleccionada.competicionId}

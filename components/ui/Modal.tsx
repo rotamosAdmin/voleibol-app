@@ -6,13 +6,14 @@ type ModalProps = {
   titulo?: string
   onCerrar: () => void
   children: ReactNode
-  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. */
-  ancho?: 'sm' | 'md'
+  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. */
+  ancho?: 'sm' | 'md' | 'lg'
 }
 
-const ANCHO_CLASE: Record<'sm' | 'md', string> = {
+const ANCHO_CLASE: Record<'sm' | 'md' | 'lg', string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
+  lg: 'max-w-lg',
 }
 
 /**
