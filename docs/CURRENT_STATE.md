@@ -789,6 +789,14 @@ temporada:
   devuelve esa respuesta, sin llamada aparte a `getTiposCompeticion`). Cae
   al único desplegable de siempre si el catálogo no distingue tipos
   (Manual, o caché de un proveedor con tipos sin refrescar todavía)
+- `tipo_competicion` antepuesto (issue #513) allí donde se muestra la
+  etiqueta de una competición ya enlazada — columna "Competición" del
+  listado, detalle y confirmación de borrado (`etiquetaCompeticion()`,
+  reutilizada por los tres) — y en cada opción del desplegable de
+  competición del catálogo al crear/editar (`FormularioCompeticion`), para
+  que dos competiciones de tipos distintos con la misma
+  categoría/género/división/grupo (o con el mismo `nombre` puesto a mano)
+  sigan siendo distinguibles
 - Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
   `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
   `ultima_sincronizacion_en`/`ultimo_error`

@@ -248,6 +248,20 @@ describe('FormularioCompeticion (issue #359)', () => {
       expect(within(selectCatalogo).queryByRole('option', { name: /P6/i })).not.toBeInTheDocument()
     })
 
+    // Issue #513: la etiqueta de cada opción del catálogo antepone el tipo,
+    // para que siga siendo identificable aunque se mire fuera del propio
+    // desplegable de tipo (p. ej. al revisar antes de confirmar).
+    it('cada opción del catálogo antepone el tipo de competición a su etiqueta', async () => {
+      const usuario = userEvent.setup()
+      render(
+        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+      )
+
+      await usuario.selectOptions(screen.getByLabelText('Tipo de competición'), 'Copa CAM')
+      const selectCatalogo = screen.getByLabelText('Competición del catálogo')
+      expect(within(selectCatalogo).getByRole('option', { name: 'Copa CAM · Superliga 2 · Masculino · P6' })).toBeInTheDocument()
+    })
+
     it('al elegir el tipo, filtra la competición a las de ese tipo y envía el tipo elegido', async () => {
       const usuario = userEvent.setup()
       const onCreado = vi.fn()

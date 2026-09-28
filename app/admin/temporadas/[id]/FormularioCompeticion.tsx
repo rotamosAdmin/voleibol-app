@@ -18,7 +18,12 @@ function claveCatalogo(opcion: CatalogoOpcion): string {
 }
 
 function etiquetaCatalogo(opcion: CatalogoOpcion): string {
-  return [opcion.categoria, opcion.genero, opcion.division, opcion.grupo].filter(Boolean).join(' · ') || opcion.externalId
+  const base = [opcion.categoria, opcion.genero, opcion.division, opcion.grupo].filter(Boolean).join(' · ') || opcion.externalId
+  // Issue #513: aunque el desplegable de tipo ya filtra por tipo elegido,
+  // repetirlo aquí evita que la opción vuelva a ser indistinguible de otra
+  // igual de un tipo distinto en cuanto se mira fuera del propio formulario
+  // (p. ej. al revisar visualmente antes de confirmar).
+  return opcion.tipoCompeticion ? `${opcion.tipoCompeticion} · ${base}` : base
 }
 
 type FormularioCompeticionProps = {

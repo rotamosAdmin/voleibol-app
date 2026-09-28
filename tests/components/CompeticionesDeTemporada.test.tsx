@@ -88,6 +88,26 @@ describe('CompeticionesDeTemporada (issue #359)', () => {
     expect(screen.getByText('formulario-nueva-competicion')).toBeInTheDocument()
   })
 
+  // Issue #513: la columna "Competición" antepone el tipo cuando la
+  // competición lo tiene, para que no sea indistinguible de otra con la
+  // misma categoría/género/división/grupo (o el mismo nombre) pero de un
+  // tipo distinto (p. ej. "Federadas" vs "Copa CAM" en FMVB).
+  it('la columna "Competición" antepone el tipo de competición cuando lo hay', () => {
+    render(
+      <CompeticionesDeTemporada
+        temporadaId={TEMPORADA_ID}
+        competiciones={[{ ...COMPETICION_FMVB, tipoCompeticion: 'Copa CAM' }]}
+        clasificaciones={[]}
+        equipos={[EQUIPO_A, EQUIPO_B]}
+        proveedores={[PROVEEDOR_MANUAL, PROVEEDOR_FMVB]}
+        catalogo={[]}
+        temporadaCerrada={false}
+      />
+    )
+
+    expect(screen.getAllByText('Copa CAM · Liga FMVB').length).toBeGreaterThan(0)
+  })
+
   it('filtra por equipo y por proveedor', async () => {
     const usuario = userEvent.setup()
     render(
