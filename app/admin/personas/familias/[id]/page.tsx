@@ -25,13 +25,14 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       usuario_id: string
       nombre: string
       telefono: string | null
-      email: string
+      email: string | null
+      username: string | null
       es_contacto_principal: boolean
       activo: boolean
       ultimo_login_en: string | null
       es_deportista: boolean
     }>(
-      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email,
+      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email, u.username,
               ft.es_contacto_principal, u.activo, u.ultimo_login_en,
               exists (
                 select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista'
@@ -58,8 +59,13 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
     // para vincular como segundo/sucesivo tutor sin invitar a alguien
     // duplicado (issue #304). Excluye al admin (issue #387): su email no
     // puede quedar expuesto en este selector ni vincularse como tutor.
-    const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
-      `select p.id, p.nombre, u.email
+    const { rows: personasVinculables } = await client.query<{
+      id: string
+      nombre: string
+      email: string | null
+      username: string | null
+    }>(
+      `select p.id, p.nombre, u.email, u.username
          from personas p
          join usuarios u on u.persona_id = p.id
         where not exists (
@@ -95,6 +101,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         nombre: t.nombre,
         telefono: t.telefono,
         email: t.email,
+        username: t.username,
         esContactoPrincipal: t.es_contacto_principal,
         activo: t.activo,
         ultimoLoginEn: t.ultimo_login_en,

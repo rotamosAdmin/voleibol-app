@@ -125,15 +125,19 @@ describe('actualizarDatosPersona', () => {
     expect(perfil?.email).toBe(nuevoEmail)
   })
 
-  it('no permite dejar vacío el email de login', async () => {
+  // Issue #502: email/username ya pueden quedar vacíos por separado (una
+  // cuenta puede darse de alta solo con uno de los dos) — lo que ya no se
+  // permite es quedarse sin los dos a la vez, forzado por el CHECK
+  // `usuarios_email_o_username_chk` de la base de datos.
+  it('no permite dejar vacíos a la vez el email y el nombre de usuario de login', async () => {
     const { id, email } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: '  ', telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: '  ', username: '', telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
-    if (!resultado.ok) expect(resultado.error).toMatch(/email.*vacío/i)
+    if (!resultado.ok) expect(resultado.error).toMatch(/email.*usuario/i)
     const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
     expect(perfil?.email).toBe(email)
   })

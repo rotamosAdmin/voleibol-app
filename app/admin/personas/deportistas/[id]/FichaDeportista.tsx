@@ -20,7 +20,8 @@ export type DatosFichaDeportista = {
   deportista: {
     id: string
     nombre: string
-    email: string
+    email: string | null
+    username: string | null
     telefono: string | null
     dni: string | null
     email_contacto: string | null
@@ -154,8 +155,13 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
               {deportista.telefono ?? '—'}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email">
-              {deportista.email}
+              {deportista.email ?? '—'}
             </InfoBlockCampo>
+            {deportista.username && (
+              <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre de usuario">
+                {deportista.username}
+              </InfoBlockCampo>
+            )}
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Dirección">
               {deportista.direccion ?? '—'}
             </InfoBlockCampo>

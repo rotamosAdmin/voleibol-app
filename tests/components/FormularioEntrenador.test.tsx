@@ -14,13 +14,13 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('FormularioEntrenador', () => {
-  it('con nombre o email vacío, no envía nada y muestra el error', async () => {
+  it('con nombre vacío, no envía nada y muestra el error', async () => {
     const usuario = userEvent.setup()
     render(<FormularioEntrenador />)
 
     await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
 
-    expect(await screen.findByText('Completa nombre y email.')).toBeInTheDocument()
+    expect(await screen.findByText('Completa el nombre.')).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -38,7 +38,13 @@ describe('FormularioEntrenador', () => {
         '/api/entrenadores',
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({ nombre: 'Ana Ruiz', email: 'ana.ruiz@email.com', rol: 'entrenador' }),
+          body: JSON.stringify({
+            nombre: 'Ana Ruiz',
+            metodo: 'email',
+            email: 'ana.ruiz@email.com',
+            username: '',
+            rol: 'entrenador',
+          }),
         })
       )
     )
@@ -60,7 +66,13 @@ describe('FormularioEntrenador', () => {
       expect(fetch).toHaveBeenCalledWith(
         '/api/entrenadores',
         expect.objectContaining({
-          body: JSON.stringify({ nombre: 'Ana Ruiz', email: 'ana.ruiz@email.com', rol: 'admin' }),
+          body: JSON.stringify({
+            nombre: 'Ana Ruiz',
+            metodo: 'email',
+            email: 'ana.ruiz@email.com',
+            username: '',
+            rol: 'admin',
+          }),
         })
       )
     )

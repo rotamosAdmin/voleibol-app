@@ -19,6 +19,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
     id: 'e1',
     nombre: 'Roberto García',
     email: 'roberto.login@email.com',
+    username: null,
     telefono: '600 123 123',
     dni: '12345678A',
     email_contacto: 'roberto@email.com',

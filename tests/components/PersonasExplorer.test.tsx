@@ -60,6 +60,7 @@ const ENTRENADORES: Entrenador[] = [
     direccion: null,
     foto_url: null,
     email: 'roberto@test.local',
+    username: null,
     activo: true,
     ultimo_login_en: '2026-09-10T12:34:00+02:00',
     equipos: ['Infantil B', 'Cadete A'],
@@ -75,6 +76,7 @@ const ENTRENADORES: Entrenador[] = [
     direccion: null,
     foto_url: null,
     email: 'laura@test.local',
+    username: null,
     activo: false,
     ultimo_login_en: null,
     equipos: ['Infantil A'],
@@ -93,6 +95,7 @@ const DEPORTISTAS: Deportista[] = [
     direccion: null,
     foto_url: null,
     email: 'lucia@test.local',
+    username: null,
     activo: true,
     ultimo_login_en: null,
     equipos: ['Infantil B'],
@@ -101,7 +104,13 @@ const DEPORTISTAS: Deportista[] = [
   },
 ]
 
-const TUTOR_PRINCIPAL = { nombre: 'Marta García', telefono: '600999888', email: 'marta@test.local', esContactoPrincipal: true }
+const TUTOR_PRINCIPAL = {
+  nombre: 'Marta García',
+  telefono: '600999888',
+  email: 'marta@test.local',
+  username: null,
+  esContactoPrincipal: true,
+}
 
 const FAMILIAS: Familia[] = [
   {

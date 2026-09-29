@@ -48,7 +48,7 @@ export default async function PaginaFamilia() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader titulo={identidad.nombre} subtitulo={identidad.email} />
+      <PageHeader titulo={identidad.nombre} subtitulo={identidad.email ?? identidad.username ?? undefined} />
 
       {hijos.length === 0 ? (
         <p className="rounded-lg border border-line bg-surface p-4 text-sm font-body text-text-secondary">

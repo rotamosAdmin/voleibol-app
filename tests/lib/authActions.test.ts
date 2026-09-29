@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
-import { iniciarSesion, solicitarRecuperacion, restablecerContrasena, aceptarInvitacion } from '@/lib/actions/auth'
+import {
+  iniciarSesion,
+  solicitarRecuperacion,
+  restablecerContrasena,
+  aceptarInvitacion,
+  cambiarContrasenaInicial,
+} from '@/lib/actions/auth'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
+import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
+import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { obtenerClubActual } from '@/lib/club'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -31,7 +39,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 const sendMail = vi.fn().mockResolvedValue(undefined)
 vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
 
-const ERROR_CREDENCIALES = 'Email o contraseña incorrectos.'
+const ERROR_CREDENCIALES = 'Email/usuario o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
   'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
 const ERROR_INVITACION_CADUCADA =
@@ -67,6 +75,22 @@ function tokenDelUltimoEmail(): string {
   const token = /\?token=([0-9a-f]+)/.exec(enlace)?.[1]
   if (!token) throw new Error(`No se encontró ningún token en el último email enviado: ${enlace}`)
   return token
+}
+
+async function crearPerfilConUsername(username: string, debeCambiarContrasena = true): Promise<{ id: string }> {
+  const id = await conTransaccion(async (client) => {
+    const { rows: personaRows } = await client.query<{ id: string }>(
+      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      [username]
+    )
+    const { rows } = await client.query<{ id: string }>(
+      `insert into usuarios (persona_id, username, password_hash, debe_cambiar_contrasena)
+       values ($1, $2, $3, $4) returning id`,
+      [personaRows[0].id, username, hashContrasena(CONTRASENA_INICIAL_POR_DEFECTO), debeCambiarContrasena]
+    )
+    return rows[0].id
+  })
+  return { id: limpieza.usuario(id) }
 }
 
 async function contarSesiones(perfilId: string): Promise<number> {
@@ -138,6 +162,103 @@ describe('iniciarSesion', () => {
     )
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+  })
+
+  // Issue #502: un único campo acepta email o nombre de usuario.
+  it('con nombre de usuario y contraseña correcta crea una sesión', async () => {
+    const username = `usuario-${randomUUID()}`
+    const { id } = await crearPerfilConUsername(username, false)
+    await conTransaccion(async (client) => {
+      await client.query('update usuarios set password_hash = $1 where id = $2', [hashContrasena(PASSWORD_CORRECTA), id])
+    })
+
+    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, PASSWORD_CORRECTA))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(1)
+  })
+
+  it('un nombre de usuario que no existe devuelve credenciales inválidas', async () => {
+    const resultado = await almacenCookiePeticion.run('', () =>
+      iniciarSesion(`no-existe-${randomUUID()}`, 'CualquierCosa1234!')
+    )
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+  })
+
+  it('una cuenta solo-usuario puede entrar con la contraseña inicial por defecto', async () => {
+    const username = `usuario-${randomUUID()}`
+    const { id } = await crearPerfilConUsername(username)
+
+    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, CONTRASENA_INICIAL_POR_DEFECTO))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(1)
+  })
+})
+
+// Issue #502: pantalla obligatoria tras el primer login de una cuenta
+// solo-usuario (debe_cambiar_contrasena = true) — ver proxy.ts para el
+// bloqueo de navegación que la precede.
+describe('cambiarContrasenaInicial', () => {
+  async function sesionComo(perfilId: string) {
+    const token = await crearSesion(perfilId)
+    return `${NOMBRE_COOKIE_SESION}=${token}`
+  }
+
+  async function debeCambiarContrasenaDe(perfilId: string): Promise<boolean> {
+    return conTransaccion(async (client) => {
+      const { rows } = await client.query<{ debe_cambiar_contrasena: boolean }>(
+        'select debe_cambiar_contrasena from usuarios where id = $1',
+        [perfilId]
+      )
+      return rows[0].debe_cambiar_contrasena
+    })
+  }
+
+  it('sin sesión: devuelve no autenticado', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => cambiarContrasenaInicial('NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado.' })
+  })
+
+  it('contraseña demasiado corta: no actualiza nada', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
+    const cookie = await sesionComo(id)
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial('abc'))
+
+    expect(resultado).toEqual({ ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' })
+    expect(await debeCambiarContrasenaDe(id)).toBe(true)
+  })
+
+  it('igual a la contraseña inicial por defecto: la rechaza', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
+    const cookie = await sesionComo(id)
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial(CONTRASENA_INICIAL_POR_DEFECTO))
+
+    expect(resultado).toEqual({
+      ok: false,
+      error: `La nueva contraseña no puede ser "${CONTRASENA_INICIAL_POR_DEFECTO}".`,
+    })
+    expect(await debeCambiarContrasenaDe(id)).toBe(true)
+  })
+
+  it('contraseña válida y distinta: la fija y quita la marca de cambio obligatorio', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
+    const cookie = await sesionComo(id)
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial('NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await debeCambiarContrasenaDe(id)).toBe(false)
+
+    const passwordHash = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ password_hash: string }>('select password_hash from usuarios where id = $1', [id])
+      return rows[0].password_hash
+    })
+    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
   })
 })
 

@@ -8,6 +8,8 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from '../../SelectorPersonaExistente'
+import SelectorMetodoAutenticacion from '../../SelectorMetodoAutenticacion'
+import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 export default function FormularioAnadirTutor({
   familiaId,
@@ -20,7 +22,9 @@ export default function FormularioAnadirTutor({
 }) {
   const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
   const [nombre, setNombre] = useState('')
+  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [personaExistente, setPersonaExistente] = useState<PersonaVinculable | null>(null)
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,8 +39,8 @@ export default function FormularioAnadirTutor({
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (modo === 'nueva' && (!nombre.trim() || !email.trim())) {
-      setError('Completa nombre y email.')
+    if (modo === 'nueva' && !nombre.trim()) {
+      setError('Completa el nombre.')
       return
     }
 
@@ -48,7 +52,10 @@ export default function FormularioAnadirTutor({
     setError(null)
     setGuardando(true)
 
-    const cuerpo = modo === 'existente' ? { personaId: personaExistente!.id } : { nombre: nombre.trim(), email: email.trim() }
+    const cuerpo =
+      modo === 'existente'
+        ? { personaId: personaExistente!.id }
+        : { nombre: nombre.trim(), metodo, email: email.trim(), username: username.trim() }
 
     const respuesta = await fetch(`/api/familias/${familiaId}/tutores`, {
       method: 'POST',
@@ -91,16 +98,15 @@ export default function FormularioAnadirTutor({
             />
           </FormField>
 
-          <FormField label="Email" htmlFor="tutor-email">
-            <input
-              id="tutor-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="antonio.lopez@email.com"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-            />
-          </FormField>
+          <SelectorMetodoAutenticacion
+            idPrefix="tutor"
+            metodo={metodo}
+            onCambiarMetodo={setMetodo}
+            email={email}
+            onCambiarEmail={setEmail}
+            username={username}
+            onCambiarUsername={setUsername}
+          />
         </>
       ) : (
         <div className="flex flex-col gap-2">
@@ -109,7 +115,7 @@ export default function FormularioAnadirTutor({
           </SecondaryButton>
           {personaExistente && (
             <p className="text-sm font-body text-ink">
-              <span className="font-medium">{personaExistente.nombre}</span> · {personaExistente.email}
+              <span className="font-medium">{personaExistente.nombre}</span> · {personaExistente.email ?? personaExistente.username ?? '—'}
             </p>
           )}
         </div>

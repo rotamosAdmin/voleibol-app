@@ -14,7 +14,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
 
     const { rows: entrenadorRows } = await client.query(
       `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
-              u.email, u.activo, u.ultimo_login_en,
+              u.email, u.username, u.activo, u.ultimo_login_en,
               coalesce(inc.total, 0)::int as incidencias
          from usuarios u
          join personas p on p.id = u.persona_id
@@ -63,7 +63,8 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
       entrenador: {
         id: entrenador.id as string,
         nombre: entrenador.nombre as string,
-        email: entrenador.email as string,
+        email: entrenador.email as string | null,
+        username: entrenador.username as string | null,
         telefono: entrenador.telefono as string | null,
         dni: entrenador.dni as string | null,
         email_contacto: entrenador.email_contacto as string | null,

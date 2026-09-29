@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 
-export type PersonaVinculable = { id: string; nombre: string; email: string }
+// `email`/`username` nullable desde la issue #502: una persona vinculable
+// puede tener cuenta solo con usuario (sin email).
+export type PersonaVinculable = { id: string; nombre: string; email: string | null; username: string | null }
 
 /**
  * Buscador de una persona ya existente en el club, para vincularla a un rol
@@ -24,7 +26,12 @@ export default function SelectorPersonaExistente({
   const [busqueda, setBusqueda] = useState('')
   const q = busqueda.trim().toLowerCase()
   const filtradas = q
-    ? personas.filter((p) => p.nombre.toLowerCase().includes(q) || p.email.toLowerCase().includes(q))
+    ? personas.filter(
+        (p) =>
+          p.nombre.toLowerCase().includes(q) ||
+          p.email?.toLowerCase().includes(q) ||
+          p.username?.toLowerCase().includes(q)
+      )
     : personas
 
   return (
@@ -36,7 +43,7 @@ export default function SelectorPersonaExistente({
             autoFocus
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre o email…"
+            placeholder="Buscar por nombre, email o usuario…"
             className="h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club focus:outline-none"
           />
         </div>
@@ -53,7 +60,7 @@ export default function SelectorPersonaExistente({
               className="flex flex-col items-start gap-0.5 py-2 text-left font-body text-sm text-ink hover:bg-marfil"
             >
               <span className="font-medium">{persona.nombre}</span>
-              <span className="text-text-secondary">{persona.email}</span>
+              <span className="text-text-secondary">{persona.email ?? persona.username ?? '—'}</span>
             </button>
           ))}
         </div>

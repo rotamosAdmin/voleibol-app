@@ -2,16 +2,17 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
-import { crearSesion, destruirSesion } from '@/lib/auth/sesion'
+import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
+import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import {
   comprobarAccesoBloqueadoPorEmail,
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
 
-const ERROR_CREDENCIALES = 'Email o contraseña incorrectos.'
+const ERROR_CREDENCIALES = 'Email/usuario o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
   'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
 const ERROR_INVITACION_CADUCADA =
@@ -24,11 +25,17 @@ export async function cerrarSesion(): Promise<void> {
   await destruirSesion()
 }
 
-export async function iniciarSesion(email: string, contrasena: string): Promise<ResultadoAuth> {
+export async function iniciarSesion(
+  identificador: string,
+  contrasena: string,
+  recordarme = true
+): Promise<ResultadoAuth> {
+  // Un único campo acepta email o nombre de usuario (issue #502, mockup
+  // public/Mocks/Login/Login.png) — se prueban ambas columnas a la vez.
   const perfil = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
-      'select id, password_hash from usuarios where email ilike $1 limit 1',
-      [email.trim()]
+      'select id, password_hash from usuarios where email ilike $1 or username ilike $1 limit 1',
+      [identificador.trim()]
     )
     return rows[0] ?? null
   })
@@ -48,7 +55,7 @@ export async function iniciarSesion(email: string, contrasena: string): Promise<
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
-  await crearSesion(perfil.id)
+  await crearSesion(perfil.id, recordarme)
 
   // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
   // no sirve porque destruirSesion() borra la fila al hacer logout.
@@ -118,4 +125,30 @@ export async function restablecerContrasena(token: string, nuevaContrasena: stri
 
 export async function aceptarInvitacion(token: string, contrasena: string): Promise<ResultadoAuth> {
   return fijarContrasenaDesdeToken(token, 'invitacion', contrasena, ERROR_INVITACION_CADUCADA)
+}
+
+// Pantalla obligatoria tras el primer login de una cuenta dada de alta solo
+// con usuario/contraseña (issue #502): fija la contraseña propia y quita la
+// marca que proxy.ts usa para bloquear cualquier otra pantalla.
+export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise<ResultadoAuth> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) {
+    return { ok: false, error: 'No autenticado.' }
+  }
+
+  if (nuevaContrasena.length < 6) {
+    return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' }
+  }
+  if (nuevaContrasena === CONTRASENA_INICIAL_POR_DEFECTO) {
+    return { ok: false, error: `La nueva contraseña no puede ser "${CONTRASENA_INICIAL_POR_DEFECTO}".` }
+  }
+
+  await conTransaccion(async (client) => {
+    await client.query('update usuarios set password_hash = $1, debe_cambiar_contrasena = false where id = $2', [
+      hashContrasena(nuevaContrasena),
+      usuarioId,
+    ])
+  }, usuarioId)
+
+  return { ok: true }
 }

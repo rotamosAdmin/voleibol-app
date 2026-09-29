@@ -113,7 +113,7 @@ puede marcarla ni la familia/deportista puede consultarla.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting.
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting.
 
 **Archivos afectados**
 
@@ -127,6 +127,61 @@ Verificar la publicación de la aplicación y configurar el despliegue si todav�
 Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32) y la actualización masiva de competiciones (issue #491) empiecen a ejecutarse solos, sin depender de disparos manuales (`workflow_dispatch`).
 
 ## Prioridad media
+
+### Restablecer contraseña de una cuenta solo-usuario (sin email)
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Desde la issue #502, una cuenta dada de alta solo con usuario/contraseña
+(sin email) no tiene ninguna forma de recuperar el acceso si olvida su
+contraseña tras el primer cambio obligatorio — "¿Has olvidado tu
+contraseña?" depende de enviar un email, y no tiene. Añadir una acción de
+administrador que restablezca esa cuenta a la contraseña inicial fija
+(`CONTRASENA_INICIAL_POR_DEFECTO`, `lib/auth/altaUsuario.ts`) y vuelva a
+marcar `debe_cambiar_contrasena = true`, reutilizando el mismo mecanismo que
+el alta.
+
+**Archivos afectados**
+
+- app/admin/personas/entrenadores/[id]/FichaEntrenador.tsx
+- app/admin/personas/deportistas/[id]/FichaDeportista.tsx
+- app/admin/personas/familias/[id]/FichaFamilia.tsx
+- app/admin/personas/actions.ts (o lib/auth/altaUsuario.ts)
+
+**Impacto**
+
+Cierra un punto muerto de la issue #502: hoy un usuario solo-usuario que
+olvida su contraseña queda bloqueado sin ninguna vía de recuperación salvo
+pedir a otra persona con acceso a la base de datos que se la cambie a mano.
+
+---
+
+### Publicar la app de Google en modo Producción (Google Cloud)
+
+**Prioridad:** Media
+
+**Objetivo**
+
+La issue #502 (login con Google) deja el proyecto OAuth de Google Cloud en
+modo "Prueba": solo los emails añadidos explícitamente como probadores
+pueden completar el login con Google. Pasar a modo "Producción" en la
+pantalla de consentimiento OAuth (Google Cloud Console) para que cualquier
+usuario del club pueda usarlo sin añadirlo antes a mano — puede requerir
+verificación de Google según el scope usado.
+
+**Archivos afectados**
+
+- Ninguno (configuración externa en Google Cloud Console)
+
+**Impacto**
+
+Sin esto, el botón "Entrar con Google" solo funciona para un puñado de
+cuentas de prueba predefinidas, no para el conjunto real de usuarios del
+club.
+
+---
 
 ### Restringir el restablecimiento de contraseña a administradores
 
