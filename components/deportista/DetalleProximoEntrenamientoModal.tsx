@@ -30,11 +30,12 @@ const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
  * que el escudo neutro de `DetalleProximoPartidoModal`. "Cómo llegar" ya
  * abre Google Maps de verdad con la dirección guardada del pabellón.
  *
- * Los botones "¿Asistirás?" quedan deshabilitados cuando `eventoId` es
- * `null` — el entrenamiento todavía no tiene fila en `eventos` (issue #458:
- * un horario recurrente futuro no se materializa hasta que el entrenador
- * visita su Inicio ese mismo día), así que no hay dónde guardar la
- * respuesta todavía. No se simula un guardado que no persiste nada.
+ * Los botones "¿Asistirás?" solo quedan deshabilitados cuando ni `eventoId`
+ * ni `horarioPlanificadoId` existen (entrenamiento puntual ya cancelado, o
+ * fuera de la ventana de datos) — issue #540: un horario recurrente futuro
+ * sin `eventoId` todavía se materializa bajo demanda (evento + sesión) al
+ * guardar, en vez de exigir que el entrenador haya visitado antes su Inicio
+ * ese mismo día (issue #458).
  *
  * Issue #437: si el deportista ya había respondido, el toggle y el motivo
  * se precargan con `entrenamiento.respuestaActual` — así "modificar la
@@ -59,19 +60,22 @@ export default function DetalleProximoEntrenamientoModal({
   const lugar = [entrenamiento.pabellonNombre, entrenamiento.canchaNombre].filter(Boolean).join(' · ')
   const enlaceMaps = enlaceComoLlegar(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
   const enlaceMapaEmbebido = enlaceEmbedMapa(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
-  const puedeResponder = entrenamiento.eventoId !== null
+  const puedeResponder = entrenamiento.eventoId !== null || entrenamiento.horarioPlanificadoId !== null
 
   async function guardar() {
-    if (!estado || !entrenamiento.eventoId) return
+    if (!estado || !puedeResponder) return
 
     setGuardando(true)
     setError(null)
 
     try {
+      const objetivo = entrenamiento.eventoId
+        ? { eventoId: entrenamiento.eventoId }
+        : { horarioPlanificadoId: entrenamiento.horarioPlanificadoId, fecha: entrenamiento.fecha }
       const respuesta = await fetch('/api/deportistas/asistencia', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventoId: entrenamiento.eventoId, estado, motivo }),
+        body: JSON.stringify({ ...objetivo, estado, motivo }),
       })
       const datos = await respuesta.json()
 
@@ -166,7 +170,7 @@ export default function DetalleProximoEntrenamientoModal({
 
       {!puedeResponder && (
         <p className="mt-2 font-body text-xs text-text-secondary">
-          Todavía no puedes confirmar este entrenamiento — estará disponible más cerca de la fecha.
+          Todavía no puedes confirmar este entrenamiento.
         </p>
       )}
 

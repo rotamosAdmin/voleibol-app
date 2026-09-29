@@ -820,12 +820,14 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   (`StatusBadge` tono `exito`), toggle "¿Asistirás?" (`Check`/`CircleX`,
   mismo patrón de botones seleccionables que "Tipo de incidencia" en
   `IncidentForm`) y `FormField` de motivo opcional. Los botones de
-  asistencia y el campo de motivo quedan deshabilitados cuando
-  `entrenamiento.eventoId` es `null` — el entrenamiento todavía no tiene
-  fila en `eventos` (issue #458, análisis abierto: un horario recurrente
-  futuro no se materializa hasta que el entrenador visita su Inicio ese
-  mismo día), así que no hay dónde guardar la respuesta todavía; no se
-  simula un guardado que no persiste nada. "Guardar" llama a
+  asistencia y el campo de motivo solo quedan deshabilitados cuando ni
+  `entrenamiento.eventoId` ni `entrenamiento.horarioPlanificadoId` existen
+  (issue #540, sub-issue del análisis #458): si el entrenamiento todavía no
+  tiene fila en `eventos` (un horario recurrente futuro no se materializaba
+  hasta que el entrenador visitaba su Inicio ese mismo día) pero sí se sabe
+  su `horarioPlanificadoId`+`fecha`, "Guardar" la materializa bajo demanda
+  en la misma transacción en la que se guarda la respuesta — no se simula un
+  guardado que no persiste nada. "Guardar" llama a
   `POST /api/deportistas/asistencia`, que envuelve
   `registrarRespuestaAsistenciaDeportista` (issue #432).
 * public/components/proximoPartido.png / detalleProximoPartido.png

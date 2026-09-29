@@ -97,11 +97,15 @@ capa: `ProximoEntrenamientoCard`/`DetalleProximoEntrenamientoModal`
 (`components/deportista/`, visibles en `/design-system`), con el botón
 "Cómo llegar" ya funcional (`lib/mapas/enlaceComoLlegar.ts`, dirección
 guardada del pabellón) y la confirmación de asistencia contra
-`POST /api/deportistas/asistencia`. Los botones de asistencia quedan
-deshabilitados cuando el entrenamiento todavía no tiene `eventoId` — ver
-issue #458 (análisis abierto) sobre por qué un horario recurrente futuro no
-tiene fila en `eventos` hasta que el entrenador visita su Inicio ese mismo
-día.
+`POST /api/deportistas/asistencia`. Desde la issue #540 (sub-issue del
+análisis #458), los botones de asistencia ya no dependen de que el
+entrenamiento tenga `eventoId`: si todavía no lo tiene (un horario
+recurrente futuro no tiene fila en `eventos` hasta que el entrenador visita
+su Inicio ese mismo día), se materializa bajo demanda
+(`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción en
+la que se guarda la respuesta. Solo quedan deshabilitados si tampoco hay
+`horarioPlanificadoId` (entrenamiento puntual ya cancelado, o fuera de la
+ventana de 6 semanas).
 
 La issue #436 añadió `ProximoPartidoCard`/`DetalleProximoPartidoModal`
 (mismo directorio, mismo criterio de visibilidad en `/design-system`), sobre

@@ -53,6 +53,7 @@ const ENTRENAMIENTO_DEMO_BASE = {
   canchaNombre: null,
   esPuntual: false,
   eventoId: 'demo-evento',
+  horarioPlanificadoId: 'demo-horario',
   respuestaActual: null,
 }
 
@@ -552,6 +553,7 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 esPuntual: false,
                 eventoId: null,
+                horarioPlanificadoId: null,
                 respuestaActual: null,
               }}
             />
@@ -568,6 +570,7 @@ export default function PaginaDesignSystem() {
                 canchaNombre: null,
                 esPuntual: false,
                 eventoId: 'demo-evento',
+                horarioPlanificadoId: null,
                 respuestaActual: { estado: 'confirmado', motivo: null },
               }}
             />

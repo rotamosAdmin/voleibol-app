@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { registrarRespuestaAsistenciaDeportista, type EstadoAsistenciaDeportista } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
+import {
+  registrarRespuestaAsistenciaDeportista,
+  type EstadoAsistenciaDeportista,
+  type ObjetivoAsistencia,
+} from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
 
 const ESTADOS_VALIDOS: EstadoAsistenciaDeportista[] = ['pendiente', 'confirmado', 'rechazado']
 
@@ -14,13 +18,26 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { eventoId, estado, motivo } = await peticion.json()
+  const { eventoId, horarioPlanificadoId, fecha, estado, motivo } = await peticion.json()
 
-  if (!eventoId || !ESTADOS_VALIDOS.includes(estado)) {
-    return NextResponse.json({ error: 'eventoId y estado son obligatorios' }, { status: 400 })
+  if (!ESTADOS_VALIDOS.includes(estado)) {
+    return NextResponse.json({ error: 'estado es obligatorio' }, { status: 400 })
   }
 
-  const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, estado, motivo?.trim() || null)
+  // Issue #540: además de un eventoId ya materializado, se acepta
+  // horarioPlanificadoId+fecha para una ocurrencia futura de un horario
+  // recurrente todavía sin fila en eventos — se materializa antes de
+  // escribir (misma transacción, dentro de registrarRespuestaAsistenciaDeportista).
+  let objetivo: ObjetivoAsistencia
+  if (eventoId) {
+    objetivo = { eventoId }
+  } else if (horarioPlanificadoId && fecha) {
+    objetivo = { horarioPlanificadoId, fecha }
+  } else {
+    return NextResponse.json({ error: 'eventoId, o horarioPlanificadoId y fecha, son obligatorios' }, { status: 400 })
+  }
+
+  const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, objetivo, estado, motivo?.trim() || null)
 
   if (!resultado.ok) {
     return NextResponse.json({ error: resultado.error }, { status: 403 })

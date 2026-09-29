@@ -1,5 +1,6 @@
+import type { PoolClient } from 'pg'
 import { conTransaccion } from './db/conTransaccion'
-import { fechaHoyEnZonaClub, construirFechaHora, construirFechaHoraDeHoy, sumarDias } from './zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from './zonaHoraria'
 
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
 import { notificarIncidencia } from './notificarIncidencia'
@@ -61,6 +62,126 @@ function reformatearSesion(fila: FilaSesionHoy) {
   }
 }
 
+export type ResultadoMaterializacion = {
+  eventoId: string
+  sesionId: string
+  sesionRecienInsertada: boolean
+  estado: 'pendiente' | 'cancelada'
+}
+
+/**
+ * Materializa (evento + sesión) una ocurrencia concreta de un horario
+ * recurrente para una fecha cualquiera — pasado, hoy o futura dentro de la
+ * ventana de 6 semanas de "Próximo entrenamiento"/"Mi semana" (issue #540,
+ * sub-issue de la análisis #458). Extraída de `asegurarSesionesDeHoy`, que
+ * ahora la reutiliza para "hoy"; misma lógica de idempotencia (se apoya en
+ * `eventos_horario_fecha_unica`/`sesiones_evento_id_unica`) y de respeto a
+ * una cancelación pendiente en `horarios_ocurrencias_canceladas`.
+ *
+ * Devuelve `null` si `horarioPlanificadoId` no aplica a `fecha` (día de la
+ * semana distinto, fuera de vigencia, o temporada cerrada — issue #361,
+ * "histórico inmutable") — el llamante decide cómo comunicarlo.
+ *
+ * Debe llamarse dentro de la misma transacción en la que se vaya a escribir
+ * lo que dependa del `eventoId` resultante (p. ej.
+ * `registrarRespuestaAsistenciaDeportista`), de ahí que reciba el `client`
+ * en vez de abrir su propia transacción.
+ */
+export async function materializarOcurrencia(
+  client: PoolClient,
+  horarioPlanificadoId: string,
+  fecha: string
+): Promise<ResultadoMaterializacion | null> {
+  const diaSemana = new Date(`${fecha}T12:00:00`).getDay()
+
+  const { rows: horarioRows } = await client.query<{
+    id: string
+    equipo_id: string
+    cancha_id: string
+    hora_inicio: string
+    duracion_minutos: number | null
+    entrenador_habitual_id: string
+    tipo_liga: string | null
+  }>(
+    `select h.id, h.equipo_id, h.cancha_id, h.hora_inicio, h.duracion_minutos, h.entrenador_habitual_id, eq.tipo_liga
+     from horarios_planificados h
+     join equipos eq on eq.id = h.equipo_id
+     join temporadas tmp on tmp.id = eq.temporada_id
+     where h.id = $1
+       and h.dia_semana = $2
+       and h.vigente_desde <= $3
+       and (h.vigente_hasta is null or h.vigente_hasta >= $3)
+       and tmp.cerrada = false`,
+    [horarioPlanificadoId, diaSemana, fecha]
+  )
+  const horario = horarioRows[0]
+  if (!horario) return null
+
+  const { rows: cancelacionRows } = await client.query<{ motivo: string }>(
+    `select motivo from horarios_ocurrencias_canceladas where fecha = $1 and horario_planificado_id = $2`,
+    [fecha, horario.id]
+  )
+  const motivoCancelacion = cancelacionRows[0]?.motivo ?? null
+
+  const tipoBalon = tipoBalonDeEquipo(horario.tipo_liga)
+  const fechaHoraSesion = construirFechaHora(fecha, horario.hora_inicio.slice(0, 5))
+
+  let balonesRecibidos = 0
+  const estado: 'pendiente' | 'cancelada' = motivoCancelacion ? 'cancelada' : 'pendiente'
+  if (!motivoCancelacion) {
+    const { rows: disponiblesRows } = await client.query<{ disponibles: number }>(
+      'select balones_disponibles_cancha($1, $2) as disponibles',
+      [horario.cancha_id, tipoBalon]
+    )
+    balonesRecibidos = disponiblesRows[0]?.disponibles ?? 0
+  }
+
+  const estadoEvento = motivoCancelacion ? 'cancelado' : 'pendiente'
+  const { rows: eventoInsertado } = await client.query<{ id: string }>(
+    `insert into eventos (
+       horario_planificado_id, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado, motivo_cancelacion
+     ) values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (horario_planificado_id, fecha_hora) do nothing
+     returning id`,
+    [horario.id, horario.equipo_id, horario.cancha_id, fechaHoraSesion, horario.duracion_minutos, estadoEvento, motivoCancelacion]
+  )
+  let eventoId = eventoInsertado[0]?.id
+  if (!eventoId) {
+    const { rows: eventoExistente } = await client.query<{ id: string }>(
+      `select id from eventos where horario_planificado_id = $1 and fecha_hora = $2`,
+      [horario.id, fechaHoraSesion]
+    )
+    eventoId = eventoExistente[0].id
+  }
+
+  const { rows: sesionInsertada } = await client.query<{ id: string }>(
+    `insert into sesiones (
+       evento_id, entrenador_asignado_id, entrenador_real_id,
+       tipo_balon, balones_recibidos, estado
+     ) values ($1, $2, $2, $3, $4, $5)
+     on conflict (evento_id) do nothing
+     returning id`,
+    [eventoId, horario.entrenador_habitual_id, tipoBalon, balonesRecibidos, estado]
+  )
+  const sesionRecienInsertada = Boolean(sesionInsertada[0])
+  let sesionId = sesionInsertada[0]?.id
+  if (!sesionId) {
+    const { rows: sesionExistente } = await client.query<{ id: string }>(`select id from sesiones where evento_id = $1`, [eventoId])
+    sesionId = sesionExistente[0].id
+  }
+
+  // Una vez materializada la ocurrencia (cancelada o no), el override ya no
+  // es la fuente de verdad — se retira para no dejar bookkeeping duplicado.
+  if (motivoCancelacion) {
+    await client.query(`delete from horarios_ocurrencias_canceladas where fecha = $1 and horario_planificado_id = $2`, [
+      fecha,
+      horario.id,
+    ])
+  }
+
+  return { eventoId, sesionId, sesionRecienInsertada, estado }
+}
+
 /**
  * Comprueba los horarios planificados de HOY para este entrenador y, si
  * todavía no existe una sesión generada para alguno de ellos, la crea —
@@ -87,16 +208,8 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
     // vigente_desde/vigente_hasta abiertos — a diferencia del resto de
     // puntos de escritura de este documento, esto no es una acción del
     // usuario que pueda devolver un error, así que se filtra en silencio.
-    const { rows: horarios } = await client.query<{
-      id: string
-      equipo_id: string
-      cancha_id: string
-      hora_inicio: string
-      duracion_minutos: number | null
-      entrenador_habitual_id: string
-      tipo_liga: string | null
-    }>(
-      `select h.id, h.equipo_id, h.cancha_id, h.hora_inicio, h.duracion_minutos, h.entrenador_habitual_id, eq.tipo_liga
+    const { rows: horarios } = await client.query<{ id: string }>(
+      `select h.id
        from horarios_planificados h
        join equipos eq on eq.id = h.equipo_id
        join temporadas tmp on tmp.id = eq.temporada_id
@@ -111,78 +224,10 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
     let incidenciasParaNotificar: string[] = []
 
     if (horarios.length > 0) {
-      const { rows: cancelacionesHoy } = await client.query<{ horario_planificado_id: string; motivo: string }>(
-        `select horario_planificado_id, motivo
-         from horarios_ocurrencias_canceladas
-         where fecha = $1 and horario_planificado_id = any($2::uuid[])`,
-        [fechaISO, horarios.map((h) => h.id)]
-      )
-      const motivoPorHorario = new Map(cancelacionesHoy.map((c) => [c.horario_planificado_id, c.motivo]))
-
       const idsInsertados: string[] = []
       for (const horario of horarios) {
-        const motivoCancelacion = motivoPorHorario.get(horario.id) ?? null
-        const tipoBalon = tipoBalonDeEquipo(horario.tipo_liga)
-        const fechaHoraSesion = construirFechaHoraDeHoy(horario.hora_inicio.slice(0, 5))
-
-        let balonesRecibidos = 0
-        const estado = motivoCancelacion ? 'cancelada' : 'pendiente'
-        if (!motivoCancelacion) {
-          const { rows: disponiblesRows } = await client.query<{ disponibles: number }>(
-            'select balones_disponibles_cancha($1, $2) as disponibles',
-            [horario.cancha_id, tipoBalon]
-          )
-          balonesRecibidos = disponiblesRows[0]?.disponibles ?? 0
-        }
-
-        // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
-        // duracion_minutos/motivo_cancelacion viven en eventos, no en
-        // sesiones — se asegura primero el evento de esta ocurrencia
-        // (idempotente, igual que antes la propia sesión: se apoya en
-        // eventos_horario_fecha_unica) y solo luego la sesión.
-        const estadoEvento = motivoCancelacion ? 'cancelado' : 'pendiente'
-        const { rows: eventoInsertado } = await client.query<{ id: string }>(
-          `insert into eventos (
-             horario_planificado_id, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado, motivo_cancelacion
-           ) values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (horario_planificado_id, fecha_hora) do nothing
-           returning id`,
-          [horario.id, horario.equipo_id, horario.cancha_id, fechaHoraSesion, horario.duracion_minutos, estadoEvento, motivoCancelacion]
-        )
-        let eventoId = eventoInsertado[0]?.id
-        if (!eventoId) {
-          const { rows: eventoExistente } = await client.query<{ id: string }>(
-            `select id from eventos where horario_planificado_id = $1 and fecha_hora = $2`,
-            [horario.id, fechaHoraSesion]
-          )
-          eventoId = eventoExistente[0].id
-        }
-
-        // La deduplicación "no generar dos veces la misma ocurrencia" ya la
-        // hace el insert de eventos de arriba (eventos_horario_fecha_unica);
-        // este ON CONFLICT (evento_id) es solo para no duplicar la sesión si
-        // esta llamada llega a coincidir con otra que ya insertó la suya
-        // para ese mismo evento (sesiones_evento_id_unica).
-        const { rows: insertado } = await client.query<{ id: string }>(
-          `insert into sesiones (
-             evento_id, entrenador_asignado_id, entrenador_real_id,
-             tipo_balon, balones_recibidos, estado
-           ) values ($1, $2, $2, $3, $4, $5)
-           on conflict (evento_id) do nothing
-           returning id`,
-          [eventoId, horario.entrenador_habitual_id, tipoBalon, balonesRecibidos, estado]
-        )
-        if (insertado[0]) idsInsertados.push(insertado[0].id)
-      }
-
-      // Una vez materializada la sesión de hoy (cancelada o no), el override
-      // ya no es la fuente de verdad — se retira para no dejar bookkeeping
-      // duplicado.
-      if (motivoPorHorario.size > 0) {
-        await client.query(
-          `delete from horarios_ocurrencias_canceladas where fecha = $1 and horario_planificado_id = any($2::uuid[])`,
-          [fechaISO, [...motivoPorHorario.keys()]]
-        )
+        const resultado = await materializarOcurrencia(client, horario.id, fechaISO)
+        if (resultado?.sesionRecienInsertada) idsInsertados.push(resultado.sesionId)
       }
 
       // Si al generarse alguna de estas sesiones el trigger de la base de

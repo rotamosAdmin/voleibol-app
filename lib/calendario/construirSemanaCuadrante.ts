@@ -244,6 +244,12 @@ export function entradasRecurrentesDelDia(
         // #458): un horario recurrente futuro no tiene fila en `eventos`
         // hasta que el entrenador visita su Inicio ese mismo día.
         eventoId: sesionMaterializada?.evento_id ?? null,
+        // Issue #540: id del horario_planificado de esta ocurrencia (a
+        // diferencia de `horarioId` de más abajo, disponible siempre, no
+        // solo en modo `paraAcciones`) — permite a deportista/familia
+        // materializar bajo demanda una ocurrencia sin eventoId todavía al
+        // confirmar asistencia.
+        horarioPlanificadoId: h.id,
       }
 
       if (!paraAcciones) return base

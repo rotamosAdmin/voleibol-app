@@ -25,6 +25,14 @@ export type ProximoEntrenamientoDeportista = {
    */
   eventoId: string | null
   /**
+   * Id del horario_planificado de esta ocurrencia recurrente — `null` para
+   * un entrenamiento puntual, que siempre tiene `eventoId` ya (issue #540).
+   * Junto con `fecha`, permite materializar la ocurrencia bajo demanda al
+   * confirmar asistencia cuando `eventoId` es `null` todavía, en vez de
+   * dejar los botones deshabilitados hasta el mismo día.
+   */
+  horarioPlanificadoId: string | null
+  /**
    * Respuesta de asistencia ya guardada por el propio deportista para este
    * evento (issue #437), si la hay — permite precargar el toggle/motivo del
    * modal y mostrar un `StatusBadge` en la tarjeta en vez de partir siempre
@@ -119,6 +127,7 @@ export async function obtenerProximoEntrenamientoDeportista(
           canchaNombre: e.canchaNombre ?? null,
           esPuntual: false,
           eventoId: e.eventoId,
+          horarioPlanificadoId: e.horarioPlanificadoId,
         }
       })
   )
@@ -143,6 +152,7 @@ export async function obtenerProximoEntrenamientoDeportista(
         canchaNombre: s.cancha_nombre,
         esPuntual: true,
         eventoId: s.evento_id,
+        horarioPlanificadoId: null,
       }
     })
 
@@ -167,6 +177,7 @@ export async function obtenerProximoEntrenamientoDeportista(
     canchaNombre: proximo.canchaNombre,
     esPuntual: proximo.esPuntual,
     eventoId: proximo.eventoId,
+    horarioPlanificadoId: proximo.horarioPlanificadoId,
     respuestaActual,
   }
 }

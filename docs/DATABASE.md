@@ -72,7 +72,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
-| asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe para un horario recurrente todavía no materializado (ver issue #458). Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales |
+| asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe todavía para una ocurrencia futura de un horario recurrente sin materializar; desde la issue #540, `registrarRespuestaAsistenciaDeportista()` acepta también `horario_planificado_id`+`fecha` y materializa esa ocurrencia (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción, justo antes del `insert` — los partidos siempre tienen `evento_id` ya (se crea al dar de alta el partido), así que solo "Próximo entrenamiento"/"Mi semana" usan este fallback. Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales |
 | mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Leída por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (issue #432) para la tarjeta "Mensaje del entrenador" (issue #440); escrita por `lib/entrenador/gestionarMensajeEquipo.ts` (issue #440, `/entrenador/mensaje`) — sin histórico: si ya hay un mensaje vigente para el equipo, guardar lo actualiza en el sitio en vez de insertar uno nuevo |
 | mensajes_equipo_lecturas | Marca de lectura por deportista de un `mensajes_equipo` (issue #440): único `(mensaje_id, usuario_id)`, `leido_en` es la primera lectura (`INSERT ... ON CONFLICT DO NOTHING`). Escrita por `lib/deportista/marcarMensajeEntrenadorLeido.ts` a través de `POST /api/deportistas/mensaje-leido`, desde `MensajeEntrenadorCard` |
 
@@ -268,6 +268,24 @@ PostgREST"), la única barrera de permisos es código: antes de escribir en
 que el evento pertenece a un equipo donde el llamante tiene alta activa en
 `equipo_deportistas` (mismo criterio ya aceptado para `competiciones`/
 `clasificaciones`, épica #356).
+
+**Issue #540 (sub-issue del análisis #458):** `lib/generarSesiones.ts` expone
+`materializarOcurrencia(client, horarioPlanificadoId, fecha)`, extraída del
+bucle de `asegurarSesionesDeHoy` (que ahora la reutiliza para "hoy") para
+poder materializar (evento + sesión) una ocurrencia de cualquier fecha
+dentro de la ventana de 6 semanas de "Próximo entrenamiento"/"Mi semana",
+no solo la de hoy. `registrarRespuestaAsistenciaDeportista()` la llama con
+el mismo `client` de su propia transacción cuando recibe
+`horarioPlanificadoId`+`fecha` en vez de `eventoId`, así que materialización
+y respuesta de asistencia se confirman o se deshacen juntas. Si la
+ocurrencia ya tenía una cancelación pendiente en
+`horarios_ocurrencias_canceladas`, se materializa igualmente (en estado
+`cancelada`, mismo criterio que `asegurarSesionesDeHoy`) pero la respuesta
+de asistencia se rechaza con error — no tiene sentido confirmar/rechazar
+asistencia a un entrenamiento ya cancelado. Si la materialización crea una
+incidencia de `conflicto_horario` (mismo trigger
+`comprobar_conflicto_al_generar_sesion` que ya dispara `asegurarSesionesDeHoy`),
+se notifica al gestor de material por email igual que en ese otro flujo.
 
 ---
 
