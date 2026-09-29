@@ -74,8 +74,19 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
         </span>
       </div>
 
-      <div className="mt-4 flex items-center justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <div className="flex flex-col items-center gap-1">
+      {/*
+       * Issue #520: filas de ancho libre + `items-center` dejaban que el
+       * nombre de equipo más largo empujara su columna a envolver en varias
+       * líneas y, con nombres cortos, a que una columna más alta desalineara
+       * verticalmente los escudos de la otra (cada columna se centraba en su
+       * propia altura, no en la fila). Columnas de ancho fijo + `items-start`
+       * alinean siempre los escudos arriba, y el marcador en su propia caja
+       * de la altura del escudo (`h-12`) con `whitespace-nowrap` evita que
+       * "3 - 0" se parta en dos líneas cuando el nombre largo comprimía el
+       * espacio disponible.
+       */}
+      <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
+        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
           {escudoPropioSrc && !escudoPropioFallo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -89,16 +100,18 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
               <Shield size={22} strokeWidth={1.75} />
             </span>
           )}
-          <span className="font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
+          <span className="text-center font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
         </div>
-        {haySets ? (
-          <span className={`font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
-            {partido.setsFavor} - {partido.setsContra}
-          </span>
-        ) : (
-          <span className="font-body text-xs font-medium text-text-secondary">vs</span>
-        )}
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex h-12 shrink-0 items-center">
+          {haySets ? (
+            <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+              {partido.setsFavor} - {partido.setsContra}
+            </span>
+          ) : (
+            <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
+          )}
+        </div>
+        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
           {escudoRivalSrc && !escudoRivalFallo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -112,7 +125,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
               <Shield size={22} strokeWidth={1.75} />
             </span>
           )}
-          <span className="font-body text-xs font-medium text-ink">{partido.rival}</span>
+          <span className="text-center font-body text-xs font-medium text-ink">{partido.rival}</span>
         </div>
       </div>
 
