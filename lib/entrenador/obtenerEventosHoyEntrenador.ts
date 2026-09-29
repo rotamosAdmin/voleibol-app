@@ -1,0 +1,148 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+
+export type PartidoHoyEntrenador = {
+  id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  jornada: string | null
+  competicion: string | null
+  estado: string
+  fecha_hora: string
+  equipo_nombre: string
+  equipo_tipo_liga: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+}
+
+export type SesionComoSegundoEntrenador = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  estado: string
+  motivo_cancelacion: string | null
+  horario_planificado_id: string | null
+  horario_fusionado_con_id: string | null
+  equipos: { nombre: string; tipo_liga: string | null }
+  canchas: { nombre: string | null; pabellones: { nombre: string | null } }
+  entrenador_real: { nombre: string } | null
+}
+
+export type EventosHoyEntrenador = {
+  /** Sesiones de hoy donde el usuario es entrenador asignado o real (`asegurarSesionesDeHoy`, ya materializa lo que falte). */
+  sesiones: Awaited<ReturnType<typeof asegurarSesionesDeHoy>>
+  /** Partidos de hoy asignados a este entrenador (`partidos.entrenador_id`), sin filtrar por estado. */
+  partidosHoy: PartidoHoyEntrenador[]
+  /** Sesiones de hoy de equipos donde es entrenador secundario, excluidas las ya presentes en `sesiones`. */
+  sesionesComoSegundo: SesionComoSegundoEntrenador[]
+}
+
+/**
+ * Entrenamientos y partidos de hoy del entrenador (issue #508, `getTodayEvents`)
+ * — bundle único que reemplaza las tres consultas que antes vivían inline en
+ * `app/entrenador/page.tsx` (partidos de hoy y sesiones "como segundo
+ * entrenador"), reutilizando `asegurarSesionesDeHoy` sin tocarla (ya cubría
+ * la parte de entrenamientos propios antes de esta issue). El filtrado por
+ * `mostrarTodas`/finalizados sigue siendo responsabilidad de la pantalla.
+ */
+export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<EventosHoyEntrenador> {
+  const sesiones = await asegurarSesionesDeHoy(usuarioId)
+  const { fechaISO } = fechaHoyEnZonaClub()
+  const inicioHoy = construirFechaHora(fechaISO, '00:00')
+  const inicioManana = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
+
+  const partidosHoy = await conTransaccion(async (client) => {
+    const { rows } = await client.query<PartidoHoyEntrenador>(
+      `select
+         p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+         e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where p.entrenador_id = $1
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
+      [usuarioId, inicioHoy, inicioManana]
+    )
+    return rows
+  }, usuarioId)
+
+  const { equiposComoSegundo, sesionesComoSegundoRaw } = await conTransaccion(async (client) => {
+    const { rows: equipos } = await client.query<{ id: string }>(
+      'select id from equipos where entrenador_secundario_id = $1',
+      [usuarioId]
+    )
+
+    if (equipos.length === 0) return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: [] as any[] }
+
+    const { rows } = await client.query(
+      `select
+         s.id, e.fecha_hora, e.duracion_minutos, s.estado, e.motivo_cancelacion, e.horario_planificado_id,
+         h.fusionado_con_id as horario_fusionado_con_id,
+         eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         prp.nombre as entrenador_real_nombre
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       left join horarios_planificados h on h.id = e.horario_planificado_id
+       left join usuarios pru on pru.id = s.entrenador_real_id
+       left join personas prp on prp.id = pru.persona_id
+       where e.equipo_id = any($1::uuid[])
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
+      [equipos.map((e) => e.id), inicioHoy, inicioManana]
+    )
+    return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: rows }
+  }, usuarioId)
+
+  let sesionesComoSegundo: SesionComoSegundoEntrenador[] = []
+  if (equiposComoSegundo.length > 0) {
+    const idsYaVistos = new Set(sesiones.map((s: any) => s.id))
+
+    const data: SesionComoSegundoEntrenador[] = sesionesComoSegundoRaw.map((fila: any) => ({
+      id: fila.id,
+      fecha_hora: fila.fecha_hora,
+      duracion_minutos: fila.duracion_minutos,
+      estado: fila.estado,
+      motivo_cancelacion: fila.motivo_cancelacion,
+      horario_planificado_id: fila.horario_planificado_id,
+      horario_fusionado_con_id: fila.horario_fusionado_con_id,
+      equipos: { nombre: fila.equipo_nombre, tipo_liga: fila.equipo_tipo_liga },
+      canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
+      entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
+    }))
+
+    const candidatas = data.filter((s) => !idsYaVistos.has(s.id))
+
+    // Igual que en asegurarSesionesDeHoy(): una cancelada solo se sigue
+    // mostrando (con opción de deshacer) mientras nadie más haya ocupado ya
+    // el hueco.
+    const canceladas = candidatas.filter((s) => s.estado === 'cancelada')
+    const huecoLibrePorSesion = new Map<string, boolean>()
+    if (canceladas.length > 0) {
+      // Secuencial (no Promise.all): una única conexión `pg` no admite
+      // consultas concurrentes sobre el mismo `client`.
+      await conTransaccion(async (client) => {
+        for (const s of canceladas) {
+          const { rows } = await client.query<{ sigue_en_conflicto: boolean }>(
+            'select sesion_sigue_en_conflicto($1) as sigue_en_conflicto',
+            [s.id]
+          )
+          huecoLibrePorSesion.set(s.id, !rows[0]?.sigue_en_conflicto)
+        }
+      }, usuarioId)
+    }
+
+    sesionesComoSegundo = candidatas.filter((s) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
+  }
+
+  return { sesiones, partidosHoy, sesionesComoSegundo }
+}

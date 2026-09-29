@@ -1,10 +1,9 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CalendarDays } from 'lucide-react'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
+import { obtenerEventosHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
@@ -33,7 +32,11 @@ export default async function PaginaEntrenador({
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
-  const sesiones = await asegurarSesionesDeHoy(usuarioId)
+  // Issue #508: entrenamientos + partidos de hoy y sesiones "como segundo
+  // entrenador" vienen ahora de un único servicio (antes, tres consultas
+  // inline en esta página).
+  const { sesiones, partidosHoy: partidosHoyRaw, sesionesComoSegundo: sesionesComoSegundoSinFiltrar } =
+    await obtenerEventosHoyEntrenador(usuarioId)
 
   const visiblesPorDefecto = sesiones.filter((s: any) => s.estado !== 'finalizada')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
@@ -45,24 +48,6 @@ export default async function PaginaEntrenador({
   // entrenador se mezclan en la misma línea de tiempo que sus
   // entrenamientos — mismo criterio de ocultar "finalizado" por defecto que
   // ya aplica visiblesPorDefecto arriba.
-  const partidosHoyRaw = await conTransaccion(async (client) => {
-    const { rows } = await client.query(
-      `select
-         p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
-         e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
-       where p.entrenador_id = $1
-         and e.fecha_hora >= $2 and e.fecha_hora < $3
-       order by e.fecha_hora`,
-      [usuarioId, construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
-    )
-    return rows
-  }, usuarioId)
   const partidosHoy = mostrarTodas ? partidosHoyRaw : partidosHoyRaw.filter((p: any) => p.estado !== 'finalizado')
   const hayOcultosHoy = hayFinalizadosOcultos || (!mostrarTodas && partidosHoyRaw.length > partidosHoy.length)
   const fechaLarga = new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', {
@@ -74,80 +59,9 @@ export default async function PaginaEntrenador({
   })
   const fechaCapitalizada = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)
 
-  const { equiposComoSegundo, sesionesComoSegundoRaw } = await conTransaccion(async (client) => {
-    const { rows: equipos } = await client.query<{ id: string }>(
-      'select id from equipos where entrenador_secundario_id = $1',
-      [usuarioId]
-    )
-
-    if (equipos.length === 0) return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: [] as any[] }
-
-    const { rows } = await client.query(
-      `select
-         s.id, e.fecha_hora, e.duracion_minutos, s.estado, e.motivo_cancelacion, e.horario_planificado_id,
-         h.fusionado_con_id as horario_fusionado_con_id,
-         eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-         prp.nombre as entrenador_real_nombre
-       from sesiones s
-       join eventos e on e.id = s.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
-       left join horarios_planificados h on h.id = e.horario_planificado_id
-       left join usuarios pru on pru.id = s.entrenador_real_id
-       left join personas prp on prp.id = pru.persona_id
-       where e.equipo_id = any($1::uuid[])
-         and e.fecha_hora >= $2 and e.fecha_hora < $3
-       order by e.fecha_hora`,
-      [equipos.map((e) => e.id), construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
-    )
-    return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: rows }
-  }, usuarioId)
-
-  let sesionesComoSegundo: any[] = []
-  if (equiposComoSegundo.length > 0) {
-    const idsYaVistos = new Set(sesiones.map((s: any) => s.id))
-
-    const data = sesionesComoSegundoRaw.map((fila: any) => ({
-      id: fila.id,
-      fecha_hora: fila.fecha_hora,
-      duracion_minutos: fila.duracion_minutos,
-      estado: fila.estado,
-      motivo_cancelacion: fila.motivo_cancelacion,
-      horario_planificado_id: fila.horario_planificado_id,
-      horario_fusionado_con_id: fila.horario_fusionado_con_id,
-      equipos: { nombre: fila.equipo_nombre, tipo_liga: fila.equipo_tipo_liga },
-      canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
-      entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,
-    }))
-
-    const candidatas = data.filter((s: any) => !idsYaVistos.has(s.id))
-
-    // Igual que en asegurarSesionesDeHoy(): una cancelada solo se sigue
-    // mostrando (con opción de deshacer) mientras nadie más haya ocupado ya
-    // el hueco.
-    const canceladas = candidatas.filter((s: any) => s.estado === 'cancelada')
-    const huecoLibrePorSesion = new Map<string, boolean>()
-    if (canceladas.length > 0) {
-      // Secuencial (no Promise.all): una única conexión `pg` no admite
-      // consultas concurrentes sobre el mismo `client`.
-      await conTransaccion(async (client) => {
-        for (const s of canceladas) {
-          const { rows } = await client.query<{ sigue_en_conflicto: boolean }>(
-            'select sesion_sigue_en_conflicto($1) as sigue_en_conflicto',
-            [s.id]
-          )
-          huecoLibrePorSesion.set(s.id, !rows[0]?.sigue_en_conflicto)
-        }
-      }, usuarioId)
-    }
-
-    sesionesComoSegundo = candidatas.filter((s: any) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
-    if (!mostrarTodas) {
-      sesionesComoSegundo = sesionesComoSegundo.filter((s: any) => s.estado !== 'finalizada')
-    }
-  }
+  const sesionesComoSegundo = mostrarTodas
+    ? sesionesComoSegundoSinFiltrar
+    : sesionesComoSegundoSinFiltrar.filter((s) => s.estado !== 'finalizada')
 
   // Issue #261: dos sesiones de hoy cuyo horario está fusionado (issue #259)
   // se presentan como una única tarjeta — se elige como "principal" la de
