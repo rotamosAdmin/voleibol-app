@@ -38,6 +38,14 @@ import { borrarUsuarioDePrueba } from './seedUsuarios'
  * una sesión para este equipo justo entre el borrado de `sesiones` y el de
  * `equipos`. Borrar el horario primero corta la fuente antes de tiempo;
  * el reintento cubre el resto de la ventana de carrera.
+ *
+ * Issue #507: `mensajes_equipo` ya no tiene `equipo_id` propio (vive en la
+ * tabla puente `mensajes_equipo_destinatarios`, que sí cae en cascada al
+ * borrar el equipo) — sin este borrado explícito, el contenido del mensaje
+ * se quedaría huérfano en la tabla, la misma acumulación de basura que
+ * motivó la #296. Solo se borra si no lo comparte con otro equipo todavía
+ * vivo (`not exists` sobre cualquier otro destinatario); si lo comparte, el
+ * equipo que falte por borrar se encarga en su propio turno.
  */
 export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
   const intentosMaximos = 3
@@ -53,6 +61,15 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
         // con borrar eventos.
         await client.query('delete from eventos where equipo_id = $1', [equipoId])
         await client.query('delete from equipo_deportistas where equipo_id = $1', [equipoId])
+        await client.query(
+          `delete from mensajes_equipo
+            where id in (select mensaje_id from mensajes_equipo_destinatarios where equipo_id = $1)
+              and not exists (
+                select 1 from mensajes_equipo_destinatarios d2
+                 where d2.mensaje_id = mensajes_equipo.id and d2.equipo_id != $1
+              )`,
+          [equipoId]
+        )
         await client.query('delete from equipos where id = $1', [equipoId])
       })
       return

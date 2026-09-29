@@ -22,16 +22,28 @@ async function crearMensajeDePrueba(opciones: {
   expiraEn?: string | null
   activo?: boolean
 }): Promise<void> {
-  const { error } = await admin.from('mensajes_equipo').insert({
-    equipo_id: opciones.equipoId,
-    entrenador_id: opciones.entrenadorId ?? null,
-    titulo: opciones.titulo ?? `Mensaje de prueba ${randomUUID()}`,
-    contenido: 'Contenido de prueba',
-    publicado_en: opciones.publicadoEn ?? new Date().toISOString(),
-    expira_en: opciones.expiraEn ?? null,
-    activo: opciones.activo ?? true,
-  })
-  if (error) throw new Error(`No se pudo crear el mensaje de prueba: ${error.message}`)
+  const { data, error } = await admin
+    .from('mensajes_equipo')
+    .insert({
+      entrenador_id: opciones.entrenadorId ?? null,
+      titulo: opciones.titulo ?? `Mensaje de prueba ${randomUUID()}`,
+      contenido: 'Contenido de prueba',
+      publicado_en: opciones.publicadoEn ?? new Date().toISOString(),
+      expira_en: opciones.expiraEn ?? null,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el mensaje de prueba: ${error?.message}`)
+
+  // `activo: false` simula un mensaje sin destinatario (issue #507: la
+  // "actividad" ya no es una columna de mensajes_equipo, es la propia
+  // existencia de la fila en mensajes_equipo_destinatarios).
+  if (opciones.activo ?? true) {
+    const { error: errorDestinatario } = await admin
+      .from('mensajes_equipo_destinatarios')
+      .insert({ equipo_id: opciones.equipoId, mensaje_id: data.id })
+    if (errorDestinatario) throw new Error(`No se pudo vincular el mensaje de prueba: ${errorDestinatario.message}`)
+  }
 }
 
 describe('obtenerMensajeEntrenadorDeportista', () => {
@@ -39,12 +51,16 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     expect(await obtenerMensajeEntrenadorDeportista([])).toBeNull()
   })
 
-  it('devuelve el mensaje activo y vigente más reciente', async () => {
-    const equipoId = await crearEquipoDePrueba()
-    await crearMensajeDePrueba({ equipoId, titulo: 'Antiguo', publicadoEn: new Date(Date.now() - 60_000).toISOString() })
-    await crearMensajeDePrueba({ equipoId, titulo: 'Reciente', publicadoEn: new Date().toISOString() })
+  it('devuelve el mensaje activo y vigente más reciente entre los equipos del deportista', async () => {
+    // Un equipo tiene como mucho un destinatario activo a la vez (issue
+    // #507): dos mensajes "a la vez" solo se pueden representar con dos
+    // equipos distintos, y el deportista pertenece a ambos.
+    const equipoAntiguo = await crearEquipoDePrueba()
+    const equipoReciente = await crearEquipoDePrueba()
+    await crearMensajeDePrueba({ equipoId: equipoAntiguo, titulo: 'Antiguo', publicadoEn: new Date(Date.now() - 60_000).toISOString() })
+    await crearMensajeDePrueba({ equipoId: equipoReciente, titulo: 'Reciente', publicadoEn: new Date().toISOString() })
 
-    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoAntiguo, equipoReciente])
 
     expect(mensaje?.titulo).toBe('Reciente')
   })

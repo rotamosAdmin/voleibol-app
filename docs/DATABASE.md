@@ -73,7 +73,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
 | asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe todavía para una ocurrencia futura de un horario recurrente sin materializar; desde la issue #540, `registrarRespuestaAsistenciaDeportista()` acepta también `horario_planificado_id`+`fecha` y materializa esa ocurrencia (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción, justo antes del `insert` — los partidos siempre tienen `evento_id` ya (se crea al dar de alta el partido), así que solo "Próximo entrenamiento"/"Mi semana" usan este fallback. Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales |
-| mensajes_equipo | Comunicaciones del cuerpo técnico a un equipo (issue #431), con vigencia (`publicado_en`/`expira_en`/`activo`). Leída por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (issue #432) para la tarjeta "Mensaje del entrenador" (issue #440); escrita por `lib/entrenador/gestionarMensajeEquipo.ts` (issue #440, `/entrenador/mensaje`) — sin histórico: si ya hay un mensaje vigente para el equipo, guardar lo actualiza en el sitio en vez de insertar uno nuevo |
+| mensajes_equipo | Contenido de una comunicación del cuerpo técnico (issue #431), con vigencia (`publicado_en`/`expira_en`). Desde la issue #507, el equipo (o equipos) destinatarios viven en `mensajes_equipo_destinatarios`, no en esta tabla. Leída por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (issue #432) para la tarjeta "Mensaje del entrenador" (issue #440); escrita por `lib/entrenador/gestionarMensajeEquipo.ts` (issue #440, `/entrenador/mensaje`) — sin histórico: si ya hay un mensaje vigente para el equipo y no está compartido con otro, guardar lo actualiza en el sitio en vez de insertar uno nuevo |
+| mensajes_equipo_destinatarios | Relación muchos-a-muchos entre `mensajes_equipo` y `equipos` (issue #507): `equipo_id` es la propia PRIMARY KEY, así que un equipo tiene como mucho un comunicado activo a la vez, garantizado por la base de datos — la existencia de la fila ES el estado "activo para ese equipo". Sin columna `activo` |
 | mensajes_equipo_lecturas | Marca de lectura por deportista de un `mensajes_equipo` (issue #440): único `(mensaje_id, usuario_id)`, `leido_en` es la primera lectura (`INSERT ... ON CONFLICT DO NOTHING`). Escrita por `lib/deportista/marcarMensajeEntrenadorLeido.ts` a través de `POST /api/deportistas/mensaje-leido`, desde `MensajeEntrenadorCard` |
 
 `personas`, `persona_roles`, `equipos`, `pabellones`, `temporadas`,
@@ -255,9 +256,25 @@ deportista_id)`: una sola respuesta de asistencia por deportista y evento.
 `deportista_id` referencia `usuarios(id)`, no `personas(id)` — mismo criterio
 que el resto de columnas que identifican a "quien" (ver más abajo,
 "Identidad del usuario actual"). `mensajes_equipo.entrenador_id` es nullable
-con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`);
-`mensajes_equipo.equipo_id` es `NOT NULL` con `ON DELETE CASCADE` porque un
-mensaje no tiene sentido sin su equipo.
+con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`).
+
+**Issue #507 (épica #506):** evoluciona `mensajes_equipo` de "un mensaje
+pertenece a un único equipo" a una relación muchos-a-muchos con `equipos` a
+través de `mensajes_equipo_destinatarios` (`equipo_id`/`mensaje_id`), para
+poder difundir un mismo comunicado a varios equipos. `equipo_id` es la
+propia PRIMARY KEY de esa tabla (no hay columna `activo`): la existencia de
+la fila ES el estado "activo para ese equipo", así que un equipo no puede
+tener más de un comunicado activo a la vez, garantizado por la base de
+datos — antes de esta issue, `mensajes_equipo.equipo_id`/`activo` solo lo
+garantizaban por convención de `guardarMensajeEquipo()` (actualizar en el
+sitio en vez de insertar). Sin histórico (igual que #440): publicar un
+comunicado nuevo para un equipo libera su fila de destinatario anterior, y
+si el mensaje que perdía ese destinatario se queda sin ninguno, se borra
+por huérfano. Un equipo que comparta comunicado con otro y no forme parte
+de una republicación nueva conserva el suyo sin cambios — por eso
+`guardarMensajeEquipo()` solo actualiza el contenido en el sitio cuando el
+mensaje vigente no está compartido con ningún otro equipo; si lo está,
+inserta uno nuevo en vez de mutar el compartido.
 
 **Issue #432:** primer consumo real de ambas tablas, desde `lib/deportista/`
 (capa de datos del dashboard del deportista, épica #430) — todavía sin

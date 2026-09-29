@@ -39,20 +39,23 @@ async function comprobarEsEntrenadorDelEquipo(client: PoolClient, usuarioId: str
  * `obtenerMensajeEntrenadorDeportista`), para precargar el formulario de
  * edición — issue #440. `null` si no hay ninguno o si el usuario no es
  * entrenador de ese equipo.
+ *
+ * Desde la issue #507 (modelo N:M), un equipo tiene como mucho una fila en
+ * `mensajes_equipo_destinatarios` (PK = equipo_id): el filtro de vigencia
+ * sigue haciendo falta porque esa fila puede apuntar a un mensaje ya
+ * expirado que todavía no se ha sustituido.
  */
 export async function obtenerMensajeVigenteEquipo(usuarioId: string, equipoId: string): Promise<MensajeVigenteEquipo | null> {
   return conTransaccion(async (client) => {
     if (!(await comprobarEsEntrenadorDelEquipo(client, usuarioId, equipoId))) return null
 
     const { rows } = await client.query(
-      `select id, titulo, contenido, expira_en
-         from mensajes_equipo
-        where equipo_id = $1
-          and activo = true
-          and publicado_en <= now()
-          and (expira_en is null or expira_en > now())
-        order by publicado_en desc
-        limit 1`,
+      `select m.id, m.titulo, m.contenido, m.expira_en
+         from mensajes_equipo_destinatarios d
+         join mensajes_equipo m on m.id = d.mensaje_id
+        where d.equipo_id = $1
+          and m.publicado_en <= now()
+          and (m.expira_en is null or m.expira_en > now())`,
       [equipoId]
     )
     if (rows.length === 0) return null
@@ -67,9 +70,22 @@ export type ResultadoGuardarMensajeEquipo = { ok: true; id: string } | { ok: fal
 /**
  * Crea o actualiza el mensaje vigente del equipo (issue #440). Sin
  * histórico todavía (decisión explícita de la issue): si ya hay un mensaje
- * vigente, esta llamada lo actualiza en el sitio en vez de insertar uno
- * nuevo y dejar el anterior huérfano con `activo = true`; si no hay
- * ninguno, inserta uno.
+ * vigente y no está compartido con ningún otro equipo, esta llamada lo
+ * actualiza en el sitio en vez de insertar uno nuevo y dejar el anterior
+ * huérfano; en cualquier otro caso, inserta uno.
+ *
+ * Desde la issue #507 (modelo N:M): "actualizar en el sitio" solo es seguro
+ * cuando el mensaje vigente no tiene más destinatarios que este equipo — si
+ * lo compartiera con otro equipo (publicación multiequipo, todavía sin UI
+ * pero ya soportada por el modelo), mutar su contenido cambiaría también lo
+ * que ve ese otro equipo, rompiendo el aislamiento por equipo acordado. Por
+ * eso, si el vigente está compartido, este equipo se desvincula de él
+ * (liberando su fila en `mensajes_equipo_destinatarios`, la PK es
+ * `equipo_id`) y se inserta un mensaje nuevo solo para él; si el vigente ya
+ * no tiene ningún destinatario tras desvincularlo (no estaba compartido, o
+ * ya no había ninguno vigente), se borra por huérfano — mismo criterio "sin
+ * histórico". Esto no toca el mensaje vigente de ningún otro equipo, aunque
+ * lo compartiera con el anterior de este.
  *
  * `expiraFecha` llega como fecha (`YYYY-MM-DD`, "vigente hasta el final de
  * ese día") desde el formulario — se convierte con `construirFechaHora` al
@@ -89,17 +105,17 @@ export async function guardarMensajeEquipo(
     const expiraEn = datos.expiraFecha ? construirFechaHora(sumarDias(datos.expiraFecha, 1), '00:00') : null
 
     const { rows: vigente } = await client.query(
-      `select id from mensajes_equipo
-        where equipo_id = $1
-          and activo = true
-          and publicado_en <= now()
-          and (expira_en is null or expira_en > now())
-        order by publicado_en desc
-        limit 1`,
+      `select m.id,
+              (select count(*) from mensajes_equipo_destinatarios where mensaje_id = m.id) as num_destinatarios
+         from mensajes_equipo_destinatarios d
+         join mensajes_equipo m on m.id = d.mensaje_id
+        where d.equipo_id = $1
+          and m.publicado_en <= now()
+          and (m.expira_en is null or m.expira_en > now())`,
       [datos.equipoId]
     )
 
-    if (vigente.length > 0) {
+    if (vigente.length > 0 && Number(vigente[0].num_destinatarios) === 1) {
       const { rows } = await client.query(
         `update mensajes_equipo
             set titulo = $1, contenido = $2, expira_en = $3
@@ -110,12 +126,32 @@ export async function guardarMensajeEquipo(
       return { ok: true, id: rows[0].id }
     }
 
-    const { rows } = await client.query(
-      `insert into mensajes_equipo (equipo_id, entrenador_id, titulo, contenido, expira_en)
-       values ($1, $2, $3, $4, $5)
-       returning id`,
-      [datos.equipoId, usuarioId, datos.titulo, datos.contenido, expiraEn]
+    const { rows: anterior } = await client.query(
+      `delete from mensajes_equipo_destinatarios where equipo_id = $1 returning mensaje_id`,
+      [datos.equipoId]
     )
-    return { ok: true, id: rows[0].id }
+    if (anterior.length > 0) {
+      await client.query(
+        `delete from mensajes_equipo
+          where id = $1
+            and not exists (select 1 from mensajes_equipo_destinatarios where mensaje_id = $1)`,
+        [anterior[0].mensaje_id]
+      )
+    }
+
+    const { rows } = await client.query(
+      `insert into mensajes_equipo (entrenador_id, titulo, contenido, expira_en)
+       values ($1, $2, $3, $4)
+       returning id`,
+      [usuarioId, datos.titulo, datos.contenido, expiraEn]
+    )
+    const mensajeId = rows[0].id
+
+    await client.query(
+      `insert into mensajes_equipo_destinatarios (equipo_id, mensaje_id) values ($1, $2)`,
+      [datos.equipoId, mensajeId]
+    )
+
+    return { ok: true, id: mensajeId }
   }, usuarioId)
 }

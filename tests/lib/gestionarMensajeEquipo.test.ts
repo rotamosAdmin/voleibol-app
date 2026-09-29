@@ -88,8 +88,43 @@ describe('guardarMensajeEquipo / obtenerMensajeVigenteEquipo', () => {
     const vigente = await obtenerMensajeVigenteEquipo(entrenadorId, equipoId)
     expect(vigente?.titulo).toBe('Segundo')
 
-    const { data: filas } = await admin.from('mensajes_equipo').select('id').eq('equipo_id', equipoId)
-    expect(filas).toHaveLength(1)
+    const { data: destinatarios } = await admin.from('mensajes_equipo_destinatarios').select('mensaje_id').eq('equipo_id', equipoId)
+    expect(destinatarios).toHaveLength(1)
+  })
+
+  it('si el mensaje vigente está compartido con otro equipo, guardar no lo muta: crea uno nuevo solo para este equipo', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoA = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoC = await crearEquipoDePrueba()
+
+    const { data: compartido } = await admin
+      .from('mensajes_equipo')
+      .insert({ titulo: 'Comunicado compartido', contenido: 'Contenido' })
+      .select('id')
+      .single()
+    await admin.from('mensajes_equipo_destinatarios').insert([
+      { equipo_id: equipoA, mensaje_id: compartido!.id },
+      { equipo_id: equipoC, mensaje_id: compartido!.id },
+    ])
+
+    const resultado = await guardarMensajeEquipo(entrenadorId, {
+      equipoId: equipoA,
+      titulo: 'Solo para A',
+      contenido: 'Contenido nuevo',
+      expiraFecha: null,
+    })
+    expect(resultado.ok).toBe(true)
+
+    // El equipo C conserva el comunicado compartido original, intacto.
+    const { data: mensajeCompartido } = await admin.from('mensajes_equipo').select('titulo').eq('id', compartido!.id).single()
+    expect(mensajeCompartido?.titulo).toBe('Comunicado compartido')
+    const { data: destinatariosC } = await admin.from('mensajes_equipo_destinatarios').select('mensaje_id').eq('equipo_id', equipoC)
+    expect(destinatariosC).toEqual([{ mensaje_id: compartido!.id }])
+
+    // El equipo A ve un mensaje nuevo, distinto del compartido.
+    const vigenteA = await obtenerMensajeVigenteEquipo(entrenadorId, equipoA)
+    expect(vigenteA?.titulo).toBe('Solo para A')
+    expect(vigenteA?.id).not.toBe(compartido!.id)
   })
 
   it('acepta una fecha límite y la convierte al inicio del día siguiente', async () => {

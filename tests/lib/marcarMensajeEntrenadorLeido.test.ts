@@ -17,10 +17,14 @@ async function crearEquipoDePrueba(): Promise<string> {
 async function crearMensajeDePrueba(equipoId: string): Promise<string> {
   const { data, error } = await admin
     .from('mensajes_equipo')
-    .insert({ equipo_id: equipoId, titulo: 'Aviso', contenido: 'Contenido de prueba' })
+    .insert({ titulo: 'Aviso', contenido: 'Contenido de prueba' })
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear el mensaje de prueba: ${error?.message}`)
+  const { error: errorDestinatario } = await admin
+    .from('mensajes_equipo_destinatarios')
+    .insert({ equipo_id: equipoId, mensaje_id: data.id })
+  if (errorDestinatario) throw new Error(`No se pudo vincular el mensaje de prueba: ${errorDestinatario.message}`)
   return data.id as string
 }
 
