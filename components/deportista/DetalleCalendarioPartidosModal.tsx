@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Clock, Hash, MapPin, Shield } from 'lucide-r
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import EmptyState from '@/components/ui/EmptyState'
-import { claseTipoLiga, etiquetaDe, TIPOS_LIGA } from '@/lib/clasificacionEquipos'
+import { claseTipoLiga, claveTipoPartido, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
@@ -32,7 +32,12 @@ type DetalleCalendarioPartidosModalProps = {
  * badge de cada fila (decisión explícita del usuario, ver docs/DESIGN.md
  * §"Deportista (épica #430)"): "Todos" + un tab por cada `tipoLiga` presente
  * entre los partidos del deportista (`SegmentTabs` variante `pildora`, ya
- * usada así en el propio mockup con "Todos" resaltado en verde).
+ * usada así en el propio mockup con "Todos" resaltado en verde). Issue #538:
+ * la clave/etiqueta de cada tab (y el filtro) pasan por
+ * `claveTipoPartido`/`etiquetaTipoPartido` en vez de `tipoLiga` a pelo — con
+ * competición sincronizada enlazada, agrupa por su `tipoCompeticion` real,
+ * así que un equipo en dos competiciones distintas (mismo `tipoLiga`) ya
+ * aparece como dos tabs separados en vez de mezclarse en uno solo.
  *
  * Navegación por mes ("< Septiembre 2025 >"): sin componente reutilizable
  * para esto (`WeekSelector` es semánticamente de semanas, con aria-labels
@@ -68,12 +73,16 @@ export default function DetalleCalendarioPartidosModal({ partidos, onCerrar, sol
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
 
   const partidosBase = soloResultados ? partidos.filter((p) => p.estado === 'finalizado') : partidos
-  const tiposPresentes = Array.from(new Set(partidosBase.map((p) => p.tipoLiga).filter((t): t is string => !!t)))
-  const pestanas = [{ id: 'todos', etiqueta: 'Todos' }, ...tiposPresentes.map((t) => ({ id: t, etiqueta: etiquetaDe(TIPOS_LIGA, t) }))]
+  const gruposPresentes = new Map<string, string>()
+  for (const p of partidosBase) {
+    const clave = claveTipoPartido(p)
+    if (clave && !gruposPresentes.has(clave)) gruposPresentes.set(clave, etiquetaTipoPartido(p))
+  }
+  const pestanas = [{ id: 'todos', etiqueta: 'Todos' }, ...Array.from(gruposPresentes, ([id, etiqueta]) => ({ id, etiqueta }))]
 
   const partidosDelMes = partidosBase
     .filter((p) => mesDe(p.fechaHora) === mesActivo)
-    .filter((p) => pestanaActiva === 'todos' || p.tipoLiga === pestanaActiva)
+    .filter((p) => pestanaActiva === 'todos' || claveTipoPartido(p) === pestanaActiva)
 
   return (
     <Modal onCerrar={onCerrar}>
@@ -188,8 +197,10 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
               {haySets ? `${partido.setsFavor} - ${partido.setsContra}` : '- - -'}
             </span>
           )}
-          <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
-            {etiquetaDe(TIPOS_LIGA, partido.tipoLiga)}
+          <span
+            className={`max-w-[8rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
+          >
+            {etiquetaTipoPartido(partido)}
           </span>
         </div>
         <p className="truncate font-body text-sm text-ink">

@@ -28,6 +28,28 @@ export function etiquetaDe<T extends { valor: string; etiqueta: string }>(
   return lista.find((item) => item.valor === valor)?.etiqueta ?? '—'
 }
 
+export type PartidoConTipoDeCompeticion = { tipoLiga: string | null; tipoCompeticion?: string | null }
+
+/**
+ * Etiqueta del badge de tipo de un partido (issue #538): si está enlazado a
+ * una competición sincronizada con tipo propio (FMVB "Federadas"/"Copa CAM",
+ * RFEVB "Competiciones Nacionales"...) se usa ese tipo en vez del tipo de
+ * liga genérico del equipo — antes, un mismo equipo en dos competiciones
+ * distintas mostraba la misma etiqueta ("Federado") en ambas, sin forma de
+ * distinguirlas. Sin ese dato (partido manual/amistoso, o proveedor sin el
+ * concepto), se mantiene el criterio anterior (`etiquetaDe(TIPOS_LIGA, ...)`).
+ * El color del badge sigue viniendo de `claseTipoLiga(tipoLiga)` en ambos
+ * casos — no hay paleta para tipos de competición arbitrarios.
+ */
+export function etiquetaTipoPartido(partido: PartidoConTipoDeCompeticion): string {
+  return partido.tipoCompeticion || etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
+}
+
+/** Clave de agrupación equivalente a `etiquetaTipoPartido` (issue #538), para las pestañas de `DetalleCalendarioPartidosModal` — `null` si el partido no tiene ninguno de los dos datos. */
+export function claveTipoPartido(partido: PartidoConTipoDeCompeticion): string | null {
+  return partido.tipoCompeticion || partido.tipoLiga
+}
+
 // Un color distinto por tipo de liga, para las etiquetas de colores que
 // se ven en el cuadrante, la lista de equipos, etc. Mismo mapeo de tono
 // que coloresTipoLiga() más abajo (techdebt #405: antes usaba clases

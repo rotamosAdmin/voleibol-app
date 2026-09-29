@@ -5,7 +5,7 @@ import { Check, CircleX, Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { CATEGORIAS, TIPOS_LIGA, claseTipoLiga, etiquetaDe } from '@/lib/clasificacionEquipos'
+import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 
@@ -24,12 +24,15 @@ type DetalleProximoPartidoModalProps = {
  * criterio que `DetalleProximoEntrenamientoModal` (issue #435).
  *
  * El badge de tipo (mockup: pastilla verde "Liga") y la fila "Tipo" de
- * "Información del partido" reutilizan `tipoLiga`/`claseTipoLiga`/
- * `TIPOS_LIGA` de `lib/clasificacionEquipos.ts` en vez del texto literal del
- * mockup — mismo criterio ya fijado por el usuario para
- * `BloqueProximosPartidos` (issue #382, docs/DESIGN.md §"Resumen"): "Liga"
- * no es una distinción que exista en `partidos`, y el tipo de liga real del
- * equipo sí.
+ * "Información del partido" reutilizan `tipoLiga`/`claseTipoLiga` de
+ * `lib/clasificacionEquipos.ts` en vez del texto literal del mockup — mismo
+ * criterio ya fijado por el usuario para `BloqueProximosPartidos` (issue
+ * #382, docs/DESIGN.md §"Resumen"): "Liga" no es una distinción que exista
+ * en `partidos`, y el tipo de liga real del equipo sí. Issue #538: el texto
+ * (`etiquetaTipoPartido`) prefiere el `tipoCompeticion` real de la
+ * competición sincronizada enlazada al partido, si la hay, sobre ese tipo de
+ * liga genérico — mismo criterio que `DetallePartidoJugadoModal`/
+ * `CalendarioPartidosCard`; el color del badge sigue viniendo de `tipoLiga`.
  *
  * El mockup muestra los escudos reales de ambos equipos — issue #460: solo
  * disponibles cuando el partido viene de una competición sincronizada
@@ -83,7 +86,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
   const enlaceMaps = partido.esLocal
     ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
     : enlaceComoLlegar(partido.direccion, partido.lugar)
-  const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
+  const etiquetaTipo = etiquetaTipoPartido(partido)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
 
   const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
@@ -138,8 +141,10 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
           </p>
         </div>
 
-        <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
-          {etiquetaTipoLiga}
+        <span
+          className={`max-w-[9rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
+        >
+          {etiquetaTipo}
         </span>
       </div>
 
@@ -209,7 +214,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
         <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
         <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
-        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipoLiga} />
+        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
         {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>

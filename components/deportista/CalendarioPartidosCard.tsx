@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react'
 import { ChevronRight, Clock, Hash, MapPin } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
-import { claseTipoLiga, etiquetaDe, TIPOS_LIGA } from '@/lib/clasificacionEquipos'
+import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
@@ -72,10 +72,15 @@ const ALTURA_FILA_EXTRA_PX = 20
  * `BloqueProximosPartidos` (issue #481: el mock la establece rellena, no con
  * el mismo fondo que la tarjeta). El
  * badge de tipo (mockup: "Liga"/"Amistoso") reutiliza `tipoLiga` del equipo
- * (`claseTipoLiga`/`TIPOS_LIGA`) en vez de esa distinción literal — no existe
- * en `partidos` (decisión explícita del usuario, mismo criterio ya fijado
- * para `ProximoPartidoCard`/`BloqueProximosPartidos`/`DetalleProximoPartidoModal`,
- * ver docs/DESIGN.md §"Deportista (épica #430)").
+ * (`claseTipoLiga`) en vez de esa distinción literal — no existe en
+ * `partidos` (decisión explícita del usuario, mismo criterio ya fijado para
+ * `ProximoPartidoCard`/`BloqueProximosPartidos`/`DetalleProximoPartidoModal`,
+ * ver docs/DESIGN.md §"Deportista (épica #430)"). El texto del badge (issue
+ * #538, `etiquetaTipoPartido`) prefiere el `tipoCompeticion` real de la
+ * competición sincronizada enlazada, si la hay, sobre esa etiqueta genérica
+ * — necesario para distinguir entre sí partidos de un mismo equipo que
+ * compite en más de una competición; el color sigue viniendo de `tipoLiga`
+ * en cualquier caso.
  *
  * Regla de la propia issue #444 ("solo tiene sentido si existe calendario de
  * partidos... si no lo hay, aparecerán solo los resultados históricos"):
@@ -229,8 +234,10 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
         )}
       </div>
 
-      <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
-        {etiquetaDe(TIPOS_LIGA, partido.tipoLiga)}
+      <span
+        className={`max-w-[8rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
+      >
+        {etiquetaTipoPartido(partido)}
       </span>
     </button>
   )
