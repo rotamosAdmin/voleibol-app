@@ -29,6 +29,7 @@ const CLASIFICACION: ClasificacionDeEquipo = {
       partidosGanados: 3,
       partidosPerdidos: 0,
       clubIdExterno: '21',
+      proveedorCode: 'fmvb',
     },
     {
       equipoId: null,
@@ -39,6 +40,7 @@ const CLASIFICACION: ClasificacionDeEquipo = {
       partidosGanados: 2,
       partidosPerdidos: 1,
       clubIdExterno: null,
+      proveedorCode: null,
     },
   ],
 }
@@ -82,7 +84,7 @@ describe('ClasificacionCard', () => {
 
     const imagenes = container.querySelectorAll('img')
     expect(imagenes).toHaveLength(1)
-    expect(imagenes[0]).toHaveAttribute('src', '/api/escudos/21')
+    expect(imagenes[0]).toHaveAttribute('src', '/api/escudos/fmvb/21')
   })
 
   // Issue #516: con más alto disponible del que necesitan 5 filas, la
@@ -97,6 +99,7 @@ describe('ClasificacionCard', () => {
       partidosGanados: 10 - i,
       partidosPerdidos: i,
       clubIdExterno: null,
+      proveedorCode: null,
     }))
     const clasificacion: ClasificacionDeEquipo = { ...CLASIFICACION, filas: ocho }
     // Cabecera 28px + 7 filas de 36px = 280px.
@@ -119,6 +122,7 @@ describe('ClasificacionCard', () => {
       partidosGanados: 10 - i,
       partidosPerdidos: i,
       clubIdExterno: null,
+      proveedorCode: null,
     }))
     const clasificacion: ClasificacionDeEquipo = { ...CLASIFICACION, filas: ocho }
     // Cabecera 28px + 3 filas de 36px = 136px -> solo caben 3, el propio (8º) queda fuera.

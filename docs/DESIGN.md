@@ -857,9 +857,11 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   manuales/amistosos, sin grupo que mostrar. El mockup muestra los escudos
   reales de ambos equipos — issue #460: se muestran solo cuando el partido
   viene de una competición sincronizada (`partidos.origen = 'sincronizado'`)
-  y FMVB dio el id de club de ambos equipos (`club_id_externo`/
-  `rival_club_id_externo`), vía `GET /api/escudos/[clubIdExterno]` (proxy de
-  `FMVBAdapter.obtenerEscudoFMVB`, docs/ARCHITECTURE.md); en partidos
+  y el proveedor dio el id de club de ambos equipos (`club_id_externo`/
+  `rival_club_id_externo`) y su propio código (`proveedorCode`, issue #505),
+  vía `GET /api/escudos/[proveedor]/[clubIdExterno]` (proxy de
+  `FMVBAdapter.obtenerEscudoFMVB`/`RFEVBAdapter.obtenerEscudoRFEVB`,
+  docs/ARCHITECTURE.md); en partidos
   manuales/amistosos, o si la imagen falla al cargar (`onError`), se
   mantiene el icono `Shield` neutro en vez de simular un escudo que no
   existe. Este modal no lleva recuadro de mapa embebido (a diferencia del de
@@ -966,9 +968,12 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   en vez del texto literal gendered del mockup ("Colocadora", "Líbero"…) —
   mismo criterio inclusivo ya fijado en ese catálogo. Sin escudo por equipo
   en el modelo de datos: se reutiliza el del club, vía el proxy
-  `/api/escudos/[clubIdExterno]` con `FMVB_CLUB_ID` (mismo mecanismo que
-  `ClasificacionCard`/`DetalleProximoPartidoModal`, issues #460/#477/#479),
-  con `clubes.escudo_url` como respaldo manual si no hay `FMVB_CLUB_ID` —
+  `/api/escudos/[proveedor]/[clubIdExterno]` con la variable de club del
+  proveedor de la competición enlazada de este equipo (`FMVB_CLUB_ID`/
+  `RFEVB_CLUB_ID`, issue #505) — mismo mecanismo que
+  `ClasificacionCard`/`DetalleProximoPartidoModal` (issues #460/#477/#479),
+  con `clubes.escudo_url` como respaldo manual si no hay competición
+  enlazada de un proveedor con escudo, o su variable no está configurada —
   coherente con que solo existe un club — si el proyecto pasa a
   multi-club de verdad habrá que revisar. Un deportista puede tener alta
   activa en más de un equipo (convocatorias puntuales); sin mockup que

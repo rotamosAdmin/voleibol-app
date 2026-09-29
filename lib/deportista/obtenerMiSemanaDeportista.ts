@@ -104,11 +104,13 @@ export async function obtenerMiSemanaDeportista(
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo,
+         pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join competiciones c on c.id = p.competicion_id
+       left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        where e.equipo_id = any($1::uuid[])
@@ -209,6 +211,7 @@ export async function obtenerMiSemanaDeportista(
       origen: p.origen,
       clubIdExterno: p.club_id_externo,
       rivalClubIdExterno: p.rival_club_id_externo,
+      proveedorCode: p.proveedor_code,
       respuestaActual: null,
       cancelado: p.estado === 'cancelado',
     })

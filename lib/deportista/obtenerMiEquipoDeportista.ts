@@ -1,5 +1,17 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 
+// Id del club propio en el sistema de cada proveedor con escudo (issue
+// #505) — misma variable de entorno que ya usa su adaptador
+// (`FMVBAdapter`/`RFEVBAdapter`) para filtrar local/visitante, reutilizada
+// aquí para construir la URL del proxy de escudos. `undefined` (no `null`)
+// para un proveedor sin escudo (manual/csv) o sin la variable configurada,
+// para poder usar `??` con el respaldo de `clubes.escudo_url`.
+function escudoDelClubPropio(proveedorCode: string | undefined): string | undefined {
+  const idClub =
+    proveedorCode === 'fmvb' ? process.env.FMVB_CLUB_ID : proveedorCode === 'rfevb' ? process.env.RFEVB_CLUB_ID : undefined
+  return idClub ? `/api/escudos/${proveedorCode}/${idClub}` : undefined
+}
+
 export type JugadorDeMiEquipo = {
   personaId: string
   nombre: string
@@ -37,11 +49,19 @@ export type MiEquipoDeportista = {
  * `equipoIds` (ya viene ordenado por nombre desde `obtenerFichaDeportista`).
  *
  * El escudo es el del club (no hay escudo por equipo en el modelo de datos):
- * si `FMVB_CLUB_ID` está configurado se usa el proxy `/api/escudos/[clubIdExterno]`
- * (mismo mecanismo que `ClasificacionCard`/`DetalleProximoPartidoModal`,
- * issues #460/#477 — antes de la #479 esta pantalla era la única que no lo
- * usaba), con `clubes.escudo_url` como respaldo manual si no hay
- * `FMVB_CLUB_ID` (p. ej. clubes sin competición sincronizada). El grupo no vive en `equipos`
+ * si el equipo tiene una competición enlazada de un proveedor con escudo
+ * (`fmvb`/`rfevb`) y su variable de entorno de club (`FMVB_CLUB_ID`/
+ * `RFEVB_CLUB_ID`) está configurada, se usa el proxy
+ * `/api/escudos/[proveedor]/[clubIdExterno]` (mismo mecanismo que
+ * `ClasificacionCard`/`DetalleProximoPartidoModal`, issues #460/#477/#505),
+ * con `clubes.escudo_url` como respaldo manual en cualquier otro caso (sin
+ * competición enlazada, proveedor sin escudo, o variable de entorno sin
+ * configurar). Issue #505 (antes solo existía FMVB): a diferencia de la
+ * versión anterior, ya no basta con que `FMVB_CLUB_ID` esté configurado en
+ * el entorno — tiene que ser el proveedor de la competición real de este
+ * equipo, o un club con equipos en varias federaciones mostraría siempre el
+ * escudo de la primera que se configurase, sin importar en cuál compite
+ * cada equipo. El grupo no vive en `equipos`
  * sino en `competiciones.grupo` (vía `competiciones.equipo_id`, mismo
  * origen que `obtenerClasificaciones`) — a diferencia de
  * `obtenerProximoPartidoDeportista` no hay un partido concreto que
@@ -83,10 +103,16 @@ export async function obtenerMiEquipoDeportista(
     if (equipoRows.length === 0) return null
     const equipo = equipoRows[0]
 
-    const { rows: grupoRows } = await client.query<{ grupo: string | null }>(
-      `select grupo from competiciones where equipo_id = $1 order by grupo nulls last limit 1`,
+    const { rows: competicionRows } = await client.query<{ grupo: string | null; proveedor_code: string }>(
+      `select c.grupo, pc.code as proveedor_code
+         from competiciones c
+         join proveedores_competicion pc on pc.id = c.proveedor_id
+        where c.equipo_id = $1
+        order by c.grupo nulls last
+        limit 1`,
       [equipoId]
     )
+    const competicion = competicionRows[0] ?? null
 
     const { rows: jugadoresRows } = await client.query<{
       id: string
@@ -145,8 +171,8 @@ export async function obtenerMiEquipoDeportista(
       categoria: equipo.categoria,
       genero: equipo.genero,
       tipoLiga: equipo.tipo_liga,
-      grupo: grupoRows[0]?.grupo ?? null,
-      escudoUrl: process.env.FMVB_CLUB_ID ? `/api/escudos/${process.env.FMVB_CLUB_ID}` : equipo.escudo_url,
+      grupo: competicion?.grupo ?? null,
+      escudoUrl: escudoDelClubPropio(competicion?.proveedor_code) ?? equipo.escudo_url,
       jugadores,
       cuerpoTecnico,
     }

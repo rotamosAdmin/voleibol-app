@@ -33,11 +33,12 @@ type DetalleProximoPartidoModalProps = {
  *
  * El mockup muestra los escudos reales de ambos equipos — issue #460: solo
  * disponibles cuando el partido viene de una competición sincronizada
- * (`partido.origen === 'sincronizado'`) y FMVB nos dio el id de club de
- * ambos equipos (`clubIdExterno`/`rivalClubIdExterno`, vía el proxy
- * `/api/escudos/[clubIdExterno]`, issue #460). En partidos manuales/amistosos,
- * o si la imagen falla al cargar (p. ej. FMVB caído), se mantiene el icono
- * `Shield` neutro de siempre en vez de simular un escudo que no existe.
+ * (`partido.origen === 'sincronizado'`) y el proveedor nos dio el id de club
+ * de ambos equipos (`clubIdExterno`/`rivalClubIdExterno`) y su propio código
+ * (`proveedorCode`, issue #505 — antes solo existía FMVB), vía el proxy
+ * `/api/escudos/[proveedor]/[clubIdExterno]`. En partidos manuales/amistosos,
+ * o si la imagen falla al cargar (p. ej. la federación caída), se mantiene
+ * el icono `Shield` neutro de siempre en vez de simular un escudo que no existe.
  *
  * Issue #437 (decisión explícita del usuario): el modal ya tiene el mismo
  * toggle confirmado/rechazado (`Check`/`CircleX`) + `FormField` de motivo +
@@ -85,9 +86,11 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
   const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
 
-  const esSincronizado = partido.origen === 'sincronizado'
-  const escudoPropioSrc = esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.clubIdExterno}` : null
-  const escudoRivalSrc = esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.rivalClubIdExterno}` : null
+  const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
+  const escudoPropioSrc =
+    esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.clubIdExterno}` : null
+  const escudoRivalSrc =
+    esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.rivalClubIdExterno}` : null
 
   async function guardar() {
     if (!estado) return

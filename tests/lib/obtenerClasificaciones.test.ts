@@ -132,4 +132,16 @@ describe('obtenerClasificaciones', () => {
     expect(filas.find((f) => f.equipoNombre === 'Con escudo')?.clubIdExterno).toBe('21')
     expect(filas.find((f) => f.equipoNombre === 'Sin escudo')?.clubIdExterno).toBeNull()
   })
+
+  // Issue #505: proveedorCode viaja por fila junto a clubIdExterno, para
+  // poder construir /api/escudos/[proveedor]/[clubIdExterno].
+  it('expone proveedorCode por fila, el code del proveedor de la competición', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId)
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Fila', posicion: 1, puntos: 10 })
+
+    const resultado = await obtenerClasificaciones([equipoId])
+
+    expect(resultado[0].filas[0].proveedorCode).toBe('manual')
+  })
 })

@@ -30,17 +30,21 @@ async function crearEquipoDePrueba(opciones: {
 
 // Sembrado por la migración de la #357 — mismo helper que
 // tests/lib/obtenerProximoPartidoDeportista.test.ts.
-async function obtenerProveedorManualId(): Promise<string> {
-  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
-  if (error || !data) throw new Error(`No se pudo obtener el proveedor 'manual' sembrado: ${error?.message}`)
+async function obtenerProveedorId(code: string): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', code).single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor '${code}' sembrado: ${error?.message}`)
   return data.id as string
 }
 
-async function crearCompeticionDePrueba(equipoId: string, grupo: string | null): Promise<string> {
-  const proveedorId = await obtenerProveedorManualId()
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  grupo: string | null,
+  proveedorCode = 'manual'
+): Promise<string> {
+  const proveedorId = await obtenerProveedorId(proveedorCode)
   const { data, error } = await admin
     .from('competiciones')
-    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: `manual-${randomUUID()}`, grupo })
+    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: `${proveedorCode}-${randomUUID()}`, grupo })
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
@@ -112,9 +116,9 @@ describe('obtenerMiEquipoDeportista', () => {
     expect(miEquipo).toMatchObject({ categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado' })
   })
 
-  it('sin FMVB_CLUB_ID, el escudo es el respaldo manual del club único (no hay escudo por equipo)', async () => {
+  it('sin competición enlazada, el escudo es el respaldo manual del club único (no hay escudo por equipo)', async () => {
     const original = process.env.FMVB_CLUB_ID
-    delete process.env.FMVB_CLUB_ID
+    process.env.FMVB_CLUB_ID = '21'
     try {
       const equipoId = await crearEquipoDePrueba()
       const { data: club } = await admin.from('clubes').select('escudo_url').single()
@@ -123,19 +127,60 @@ describe('obtenerMiEquipoDeportista', () => {
 
       expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
     } finally {
-      if (original !== undefined) process.env.FMVB_CLUB_ID = original
+      if (original === undefined) delete process.env.FMVB_CLUB_ID
+      else process.env.FMVB_CLUB_ID = original
     }
   })
 
-  it('con FMVB_CLUB_ID, el escudo es el del proxy de escudos (issue #479)', async () => {
+  it('con competición enlazada a fmvb y FMVB_CLUB_ID configurado, el escudo es el del proxy de escudos (issue #479)', async () => {
     const original = process.env.FMVB_CLUB_ID
     process.env.FMVB_CLUB_ID = '21'
     try {
       const equipoId = await crearEquipoDePrueba()
+      await crearCompeticionDePrueba(equipoId, null, 'fmvb')
 
       const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
 
-      expect(miEquipo!.escudoUrl).toBe('/api/escudos/21')
+      expect(miEquipo!.escudoUrl).toBe('/api/escudos/fmvb/21')
+    } finally {
+      if (original === undefined) delete process.env.FMVB_CLUB_ID
+      else process.env.FMVB_CLUB_ID = original
+    }
+  })
+
+  // Issue #505: con competición enlazada a rfevb y RFEVB_CLUB_ID configurado,
+  // el escudo es el del proxy de escudos con proveedor rfevb.
+  it('con competición enlazada a rfevb y RFEVB_CLUB_ID configurado, el escudo es el del proxy de escudos', async () => {
+    const original = process.env.RFEVB_CLUB_ID
+    process.env.RFEVB_CLUB_ID = '9371'
+    try {
+      const equipoId = await crearEquipoDePrueba()
+      await crearCompeticionDePrueba(equipoId, null, 'rfevb')
+
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+
+      expect(miEquipo!.escudoUrl).toBe('/api/escudos/rfevb/9371')
+    } finally {
+      if (original === undefined) delete process.env.RFEVB_CLUB_ID
+      else process.env.RFEVB_CLUB_ID = original
+    }
+  })
+
+  // Issue #505: un club con equipos en varias federaciones no debe mostrar
+  // siempre el escudo de la primera que se configure — tiene que ser el
+  // proveedor de la competición real de este equipo. Antes de la #505,
+  // FMVB_CLUB_ID por sí solo ya bastaba, sin mirar la competición.
+  it('con FMVB_CLUB_ID configurado pero competición enlazada a rfevb (sin RFEVB_CLUB_ID), cae al respaldo manual', async () => {
+    const original = process.env.FMVB_CLUB_ID
+    process.env.FMVB_CLUB_ID = '21'
+    try {
+      const equipoId = await crearEquipoDePrueba()
+      await crearCompeticionDePrueba(equipoId, null, 'rfevb')
+      const { data: club } = await admin.from('clubes').select('escudo_url').single()
+
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+
+      expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
     } finally {
       if (original === undefined) delete process.env.FMVB_CLUB_ID
       else process.env.FMVB_CLUB_ID = original

@@ -48,10 +48,12 @@ type ClasificacionCardProps = {
  * Reutiliza `obtenerClasificaciones` (issue #363) tal cual — sin lib nueva.
  *
  * Escudo por equipo (issue #477, corrige la #442): cada fila pinta el
- * escudo real vía el proxy `/api/escudos/[clubIdExterno]` (issue #460)
- * cuando el proveedor da id de club (`FilaClasificacion.clubIdExterno`,
- * FMVBAdapter); si no hay id, o la imagen falla al cargar, se mantiene el
- * icono `Shield` neutro — mismo patrón que `DetalleProximoPartidoModal`.
+ * escudo real vía el proxy `/api/escudos/[proveedor]/[clubIdExterno]`
+ * (issue #460, generalizada a más de un proveedor en la #505) cuando el
+ * proveedor da id de club y su propio código (`FilaClasificacion.clubIdExterno`/
+ * `proveedorCode`, FMVBAdapter/RFEVBAdapter); si falta alguno, o la imagen
+ * falla al cargar, se mantiene el icono `Shield` neutro — mismo patrón que
+ * `DetalleProximoPartidoModal`.
  *
  * Issue #516: el recorte a los 5 primeros ya no es un límite fijo. Desde
  * que la fila "Mi equipo"/Clasificación sincroniza su alto con la columna
@@ -189,7 +191,7 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
               <td className={`rounded-l-lg py-2 pl-2 ${claseTexto}`}>{fila.posicion ?? '—'}</td>
               <td className={`py-2 ${claseTexto}`}>
                 <span className="flex min-w-0 items-center gap-2">
-                  <EscudoEquipo clubIdExterno={fila.clubIdExterno} />
+                  <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} />
                   <span className="truncate">{fila.equipoNombre}</span>
                 </span>
               </td>
@@ -214,13 +216,14 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
 /**
  * Escudo de una fila de clasificación (issue #477) — mismo patrón que los
  * escudos de `DetalleProximoPartidoModal` (issue #460): proxy
- * `/api/escudos/[clubIdExterno]` con fallback a un icono `Shield` neutro
- * cuando no hay id de club (ManualAdapter/CSVAdapter) o la imagen falla.
+ * `/api/escudos/[proveedor]/[clubIdExterno]` (issue #505) con fallback a un
+ * icono `Shield` neutro cuando falta el id de club o el proveedor
+ * (ManualAdapter/CSVAdapter) o la imagen falla.
  */
-function EscudoEquipo({ clubIdExterno }: { clubIdExterno: string | null }) {
+function EscudoEquipo({ clubIdExterno, proveedorCode }: { clubIdExterno: string | null; proveedorCode: string | null }) {
   const [fallo, setFallo] = useState(false)
 
-  if (!clubIdExterno || fallo) {
+  if (!clubIdExterno || !proveedorCode || fallo) {
     return (
       <span className="flex h-5 w-5 shrink-0 items-center justify-center text-text-secondary" aria-hidden="true">
         <Shield size={16} strokeWidth={1.75} />
@@ -230,7 +233,7 @@ function EscudoEquipo({ clubIdExterno }: { clubIdExterno: string | null }) {
 
   return (
     <img
-      src={`/api/escudos/${clubIdExterno}`}
+      src={`/api/escudos/${proveedorCode}/${clubIdExterno}`}
       alt=""
       className="h-5 w-5 shrink-0 rounded object-contain"
       onError={() => setFallo(true)}
