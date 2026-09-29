@@ -152,6 +152,7 @@ export async function obtenerMiSemanaDeportista(
         canchaNombre: e.canchaNombre ?? null,
         esPuntual: false,
         eventoId: e.eventoId,
+        horarioPlanificadoId: e.horarioPlanificadoId,
         respuestaActual: null,
         cancelado: e.cancelada,
       })
@@ -180,6 +181,7 @@ export async function obtenerMiSemanaDeportista(
       canchaNombre: s.cancha_nombre,
       esPuntual: true,
       eventoId: s.evento_id,
+      horarioPlanificadoId: null,
       respuestaActual: null,
       cancelado: s.estado === 'cancelada',
     })

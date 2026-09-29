@@ -47,7 +47,7 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
     const eventoId = await crearEventoDePrueba(equipoId)
     const usuarioId = await crearDeportistaDePrueba(equipoId)
 
-    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, 'confirmado')
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { eventoId }, 'confirmado')
 
     expect(resultado.ok).toBe(true)
     if (resultado.ok) {
@@ -61,8 +61,8 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
     const eventoId = await crearEventoDePrueba(equipoId)
     const usuarioId = await crearDeportistaDePrueba(equipoId)
 
-    await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, 'confirmado')
-    const segunda = await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, 'rechazado', 'Lesión')
+    await registrarRespuestaAsistenciaDeportista(usuarioId, { eventoId }, 'confirmado')
+    const segunda = await registrarRespuestaAsistenciaDeportista(usuarioId, { eventoId }, 'rechazado', 'Lesión')
 
     expect(segunda.ok).toBe(true)
     if (segunda.ok) {
@@ -84,7 +84,7 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
     const eventoId = await crearEventoDePrueba(equipoDelEvento)
     const usuarioId = await crearDeportistaDePrueba(otroEquipo)
 
-    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, 'confirmado')
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { eventoId }, 'confirmado')
 
     expect(resultado.ok).toBe(false)
   })
@@ -94,8 +94,145 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
     const eventoId = await crearEventoDePrueba(equipoId)
     const usuarioId = await crearDeportistaDePrueba(equipoId, { fechaBaja: '2020-01-01' })
 
-    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, eventoId, 'confirmado')
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { eventoId }, 'confirmado')
 
     expect(resultado.ok).toBe(false)
+  })
+})
+
+describe('registrarRespuestaAsistenciaDeportista — fallback horarioPlanificadoId+fecha (issue #540)', () => {
+  async function crearCanchaDePrueba(): Promise<string> {
+    const pabellonId = randomUUID()
+    const canchaId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
+    limpieza.pabellon(pabellonId)
+    return canchaId
+  }
+
+  async function crearEntrenadorDePrueba(): Promise<string> {
+    const usuarioId = await crearPerfilDePrueba(`entrenador-540-${randomUUID()}@test.local`)
+    limpieza.usuario(usuarioId)
+    return usuarioId
+  }
+
+  // Fecha futura dentro de la ventana de 6 semanas, con el mismo día de la
+  // semana que hoy (para que dia_semana del horario de prueba coincida).
+  function fechaFuturaMismoDiaSemana(): string {
+    const fecha = new Date()
+    fecha.setDate(fecha.getDate() + 14)
+    return fecha.toISOString().slice(0, 10)
+  }
+
+  async function crearHorarioDePrueba(datos: { equipoId: string; canchaId: string; entrenadorHabitualId: string; fecha: string }): Promise<string> {
+    const diaSemana = new Date(`${datos.fecha}T12:00:00`).getDay()
+    const { data, error } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: datos.equipoId,
+        cancha_id: datos.canchaId,
+        entrenador_habitual_id: datos.entrenadorHabitualId,
+        dia_semana: diaSemana,
+        hora_inicio: '17:00',
+        duracion_minutos: 90,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+    if (error || !data) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
+    return data.id as string
+  }
+
+  it('materializa la ocurrencia y registra la respuesta', async () => {
+    const fecha = fechaFuturaMismoDiaSemana()
+    const canchaId = await crearCanchaDePrueba()
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: entrenadorId, fecha })
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'confirmado')
+
+    expect(resultado.ok).toBe(true)
+    if (resultado.ok) {
+      expect(resultado.respuesta.estado).toBe('confirmado')
+    }
+
+    const { data: evento } = await admin.from('eventos').select('id').eq('horario_planificado_id', horarioId).maybeSingle()
+    expect(evento).toBeTruthy()
+  })
+
+  it('una segunda llamada no duplica el evento ni la sesión materializados', async () => {
+    const fecha = fechaFuturaMismoDiaSemana()
+    const canchaId = await crearCanchaDePrueba()
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: entrenadorId, fecha })
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+
+    await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'confirmado')
+    await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'rechazado', 'Lesión')
+
+    const { data: eventos } = await admin.from('eventos').select('id').eq('horario_planificado_id', horarioId)
+    expect(eventos).toHaveLength(1)
+
+    const { data: asistencias } = await admin.from('asistencias_evento').select('id, estado').eq('evento_id', eventos![0].id)
+    expect(asistencias).toHaveLength(1)
+    expect(asistencias![0].estado).toBe('rechazado')
+  })
+
+  it('rechaza sin materializar si el deportista no pertenece al equipo del horario', async () => {
+    const fecha = fechaFuturaMismoDiaSemana()
+    const canchaId = await crearCanchaDePrueba()
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoDelHorario = await crearEquipoDePrueba()
+    const otroEquipo = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId: equipoDelHorario, canchaId, entrenadorHabitualId: entrenadorId, fecha })
+    const usuarioId = await crearDeportistaDePrueba(otroEquipo)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'confirmado')
+
+    expect(resultado.ok).toBe(false)
+    const { data: evento } = await admin.from('eventos').select('id').eq('horario_planificado_id', horarioId).maybeSingle()
+    expect(evento).toBeNull()
+  })
+
+  it('rechaza si la ocurrencia ya tiene una cancelación pendiente, y la materializa como cancelada', async () => {
+    const fecha = fechaFuturaMismoDiaSemana()
+    const canchaId = await crearCanchaDePrueba()
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: entrenadorId, fecha })
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+
+    await admin.from('horarios_ocurrencias_canceladas').insert({ horario_planificado_id: horarioId, fecha, motivo: 'problema_pabellon' })
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'confirmado')
+
+    expect(resultado.ok).toBe(false)
+    const { data: evento } = await admin
+      .from('eventos')
+      .select('estado')
+      .eq('horario_planificado_id', horarioId)
+      .maybeSingle()
+    expect(evento?.estado).toBe('cancelado')
+  })
+
+  it('rechaza sin materializar si la fecha no está en vigencia del horario', async () => {
+    const fecha = fechaFuturaMismoDiaSemana()
+    const canchaId = await crearCanchaDePrueba()
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: entrenadorId, fecha })
+    const usuarioId = await crearDeportistaDePrueba(equipoId)
+    // Fuerza vigente_hasta a una fecha ya pasada, para que `fecha` quede
+    // fuera de vigencia.
+    await admin.from('horarios_planificados').update({ vigente_hasta: '2020-01-02' }).eq('id', horarioId)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(usuarioId, { horarioPlanificadoId: horarioId, fecha }, 'confirmado')
+
+    expect(resultado.ok).toBe(false)
+    const { data: evento } = await admin.from('eventos').select('id').eq('horario_planificado_id', horarioId).maybeSingle()
+    expect(evento).toBeNull()
   })
 })
