@@ -105,9 +105,47 @@ export type ClasificacionDTO = {
   esEquipoPropio: boolean
 }
 
+// Un nodo de la exploración en cascada del catálogo completo del proveedor
+// (issue #524) — {id, nombre} listo para un `<option>`, mismo shape en los
+// 5 niveles (tipo/competición/división/fase/grupo).
+export type OpcionCatalogoExterno = { id: string; nombre: string }
+
 export interface CompetitionProvider {
   listCompetitions(temporadaExterna: string): Promise<CompeticionCatalogoDTO[]>
   getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]>
   getResults(ref: CompetitionRef): Promise<ResultadoDTO[]>
   getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]>
+
+  /**
+   * Busca una única competición del catálogo del proveedor por su
+   * `externalId` (issue #524) — usado para resolver/cachear el grupo que el
+   * admin ha localizado navegando la exploración en cascada de abajo
+   * (`listarTiposCatalogo`.../`listarGruposDeFase`), sin otra llamada a la
+   * API: ya trae `categoria`/`genero`/`división`/`tipoCompeticion`
+   * normalizados desde el nombre de competición, igual que
+   * `listCompetitions()`. Devuelve `null` si el proveedor no encuentra esa
+   * competición; sin implementar (`undefined`) en proveedores sin este
+   * concepto de búsqueda directa (ManualAdapter/CSVAdapter, sin catálogo).
+   */
+  buscarPorId?(externalId: string): Promise<CompeticionCatalogoDTO | null>
+
+  /**
+   * Exploración en cascada del catálogo COMPLETO del proveedor (issue #524),
+   * igual que el propio buscador público de la federación (Tipo →
+   * Competición → División → Fase → Grupo) — vía de escape cuando
+   * `listCompetitions()` (limitado a lo descubierto para el club vía
+   * `getEquiposByClubDeVoley`/`RFEVB_GRUPOS_IDS`) no trae una competición que
+   * el club sí tiene de verdad. Deliberadamente NO existe un método que
+   * traiga el catálogo entero de una vez: comprobado contra la API real de
+   * FMVB, un solo tipo de competición ("Federadas") ya son ~275 grupos en
+   * 167 llamadas encadenadas — cada nivel se pide solo cuando el admin ya
+   * eligió el anterior. El grupo final elegido se resuelve con
+   * `buscarPorId()`. Sin implementar en ManualAdapter/CSVAdapter (sin
+   * catálogo).
+   */
+  listarTiposCatalogo?(): Promise<OpcionCatalogoExterno[]>
+  listarCompeticionesDeTipo?(tipoId: string): Promise<OpcionCatalogoExterno[]>
+  listarDivisionesDeCompeticion?(competicionId: string): Promise<OpcionCatalogoExterno[]>
+  listarFasesDeDivision?(divisionId: string): Promise<OpcionCatalogoExterno[]>
+  listarGruposDeFase?(faseId: string): Promise<OpcionCatalogoExterno[]>
 }

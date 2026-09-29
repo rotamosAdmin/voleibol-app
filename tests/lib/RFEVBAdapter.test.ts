@@ -125,6 +125,120 @@ describe('RFEVBAdapter.listCompetitions', () => {
   })
 })
 
+// Issue #524: búsqueda directa de un grupo por id, vía de escape cuando no
+// está en RFEVB_GRUPOS_IDS — mismo criterio que FMVBAdapter.buscarPorId.
+describe('RFEVBAdapter.buscarPorId', () => {
+  it('devuelve la competición si el grupoId existe', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getDatosGrupoCompeticion?grupoId=500': {
+        id: 500,
+        nombre: 'GRUPO A',
+        fase: 'Liga Regular',
+        division: 'ÚNICA',
+        competicion: 'SUPERLIGA MASCULINA 2',
+        tipoCompeticion: 'Competiciones Nacionales',
+      },
+    })
+
+    const adapter = new RFEVBAdapter()
+    const competicion = await adapter.buscarPorId('500')
+
+    expect(competicion).toEqual({
+      externalId: '500',
+      temporadaExterna: temporadaRFEVBActual(),
+      categoria: 'superliga2',
+      genero: 'masculino',
+      division: 'ÚNICA',
+      grupo: 'GRUPO A',
+      tipoCompeticion: 'Competiciones Nacionales',
+    })
+  })
+
+  it('devuelve null si el grupoId no existe (RFEVB responde con los campos a null)', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getDatosGrupoCompeticion?grupoId=999999999': {
+        id: 0,
+        nombre: null,
+        fase: null,
+        division: null,
+        competicion: null,
+        tipoCompeticion: null,
+      },
+    })
+
+    const adapter = new RFEVBAdapter()
+    const competicion = await adapter.buscarPorId('999999999')
+
+    expect(competicion).toBeNull()
+  })
+})
+
+// Issue #524: exploración en cascada del catálogo completo, mismo criterio
+// que FMVBAdapter (mismo backend) — comprobado contra la API real hasta el
+// nivel de división: tipoCompeticionId=3 "Competiciones Nacionales" →
+// competicionId=11 "SUPERLIGA FEMENINA 2" → competicionTemporadaId=13
+// "ÚNICA".
+describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', () => {
+  it('listarTiposCatalogo devuelve {id, nombre} de cada tipo', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getTiposCompeticion': [
+        { id: '3', nombre: 'Competiciones Nacionales', es_federada: '1', tiene_agrupaciones: '0', es_circuito: '0' },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const tipos = await adapter.listarTiposCatalogo!()
+
+    expect(tipos).toEqual([{ id: '3', nombre: 'Competiciones Nacionales' }])
+  })
+
+  it('listarCompeticionesDeTipo devuelve {id, nombre} a partir de nombre_comp', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getCompeticiones?tipoCompeticionId=3': [
+        { id: '11', nombre_comp: 'SUPERLIGA FEMENINA 2 ', categoria_sexo: 'Senior F', categoria: 'Senior', sexo: 'F' },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const competiciones = await adapter.listarCompeticionesDeTipo!('3')
+
+    expect(competiciones).toEqual([{ id: '11', nombre: 'SUPERLIGA FEMENINA 2' }])
+  })
+
+  it('listarDivisionesDeCompeticion devuelve {id, nombre} desde getCompeticionesTemporada', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getCompeticionesTemporada?competicionId=11': [{ id: '13', nombre: 'ÚNICA' }],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const divisiones = await adapter.listarDivisionesDeCompeticion!('11')
+
+    expect(divisiones).toEqual([{ id: '13', nombre: 'ÚNICA' }])
+  })
+
+  it('listarFasesDeDivision devuelve {id, nombre} desde getFasesCompeticion', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getFasesCompeticion?competicionTemporadaId=13': [{ id: '900', nombre: 'Liga Regular' }],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const fases = await adapter.listarFasesDeDivision!('13')
+
+    expect(fases).toEqual([{ id: '900', nombre: 'Liga Regular' }])
+  })
+
+  it('listarGruposDeFase devuelve {id, nombre} desde getGruposCompeticion', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getGruposCompeticion?faseId=900': [{ id: '226', nombre: 'GRUPO C' }],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const grupos = await adapter.listarGruposDeFase!('900')
+
+    expect(grupos).toEqual([{ id: '226', nombre: 'GRUPO C' }])
+  })
+})
+
 describe('RFEVBAdapter.getFixtures', () => {
   it('filtra los partidos del club propio y traduce local/visitante', async () => {
     mockFetchConRespuestas({

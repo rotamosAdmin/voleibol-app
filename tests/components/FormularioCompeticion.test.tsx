@@ -23,6 +23,34 @@ vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   actualizarCatalogoDeProveedor: vi.fn(),
 }))
 
+// Issue #524: ExploradorCatalogoCompleto tiene su propia suite
+// (ExploradorCatalogoCompleto.test.tsx) — aquí se mockea como un componente
+// simple para probar solo la responsabilidad de FormularioCompeticion:
+// mostrarlo/ocultarlo tras el enlace, y aplicar lo que devuelva
+// `onEncontrada` a los selects normales.
+const ENCONTRADA_MOCK = {
+  proveedorId: 'prov-fmvb',
+  externalId: 'ext-nueva',
+  temporadaExterna: '2025-2026',
+  categoria: 'Senior',
+  genero: 'Masculino',
+  division: '1ª',
+  grupo: 'Unico',
+  tipoCompeticion: null,
+}
+vi.mock('@/app/admin/temporadas/[id]/ExploradorCatalogoCompleto', () => ({
+  default: ({ onEncontrada, onCancelar }: { onEncontrada: (c: typeof ENCONTRADA_MOCK) => void; onCancelar: () => void }) => (
+    <div data-testid="explorador-mock">
+      <button type="button" onClick={() => onEncontrada(ENCONTRADA_MOCK)}>
+        Simular hallazgo
+      </button>
+      <button type="button" onClick={onCancelar}>
+        Simular cancelar
+      </button>
+    </div>
+  ),
+}))
+
 const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
 const PROVEEDOR_MANUAL: ProveedorOpcion = { id: 'prov-manual', code: 'manual', nombre: 'Manual', tipo: 'manual' }
 const PROVEEDOR_FMVB: ProveedorOpcion = { id: 'prov-fmvb', code: 'fmvb', nombre: 'FMVB', tipo: 'federacion' }
@@ -292,6 +320,61 @@ describe('FormularioCompeticion (issue #359)', () => {
 
       expect(screen.getByText(/Selecciona el tipo de competición/i)).toBeInTheDocument()
       expect(crearCompeticion).not.toHaveBeenCalled()
+    })
+  })
+
+  // Issue #524: vía de escape cuando "Actualizar catálogo" no trae una
+  // competición que el club sí tiene de verdad — explorar el catálogo
+  // completo de la federación (ExploradorCatalogoCompleto, mockeado arriba;
+  // su propia lógica en cascada se prueba en ExploradorCatalogoCompleto.test.tsx).
+  describe('explorar el catálogo completo de la federación (issue #524)', () => {
+    it('el explorador está oculto hasta pulsar el enlace', () => {
+      render(<FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
+
+      expect(screen.queryByTestId('explorador-mock')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Buscar en toda la federación/i })).toBeInTheDocument()
+    })
+
+    it('al encontrar una competición, la preselecciona (en cuanto el catálogo refrescado la trae) y colapsa el explorador', async () => {
+      const usuario = userEvent.setup()
+      const { rerender } = render(
+        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />
+      )
+
+      await usuario.click(screen.getByRole('button', { name: /Buscar en toda la federación/i }))
+      expect(screen.getByTestId('explorador-mock')).toBeInTheDocument()
+
+      await usuario.click(screen.getByRole('button', { name: 'Simular hallazgo' }))
+
+      await waitFor(() => expect(router.refresh).toHaveBeenCalled())
+      // El explorador se colapsa de inmediato, sin esperar al refresco.
+      expect(screen.queryByTestId('explorador-mock')).not.toBeInTheDocument()
+
+      // router.refresh() en la app real recarga `catalogo` desde el servidor
+      // (ya con la fila añadida por ExploradorCatalogoCompleto vía
+      // buscarCompeticionPorIdAction) — aquí se simula ese re-render con el
+      // prop actualizado.
+      rerender(
+        <FormularioCompeticion
+          equipos={[EQUIPO]}
+          proveedores={[PROVEEDOR_FMVB]}
+          catalogo={[...CATALOGO, ENCONTRADA_MOCK]}
+          onCreado={vi.fn()}
+        />
+      )
+      expect(screen.getByLabelText('Competición del catálogo')).toHaveValue('2025-2026||ext-nueva')
+    })
+
+    it('al cancelar, oculta el explorador sin tocar el desplegable normal', async () => {
+      const usuario = userEvent.setup()
+      render(<FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
+
+      await usuario.click(screen.getByRole('button', { name: /Buscar en toda la federación/i }))
+      await usuario.click(screen.getByRole('button', { name: 'Simular cancelar' }))
+
+      expect(screen.queryByTestId('explorador-mock')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Competición del catálogo')).toHaveValue('')
+      expect(router.refresh).not.toHaveBeenCalled()
     })
   })
 })

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { CSVAdapter } from '@/lib/competiciones/proveedores/CSVAdapter'
+import { ManualAdapter } from '@/lib/competiciones/proveedores/ManualAdapter'
 import type {
   ClasificacionDTO,
   CompeticionCatalogoDTO,
@@ -29,11 +30,19 @@ class ProveedorPrueba implements CompetitionProvider {
       resultados?: ResultadoDTO[]
       clasificacion?: ClasificacionDTO[]
       errorEnFixtures?: string
+      // Issue #524: resultado de buscarPorId() — `undefined` deja el campo
+      // fuera de este objeto de opciones (no confundir con "sin implementar",
+      // que se prueba con ManualAdapter, sin este método en absoluto).
+      busquedaPorId?: CompeticionCatalogoDTO | null
     } = {}
   ) {}
 
   async listCompetitions(): Promise<CompeticionCatalogoDTO[]> {
     return this.opciones.catalogo ?? []
+  }
+
+  async buscarPorId(): Promise<CompeticionCatalogoDTO | null> {
+    return this.opciones.busquedaPorId ?? null
   }
 
   async getFixtures(): Promise<FixtureDTO[]> {
@@ -133,6 +142,98 @@ describe('CompetitionService.actualizarCatalogo', () => {
     } finally {
       await admin.from('catalogo_competiciones_proveedor').delete().eq('proveedor_id', proveedorId).eq('external_id', externalId)
     }
+  })
+})
+
+// Issue #524: vía de escape cuando listCompetitions() no trae una
+// competición que el club sí tiene de verdad (relación equipo↔club↔grupo
+// perdida en el sistema del proveedor) — el admin busca por id conocido.
+describe('CompetitionService.buscarCompeticionPorId (issue #524)', () => {
+  it('si el proveedor encuentra la competición, la añade a catalogo_competiciones_proveedor y la devuelve', async () => {
+    const proveedorId = await obtenerProveedorManualId()
+    const externalId = `busq-${randomUUID()}`
+    const temporadaExterna = `temporada-${randomUUID()}`
+    const competicionEncontrada: CompeticionCatalogoDTO = {
+      externalId,
+      temporadaExterna,
+      categoria: 'senior',
+      genero: 'masculino',
+      division: '1ª división',
+      grupo: 'Unico',
+      tipoCompeticion: 'Federadas',
+    }
+
+    try {
+      const resultado = await accionComo('admin', () =>
+        new CompetitionService(new ProveedorPrueba({ busquedaPorId: competicionEncontrada })).buscarCompeticionPorId(
+          proveedorId,
+          externalId
+        )
+      )
+      expect(resultado).toEqual({ ok: true, competicion: competicionEncontrada })
+
+      const { data: filas } = await admin
+        .from('catalogo_competiciones_proveedor')
+        .select('grupo, tipo_competicion')
+        .eq('proveedor_id', proveedorId)
+        .eq('external_id', externalId)
+      expect(filas).toHaveLength(1)
+      expect(filas![0].grupo).toBe('Unico')
+      expect(filas![0].tipo_competicion).toBe('Federadas')
+    } finally {
+      await admin.from('catalogo_competiciones_proveedor').delete().eq('proveedor_id', proveedorId).eq('external_id', externalId)
+    }
+  })
+
+  it('si el proveedor no encuentra ninguna competición con ese id, no escribe nada y devuelve error', async () => {
+    const proveedorId = await obtenerProveedorManualId()
+    const externalId = `busq-${randomUUID()}`
+
+    const resultado = await accionComo('admin', () =>
+      new CompetitionService(new ProveedorPrueba({ busquedaPorId: null })).buscarCompeticionPorId(proveedorId, externalId)
+    )
+    expect(resultado.ok).toBe(false)
+
+    const { data: filas } = await admin
+      .from('catalogo_competiciones_proveedor')
+      .select('id')
+      .eq('proveedor_id', proveedorId)
+      .eq('external_id', externalId)
+    expect(filas).toHaveLength(0)
+  })
+
+  it('un proveedor sin buscarPorId (ManualAdapter/CSVAdapter) devuelve un error explícito', async () => {
+    const proveedorId = await obtenerProveedorManualId()
+
+    const resultado = await accionComo('admin', () => new CompetitionService(new ManualAdapter()).buscarCompeticionPorId(proveedorId, 'x'))
+
+    expect(resultado.ok).toBe(false)
+  })
+
+  it('un entrenador no puede buscar por id ni añadirla al catálogo', async () => {
+    const proveedorId = await obtenerProveedorManualId()
+    const externalId = `busq-${randomUUID()}`
+    const competicionEncontrada: CompeticionCatalogoDTO = {
+      externalId,
+      temporadaExterna: '2025-2026',
+      categoria: null,
+      genero: null,
+      division: null,
+      grupo: null,
+      tipoCompeticion: null,
+    }
+
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      new CompetitionService(new ProveedorPrueba({ busquedaPorId: competicionEncontrada })).buscarCompeticionPorId(proveedorId, externalId)
+    )
+    expect(resultado.ok).toBe(false)
+
+    const { data: filas } = await admin
+      .from('catalogo_competiciones_proveedor')
+      .select('id')
+      .eq('proveedor_id', proveedorId)
+      .eq('external_id', externalId)
+    expect(filas).toHaveLength(0)
   })
 })
 
