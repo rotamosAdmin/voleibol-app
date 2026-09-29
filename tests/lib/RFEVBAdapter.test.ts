@@ -1,0 +1,379 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RFEVBAdapter, obtenerEscudoRFEVB, temporadaRFEVBActual } from '@/lib/competiciones/proveedores/RFEVBAdapter'
+
+// Issue #505: RFEVBAdapter es el segundo CompetitionProvider real, contra
+// una API de terceros no versionada por nosotros. Los payloads mockeados
+// aquí son formas reducidas de las respuestas reales de
+// rfevb.fontventa.com, capturadas a mano contra los endpoints documentados
+// en la issue (grupo 226 "SUPERLIGA FEMENINA 2 ÚNICA Liga Regular GRUPO C",
+// club Collado Villalba id 9371) el 2026-09-29 — no hay fixtures grabadas en
+// disco, se listan inline. Mismo patrón de test que FMVBAdapter.test.ts.
+const URL_BASE = 'https://rfevb.fontventa.com/api/'
+const CLUB_ID = '9371'
+const GRUPOS_IDS = '226,87'
+
+function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
+  const fetchMock = vi.fn(async (url: string | URL) => {
+    const urlObj = new URL(url.toString())
+    const clave = urlObj.pathname.replace(/^\/api\//, '') + urlObj.search
+    const cuerpo = respuestas[clave]
+    if (cuerpo === undefined) {
+      throw new Error(`Mock de fetch sin respuesta configurada para: ${clave}`)
+    }
+    return new Response(JSON.stringify({ content: cuerpo, Error: { Message: null, HasError: false } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+beforeEach(() => {
+  process.env.RFEVB_API_BASE_URL = URL_BASE
+  process.env.RFEVB_CLUB_ID = CLUB_ID
+  process.env.RFEVB_GRUPOS_IDS = GRUPOS_IDS
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete process.env.RFEVB_API_BASE_URL
+  delete process.env.RFEVB_CLUB_ID
+  delete process.env.RFEVB_GRUPOS_IDS
+})
+
+describe('RFEVBAdapter: configuración', () => {
+  it('lanza un error claro si falta RFEVB_API_BASE_URL', async () => {
+    delete process.env.RFEVB_API_BASE_URL
+    const adapter = new RFEVBAdapter()
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('RFEVB_API_BASE_URL')
+  })
+
+  it('lanza un error claro si falta RFEVB_GRUPOS_IDS', async () => {
+    delete process.env.RFEVB_GRUPOS_IDS
+    const adapter = new RFEVBAdapter()
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('RFEVB_GRUPOS_IDS')
+  })
+
+  it('lanza un error claro si falta RFEVB_CLUB_ID', async () => {
+    delete process.env.RFEVB_CLUB_ID
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [],
+    })
+    const adapter = new RFEVBAdapter()
+    await expect(adapter.getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })).rejects.toThrow('RFEVB_CLUB_ID')
+  })
+})
+
+describe('temporadaRFEVBActual', () => {
+  it('agosto en adelante pertenece a la temporada que empieza ese año', () => {
+    expect(temporadaRFEVBActual(new Date('2026-09-29T12:00:00Z'))).toBe('2026-2027')
+  })
+
+  it('antes de agosto pertenece a la temporada que empezó el año anterior', () => {
+    expect(temporadaRFEVBActual(new Date('2027-03-01T12:00:00Z'))).toBe('2026-2027')
+  })
+})
+
+describe('RFEVBAdapter.listCompetitions', () => {
+  it('devuelve un catálogo con un elemento por grupo de RFEVB_GRUPOS_IDS, ignorando el parámetro de temporada', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getDatosGrupoCompeticion?grupoId=226': {
+        id: 226,
+        nombre: 'GRUPO C',
+        fase: 'Liga Regular',
+        division: 'ÚNICA',
+        competicion: 'SUPERLIGA FEMENINA 2 ',
+        tipoCompeticion: 'Competiciones Nacionales',
+      },
+      'competiciones/getDatosGrupoCompeticion?grupoId=87': {
+        id: 87,
+        nombre: 'GRUPO C',
+        fase: 'Liga Regular',
+        division: 'ÚNICA',
+        competicion: 'SUPERLIGA MASCULINA 2',
+        tipoCompeticion: 'Competiciones Nacionales',
+      },
+    })
+
+    const adapter = new RFEVBAdapter()
+    const catalogo = await adapter.listCompetitions('2099-2100')
+
+    expect(catalogo).toEqual(
+      expect.arrayContaining([
+        {
+          externalId: '226',
+          temporadaExterna: temporadaRFEVBActual(),
+          categoria: 'superliga2',
+          genero: 'femenino',
+          division: 'ÚNICA',
+          grupo: 'GRUPO C',
+          tipoCompeticion: 'Competiciones Nacionales',
+        },
+        {
+          externalId: '87',
+          temporadaExterna: temporadaRFEVBActual(),
+          categoria: 'superliga2',
+          genero: 'masculino',
+          division: 'ÚNICA',
+          grupo: 'GRUPO C',
+          tipoCompeticion: 'Competiciones Nacionales',
+        },
+      ])
+    )
+    expect(catalogo).toHaveLength(2)
+  })
+})
+
+describe('RFEVBAdapter.getFixtures', () => {
+  it('filtra los partidos del club propio y traduce local/visitante', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '03/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [
+        {
+          id: 2006,
+          fecha: '03/10/2026',
+          hora: '19:45',
+          pabellon: 'POL. MAJALASTABLAS',
+          direccion: 'PASAJE DE SAN PASCUAL 4',
+          equipo_local: 'COX CV COLLADO VILLALBA',
+          equipo_visitante: 'MAIRENA VÓLEY CLUB',
+          clubLocalId: '9371',
+          clubVisitanteId: '9875',
+          finalizado: false,
+          esAplazado: false,
+        },
+        {
+          // Partido ajeno al club (ni local ni visitante): debe filtrarse.
+          id: 2004,
+          fecha: '03/10/2026',
+          hora: '17:30',
+          pabellon: 'PABELLON MUNICIPAL LA ESTACION',
+          direccion: 'POLIDEPORTIVO MUNICIPAL',
+          equipo_local: 'CLÍNICA INMUV. DESCUBRE FUENTES',
+          equipo_visitante: 'MADRID CHAMBERÍ',
+          clubLocalId: '9848',
+          clubVisitanteId: '9495',
+          finalizado: false,
+          esAplazado: false,
+        },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const fixtures = await adapter.getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixtures).toEqual([
+      {
+        externalId: '2006',
+        rival: 'MAIRENA VÓLEY CLUB',
+        fechaHoraISO: expect.stringContaining('2026-10-03T19:45:00'),
+        esLocal: true,
+        jornada: '1',
+        lugar: null,
+        clubIdExterno: '9371',
+        rivalClubIdExterno: '9875',
+      },
+    ])
+  })
+})
+
+describe('RFEVBAdapter.getResults', () => {
+  it('mapea el estado de cada partido del club propio según hora/finalizado/esAplazado', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '03/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [
+        {
+          id: 3001, // confirmado: hora publicada, no finalizado, no aplazado
+          fecha: '03/10/2026',
+          hora: '19:45',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'COX CV COLLADO VILLALBA',
+          equipo_visitante: 'RIVAL',
+          clubLocalId: '9371',
+          clubVisitanteId: '9875',
+          finalizado: false,
+          esAplazado: false,
+        },
+        {
+          id: 3002, // finalizado, local: sets_favor/sets_contra se leen de sets_local/sets_visitante
+          fecha: '03/10/2026',
+          hora: '19:45',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'COX CV COLLADO VILLALBA',
+          equipo_visitante: 'RIVAL',
+          clubLocalId: '9371',
+          clubVisitanteId: '9875',
+          finalizado: true,
+          esAplazado: false,
+          sets_local: '3',
+          sets_visitante: '1',
+        },
+        {
+          id: 3003, // aplazado
+          fecha: '03/10/2026',
+          hora: '19:45',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'COX CV COLLADO VILLALBA',
+          equipo_visitante: 'RIVAL',
+          clubLocalId: '9371',
+          clubVisitanteId: '9875',
+          finalizado: false,
+          esAplazado: true,
+        },
+        {
+          // Partido ajeno al club (ni local ni visitante): debe filtrarse.
+          id: 3004,
+          fecha: '03/10/2026',
+          hora: '17:30',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'AJENO A',
+          equipo_visitante: 'AJENO B',
+          clubLocalId: '9848',
+          clubVisitanteId: '9495',
+          finalizado: false,
+          esAplazado: false,
+        },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const resultados = await adapter.getResults({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(resultados).toEqual([
+      { externalId: '3001', estado: 'confirmado' },
+      { externalId: '3002', estado: 'finalizado', setsFavor: 3, setsContra: 1 },
+      { externalId: '3003', estado: 'aplazado' },
+    ])
+  })
+
+  // Mismo criterio que FMVBAdapter (issue #488): desglose de puntos por
+  // set, descartando un quinto set "0"-"0" (partido decidido en 4).
+  it('mapea detalleSets desde puntos_local_juego_1..5/puntos_visitante_juego_1..5', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '03/10/2026', numero: '1' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [
+        {
+          id: 3005,
+          fecha: '03/10/2026',
+          hora: '19:45',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'COX CV COLLADO VILLALBA',
+          equipo_visitante: 'RIVAL',
+          clubLocalId: '9371',
+          clubVisitanteId: '9875',
+          finalizado: true,
+          esAplazado: false,
+          sets_local: '3',
+          sets_visitante: '1',
+          puntos_local_juego_1: '25',
+          puntos_visitante_juego_1: '20',
+          puntos_local_juego_2: '17',
+          puntos_visitante_juego_2: '25',
+          puntos_local_juego_3: '25',
+          puntos_visitante_juego_3: '18',
+          puntos_local_juego_4: '25',
+          puntos_visitante_juego_4: '23',
+          puntos_local_juego_5: '0',
+          puntos_visitante_juego_5: '0',
+        },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const resultados = await adapter.getResults({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(resultados).toEqual([
+      {
+        externalId: '3005',
+        estado: 'finalizado',
+        setsFavor: 3,
+        setsContra: 1,
+        detalleSets: [
+          { favor: 25, contra: 20 },
+          { favor: 17, contra: 25 },
+          { favor: 25, contra: 18 },
+          { favor: 25, contra: 23 },
+        ],
+      },
+    ])
+  })
+})
+
+describe('RFEVBAdapter.getStandings', () => {
+  it('convierte los campos numéricos de texto a number y marca esEquipoPropio por club_Id', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getClasificacionGrupo?grupoId=226': [
+        { nombre: 'RIVAL A', posicion: '1', puntos: '18', jugados: '6', ganados: '6', perdidos: '0', club_Id: '9812' },
+        {
+          nombre: 'COX CV COLLADO VILLALBA',
+          posicion: '2',
+          puntos: '15',
+          jugados: '6',
+          ganados: '5',
+          perdidos: '1',
+          club_Id: '9371',
+        },
+      ],
+    })
+
+    const adapter = new RFEVBAdapter()
+    const clasificacion = await adapter.getStandings({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(clasificacion).toEqual([
+      {
+        equipoNombre: 'RIVAL A',
+        posicion: 1,
+        puntos: 18,
+        partidosJugados: 6,
+        partidosGanados: 6,
+        partidosPerdidos: 0,
+        clubIdExterno: '9812',
+        esEquipoPropio: false,
+      },
+      {
+        equipoNombre: 'COX CV COLLADO VILLALBA',
+        posicion: 2,
+        puntos: 15,
+        partidosJugados: 6,
+        partidosGanados: 5,
+        partidosPerdidos: 1,
+        clubIdExterno: '9371',
+        esEquipoPropio: true,
+      },
+    ])
+  })
+})
+
+describe('obtenerEscudoRFEVB', () => {
+  it('pide el escudo por id de club y devuelve cuerpo + content-type', async () => {
+    const bytes = new Uint8Array([7, 8, 9])
+    const fetchMock = vi.fn(async (url: string | URL) => {
+      expect(url.toString()).toBe(`${URL_BASE}escudos/fotoEscudoClub?Id=9371`)
+      return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const escudo = await obtenerEscudoRFEVB('9371')
+
+    expect(escudo).not.toBeNull()
+    expect(escudo!.contentType).toBe('image/jpeg')
+    expect(new Uint8Array(escudo!.cuerpo)).toEqual(bytes)
+  })
+
+  it('devuelve null si RFEVB responde con error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 }))
+    )
+
+    const escudo = await obtenerEscudoRFEVB('id-inexistente')
+
+    expect(escudo).toBeNull()
+  })
+})

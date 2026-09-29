@@ -114,9 +114,11 @@ La issue #460 cerró los escudos reales de ambos equipos en
 competición sincronizada (`partidos.origen = 'sincronizado'`) y FMVB dio el
 id de club de ambos equipos (`partidos.club_id_externo`/`rival_club_id_externo`,
 ya capturados por `FMVBAdapter` pero descartados hasta ahora). Las imágenes
-se sirven vía `GET /api/escudos/[clubIdExterno]` (proxy de
-`FMVBAdapter.obtenerEscudoFMVB`, docs/ARCHITECTURE.md) para no hotlinkear
-`intranet.fmvoley.com` desde el navegador. Partidos manuales/amistosos, y
+se sirven vía `GET /api/escudos/[proveedor]/[clubIdExterno]` (issue #505,
+antes `[clubIdExterno]` solo FMVB; proxy de `FMVBAdapter.obtenerEscudoFMVB`/
+`RFEVBAdapter.obtenerEscudoRFEVB` según el proveedor, docs/ARCHITECTURE.md)
+para no hotlinkear la federación directamente desde el navegador. Partidos
+manuales/amistosos, y
 cualquier fallo al cargar la imagen (`onError`), siguen mostrando el icono
 `Shield` neutro de siempre — nunca un escudo simulado.
 
@@ -254,8 +256,8 @@ resuelve por fila junto a `esEquipoPropio` (comparando ids de club, como ya
 hace `esLocal` en `getFixtures`) — más fiable que la comparación anterior
 por `equipo_nombre`, que `CompetitionService` sigue usando como único
 criterio para `ManualAdapter`/`CSVAdapter` (sin id de club). El escudo se
-sirve por el mismo proxy `/api/escudos/[clubIdExterno]` de "Próximo
-partido", con idéntico fallback al icono `Shield` neutro. De paso, `Modal`
+sirve por el mismo proxy `/api/escudos/[proveedor]/[clubIdExterno]` de
+"Próximo partido", con idéntico fallback al icono `Shield` neutro. De paso, `Modal`
 (`components/ui/Modal.tsx`) ganó una prop opcional `ancho` (`"sm"` por
 defecto, `"md"` nuevo) para que `DetalleClasificacionModal` deje de ser tan
 estrecho — sin tocar ningún otro de sus usos existentes.
@@ -779,7 +781,13 @@ así que se gestiona ahí, no en una sección global:
 
 **Estado:** Implementado (issue #359, Fase A del análisis #356) — modelo de
 datos en #357, `CompetitionService`/adaptadores en #358, `FMVBAdapter` (con
-acceso real a la API de la Federación Madrileña de Voleibol) en #360.
+acceso real a la API de la Federación Madrileña de Voleibol) en #360, y
+`RFEVBAdapter` (con acceso real a la API de la Real Federación Española de
+Voleibol, `rfevb.fontventa.com` — mismo backend/forma de payload que FMVB)
+en #505: segundo proveedor real, con la misma peculiaridad de que RFEVB no
+tiene endpoint para descubrir en qué grupos participa el club, así que
+`listCompetitions()` se alimenta de `RFEVB_GRUPOS_IDS` (lista de ids
+mantenida a mano por temporada) en vez de `getEquiposByClubDeVoley`.
 Cierre de temporada con histórico inmutable en #361 (ver sección
 "Temporadas" más arriba) — oculta "Sincronizar ahora" para las competiciones
 de una temporada cerrada. Clasificación visible para Entrenador/Deportista/

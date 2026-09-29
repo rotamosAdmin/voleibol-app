@@ -79,6 +79,7 @@ const PARTIDO_DEMO_BASE = {
   origen: 'manual',
   clubIdExterno: null,
   rivalClubIdExterno: null,
+  proveedorCode: null,
   respuestaActual: null,
 }
 
@@ -156,14 +157,14 @@ const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
     competicionId: 'demo-competicion-1',
     competicionEtiqueta: 'Federadas · Cadete · Grupo A',
     filas: [
-      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1, clubIdExterno: null },
-      { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2, clubIdExterno: null },
-      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 3, puntos: 24, partidosJugados: 10, partidosGanados: 7, partidosPerdidos: 3, clubIdExterno: null },
-      { equipoNombre: 'Leganés', equipoId: 'demo-rival-3', posicion: 4, puntos: 20, partidosJugados: 10, partidosGanados: 6, partidosPerdidos: 4, clubIdExterno: null },
-      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 5, puntos: 18, partidosJugados: 10, partidosGanados: 5, partidosPerdidos: 5, clubIdExterno: null },
-      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 6, puntos: 16, partidosJugados: 10, partidosGanados: 4, partidosPerdidos: 6, clubIdExterno: null },
-      { equipoNombre: 'Alcorcón', equipoId: 'demo-rival-6', posicion: 7, puntos: 12, partidosJugados: 10, partidosGanados: 2, partidosPerdidos: 8, clubIdExterno: null },
-      { equipoNombre: 'Vallecas', equipoId: 'demo-rival-7', posicion: 8, puntos: 10, partidosJugados: 10, partidosGanados: 1, partidosPerdidos: 9, clubIdExterno: null },
+      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 3, puntos: 24, partidosJugados: 10, partidosGanados: 7, partidosPerdidos: 3, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Leganés', equipoId: 'demo-rival-3', posicion: 4, puntos: 20, partidosJugados: 10, partidosGanados: 6, partidosPerdidos: 4, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 5, puntos: 18, partidosJugados: 10, partidosGanados: 5, partidosPerdidos: 5, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 6, puntos: 16, partidosJugados: 10, partidosGanados: 4, partidosPerdidos: 6, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Alcorcón', equipoId: 'demo-rival-6', posicion: 7, puntos: 12, partidosJugados: 10, partidosGanados: 2, partidosPerdidos: 8, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Vallecas', equipoId: 'demo-rival-7', posicion: 8, puntos: 10, partidosJugados: 10, partidosGanados: 1, partidosPerdidos: 9, clubIdExterno: null, proveedorCode: null },
     ],
   },
   {
@@ -171,10 +172,10 @@ const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
     competicionId: 'demo-competicion-2',
     competicionEtiqueta: 'Copa CAM · Copa Comunidad · Fase final',
     filas: [
-      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 9, partidosJugados: 3, partidosGanados: 3, partidosPerdidos: 0, clubIdExterno: null },
-      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 2, puntos: 6, partidosJugados: 3, partidosGanados: 2, partidosPerdidos: 1, clubIdExterno: null },
-      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 3, puntos: 3, partidosJugados: 3, partidosGanados: 1, partidosPerdidos: 2, clubIdExterno: null },
-      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 4, puntos: 0, partidosJugados: 3, partidosGanados: 0, partidosPerdidos: 3, clubIdExterno: null },
+      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 9, partidosJugados: 3, partidosGanados: 3, partidosPerdidos: 0, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 2, puntos: 6, partidosJugados: 3, partidosGanados: 2, partidosPerdidos: 1, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 3, puntos: 3, partidosJugados: 3, partidosGanados: 1, partidosPerdidos: 2, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 4, puntos: 0, partidosJugados: 3, partidosGanados: 0, partidosPerdidos: 3, clubIdExterno: null, proveedorCode: null },
     ],
   },
 ]
@@ -598,6 +599,7 @@ export default function PaginaDesignSystem() {
                 origen: 'manual',
                 clubIdExterno: null,
                 rivalClubIdExterno: null,
+                proveedorCode: null,
                 respuestaActual: { estado: 'rechazado', motivo: 'Lesión de rodilla' },
               }}
             />
@@ -623,6 +625,7 @@ export default function PaginaDesignSystem() {
                 origen: 'manual',
                 clubIdExterno: null,
                 rivalClubIdExterno: null,
+                proveedorCode: null,
                 respuestaActual: null,
               }}
             />

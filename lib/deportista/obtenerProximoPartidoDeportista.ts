@@ -26,6 +26,8 @@ export type ProximoPartidoDeportista = {
   /** Id de club en el proveedor externo (`partidos.club_id_externo`/`rival_club_id_externo`), solo en partidos `origen = 'sincronizado'` — issue #460. */
   clubIdExterno: string | null
   rivalClubIdExterno: string | null
+  /** `proveedores_competicion.code` de la competición enlazada (issue #505, `/api/escudos/[proveedor]/[clubIdExterno]`) — `null` sin competición enlazada, igual que `competicionGrupo`. */
+  proveedorCode: string | null
   /**
    * Respuesta de asistencia ya guardada por el propio deportista para este
    * partido (issue #437), si la hay — mismo criterio que
@@ -51,6 +53,10 @@ const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
  * partido"); `competicionGrupo` solo existe si el partido está enlazado a
  * una competición sincronizada (`competiciones.grupo` vía
  * `partidos.competicion_id`) — `null` en partidos manuales/amistosos.
+ * `proveedorCode` (issue #505) viaja igual, vía `proveedores_competicion.code`
+ * de esa misma competición — lo necesita el llamante para construir
+ * `/api/escudos/[proveedor]/[clubIdExterno]` (varios proveedores de escudo
+ * desde la #505, ya no solo FMVB).
  */
 export async function obtenerProximoPartidoDeportista(
   equipoIds: string[],
@@ -66,11 +72,13 @@ export async function obtenerProximoPartidoDeportista(
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo,
+         pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join competiciones c on c.id = p.competicion_id
+       left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        where e.equipo_id = any($1::uuid[])
@@ -118,6 +126,7 @@ export async function obtenerProximoPartidoDeportista(
       origen: p.origen,
       clubIdExterno: p.club_id_externo,
       rivalClubIdExterno: p.rival_club_id_externo,
+      proveedorCode: p.proveedor_code,
       respuestaActual,
     }
   }, usuarioId)

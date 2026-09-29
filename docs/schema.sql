@@ -2015,6 +2015,16 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 ALTER TABLE "public"."personas" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
+    "id" integer NOT NULL,
+    "name" character varying(255) NOT NULL,
+    "run_on" timestamp without time zone NOT NULL
+);
+
+
+ALTER TABLE "public"."pgmigrations" OWNER TO "postgres";
+
+
 CREATE SEQUENCE IF NOT EXISTS "public"."pgmigrations_id_seq"
     AS integer
     START WITH 1

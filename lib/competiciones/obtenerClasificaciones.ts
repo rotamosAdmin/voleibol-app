@@ -9,8 +9,10 @@ export type FilaClasificacion = {
   partidosJugados: number | null
   partidosGanados: number | null
   partidosPerdidos: number | null
-  /** Issue #477: id de club del proveedor externo, para el escudo (`/api/escudos/[clubIdExterno]`). `null` sin proveedor con id de club (ManualAdapter/CSVAdapter). */
+  /** Issue #477: id de club del proveedor externo, para el escudo (`/api/escudos/[proveedor]/[clubIdExterno]`). `null` sin proveedor con id de club (ManualAdapter/CSVAdapter). */
   clubIdExterno: string | null
+  /** `proveedores_competicion.code` de la competición (issue #505) — junto a `clubIdExterno`, resuelve qué proveedor de escudo consultar. `null` si `clubIdExterno` también lo es. */
+  proveedorCode: string | null
 }
 
 export type ClasificacionDeEquipo = {
@@ -44,10 +46,12 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId?: st
       division: string | null
       grupo: string | null
       tipo_competicion: string | null
+      proveedor_code: string | null
     }>(
-      `select id, equipo_id, nombre, categoria, genero, division, grupo, tipo_competicion
-         from competiciones
-        where equipo_id = any($1::uuid[])`,
+      `select c.id, c.equipo_id, c.nombre, c.categoria, c.genero, c.division, c.grupo, c.tipo_competicion, pc.code as proveedor_code
+         from competiciones c
+         join proveedores_competicion pc on pc.id = c.proveedor_id
+        where c.equipo_id = any($1::uuid[])`,
       [equipoIds]
     )
     if (competiciones.length === 0) return []
@@ -87,6 +91,7 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId?: st
             partidosGanados: f.partidos_ganados,
             partidosPerdidos: f.partidos_perdidos,
             clubIdExterno: f.club_id_externo,
+            proveedorCode: c.proveedor_code,
           })),
       }))
       .filter((c) => c.filas.length > 0)

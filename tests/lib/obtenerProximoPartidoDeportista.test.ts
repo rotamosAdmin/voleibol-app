@@ -256,4 +256,25 @@ describe('obtenerProximoPartidoDeportista', () => {
 
     expect(proximo!.competicionGrupo).toBe('Grupo A')
   })
+
+  // Issue #505: proveedorCode viaja junto a competicionGrupo, para poder
+  // construir /api/escudos/[proveedor]/[clubIdExterno] — null sin
+  // competición enlazada, igual que competicionGrupo.
+  it('proveedorCode viaja con la competición enlazada; sin competición, es null', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A')
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.proveedorCode).toBe('manual')
+
+    const equipoSinCompeticion = await crearEquipoDePrueba()
+    await crearPartidoDePrueba({ equipoId: equipoSinCompeticion, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const sinCompeticion = await obtenerProximoPartidoDeportista([equipoSinCompeticion])
+
+    expect(sinCompeticion!.proveedorCode).toBeNull()
+  })
 })

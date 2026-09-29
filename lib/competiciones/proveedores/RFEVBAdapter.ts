@@ -1,0 +1,335 @@
+import { CATEGORIAS } from '@/lib/clasificacionEquipos'
+import type { EstadoPartido } from '@/lib/estadosPartido'
+import { construirFechaHora } from '@/lib/zonaHoraria'
+import type {
+  ClasificacionDTO,
+  CompeticionCatalogoDTO,
+  CompetitionProvider,
+  CompetitionRef,
+  FixtureDTO,
+  ResultadoDTO,
+} from './CompetitionProvider'
+
+// Adaptador contra la API de la Real Federación Española de Voleibol (issue
+// #505) — segundo CompetitionProvider real, del mismo proveedor de software
+// que FMVBAdapter.ts (rfevb.fontventa.com, mismo backend que
+// intranet.fmvoley.com) y con una forma de payload prácticamente idéntica,
+// confirmado consultando la API real (no solo la documentación de la issue
+// original) el 2026-09-29: mismos nombres de campo en
+// getDatosGrupoCompeticion/getPartidosByJornada/getClasificacionGrupo. Si la
+// federación cambia la forma de su respuesta, este adaptador rompe hasta que
+// se actualice, igual que FMVBAdapter.
+//
+// La API no requiere autenticación, igual que FMVB: solo hace falta la URL
+// base y el id de club en el sistema de RFEVB, ambos por variable de
+// entorno — nunca hardcodeados, mismo criterio que FMVB_CLUB_ID.
+const URL_BASE_ENV = 'RFEVB_API_BASE_URL'
+const CLUB_ID_ENV = 'RFEVB_CLUB_ID'
+// RFEVB no tiene un endpoint equivalente a getEquiposByClubDeVoley (de
+// FMVB) para descubrir en qué grupos participa el club — comprobado al
+// abordar la #505, no solo "no documentado". Mientras no se encuentre esa
+// vía, listCompetitions() se alimenta de esta lista de ids de grupo
+// conocidos, mantenida a mano por el admin cada temporada (decisión tomada
+// con el usuario en el plan de la #505) — mismo criterio "por club, nunca
+// hardcodeado" que CLUB_ID_ENV, pero aquí es una lista porque no hay un solo
+// id que la resuelva.
+const GRUPOS_IDS_ENV = 'RFEVB_GRUPOS_IDS'
+
+type DatosGrupoRFEVB = {
+  nombre: string
+  division: string
+  competicion: string
+  tipoCompeticion: string
+}
+
+type JornadaRFEVB = {
+  id: number
+  numero: string
+}
+
+type PartidoRFEVB = {
+  id: number
+  fecha: string
+  hora: string
+  pabellon: string
+  direccion: string
+  equipo_local: string
+  equipo_visitante: string
+  clubLocalId: string
+  clubVisitanteId: string
+  finalizado: boolean
+  esAplazado: boolean
+  sets_local?: string
+  sets_visitante?: string
+  puntos_local_juego_1?: string
+  puntos_visitante_juego_1?: string
+  puntos_local_juego_2?: string
+  puntos_visitante_juego_2?: string
+  puntos_local_juego_3?: string
+  puntos_visitante_juego_3?: string
+  puntos_local_juego_4?: string
+  puntos_visitante_juego_4?: string
+  puntos_local_juego_5?: string
+  puntos_visitante_juego_5?: string
+}
+
+type PartidoConJornada = PartidoRFEVB & { jornadaNumero: string }
+
+type ClasificacionFilaRFEVB = {
+  nombre: string
+  posicion: string
+  puntos: string
+  jugados: string
+  ganados: string
+  perdidos: string
+  club_Id: string
+}
+
+function quitarAcentos(texto: string): string {
+  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+// Mismo criterio que FMVBAdapter.normalizarCategoria: el nombre de
+// competición ("SUPERLIGA FEMENINA 2", "SUPERLIGA MASCULINA 2"...) es la
+// única fuente consistente de categoría/género.
+function normalizarCategoria(nombreCompeticion: string): string | null {
+  const sinGenero = quitarAcentos(nombreCompeticion)
+    .toLowerCase()
+    .replace(/femenin[oa]|masculin[oa]/g, '')
+    .replace(/\s+/g, '')
+  return CATEGORIAS.find((c) => c.valor === sinGenero)?.valor ?? null
+}
+
+function normalizarGenero(nombreCompeticion: string): string | null {
+  const clave = quitarAcentos(nombreCompeticion).toLowerCase()
+  if (/femenin[oa]/.test(clave)) return 'femenino'
+  if (/masculin[oa]/.test(clave)) return 'masculino'
+  return null
+}
+
+// Temporada derivada del curso deportivo en curso (agosto-julio), mismo
+// criterio que FMVBAdapter.temporadaFMVBActual: RFEVB tampoco expone un
+// identificador de temporada explícito y solo tiene datos de la temporada
+// actual, así que el parámetro `temporadaExterna` que recibe
+// `listCompetitions` se ignora a propósito.
+export function temporadaRFEVBActual(referencia: Date = new Date()): string {
+  const anio = referencia.getUTCFullYear()
+  const mes = referencia.getUTCMonth() + 1
+  const inicio = mes >= 8 ? anio : anio - 1
+  return `${inicio}-${inicio + 1}`
+}
+
+function urlBase(): string {
+  const url = process.env[URL_BASE_ENV]
+  if (!url) throw new Error(`Falta la variable de entorno ${URL_BASE_ENV} (URL base de la API de RFEVB).`)
+  return url
+}
+
+function idClub(): string {
+  const id = process.env[CLUB_ID_ENV]
+  if (!id) throw new Error(`Falta la variable de entorno ${CLUB_ID_ENV} (id del club en el sistema de RFEVB).`)
+  return id
+}
+
+function idsGrupos(): string[] {
+  const valor = process.env[GRUPOS_IDS_ENV]
+  if (!valor) throw new Error(`Falta la variable de entorno ${GRUPOS_IDS_ENV} (ids de grupo de RFEVB en los que participa el club, separados por comas).`)
+  return valor
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+}
+
+async function obtenerJSON<T>(ruta: string, params: Record<string, string | number>): Promise<T> {
+  const url = new URL(ruta, urlBase())
+  for (const [clave, valor] of Object.entries(params)) url.searchParams.set(clave, String(valor))
+  const respuesta = await fetch(url.toString(), { headers: { Accept: 'application/json' } })
+  if (!respuesta.ok) {
+    throw new Error(`RFEVB respondió ${respuesta.status} en ${ruta}`)
+  }
+  const cuerpo = await respuesta.json()
+  if (cuerpo?.Error?.HasError) {
+    throw new Error(`RFEVB devolvió un error en ${ruta}: ${cuerpo.Error.Message ?? 'sin detalle'}`)
+  }
+  return cuerpo.content as T
+}
+
+// fecha: "DD/MM/YYYY", hora: "H:mm" — mismo formato que FMVB (mismo backend).
+function fechaHoraISORFEVB(fecha: string, hora: string): string {
+  const [dia, mes, anio] = fecha.split('/')
+  const [h, m] = hora.split(':')
+  return construirFechaHora(`${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
+}
+
+function numeroONulo(valor: string | undefined): number | null {
+  if (valor === undefined || valor === '') return null
+  const n = Number(valor)
+  return Number.isFinite(n) ? n : null
+}
+
+// Desglose de puntos por set, mismo criterio que FMVBAdapter.setsDetalleFMVB
+// (issue #488 original, reproducido aquí porque RFEVB da el mismo desglose).
+function setsDetalleRFEVB(p: PartidoRFEVB, esLocal: boolean): { favor: number; contra: number }[] | null {
+  const pares: [string | undefined, string | undefined][] = [
+    [p.puntos_local_juego_1, p.puntos_visitante_juego_1],
+    [p.puntos_local_juego_2, p.puntos_visitante_juego_2],
+    [p.puntos_local_juego_3, p.puntos_visitante_juego_3],
+    [p.puntos_local_juego_4, p.puntos_visitante_juego_4],
+    [p.puntos_local_juego_5, p.puntos_visitante_juego_5],
+  ]
+
+  const sets = pares.flatMap(([localStr, visitanteStr]) => {
+    const local = numeroONulo(localStr)
+    const visitante = numeroONulo(visitanteStr)
+    if (local === null || visitante === null) return []
+    if (local === 0 && visitante === 0) return []
+    return [esLocal ? { favor: local, contra: visitante } : { favor: visitante, contra: local }]
+  })
+
+  return sets.length > 0 ? sets : null
+}
+
+// Mismo criterio de derivación que FMVBAdapter.estadoPartidoFMVB. A
+// diferencia de FMVB (que deja el partido sin pabellón/hora hasta ~2
+// semanas antes), RFEVB programa toda la temporada por adelantado
+// (comprobado: la última jornada, meses vista, ya tiene pabellón asignado) —
+// en la práctica "hora === '0:00'" casi nunca ocurrirá aquí, pero se
+// mantiene el mismo criterio defensivo por si una fase todavía no
+// confirmada (playoff de final de temporada) se comporta distinto.
+function estadoPartidoRFEVB(p: PartidoRFEVB): EstadoPartido {
+  if (p.hora === '0:00') return 'pendiente_programacion'
+  if (p.finalizado) return 'finalizado'
+  if (p.esAplazado) return 'aplazado'
+  return 'confirmado'
+}
+
+// Escudo de un club de RFEVB por su id externo — mismo patrón que
+// FMVBAdapter.obtenerEscudoFMVB, usado por el proxy
+// `/api/escudos/[proveedor]/[clubIdExterno]` vía
+// construirAdaptador.obtenerEscudoDelProveedor().
+export async function obtenerEscudoRFEVB(clubIdExterno: string): Promise<{ cuerpo: ArrayBuffer; contentType: string } | null> {
+  const url = new URL('escudos/fotoEscudoClub', urlBase())
+  url.searchParams.set('Id', clubIdExterno)
+  const respuesta = await fetch(url.toString())
+  if (!respuesta.ok) return null
+  return {
+    cuerpo: await respuesta.arrayBuffer(),
+    contentType: respuesta.headers.get('content-type') ?? 'image/png',
+  }
+}
+
+export class RFEVBAdapter implements CompetitionProvider {
+  // Mismo criterio de caché que FMVBAdapter: getFixtures/getResults
+  // comparten el mismo fetch de jornadas+partidos por grupo.
+  private readonly cachePartidos = new Map<string, Promise<PartidoConJornada[]>>()
+
+  private async partidosDelGrupo(grupoId: string): Promise<PartidoConJornada[]> {
+    let promesa = this.cachePartidos.get(grupoId)
+    if (!promesa) {
+      promesa = (async () => {
+        const jornadas = await obtenerJSON<JornadaRFEVB[]>('competiciones/getJornadasGrupo', { grupoId })
+        const porJornada = await Promise.all(
+          jornadas.map(async (jornada) => {
+            const partidos = await obtenerJSON<PartidoRFEVB[]>('competiciones/getPartidosByJornada', {
+              jornadaId: jornada.id,
+            })
+            return partidos.map((p): PartidoConJornada => ({ ...p, jornadaNumero: jornada.numero }))
+          })
+        )
+        return porJornada.flat()
+      })()
+      this.cachePartidos.set(grupoId, promesa)
+    }
+    return promesa
+  }
+
+  // Alcance: solo los grupos de RFEVB_GRUPOS_IDS (ver comentario de esa
+  // constante) — no el catálogo completo de la federación, mismo alcance
+  // que FMVBAdapter aunque el mecanismo de descubrimiento sea distinto.
+  async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
+    const gruposUnicos = [...new Set(idsGrupos())]
+    const temporadaExterna = temporadaRFEVBActual()
+
+    return Promise.all(
+      gruposUnicos.map(async (grupoId): Promise<CompeticionCatalogoDTO> => {
+        const datos = await obtenerJSON<DatosGrupoRFEVB>('competiciones/getDatosGrupoCompeticion', { grupoId })
+        return {
+          externalId: String(grupoId),
+          temporadaExterna,
+          categoria: normalizarCategoria(datos.competicion),
+          genero: normalizarGenero(datos.competicion),
+          division: datos.division || null,
+          grupo: datos.nombre || null,
+          tipoCompeticion: datos.tipoCompeticion || null,
+        }
+      })
+    )
+  }
+
+  async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
+    const miClubId = idClub()
+    const partidos = await this.partidosDelGrupo(ref.externalId)
+    return partidos
+      .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
+      // Mismo filtro defensivo que FMVBAdapter — ver comentario de
+      // estadoPartidoRFEVB sobre por qué en RFEVB casi siempre se cumple.
+      .filter((p) => p.pabellon)
+      .map((p): FixtureDTO => {
+        const esLocal = p.clubLocalId === miClubId
+        const lugar = esLocal ? null : [p.pabellon, p.direccion].filter(Boolean).join(', ')
+        return {
+          externalId: String(p.id),
+          rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),
+          fechaHoraISO: fechaHoraISORFEVB(p.fecha, p.hora),
+          esLocal,
+          jornada: p.jornadaNumero,
+          lugar,
+          clubIdExterno: miClubId,
+          rivalClubIdExterno: esLocal ? p.clubVisitanteId : p.clubLocalId,
+        }
+      })
+  }
+
+  async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
+    const miClubId = idClub()
+    const partidos = await this.partidosDelGrupo(ref.externalId)
+    return partidos
+      .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
+      .map((p): ResultadoDTO => {
+        const estado = estadoPartidoRFEVB(p)
+        if (estado !== 'finalizado') return { externalId: String(p.id), estado }
+
+        const esLocal = p.clubLocalId === miClubId
+        const setsLocal = numeroONulo(p.sets_local)
+        const setsVisitante = numeroONulo(p.sets_visitante)
+        const detalleSets = setsDetalleRFEVB(p, esLocal)
+        return {
+          externalId: String(p.id),
+          estado,
+          setsFavor: esLocal ? setsLocal : setsVisitante,
+          setsContra: esLocal ? setsVisitante : setsLocal,
+          ...(detalleSets && { detalleSets }),
+        }
+      })
+  }
+
+  async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {
+    const miClubId = idClub()
+    const filas = await obtenerJSON<ClasificacionFilaRFEVB[]>('competiciones/getClasificacionGrupo', {
+      grupoId: ref.externalId,
+    })
+    return filas.map((f) => {
+      const clubIdExterno = f.club_Id ? String(f.club_Id) : null
+      return {
+        equipoNombre: f.nombre.trim(),
+        posicion: numeroONulo(f.posicion),
+        puntos: numeroONulo(f.puntos),
+        partidosJugados: numeroONulo(f.jugados),
+        partidosGanados: numeroONulo(f.ganados),
+        partidosPerdidos: numeroONulo(f.perdidos),
+        clubIdExterno,
+        esEquipoPropio: clubIdExterno === miClubId,
+      }
+    })
+  }
+}

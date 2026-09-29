@@ -26,9 +26,9 @@ type DetallePartidoJugadoModalProps = {
  * Escudos reales de ambos equipos (issue #460, corregido en la #488: esta
  * composición se quedó con el icono `Shield` fijo al copiarse de
  * `DetalleProximoPartidoModal`, sin la lógica de la #460) — mismo criterio
- * que ese modal: solo si `origen === 'sincronizado'` y FMVB dio el id de
- * club, con fallback a `Shield` si no hay id o si la imagen falla al
- * cargar.
+ * que ese modal: solo si `origen === 'sincronizado'` y el proveedor dio el
+ * id de club y su propio código (`proveedorCode`, issue #505), con fallback
+ * a `Shield` si falta alguno o si la imagen falla al cargar.
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar }: DetallePartidoJugadoModalProps) {
   const fecha = new Date(partido.fechaHora)
@@ -46,9 +46,11 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
 
   const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
   const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
-  const esSincronizado = partido.origen === 'sincronizado'
-  const escudoPropioSrc = esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.clubIdExterno}` : null
-  const escudoRivalSrc = esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.rivalClubIdExterno}` : null
+  const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
+  const escudoPropioSrc =
+    esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.clubIdExterno}` : null
+  const escudoRivalSrc =
+    esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.rivalClubIdExterno}` : null
 
   return (
     <Modal onCerrar={onCerrar}>
