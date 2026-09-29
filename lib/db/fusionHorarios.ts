@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 /**
  * Issue #259: enlaza dos horarios_planificados recién relacionados como un
@@ -85,6 +86,62 @@ export async function sincronizarEntrenadorFusion(
     entrenadorId,
     parejaId,
   ])
+}
+
+/**
+ * Issue #541: consecuencia directa de que la issue #540 permita materializar
+ * una ocurrencia (evento + sesión) semanas antes de su fecha, al confirmar o
+ * rechazar asistencia un deportista — sin esto, cambiar el
+ * `entrenador_habitual_id` de una plantilla dejaría "huérfana" (con el
+ * entrenador antiguo) cualquier sesión que ya se hubiera materializado por
+ * adelantado. Se llama después de cualquier cambio a `entrenador_habitual_id`
+ * (mismos call-sites que `sincronizarEntrenadorFusion`, después de ella para
+ * ver ya el enlace de fusión actualizado) y, si el horario tiene pareja,
+ * propaga también a las sesiones futuras de esta.
+ *
+ * Alcance deliberadamente distinto del de la sesión de HOY
+ * (`sincronizar_entrenador_sesion_planificada_hoy`, `lib/actions/horarios.ts`,
+ * issues #71/#79): solo toca sesiones de días estrictamente posteriores a
+ * hoy — la de hoy sigue su propio mecanismo, con su propio aviso de
+ * conflicto (`ModalConflictoEntrenadorHabitual`). Y solo sincroniza
+ * `entrenador_asignado_id`/`entrenador_real_id` juntos cuando ninguno de los
+ * dos difería ya entre sí (sin reasignación manual previa vía
+ * `reasignar_sesion`, alcanzable desde la ficha de sesión del entrenador sin
+ * esperar al día); si una sesión futura ya fue reasignada a un tercero, esa
+ * reasignación se conserva tal cual, sin preguntar — a diferencia de hoy, no
+ * hay aquí un momento natural en el que preguntarle al admin por cada sesión
+ * futura afectada.
+ */
+export async function propagarEntrenadorASesionesFuturas(
+  client: PoolClient,
+  horarioId: string,
+  entrenadorId: string
+): Promise<void> {
+  const { fechaISO } = fechaHoyEnZonaClub()
+  const desde = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
+
+  const propagar = (id: string) =>
+    client.query(
+      `update sesiones s
+          set entrenador_asignado_id = $1,
+              entrenador_real_id = $1
+         from eventos e
+        where s.evento_id = e.id
+          and e.horario_planificado_id = $2
+          and e.fecha_hora >= $3
+          and s.estado = 'pendiente'
+          and s.entrenador_real_id is not distinct from s.entrenador_asignado_id`,
+      [entrenadorId, id, desde]
+    )
+
+  await propagar(horarioId)
+
+  const { rows } = await client.query<{ fusionado_con_id: string | null }>(
+    'select fusionado_con_id from horarios_planificados where id = $1',
+    [horarioId]
+  )
+  const parejaId = rows[0]?.fusionado_con_id ?? null
+  if (parejaId) await propagar(parejaId)
 }
 
 /**
