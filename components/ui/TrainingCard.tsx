@@ -2,6 +2,7 @@
 
 import { ReactNode, useState } from 'react'
 import { Zap, User, MapPin, ChevronRight } from 'lucide-react'
+import VolleyballIcon from './VolleyballIcon'
 
 type TrainingCardProps = {
   /** Hora de inicio, p. ej. "17:30" — la posición vertical en el cuadrante (WeekGridDesktop/WeekGridMobile) ya indica la franja. */
@@ -50,11 +51,19 @@ type TrainingCardProps = {
    * liga, detalle completo en popover. `"lista"` (Inicio del Entrenador,
    * issue #204): fila horizontal de ancho completo para una lista vertical
    * de entrenamientos — sin eje horario ni carriles, así que no necesita
-   * recortar texto ni ocultar el entrenador detrás de un popover. Sigue
-   * siendo el mismo componente — no una variante nueva — solo con otra
-   * disposición interna; ver docs/DESIGN.md §10.
+   * recortar texto ni ocultar el entrenador detrás de un popover. `"agenda"`
+   * (bloque "Entrenamientos y partidos de hoy", issue #526): fila compacta
+   * de una sola línea de alto para el nuevo dashboard de Entrenador —
+   * mismo contrato de props que `"lista"`, solo con otra composición
+   * interna (icono de balón, "Entrenamiento"/"Partido" en texto plano junto
+   * al equipo — `tipoEtiqueta` —, y un botón "Abrir sesión" en vez del
+   * equipo en mayúsculas a tamaño grande). Sigue siendo el mismo componente
+   * — no una variante nueva — solo con otra disposición interna; ver
+   * docs/DESIGN.md §7 "BloqueHoyEntrenador".
    */
-  disposicion?: 'cuadrante' | 'lista'
+  disposicion?: 'cuadrante' | 'lista' | 'agenda'
+  /** Solo `disposicion="agenda"`: "Entrenamiento" o "Partido", junto al nombre del equipo. */
+  tipoEtiqueta?: string
 }
 
 /**
@@ -98,6 +107,19 @@ type TrainingCardProps = {
  * la cara) van junto a `ChevronRight`, que indica que toda la fila es
  * pulsable — la navegación la resuelve quien use el componente (envolverlo
  * en `next/link`), no `TrainingCard`.
+ *
+ * `disposicion="agenda"`: fila compacta de una sola línea de alto para el
+ * bloque "Entrenamientos y partidos de hoy" del nuevo dashboard de
+ * Entrenador (issue #526, mockup `public/components/staffHoy.png` y
+ * `public/Mocks/Staff/VentanaEntrenador_Desktop.png`) — ver
+ * docs/DESIGN.md §7 "BloqueHoyEntrenador". Mismo contrato de props que
+ * `"lista"` (misma barra lateral por tipo de liga, mismo `entrenadorEtiqueta`
+ * + `contenidoExtra` para las etiquetas de reasignación, mismo `acciones`
+ * para la papelera de cancelar), solo con otra composición: icono
+ * `VolleyballIcon` en vez de barra lateral gruesa como protagonista, nombre
+ * de equipo a tamaño normal con `tipoEtiqueta` ("Entrenamiento"/"Partido")
+ * en texto plano junto a él — no una pastilla de color, así lo muestra el
+ * mockup — y un botón "Abrir sesión" a la derecha en vez de solo la flecha.
  */
 export default function TrainingCard({
   horaInicio,
@@ -118,6 +140,7 @@ export default function TrainingCard({
   contenidoExtra,
   estadoBadge,
   disposicion = 'cuadrante',
+  tipoEtiqueta,
 }: TrainingCardProps) {
   const [abierta, setAbierta] = useState(false)
   const lugar = [pabellonNombre, canchaNombre].filter(Boolean).join(' · ')
@@ -193,6 +216,75 @@ export default function TrainingCard({
           </div>
 
           {contenidoExtra && <div className="mt-1.5">{contenidoExtra}</div>}
+        </div>
+      </div>
+    )
+  }
+
+  if (disposicion === 'agenda') {
+    const horaFin = horaRango.split('–')[1] ?? ''
+
+    return (
+      <div
+        className={`flex w-full items-center gap-3 rounded-lg border border-line border-l-[6px] ${colorBorde} bg-surface p-3 ${
+          cancelada ? 'opacity-60' : ''
+        }`}
+      >
+        <div className="flex w-14 shrink-0 flex-col gap-0.5">
+          <span className="font-body text-sm font-semibold leading-tight text-club">{horaInicio}</span>
+          {horaFin && <span className="font-body text-xs leading-tight text-text-secondary">{horaFin}</span>}
+        </div>
+
+        <span
+          aria-hidden="true"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-club/10 text-club"
+        >
+          <VolleyballIcon size={18} />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className={`truncate font-body text-sm font-bold text-ink ${cancelada ? 'line-through' : ''}`}>
+            {nombreEquipo}
+            {tipoEtiqueta && <span className="font-normal text-text-secondary"> · {tipoEtiqueta}</span>}
+          </p>
+
+          {lugar && (
+            <p className="mt-0.5 flex items-center gap-1.5 truncate font-body text-xs text-text-secondary">
+              <MapPin size={14} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
+              {lugar}
+            </p>
+          )}
+
+          {cancelada && (
+            <p className="mt-0.5 truncate font-body text-xs text-danger">
+              Cancelado{motivoCancelacion ? ` — Motivo: ${motivoCancelacion}` : ''}
+            </p>
+          )}
+
+          <p className="mt-0.5 flex items-center gap-1.5 truncate font-body text-xs text-text-secondary">
+            <User size={14} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
+            {entrenadorEtiqueta}
+          </p>
+
+          {contenidoExtra && <div className="mt-1">{contenidoExtra}</div>}
+        </div>
+
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {estadoBadge}
+          <span className="flex items-center gap-2">
+            {acciones}
+            {esPuntual && (
+              <span title="Puntual" aria-label="Puntual" className="shrink-0 text-club">
+                <Zap size={14} className="fill-current" aria-hidden="true" />
+              </span>
+            )}
+            {!cancelada && (
+              <span className="flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-body text-xs font-medium text-ink">
+                Abrir sesión
+                <ChevronRight size={16} className="shrink-0 text-club" aria-hidden="true" />
+              </span>
+            )}
+          </span>
         </div>
       </div>
     )
