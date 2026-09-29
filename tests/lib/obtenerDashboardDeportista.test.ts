@@ -63,13 +63,12 @@ describe('obtenerDashboardDeportista', () => {
       .select('id')
       .single()
     await admin.from('partidos').insert({ evento_id: evento!.id, es_local: true, rival: 'Rival del dashboard' })
-    await admin.from('mensajes_equipo').insert({
-      equipo_id: equipoId,
-      titulo: 'Aviso del dashboard',
-      contenido: 'Contenido',
-      publicado_en: new Date().toISOString(),
-      activo: true,
-    })
+    const { data: mensaje } = await admin
+      .from('mensajes_equipo')
+      .insert({ titulo: 'Aviso del dashboard', contenido: 'Contenido', publicado_en: new Date().toISOString() })
+      .select('id')
+      .single()
+    await admin.from('mensajes_equipo_destinatarios').insert({ equipo_id: equipoId, mensaje_id: mensaje!.id })
 
     const dashboard = await obtenerDashboardDeportista(usuarioId, personaId)
 

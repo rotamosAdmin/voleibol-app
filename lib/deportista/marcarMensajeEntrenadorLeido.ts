@@ -11,15 +11,19 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
  * mensaje pertenece a un equipo donde el llamante tiene alta activa es la
  * única barrera de permisos real — sin ella, cualquier usuario autenticado
  * podría marcar como leído un mensaje de un equipo ajeno.
+ *
+ * Desde la issue #507 (modelo N:M), un mensaje puede tener más de un
+ * equipo destinatario: basta con que el llamante pertenezca a alguno de
+ * ellos.
  */
 export async function marcarMensajeEntrenadorLeido(usuarioId: string, mensajeId: string): Promise<void> {
   await conTransaccion(async (client) => {
     const { rows: autorizacion } = await client.query(
       `select 1
-         from mensajes_equipo m
-         join equipo_deportistas ej on ej.equipo_id = m.equipo_id
+         from mensajes_equipo_destinatarios d
+         join equipo_deportistas ej on ej.equipo_id = d.equipo_id
          join usuarios u on u.persona_id = ej.persona_id
-        where m.id = $1 and u.id = $2 and ej.fecha_baja is null`,
+        where d.mensaje_id = $1 and u.id = $2 and ej.fecha_baja is null`,
       [mensajeId, usuarioId]
     )
     if (autorizacion.length === 0) return

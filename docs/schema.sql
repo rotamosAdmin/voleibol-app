@@ -1869,19 +1869,26 @@ ALTER TABLE "public"."incidencias" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "equipo_id" "uuid" NOT NULL,
     "entrenador_id" "uuid",
     "titulo" "text" NOT NULL,
     "contenido" "text" NOT NULL,
     "publicado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "expira_en" timestamp with time zone,
-    "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "mensajes_equipo_vigencia_check" CHECK ((("expira_en" IS NULL) OR ("expira_en" > "publicado_en")))
 );
 
 
 ALTER TABLE "public"."mensajes_equipo" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo_destinatarios" (
+    "equipo_id" "uuid" NOT NULL,
+    "mensaje_id" "uuid" NOT NULL
+);
+
+
+ALTER TABLE "public"."mensajes_equipo_destinatarios" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo_lecturas" (
@@ -2301,6 +2308,11 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
+    ADD CONSTRAINT "mensajes_equipo_destinatarios_pkey" PRIMARY KEY ("equipo_id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_lecturas"
     ADD CONSTRAINT "mensajes_equipo_lecturas_mensaje_usuario_unico" UNIQUE ("mensaje_id", "usuario_id");
 
@@ -2494,11 +2506,11 @@ CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "publi
 
 
 
-CREATE INDEX "idx_mensajes_equipo_equipo_id" ON "public"."mensajes_equipo" USING "btree" ("equipo_id");
+CREATE INDEX "idx_mensajes_equipo_destinatarios_mensaje_id" ON "public"."mensajes_equipo_destinatarios" USING "btree" ("mensaje_id");
 
 
 
-CREATE INDEX "idx_mensajes_equipo_equipo_id_publicado_en" ON "public"."mensajes_equipo" USING "btree" ("equipo_id", "publicado_en");
+CREATE INDEX "idx_mensajes_equipo_entrenador_id_publicado_en" ON "public"."mensajes_equipo" USING "btree" ("entrenador_id", "publicado_en" DESC);
 
 
 
@@ -2864,13 +2876,18 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
+    ADD CONSTRAINT "mensajes_equipo_destinatarios_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
+    ADD CONSTRAINT "mensajes_equipo_destinatarios_mensaje_id_fkey" FOREIGN KEY ("mensaje_id") REFERENCES "public"."mensajes_equipo"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo"
     ADD CONSTRAINT "mensajes_equipo_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."mensajes_equipo"
-    ADD CONSTRAINT "mensajes_equipo_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE CASCADE;
 
 
 
@@ -3141,6 +3158,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo" TO "auth
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_destinatarios" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas" TO "authenticated", "anon" USING (false);
 
 
@@ -3359,6 +3380,9 @@ ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."mensajes_equipo_destinatarios" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo_lecturas" ENABLE ROW LEVEL SECURITY;
@@ -3707,6 +3731,12 @@ GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "anon";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "authenticated";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "anon";
+GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "authenticated";
+GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "service_role";
 
 
 

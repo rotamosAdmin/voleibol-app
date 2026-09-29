@@ -22,6 +22,10 @@ export type MensajeEntrenadorDeportista = {
  * `leido` (issue #440, tabla `mensajes_equipo_lecturas`) es por usuario, no
  * por mensaje: sin `usuarioId` (llamada sin sesión) se devuelve siempre
  * `false`, ya que no hay quién marque nada como leído.
+ *
+ * Desde la issue #507 (modelo N:M), el equipo del mensaje ya no es una
+ * columna de `mensajes_equipo` sino la fila de `mensajes_equipo_destinatarios`
+ * que lo une con cada equipo.
  */
 export async function obtenerMensajeEntrenadorDeportista(
   equipoIds: string[],
@@ -31,15 +35,15 @@ export async function obtenerMensajeEntrenadorDeportista(
 
   return conTransaccion(async (client) => {
     const { rows } = await client.query(
-      `select m.id, m.equipo_id, m.titulo, m.contenido, m.publicado_en, m.expira_en,
+      `select m.id, d.equipo_id, m.titulo, m.contenido, m.publicado_en, m.expira_en,
               per.nombre as entrenador_nombre,
               (l.id is not null) as leido
-         from mensajes_equipo m
+         from mensajes_equipo_destinatarios d
+         join mensajes_equipo m on m.id = d.mensaje_id
          left join usuarios u on u.id = m.entrenador_id
          left join personas per on per.id = u.persona_id
          left join mensajes_equipo_lecturas l on l.mensaje_id = m.id and l.usuario_id = $2::uuid
-        where m.equipo_id = any($1::uuid[])
-          and m.activo = true
+        where d.equipo_id = any($1::uuid[])
           and m.publicado_en <= now()
           and (m.expira_en is null or m.expira_en > now())
         order by m.publicado_en desc
