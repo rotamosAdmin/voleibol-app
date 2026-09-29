@@ -16,6 +16,7 @@ import {
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -55,6 +56,49 @@ async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise
     .single()
   if (error || !data) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
   return data.id as string
+}
+
+/**
+ * Issue #541: ocurrencia (evento + sesión) ya materializada de un horario
+ * planificado, insertada directamente con el cliente admin (salta RLS) — el
+ * equivalente de `crearSesionDePrueba` en tests/rpc/reasignarSesion.test.ts,
+ * pero enlazando `eventos.horario_planificado_id` (necesario para que la
+ * propagación encuentre la fila por horario).
+ */
+async function crearSesionMaterializadaDePrueba(datos: {
+  horarioId: string
+  equipoId: string
+  canchaId: string
+  fechaHora: string
+  entrenadorAsignadoId: string | null
+  entrenadorRealId: string | null
+  estado?: 'pendiente' | 'en_curso' | 'finalizada' | 'cancelada'
+}): Promise<string> {
+  const { data: evento, error: errorEvento } = await admin
+    .from('eventos')
+    .insert({
+      horario_planificado_id: datos.horarioId,
+      equipo_id: datos.equipoId,
+      cancha_id: datos.canchaId,
+      fecha_hora: datos.fechaHora,
+      duracion_minutos: 90,
+    })
+    .select('id')
+    .single()
+  if (errorEvento || !evento) throw errorEvento ?? new Error('No se pudo crear el evento de prueba')
+
+  const { data: sesion, error } = await admin
+    .from('sesiones')
+    .insert({
+      evento_id: evento.id,
+      entrenador_asignado_id: datos.entrenadorAsignadoId,
+      entrenador_real_id: datos.entrenadorRealId,
+      estado: datos.estado ?? 'pendiente',
+    })
+    .select('id')
+    .single()
+  if (error || !sesion) throw error ?? new Error('No se pudo crear la sesión de prueba')
+  return sesion.id as string
 }
 
 // Issue #362: crearEquipo() ya no cae en el DEFAULT de la columna
@@ -522,6 +566,164 @@ describe('fusión de canchas (issue #259)', () => {
 
     const { data: fila } = await admin.from('horarios_planificados').select('fusionado_con_id').eq('id', horarioId).single()
     expect(fila?.fusionado_con_id).toBe(parejaId)
+  })
+})
+
+describe('propagación de entrenador a sesiones futuras ya materializadas (issue #541)', () => {
+  it('guardarHorarioEquipo sincroniza asignado_id y real_id de una sesión futura sin reasignar', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
+
+    const { fechaISO } = fechaHoyEnZonaClub()
+    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const sesionId = await crearSesionMaterializadaDePrueba({
+      horarioId, equipoId, canchaId,
+      fechaHora: dentroDeUnaSemana,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
+        entrenadorId: idSecundario,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: sesion } = await admin.from('sesiones').select('entrenador_asignado_id, entrenador_real_id').eq('id', sesionId).single()
+    expect(sesion?.entrenador_asignado_id).toBe(idSecundario)
+    expect(sesion?.entrenador_real_id).toBe(idSecundario)
+  })
+
+  it('no toca una sesión futura que ya había sido reasignada manualmente a un tercero', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const idAjeno = await idPerfilPorEmail('ajeno@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
+
+    const { fechaISO } = fechaHoyEnZonaClub()
+    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const sesionId = await crearSesionMaterializadaDePrueba({
+      horarioId, equipoId, canchaId,
+      fechaHora: dentroDeUnaSemana,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idAjeno,
+    })
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
+        entrenadorId: idSecundario,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: sesion } = await admin.from('sesiones').select('entrenador_asignado_id, entrenador_real_id').eq('id', sesionId).single()
+    expect(sesion?.entrenador_asignado_id).toBe(idPrincipal)
+    expect(sesion?.entrenador_real_id).toBe(idAjeno)
+  })
+
+  it('no toca la sesión de HOY, aunque siga pendiente (mecanismo propio, sin cambios)', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
+
+    const { fechaISO } = fechaHoyEnZonaClub()
+    const masTardeHoy = construirFechaHora(fechaISO, '23:59')
+    const sesionId = await crearSesionMaterializadaDePrueba({
+      horarioId, equipoId, canchaId,
+      fechaHora: masTardeHoy,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
+        entrenadorId: idSecundario,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: sesion } = await admin.from('sesiones').select('entrenador_asignado_id, entrenador_real_id').eq('id', sesionId).single()
+    expect(sesion?.entrenador_asignado_id).toBe(idPrincipal)
+    expect(sesion?.entrenador_real_id).toBe(idPrincipal)
+  })
+
+  it('no toca una sesión futura que no está pendiente (p. ej. en_curso)', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
+
+    const { fechaISO } = fechaHoyEnZonaClub()
+    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const sesionId = await crearSesionMaterializadaDePrueba({
+      horarioId, equipoId, canchaId,
+      fechaHora: dentroDeUnaSemana,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+      estado: 'en_curso',
+    })
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
+        entrenadorId: idSecundario,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: sesion } = await admin.from('sesiones').select('entrenador_asignado_id, entrenador_real_id').eq('id', sesionId).single()
+    expect(sesion?.entrenador_asignado_id).toBe(idPrincipal)
+    expect(sesion?.entrenador_real_id).toBe(idPrincipal)
+  })
+
+  it('propaga también a las sesiones futuras de la pareja fusionada', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const canchaPareja = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const parejaId = await crearHorarioDePrueba(equipoId, canchaPareja)
+    const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal, fusionado_con_id: parejaId }).eq('id', horarioId)
+    await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal, fusionado_con_id: horarioId }).eq('id', parejaId)
+
+    const { fechaISO } = fechaHoyEnZonaClub()
+    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const sesionParejaId = await crearSesionMaterializadaDePrueba({
+      horarioId: parejaId, equipoId, canchaId: canchaPareja,
+      fechaHora: dentroDeUnaSemana,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    const editado = await accionComo('admin', () =>
+      guardarHorarioEquipo(horarioId, {
+        diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
+        entrenadorId: idSecundario,
+        fusionarConId: parejaId,
+      })
+    )
+    expect(editado.ok).toBe(true)
+
+    const { data: sesion } = await admin.from('sesiones').select('entrenador_asignado_id, entrenador_real_id').eq('id', sesionParejaId).single()
+    expect(sesion?.entrenador_asignado_id).toBe(idSecundario)
+    expect(sesion?.entrenador_real_id).toBe(idSecundario)
   })
 })
 

@@ -105,7 +105,11 @@ su Inicio ese mismo día), se materializa bajo demanda
 (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción en
 la que se guarda la respuesta. Solo quedan deshabilitados si tampoco hay
 `horarioPlanificadoId` (entrenamiento puntual ya cancelado, o fuera de la
-ventana de 6 semanas).
+ventana de 6 semanas). La issue #541 (cierra el análisis #458) cubrió la
+consecuencia directa: cambiar después el entrenador habitual de esa
+plantilla ya propaga a cualquier sesión de un día futuro que un deportista
+hubiera provocado que se materializara por adelantado (ver docs/DATABASE.md
+"Issues #71/#79/#541").
 
 La issue #436 añadió `ProximoPartidoCard`/`DetalleProximoPartidoModal`
 (mismo directorio, mismo criterio de visibilidad en `/design-system`), sobre

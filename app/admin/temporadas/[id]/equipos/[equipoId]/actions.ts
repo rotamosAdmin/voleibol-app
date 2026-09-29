@@ -3,7 +3,13 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
-import { fusionarHorarios, actualizarFusionHorario, sincronizarEntrenadorFusion, dividirFusionHorario } from '@/lib/db/fusionHorarios'
+import {
+  fusionarHorarios,
+  actualizarFusionHorario,
+  sincronizarEntrenadorFusion,
+  dividirFusionHorario,
+  propagarEntrenadorASesionesFuturas,
+} from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
@@ -213,6 +219,7 @@ export async function crearHorarioEquipo(datos: {
       if (datos.fusionarConId) {
         await fusionarHorarios(client, nuevo[0].id, datos.fusionarConId)
         await sincronizarEntrenadorFusion(client, nuevo[0].id, datos.entrenadorId)
+        await propagarEntrenadorASesionesFuturas(client, nuevo[0].id, datos.entrenadorId)
       }
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
@@ -259,6 +266,7 @@ export async function guardarHorarioEquipo(
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
       await sincronizarEntrenadorFusion(client, horarioId, datos.entrenadorId)
+      await propagarEntrenadorASesionesFuturas(client, horarioId, datos.entrenadorId)
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 

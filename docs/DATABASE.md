@@ -627,6 +627,36 @@ como un único entrenamiento en todos los sentidos salvo el físico:
   fusionadas..." en `docs/TODO.md`, que sigue pendiente y es un caso
   distinto de "Dividir").
 
+**Issues #71/#79/#541 — sincronización de una sesión ya materializada al
+cambiar `entrenador_habitual_id`:** una sesión materializada congela
+`entrenador_asignado_id`/`entrenador_real_id` en el momento de su creación —
+editar la plantilla después no la toca sola. Dos mecanismos independientes,
+según cuándo caiga la sesión:
+
+- **Sesión de HOY** (`comprobar_reasignacion_sesion_planificada_hoy` /
+  `sincronizar_entrenador_sesion_planificada_hoy`, funciones SQL invocadas
+  desde `lib/actions/horarios.ts` y `lib/sincronizarEntrenadorHorario.ts`):
+  se llama explícitamente desde `FilaHorarioEquipo.tsx` tras guardar, y si la
+  sesión ya había sido reasignada manualmente a un tercero, pregunta al admin
+  con un modal de 3 opciones (`ModalConflictoEntrenadorHabitual`) antes de
+  decidir si se sustituye o se conserva — y avisa por email al saliente si de
+  verdad lo sustituye.
+- **Sesiones de días futuros** (issue #541,
+  `lib/db/fusionHorarios.ts#propagarEntrenadorASesionesFuturas`): directo en
+  la misma transacción de `guardarHorarioEquipo`/`crearHorarioEquipo`, sin
+  intervención del admin. Consecuencia de que la issue #540 permita
+  materializar una ocurrencia semanas antes de su fecha (al confirmar/
+  rechazar asistencia un deportista) — sin esto, esas sesiones adelantadas se
+  quedarían con el entrenador antiguo indefinidamente. Solo toca
+  `sesiones.estado = 'pendiente'` con `eventos.fecha_hora` en un día
+  estrictamente posterior a hoy (el de hoy sigue el mecanismo anterior), y
+  solo sincroniza `entrenador_asignado_id`/`entrenador_real_id` juntos cuando
+  ninguno de los dos difería ya entre sí — si la sesión ya tenía una
+  reasignación manual a un tercero (`reasignar_sesion`, alcanzable desde la
+  ficha de sesión del entrenador sin esperar al día), la conserva sin
+  preguntar. Si el horario está fusionado (issue #261), propaga igual a las
+  sesiones futuras de la pareja.
+
 ---
 
 ## Cuadrante
