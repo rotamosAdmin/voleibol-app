@@ -11,6 +11,7 @@ import {
   reabrirPabellon,
   cerrarCancha,
   reabrirCancha,
+  obtenerPabellonesExternos,
 } from '@/app/admin/pabellones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
@@ -125,6 +126,54 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     const borrado = await accionComo('admin', () => borrarPabellon(pabellonId, nombre))
     expect(borrado.ok).toBe(false)
     if (!borrado.ok) expect(borrado.error).toMatch(/todavía tiene entrenamientos/i)
+  })
+})
+
+// Issue #509: un pabellón sede de partidos necesita dirección obligatoria,
+// y puede llevar el vínculo (proveedor + id externo) del pabellón importado
+// desde un proveedor de competiciones.
+describe('crearPabellon / actualizarPabellon — sede_partidos', () => {
+  async function idProveedor(code: string): Promise<string> {
+    const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', code).single()
+    if (error || !data) throw new Error(`No se encontró el proveedor de prueba "${code}": ${error?.message}`)
+    return data.id as string
+  }
+
+  it('crear un pabellón sede de partidos sin dirección falla con un mensaje legible', async () => {
+    const creado = await accionComo('admin', () =>
+      crearPabellon(`Pabellón de prueba ${randomUUID()}`, '', [], true)
+    )
+    expect(creado.ok).toBe(false)
+    if (!creado.ok) expect(creado.error).toMatch(/necesita dirección/i)
+  })
+
+  it('crear un pabellón sede de partidos con dirección y vínculo de proveedor los persiste', async () => {
+    const nombre = `Pabellón de prueba ${randomUUID()}`
+    const proveedorId = await idProveedor('fmvb')
+
+    const creado = await accionComo('admin', () =>
+      crearPabellon(nombre, 'Ferial, S/N', [], true, proveedorId, '325')
+    )
+    expect(creado).toEqual({ ok: true })
+
+    const { data: fila } = await admin
+      .from('pabellones')
+      .select('id, sede_partidos, proveedor_direccion_id, pabellon_externo_id')
+      .eq('nombre', nombre)
+      .single()
+    limpieza.pabellon(fila!.id)
+    expect(fila).toMatchObject({ sede_partidos: true, proveedor_direccion_id: proveedorId, pabellon_externo_id: '325' })
+  })
+
+  it('editar un pabellón para marcarlo sede de partidos sin dirección falla y no toca la fila', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+
+    const editado = await accionComo('admin', () => actualizarPabellon(pabellonId, 'Nombre', '', true))
+    expect(editado.ok).toBe(false)
+    if (!editado.ok) expect(editado.error).toMatch(/necesita dirección/i)
+
+    const { data: fila } = await admin.from('pabellones').select('sede_partidos').eq('id', pabellonId).single()
+    expect(fila?.sede_partidos).toBe(false)
   })
 })
 
@@ -331,5 +380,34 @@ describe('cerrarCancha / reabrirCancha', () => {
 
     const { data: sigueDisponible } = await admin.from('canchas').select('disponible').eq('id', canchaId).single()
     expect(sigueDisponible?.disponible).toBe(true)
+  })
+})
+
+// Issue #509: catálogo de pabellones de un proveedor de competiciones
+// (usado por SelectorDireccionFederacion). "manual" no llama a ninguna API
+// externa (obtenerPabellonesDelProveedor devuelve [] directamente), así que
+// este caso se puede probar sin mockear fetch — FMVBAdapter/RFEVBAdapter
+// tienen su propio test de obtenerPabellonesClub* en FMVBAdapter.test.ts/
+// RFEVBAdapter.test.ts.
+describe('obtenerPabellonesExternos', () => {
+  it('un admin obtiene una lista vacía para el proveedor "manual" (sin catálogo de pabellones)', async () => {
+    const { data: proveedorManual } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+
+    const resultado = await accionComo('admin', () => obtenerPabellonesExternos(proveedorManual!.id))
+    expect(resultado).toEqual({ ok: true, pabellones: [] })
+  })
+
+  it('un proveedor inactivo o inexistente da un error legible', async () => {
+    const resultado = await accionComo('admin', () => obtenerPabellonesExternos(randomUUID()))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/proveedor/i)
+  })
+
+  it('un entrenador (no admin) NO puede consultar el catálogo', async () => {
+    const { data: proveedorManual } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => obtenerPabellonesExternos(proveedorManual!.id))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
   })
 })

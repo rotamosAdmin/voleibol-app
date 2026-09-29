@@ -1313,6 +1313,13 @@ total, sin necesitar agrupación).
 - Mientras un pabellón/cancha no está disponible, bloquea crear o editar
   cualquier horario planificado, entrenamiento puntual, o fila de
   importación CSV sobre él (issue #260)
+- Un pabellón se puede marcar como sede de partidos; en ese caso la
+  dirección postal es obligatoria (si no, sigue siendo opcional) — necesaria
+  para el botón "Cómo llegar" que ya usan Próximo entrenamiento/Próximo
+  partido del deportista y el detalle de partido como local (issue #509).
+  La dirección se puede escribir a mano o importar desde cualquiera de los
+  proveedores de competiciones activos del club (FMVB, RFEVB), eligiendo de
+  la lista de pabellones que ese proveedor tiene asociados al club.
 
 ---
 

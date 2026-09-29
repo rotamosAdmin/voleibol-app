@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RFEVBAdapter, obtenerEscudoRFEVB, temporadaRFEVBActual } from '@/lib/competiciones/proveedores/RFEVBAdapter'
+import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB, temporadaRFEVBActual } from '@/lib/competiciones/proveedores/RFEVBAdapter'
 
 // Issue #505: RFEVBAdapter es el segundo CompetitionProvider real, contra
 // una API de terceros no versionada por nosotros. Los payloads mockeados
@@ -461,6 +461,42 @@ describe('RFEVBAdapter.getStandings', () => {
         esEquipoPropio: true,
       },
     ])
+  })
+})
+
+describe('obtenerPabellonesClubRFEVB', () => {
+  it('devuelve los pabellones del club con la dirección en campos sueltos (issue #509)', async () => {
+    mockFetchConRespuestas({
+      'equipos/getPabellonesClub?clubId=9371': [
+        {
+          id: 501,
+          nombre: 'PABELLÓN MUNICIPAL',
+          poblacion: 'COLLADO VILLALBA',
+          direccion: 'AVENIDA DEL DEPORTE, 1',
+          codigo_postal: '28400',
+          urlGoogleMaps: null,
+          latitud: null,
+          longitud: null,
+        },
+      ],
+    })
+
+    const pabellones = await obtenerPabellonesClubRFEVB()
+
+    expect(pabellones).toEqual([
+      {
+        externalId: '501',
+        nombre: 'PABELLÓN MUNICIPAL',
+        direccion: 'AVENIDA DEL DEPORTE, 1',
+        poblacion: 'COLLADO VILLALBA',
+        codigoPostal: '28400',
+      },
+    ])
+  })
+
+  it('lanza un error claro si falta RFEVB_CLUB_ID', async () => {
+    delete process.env.RFEVB_CLUB_ID
+    await expect(obtenerPabellonesClubRFEVB()).rejects.toThrow('RFEVB_CLUB_ID')
   })
 })
 

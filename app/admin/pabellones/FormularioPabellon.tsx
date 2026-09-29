@@ -4,14 +4,25 @@ import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { crearPabellon as crearPabellonAction } from './actions'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import { crearPabellon as crearPabellonAction, type ProveedorFederacionOpcion } from './actions'
+import SelectorDireccionFederacion from './SelectorDireccionFederacion'
 
 const CAMPO_CLASE = 'h-10 rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 
-export default function FormularioPabellon() {
+type Props = { proveedores: ProveedorFederacionOpcion[] }
+
+export default function FormularioPabellon({ proveedores }: Props) {
   const idPrefix = useId()
   const [nombre, setNombre] = useState('')
   const [direccion, setDireccion] = useState('')
+  const [sedePartidos, setSedePartidos] = useState(false)
+  // Vínculo con el pabellón externo elegido en SelectorDireccionFederacion
+  // (issue #509) — se limpia en cuanto se toca la dirección a mano, para que
+  // nunca quede un vínculo apuntando a un texto que ya no coincide.
+  const [proveedorDireccionId, setProveedorDireccionId] = useState<string | null>(null)
+  const [pabellonExternoId, setPabellonExternoId] = useState<string | null>(null)
+  const [mostrandoSelector, setMostrandoSelector] = useState(false)
   const [numeroCanchas, setNumeroCanchas] = useState<1 | 2>(1)
   const [v4000Pista1, setV4000Pista1] = useState('')
   const [v5000Pista1, setV5000Pista1] = useState('')
@@ -21,11 +32,21 @@ export default function FormularioPabellon() {
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
+  function cambiarDireccion(valor: string) {
+    setDireccion(valor)
+    setProveedorDireccionId(null)
+    setPabellonExternoId(null)
+  }
+
   async function crearPabellon(evento: React.FormEvent) {
     evento.preventDefault()
 
     if (!nombre.trim()) {
       setError('El nombre del pabellón es obligatorio.')
+      return
+    }
+    if (sedePartidos && !direccion.trim()) {
+      setError('Un pabellón sede de partidos necesita dirección — escríbela o impórtala de un proveedor.')
       return
     }
 
@@ -52,7 +73,14 @@ export default function FormularioPabellon() {
             },
           ]
 
-    const resultado = await crearPabellonAction(nombre, direccion, canchas)
+    const resultado = await crearPabellonAction(
+      nombre,
+      direccion,
+      canchas,
+      sedePartidos,
+      proveedorDireccionId,
+      pabellonExternoId
+    )
 
     setGuardando(false)
 
@@ -63,6 +91,9 @@ export default function FormularioPabellon() {
 
     setNombre('')
     setDireccion('')
+    setSedePartidos(false)
+    setProveedorDireccionId(null)
+    setPabellonExternoId(null)
     setNumeroCanchas(1)
     setV4000Pista1(''); setV5000Pista1(''); setV4000Pista2(''); setV5000Pista2('')
     router.refresh()
@@ -84,14 +115,21 @@ export default function FormularioPabellon() {
           />
         </FormField>
 
-        <FormField label="Dirección (opcional)" htmlFor={`${idPrefix}-direccion`}>
-          <input
-            id={`${idPrefix}-direccion`}
-            value={direccion}
-            onChange={(e) => setDireccion(e.target.value)}
-            placeholder="Calle Mayor, 1"
-            className={CAMPO_CLASE}
-          />
+        <FormField label={sedePartidos ? 'Dirección' : 'Dirección (opcional)'} htmlFor={`${idPrefix}-direccion`}>
+          <div className="flex gap-2">
+            <input
+              id={`${idPrefix}-direccion`}
+              value={direccion}
+              onChange={(e) => cambiarDireccion(e.target.value)}
+              placeholder="Calle Mayor, 1"
+              className={CAMPO_CLASE}
+            />
+            {proveedores.length > 0 && (
+              <SecondaryButton type="button" onClick={() => setMostrandoSelector(true)} className="h-10 shrink-0 px-3 text-sm">
+                Importar de federación
+              </SecondaryButton>
+            )}
+          </div>
         </FormField>
 
         <FormField label="Número de canchas" htmlFor={`${idPrefix}-num-canchas`}>
@@ -106,6 +144,16 @@ export default function FormularioPabellon() {
           </select>
         </FormField>
       </div>
+
+      <label className="mb-3 flex items-center gap-2 text-sm font-body text-ink">
+        <input
+          type="checkbox"
+          checked={sedePartidos}
+          onChange={(e) => setSedePartidos(e.target.checked)}
+          className="h-4 w-4 rounded border-line text-club focus:ring-club"
+        />
+        Es sede de partidos (necesita dirección)
+      </label>
 
       <div className="flex flex-wrap gap-4 mb-3">
         <div className="flex gap-2">
@@ -154,6 +202,19 @@ export default function FormularioPabellon() {
       </PrimaryButton>
 
       {error && <p className="text-sm font-body text-danger w-full mt-2">{error}</p>}
+
+      {mostrandoSelector && (
+        <SelectorDireccionFederacion
+          proveedores={proveedores}
+          onCerrar={() => setMostrandoSelector(false)}
+          onSeleccionado={({ direccion: direccionElegida, proveedorId, externalId }) => {
+            setDireccion(direccionElegida)
+            setProveedorDireccionId(proveedorId)
+            setPabellonExternoId(externalId)
+            setMostrandoSelector(false)
+          }}
+        />
+      )}
     </form>
   )
 }

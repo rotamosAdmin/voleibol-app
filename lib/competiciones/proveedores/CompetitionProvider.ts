@@ -110,6 +110,21 @@ export type ClasificacionDTO = {
 // 5 niveles (tipo/competición/división/fase/grupo).
 export type OpcionCatalogoExterno = { id: string; nombre: string }
 
+// Un pabellón del catálogo del proveedor asociado al club (issue #509,
+// `getPabellonesClub`) — fuera de la interfaz `CompetitionProvider` (no es
+// un concepto de competición, es de club) pero compartido por
+// `FMVBAdapter`/`RFEVBAdapter` igual que `PabellonesActions` ya comparte
+// otros DTOs de este fichero. `direccion`/`poblacion`/`codigoPostal` vienen
+// sueltos porque así los da el proveedor — se componen en un único texto al
+// elegir uno (ver `app/admin/pabellones/SelectorDireccionFederacion.tsx`).
+export type PabellonExternoDTO = {
+  externalId: string
+  nombre: string
+  direccion: string | null
+  poblacion: string | null
+  codigoPostal: string | null
+}
+
 export interface CompetitionProvider {
   listCompetitions(temporadaExterna: string): Promise<CompeticionCatalogoDTO[]>
   getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]>

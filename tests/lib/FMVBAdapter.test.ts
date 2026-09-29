@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FMVBAdapter, obtenerEscudoFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
+import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
 
 // Issue #360: FMVBAdapter es el primer CompetitionProvider que habla con una
 // API real de terceros. Los payloads mockeados aquí son formas reducidas de
@@ -540,6 +540,42 @@ describe('FMVBAdapter.getStandings', () => {
       { equipoNombre: 'RIVAL A', clubIdExterno: '30', esEquipoPropio: false },
       { equipoNombre: 'CV COLLADO VILLALBA  A', clubIdExterno: '21', esEquipoPropio: true },
     ])
+  })
+})
+
+describe('obtenerPabellonesClubFMVB', () => {
+  it('devuelve los pabellones del club con la dirección en campos sueltos (issue #509)', async () => {
+    mockFetchConRespuestas({
+      'equipos/getPabellonesClub?clubId=21': [
+        {
+          id: 325,
+          nombre: 'KIKE BLAS ECHEVARRIA, PABELLON MUNICIPAL',
+          poblacion: 'COLLADO VILLALBA',
+          direccion: 'FERIAL, S/N',
+          codigo_postal: '28400',
+          urlGoogleMaps: 'https://www.google.com/maps/search/?api=1&query=KIKE BLAS ECHEVARRIA, PABELLON MUNICIPAL FERIAL, S/N',
+          latitud: null,
+          longitud: null,
+        },
+      ],
+    })
+
+    const pabellones = await obtenerPabellonesClubFMVB()
+
+    expect(pabellones).toEqual([
+      {
+        externalId: '325',
+        nombre: 'KIKE BLAS ECHEVARRIA, PABELLON MUNICIPAL',
+        direccion: 'FERIAL, S/N',
+        poblacion: 'COLLADO VILLALBA',
+        codigoPostal: '28400',
+      },
+    ])
+  })
+
+  it('lanza un error claro si falta FMVB_CLUB_ID', async () => {
+    delete process.env.FMVB_CLUB_ID
+    await expect(obtenerPabellonesClubFMVB()).rejects.toThrow('FMVB_CLUB_ID')
   })
 })
 
