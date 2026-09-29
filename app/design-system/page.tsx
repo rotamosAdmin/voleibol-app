@@ -15,6 +15,7 @@ import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
 import KpiCard from '@/components/ui/KpiCard'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
+import BloqueHoyEntrenador from '@/components/entrenador/BloqueHoyEntrenador'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
@@ -483,6 +484,61 @@ export default function PaginaDesignSystem() {
                 { id: '5', inicioMinutos: 19 * 60 + 30, horaInicio: '19:30', horaFin: '21:00', equipoNombre: 'Cadete Negro', lugar: 'Príncipe de Asturias', pabellonId: 'principe-asturias', tipo: 'partido', detalle: 'Partido vs Leganés' },
                 { id: '6', inicioMinutos: 20 * 60, horaInicio: '20:00', horaFin: '21:30', equipoNombre: 'Juvenil Femenino', lugar: 'Kike Blas 2', pabellonId: 'kike-blas', tipo: 'entrenamiento', detalle: 'Entrenamiento' },
                 { id: '7', inicioMinutos: 21 * 60, horaInicio: '21:00', horaFin: '22:00', equipoNombre: 'Senior', lugar: 'Kike Blas 1', pabellonId: 'kike-blas', tipo: 'cancelado', detalle: 'Entrenamiento cancelado' },
+              ]}
+            />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Entrenamientos y partidos de hoy (Entrenador)</h2>
+          <div className="max-w-2xl">
+            <BloqueHoyEntrenador
+              entradas={[
+                {
+                  id: '1',
+                  href: '#',
+                  tipoEtiqueta: 'Entrenamiento',
+                  horaInicio: '16:00',
+                  horaFin: '17:30',
+                  equipoNombre: 'Infantil A',
+                  pabellonNombre: 'Kike Blas',
+                  canchaNombre: 'Pista 1',
+                  entrenadorEtiqueta: 'Entrenador: Roberto Martín',
+                  estadoBadge: <StatusBadge label="Pendiente" tono="advertencia" solido />,
+                  colorBorde: 'border-l-competicion',
+                },
+                {
+                  id: '2',
+                  href: '#',
+                  tipoEtiqueta: 'Entrenamiento',
+                  horaInicio: '17:00',
+                  horaFin: '18:30',
+                  equipoNombre: 'Alevín Femenino',
+                  pabellonNombre: 'Kike Blas',
+                  canchaNombre: 'Pista 2',
+                  entrenadorEtiqueta: 'Entrenador: Laura Sánchez',
+                  contenidoExtra: (
+                    <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
+                      Sustituyes a Marcos Díaz
+                    </p>
+                  ),
+                  estadoBadge: <StatusBadge label="En curso" tono="exito" solido />,
+                  colorBorde: 'border-l-info',
+                },
+                {
+                  id: '3',
+                  tipoEtiqueta: 'Partido',
+                  horaInicio: '19:30',
+                  horaFin: '21:00',
+                  equipoNombre: 'Cadete Negro vs Leganés',
+                  pabellonNombre: 'Príncipe de Asturias',
+                  canchaNombre: 'Pista única',
+                  entrenadorEtiqueta: 'Jornada 5 · Liga',
+                  estadoBadge: <StatusBadge label="Cancelado" tono="error" solido />,
+                  colorBorde: 'border-l-danger',
+                  cancelada: true,
+                  motivoCancelacion: 'Pabellón cerrado',
+                },
               ]}
             />
           </div>

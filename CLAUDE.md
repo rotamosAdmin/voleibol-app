@@ -105,6 +105,12 @@ la altura de "Hoy en el club" con la columna derecha — primer uso de
 `ResizeObserver` en la app; ver `docs/DESIGN.md` §"Resumen (épica #377)"
 para el porqué de ambas decisiones.
 
+Y, desde la issue #526 (feature, nuevo dashboard de Entrenador —
+componente construido en aislado, sin montar todavía en
+`app/entrenador/page.tsx`): `BloqueHoyEntrenador` (bloque "Entrenamientos
+y partidos de hoy", en `components/entrenador/`) y una nueva `disposicion`
+de `TrainingCard` (`"agenda"`) para sus filas.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

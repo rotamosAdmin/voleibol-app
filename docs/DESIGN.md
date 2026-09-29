@@ -227,6 +227,50 @@ Elementos:
 
 ---
 
+## BloqueHoyEntrenador
+
+Referencia:
+
+`../public/components/staffHoy.png` y
+`../public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #526).
+
+Bloque "Entrenamientos y partidos de hoy" del nuevo dashboard de
+Entrenador (`components/entrenador/BloqueHoyEntrenador.tsx`) — mismo
+patrón que `BloqueHoyEnElClub` en el Resumen de Administración (épica
+#377): cabecera propia con icono + título + `StatusBadge` de conteo, y
+lista de filas dentro. Entrega aislada, sin montar todavía en
+`app/entrenador/page.tsx` — el título grande "Hoy" y la fecha
+(`PageHeader`) son de esa pantalla, no de este componente; la issue que
+junte el resto de bloques del dashboard (ver
+`public/Mocks/Staff/VentanaEntrenador_Desktop.png`) decide cómo encajan.
+
+Cada fila usa `TrainingCard` con `disposicion="agenda"` (mismo componente
+que Cuadrante/Inicio del Entrenador, otra composición interna, no una
+variante nueva):
+
+* Icono `VolleyballIcon` (el balón oficial del club, no un icono genérico).
+* Horas de inicio/fin.
+* Franja lateral de color por tipo de liga (`coloresTipoLiga`, igual que
+  siempre — nunca la categoría).
+* Equipo + "Entrenamiento"/"Partido" en texto plano junto al nombre (no una
+  pastilla de color — así lo muestra el mockup).
+* Instalación y pista.
+* Entrenador (`Entrenador: Nombre`) y, si aplica, la pastilla de
+  reasignación ("Lleva:"/"Reasignado a"/"Sustituyes a"/"Entrenador
+  temporal") — mismo dato y lógica que ya existe hoy en
+  `app/entrenador/page.tsx`, sin cambios de comportamiento.
+* `StatusBadge` con el estado (pendiente/en curso/finalizado/cancelado).
+* Icono `Trash2` de cancelar, junto al botón.
+* Botón "Abrir sesión" + flecha — visual únicamente, la fila entera es el
+  enlace (igual que en `disposicion="lista"`).
+
+El mockup tiene una pastilla de color bajo la ubicación con el texto de un
+equipo distinto al de la fila (p. ej. fila "Infantil A" con pastilla
+"Cadete Negro") — confirmado como un error del propio mockup: ese hueco es
+el entrenador, no una categoría nueva sin dato real que la respalde.
+
+---
+
 ## SessionCounter
 
 Contador de balones.
