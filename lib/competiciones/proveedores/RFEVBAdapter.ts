@@ -7,6 +7,7 @@ import type {
   CompetitionProvider,
   CompetitionRef,
   FixtureDTO,
+  OpcionCatalogoExterno,
   ResultadoDTO,
 } from './CompetitionProvider'
 
@@ -41,6 +42,14 @@ type DatosGrupoRFEVB = {
   competicion: string
   tipoCompeticion: string
 }
+
+// Issue #524: mismos 4 niveles de exploración en cascada que FMVBAdapter
+// (mismo backend, mismo shape de respuesta, confirmado contra la API real).
+type TipoCompeticionRFEVB = { id: string; nombre: string }
+type CompeticionRFEVB = { id: string; nombre_comp: string }
+type DivisionRFEVB = { id: string; nombre: string }
+type FaseRFEVB = { id: string; nombre: string }
+type GrupoCompeticionRFEVB = { id: string; nombre: string }
 
 type JornadaRFEVB = {
   id: number
@@ -264,6 +273,50 @@ export class RFEVBAdapter implements CompetitionProvider {
         }
       })
     )
+  }
+
+  // Issue #524: búsqueda directa de un grupo por su id externo, mismo
+  // criterio y endpoint que FMVBAdapter.buscarPorId — vía de escape cuando
+  // el grupo no está en RFEVB_GRUPOS_IDS (lista mantenida a mano) aunque
+  // exista y el club participe en él de verdad.
+  async buscarPorId(externalId: string): Promise<CompeticionCatalogoDTO | null> {
+    const datos = await obtenerJSON<DatosGrupoRFEVB>('competiciones/getDatosGrupoCompeticion', { grupoId: externalId })
+    if (!datos.nombre) return null
+    return {
+      externalId,
+      temporadaExterna: temporadaRFEVBActual(),
+      categoria: normalizarCategoria(datos.competicion),
+      genero: normalizarGenero(datos.competicion),
+      division: datos.division || null,
+      grupo: datos.nombre || null,
+      tipoCompeticion: datos.tipoCompeticion || null,
+    }
+  }
+
+  // Issue #524: mismo criterio y endpoints que FMVBAdapter (mismo backend).
+  async listarTiposCatalogo(): Promise<OpcionCatalogoExterno[]> {
+    const tipos = await obtenerJSON<TipoCompeticionRFEVB[]>('competiciones/getTiposCompeticion', {})
+    return tipos.map((t) => ({ id: String(t.id), nombre: t.nombre }))
+  }
+
+  async listarCompeticionesDeTipo(tipoId: string): Promise<OpcionCatalogoExterno[]> {
+    const competiciones = await obtenerJSON<CompeticionRFEVB[]>('competiciones/getCompeticiones', { tipoCompeticionId: tipoId })
+    return competiciones.map((c) => ({ id: String(c.id), nombre: c.nombre_comp.trim() }))
+  }
+
+  async listarDivisionesDeCompeticion(competicionId: string): Promise<OpcionCatalogoExterno[]> {
+    const divisiones = await obtenerJSON<DivisionRFEVB[]>('competiciones/getCompeticionesTemporada', { competicionId })
+    return divisiones.map((d) => ({ id: String(d.id), nombre: d.nombre }))
+  }
+
+  async listarFasesDeDivision(divisionId: string): Promise<OpcionCatalogoExterno[]> {
+    const fases = await obtenerJSON<FaseRFEVB[]>('competiciones/getFasesCompeticion', { competicionTemporadaId: divisionId })
+    return fases.map((f) => ({ id: String(f.id), nombre: f.nombre }))
+  }
+
+  async listarGruposDeFase(faseId: string): Promise<OpcionCatalogoExterno[]> {
+    const grupos = await obtenerJSON<GrupoCompeticionRFEVB[]>('competiciones/getGruposCompeticion', { faseId })
+    return grupos.map((g) => ({ id: String(g.id), nombre: g.nombre }))
   }
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {

@@ -115,6 +115,135 @@ describe('FMVBAdapter.listCompetitions', () => {
   })
 })
 
+// Issue #524: búsqueda directa de un grupo por id, vía de escape cuando
+// getEquiposByClubDeVoley no lo trae en listCompetitions().
+describe('FMVBAdapter.buscarPorId', () => {
+  it('devuelve la competición si el grupoId existe', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getDatosGrupoCompeticion?grupoId=33969': {
+        id: 33969,
+        nombre: 'UNICO',
+        fase: 'Fase Regular',
+        division: '1ª DIVISIÓN AUT. PREFERENTE',
+        competicion: 'SENIOR MASCULINO',
+        tipoCompeticion: 'Federadas',
+      },
+    })
+
+    const adapter = new FMVBAdapter()
+    const competicion = await adapter.buscarPorId('33969')
+
+    expect(competicion).toEqual({
+      externalId: '33969',
+      temporadaExterna: temporadaFMVBActual(),
+      categoria: 'senior',
+      genero: 'masculino',
+      division: '1ª DIVISIÓN AUT. PREFERENTE',
+      grupo: 'UNICO',
+      tipoCompeticion: 'Federadas',
+    })
+  })
+
+  // Comprobado contra la API real: un grupoId inexistente responde 200 con
+  // "nombre"/"competicion"/etc. a null (sin marcar Error.HasError), no 404.
+  it('devuelve null si el grupoId no existe (FMVB responde con los campos a null)', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getDatosGrupoCompeticion?grupoId=999999999': {
+        id: 0,
+        nombre: null,
+        fase: null,
+        division: null,
+        competicion: null,
+        tipoCompeticion: null,
+      },
+    })
+
+    const adapter = new FMVBAdapter()
+    const competicion = await adapter.buscarPorId('999999999')
+
+    expect(competicion).toBeNull()
+  })
+})
+
+// Issue #524: exploración en cascada del catálogo completo de la federación
+// (Tipo → Competición → División → Fase → Grupo), mismos 4 endpoints y
+// nombres de parámetro que el propio selector público de
+// fmvoley.com/clasificaciones-y-resultados — payloads capturados contra la
+// API real (tipoCompeticionId=1 "Federadas" → competicionId=24679 "SENIOR
+// MASCULINO" → competicionTemporadaId=23529 "1ª DIVISIÓN AUT. PREFERENTE" →
+// faseId=14937 "Fase Regular" → grupoId=33969 "UNICO", el mismo grupo de
+// ejemplo de la issue original).
+describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', () => {
+  it('listarTiposCatalogo devuelve {id, nombre} de cada tipo', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getTiposCompeticion': [
+        { id: '1', nombre: 'Federadas', es_federada: '1', tiene_agrupaciones: '0', es_circuito: '0' },
+        { id: '19', nombre: 'Copa CAM', es_federada: '1', tiene_agrupaciones: '0', es_circuito: '0' },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const tipos = await adapter.listarTiposCatalogo!()
+
+    expect(tipos).toEqual([
+      { id: '1', nombre: 'Federadas' },
+      { id: '19', nombre: 'Copa CAM' },
+    ])
+  })
+
+  it('listarCompeticionesDeTipo devuelve {id, nombre} a partir de nombre_comp', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getCompeticiones?tipoCompeticionId=1': [
+        { id: '24679', nombre_comp: 'SENIOR MASCULINO', categoria_sexo: 'SENIOR M', categoria: 'SENIOR', sexo: 'M' },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const competiciones = await adapter.listarCompeticionesDeTipo!('1')
+
+    expect(competiciones).toEqual([{ id: '24679', nombre: 'SENIOR MASCULINO' }])
+  })
+
+  it('listarDivisionesDeCompeticion devuelve {id, nombre} desde getCompeticionesTemporada', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getCompeticionesTemporada?competicionId=24679': [{ id: '23529', nombre: '1ª DIVISIÓN AUT. PREFERENTE' }],
+    })
+
+    const adapter = new FMVBAdapter()
+    const divisiones = await adapter.listarDivisionesDeCompeticion!('24679')
+
+    expect(divisiones).toEqual([{ id: '23529', nombre: '1ª DIVISIÓN AUT. PREFERENTE' }])
+  })
+
+  it('listarFasesDeDivision devuelve {id, nombre} desde getFasesCompeticion', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getFasesCompeticion?competicionTemporadaId=23529': [
+        { id: '14937', nombre: 'Fase Regular' },
+        { id: '14938', nombre: 'Play Off Permanencia' },
+      ],
+    })
+
+    const adapter = new FMVBAdapter()
+    const fases = await adapter.listarFasesDeDivision!('23529')
+
+    expect(fases).toEqual([
+      { id: '14937', nombre: 'Fase Regular' },
+      { id: '14938', nombre: 'Play Off Permanencia' },
+    ])
+  })
+
+  it('listarGruposDeFase devuelve {id, nombre} desde getGruposCompeticion', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getGruposCompeticion?faseId=14937': [{ id: '33969', nombre: 'UNICO' }],
+    })
+
+    const adapter = new FMVBAdapter()
+    const grupos = await adapter.listarGruposDeFase!('14937')
+
+    expect(grupos).toEqual([{ id: '33969', nombre: 'UNICO' }])
+  })
+})
+
 describe('FMVBAdapter.getFixtures', () => {
   it('filtra los partidos del club propio, omite los sin pabellón asignado y traduce local/visitante', async () => {
     mockFetchConRespuestas({

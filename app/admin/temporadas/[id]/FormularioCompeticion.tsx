@@ -7,13 +7,15 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor, type DatosCompeticion } from '../competicionesActions'
+import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
+import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import type { EquipoOpcion } from './PartidosDeTemporada'
 import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from './CompeticionesDeTemporada'
 
 const PROVEEDOR_MANUAL = 'manual'
 const SIN_SELECCION = ''
 
-function claveCatalogo(opcion: CatalogoOpcion): string {
+function claveCatalogo(opcion: { temporadaExterna: string; externalId: string }): string {
   return `${opcion.temporadaExterna}||${opcion.externalId}`
 }
 
@@ -62,6 +64,12 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [actualizandoCatalogo, setActualizandoCatalogo] = useState(false)
+  // Issue #524: explorador del catálogo completo de la federación, vía de
+  // escape cuando "Actualizar catálogo" (limitado a lo que el proveedor
+  // asocia al club) no trae una competición que el club sí tiene de verdad.
+  // Oculto tras un enlace hasta que el admin lo necesita, para no complicar
+  // el caso normal (seleccionar del catálogo ya cargado).
+  const [exploradorAbierto, setExploradorAbierto] = useState(false)
 
   const proveedor = proveedores.find((p) => p.id === proveedorId)
   const esManual = !proveedor || proveedor.code === PROVEEDOR_MANUAL
@@ -87,6 +95,18 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
       setError(resultado.error)
       return
     }
+    router.refresh()
+  }
+
+  // Issue #524: al encontrar una competición con ExploradorCatalogoCompleto,
+  // ya ha quedado añadida a catalogo_competiciones_proveedor
+  // (CompetitionService.buscarCompeticionPorId, disparado por el propio
+  // explorador): al refrescar, el desplegable normal ya la ofrece — solo
+  // falta preseleccionarla, igual que si el admin la hubiera elegido allí.
+  function alEncontrarEnExplorador(competicionEncontrada: CompeticionCatalogoDTO) {
+    setTipoSeleccionado(competicionEncontrada.tipoCompeticion ?? SIN_SELECCION)
+    setCatalogoSeleccionado(claveCatalogo(competicionEncontrada))
+    setExploradorAbierto(false)
     router.refresh()
   }
 
@@ -177,6 +197,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
             setProveedorId(e.target.value)
             setTipoSeleccionado(SIN_SELECCION)
             setCatalogoSeleccionado(SIN_SELECCION)
+            setExploradorAbierto(false)
           }}
           className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
@@ -298,6 +319,27 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
               </SecondaryButton>
             </div>
           </FormField>
+
+          {/* Issue #524: la federación puede no tener registrada la relación
+              equipo↔club↔grupo (ver la propia issue), así que "Actualizar
+              catálogo" no siempre trae una competición que el club sí tiene
+              de verdad — esta es la vía para encontrarla igualmente, sin
+              necesidad de conocer ningún id. */}
+          {!exploradorAbierto ? (
+            <button
+              type="button"
+              onClick={() => setExploradorAbierto(true)}
+              className="self-start font-body text-sm font-medium text-club underline"
+            >
+              ¿No aparece tu competición? Buscar en toda la federación
+            </button>
+          ) : (
+            <ExploradorCatalogoCompleto
+              proveedorId={proveedorId}
+              onEncontrada={alEncontrarEnExplorador}
+              onCancelar={() => setExploradorAbierto(false)}
+            />
+          )}
         </>
       )}
 

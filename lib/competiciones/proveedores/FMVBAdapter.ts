@@ -7,6 +7,7 @@ import type {
   CompetitionProvider,
   CompetitionRef,
   FixtureDTO,
+  OpcionCatalogoExterno,
   ResultadoDTO,
 } from './CompetitionProvider'
 
@@ -38,6 +39,16 @@ type DatosGrupoFMVB = {
   // llamar aparte a getTiposCompeticion/getCompeticiones.
   tipoCompeticion: string
 }
+
+// Issue #524: formas reducidas de la respuesta de cada nivel de la
+// exploración en cascada del catálogo completo — capturadas del propio JS
+// público de fmvoley.com/clasificaciones-y-resultados (mismos endpoints que
+// usa su selector Tipo→Competición→División→Fase→Grupo).
+type TipoCompeticionFMVB = { id: string; nombre: string }
+type CompeticionFMVB = { id: string; nombre_comp: string }
+type DivisionFMVB = { id: string; nombre: string }
+type FaseFMVB = { id: string; nombre: string }
+type GrupoCompeticionFMVB = { id: string; nombre: string }
 
 type JornadaFMVB = {
   id: number
@@ -266,6 +277,65 @@ export class FMVBAdapter implements CompetitionProvider {
         }
       })
     )
+  }
+
+  // Issue #524: búsqueda directa de un grupo por su id externo, vía de
+  // escape cuando getEquiposByClubDeVoley no lo trae en listCompetitions()
+  // (la relación equipo↔club↔grupo de FMVB puede faltar aunque el club sí
+  // compita ahí, el caso descrito en la issue). Mismo endpoint que ya usa
+  // listCompetitions() por cada grupo, aquí para uno solo que el admin ya
+  // conoce. Comprobado contra la API real: un grupoId inexistente responde
+  // 200 con `nombre`/`competicion`/etc. a `null` (sin marcar Error.HasError),
+  // no un 404 — por eso se detecta por `nombre` ausente, no por el status.
+  async buscarPorId(externalId: string): Promise<CompeticionCatalogoDTO | null> {
+    const datos = await obtenerJSON<DatosGrupoFMVB>('competiciones/getDatosGrupoCompeticion', { grupoId: externalId })
+    if (!datos.nombre) return null
+    return {
+      externalId,
+      temporadaExterna: temporadaFMVBActual(),
+      categoria: normalizarCategoria(datos.competicion),
+      genero: normalizarGenero(datos.competicion),
+      division: datos.division || null,
+      grupo: datos.nombre || null,
+      tipoCompeticion: datos.tipoCompeticion || null,
+    }
+  }
+
+  // Issue #524: exploración en cascada del catálogo completo, mismos 4
+  // endpoints y orden que el propio selector Tipo→Competición→División→Fase→
+  // Grupo de fmvoley.com/clasificaciones-y-resultados (getTiposCompeticion ya
+  // se usa en listCompetitions()/buscarPorId() vía getDatosGrupoCompeticion,
+  // pero no está expuesto como método propio hasta ahora).
+  async listarTiposCatalogo(): Promise<OpcionCatalogoExterno[]> {
+    const tipos = await obtenerJSON<TipoCompeticionFMVB[]>('competiciones/getTiposCompeticion', {})
+    return tipos.map((t) => ({ id: String(t.id), nombre: t.nombre }))
+  }
+
+  async listarCompeticionesDeTipo(tipoId: string): Promise<OpcionCatalogoExterno[]> {
+    const competiciones = await obtenerJSON<CompeticionFMVB[]>('competiciones/getCompeticiones', { tipoCompeticionId: tipoId })
+    return competiciones.map((c) => ({ id: String(c.id), nombre: c.nombre_comp.trim() }))
+  }
+
+  // El nombre del endpoint ("competiciones por temporada") es el de la
+  // propia API de FMVB, pero lo que devuelve es el nivel de "división"
+  // (comprobado: para competicionId=24679 "SENIOR MASCULINO" da "1ª DIVISIÓN
+  // AUT. PREFERENTE"/"2ª DIVISIÓN AUT. PREFERENTE"/...) — su `id` es el que
+  // pide después `listarFasesDeDivision` como `competicionTemporadaId`.
+  async listarDivisionesDeCompeticion(competicionId: string): Promise<OpcionCatalogoExterno[]> {
+    const divisiones = await obtenerJSON<DivisionFMVB[]>('competiciones/getCompeticionesTemporada', { competicionId })
+    return divisiones.map((d) => ({ id: String(d.id), nombre: d.nombre }))
+  }
+
+  async listarFasesDeDivision(divisionId: string): Promise<OpcionCatalogoExterno[]> {
+    const fases = await obtenerJSON<FaseFMVB[]>('competiciones/getFasesCompeticion', { competicionTemporadaId: divisionId })
+    return fases.map((f) => ({ id: String(f.id), nombre: f.nombre }))
+  }
+
+  // Último nivel: el `id` de cada grupo es el `grupoId`/`external_id` real
+  // que resuelve después `buscarPorId()`.
+  async listarGruposDeFase(faseId: string): Promise<OpcionCatalogoExterno[]> {
+    const grupos = await obtenerJSON<GrupoCompeticionFMVB[]>('competiciones/getGruposCompeticion', { faseId })
+    return grupos.map((g) => ({ id: String(g.id), nombre: g.nombre }))
   }
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {

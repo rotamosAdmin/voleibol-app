@@ -1,11 +1,13 @@
+import type { PoolClient } from 'pg'
 import { pool } from '@/lib/db/pool'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import type { EstadoPartido } from '@/lib/estadosPartido'
-import type { CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
+import type { CompeticionCatalogoDTO, CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
 
 export type ResultadoCompetitionService = { ok: true } | { ok: false; error: string }
+export type ResultadoBusquedaCatalogo = { ok: true; competicion: CompeticionCatalogoDTO } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
@@ -46,20 +48,7 @@ export class CompetitionService {
         if (!(await comprobarEsAdmin(client))) return false
 
         for (const c of competiciones) {
-          await client.query(
-            `insert into catalogo_competiciones_proveedor
-               (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion, actualizado_en)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, now())
-             on conflict (proveedor_id, temporada_externa, external_id)
-             do update set
-               categoria = excluded.categoria,
-               genero = excluded.genero,
-               division = excluded.division,
-               grupo = excluded.grupo,
-               tipo_competicion = excluded.tipo_competicion,
-               actualizado_en = now()`,
-            [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo, c.tipoCompeticion ?? null]
-          )
+          await this.upsertCatalogo(client, proveedorId, c)
         }
         return true
       }, usuarioId)
@@ -69,6 +58,62 @@ export class CompetitionService {
     } catch (error) {
       return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
     }
+  }
+
+  /**
+   * Busca una competición del proveedor por su `externalId` y, si existe, la
+   * añade a `catalogo_competiciones_proveedor` (issue #524) — vía de escape
+   * de `actualizarCatalogo()` cuando el descubrimiento automático del
+   * proveedor no la trae (FMVB/RFEVB dependen de una relación equipo↔club↔
+   * grupo de su propio sistema que puede faltar aunque la competición exista
+   * y el club participe en ella de verdad). Resuelve el grupo que el admin
+   * acaba de localizar navegando `ExploradorCatalogoCompleto` (Tipo →
+   * Competición → División → Fase → Grupo, sobre `provider.listarTiposCatalogo()`.../
+   * `listarGruposDeFase()`) — nunca un id escrito a mano. Mismo upsert que
+   * `actualizarCatalogo()`, para esta única fila — queda cacheada igual que
+   * el resto y el desplegable normal ya la ofrece en cuanto se refresca la
+   * pantalla.
+   */
+  async buscarCompeticionPorId(proveedorId: string, externalId: string): Promise<ResultadoBusquedaCatalogo> {
+    const usuarioId = await obtenerUsuarioActual()
+    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+    if (!this.provider.buscarPorId) {
+      return { ok: false, error: 'Este proveedor no admite buscar una competición por id.' }
+    }
+
+    try {
+      const competicion = await this.provider.buscarPorId(externalId)
+      if (!competicion) return { ok: false, error: 'No se ha encontrado ninguna competición con ese id.' }
+
+      const esAdmin = await conTransaccion(async (client) => {
+        if (!(await comprobarEsAdmin(client))) return false
+        await this.upsertCatalogo(client, proveedorId, competicion)
+        return true
+      }, usuarioId)
+
+      if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+      return { ok: true, competicion }
+    } catch (error) {
+      return { ok: false, error: 'No se ha podido buscar la competición: ' + (error as Error).message }
+    }
+  }
+
+  private async upsertCatalogo(client: PoolClient, proveedorId: string, c: CompeticionCatalogoDTO): Promise<void> {
+    await client.query(
+      `insert into catalogo_competiciones_proveedor
+         (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion, actualizado_en)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
+       on conflict (proveedor_id, temporada_externa, external_id)
+       do update set
+         categoria = excluded.categoria,
+         genero = excluded.genero,
+         division = excluded.division,
+         grupo = excluded.grupo,
+         tipo_competicion = excluded.tipo_competicion,
+         actualizado_en = now()`,
+      [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo, c.tipoCompeticion ?? null]
+    )
   }
 
   /**

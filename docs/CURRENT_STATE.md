@@ -829,6 +829,31 @@ temporada:
   que dos competiciones de tipos distintos con la misma
   categoría/género/división/grupo (o con el mismo `nombre` puesto a mano)
   sigan siendo distinguibles
+- Exploración del catálogo completo de la federación (issue #524), tras el
+  enlace "¿No aparece tu competición? Buscar en toda la federación" bajo el
+  selector de catálogo: vía de escape para cuando la relación
+  equipo↔club↔grupo del proveedor (`getEquiposByClubDeVoley` en FMVB,
+  `RFEVB_GRUPOS_IDS` en RFEVB) no trae una competición en la que el club sí
+  participa de verdad. `ExploradorCatalogoCompleto` reproduce en cascada el
+  mismo selector Tipo → Competición → División → Fase → Grupo del propio
+  buscador público de la federación (fmvoley.com/clasificaciones-y-resultados) —
+  el admin solo elige de listas cortas, sin escribir ni conocer ningún id; cada
+  nivel se pide con `explorarCatalogoAction()` →
+  `CompetitionProvider.listarTiposCatalogo()`/`listarCompeticionesDeTipo()`/
+  `listarDivisionesDeCompeticion()`/`listarFasesDeDivision()`/`listarGruposDeFase()`
+  (implementados por `FMVBAdapter`/`RFEVBAdapter` sobre
+  `getTiposCompeticion`/`getCompeticiones`/`getCompeticionesTemporada`/
+  `getFasesCompeticion`/`getGruposCompeticion`; sin implementar en
+  `ManualAdapter`/`CSVAdapter`, sin catálogo). Deliberadamente nunca carga el
+  catálogo entero de golpe: comprobado contra la API real de FMVB, un solo
+  tipo de competición ("Federadas") ya son ~275 grupos en 167 llamadas
+  encadenadas. Al elegir el grupo final, `buscarCompeticionPorIdAction()` →
+  `CompetitionService.buscarCompeticionPorId()` lo resuelve con
+  `CompetitionProvider.buscarPorId()` (mismo endpoint `getDatosGrupoCompeticion`
+  que ya usa `listCompetitions()` por grupo) y lo añade a
+  `catalogo_competiciones_proveedor` con el mismo upsert que "Actualizar
+  catálogo" — tras refrescar, el desplegable normal ya la ofrece y queda
+  preseleccionada
 - Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
   `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
   `ultima_sincronizacion_en`/`ultimo_error`

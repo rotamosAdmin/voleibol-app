@@ -5,9 +5,10 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
-import { CompetitionService } from '@/lib/competiciones/CompetitionService'
+import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
 
@@ -271,6 +272,111 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string): Promis
     return await servicio.actualizarCatalogo(proveedorId, previo.proveedor.nombre)
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Comprueba `es_admin()` y resuelve el `adaptador` de un proveedor activo, en
+ * una sola transacción — compartido por `buscarCompeticionPorIdAction()` y
+ * `explorarCatalogoAction()` (issue #524), mismo criterio ya usado por
+ * `actualizarCatalogoDeProveedor()`/`sincronizarCompeticionAction()`.
+ */
+async function resolverProveedorActivoComoAdmin(
+  usuarioId: string,
+  proveedorId: string
+): Promise<{ esAdmin: boolean; adaptador: string | null }> {
+  return conTransaccion(async (client) => {
+    if (!(await comprobarEsAdmin(client))) return { esAdmin: false, adaptador: null }
+
+    const { rows } = await client.query<{ adaptador: string }>(
+      'select adaptador from proveedores_competicion where id = $1 and activo = true',
+      [proveedorId]
+    )
+    return { esAdmin: true, adaptador: rows[0]?.adaptador ?? null }
+  }, usuarioId)
+}
+
+/**
+ * Busca una competición del proveedor por su id externo y, si existe, la
+ * añade a `catalogo_competiciones_proveedor` (issue #524) — resuelve el grupo
+ * que el admin ha localizado navegando `ExploradorCatalogoCompleto` (nunca un
+ * id escrito a mano), vía de escape cuando "Actualizar catálogo" no trae una
+ * competición que el club sí tiene asignada en la federación (relación
+ * equipo↔club↔grupo perdida en el sistema del proveedor, sin que la propia
+ * competición deje de existir).
+ */
+export async function buscarCompeticionPorIdAction(proveedorId: string, externalId: string): Promise<ResultadoBusquedaCatalogo> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const idBuscado = externalId.trim()
+  if (!idBuscado) return { ok: false, error: 'Escribe el id de la competición.' }
+
+  try {
+    const previo = await resolverProveedorActivoComoAdmin(usuarioId, proveedorId)
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!previo.adaptador) return { ok: false, error: 'El proveedor no existe o no está activo.' }
+
+    const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
+    return await servicio.buscarCompeticionPorId(proveedorId, idBuscado)
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido buscar la competición: ' + (error as Error).message }
+  }
+}
+
+export type NivelCatalogoCompleto = 'tipos' | 'competiciones' | 'divisiones' | 'fases' | 'grupos'
+export type ResultadoExploracionCatalogo = { ok: true; opciones: OpcionCatalogoExterno[] } | { ok: false; error: string }
+
+const SIN_SOPORTE_EXPLORACION = 'Este proveedor no admite explorar su catálogo completo.'
+
+function explorarNivel(provider: CompetitionProvider, nivel: NivelCatalogoCompleto, idPadre: string | undefined): Promise<OpcionCatalogoExterno[]> {
+  switch (nivel) {
+    case 'tipos':
+      if (!provider.listarTiposCatalogo) throw new Error(SIN_SOPORTE_EXPLORACION)
+      return provider.listarTiposCatalogo()
+    case 'competiciones':
+      if (!provider.listarCompeticionesDeTipo) throw new Error(SIN_SOPORTE_EXPLORACION)
+      return provider.listarCompeticionesDeTipo(idPadre ?? '')
+    case 'divisiones':
+      if (!provider.listarDivisionesDeCompeticion) throw new Error(SIN_SOPORTE_EXPLORACION)
+      return provider.listarDivisionesDeCompeticion(idPadre ?? '')
+    case 'fases':
+      if (!provider.listarFasesDeDivision) throw new Error(SIN_SOPORTE_EXPLORACION)
+      return provider.listarFasesDeDivision(idPadre ?? '')
+    case 'grupos':
+      if (!provider.listarGruposDeFase) throw new Error(SIN_SOPORTE_EXPLORACION)
+      return provider.listarGruposDeFase(idPadre ?? '')
+  }
+}
+
+/**
+ * Exploración en cascada del catálogo completo de un proveedor (issue #524)
+ * — un nivel por llamada (Tipo → Competición → División → Fase → Grupo),
+ * consumido por `ExploradorCatalogoCompleto`. Vía de escape cuando
+ * "Actualizar catálogo" (limitado a lo que el proveedor asocia al club) no
+ * trae una competición que el club sí tiene de verdad. `idPadre` es el id
+ * elegido en el nivel anterior (ausente solo para `nivel: 'tipos'`, el
+ * primero). El grupo final que el admin elige se resuelve por separado con
+ * `buscarCompeticionPorIdAction()`, que además lo cachea en
+ * `catalogo_competiciones_proveedor`.
+ */
+export async function explorarCatalogoAction(
+  proveedorId: string,
+  nivel: NivelCatalogoCompleto,
+  idPadre?: string
+): Promise<ResultadoExploracionCatalogo> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const previo = await resolverProveedorActivoComoAdmin(usuarioId, proveedorId)
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!previo.adaptador) return { ok: false, error: 'El proveedor no existe o no está activo.' }
+
+    const opciones = await explorarNivel(construirAdaptador(previo.adaptador), nivel, idPadre)
+    return { ok: true, opciones }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido explorar el catálogo: ' + (error as Error).message }
   }
 }
 
