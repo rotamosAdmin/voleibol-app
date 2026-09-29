@@ -1,7 +1,7 @@
 import { ManualAdapter } from './ManualAdapter'
-import { FMVBAdapter, obtenerEscudoFMVB } from './FMVBAdapter'
-import { RFEVBAdapter, obtenerEscudoRFEVB } from './RFEVBAdapter'
-import type { CompetitionProvider } from './CompetitionProvider'
+import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
+import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
+import type { CompetitionProvider, PabellonExternoDTO } from './CompetitionProvider'
 
 /**
  * Resuelve el `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
@@ -45,5 +45,24 @@ export function obtenerEscudoDelProveedor(
       return obtenerEscudoRFEVB(clubIdExterno)
     default:
       return Promise.resolve(null)
+  }
+}
+
+/**
+ * Resuelve los pabellones del club en el proveedor a partir de
+ * `proveedores_competicion.code` (issue #509) — mismo criterio que
+ * `obtenerEscudoDelProveedor`. `manual`/`csv` no tienen catálogo de
+ * pabellones (sin API de terceros que consultar): devuelven `[]` en vez de
+ * lanzar, para que el selector del admin simplemente no ofrezca nada en vez
+ * de romper.
+ */
+export function obtenerPabellonesDelProveedor(proveedorCode: string): Promise<PabellonExternoDTO[]> {
+  switch (proveedorCode) {
+    case 'fmvb':
+      return obtenerPabellonesClubFMVB()
+    case 'rfevb':
+      return obtenerPabellonesClubRFEVB()
+    default:
+      return Promise.resolve([])
   }
 }

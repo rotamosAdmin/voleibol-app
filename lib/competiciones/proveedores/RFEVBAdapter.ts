@@ -8,6 +8,7 @@ import type {
   CompetitionRef,
   FixtureDTO,
   OpcionCatalogoExterno,
+  PabellonExternoDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
 
@@ -225,6 +226,28 @@ export async function obtenerEscudoRFEVB(clubIdExterno: string): Promise<{ cuerp
     cuerpo: await respuesta.arrayBuffer(),
     contentType: respuesta.headers.get('content-type') ?? 'image/png',
   }
+}
+
+type PabellonClubRFEVB = {
+  id: number
+  nombre: string
+  poblacion: string
+  direccion: string
+  codigo_postal: string
+}
+
+// Pabellones del club en RFEVB (issue #509) — mismo criterio que
+// obtenerPabellonesClubFMVB, confirmado contra la API real
+// (rfevb.fontventa.com/api/equipos/getPabellonesClub).
+export async function obtenerPabellonesClubRFEVB(): Promise<PabellonExternoDTO[]> {
+  const pabellones = await obtenerJSON<PabellonClubRFEVB[]>('equipos/getPabellonesClub', { clubId: idClub() })
+  return pabellones.map((p) => ({
+    externalId: String(p.id),
+    nombre: p.nombre,
+    direccion: p.direccion || null,
+    poblacion: p.poblacion || null,
+    codigoPostal: p.codigo_postal || null,
+  }))
 }
 
 export class RFEVBAdapter implements CompetitionProvider {

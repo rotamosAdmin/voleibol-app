@@ -570,6 +570,24 @@ texto libre del pabellón/ciudad, ya existente desde el #346). No reutiliza
 con su propia gestión de disponibilidad/cierre, que no aplica a un pabellón
 rival).
 
+**Issue #509:** `pabellones.sede_partidos` (`boolean`, `DEFAULT false`)
+marca un pabellón propio como sede de partidos oficiales — en ese caso la
+dirección pasa a ser obligatoria (`CHECK pabellones_sede_partidos_requiere_direccion`:
+`sede_partidos = false OR direccion IS NOT NULL`, mismo patrón que
+`pabellones_disponible_sin_cierre`), reforzado también en
+`app/admin/pabellones/actions.ts` para dar un mensaje legible antes de
+tocar la BD. Si no es sede de partidos, la dirección sigue siendo opcional
+(solo para entrenamientos, igual que antes de esta issue).
+`proveedor_direccion_id` (`uuid`, `REFERENCES proveedores_competicion ON
+DELETE SET NULL`) y `pabellon_externo_id` (`text`) guardan, cuando la
+dirección se ha importado desde un proveedor de competiciones (FMVB/RFEVB,
+`getPabellonesClub`) en vez de escribirse a mano, de qué proveedor y qué
+pabellón de su catálogo viene — vínculo persistente para poder volver a
+importar más adelante sin repetir la búsqueda; ambos quedan `NULL` en una
+dirección escrita a mano, y se limpian en el propio formulario en cuanto se
+edita el texto de la dirección después de importarla (para que nunca quede
+un vínculo apuntando a un texto que ya no coincide).
+
 **Techdebt #416 (auditoría #402, Fase 4):** `existe_solape(p_cancha_id,
 p_equipo_id, p_fecha_hora, p_duracion_minutos, p_horario_planificado_id,
 p_excluir_sesion_id, p_excluir_fusionados)` es la función de bajo nivel

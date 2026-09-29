@@ -7,6 +7,7 @@ import PageHeader from '@/components/ui/PageHeader'
 import EmptyState from '@/components/ui/EmptyState'
 import FormularioPabellon from './FormularioPabellon'
 import FilaPabellon from './FilaPabellon'
+import type { ProveedorFederacionOpcion } from './actions'
 
 type CanchaConBalones = {
   id: string
@@ -23,6 +24,10 @@ type PabellonConCanchas = {
   direccion: string | null
   disponible: boolean
   cierre_fecha_fin: string | null
+  sede_partidos: boolean
+  proveedor_direccion_id: string | null
+  proveedor_direccion_nombre: string | null
+  pabellon_externo_id: string | null
   canchas: CanchaConBalones[]
 }
 type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
@@ -31,20 +36,35 @@ type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devu
 export default async function PaginaPabellones() {
   const usuarioId = await obtenerUsuarioActual()
 
-  const { pabellones, perdidosEntrenos, noDevueltosPartidos, error } = usuarioId
+  const { pabellones, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarEsAdmin(client))) {
           return {
             pabellones: [] as PabellonConCanchas[],
             perdidosEntrenos: [] as FilaSesionBalon[],
             noDevueltosPartidos: [] as FilaPartidoBalon[],
+            proveedores: [] as ProveedorFederacionOpcion[],
             error: { message: 'Solo un administrador puede ver esto' },
           }
         }
 
-        const { rows: pabellonesRows } = await client.query<
-          { id: string; nombre: string; direccion: string | null; disponible: boolean; cierre_fecha_fin: string | null }
-        >('select id, nombre, direccion, disponible, cierre_fecha_fin from pabellones order by nombre')
+        const { rows: pabellonesRows } = await client.query<{
+          id: string
+          nombre: string
+          direccion: string | null
+          disponible: boolean
+          cierre_fecha_fin: string | null
+          sede_partidos: boolean
+          proveedor_direccion_id: string | null
+          proveedor_direccion_nombre: string | null
+          pabellon_externo_id: string | null
+        }>(
+          `select p.id, p.nombre, p.direccion, p.disponible, p.cierre_fecha_fin, p.sede_partidos,
+                  p.proveedor_direccion_id, pc.nombre as proveedor_direccion_nombre, p.pabellon_externo_id
+             from pabellones p
+             left join proveedores_competicion pc on pc.id = p.proveedor_direccion_id
+            order by p.nombre`
+        )
         const { rows: canchasRows } = await client.query<CanchaConBalones>(
           'select id, nombre, pabellon_id, balones_v4000, balones_v5000, disponible, cierre_fecha_fin from canchas'
         )
@@ -65,12 +85,28 @@ export default async function PaginaPabellones() {
            where e.cancha_id is not null`
         )
 
-        return { pabellones, perdidosEntrenos, noDevueltosPartidos, error: null as { message: string } | null }
+        // Solo proveedores tipo "federacion" (FMVB/RFEVB) tienen catálogo de
+        // pabellones del club (issue #509) — "manual"/"csv" no encajan aquí,
+        // a diferencia del selector de Competiciones que sí los ofrece.
+        const { rows: proveedores } = await client.query<ProveedorFederacionOpcion>(
+          `select id, code, nombre from proveedores_competicion
+            where activo = true and tipo = 'federacion'
+            order by nombre`
+        )
+
+        return {
+          pabellones,
+          perdidosEntrenos,
+          noDevueltosPartidos,
+          proveedores,
+          error: null as { message: string } | null,
+        }
       }, usuarioId)
     : {
         pabellones: [] as PabellonConCanchas[],
         perdidosEntrenos: [] as FilaSesionBalon[],
         noDevueltosPartidos: [] as FilaPartidoBalon[],
+        proveedores: [] as ProveedorFederacionOpcion[],
         error: null as { message: string } | null,
       }
 
@@ -111,7 +147,7 @@ export default async function PaginaPabellones() {
       <PageHeader titulo="Pabellones y canchas" icono={<MapPin size={28} className="text-club" aria-hidden="true" />} />
 
       <div className="mt-6">
-        <FormularioPabellon />
+        <FormularioPabellon proveedores={proveedores ?? []} />
       </div>
 
       <div className="mt-6 space-y-4">
@@ -131,7 +167,7 @@ export default async function PaginaPabellones() {
         )}
 
         {pabellonesConDisponibles.map((pabellon) => (
-          <FilaPabellon key={pabellon.id} pabellon={pabellon} />
+          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} />
         ))}
       </div>
     </div>

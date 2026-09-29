@@ -5,8 +5,15 @@ import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreDia } from '@/lib/diasSemana'
+import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
+import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
+export type ResultadoPabellonesExternos = { ok: true; pabellones: PabellonExternoDTO[] } | { ok: false; error: string }
+/** Proveedor de competiciones activo tipo "federacion" (FMVB/RFEVB) — issue #509, selector "Importar de federación". */
+export type ProveedorFederacionOpcion = { id: string; code: string; nombre: string }
+
+const ERROR_SEDE_PARTIDOS_SIN_DIRECCION = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala desde un proveedor de competiciones.'
 
 type CanchaNueva = { nombre: string; balonesV4000: number; balonesV5000: number }
 
@@ -43,18 +50,25 @@ function construirResumenAfectados(filas: FilaAfectado[]): string {
 export async function crearPabellon(
   nombre: string,
   direccion: string,
-  canchas: CanchaNueva[]
+  canchas: CanchaNueva[],
+  sedePartidos: boolean = false,
+  proveedorDireccionId: string | null = null,
+  pabellonExternoId: string | null = null
 ): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const direccionLimpia = direccion.trim() || null
+  if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarEsAdmin(client))) return false
 
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
-        'insert into pabellones (nombre, direccion, club_id) values ($1, $2, club_unico_id()) returning id',
-        [nombre.trim(), direccion.trim() || null]
+        `insert into pabellones (nombre, direccion, club_id, sede_partidos, proveedor_direccion_id, pabellon_externo_id)
+         values ($1, $2, club_unico_id(), $3, $4, $5) returning id`,
+        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId]
       )
       const pabellonId = pabellonCreado[0].id
 
@@ -77,20 +91,27 @@ export async function crearPabellon(
 export async function actualizarPabellon(
   id: string,
   nombre: string,
-  direccion: string
+  direccion: string,
+  sedePartidos: boolean = false,
+  proveedorDireccionId: string | null = null,
+  pabellonExternoId: string | null = null
 ): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const direccionLimpia = direccion.trim() || null
+  if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarEsAdmin(client))) return false
 
-      await client.query('update pabellones set nombre = $1, direccion = $2 where id = $3', [
-        nombre.trim(),
-        direccion.trim() || null,
-        id,
-      ])
+      await client.query(
+        `update pabellones
+            set nombre = $1, direccion = $2, sede_partidos = $3, proveedor_direccion_id = $4, pabellon_externo_id = $5
+          where id = $6`,
+        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, id]
+      )
       return true
     }, usuarioId)
 
@@ -98,6 +119,36 @@ export async function actualizarPabellon(
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Pabellones del club en un proveedor de competiciones activo (issue #509)
+ * — la lista que ofrece "Buscar en federación" al marcar un pabellón como
+ * sede de partidos. Solo tiene sentido para proveedores de tipo
+ * `federacion` (FMVB/RFEVB); `manual`/`csv` devuelven una lista vacía desde
+ * `obtenerPabellonesDelProveedor`, no un error.
+ */
+export async function obtenerPabellonesExternos(proveedorId: string): Promise<ResultadoPabellonesExternos> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    return await conTransaccion(async (client): Promise<ResultadoPabellonesExternos> => {
+      if (!(await comprobarEsAdmin(client))) return { ok: false, error: ERROR_NO_ADMIN }
+
+      const { rows } = await client.query<{ code: string }>(
+        'select code from proveedores_competicion where id = $1 and activo = true',
+        [proveedorId]
+      )
+      const code = rows[0]?.code
+      if (!code) return { ok: false, error: 'Proveedor no encontrado o inactivo.' }
+
+      const pabellones = await obtenerPabellonesDelProveedor(code)
+      return { ok: true, pabellones }
+    }, usuarioId)
+  } catch (error) {
+    return { ok: false, error: 'No se han podido obtener los pabellones del proveedor: ' + (error as Error).message }
   }
 }
 

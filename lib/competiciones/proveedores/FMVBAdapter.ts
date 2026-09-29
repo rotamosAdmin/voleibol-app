@@ -8,6 +8,7 @@ import type {
   CompetitionRef,
   FixtureDTO,
   OpcionCatalogoExterno,
+  PabellonExternoDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
 
@@ -225,6 +226,30 @@ export async function obtenerEscudoFMVB(clubIdExterno: string): Promise<{ cuerpo
     cuerpo: await respuesta.arrayBuffer(),
     contentType: respuesta.headers.get('content-type') ?? 'image/png',
   }
+}
+
+type PabellonClubFMVB = {
+  id: number
+  nombre: string
+  poblacion: string
+  direccion: string
+  codigo_postal: string
+}
+
+// Pabellones del club en FMVB (issue #509) — fuera de la interfaz
+// CompetitionProvider, mismo criterio que obtenerEscudoFMVB: no es un
+// concepto de competición, es de club. Usado por el admin al marcar un
+// pabellón propio como "sede de partidos" para importar su dirección en vez
+// de escribirla a mano.
+export async function obtenerPabellonesClubFMVB(): Promise<PabellonExternoDTO[]> {
+  const pabellones = await obtenerJSON<PabellonClubFMVB[]>('equipos/getPabellonesClub', { clubId: idClub() })
+  return pabellones.map((p) => ({
+    externalId: String(p.id),
+    nombre: p.nombre,
+    direccion: p.direccion || null,
+    poblacion: p.poblacion || null,
+    codigoPostal: p.codigo_postal || null,
+  }))
 }
 
 export class FMVBAdapter implements CompetitionProvider {

@@ -1935,7 +1935,11 @@ CREATE TABLE IF NOT EXISTS "public"."pabellones" (
     "cierre_fecha_fin" "date",
     "cerrado_en" timestamp with time zone,
     "cerrado_por" "uuid",
-    CONSTRAINT "pabellones_disponible_sin_cierre" CHECK (((("disponible" = true) AND ("cierre_fecha_fin" IS NULL) AND ("cerrado_en" IS NULL) AND ("cerrado_por" IS NULL)) OR ("disponible" = false)))
+    "sede_partidos" boolean DEFAULT false NOT NULL,
+    "proveedor_direccion_id" "uuid",
+    "pabellon_externo_id" "text",
+    CONSTRAINT "pabellones_disponible_sin_cierre" CHECK (((("disponible" = true) AND ("cierre_fecha_fin" IS NULL) AND ("cerrado_en" IS NULL) AND ("cerrado_por" IS NULL)) OR ("disponible" = false))),
+    CONSTRAINT "pabellones_sede_partidos_requiere_direccion" CHECK ((("sede_partidos" = false) OR ("direccion" IS NOT NULL)))
 );
 
 
@@ -2932,6 +2936,11 @@ ALTER TABLE ONLY "public"."pabellones"
 
 ALTER TABLE ONLY "public"."pabellones"
     ADD CONSTRAINT "pabellones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."pabellones"
+    ADD CONSTRAINT "pabellones_proveedor_direccion_id_fkey" FOREIGN KEY ("proveedor_direccion_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE SET NULL;
 
 
 
