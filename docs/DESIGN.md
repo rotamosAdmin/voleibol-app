@@ -1140,6 +1140,18 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   pasada de la #488, con el mismo criterio de esa issue (`origen ===
   'sincronizado'` + `clubIdExterno`/`rivalClubIdExterno`, `onError` con
   fallback a `Shield`).
+  Issue #520 (bugfix): el bloque de escudos de ambos modales tenía otro bug,
+  de maquetación — columnas de ancho libre con `items-center` dejaban que un
+  nombre de equipo largo envolviera de forma irregular (y, en
+  `DetallePartidoJugadoModal`, que el marcador en sets se partiera en dos
+  líneas al comprimirse el espacio disponible), y que columnas con distinto
+  número de líneas de nombre desalinearan verticalmente los escudos entre sí
+  incluso con nombres cortos. Corregido con columnas de ancho fijo (`w-24
+  shrink-0`, `text-center`) + `items-start` en la fila (los escudos siempre
+  arriba, con independencia de cuántas líneas ocupe el nombre debajo) + el
+  marcador/"vs" en su propia caja de la altura del escudo (`h-12 shrink-0
+  items-center`) con `whitespace-nowrap`. Sin mockup propio para este
+  bloque (ver más arriba), cambio de solo maquetación.
 * public/components/accesosRapìdosPlayer.png (`AccesosRapidosCard`, issue
   #445): bloque de navegación estática, sin datos de base de datos, mismo
   patrón que `components/resumen/BloqueAccesosRapidos.tsx` (Admin, issue

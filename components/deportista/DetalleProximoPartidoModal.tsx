@@ -140,8 +140,16 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
         </span>
       </div>
 
-      <div className="mt-4 flex items-center justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <div className="flex flex-col items-center gap-1">
+      {/*
+       * Issue #520 (mismo bug de `DetallePartidoJugadoModal`, misma
+       * composición copiada): columnas de ancho libre + `items-center`
+       * desalineaban los escudos cuando un nombre de equipo era más largo
+       * que el otro (cada columna se centraba en su propia altura, no en la
+       * fila). Columnas de ancho fijo + `items-start` los mantienen siempre
+       * arriba, con el "vs" en su propia caja de la altura del escudo.
+       */}
+      <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
+        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
           {escudoPropioSrc && !escudoPropioFallo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -155,10 +163,12 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
               <Shield size={22} strokeWidth={1.75} />
             </span>
           )}
-          <span className="font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
+          <span className="text-center font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
         </div>
-        <span className="font-body text-xs font-medium text-text-secondary">vs</span>
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex h-12 shrink-0 items-center">
+          <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
+        </div>
+        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
           {escudoRivalSrc && !escudoRivalFallo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -172,7 +182,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
               <Shield size={22} strokeWidth={1.75} />
             </span>
           )}
-          <span className="font-body text-xs font-medium text-ink">{partido.rival}</span>
+          <span className="text-center font-body text-xs font-medium text-ink">{partido.rival}</span>
         </div>
       </div>
 
