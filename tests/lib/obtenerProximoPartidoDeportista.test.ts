@@ -37,11 +37,21 @@ async function obtenerProveedorManualId(): Promise<string> {
   return data.id as string
 }
 
-async function crearCompeticionDePrueba(equipoId: string, grupo: string | null): Promise<string> {
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  grupo: string | null,
+  opciones: { tipoCompeticion?: string | null } = {}
+): Promise<string> {
   const proveedorId = await obtenerProveedorManualId()
   const { data, error } = await admin
     .from('competiciones')
-    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: `manual-${randomUUID()}`, grupo })
+    .insert({
+      equipo_id: equipoId,
+      proveedor_id: proveedorId,
+      external_id: `manual-${randomUUID()}`,
+      grupo,
+      tipo_competicion: opciones.tipoCompeticion ?? null,
+    })
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
@@ -276,5 +286,26 @@ describe('obtenerProximoPartidoDeportista', () => {
     const sinCompeticion = await obtenerProximoPartidoDeportista([equipoSinCompeticion])
 
     expect(sinCompeticion!.proveedorCode).toBeNull()
+  })
+
+  it('issue #538: sin competición enlazada, tipoCompeticion es null', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.tipoCompeticion).toBeNull()
+  })
+
+  it('issue #538: con competición sincronizada enlazada, devuelve su tipo de competición', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A', { tipoCompeticion: 'Copa CAM' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId])
+
+    expect(proximo!.tipoCompeticion).toBe('Copa CAM')
   })
 })

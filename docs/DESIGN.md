@@ -1159,6 +1159,28 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   marcador/"vs" en su propia caja de la altura del escudo (`h-12 shrink-0
   items-center`) con `whitespace-nowrap`. Sin mockup propio para este
   bloque (ver más arriba), cambio de solo maquetación.
+  Issue #538 (feature, sin mockup propio): cuando un mismo equipo compite en
+  más de una competición (`competiciones`), todos sus partidos mostraban el
+  mismo badge "Federado"/"ADS"/etc. — imposible saber a qué competición
+  pertenecía cada resultado. El texto del badge (`etiquetaTipoPartido`,
+  `lib/clasificacionEquipos.ts`) prefiere ahora el `tipoCompeticion` real de
+  la competición sincronizada enlazada al partido (FMVB "Federadas"/"Copa
+  CAM", RFEVB "Competiciones Nacionales"...) sobre el `tipoLiga` genérico del
+  equipo — el color del badge sigue viniendo de `tipoLiga`
+  (`claseTipoLiga`), no hay paleta para tipos de competición arbitrarios. Sin
+  ese dato (partido manual/amistoso, o proveedor sin el concepto) se
+  mantiene el criterio anterior. Aplicado a los 4 badges de tipo de esta
+  familia de componentes (`CalendarioPartidosCard`,
+  `DetalleCalendarioPartidosModal`, `DetallePartidoJugadoModal`,
+  `DetalleProximoPartidoModal`) para no dejar el resto inconsistente con la
+  fila que abre cada uno — todos comparten el mismo
+  `PartidoCalendarioDeportista`/`ProximoPartidoDeportista`. Las pestañas
+  "Todos"/tipo de `DetalleCalendarioPartidosModal` (antes solo por
+  `tipoLiga`) agrupan ahora por la misma clave (`claveTipoPartido`): un
+  equipo en dos competiciones de igual `tipoLiga` ya aparece como dos tabs
+  separados. Badge con `max-w-[8rem]`/`max-w-[9rem]` + `truncate` (antes sin
+  límite): un `tipoCompeticion` real puede ser más largo que las etiquetas
+  fijas de `TIPOS_LIGA` (p. ej. "Competiciones Nacionales" de RFEVB).
 * public/components/accesosRapìdosPlayer.png (`AccesosRapidosCard`, issue
   #445): bloque de navegación estática, sin datos de base de datos, mismo
   patrón que `components/resumen/BloqueAccesosRapidos.tsx` (Admin, issue

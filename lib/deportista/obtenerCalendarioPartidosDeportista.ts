@@ -23,14 +23,18 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  * `competicionGrupo`, `direccion`/`pabellonDireccion`, `respuestaActual`) —
  * necesarios para poder reabrir `DetalleProximoPartidoModal` tal cual desde
  * una fila de esta lista, sin duplicar esa composición — más
- * `setsFavor`/`setsContra` para el resultado de un partido ya jugado. El
- * badge de tipo sigue siendo el `tipoLiga` real del equipo (no existe una
- * distinción Liga/Amistoso en `partidos`, mismo criterio ya fijado para
- * `ProximoPartidoCard`/`BloqueProximosPartidos`, ver
- * docs/DESIGN.md §"Deportista (épica #430)"). Issue #488 añadió `jornada`
- * (ya en `partidos`, sin ampliar el esquema) y `detalleSets` (puntos por
- * set, `partidos.set1_favor`/`set1_contra` … `set5_favor`/`set5_contra`,
- * mismo criterio/disponibilidad que `setsFavor`/`setsContra`).
+ * `setsFavor`/`setsContra` para el resultado de un partido ya jugado. Issue
+ * #488 añadió `jornada` (ya en `partidos`, sin ampliar el esquema) y
+ * `detalleSets` (puntos por set, `partidos.set1_favor`/`set1_contra` …
+ * `set5_favor`/`set5_contra`, mismo criterio/disponibilidad que
+ * `setsFavor`/`setsContra`). Issue #538 añadió `tipoCompeticion`
+ * (`competiciones.tipo_competicion`, ya seleccionado junto a
+ * `competicionGrupo`): el badge de tipo de cada fila lo usa con preferencia
+ * sobre el `tipoLiga` genérico del equipo cuando el partido está enlazado a
+ * una competición sincronizada con tipo propio — antes, un equipo en dos
+ * competiciones distintas mostraba la misma etiqueta en ambas (ver
+ * `lib/clasificacionEquipos.ts#etiquetaTipoPartido`, docs/DESIGN.md
+ * §"Deportista (épica #430)").
  */
 export async function obtenerCalendarioPartidosDeportista(
   equipoIds: string[],
@@ -70,6 +74,7 @@ export async function obtenerCalendarioPartidosDeportista(
       tipo_liga: string | null
       categoria: string | null
       competicion_grupo: string | null
+      tipo_competicion: string | null
       proveedor_code: string | null
       cancha_nombre: string | null
       pabellon_nombre: string | null
@@ -85,7 +90,7 @@ export async function obtenerCalendarioPartidosDeportista(
          p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
          e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
-         c.grupo as competicion_grupo,
+         c.grupo as competicion_grupo, c.tipo_competicion,
          pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
          ae.estado as asistencia_estado, ae.motivo as asistencia_motivo
@@ -115,6 +120,7 @@ export async function obtenerCalendarioPartidosDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      tipoCompeticion: p.tipo_competicion,
       jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,

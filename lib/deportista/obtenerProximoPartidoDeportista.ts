@@ -13,6 +13,8 @@ export type ProximoPartidoDeportista = {
   categoria: string | null
   /** Grupo de la competición sincronizada enlazada al partido (`competiciones.grupo`), si la hay — `null` en partidos manuales/amistosos. */
   competicionGrupo: string | null
+  /** Tipo de competición del proveedor de la competición enlazada (issue #538, p. ej. "Federadas"/"Copa CAM" en FMVB, "Competiciones Nacionales" en RFEVB) — `null` en partidos manuales/amistosos o si el proveedor no distingue tipos. Ver `lib/clasificacionEquipos.ts#etiquetaTipoPartido`. */
+  tipoCompeticion: string | null
   /** Número/código de jornada (`partidos.jornada`), si se conoce — issue #488. Texto libre en un partido manual, o el que dio el proveedor en uno sincronizado (`FixtureDTO.jornada`). */
   jornada: string | null
   lugar: string | null
@@ -71,7 +73,7 @@ export async function obtenerProximoPartidoDeportista(
          p.origen, p.club_id_externo, p.rival_club_id_externo,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
-         c.grupo as competicion_grupo,
+         c.grupo as competicion_grupo, c.tipo_competicion,
          pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
@@ -117,6 +119,7 @@ export async function obtenerProximoPartidoDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      tipoCompeticion: p.tipo_competicion,
       jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,

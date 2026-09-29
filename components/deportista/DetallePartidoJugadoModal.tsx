@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react'
 import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
-import { CATEGORIAS, TIPOS_LIGA, claseTipoLiga, etiquetaDe } from '@/lib/clasificacionEquipos'
+import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
@@ -29,6 +29,10 @@ type DetallePartidoJugadoModalProps = {
  * que ese modal: solo si `origen === 'sincronizado'` y el proveedor dio el
  * id de club y su propio código (`proveedorCode`, issue #505), con fallback
  * a `Shield` si falta alguno o si la imagen falla al cargar.
+ *
+ * Issue #538: el badge/fila "Tipo" usan `etiquetaTipoPartido` en vez del
+ * `tipoLiga` genérico a pelo — con competición sincronizada enlazada,
+ * muestran su `tipoCompeticion` real (mismo criterio que la fila de origen).
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar }: DetallePartidoJugadoModalProps) {
   const fecha = new Date(partido.fechaHora)
@@ -38,7 +42,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
 
   const lugar = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
-  const etiquetaTipoLiga = etiquetaDe(TIPOS_LIGA, partido.tipoLiga)
+  const etiquetaTipo = etiquetaTipoPartido(partido)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
@@ -71,8 +75,10 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
           </p>
         </div>
 
-        <span className={`shrink-0 rounded-full px-3 py-1 font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}>
-          {etiquetaTipoLiga}
+        <span
+          className={`max-w-[9rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
+        >
+          {etiquetaTipo}
         </span>
       </div>
 
@@ -141,7 +147,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
         <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
         <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
-        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipoLiga} />
+        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
         {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>

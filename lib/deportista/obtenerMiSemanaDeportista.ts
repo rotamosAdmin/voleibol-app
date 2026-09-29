@@ -103,7 +103,7 @@ export async function obtenerMiSemanaDeportista(
          p.origen, p.club_id_externo, p.rival_club_id_externo,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
-         c.grupo as competicion_grupo,
+         c.grupo as competicion_grupo, c.tipo_competicion,
          pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
@@ -204,6 +204,7 @@ export async function obtenerMiSemanaDeportista(
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,
       competicionGrupo: p.competicion_grupo,
+      tipoCompeticion: p.tipo_competicion,
       jornada: p.jornada,
       lugar: p.lugar,
       direccion: p.direccion,

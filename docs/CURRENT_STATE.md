@@ -308,6 +308,21 @@ conocida. Ninguna pieza tiene mockup propio. `docs/DATABASE.md` documenta
 las columnas nuevas; migración ya aplicada en local y Producción, con
 `docs/schema.sql` regenerado.
 
+La issue #538 corrigió el badge de tipo (y las pestañas de
+`DetalleCalendarioPartidosModal`) para un equipo que compite en más de una
+competición: antes todos sus partidos mostraban el mismo `tipoLiga` genérico
+("Federado"), sin forma de distinguir a qué competición pertenecía cada
+resultado. `etiquetaTipoPartido`/`claveTipoPartido`
+(`lib/clasificacionEquipos.ts`) usan el `tipoCompeticion` real de la
+competición sincronizada enlazada (`competiciones.tipo_competicion`, ya
+existente desde el análisis #356) cuando lo hay, con el mismo `tipoLiga`
+genérico como respaldo (partidos manuales/amistosos, o proveedor sin el
+concepto); el color del badge sigue viniendo de `tipoLiga`. Mismo criterio
+en `CalendarioPartidosCard`, `DetalleCalendarioPartidosModal`,
+`DetallePartidoJugadoModal` y `DetalleProximoPartidoModal` — los cuatro
+comparten `PartidoCalendarioDeportista`/`ProximoPartidoDeportista`, que
+ahora incluyen `tipoCompeticion`.
+
 Ajuste posterior, corrección visual pedida por el usuario tras la primera
 pasada: en un partido disputado (fila de `CalendarioPartidosCard`/
 `DetalleCalendarioPartidosModal`), "Jornada N" ya no va al final de la

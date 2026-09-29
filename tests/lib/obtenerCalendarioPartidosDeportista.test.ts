@@ -25,6 +25,7 @@ async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
 
 async function crearPartidoDePrueba(opciones: {
   equipoId: string
+  competicionId?: string | null
   fechaHoraISO: string
   rival?: string
   estado?: string
@@ -38,6 +39,7 @@ async function crearPartidoDePrueba(opciones: {
     .single()
   await admin.from('partidos').insert({
     evento_id: evento!.id,
+    competicion_id: opciones.competicionId ?? null,
     es_local: true,
     rival: opciones.rival ?? `Rival de prueba ${randomUUID()}`,
     estado: opciones.estado ?? 'confirmado',
@@ -45,6 +47,29 @@ async function crearPartidoDePrueba(opciones: {
     sets_contra: opciones.setsContra ?? null,
   })
   return evento!.id as string
+}
+
+// Sembrado por la migración de la #357 — mismo helper que obtenerResultados.test.ts.
+async function obtenerProveedorManualId(): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor 'manual' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+async function crearCompeticionDePrueba(equipoId: string, opciones: { tipoCompeticion?: string | null } = {}): Promise<string> {
+  const proveedorId = await obtenerProveedorManualId()
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({
+      equipo_id: equipoId,
+      proveedor_id: proveedorId,
+      external_id: `manual-${randomUUID()}`,
+      tipo_competicion: opciones.tipoCompeticion ?? null,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  return limpieza.competicion(data.id as string)
 }
 
 describe('obtenerCalendarioPartidosDeportista', () => {
@@ -127,5 +152,50 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioId)
 
     expect(partido.respuestaActual).toEqual({ estado: 'confirmado', motivo: null })
+  })
+
+  it('issue #538: sin competición enlazada, tipoCompeticion es null', async () => {
+    const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+
+    expect(partido.tipoCompeticion).toBeNull()
+  })
+
+  it('issue #538: con competición sincronizada enlazada, devuelve su tipo de competición', async () => {
+    const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado' })
+    const competicionId = await crearCompeticionDePrueba(equipoId, { tipoCompeticion: 'Copa CAM' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+
+    expect(partido.tipoCompeticion).toBe('Copa CAM')
+  })
+
+  it('issue #538: dos partidos del mismo equipo en competiciones distintas devuelven cada uno su propio tipoCompeticion', async () => {
+    const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado' })
+    const competicionA = await crearCompeticionDePrueba(equipoId, { tipoCompeticion: 'Federadas' })
+    const competicionB = await crearCompeticionDePrueba(equipoId, { tipoCompeticion: 'Copa CAM' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    await crearPartidoDePrueba({
+      equipoId,
+      competicionId: competicionA,
+      rival: 'Liga',
+      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00'),
+    })
+    await crearPartidoDePrueba({
+      equipoId,
+      competicionId: competicionB,
+      rival: 'Copa',
+      fechaHoraISO: construirFechaHora(sumarDias(hoy, 2), '10:00'),
+    })
+
+    const partidos = await obtenerCalendarioPartidosDeportista([equipoId])
+
+    expect(partidos.find((p) => p.rival === 'Liga')?.tipoCompeticion).toBe('Federadas')
+    expect(partidos.find((p) => p.rival === 'Copa')?.tipoCompeticion).toBe('Copa CAM')
   })
 })

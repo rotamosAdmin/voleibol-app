@@ -68,6 +68,7 @@ const PARTIDO_DEMO_BASE = {
   tipoLiga: 'federado',
   categoria: 'infantil',
   competicionGrupo: 'Grupo A',
+  tipoCompeticion: null,
   jornada: '5',
   lugar: null,
   direccion: null,
@@ -244,6 +245,10 @@ const CALENDARIO_PARTIDOS_DEMO: PartidoCalendarioDeportista[] = [
 
 // Sin próximos: la tarjeta cae a los resultados históricos (regla de la
 // propia issue #444 — "si no hay calendario, solo resultados históricos").
+// Issue #538: mismo equipo ("Cadete Negro") con dos `tipoCompeticion`
+// distintos entre sus dos resultados — reproduce el caso que motivó la
+// issue (antes ambos mostraban el mismo badge "Federado", sin forma de
+// distinguir a qué competición pertenecía cada uno).
 const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
   {
     ...PARTIDO_DEMO_BASE,
@@ -253,6 +258,7 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
     equipoNombre: 'Cadete Negro',
     rival: 'Rivas',
     tipoLiga: 'federado',
+    tipoCompeticion: 'Federadas',
     estado: 'finalizado',
     fechaHora: `${fechaDemo(-8)}T18:00:00+02:00`,
     pabellonNombre: 'Príncipe de Asturias',
@@ -274,6 +280,7 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
     equipoNombre: 'Cadete Negro',
     rival: 'Sanse',
     tipoLiga: 'federado',
+    tipoCompeticion: 'Copa CAM',
     estado: 'finalizado',
     fechaHora: `${fechaDemo(-15)}T18:00:00+02:00`,
     pabellonNombre: 'Príncipe de Asturias',
@@ -593,6 +600,7 @@ export default function PaginaDesignSystem() {
                 tipoLiga: 'federado',
                 categoria: 'cadete',
                 competicionGrupo: 'Grupo A',
+                tipoCompeticion: null,
                 jornada: '5',
                 lugar: null,
                 direccion: null,
@@ -619,6 +627,10 @@ export default function PaginaDesignSystem() {
                 tipoLiga: 'federado',
                 categoria: 'cadete',
                 competicionGrupo: null,
+                // Issue #538: partido enlazado a una competición sincronizada
+                // con tipo propio — el badge muestra "Copa CAM" en vez del
+                // "Federado" genérico, para distinguirlo de la otra tarjeta.
+                tipoCompeticion: 'Copa CAM',
                 jornada: null,
                 lugar: 'Polideportivo de Torrejón',
                 direccion: 'Calle del Deporte, 3, 28850 Torrejón de Ardoz',
