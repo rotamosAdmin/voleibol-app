@@ -26,7 +26,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Área | Estado |
 |---|---|
 | RLS | Activo en todas las tablas, pero decorativo para el acceso real de la app desde la techdebt #413 — ver sección "Row Level Security" |
-| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181) |
+| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181). Desde la issue #502: login por email o nombre de usuario indistintamente, alta sin email (usuario/contraseña, con contraseña inicial forzada a cambiar en el primer login) y login con Google (OAuth 2.0 propio, sin Supabase Auth) con vinculación automática por email |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
 | Migraciones | `node-pg-migrate` (`migrations/`) |
@@ -42,7 +42,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real |
 | temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
 | personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) |
-| usuarios | Credenciales de acceso (email, contraseña) de una persona — no toda persona tiene una |
+| usuarios | Credenciales de acceso (email y/o nombre de usuario, contraseña) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable: una cuenta puede darse de alta solo con `username` (nullable también, único case-insensitive), pero no puede quedar sin los dos a la vez (`CHECK usuarios_email_o_username_chk`). `google_id` (nullable, único) vincula opcionalmente una cuenta de Google — se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva. `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con la contraseña inicial fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
 | equipo_deportistas | Pertenencia de un deportista a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |

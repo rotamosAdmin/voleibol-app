@@ -1,0 +1,65 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
+import { crearSesion } from '@/lib/auth/sesion'
+import { origenActual } from '@/lib/origenPeticion'
+import { NOMBRE_COOKIE_ESTADO_GOOGLE } from '../route'
+
+// Callback del flujo OAuth (issue #502). Vinculación automática por email
+// (decisión del usuario): si el email de la cuenta de Google coincide con
+// un `usuarios.email` ya existente, se asocia `google_id` a esa cuenta en
+// este primer login, sin paso manual. Si no coincide con ningún usuario
+// existente, se rechaza — esta ruta no da de alta cuentas nuevas, solo
+// vincula con cuentas ya creadas por un admin.
+export async function GET(request: NextRequest) {
+  const origen = await origenActual()
+  const code = request.nextUrl.searchParams.get('code')
+  const state = request.nextUrl.searchParams.get('state')
+  const estadoCookie = request.cookies.get(NOMBRE_COOKIE_ESTADO_GOOGLE)?.value
+
+  if (!code || !state || !estadoCookie || state !== estadoCookie) {
+    return redirigirConError(origen, 'google')
+  }
+
+  const redirectUri = `${origen}/api/auth/google/callback`
+  const perfil = await intercambiarCodigoPorPerfilGoogle(code, redirectUri)
+
+  if (!perfil?.email || !perfil.email_verified) {
+    return redirigirConError(origen, 'google')
+  }
+
+  const emailGoogle = perfil.email.trim()
+
+  const usuario = await conTransaccion(async (client) => {
+    const { rows: porGoogleId } = await client.query<{ id: string; activo: boolean }>(
+      'select id, activo from usuarios where google_id = $1',
+      [perfil.sub]
+    )
+    if (porGoogleId[0]) return porGoogleId[0]
+
+    const { rows: vinculado } = await client.query<{ id: string; activo: boolean }>(
+      'update usuarios set google_id = $1 where google_id is null and email ilike $2 returning id, activo',
+      [perfil.sub, emailGoogle]
+    )
+    return vinculado[0] ?? null
+  })
+
+  if (!usuario || !usuario.activo) {
+    return redirigirConError(origen, 'google_sin_cuenta')
+  }
+
+  await crearSesion(usuario.id)
+  await conTransaccion(async (client) => {
+    await client.query('update usuarios set ultimo_login_en = now() where id = $1', [usuario.id])
+  }, usuario.id)
+
+  const respuesta = NextResponse.redirect(new URL('/', origen))
+  respuesta.cookies.set(NOMBRE_COOKIE_ESTADO_GOOGLE, '', { path: '/', maxAge: 0 })
+  return respuesta
+}
+
+function redirigirConError(origen: string, codigo: string) {
+  const respuesta = NextResponse.redirect(new URL(`/login?error=${codigo}`, origen))
+  respuesta.cookies.set(NOMBRE_COOKIE_ESTADO_GOOGLE, '', { path: '/', maxAge: 0 })
+  return respuesta
+}

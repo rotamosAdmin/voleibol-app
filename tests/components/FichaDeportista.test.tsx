@@ -28,6 +28,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     id: 'd1',
     nombre: 'Carla Blanco',
     email: 'carla.login@email.com',
+    username: null,
     telefono: '622334455',
     dni: '12345678A',
     email_contacto: 'carla@email.com',

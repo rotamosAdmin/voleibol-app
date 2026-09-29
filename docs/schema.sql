@@ -2015,16 +2015,6 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 ALTER TABLE "public"."personas" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
-    "id" integer NOT NULL,
-    "name" character varying(255) NOT NULL,
-    "run_on" timestamp without time zone NOT NULL
-);
-
-
-ALTER TABLE "public"."pgmigrations" OWNER TO "postgres";
-
-
 CREATE SEQUENCE IF NOT EXISTS "public"."pgmigrations_id_seq"
     AS integer
     START WITH 1
@@ -2127,12 +2117,16 @@ ALTER TABLE "public"."tokens_credencial" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."usuarios" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "email" "text" NOT NULL,
+    "email" "text",
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "password_hash" "text",
     "persona_id" "uuid" NOT NULL,
-    "ultimo_login_en" timestamp with time zone
+    "ultimo_login_en" timestamp with time zone,
+    "username" "text",
+    "google_id" "text",
+    "debe_cambiar_contrasena" boolean DEFAULT false NOT NULL,
+    CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL)))
 );
 
 
@@ -2535,6 +2529,14 @@ CREATE UNIQUE INDEX "temporadas_una_activa_por_club" ON "public"."temporadas" US
 
 
 CREATE UNIQUE INDEX "usuarios_email_unico" ON "public"."usuarios" USING "btree" ("lower"("email"));
+
+
+
+CREATE UNIQUE INDEX "usuarios_google_id_unico" ON "public"."usuarios" USING "btree" ("google_id") WHERE ("google_id" IS NOT NULL);
+
+
+
+CREATE UNIQUE INDEX "usuarios_username_unico" ON "public"."usuarios" USING "btree" ("lower"("username")) WHERE ("username" IS NOT NULL);
 
 
 

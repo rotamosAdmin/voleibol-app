@@ -15,7 +15,7 @@ export default async function PaginaPersonas() {
 
         const { rows: entrenadores } = await client.query<Entrenador>(
           `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
-                  u.email, u.activo, u.ultimo_login_en,
+                  u.email, u.username, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas,
                   coalesce(inc.total, 0)::int as incidencias
@@ -37,7 +37,7 @@ export default async function PaginaPersonas() {
 
         const { rows: deportistas } = await client.query<Deportista>(
           `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
-                  u.email, u.activo, u.ultimo_login_en,
+                  u.email, u.username, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.categorias, '{}') as categorias,
                   coalesce(eq.temporadas, '{}') as temporadas
@@ -94,10 +94,11 @@ export default async function PaginaPersonas() {
           familia_id: string
           nombre: string
           telefono: string | null
-          email: string
+          email: string | null
+          username: string | null
           es_contacto_principal: boolean
         }>(
-          `select ft.familia_id, p.nombre, p.telefono, u.email, ft.es_contacto_principal
+          `select ft.familia_id, p.nombre, p.telefono, u.email, u.username, ft.es_contacto_principal
              from familia_tutores ft
              join personas p on p.id = ft.persona_id
              join usuarios u on u.persona_id = p.id
@@ -111,6 +112,7 @@ export default async function PaginaPersonas() {
               nombre: t.nombre,
               telefono: t.telefono,
               email: t.email,
+              username: t.username,
               esContactoPrincipal: t.es_contacto_principal,
             }))
           const contactoPrincipal = tutores.find((t) => t.esContactoPrincipal) ?? tutores[0] ?? null
@@ -138,8 +140,13 @@ export default async function PaginaPersonas() {
         // nueva sin invitar a alguien duplicado (issue #304). Excluye al admin
         // (issue #387): su email no puede quedar expuesto en este selector ni
         // vincularse como tutor.
-        const { rows: personasVinculables } = await client.query<{ id: string; nombre: string; email: string }>(
-          `select p.id, p.nombre, u.email
+        const { rows: personasVinculables } = await client.query<{
+          id: string
+          nombre: string
+          email: string | null
+          username: string | null
+        }>(
+          `select p.id, p.nombre, u.email, u.username
              from personas p
              join usuarios u on u.persona_id = p.id
             where not exists (
@@ -155,7 +162,7 @@ export default async function PaginaPersonas() {
         deportistas: [] as Deportista[],
         familias: [] as Familia[],
         deportistasDisponibles: [] as { id: string; nombre: string }[],
-        personasVinculables: [] as { id: string; nombre: string; email: string }[],
+        personasVinculables: [] as { id: string; nombre: string; email: string | null; username: string | null }[],
         error: null as { message: string } | null,
       }
 

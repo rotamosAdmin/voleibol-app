@@ -15,7 +15,10 @@ const RUTAS_PUBLICAS = [
   '/recuperar-contrasena',
   '/restablecer-contrasena',
   '/aceptar-invitacion',
+  '/api/auth/google',
 ]
+
+const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'
 
 function borrarCookieSesion(response: NextResponse) {
   response.cookies.set(NOMBRE_COOKIE_SESION, '', { path: '/', maxAge: 0 })
@@ -37,7 +40,10 @@ export async function proxy(request: NextRequest) {
   // /aceptar-invitacion dependen de la sesión temporal del enlace).
   if (usuarioId && !esRutaPublica) {
     const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ activo: boolean }>('select activo from usuarios where id = $1', [usuarioId])
+      const { rows } = await client.query<{ activo: boolean; debe_cambiar_contrasena: boolean }>(
+        'select activo, debe_cambiar_contrasena from usuarios where id = $1',
+        [usuarioId]
+      )
       return rows[0] ?? null
     }, usuarioId)
 
@@ -48,6 +54,13 @@ export async function proxy(request: NextRequest) {
       const response = NextResponse.redirect(new URL('/login', request.url))
       borrarCookieSesion(response)
       return response
+    }
+
+    // Cuenta dada de alta solo con usuario/contraseña (issue #502): no puede
+    // navegar a ninguna otra pantalla hasta fijar una contraseña propia
+    // distinta de la inicial en /cambiar-contrasena-inicial.
+    if (perfil?.activo && perfil.debe_cambiar_contrasena && request.nextUrl.pathname !== RUTA_CAMBIO_CONTRASENA_INICIAL) {
+      return NextResponse.redirect(new URL(RUTA_CAMBIO_CONTRASENA_INICIAL, request.url))
     }
   }
 

@@ -16,7 +16,8 @@ export type IdentidadUsuario = {
   usuarioId: string
   personaId: string
   nombre: string
-  email: string
+  email: string | null
+  username: string | null
   roles: Rol[]
 }
 
@@ -27,8 +28,14 @@ export type IdentidadUsuario = {
 // de persona_roles por cada uno); si no tiene ninguno, `roles` queda vacío.
 export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsuario | null> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ persona_id: string; nombre: string; email: string; rol: Rol | null }>(
-      `select p.id as persona_id, p.nombre, u.email, pr.rol
+    const { rows } = await client.query<{
+      persona_id: string
+      nombre: string
+      email: string | null
+      username: string | null
+      rol: Rol | null
+    }>(
+      `select p.id as persona_id, p.nombre, u.email, u.username, pr.rol
          from usuarios u
          join personas p on p.id = u.persona_id
          left join persona_roles pr on pr.persona_id = p.id
@@ -37,10 +44,10 @@ export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsua
     )
     if (rows.length === 0) return null
 
-    const { persona_id: personaId, nombre, email } = rows[0]
+    const { persona_id: personaId, nombre, email, username } = rows[0]
     const roles = rows.map((fila) => fila.rol).filter((rol): rol is Rol => rol !== null)
 
-    return { usuarioId, personaId, nombre, email, roles }
+    return { usuarioId, personaId, nombre, email, username, roles }
   }, usuarioId)
 }
 

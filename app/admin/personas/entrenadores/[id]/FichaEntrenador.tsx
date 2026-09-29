@@ -16,7 +16,8 @@ export type DatosFichaEntrenador = {
   entrenador: {
     id: string
     nombre: string
-    email: string
+    email: string | null
+    username: string | null
     telefono: string | null
     dni: string | null
     email_contacto: string | null
@@ -77,8 +78,13 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
           {entrenador.telefono ?? '—'}
         </InfoBlockCampo>
         <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de login">
-          {entrenador.email}
+          {entrenador.email ?? '—'}
         </InfoBlockCampo>
+        {entrenador.username && (
+          <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre de usuario">
+            {entrenador.username}
+          </InfoBlockCampo>
+        )}
         <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de contacto (opcional)">
           {entrenador.email_contacto ?? '—'}
         </InfoBlockCampo>

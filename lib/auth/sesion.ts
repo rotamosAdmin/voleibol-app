@@ -7,13 +7,17 @@ export const NOMBRE_COOKIE_SESION = 'sesion_token'
 
 const DURACION_SESION_MS = 30 * 24 * 60 * 60 * 1000
 
-function opcionesCookie(maxAgeSegundos: number) {
+function opcionesCookie(maxAgeSegundos?: number) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: maxAgeSegundos,
+    // Sin maxAge, es una cookie de sesión de navegador (issue #502,
+    // "Recordarme" desmarcado): desaparece al cerrar el navegador. La fila
+    // en sesiones_autenticacion dura los mismos 30 días independientemente
+    // — solo cambia cuánto la recuerda el navegador, no el servidor.
+    ...(maxAgeSegundos !== undefined ? { maxAge: maxAgeSegundos } : {}),
   }
 }
 
@@ -23,7 +27,7 @@ function opcionesCookie(maxAgeSegundos: number) {
 // todavía, pero permite comprobar el ciclo completo en tests sin depender
 // de que cookies().set() tenga efecto observable (el mock de next/headers
 // usado en tests, tests/setup/mockNextHeaders.ts, no lo tiene).
-export async function crearSesion(perfilId: string): Promise<string> {
+export async function crearSesion(perfilId: string, recordarme = true): Promise<string> {
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_SESION_MS)
 
@@ -35,7 +39,7 @@ export async function crearSesion(perfilId: string): Promise<string> {
   })
 
   const almacen = await cookies()
-  almacen.set(NOMBRE_COOKIE_SESION, token, opcionesCookie(DURACION_SESION_MS / 1000))
+  almacen.set(NOMBRE_COOKIE_SESION, token, opcionesCookie(recordarme ? DURACION_SESION_MS / 1000 : undefined))
 
   return token
 }

@@ -21,17 +21,29 @@ const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
  * (issue #297: antes de la #280 era el único email editable desde aquí; la
  * #280 añadió `personas.email` como contacto opcional pero dejó sin forma
  * de editar el de login, que es el que de verdad hace falta poder cambiar).
- * `emailContacto` puede quedar vacío; `email` no, es el que usa para entrar.
+ * `emailContacto` puede quedar vacío. Desde la issue #502, `email`/
+ * `username` (el de login) también pueden quedar vacíos por separado — una
+ * cuenta dada de alta solo con usuario no tiene email, y viceversa — pero
+ * no los dos a la vez: lo impone el CHECK `usuarios_email_o_username_chk`
+ * de la base de datos (más simple que repetir aquí esa comprobación).
  */
 export async function actualizarDatosPersona(
   id: string,
-  datos: { nombre: string; email: string; telefono: string; dni: string; emailContacto: string; direccion: string }
+  datos: {
+    nombre: string
+    email: string
+    username?: string
+    telefono: string
+    dni: string
+    emailContacto: string
+    direccion: string
+  }
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   const emailTrim = datos.email.trim()
-  if (!emailTrim) return { ok: false, error: 'El email no puede quedar vacío.' }
+  const usernameTrim = datos.username?.trim() ?? ''
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -49,7 +61,11 @@ export async function actualizarDatosPersona(
           id,
         ]
       )
-      await client.query('update usuarios set email = $1 where id = $2', [emailTrim, id])
+      await client.query('update usuarios set email = nullif($1, \'\'), username = nullif($2, \'\') where id = $3', [
+        emailTrim,
+        usernameTrim,
+        id,
+      ])
       return true
     }, usuarioId)
 
@@ -62,7 +78,12 @@ export async function actualizarDatosPersona(
       mensaje =
         pgError.constraint === 'usuarios_email_unico'
           ? 'Ya existe otra cuenta con ese email. Elige uno distinto.'
-          : 'Ya existe otra persona con ese nombre. Elige uno distinto.'
+          : pgError.constraint === 'usuarios_username_unico'
+            ? 'Ya existe otra cuenta con ese nombre de usuario. Elige uno distinto.'
+            : 'Ya existe otra persona con ese nombre. Elige uno distinto.'
+    }
+    if (pgError.code === '23514' && pgError.constraint === 'usuarios_email_o_username_chk') {
+      mensaje = 'La cuenta necesita al menos un email o un nombre de usuario para poder entrar.'
     }
     return { ok: false, error: mensaje }
   }

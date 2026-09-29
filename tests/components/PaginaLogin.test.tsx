@@ -17,6 +17,7 @@ const routerRefresh = vi.fn()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 vi.mock('@/lib/actions/auth', () => ({
@@ -24,7 +25,7 @@ vi.mock('@/lib/actions/auth', () => ({
 }))
 
 async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.type(screen.getByPlaceholderText('nombre@club.com'), 'entrenador@club.com')
+  await usuario.type(screen.getByPlaceholderText('tu@correo.com'), 'entrenador@club.com')
   await usuario.type(screen.getByPlaceholderText('••••••••'), 'contrasena123')
   await usuario.click(screen.getByRole('button', { name: 'Entrar' }))
 }

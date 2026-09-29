@@ -26,7 +26,8 @@ export type Entrenador = {
   email_contacto: string | null
   direccion: string | null
   foto_url: string | null
-  email: string
+  email: string | null
+  username: string | null
   activo: boolean
   ultimo_login_en: string | null
   equipos: string[]
@@ -42,7 +43,8 @@ export type Deportista = {
   email_contacto: string | null
   direccion: string | null
   foto_url: string | null
-  email: string
+  email: string | null
+  username: string | null
   activo: boolean
   ultimo_login_en: string | null
   equipos: string[]
@@ -53,7 +55,8 @@ export type Deportista = {
 type TutorFamilia = {
   nombre: string
   telefono: string | null
-  email: string
+  email: string | null
+  username: string | null
   esContactoPrincipal: boolean
 }
 
@@ -91,10 +94,10 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-function coincideBusqueda(nombre: string, email: string, busqueda: string) {
+function coincideBusqueda(nombre: string, email: string | null, username: string | null, busqueda: string) {
   if (!busqueda.trim()) return true
   const q = busqueda.trim().toLowerCase()
-  return nombre.toLowerCase().includes(q) || email.toLowerCase().includes(q)
+  return nombre.toLowerCase().includes(q) || !!email?.toLowerCase().includes(q) || !!username?.toLowerCase().includes(q)
 }
 
 function coincideBusquedaFamilia(familia: Familia, busqueda: string) {
@@ -103,7 +106,9 @@ function coincideBusquedaFamilia(familia: Familia, busqueda: string) {
   return (
     familia.nombre.toLowerCase().includes(q) ||
     familia.hijos.some((h) => h.toLowerCase().includes(q)) ||
-    familia.tutores.some((t) => t.nombre.toLowerCase().includes(q) || t.email.toLowerCase().includes(q))
+    familia.tutores.some(
+      (t) => t.nombre.toLowerCase().includes(q) || !!t.email?.toLowerCase().includes(q) || !!t.username?.toLowerCase().includes(q)
+    )
   )
 }
 
@@ -138,7 +143,7 @@ export default function PersonasExplorer({
     () =>
       entrenadoresIniciales.filter(
         (e) =>
-          coincideBusqueda(e.nombre, e.email, busqueda) &&
+          coincideBusqueda(e.nombre, e.email, e.username, busqueda) &&
           (filtros.equipo === TODOS || e.equipos.includes(filtros.equipo)) &&
           (filtros.temporada === TODOS || e.temporadas.includes(filtros.temporada)) &&
           (filtros.estado === TODOS || (filtros.estado === 'activo') === e.activo)
@@ -150,7 +155,7 @@ export default function PersonasExplorer({
     () =>
       deportistasIniciales.filter(
         (d) =>
-          coincideBusqueda(d.nombre, d.email, busqueda) &&
+          coincideBusqueda(d.nombre, d.email, d.username, busqueda) &&
           (filtros.equipo === TODOS || d.equipos.includes(filtros.equipo)) &&
           (filtros.temporada === TODOS || d.temporadas.includes(filtros.temporada)) &&
           (filtros.categoria === TODOS || d.categorias.includes(filtros.categoria)) &&
@@ -196,24 +201,26 @@ export default function PersonasExplorer({
         >
           <Pencil size={16} />
         </button>
-        <button
-          type="button"
-          disabled={enviando}
-          onClick={async () => {
-            setProcesandoId(persona.id)
-            const resultado = await enviarEnlaceRestablecerContrasenaPersona(persona.email)
-            setProcesandoId(null)
-            if (resultado.ok) {
-              setEnlaceEnviadoId(persona.id)
-              setTimeout(() => setEnlaceEnviadoId(null), 4000)
-            }
-          }}
-          className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink disabled:opacity-50"
-          aria-label="Restablecer contraseña"
-          title={enlaceEnviadoId === persona.id ? 'Enlace enviado' : 'Restablecer contraseña'}
-        >
-          <KeyRound size={16} />
-        </button>
+        {persona.email && (
+          <button
+            type="button"
+            disabled={enviando}
+            onClick={async () => {
+              setProcesandoId(persona.id)
+              const resultado = await enviarEnlaceRestablecerContrasenaPersona(persona.email!)
+              setProcesandoId(null)
+              if (resultado.ok) {
+                setEnlaceEnviadoId(persona.id)
+                setTimeout(() => setEnlaceEnviadoId(null), 4000)
+              }
+            }}
+            className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink disabled:opacity-50"
+            aria-label="Restablecer contraseña"
+            title={enlaceEnviadoId === persona.id ? 'Enlace enviado' : 'Restablecer contraseña'}
+          >
+            <KeyRound size={16} />
+          </button>
+        )}
         <button
           type="button"
           disabled={enviando}

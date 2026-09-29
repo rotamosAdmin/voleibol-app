@@ -30,7 +30,8 @@ export type DatosFichaFamilia = {
     usuarioId: string
     nombre: string
     telefono: string | null
-    email: string
+    email: string | null
+    username: string | null
     esContactoPrincipal: boolean
     activo: boolean
     ultimoLoginEn: string | null
@@ -77,7 +78,7 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
   const columnasTutores: DataTableColumna<DatosFichaFamilia['tutores'][number]>[] = [
     { id: 'nombre', etiqueta: 'Nombre', render: (t) => t.nombre },
     { id: 'telefono', etiqueta: 'Teléfono', render: (t) => t.telefono ?? '—' },
-    { id: 'email', etiqueta: 'Email', render: (t) => t.email },
+    { id: 'email', etiqueta: 'Email', render: (t) => t.email ?? t.username ?? '—' },
     {
       id: 'principal',
       etiqueta: 'Contacto principal',

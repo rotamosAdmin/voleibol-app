@@ -10,6 +10,8 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from './SelectorPersonaExistente'
+import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
+import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 type Deportista = { id: string; nombre: string }
 
@@ -22,7 +24,9 @@ export default function FormularioFamilia({
 }) {
   const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
   const [nombre, setNombre] = useState('')
+  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [personaExistente, setPersonaExistente] = useState<PersonaVinculable | null>(null)
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [seleccionados, setSeleccionados] = useState<string[]>([])
@@ -46,8 +50,8 @@ export default function FormularioFamilia({
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (modo === 'nueva' && (!nombre.trim() || !email.trim())) {
-      setError('Completa nombre y email.')
+    if (modo === 'nueva' && !nombre.trim()) {
+      setError('Completa el nombre.')
       return
     }
 
@@ -68,7 +72,13 @@ export default function FormularioFamilia({
     const cuerpo =
       modo === 'existente'
         ? { personaId: personaExistente!.id, deportistaIds: seleccionados }
-        : { nombre: nombre.trim(), email: email.trim(), deportistaIds: seleccionados }
+        : {
+            nombre: nombre.trim(),
+            metodo,
+            email: email.trim(),
+            username: username.trim(),
+            deportistaIds: seleccionados,
+          }
 
     const respuesta = await fetch('/api/familias', {
       method: 'POST',
@@ -86,6 +96,8 @@ export default function FormularioFamilia({
 
     setNombre('')
     setEmail('')
+    setUsername('')
+    setMetodo('email')
     setPersonaExistente(null)
     setSeleccionados([])
     setExito(true)
@@ -115,16 +127,15 @@ export default function FormularioFamilia({
             />
           </FormField>
 
-          <FormField label="Email" htmlFor="familia-email">
-            <input
-              id="familia-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="marta.garcia@email.com"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-            />
-          </FormField>
+          <SelectorMetodoAutenticacion
+            idPrefix="familia"
+            metodo={metodo}
+            onCambiarMetodo={setMetodo}
+            email={email}
+            onCambiarEmail={setEmail}
+            username={username}
+            onCambiarUsername={setUsername}
+          />
         </>
       ) : (
         <div className="flex flex-col gap-2">
@@ -133,7 +144,7 @@ export default function FormularioFamilia({
           </SecondaryButton>
           {personaExistente && (
             <p className="text-sm font-body text-ink">
-              <span className="font-medium">{personaExistente.nombre}</span> · {personaExistente.email}
+              <span className="font-medium">{personaExistente.nombre}</span> · {personaExistente.email ?? personaExistente.username ?? '—'}
             </p>
           )}
         </div>
@@ -157,7 +168,9 @@ export default function FormularioFamilia({
         <p className="text-sm font-body text-success">
           {modo === 'existente'
             ? 'Familia creada. Ya puede acceder con su cuenta actual.'
-            : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
+            : metodo === 'usuario'
+              ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+              : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
         </p>
       )}
 

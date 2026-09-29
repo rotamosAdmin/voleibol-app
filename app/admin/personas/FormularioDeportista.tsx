@@ -4,10 +4,14 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
+import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 export default function FormularioDeportista() {
   const [nombre, setNombre] = useState('')
+  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -16,8 +20,8 @@ export default function FormularioDeportista() {
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (!nombre.trim() || !email.trim()) {
-      setError('Completa nombre y email.')
+    if (!nombre.trim()) {
+      setError('Completa el nombre.')
       return
     }
 
@@ -28,7 +32,7 @@ export default function FormularioDeportista() {
     const respuesta = await fetch('/api/deportistas', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: nombre.trim(), email: email.trim() }),
+      body: JSON.stringify({ nombre: nombre.trim(), metodo, email: email.trim(), username: username.trim() }),
     })
 
     const resultado = await respuesta.json()
@@ -41,6 +45,8 @@ export default function FormularioDeportista() {
 
     setNombre('')
     setEmail('')
+    setUsername('')
+    setMetodo('email')
     setExito(true)
     router.refresh()
   }
@@ -57,21 +63,22 @@ export default function FormularioDeportista() {
         />
       </FormField>
 
-      <FormField label="Email" htmlFor="deportista-email">
-        <input
-          id="deportista-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="ana.ruiz@email.com"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
+      <SelectorMetodoAutenticacion
+        idPrefix="deportista"
+        metodo={metodo}
+        onCambiarMetodo={setMetodo}
+        email={email}
+        onCambiarEmail={setEmail}
+        username={username}
+        onCambiarUsername={setUsername}
+      />
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && (
         <p className="text-sm font-body text-success">
-          Invitación enviada. Recibirá un email para crear su contraseña.
+          {metodo === 'usuario'
+            ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+            : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
         </p>
       )}
 

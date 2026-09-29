@@ -3,8 +3,13 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
+import {
+  crearUsuarioConMetodo,
+  validarMetodoAutenticacion,
+  type MetodoAutenticacion,
+} from '@/lib/auth/altaUsuario'
 
-const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros distintos.'
+const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre, email o nombre de usuario. Usa otros distintos.'
 
 // Alta de deportista con cuenta propia (issue #250, Fase 1 del análisis #239) —
 // mismo patrón que POST /api/entrenadores (persona + usuario + persona_roles
@@ -12,6 +17,7 @@ const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre o email. Usa otros
 // explícitamente admin/entrenador, no deportista/familia (ver su propio
 // comentario). Alimenta la lista de "deportistas disponibles" que
 // app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
+// `metodo`/`username` (issue #502): igual que en /api/entrenadores.
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 
@@ -19,29 +25,36 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, email } = await peticion.json()
+  const { nombre, email, username, metodo } = await peticion.json()
 
-  if (!nombre?.trim() || !email?.trim()) {
-    return NextResponse.json({ error: 'Nombre y email son obligatorios' }, { status: 400 })
+  if (!nombre?.trim()) {
+    return NextResponse.json({ error: 'El nombre es obligatorio' }, { status: 400 })
+  }
+
+  const metodoTrim: MetodoAutenticacion = metodo ?? 'email'
+  const { error: errorMetodo, emailTrim, usernameTrim } = validarMetodoAutenticacion(metodoTrim, email, username)
+  if (errorMetodo) {
+    return NextResponse.json({ error: errorMetodo }, { status: 400 })
   }
 
   const nombreTrim = nombre.trim()
-  const emailTrim = email.trim()
 
   try {
     const resultado = await conTransaccion(async (client) => {
       const esAdmin = await comprobarEsAdmin(client)
-      if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null }
+      if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
 
       const { rows: existentes } = await client.query(
         `select 1 from personas where nombre ilike $1
          union all
-         select 1 from usuarios where email ilike $2
+         select 1 from usuarios where $2::text is not null and email ilike $2
+         union all
+         select 1 from usuarios where $3::text is not null and username ilike $3
          limit 1`,
-        [nombreTrim, emailTrim]
+        [nombreTrim, emailTrim, usernameTrim]
       )
       if (existentes.length > 0) {
-        return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null }
+        return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null, requiereInvitacion: false }
       }
 
       const { rows: personaRows } = await client.query<{ id: string }>(
@@ -50,9 +63,11 @@ export async function POST(peticion: Request) {
       )
       const personaId = personaRows[0].id
 
-      const { rows: usuarioRows } = await client.query<{ id: string }>(
-        'insert into usuarios (persona_id, email) values ($1, $2) returning id',
-        [personaId, emailTrim]
+      const { id: nuevoUsuarioId, requiereInvitacion } = await crearUsuarioConMetodo(
+        client,
+        personaId,
+        emailTrim,
+        usernameTrim
       )
 
       await client.query(
@@ -60,7 +75,7 @@ export async function POST(peticion: Request) {
         [personaId]
       )
 
-      return { esAdmin, error: null, nuevoUsuarioId: usuarioRows[0].id }
+      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -71,7 +86,9 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
     }
 
-    await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim, nombreTrim, 'deportista')
+    if (resultado.requiereInvitacion) {
+      await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, nombreTrim, 'deportista')
+    }
 
     return NextResponse.json({ ok: true })
   } catch (error) {

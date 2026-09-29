@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-18
+**Última sincronización:** 2026-09-29
 
 **Versión del proyecto:** 0.1.0
 
@@ -26,7 +26,15 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ### Incluye
 
-- Inicio y cierre de sesión
+- Inicio y cierre de sesión, con un único campo que acepta indistintamente
+  email o nombre de usuario, y checkbox "Recordarme" (issue #502)
+- Login con Google (OAuth 2.0 propio, sin Supabase Auth): vinculación
+  automática con una cuenta ya existente cuando coincide el email; no crea
+  cuentas nuevas (issue #502)
+- Alta sin email: al invitar a una persona desde Admin se elige método de
+  acceso (email, usuario, o ambos); sin email se crea con la contraseña
+  inicial fija `PASSWORD` y cambio obligatorio en el primer login
+  (`/cambiar-contrasena-inicial`, issue #502)
 - Recuperación de contraseña
 - Restablecimiento mediante enlace
 - Bloqueo de perfiles inactivos
@@ -35,9 +43,12 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 ### Archivos principales
 
 - `app/login`
+- `app/cambiar-contrasena-inicial`
+- `app/api/auth/google`
 - `app/recuperar-contrasena`
 - `app/restablecer-contrasena`
 - `lib/actions/auth.ts`
+- `lib/auth/altaUsuario.ts`, `lib/auth/google.ts`
 - `proxy.ts`
 
 ---
@@ -48,8 +59,10 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ### Incluye
 
-- Alta de deportista desde Admin por invitación por email (mismo mecanismo de
-  token de un solo uso que entrenador/admin)
+- Alta de deportista desde Admin eligiendo método de acceso — email
+  (invitación por email, mismo mecanismo de token de un solo uso que
+  entrenador/admin), usuario/contraseña (sin email, contraseña inicial
+  forzada a cambiar) o ambos (issue #502)
 - Login propio, sin distinción por edad
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
   nacimiento) y el/los equipo(s) con alta activa
@@ -397,8 +410,10 @@ disponible bajo la cabecera de la tarjeta.
 
 ### Incluye
 
-- Alta de tutor desde Admin por invitación por email (mismo mecanismo de
-  token de un solo uso que entrenador/admin/deportista). El alta crea también
+- Alta de tutor desde Admin eligiendo método de acceso — email (invitación
+  por email, mismo mecanismo de token de un solo uso que
+  entrenador/admin/deportista), usuario/contraseña o ambos (issue #502). El
+  alta crea también
   la unidad familiar (`familias`) del tutor, lo vincula como su contacto
   principal (`familia_tutores`) y vincula uno o varios deportistas ya
   existentes a esa familia (`familiares_deportista`, issue #302)
@@ -965,17 +980,22 @@ Familias:
   Temporada/Categoría/Equipo/Estado en Deportistas) — su vista móvil/tablet
   usa `DataCard` en variante compacta (issue #283, épica #24 F-005.5)
 - Alta contextual por pestaña ("+ Nuevo entrenador"/"+ Nuevo deportista"/
-  "+ Nueva familia"), reutilizando sin cambios los flujos de invitación por
-  email ya existentes (`POST /api/entrenadores`, `/api/deportistas`,
-  `/api/familias` — invitación de familia vincula en el mismo alta uno o
-  varios deportistas ya existentes)
-- Editar nombre/email de login/teléfono/DNI/email de contacto/dirección,
-  subir foto de perfil (issue #280 — bucket de Storage `personas`, mismo
-  patrón server-side que las fotos de incidencias), activar/desactivar
-  perfiles y reenviar el enlace de restablecimiento de contraseña, para
-  Entrenadores y Deportistas. El email de login (`usuarios.email`) y el de
-  contacto (`personas.email`) son campos distintos: el de login es
-  obligatorio y único (valida duplicados); el de contacto es opcional
+  "+ Nueva familia"), reutilizando los flujos de invitación ya existentes
+  (`POST /api/entrenadores`, `/api/deportistas`, `/api/familias` —
+  invitación de familia vincula en el mismo alta uno o varios deportistas ya
+  existentes). Desde la issue #502: cada alta elige método de acceso
+  (`SelectorMetodoAutenticacion`) — email (invitación por email, como
+  antes), usuario/contraseña (sin email, contraseña inicial fija forzada a
+  cambiar en el primer login) o ambos
+- Editar nombre/email de login/nombre de usuario/teléfono/DNI/email de
+  contacto/dirección, subir foto de perfil (issue #280 — bucket de Storage
+  `personas`, mismo patrón server-side que las fotos de incidencias),
+  activar/desactivar perfiles y reenviar el enlace de restablecimiento de
+  contraseña (solo si tiene email — issue #502), para Entrenadores y
+  Deportistas. El email de login (`usuarios.email`) y el de contacto
+  (`personas.email`) son campos distintos: el de login es único (valida
+  duplicados) pero, desde la #502, ya no obligatorio por sí solo — la cuenta
+  necesita al menos email o nombre de usuario; el de contacto es opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `incidencias.reportado_por`) — Deportistas muestra "—", sin relación
   incidencia↔deportista todavía
@@ -1288,7 +1308,7 @@ Incluye:
 | Módulo | Tecnología |
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
-| Autenticación: login, cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.password_hash`, `sesiones_autenticacion`, `tokens_credencial`) |
+| Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.password_hash`/`username`/`google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
 | Subida de fotos de incidencias | Supabase Storage, desde el servidor (service role) |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.
