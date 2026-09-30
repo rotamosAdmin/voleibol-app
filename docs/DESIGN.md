@@ -310,6 +310,40 @@ pie, `SecondaryButton` "Cancelar" + `PrimaryButton` "Guardar mensaje"
 
 ---
 
+## BloqueOperacionesAvisos
+
+Referencia:
+
+`../public/components/operacionesAvisos.png` y
+`../public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #528).
+
+Bloque "Operaciones / Avisos" del nuevo dashboard de Entrenador
+(`components/entrenador/BloqueOperacionesAvisos.tsx`). Entrega aislada,
+igual que `BloqueHoyEntrenador`: la monta la issue #525. Solo accesos
+rápidos, sin conteos ni listado propio.
+
+* Cabecera: icono `MessageSquareMore` (`text-club`) + "Operaciones /
+  Avisos" (Inter, sin mayúsculas, mismo criterio que
+  `MensajeEntrenadorEditable`) y, a la derecha, "Ver todas" + `ArrowRight`,
+  que enlaza a la pantalla de Operaciones (`hrefOperaciones`).
+* Cuatro tarjetas (4 columnas desde `sm`, 2×2 en móvil): icono centrado,
+  título y subtítulo corto (máx. 2 líneas). Cada una enlaza a
+  `hrefOperaciones?tipo=<tipo>`, que abre esa pestaña en
+  `OperacionesExplorer`.
+
+El mockup rotula las tarjetas Incidencia/Solicitud/Sugerencia/Historial,
+pero "Sugerencia" e "Historial" no son tipos de `operaciones`. Por decisión
+explícita del usuario no se crea ningún tipo nuevo: las 4 tarjetas son los
+tipos reales, en el mismo orden, icono y tono que `BloqueOperacionesPendientes`
+(Resumen de Admin): Incidencia `TriangleAlert`/rojo, Alerta `Bell`/ámbar,
+Solicitud `Send`/gris, Tarea `ListChecks`/azul. Fondo tintado (`/5`–`/10`)
+con borde del mismo tono, como en el mockup.
+
+La visibilidad de `/admin/operaciones` para el entrenador (hoy solo admin)
+queda fuera de esta issue, pendiente de un rediseño posterior.
+
+---
+
 ## SessionCounter
 
 Contador de balones.

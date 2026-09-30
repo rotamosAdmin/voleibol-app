@@ -117,6 +117,12 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 `components/entrenador/`) — muestra solo el comunicado vigente y edita en
 un `Modal`, no inline.
 
+Y, desde la issue #528 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`BloqueOperacionesAvisos` (bloque "Operaciones / Avisos", en
+`components/entrenador/`) — accesos rápidos a los 4 tipos reales de
+`operaciones`, cada uno a su pestaña de Operaciones (`?tipo=`).
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

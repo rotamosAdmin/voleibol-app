@@ -19,6 +19,7 @@ import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import BloqueHoyEntrenador from '@/components/entrenador/BloqueHoyEntrenador'
 import MensajeEntrenadorEditable, { type DatosGuardarMensajeEntrenador } from '@/components/entrenador/MensajeEntrenadorEditable'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
+import BloqueOperacionesAvisos from '@/components/entrenador/BloqueOperacionesAvisos'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -597,6 +598,13 @@ export default function PaginaDesignSystem() {
           <div className="flex max-w-2xl flex-col gap-4">
             <DemoMensajeEntrenadorEditable />
             <MensajeEntrenadorEditable equipos={[]} comunicados={[]} onGuardar={async () => ({ ok: true, id: 'demo' })} />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Operaciones / Avisos</h2>
+          <div className="max-w-2xl">
+            <BloqueOperacionesAvisos hrefOperaciones="#" />
           </div>
         </section>
 
