@@ -1,4 +1,5 @@
 import { obtenerClasificaciones, type ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerResultados, type ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import { obtenerMisEquiposEntrenador, type EquipoConDetalleEntrenador } from './obtenerMisEquiposEntrenador'
 import { obtenerEventosHoyEntrenador, type EventosHoyEntrenador } from './obtenerEventosHoyEntrenador'
 import { obtenerResumenAsistenciaEntrenador, type ResumenAsistenciaEntrenador } from './obtenerResumenAsistenciaEntrenador'
@@ -9,6 +10,8 @@ export type DashboardEntrenador = {
   eventosHoy: EventosHoyEntrenador
   resumenAsistencia: ResumenAsistenciaEntrenador
   clasificaciones: ClasificacionDeEquipo[]
+  /** Issue #531: pestaña "Resultados" del detalle de `ClasificacionEntrenador` (`DetalleClasificacionModal`). */
+  resultados: ResultadosDeEquipo[]
   proximosPartidos: ProximoPartidoEntrenador[]
 }
 
@@ -31,12 +34,13 @@ export async function obtenerDashboardEntrenador(usuarioId: string): Promise<Das
   const equipos = await obtenerMisEquiposEntrenador(usuarioId)
   const equipoIds = equipos.map((e) => e.id)
 
-  const [eventosHoy, resumenAsistencia, clasificaciones, proximosPartidos] = await Promise.all([
+  const [eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos] = await Promise.all([
     obtenerEventosHoyEntrenador(usuarioId),
     obtenerResumenAsistenciaEntrenador(equipoIds, usuarioId),
     obtenerClasificaciones(equipoIds, usuarioId),
+    obtenerResultados(equipoIds, usuarioId),
     obtenerProximosPartidosEntrenador(equipoIds, usuarioId),
   ])
 
-  return { equipos, eventosHoy, resumenAsistencia, clasificaciones, proximosPartidos }
+  return { equipos, eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos }
 }

@@ -25,6 +25,7 @@ describe('obtenerDashboardEntrenador', () => {
     expect(dashboard.eventosHoy.sesionesComoSegundo).toEqual([])
     expect(dashboard.resumenAsistencia).toEqual({ confirmadas: 0, noAsisten: 0, pendientes: 0, eventos: [] })
     expect(dashboard.clasificaciones).toEqual([])
+    expect(dashboard.resultados).toEqual([])
     expect(dashboard.proximosPartidos).toEqual([])
   })
 

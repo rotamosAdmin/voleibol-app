@@ -437,6 +437,46 @@ La lista se carga bajo demanda la primera vez que se despliega cada sesión
 
 ---
 
+## ClasificacionEntrenador
+
+Referencia:
+
+`../public/components/clasificacionEntrenador.png` (tarjeta) y
+`../public/components/detalleClasificacion.png` (detalle) (issue #531).
+
+Bloque "Clasificación" del nuevo dashboard de Entrenador
+(`components/entrenador/ClasificacionEntrenador.tsx`). Entrega aislada,
+igual que `AsistenciaEquipoEntrenador`: la monta la issue #525.
+
+* Cabecera: icono `Trophy` (`text-club`) + "Clasificación" (Inter, mismo
+  criterio que `AsistenciaEquipoEntrenador`) y, a la derecha,
+  `SelectorEquipoEntrenador` (solo con más de un equipo).
+* Tabla dentro de un recuadro con borde de 1px: la misma
+  `TablaClasificacionCompacta` de la vista Deportista (Pos, escudo +
+  equipo, Pts, PJ, PG, PP; equipo propio en `bg-club/10` y `text-club`
+  en negrita). PG/PP no están en el mockup: la issue pide que sea idéntica
+  a la de Deportista. Top 5 como en el mockup; si el equipo propio queda
+  fuera, se añade detrás.
+* Enlace "Ver clasificación completa" + `ArrowRight` (`text-club`), como en
+  el mockup.
+* Equipo sin clasificación sincronizada: `EmptyState compacta`
+  "Clasificación no disponible" (mismo texto que en Deportista), sin
+  enlace. Sin equipos: `EmptyState compacta` "Sin equipos asignados".
+
+El selector es el filtro compartido del dashboard (igual que en
+Asistencia). Una clasificación es siempre de un equipo, así que con "Todos
+los equipos" se muestra la del primer equipo por orden alfabético, con el
+selector en "Todos los equipos", como en el mockup (decisión explícita del
+usuario).
+
+El detalle reutiliza `DetalleClasificacionModal` de Deportista (pestañas
+Clasificación/Resultados, desplegable de competición si el equipo tiene
+varias) con el mismo selector de equipo encima (`selectorEquipo`). Si
+desde ahí se elige un equipo sin clasificación, el modal sigue abierto y
+muestra su propio "Clasificación no disponible".
+
+---
+
 ## SessionCounter
 
 Contador de balones.

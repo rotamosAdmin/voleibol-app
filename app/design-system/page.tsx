@@ -22,6 +22,7 @@ import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesP
 import BloqueOperacionesAvisos from '@/components/entrenador/BloqueOperacionesAvisos'
 import MisEquiposEntrenador from '@/components/entrenador/MisEquiposEntrenador'
 import AsistenciaEquipoEntrenador from '@/components/entrenador/AsistenciaEquipoEntrenador'
+import ClasificacionEntrenador from '@/components/entrenador/ClasificacionEntrenador'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -442,6 +443,46 @@ function DemoAsistenciaEquipoEntrenador() {
   )
 }
 
+/**
+ * Clasificaciones de `ClasificacionEntrenador` (issue #531): las de
+ * CLASIFICACION_DEMO pasan a ser de "Cadete Negro" (dos competiciones:
+ * desplegable del detalle) y "Juvenil Verde" tiene una propia; "Infantil A"
+ * y "Senior B" no tienen, para ver el vacío al elegirlos.
+ */
+function reasignarEquipo(filas: ClasificacionDeEquipo['filas'], desde: string, hasta: string, nombre: string) {
+  return filas.map((f) => (f.equipoId === desde ? { ...f, equipoId: hasta, equipoNombre: nombre } : f))
+}
+
+const CLASIFICACIONES_ENTRENADOR_DEMO: ClasificacionDeEquipo[] = [
+  ...CLASIFICACION_DEMO.map((c) => ({ ...c, equipoId: 'cadete-negro', filas: reasignarEquipo(c.filas, 'demo-equipo', 'cadete-negro', 'Cadete Negro') })),
+  {
+    equipoId: 'juvenil-verde',
+    competicionId: 'demo-competicion-juvenil',
+    competicionEtiqueta: 'Federadas · Juvenil · Grupo B',
+    filas: reasignarEquipo(CLASIFICACION_DEMO[0].filas, 'demo-rival-7', 'juvenil-verde', 'Juvenil Verde')
+      .map((f) => (f.equipoId === 'demo-equipo' ? { ...f, equipoId: 'demo-rival-8', equipoNombre: 'Moratalaz' } : f)),
+  },
+]
+
+const RESULTADOS_ENTRENADOR_DEMO: ResultadosDeEquipo[] = RESULTADOS_DEMO.map((r) => ({ ...r, equipoId: 'cadete-negro' }))
+
+/** Mis equipos + Clasificación con el filtro compartido en estado local (en la app lo guarda la #525). */
+function DemoClasificacionEntrenador() {
+  const [seleccionado, setSeleccionado] = useState<string | null>(null)
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <MisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS} equipoSeleccionadoId={seleccionado} onSeleccionar={setSeleccionado} onCargarDetalle={cargarDetalleDemo} />
+      <ClasificacionEntrenador
+        clasificaciones={CLASIFICACIONES_ENTRENADOR_DEMO}
+        resultados={RESULTADOS_ENTRENADOR_DEMO}
+        equipos={EQUIPOS_DEMO_MIS_EQUIPOS}
+        equipoSeleccionadoId={seleccionado}
+        onSeleccionar={setSeleccionado}
+      />
+    </div>
+  )
+}
+
 export default function PaginaDesignSystem() {
   if (process.env.NODE_ENV === 'production') notFound()
 
@@ -722,6 +763,23 @@ export default function PaginaDesignSystem() {
                 onSeleccionar={() => {}}
                 onCargarAsistenciaEvento={cargarAsistenciaEventoDemo}
               />
+            </div>
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Clasificación (Entrenador)</h2>
+          <div className="flex max-w-5xl flex-col gap-4">
+            <DemoClasificacionEntrenador />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <ClasificacionEntrenador
+                clasificaciones={CLASIFICACIONES_ENTRENADOR_DEMO}
+                resultados={RESULTADOS_ENTRENADOR_DEMO}
+                equipos={EQUIPOS_DEMO_MIS_EQUIPOS.slice(0, 1)}
+                equipoSeleccionadoId={null}
+                onSeleccionar={() => {}}
+              />
+              <ClasificacionEntrenador clasificaciones={[]} resultados={[]} equipos={[]} equipoSeleccionadoId={null} onSeleccionar={() => {}} />
             </div>
           </div>
         </section>

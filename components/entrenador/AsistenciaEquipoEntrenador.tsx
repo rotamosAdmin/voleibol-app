@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, CircleCheck, CircleX, Clock, Users } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
+import SelectorEquipoEntrenador from './SelectorEquipoEntrenador'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import type { EquipoConDetalleEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
 import type { AsistenciaEventoHoy, ResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
@@ -23,8 +24,6 @@ type AsistenciaEquipoEntrenadorProps = {
 }
 
 type Totales = { confirmadas: number; noAsisten: number; pendientes: number }
-
-const TODOS = ''
 
 function totalesDe(eventos: AsistenciaEventoHoy[]): Totales {
   return eventos.reduce(
@@ -108,7 +107,7 @@ export default function AsistenciaEquipoEntrenador({
 
   const selector = (id: string) =>
     equipos.length > 1 && (
-      <SelectorEquipo id={id} equipos={equipos} equipoSeleccionadoId={equipoSeleccionadoId} onSeleccionar={onSeleccionar} />
+      <SelectorEquipoEntrenador id={id} equipos={equipos} equipoSeleccionadoId={equipoSeleccionadoId} onSeleccionar={onSeleccionar} />
     )
 
   return (
@@ -183,35 +182,6 @@ export default function AsistenciaEquipoEntrenador({
         </Modal>
       )}
     </div>
-  )
-}
-
-function SelectorEquipo({
-  id,
-  equipos,
-  equipoSeleccionadoId,
-  onSeleccionar,
-}: {
-  id: string
-  equipos: EquipoConDetalleEntrenador[]
-  equipoSeleccionadoId: string | null
-  onSeleccionar: (equipoId: string | null) => void
-}) {
-  return (
-    <select
-      id={id}
-      aria-label="Filtrar por equipo"
-      value={equipoSeleccionadoId ?? TODOS}
-      onChange={(e) => onSeleccionar(e.target.value === TODOS ? null : e.target.value)}
-      className="h-10 min-w-0 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
-    >
-      <option value={TODOS}>Todos los equipos</option>
-      {equipos.map((e) => (
-        <option key={e.id} value={e.id}>
-          {e.nombre}
-        </option>
-      ))}
-    </select>
   )
 }
 
