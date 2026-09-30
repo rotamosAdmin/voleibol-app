@@ -344,6 +344,50 @@ queda fuera de esta issue, pendiente de un rediseño posterior.
 
 ---
 
+## MisEquiposEntrenador
+
+Referencia:
+
+`../public/components/misEquiposEntrenador.png`,
+`../public/components/detalleMiEquipo.png` (detalle) y
+`../public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #529).
+
+Bloque "Mis equipos" del nuevo dashboard de Entrenador
+(`components/entrenador/MisEquiposEntrenador.tsx`). Entrega aislada, igual
+que `BloqueHoyEntrenador`: la monta la issue #525, que guarda el filtro de
+equipo compartido con Asistencia (#530) y Clasificación (#531). El
+componente solo lo muestra y lo cambia (`equipoSeleccionadoId`, `null` =
+"Todos los equipos", y `onSeleccionar`).
+
+* Cabecera: icono `Users` (`text-club`) + "Mis equipos" (Inter, mismo
+  criterio que `BloqueOperacionesAvisos`) y, a la derecha, "Ver todos" +
+  `ArrowRight` con varios equipos, o "Ver equipo" + `ArrowRight` con uno
+  solo.
+* Tarjetas (3 columnas desde `sm`, 2 en móvil; como mucho 3): escudo del
+  club (`EscudoMiEquipo`, respaldo `Shield`) arriba a la izquierda,
+  `ChevronRight` arriba a la derecha, nombre en negrita, "Categoría · Grupo"
+  (el grupo se omite sin competición enlazada) y `Users` + "N jugadoras".
+  El mockup usa un reloj en la 3ª tarjeta: se trata como errata y todas
+  llevan `Users`.
+* Seleccionada: `border-club bg-club/5` (`aria-pressed`). Si el equipo
+  seleccionado quedaría fuera de las 3 visibles, ocupa la última posición.
+* Sin equipos: `EmptyState compacta` "Sin equipos asignados", sin enlace
+  de cabecera.
+
+Interacción (decisión explícita del usuario): pulsar la tarjeta la
+selecciona como filtro y pulsar la ya seleccionada vuelve a "Todos los
+equipos" (sin chip ni selector propio de "Todos": el mockup no lo tiene).
+El `ChevronRight` abre el detalle del equipo, que reutiliza tal cual
+`DetalleMiEquipoModal` de la vista Deportista (jugadoras con dorsal y
+posición, cuerpo técnico, información), cargado bajo demanda con
+`onCargarDetalle` (Server Action `cargarDetalleEquipoEntrenador`). "Ver
+todos" abre un `Modal` "Mis equipos" (`ancho="md"`) con todos los equipos
+en filas horizontales (composición de la pantalla "Mis equipos" del mockup
+móvil) y el mismo reparto de gestos; "Ver equipo" abre directamente el
+detalle del único equipo.
+
+---
+
 ## SessionCounter
 
 Contador de balones.

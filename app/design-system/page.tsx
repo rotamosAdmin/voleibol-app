@@ -20,6 +20,7 @@ import BloqueHoyEntrenador from '@/components/entrenador/BloqueHoyEntrenador'
 import MensajeEntrenadorEditable, { type DatosGuardarMensajeEntrenador } from '@/components/entrenador/MensajeEntrenadorEditable'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueOperacionesAvisos from '@/components/entrenador/BloqueOperacionesAvisos'
+import MisEquiposEntrenador from '@/components/entrenador/MisEquiposEntrenador'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -33,6 +34,8 @@ import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCa
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
 import type { ComunicadoVigenteEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
+import type { EquipoConDetalleEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
+import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
@@ -349,6 +352,47 @@ function DemoMensajeEntrenadorEditable() {
   return <MensajeEntrenadorEditable equipos={EQUIPOS_DEMO_MENSAJE} comunicados={comunicados} onGuardar={guardar} />
 }
 
+const EQUIPOS_DEMO_MIS_EQUIPOS: EquipoConDetalleEntrenador[] = [
+  { id: 'cadete-negro', nombre: 'Cadete Negro', categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo A', escudoUrl: '/escudo.png', deportistasActivos: 14 },
+  { id: 'juvenil-verde', nombre: 'Juvenil Verde', categoria: 'juvenil', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo B', escudoUrl: '/escudo.png', deportistasActivos: 12 },
+  { id: 'infantil-a', nombre: 'Infantil A', categoria: 'infantil', genero: 'femenino', tipoLiga: 'ads', grupo: 'Grupo C', escudoUrl: '/escudo.png', deportistasActivos: 11 },
+  { id: 'senior-b', nombre: 'Senior B', categoria: 'senior', genero: 'femenino', tipoLiga: 'adultos', grupo: null, escudoUrl: null, deportistasActivos: 9 },
+]
+
+/** Detalle simulado para `onCargarDetalle` — en la app lo sirve la Server Action `cargarDetalleEquipoEntrenador`. */
+async function cargarDetalleDemo(equipoId: string): Promise<MiEquipoDeportista | null> {
+  const equipo = EQUIPOS_DEMO_MIS_EQUIPOS.find((e) => e.id === equipoId)
+  if (!equipo) return null
+  return {
+    id: equipo.id,
+    nombre: equipo.nombre,
+    categoria: equipo.categoria,
+    genero: equipo.genero,
+    tipoLiga: equipo.tipoLiga,
+    grupo: equipo.grupo,
+    escudoUrl: equipo.escudoUrl,
+    jugadores: [
+      { personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], esYo: false },
+      { personaId: 'p2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [{ posicion: 'colocador', esPrincipal: true }], esYo: false },
+      { personaId: 'p3', nombre: 'Carla Gómez', dorsal: 8, posiciones: [], esYo: false },
+    ],
+    cuerpoTecnico: [{ rol: 'principal', nombre: 'Roberto Martín' }],
+  }
+}
+
+/** Muestra de `MisEquiposEntrenador` (issue #529) con el filtro compartido en estado local (en la app lo guarda la #525). */
+function DemoMisEquiposEntrenador({ equipos }: { equipos: EquipoConDetalleEntrenador[] }) {
+  const [seleccionado, setSeleccionado] = useState<string | null>(null)
+  return (
+    <div className="flex flex-col gap-2">
+      <MisEquiposEntrenador equipos={equipos} equipoSeleccionadoId={seleccionado} onSeleccionar={setSeleccionado} onCargarDetalle={cargarDetalleDemo} />
+      <p className="font-body text-xs text-text-secondary">
+        Filtro: {equipos.find((e) => e.id === seleccionado)?.nombre ?? 'Todos los equipos'}
+      </p>
+    </div>
+  )
+}
+
 export default function PaginaDesignSystem() {
   if (process.env.NODE_ENV === 'production') notFound()
 
@@ -605,6 +649,15 @@ export default function PaginaDesignSystem() {
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">Operaciones / Avisos</h2>
           <div className="max-w-2xl">
             <BloqueOperacionesAvisos hrefOperaciones="#" />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mis equipos (Entrenador)</h2>
+          <div className="flex max-w-xl flex-col gap-4">
+            <DemoMisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS} />
+            <DemoMisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS.slice(0, 1)} />
+            <DemoMisEquiposEntrenador equipos={[]} />
           </div>
         </section>
 
