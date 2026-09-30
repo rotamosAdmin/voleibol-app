@@ -271,6 +271,45 @@ el entrenador, no una categoría nueva sin dato real que la respalde.
 
 ---
 
+## MensajeEntrenadorEditable
+
+Referencia:
+
+`../public/components/mensajeCreacionEntrenador.png` (tarjeta) y la
+pantalla móvil "Mensaje del entrenador" de
+`../public/Mocks/Staff/VentanaEntrenador_Mobile.png` (editor) — issue #527.
+
+Tarjeta "Mensaje del entrenador" del nuevo dashboard de Entrenador
+(`components/entrenador/MensajeEntrenadorEditable.tsx`). Entrega aislada,
+igual que `BloqueHoyEntrenador`: la monta la issue #525.
+
+Tarjeta (solo lectura, mismo orden que el mockup):
+
+* Icono `Megaphone` (mismo que `MensajeEntrenadorCard` del deportista) +
+  "Mensaje del entrenador".
+* `PrimaryButton` "Editar mensaje" (icono `SquarePen`) — "Nuevo mensaje"
+  si no hay ninguno en vigor — y `StatusBadge` "Activo" (tono `exito`),
+  solo con comunicado en vigor.
+* Fila "Equipos destinatarios" + `<select>` ("Todos los equipos" + uno por
+  equipo, solo con más de un equipo). Con "Todos los equipos" muestra el
+  comunicado vigente más reciente; con un equipo, el de ese equipo (pueden
+  ser distintos).
+* Caja `bg-club/5` con título (negrita), contenido y pie: `CalendarDays` +
+  fecha de publicación, "· Hasta <fecha>" si tiene vigencia, "· <destinatarios>"
+  ("Todos los equipos" o los nombres) y a la derecha el contador `n/300`.
+* Sin comunicado: `EmptyState compacta` "Sin mensaje activo". Sin equipos:
+  `EmptyState compacta` "Sin equipo asignado" y ninguna acción.
+
+El editor no va inline: el mockup no tiene sitio para el título (que se
+mantiene) ni para la vigencia opcional, así que "Editar mensaje" abre un
+`Modal` (`ancho="md"`) con la composición de la pantalla móvil del mockup:
+casillas de destinatarios ("Todos los equipos" + una por equipo), Título,
+Contenido (máx. 300, contador `n/300`), "Válido hasta (opcional)" y, al
+pie, `SecondaryButton` "Cancelar" + `PrimaryButton` "Guardar mensaje"
+(icono `Send`). Se precarga con el comunicado visible y sus destinatarios.
+
+---
+
 ## SessionCounter
 
 Contador de balones.

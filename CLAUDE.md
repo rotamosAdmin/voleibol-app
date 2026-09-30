@@ -111,6 +111,12 @@ componente construido en aislado, sin montar todavía en
 y partidos de hoy", en `components/entrenador/`) y una nueva `disposicion`
 de `TrainingCard` (`"agenda"`) para sus filas.
 
+Y, desde la issue #527 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`MensajeEntrenadorEditable` (tarjeta "Mensaje del entrenador", en
+`components/entrenador/`) — muestra solo el comunicado vigente y edita en
+un `Modal`, no inline.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

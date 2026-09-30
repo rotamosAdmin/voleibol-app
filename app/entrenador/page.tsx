@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CalendarDays } from 'lucide-react'
-import { obtenerEventosHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
+import { obtenerEventosHoyEntrenador, type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -18,6 +18,30 @@ const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia
   en_curso: { texto: 'En curso', tono: 'exito' },
   finalizada: { texto: 'Finalizado', tono: 'neutral' },
   cancelada: { texto: 'Cancelado', tono: 'error' },
+}
+
+/**
+ * Forma común de las sesiones propias (`asegurarSesionesDeHoy`) y de las de
+ * "segundo entrenador" (`SesionComoSegundoEntrenador`), que comparten
+ * `agruparFusionadas`/`tarjetaSesion`: los campos de asignación solo existen
+ * en las propias, de ahí que sean opcionales.
+ */
+type SesionHoy = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  estado: string
+  motivo_cancelacion: string | null
+  horario_planificado_id: string | null
+  horario_fusionado_con_id: string | null
+  entrenador_asignado_id?: string | null
+  entrenador_real_id?: string | null
+  equipos: { nombre: string; tipo_liga: string | null; entrenador_principal_id?: string | null; entrenador_secundario_id?: string | null } | null
+  canchas: { nombre: string | null; pabellones: { nombre: string | null } | null } | null
+  entrenador_asignado?: { nombre: string | null } | null
+  entrenador_real: { nombre: string | null } | null
+  /** Issue #261: cancha de la sesión fusionada con esta, añadida por `agruparFusionadas`. */
+  _canchaPareja?: string | null
 }
 
 export default async function PaginaEntrenador({
@@ -38,7 +62,7 @@ export default async function PaginaEntrenador({
   const { sesiones, partidosHoy: partidosHoyRaw, sesionesComoSegundo: sesionesComoSegundoSinFiltrar } =
     await obtenerEventosHoyEntrenador(usuarioId)
 
-  const visiblesPorDefecto = sesiones.filter((s: any) => s.estado !== 'finalizada')
+  const visiblesPorDefecto = sesiones.filter((s) => s.estado !== 'finalizada')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
   const listaAMostrar = mostrarTodas ? sesiones : visiblesPorDefecto
 
@@ -48,7 +72,7 @@ export default async function PaginaEntrenador({
   // entrenador se mezclan en la misma línea de tiempo que sus
   // entrenamientos — mismo criterio de ocultar "finalizado" por defecto que
   // ya aplica visiblesPorDefecto arriba.
-  const partidosHoy = mostrarTodas ? partidosHoyRaw : partidosHoyRaw.filter((p: any) => p.estado !== 'finalizado')
+  const partidosHoy = mostrarTodas ? partidosHoyRaw : partidosHoyRaw.filter((p) => p.estado !== 'finalizado')
   const hayOcultosHoy = hayFinalizadosOcultos || (!mostrarTodas && partidosHoyRaw.length > partidosHoy.length)
   const fechaLarga = new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', {
     weekday: 'long',
@@ -67,18 +91,18 @@ export default async function PaginaEntrenador({
   // se presentan como una única tarjeta — se elige como "principal" la de
   // id menor (regla estable, no depende del orden de la consulta) y se le
   // añade el nombre de la cancha de la pareja para mostrar "Pista 1 + Pista 2".
-  function agruparFusionadas(lista: any[]) {
-    const resultado: any[] = []
+  function agruparFusionadas(lista: SesionHoy[]) {
+    const resultado: SesionHoy[] = []
     for (const s of lista) {
       const parejaId = s.horario_fusionado_con_id
-      const pareja = parejaId ? lista.find((o: any) => o.horario_planificado_id === parejaId) : null
+      const pareja = parejaId ? lista.find((o) => o.horario_planificado_id === parejaId) : null
       if (pareja && s.id > pareja.id) continue // la pareja (id menor) ya la representa
       resultado.push(pareja ? { ...s, _canchaPareja: pareja.canchas?.nombre ?? null } : s)
     }
     return resultado
   }
 
-  function tarjetaSesion(sesion: any, esComoSegundo = false) {
+  function tarjetaSesion(sesion: SesionHoy, esComoSegundo = false) {
     const badge = BADGE_ESTADO[sesion.estado] ?? { texto: sesion.estado, tono: 'neutral' as const }
     const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === usuarioId && sesion.entrenador_real_id !== usuarioId
     const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === usuarioId && sesion.entrenador_asignado_id !== usuarioId
@@ -120,8 +144,7 @@ export default async function PaginaEntrenador({
         {esComoSegundo && (
           <p
             key="cedida"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs"
-            style={{ backgroundColor: '#F3F3F3', color: '#555' }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary"
           >
             Lleva: {sesion.entrenador_real?.nombre ?? '—'}
           </p>
@@ -145,8 +168,7 @@ export default async function PaginaEntrenador({
         {etiquetaRol === 'Entrenador temporal' && !laHeCedido && !laEstoyCubriendo && (
           <p
             key="temporal"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs"
-            style={{ backgroundColor: '#F3F3F3', color: '#555' }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary"
           >
             Entrenador temporal
           </p>
@@ -217,7 +239,7 @@ export default async function PaginaEntrenador({
   // `/entrenador/sesion/[id]`. Sin fusión (issue #259: exclusiva de
   // sesiones) ni bloque "como segundo entrenador" (un partido solo tiene un
   // entrenador, `partidos.entrenador_id`).
-  function tarjetaPartido(partido: any) {
+  function tarjetaPartido(partido: PartidoHoyEntrenador) {
     const badge = {
       texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado,
       tono: TONO_ESTADO_PARTIDO[partido.estado] ?? ('neutral' as const),
@@ -261,8 +283,8 @@ export default async function PaginaEntrenador({
   // hora — cada uno conserva su propio tipo para que el `map` de más abajo
   // sepa con qué función de tarjeta renderizarlo.
   const itemsHoy = [
-    ...listaAgrupada.map((sesion: any) => ({ fechaHora: sesion.fecha_hora, nodo: tarjetaSesion(sesion) })),
-    ...partidosHoy.map((partido: any) => ({ fechaHora: partido.fecha_hora, nodo: tarjetaPartido(partido) })),
+    ...listaAgrupada.map((sesion) => ({ fechaHora: sesion.fecha_hora, nodo: tarjetaSesion(sesion) })),
+    ...partidosHoy.map((partido) => ({ fechaHora: partido.fecha_hora, nodo: tarjetaPartido(partido) })),
   ].sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
 
   if (listaAMostrar.length === 0 && partidosHoy.length === 0 && !mostrarSegundo) {
