@@ -21,6 +21,7 @@ import MensajeEntrenadorEditable, { type DatosGuardarMensajeEntrenador } from '@
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueOperacionesAvisos from '@/components/entrenador/BloqueOperacionesAvisos'
 import MisEquiposEntrenador from '@/components/entrenador/MisEquiposEntrenador'
+import AsistenciaEquipoEntrenador from '@/components/entrenador/AsistenciaEquipoEntrenador'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -36,6 +37,8 @@ import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearc
 import type { ComunicadoVigenteEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import type { EquipoConDetalleEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
+import type { ResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
+import type { AsistenciaJugadora } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
@@ -393,6 +396,52 @@ function DemoMisEquiposEntrenador({ equipos }: { equipos: EquipoConDetalleEntren
   )
 }
 
+/** Sesiones de hoy simuladas para `AsistenciaEquipoEntrenador` (issue #530) — en la app las sirve `obtenerResumenAsistenciaEntrenador`. */
+function resumenAsistenciaDemo(): ResumenAsistenciaEntrenador {
+  const { fechaISO } = fechaHoyEnZonaClub()
+  const eventos = [
+    { eventoId: 'asis-1', tipo: 'entrenamiento', fechaHora: construirFechaHora(fechaISO, '16:00'), equipoId: 'infantil-a', equipoNombre: 'Infantil A', confirmados: 11, noAsisten: 1, pendientes: 0, totalRoster: 12 },
+    { eventoId: 'asis-2', tipo: 'entrenamiento', fechaHora: construirFechaHora(fechaISO, '18:00'), equipoId: 'juvenil-verde', equipoNombre: 'Juvenil Verde', confirmados: 10, noAsisten: 1, pendientes: 1, totalRoster: 12 },
+    { eventoId: 'asis-3', tipo: 'partido', fechaHora: construirFechaHora(fechaISO, '20:00'), equipoId: 'cadete-negro', equipoNombre: 'Cadete Negro', confirmados: 12, noAsisten: 0, pendientes: 2, totalRoster: 14 },
+  ]
+  return {
+    confirmadas: eventos.reduce((n, e) => n + e.confirmados, 0),
+    noAsisten: eventos.reduce((n, e) => n + e.noAsisten, 0),
+    pendientes: eventos.reduce((n, e) => n + e.pendientes, 0),
+    eventos,
+  }
+}
+
+/** Lista simulada para `onCargarAsistenciaEvento` — en la app la sirve la Server Action `cargarAsistenciaEventoEntrenador`. */
+async function cargarAsistenciaEventoDemo(): Promise<AsistenciaJugadora[] | null> {
+  await new Promise((r) => setTimeout(r, 400))
+  return [
+    { personaId: 'p1', nombre: 'Lucía Ruiz', estado: 'confirmado', motivo: null },
+    { personaId: 'p2', nombre: 'Marta Pérez', estado: 'confirmado', motivo: null },
+    { personaId: 'p3', nombre: 'Sara Vila', estado: 'rechazado', motivo: 'Lesión' },
+    { personaId: 'p4', nombre: 'Carla Gómez', estado: 'pendiente', motivo: null },
+    { personaId: 'p5', nombre: 'Julia Martín', estado: 'confirmado', motivo: null },
+  ]
+}
+
+/** Mis equipos + Asistencia con el filtro compartido en estado local (en la app lo guarda la #525): cambiar uno actualiza el otro. */
+function DemoAsistenciaEquipoEntrenador() {
+  const [seleccionado, setSeleccionado] = useState<string | null>(null)
+  const resumen = resumenAsistenciaDemo()
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <MisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS} equipoSeleccionadoId={seleccionado} onSeleccionar={setSeleccionado} onCargarDetalle={cargarDetalleDemo} />
+      <AsistenciaEquipoEntrenador
+        resumen={resumen}
+        equipos={EQUIPOS_DEMO_MIS_EQUIPOS}
+        equipoSeleccionadoId={seleccionado}
+        onSeleccionar={setSeleccionado}
+        onCargarAsistenciaEvento={cargarAsistenciaEventoDemo}
+      />
+    </div>
+  )
+}
+
 export default function PaginaDesignSystem() {
   if (process.env.NODE_ENV === 'production') notFound()
 
@@ -658,6 +707,22 @@ export default function PaginaDesignSystem() {
             <DemoMisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS} />
             <DemoMisEquiposEntrenador equipos={EQUIPOS_DEMO_MIS_EQUIPOS.slice(0, 1)} />
             <DemoMisEquiposEntrenador equipos={[]} />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Asistencia del equipo (Entrenador)</h2>
+          <div className="flex max-w-5xl flex-col gap-4">
+            <DemoAsistenciaEquipoEntrenador />
+            <div className="max-w-md">
+              <AsistenciaEquipoEntrenador
+                resumen={{ confirmadas: 0, noAsisten: 0, pendientes: 0, eventos: [] }}
+                equipos={EQUIPOS_DEMO_MIS_EQUIPOS.slice(0, 1)}
+                equipoSeleccionadoId={null}
+                onSeleccionar={() => {}}
+                onCargarAsistenciaEvento={cargarAsistenciaEventoDemo}
+              />
+            </div>
           </div>
         </section>
 

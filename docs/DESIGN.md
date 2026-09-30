@@ -388,6 +388,55 @@ detalle del único equipo.
 
 ---
 
+## AsistenciaEquipoEntrenador
+
+Referencia:
+
+`../public/components/asistencia.png` (tarjeta),
+`../public/components/detalleAsistencia.png` (detalle) y
+`../public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #530).
+
+Bloque "Asistencia del equipo" del nuevo dashboard de Entrenador
+(`components/entrenador/AsistenciaEquipoEntrenador.tsx`). Entrega aislada,
+igual que `MisEquiposEntrenador`: la monta la issue #525.
+
+* Cabecera: icono `Users` (`text-club`) + "Asistencia del equipo" (Inter,
+  mismo criterio que `MisEquiposEntrenador`) y, a la derecha, el selector
+  "Todos los equipos" + uno por equipo (solo con más de un equipo, como en
+  `MensajeEntrenadorEditable`).
+* Tres recuadros tintados (3 columnas también en móvil): Confirmadas
+  (`success`), No asisten (`danger`), Pendientes (`competicion`) — cifra
+  en Oswald y rótulo. No es `KpiCard`: su anatomía (icono en círculo +
+  título + cifra grande) no es la del mockup. En "Pendientes" el amarillo
+  solo va en el icono y el tinte; la cifra y el rótulo van en `text-ink`
+  (el amarillo no tiene contraste como texto — mismo criterio que el tono
+  `advertencia` de `StatusBadge`). El "4" dentro de un círculo rojo de la
+  tarjeta del mockup se trata como errata: la tarjeta lleva solo cifras y
+  el detalle, icono sobre cada cifra (`CircleCheck`/`CircleX`/`Clock`).
+* Una fila por sesión de hoy (no canceladas): punto de color por tipo de
+  liga del equipo (`coloresTipoLiga().solido`, decisión explícita del
+  usuario — mismo dato que la franja de `BloqueHoyEntrenador`), hora,
+  "Equipo · Entrenamiento/Partido", `confirmadas/roster` y `ChevronRight`.
+* Sin sesiones: `EmptyState compacta` "Sin sesiones hoy". Sin equipos:
+  `EmptyState compacta` "Sin equipos asignados".
+
+El selector es el mismo filtro compartido del dashboard que
+`MisEquiposEntrenador` (decisión explícita del usuario): cambiarlo aquí
+selecciona la tarjeta allí, y viceversa. Con "Todos los equipos" los
+recuadros muestran el agregado.
+
+Pulsar una sesión abre un `Modal` "Asistencia del equipo" (`ancho="md"`)
+con la composición del mockup de detalle: el mismo selector, los recuadros
+con icono y la sección plegable "Sesiones de hoy" (`ChevronUp`/
+`ChevronDown`), con cada sesión en acordeón (la pulsada llega desplegada).
+Cada jugadora: icono de estado, nombre y "Confirmada"/"No asiste"/
+"Pendiente" en su tono, con "Motivo: …" debajo si no asiste y lo indicó.
+La lista se carga bajo demanda la primera vez que se despliega cada sesión
+(`onCargarAsistenciaEvento`, Server Action
+`cargarAsistenciaEventoEntrenador`) y se descarta al cerrar el detalle.
+
+---
+
 ## SessionCounter
 
 Contador de balones.
