@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { obtenerMisEquiposEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
+import { obtenerMisEquiposEntrenador, obtenerDetalleEquipoEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -49,6 +49,17 @@ async function darDeAltaDeportistaDePrueba(equipoId: string, opciones: { fechaBa
   if (error) throw new Error(`No se pudo dar de alta al deportista de prueba: ${error.message}`)
 }
 
+async function crearCompeticionDePrueba(equipoId: string, grupo: string | null, proveedorCode: string): Promise<void> {
+  const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', proveedorCode).single()
+  const { data, error } = await admin
+    .from('competiciones')
+    .insert({ equipo_id: equipoId, proveedor_id: proveedor!.id, external_id: `${proveedorCode}-${randomUUID()}`, grupo })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+  limpieza.competicion(data.id as string)
+}
+
 describe('obtenerMisEquiposEntrenador', () => {
   it('devuelve los equipos donde es principal o secundario, con categoría/género/tipo de liga y roster activo', async () => {
     const entrenadorId = await crearEntrenadorDePrueba()
@@ -84,5 +95,58 @@ describe('obtenerMisEquiposEntrenador', () => {
   it('sin equipos, devuelve un array vacío', async () => {
     const entrenadorId = await crearEntrenadorDePrueba()
     expect(await obtenerMisEquiposEntrenador(entrenadorId)).toEqual([])
+  })
+
+  // Issue #529: grupo y escudo para la tarjeta "Mis equipos", mismo criterio que obtenerMiEquipoDeportista.
+  it('devuelve el grupo de la competición enlazada (priorizando una con grupo) y el escudo del proxy del proveedor', async () => {
+    const original = process.env.FMVB_CLUB_ID
+    process.env.FMVB_CLUB_ID = '21'
+    try {
+      const entrenadorId = await crearEntrenadorDePrueba()
+      const conCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+      const sinCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+      await crearCompeticionDePrueba(conCompeticion, null, 'manual')
+      await crearCompeticionDePrueba(conCompeticion, 'Grupo A', 'fmvb')
+      await darDeAltaDeportistaDePrueba(conCompeticion)
+
+      const equipos = await obtenerMisEquiposEntrenador(entrenadorId)
+      const { data: club } = await admin.from('clubes').select('escudo_url').single()
+
+      const con = equipos.find((e) => e.id === conCompeticion)!
+      expect(con.grupo).toBe('Grupo A')
+      expect(con.escudoUrl).toBe('/api/escudos/fmvb/21')
+      // El lateral de competiciones no debe multiplicar el conteo del roster.
+      expect(con.deportistasActivos).toBe(1)
+
+      const sin = equipos.find((e) => e.id === sinCompeticion)!
+      expect(sin.grupo).toBeNull()
+      expect(sin.escudoUrl).toBe(club!.escudo_url)
+    } finally {
+      if (original === undefined) delete process.env.FMVB_CLUB_ID
+      else process.env.FMVB_CLUB_ID = original
+    }
+  })
+})
+
+describe('obtenerDetalleEquipoEntrenador', () => {
+  it('devuelve el detalle (jugadoras, ninguna marcada como "yo") de un equipo propio', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorSecundarioId: entrenadorId })
+    await darDeAltaDeportistaDePrueba(equipoId)
+
+    const detalle = await obtenerDetalleEquipoEntrenador(entrenadorId, equipoId)
+
+    expect(detalle!.id).toBe(equipoId)
+    expect(detalle!.jugadores).toHaveLength(1)
+    expect(detalle!.jugadores[0].esYo).toBe(false)
+  })
+
+  it('devuelve null para un equipo ajeno o un id mal formado', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const otroEntrenadorId = await crearEntrenadorDePrueba()
+    const ajeno = await crearEquipoDePrueba({ entrenadorPrincipalId: otroEntrenadorId })
+
+    expect(await obtenerDetalleEquipoEntrenador(entrenadorId, ajeno)).toBeNull()
+    expect(await obtenerDetalleEquipoEntrenador(entrenadorId, 'no-es-un-uuid')).toBeNull()
   })
 })

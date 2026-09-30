@@ -1,23 +1,12 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-
-// Id del club propio en el sistema de cada proveedor con escudo (issue
-// #505) — misma variable de entorno que ya usa su adaptador
-// (`FMVBAdapter`/`RFEVBAdapter`) para filtrar local/visitante, reutilizada
-// aquí para construir la URL del proxy de escudos. `undefined` (no `null`)
-// para un proveedor sin escudo (manual/csv) o sin la variable configurada,
-// para poder usar `??` con el respaldo de `clubes.escudo_url`.
-function escudoDelClubPropio(proveedorCode: string | undefined): string | undefined {
-  const idClub =
-    proveedorCode === 'fmvb' ? process.env.FMVB_CLUB_ID : proveedorCode === 'rfevb' ? process.env.RFEVB_CLUB_ID : undefined
-  return idClub ? `/api/escudos/${proveedorCode}/${idClub}` : undefined
-}
+import { escudoDelClubPropio } from '@/lib/competiciones/escudoDelClubPropio'
 
 export type JugadorDeMiEquipo = {
   personaId: string
   nombre: string
   dorsal: number | null
   posiciones: { posicion: string; esPrincipal: boolean }[]
-  /** El propio deportista logueado — issue #441, decisión explícita del usuario: se destaca en la tarjeta resumen. */
+  /** El propio deportista logueado — issue #441, decisión explícita del usuario: se destaca en la tarjeta resumen. Siempre `false` desde el detalle de equipo del entrenador (issue #529). */
   esYo: boolean
 }
 
@@ -72,10 +61,14 @@ export type MiEquipoDeportista = {
  * (`entrenador_principal_id`/`entrenador_secundario_id`, issue #441,
  * decisión explícita del usuario ante la falta de mockup propio para esta
  * pestaña) — se omite el secundario si no hay.
+ *
+ * Issue #529: reutilizada también para el detalle de equipo del Dashboard
+ * del Entrenador (vía `obtenerDetalleEquipoEntrenador`, que comprueba antes
+ * que el equipo es suyo) con `personaId = null` — ninguna jugadora es "yo".
  */
 export async function obtenerMiEquipoDeportista(
   equipoIds: string[],
-  personaId: string,
+  personaId: string | null,
   usuarioId?: string
 ): Promise<MiEquipoDeportista | null> {
   if (equipoIds.length === 0) return null

@@ -123,6 +123,12 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 `components/entrenador/`) — accesos rápidos a los 4 tipos reales de
 `operaciones`, cada uno a su pestaña de Operaciones (`?tipo=`).
 
+Y, desde la issue #529 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`MisEquiposEntrenador` (bloque "Mis equipos", en `components/entrenador/`)
+— tarjeta = filtro de equipo compartido (lo guarda quien lo monta), `›` =
+detalle reutilizando `DetalleMiEquipoModal` de la vista Deportista.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:
