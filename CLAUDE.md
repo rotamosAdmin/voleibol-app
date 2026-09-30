@@ -129,6 +129,12 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 — tarjeta = filtro de equipo compartido (lo guarda quien lo monta), `›` =
 detalle reutilizando `DetalleMiEquipoModal` de la vista Deportista.
 
+Y, desde la issue #530 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`AsistenciaEquipoEntrenador` (bloque "Asistencia del equipo", en
+`components/entrenador/`) — su selector es el mismo filtro compartido que
+`MisEquiposEntrenador`; el detalle por sesión va en un `Modal`.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:
