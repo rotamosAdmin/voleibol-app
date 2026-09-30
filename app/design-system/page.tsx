@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { notFound } from 'next/navigation'
 import AppLayout from '@/layout/AppLayout'
 import AppHeader from '@/components/ui/AppHeader'
@@ -16,6 +17,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import KpiCard from '@/components/ui/KpiCard'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import BloqueHoyEntrenador from '@/components/entrenador/BloqueHoyEntrenador'
+import MensajeEntrenadorEditable, { type DatosGuardarMensajeEntrenador } from '@/components/entrenador/MensajeEntrenadorEditable'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
@@ -29,11 +31,12 @@ import ClasificacionCard from '@/components/deportista/ClasificacionCard'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
+import type { ComunicadoVigenteEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 
 const { fechaISO: HOY_DEMO } = fechaHoyEnZonaClub()
@@ -300,6 +303,51 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
 // aplicación y no se enlaza desde ninguna pantalla.
+const EQUIPOS_DEMO_MENSAJE = [
+  { id: 'cadete-negro', nombre: 'Cadete Negro' },
+  { id: 'juvenil-verde', nombre: 'Juvenil Verde' },
+  { id: 'infantil-a', nombre: 'Infantil A' },
+]
+
+/**
+ * Muestra de `MensajeEntrenadorEditable` (issue #527) con estado local en
+ * vez de la Server Action: reproduce la sustitución de `guardarMensajeEquipos`
+ * (los equipos marcados dejan su comunicado anterior) para poder probar el
+ * editor aquí sin tocar la base de datos.
+ */
+function DemoMensajeEntrenadorEditable() {
+  const [comunicados, setComunicados] = useState<ComunicadoVigenteEntrenador[]>([
+    {
+      id: 'demo-1',
+      titulo: 'Camiseta blanca',
+      contenido: 'Llevar camiseta blanca. El calentamiento comenzará 15 minutos antes del inicio.',
+      publicadoEn: new Date().toISOString(),
+      expiraEn: null,
+      equipoIds: EQUIPOS_DEMO_MENSAJE.map((e) => e.id),
+    },
+  ])
+
+  async function guardar(datos: DatosGuardarMensajeEntrenador) {
+    const id = `demo-${Date.now()}`
+    setComunicados((actuales) => [
+      {
+        id,
+        titulo: datos.titulo,
+        contenido: datos.contenido,
+        publicadoEn: new Date().toISOString(),
+        expiraEn: datos.expiraFecha ? construirFechaHora(sumarDias(datos.expiraFecha, 1), '00:00') : null,
+        equipoIds: datos.equipoIds,
+      },
+      ...actuales
+        .map((c) => ({ ...c, equipoIds: c.equipoIds.filter((e) => !datos.equipoIds.includes(e)) }))
+        .filter((c) => c.equipoIds.length > 0),
+    ])
+    return { ok: true as const, id }
+  }
+
+  return <MensajeEntrenadorEditable equipos={EQUIPOS_DEMO_MENSAJE} comunicados={comunicados} onGuardar={guardar} />
+}
+
 export default function PaginaDesignSystem() {
   if (process.env.NODE_ENV === 'production') notFound()
 
@@ -541,6 +589,14 @@ export default function PaginaDesignSystem() {
                 },
               ]}
             />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mensaje del entrenador (editable)</h2>
+          <div className="flex max-w-2xl flex-col gap-4">
+            <DemoMensajeEntrenadorEditable />
+            <MensajeEntrenadorEditable equipos={[]} comunicados={[]} onGuardar={async () => ({ ok: true, id: 'demo' })} />
           </div>
         </section>
 

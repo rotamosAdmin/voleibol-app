@@ -30,6 +30,22 @@ export type SesionComoSegundoEntrenador = {
   entrenador_real: { nombre: string } | null
 }
 
+/** Fila plana de la consulta de sesiones "como segundo entrenador", antes de anidarla en `SesionComoSegundoEntrenador`. */
+type FilaSesionComoSegundo = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  estado: string
+  motivo_cancelacion: string | null
+  horario_planificado_id: string | null
+  horario_fusionado_con_id: string | null
+  equipo_nombre: string
+  equipo_tipo_liga: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  entrenador_real_nombre: string | null
+}
+
 export type EventosHoyEntrenador = {
   /** Sesiones de hoy donde el usuario es entrenador asignado o real (`asegurarSesionesDeHoy`, ya materializa lo que falte). */
   sesiones: Awaited<ReturnType<typeof asegurarSesionesDeHoy>>
@@ -78,9 +94,9 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
       [usuarioId]
     )
 
-    if (equipos.length === 0) return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: [] as any[] }
+    if (equipos.length === 0) return { equiposComoSegundo: equipos, sesionesComoSegundoRaw: [] as FilaSesionComoSegundo[] }
 
-    const { rows } = await client.query(
+    const { rows } = await client.query<FilaSesionComoSegundo>(
       `select
          s.id, e.fecha_hora, e.duracion_minutos, s.estado, e.motivo_cancelacion, e.horario_planificado_id,
          h.fusionado_con_id as horario_fusionado_con_id,
@@ -105,9 +121,9 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
 
   let sesionesComoSegundo: SesionComoSegundoEntrenador[] = []
   if (equiposComoSegundo.length > 0) {
-    const idsYaVistos = new Set(sesiones.map((s: any) => s.id))
+    const idsYaVistos = new Set(sesiones.map((s) => s.id))
 
-    const data: SesionComoSegundoEntrenador[] = sesionesComoSegundoRaw.map((fila: any) => ({
+    const data: SesionComoSegundoEntrenador[] = sesionesComoSegundoRaw.map((fila) => ({
       id: fila.id,
       fecha_hora: fila.fecha_hora,
       duracion_minutos: fila.duracion_minutos,

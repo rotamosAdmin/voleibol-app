@@ -5,12 +5,15 @@ import {
   obtenerEquiposEntrenador,
   obtenerMensajeVigenteEquipo,
   guardarMensajeEquipo,
+  guardarMensajeEquipos,
+  obtenerComunicadosVigentesEntrenador,
+  type ComunicadoVigenteEntrenador,
   type EquipoEntrenador,
   type MensajeVigenteEquipo,
   type ResultadoGuardarMensajeEquipo,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
 
-export type { EquipoEntrenador, MensajeVigenteEquipo }
+export type { ComunicadoVigenteEntrenador, EquipoEntrenador, MensajeVigenteEquipo }
 
 export async function cargarEquiposMensaje(): Promise<EquipoEntrenador[]> {
   const usuarioId = await obtenerUsuarioActual()
@@ -33,4 +36,23 @@ export async function guardarMensaje(datos: {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
   return guardarMensajeEquipo(usuarioId, datos)
+}
+
+/** Comunicados vigentes de todos los equipos del entrenador — datos de `MensajeEntrenadorEditable` (issue #527). */
+export async function cargarComunicadosEntrenador(): Promise<ComunicadoVigenteEntrenador[]> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return []
+  return obtenerComunicadosVigentesEntrenador(usuarioId)
+}
+
+/** Publica un comunicado para uno o varios equipos — `onGuardar` de `MensajeEntrenadorEditable` (issue #527). */
+export async function guardarMensajeMultiequipo(datos: {
+  equipoIds: string[]
+  titulo: string
+  contenido: string
+  expiraFecha: string | null
+}): Promise<ResultadoGuardarMensajeEquipo> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  return guardarMensajeEquipos(usuarioId, datos)
 }

@@ -4,7 +4,10 @@ import {
   obtenerEquiposEntrenador,
   obtenerMensajeVigenteEquipo,
   guardarMensajeEquipo,
+  guardarMensajeEquipos,
+  obtenerComunicadosVigentesEntrenador,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
+import { LIMITE_CONTENIDO_MENSAJE } from '@/lib/entrenador/limiteMensaje'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -151,5 +154,119 @@ describe('guardarMensajeEquipo / obtenerMensajeVigenteEquipo', () => {
     await guardarMensajeEquipo(entrenadorId, { equipoId, titulo: 'Aviso', contenido: 'Contenido', expiraFecha: null })
 
     expect(await obtenerMensajeVigenteEquipo(otroEntrenadorId, equipoId)).toBeNull()
+  })
+})
+
+async function mensajeDe(equipoId: string): Promise<string | null> {
+  const { data } = await admin.from('mensajes_equipo_destinatarios').select('mensaje_id').eq('equipo_id', equipoId)
+  return data?.[0]?.mensaje_id ?? null
+}
+
+describe('guardarMensajeEquipos (issue #527, varios destinatarios)', () => {
+  it('publica un único comunicado compartido por todos los equipos elegidos', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoA = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoB = await crearEquipoDePrueba({ entrenadorSecundarioId: entrenadorId })
+
+    const resultado = await guardarMensajeEquipos(entrenadorId, {
+      equipoIds: [equipoA, equipoB],
+      titulo: 'Camiseta blanca',
+      contenido: 'Llevar camiseta blanca',
+      expiraFecha: null,
+    })
+
+    expect(resultado.ok).toBe(true)
+    const id = resultado.ok ? resultado.id : null
+    expect(await mensajeDe(equipoA)).toBe(id)
+    expect(await mensajeDe(equipoB)).toBe(id)
+  })
+
+  it('con los mismos destinatarios que el comunicado vigente, lo actualiza en el sitio', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoA = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoB = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+
+    const primero = await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoA, equipoB], titulo: 'Uno', contenido: 'A', expiraFecha: null })
+    const segundo = await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoB, equipoA], titulo: 'Dos', contenido: 'B', expiraFecha: null })
+
+    expect(primero.ok && segundo.ok && primero.id === segundo.id).toBe(true)
+    expect((await obtenerMensajeVigenteEquipo(entrenadorId, equipoA))?.titulo).toBe('Dos')
+  })
+
+  it('sustituye el comunicado de los equipos elegidos, conserva el de los no elegidos y borra el que queda huérfano', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoA = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoB = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoC = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+
+    const compartido = await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoA, equipoB], titulo: 'Compartido', contenido: 'AB', expiraFecha: null })
+    const propioC = await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoC], titulo: 'Solo C', contenido: 'C', expiraFecha: null })
+
+    const nuevo = await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoB, equipoC], titulo: 'Nuevo', contenido: 'BC', expiraFecha: null })
+    expect(nuevo.ok).toBe(true)
+    const nuevoId = nuevo.ok ? nuevo.id : null
+
+    expect(await mensajeDe(equipoA)).toBe(compartido.ok ? compartido.id : null)
+    expect((await obtenerMensajeVigenteEquipo(entrenadorId, equipoA))?.titulo).toBe('Compartido')
+    expect(await mensajeDe(equipoB)).toBe(nuevoId)
+    expect(await mensajeDe(equipoC)).toBe(nuevoId)
+
+    const { data: huerfano } = await admin.from('mensajes_equipo').select('id').eq('id', propioC.ok ? propioC.id : '')
+    expect(huerfano).toEqual([])
+  })
+
+  it('rechaza si alguno de los equipos no es suyo, sin tocar nada', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const propio = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const ajeno = await crearEquipoDePrueba()
+
+    const resultado = await guardarMensajeEquipos(entrenadorId, { equipoIds: [propio, ajeno], titulo: 'Aviso', contenido: 'X', expiraFecha: null })
+
+    expect(resultado.ok).toBe(false)
+    expect(await mensajeDe(propio)).toBeNull()
+  })
+
+  it('rechaza sin destinatarios, sin título o con un contenido por encima del límite', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+
+    expect((await guardarMensajeEquipos(entrenadorId, { equipoIds: [], titulo: 'A', contenido: 'B', expiraFecha: null })).ok).toBe(false)
+    expect((await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoId], titulo: '  ', contenido: 'B', expiraFecha: null })).ok).toBe(false)
+    expect(
+      (await guardarMensajeEquipos(entrenadorId, {
+        equipoIds: [equipoId],
+        titulo: 'A',
+        contenido: 'x'.repeat(LIMITE_CONTENIDO_MENSAJE + 1),
+        expiraFecha: null,
+      })).ok
+    ).toBe(false)
+    expect(await mensajeDe(equipoId)).toBeNull()
+  })
+})
+
+describe('obtenerComunicadosVigentesEntrenador (issue #527)', () => {
+  it('devuelve los comunicados vigentes de sus equipos con sus destinatarios, del más reciente al más antiguo', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoA = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoB = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const equipoC = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const ajeno = await crearEquipoDePrueba()
+
+    await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoA, equipoB], titulo: 'Antiguo', contenido: 'AB', expiraFecha: null })
+    await guardarMensajeEquipos(entrenadorId, { equipoIds: [equipoC], titulo: 'Reciente', contenido: 'C', expiraFecha: '2099-12-31' })
+
+    const { data: expirado } = await admin
+      .from('mensajes_equipo')
+      .insert({ titulo: 'Expirado', contenido: 'X', publicado_en: '2020-01-01T00:00:00Z', expira_en: '2020-01-02T00:00:00Z' })
+      .select('id')
+      .single()
+    await admin.from('mensajes_equipo_destinatarios').insert({ equipo_id: ajeno, mensaje_id: expirado!.id })
+
+    const comunicados = await obtenerComunicadosVigentesEntrenador(entrenadorId)
+
+    expect(comunicados.map((c) => c.titulo)).toEqual(['Reciente', 'Antiguo'])
+    expect(comunicados[0].equipoIds).toEqual([equipoC])
+    expect(comunicados[0].expiraEn).not.toBeNull()
+    expect([...comunicados[1].equipoIds].sort()).toEqual([equipoA, equipoB].sort())
   })
 })

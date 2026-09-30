@@ -276,6 +276,15 @@ de una republicación nueva conserva el suyo sin cambios — por eso
 mensaje vigente no está compartido con ningún otro equipo; si lo está,
 inserta uno nuevo en vez de mutar el compartido.
 
+**Issue #527:** primera interfaz multiequipo sobre este modelo.
+`guardarMensajeEquipos()` generaliza la misma regla a varios destinatarios:
+si los equipos elegidos son exactamente los destinatarios del mismo
+comunicado vigente, lo actualiza en el sitio; si no, cada equipo elegido
+libera su fila de destinatario anterior (los mensajes que quedan sin
+ninguno se borran por huérfanos) y se inserta uno nuevo para todos ellos.
+`guardarMensajeEquipo()` pasa a ser su caso de un único equipo. Sin cambios
+de esquema.
+
 **Issue #432:** primer consumo real de ambas tablas, desde `lib/deportista/`
 (capa de datos del dashboard del deportista, épica #430) — todavía sin
 interfaz ni Server Actions, solo funciones de lectura/escritura directa
