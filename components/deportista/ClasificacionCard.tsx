@@ -143,8 +143,8 @@ export default function ClasificacionCard({ clasificaciones, resultados }: Clasi
   )
 }
 
-/** Top `limite` por posición (issue #516, antes fijo a 5); si el equipo propio queda fuera, se añade al final. */
-function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string, limite: number): FilaClasificacion[] {
+/** Top `limite` por posición (issue #516, antes fijo a 5); si el equipo propio queda fuera, se añade al final. Reutilizada por `ClasificacionEntrenador` (issue #531). */
+export function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: string, limite: number): FilaClasificacion[] {
   const top = filas.slice(0, limite)
   if (top.some((f) => f.equipoId === equipoPropioId)) return top
 

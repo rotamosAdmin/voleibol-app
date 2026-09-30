@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { BarChart3 } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
@@ -13,6 +15,13 @@ type DetalleClasificacionModalProps = {
   resultados: ResultadosDeEquipo[]
   competicionInicialId: string
   onCerrar: () => void
+  /**
+   * Issue #531: selector de equipo del dashboard de Entrenador
+   * (`SelectorEquipoEntrenador`), encima del de competición. Al cambiar de
+   * equipo, `clasificaciones` pasa a ser la del nuevo equipo — puede llegar
+   * vacía (equipo sin clasificación sincronizada). Deportista no lo usa.
+   */
+  selectorEquipo?: ReactNode
 }
 
 const PESTANAS = [
@@ -50,14 +59,32 @@ export default function DetalleClasificacionModal({
   resultados,
   competicionInicialId,
   onCerrar,
+  selectorEquipo,
 }: DetalleClasificacionModalProps) {
   const [competicionId, setCompeticionId] = useState(competicionInicialId)
   const [pestanaActiva, setPestanaActiva] = useState('clasificacion')
+  // Con `selectorEquipo`, `clasificaciones` cambia al cambiar de equipo: si la competición elegida ya no está, vale la primera.
   const seleccionada = clasificaciones.find((c) => c.competicionId === competicionId) ?? clasificaciones[0]
+
+  if (!seleccionada) {
+    return (
+      <Modal onCerrar={onCerrar} ancho="lg">
+        {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
+        <EmptyState
+          compacta
+          icono={<BarChart3 size={32} className="text-club" aria-hidden="true" />}
+          titulo="Clasificación no disponible"
+          descripcion="Esta sección solo está disponible cuando hay conectividad con el organizador de la competición."
+        />
+      </Modal>
+    )
+  }
+
   const resultadosSeleccionados = resultados.find((r) => r.competicionId === seleccionada.competicionId)
 
   return (
     <Modal onCerrar={onCerrar} ancho="lg">
+      {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
       {clasificaciones.length > 1 ? (
         <select
           value={seleccionada.competicionId}
