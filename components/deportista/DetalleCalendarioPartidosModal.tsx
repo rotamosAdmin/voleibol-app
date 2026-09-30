@@ -19,6 +19,8 @@ type DetalleCalendarioPartidosModalProps = {
   onCerrar: () => void
   /** Issue #488: propagado desde `CalendarioPartidosCard` — acota la lista a solo partidos `finalizado`, sin mostrar próximos ni cancelados. */
   soloResultados?: boolean
+  /** Issue #532: propagado desde `CalendarioPartidosCard` a `DetalleProximoPartidoModal` (detalle sin "¿Asistirás?", vista Entrenador). */
+  sinAsistencia?: boolean
 }
 
 /**
@@ -66,7 +68,7 @@ type DetalleCalendarioPartidosModalProps = {
  * si es futuro, `DetallePartidoJugadoModal` de solo lectura si ya se jugó —
  * mismo criterio que `CalendarioPartidosCard`.
  */
-export default function DetalleCalendarioPartidosModal({ partidos, onCerrar, soloResultados }: DetalleCalendarioPartidosModalProps) {
+export default function DetalleCalendarioPartidosModal({ partidos, onCerrar, soloResultados, sinAsistencia }: DetalleCalendarioPartidosModalProps) {
   const { fechaISO } = fechaHoyEnZonaClub()
   const [mesActivo, setMesActivo] = useState(fechaISO.slice(0, 7))
   const [pestanaActiva, setPestanaActiva] = useState('todos')
@@ -127,7 +129,7 @@ export default function DetalleCalendarioPartidosModal({ partidos, onCerrar, sol
 
       {partidoAbierto &&
         (esPartidoFuturo(partidoAbierto) ? (
-          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
+          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia={sinAsistencia} />
         ) : (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
         ))}

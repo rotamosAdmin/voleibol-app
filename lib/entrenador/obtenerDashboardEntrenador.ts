@@ -3,7 +3,10 @@ import { obtenerResultados, type ResultadosDeEquipo } from '@/lib/competiciones/
 import { obtenerMisEquiposEntrenador, type EquipoConDetalleEntrenador } from './obtenerMisEquiposEntrenador'
 import { obtenerEventosHoyEntrenador, type EventosHoyEntrenador } from './obtenerEventosHoyEntrenador'
 import { obtenerResumenAsistenciaEntrenador, type ResumenAsistenciaEntrenador } from './obtenerResumenAsistenciaEntrenador'
-import { obtenerProximosPartidosEntrenador, type ProximoPartidoEntrenador } from './obtenerProximosPartidosEntrenador'
+import {
+  obtenerCalendarioPartidosDeportista,
+  type PartidoCalendarioDeportista,
+} from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 export type DashboardEntrenador = {
   equipos: EquipoConDetalleEntrenador[]
@@ -12,7 +15,16 @@ export type DashboardEntrenador = {
   clasificaciones: ClasificacionDeEquipo[]
   /** Issue #531: pestaña "Resultados" del detalle de `ClasificacionEntrenador` (`DetalleClasificacionModal`). */
   resultados: ResultadosDeEquipo[]
-  proximosPartidos: ProximoPartidoEntrenador[]
+  /**
+   * Issue #532 (`ProximosPartidosEntrenador`): calendario completo (pasados y
+   * futuros) de todos los equipos del entrenador — la tarjeta decide qué
+   * mostrar y "Ver todas" necesita la temporada entera, así que reutiliza
+   * `obtenerCalendarioPartidosDeportista` (sustituye a la consulta propia
+   * de la #508, que solo traía los 2 próximos sin los campos del detalle).
+   * `respuestaActual` siempre sale `null`: el entrenador no tiene fila en
+   * `asistencias_evento` como deportista.
+   */
+  proximosPartidos: PartidoCalendarioDeportista[]
 }
 
 /**
@@ -39,7 +51,7 @@ export async function obtenerDashboardEntrenador(usuarioId: string): Promise<Das
     obtenerResumenAsistenciaEntrenador(equipoIds, usuarioId),
     obtenerClasificaciones(equipoIds, usuarioId),
     obtenerResultados(equipoIds, usuarioId),
-    obtenerProximosPartidosEntrenador(equipoIds, usuarioId),
+    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId),
   ])
 
   return { equipos, eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos }

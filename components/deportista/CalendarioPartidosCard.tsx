@@ -47,6 +47,14 @@ type CalendarioPartidosCardProps = {
    * de mockup.
    */
   filasMinimas?: number
+  /**
+   * Issue #532 (`ProximosPartidosEntrenador`): el detalle de un partido
+   * futuro (desde la fila o desde "Ver todos") se abre sin "¿Asistirás?" —
+   * la asistencia es del deportista, no del entrenador.
+   */
+  sinAsistencia?: boolean
+  /** Issue #532: texto del enlace al calendario completo (mockup `proximosPartidosEntrenador.png`: "Ver todas"). */
+  textoVerTodos?: string
 }
 
 // Altura aproximada de una fila de una sola línea de detalle (hora/lugar) y
@@ -107,7 +115,16 @@ const ALTURA_FILA_EXTRA_PX = 20
  * lectura (con resultado) si ya se jugó — mismo criterio en las dos listas
  * de este componente y en el modal de calendario completo.
  */
-export default function CalendarioPartidosCard({ partidos, titulo, icono, limite, soloResultados, filasMinimas }: CalendarioPartidosCardProps) {
+export default function CalendarioPartidosCard({
+  partidos,
+  titulo,
+  icono,
+  limite,
+  soloResultados,
+  filasMinimas,
+  sinAsistencia,
+  textoVerTodos = 'Ver todos',
+}: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
   // Fija "ahora" al montar (lazy init de useState) en vez de leer Date.now()
@@ -137,7 +154,7 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
               onClick={() => setCalendarioAbierto(true)}
               className="flex items-center gap-1 font-body text-sm font-medium text-club"
             >
-              Ver todos
+              {textoVerTodos}
               <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
@@ -161,13 +178,18 @@ export default function CalendarioPartidosCard({ partidos, titulo, icono, limite
 
       {partidoAbierto &&
         (esPartidoFuturo(partidoAbierto) ? (
-          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
+          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia={sinAsistencia} />
         ) : (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
         ))}
 
       {calendarioAbierto && (
-        <DetalleCalendarioPartidosModal partidos={partidos} onCerrar={() => setCalendarioAbierto(false)} soloResultados={soloResultados} />
+        <DetalleCalendarioPartidosModal
+          partidos={partidos}
+          onCerrar={() => setCalendarioAbierto(false)}
+          soloResultados={soloResultados}
+          sinAsistencia={sinAsistencia}
+        />
       )}
     </>
   )
