@@ -539,6 +539,45 @@ No es un componente nuevo: reutiliza `CalendarioPartidosCard` con
 
 ---
 
+## MiSemanaEntrenador
+
+Mockup: `public/components/miSemanaEntrenador.png` (issue #533).
+
+Bloque "Mi semana" del nuevo dashboard de Entrenador
+(`components/entrenador/MiSemanaEntrenador.tsx`), a todo el ancho de la
+parte inferior; sustituye a "Accesos rápidos". Entrega aislada, igual que
+el resto de bloques de la épica #506: la monta la issue #525. No reutiliza
+`MiSemanaCard` de Deportista: su anatomía (franja de estado por tipo, sin
+contador) es otra.
+
+* Cabecera: icono `CalendarDays` + "Mi semana"; enlace "Ver calendario
+  completo" + `ArrowRight` → `/entrenador/cuadrante?inicio=<lunes>` (la
+  semana que se está viendo).
+* `ChevronLeft` · 7 tarjetas (lunes-domingo) · `ChevronRight`. Las flechas
+  cambian de semana (decisión explícita del usuario) cargándola con
+  `onCargarSemana` (Server Action `cargarMiSemanaEntrenador`), sin recargar
+  el dashboard; si falla, se queda la semana actual y se avisa en
+  `text-danger`. Por debajo del ancho de las 7 tarjetas, la fila se
+  desplaza dentro del bloque (nunca la página).
+* Tarjeta de día: día corto ("Lun") en `text-text-secondary` +
+  `ChevronRight` arriba a la derecha; fecha "22 SEP"; punto + "N eventos".
+  Toda la tarjeta es pulsable y abre el detalle del día.
+* Hoy: `border-2 border-club`, textos en `text-club` y sin `ChevronRight`,
+  como en el mockup.
+* "N eventos" = entrenamientos y partidos activos de todos los equipos del
+  entrenador; los cancelados no cuentan (decisión explícita del usuario).
+  Un día sin actividad muestra "0 eventos".
+* Color del punto = tipo de evento (decisión explícita del usuario, el
+  mockup no lo explica): `bg-competicion` si hay algún partido,
+  `bg-club` si solo hay entrenamientos, `bg-line` sin actividad.
+* Detalle del día: `Modal` (`ancho="md"`) con título "Lunes 22 SEP", el
+  recuento y una fila por evento (punto de tipo, hora, equipo, "Entrenamiento"
+  o "Partido vs Rival"), los cancelados con `opacity-60` + `StatusBadge`
+  "Cancelado". Sin eventos, `EmptyState compacta` "Descanso" (mismo texto
+  que la pantalla móvil "Mi semana" del mockup de la épica).
+
+---
+
 ## SessionCounter
 
 Contador de balones.

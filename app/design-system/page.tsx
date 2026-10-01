@@ -25,6 +25,7 @@ import AsistenciaEquipoEntrenador from '@/components/entrenador/AsistenciaEquipo
 import ClasificacionEntrenador from '@/components/entrenador/ClasificacionEntrenador'
 import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidosEntrenador'
 import UltimosResultadosEntrenador from '@/components/entrenador/UltimosResultadosEntrenador'
+import MiSemanaEntrenador from '@/components/entrenador/MiSemanaEntrenador'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -42,6 +43,7 @@ import type { EquipoConDetalleEntrenador } from '@/lib/entrenador/obtenerMisEqui
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import type { ResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
 import type { AsistenciaJugadora } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
+import type { EventoMiSemanaEntrenador, MiSemanaEntrenador as DatosMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
 import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
@@ -383,6 +385,38 @@ async function cargarDetalleDemo(equipoId: string): Promise<MiEquipoDeportista |
       { personaId: 'p3', nombre: 'Carla Gómez', dorsal: 8, posiciones: [], esYo: false },
     ],
     cuerpoTecnico: [{ rol: 'principal', nombre: 'Roberto Martín' }],
+  }
+}
+
+function eventoSemanaDemo(tipo: EventoMiSemanaEntrenador['tipo'], horaInicio: string, equipoNombre: string, rival: string | null = null): EventoMiSemanaEntrenador {
+  return { tipo, eventoId: `${equipoNombre}-${horaInicio}`, horaInicio, equipoNombre, rival, cancelado: false }
+}
+
+/** Semana del mockup `miSemanaEntrenador.png` (22-28 sep 2025) para `MiSemanaEntrenador` (issue #533) — en la app la sirve `obtenerMiSemanaEntrenador`. */
+const MI_SEMANA_ENTRENADOR_DEMO: DatosMiSemanaEntrenador = {
+  inicioSemana: '2025-09-22',
+  dias: [
+    { fecha: '2025-09-22', esHoy: true, eventos: [eventoSemanaDemo('entrenamiento', '16:00', 'Infantil A'), eventoSemanaDemo('entrenamiento', '18:00', 'Juvenil Verde'), eventoSemanaDemo('entrenamiento', '20:00', 'Cadete Negro')] },
+    { fecha: '2025-09-23', esHoy: false, eventos: [eventoSemanaDemo('entrenamiento', '16:30', 'Cadete Negro'), eventoSemanaDemo('partido', '19:00', 'Juvenil Verde', 'Torrejón')] },
+    { fecha: '2025-09-24', esHoy: false, eventos: [eventoSemanaDemo('entrenamiento', '17:00', 'Infantil A')] },
+    { fecha: '2025-09-25', esHoy: false, eventos: [eventoSemanaDemo('entrenamiento', '16:00', 'Juvenil Verde'), eventoSemanaDemo('entrenamiento', '18:00', 'Infantil A'), eventoSemanaDemo('entrenamiento', '20:00', 'Cadete Negro')] },
+    { fecha: '2025-09-26', esHoy: false, eventos: [{ ...eventoSemanaDemo('entrenamiento', '18:00', 'Cadete Negro') }, { ...eventoSemanaDemo('partido', '20:00', 'Infantil A', 'Rivas'), cancelado: true }] },
+    { fecha: '2025-09-27', esHoy: false, eventos: [eventoSemanaDemo('partido', '10:00', 'Infantil A', 'Rivas'), eventoSemanaDemo('partido', '18:00', 'Cadete Negro', 'Leganés')] },
+    { fecha: '2025-09-28', esHoy: false, eventos: [eventoSemanaDemo('partido', '11:30', 'Cadete Negro', 'Sanse'), eventoSemanaDemo('partido', '12:30', 'Juvenil Verde', 'Torrejón')] },
+  ],
+}
+
+/** `onCargarSemana` simulado — en la app es la Server Action `cargarMiSemanaEntrenador`; aquí, la semana del mockup o una vacía. */
+async function cargarMiSemanaDemo(inicioSemana: string): Promise<DatosMiSemanaEntrenador> {
+  if (inicioSemana === MI_SEMANA_ENTRENADOR_DEMO.inicioSemana) return MI_SEMANA_ENTRENADOR_DEMO
+  const inicio = new Date(`${inicioSemana}T12:00:00`)
+  return {
+    inicioSemana,
+    dias: Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(inicio)
+      d.setDate(d.getDate() + i)
+      return { fecha: d.toISOString().slice(0, 10), esHoy: false, eventos: [] }
+    }),
   }
 }
 
@@ -800,6 +834,11 @@ export default function PaginaDesignSystem() {
             <UltimosResultadosEntrenador partidos={CALENDARIO_PARTIDOS_DEMO} />
             <UltimosResultadosEntrenador partidos={[]} />
           </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Mi semana (Entrenador)</h2>
+          <MiSemanaEntrenador semana={MI_SEMANA_ENTRENADOR_DEMO} onCargarSemana={cargarMiSemanaDemo} />
         </section>
 
         <section className="flex flex-col gap-4">

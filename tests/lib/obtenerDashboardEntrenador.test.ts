@@ -27,6 +27,8 @@ describe('obtenerDashboardEntrenador', () => {
     expect(dashboard.clasificaciones).toEqual([])
     expect(dashboard.resultados).toEqual([])
     expect(dashboard.proximosPartidos).toEqual([])
+    expect(dashboard.miSemana.dias).toHaveLength(7)
+    expect(dashboard.miSemana.dias.every((d) => d.eventos.length === 0)).toBe(true)
   })
 
   it('incluye el equipo del entrenador en el bundle', async () => {
