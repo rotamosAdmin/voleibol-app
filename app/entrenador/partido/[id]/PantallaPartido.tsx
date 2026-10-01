@@ -6,6 +6,7 @@ import { ArrowLeft, Send, TriangleAlert } from 'lucide-react'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { crearSolicitud } from '@/lib/operaciones/crearSolicitud'
+import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 import TrainingSessionHeader from '@/components/ui/TrainingSessionHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import ActionRow from '@/components/ui/ActionRow'
@@ -21,6 +22,8 @@ type Partido = {
   rival: string
   es_local: boolean
   lugar: string | null
+  /** Issue #438: dirección postal de un partido de visitante, para "Cómo llegar" (issue #534). */
+  direccion?: string | null
   jornada: string | null
   competicion: string | null
   estado: string
@@ -31,6 +34,7 @@ type Partido = {
   equipo_nombre: string
   cancha_nombre: string | null
   pabellon_nombre: string | null
+  pabellon_direccion?: string | null
 }
 
 // Estados desde los que todavía tiene sentido pedir un aplazamiento — mismo
@@ -135,6 +139,14 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
             lugarTexto={partido.es_local ? null : partido.lugar ?? 'Visitante'}
             estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
             cancelada={cancelado}
+            enlaceComoLlegar={
+              // Mismo criterio que DetalleProximoPartidoModal de Deportista: como
+              // local, dirección/nombre del pabellón; como visitante,
+              // partidos.direccion con `lugar` de respaldo (nunca "Visitante").
+              partido.es_local
+                ? enlaceComoLlegar(partido.pabellon_direccion ?? null, partido.pabellon_nombre)
+                : enlaceComoLlegar(partido.direccion ?? null, partido.lugar)
+            }
           />
 
           {partido.es_local && (

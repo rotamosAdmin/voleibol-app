@@ -948,6 +948,18 @@ Si existe cualquier discrepancia entre el texto y el mockup, **el mockup prevale
 * F045_Puntual_Desktop.png
 * F045_Puntual_Mobile.png
 
+"Cómo llegar" en la cabecera de sesión/partido (issue #534, decisión
+explícita del usuario): `TrainingSessionHeader` acepta `enlaceComoLlegar`
+(URL de `lib/mapas/enlaceComoLlegar.ts`) y, si llega y el evento no está
+cancelado, pinta al pie de la columna de información el mismo botón outline
+"Cómo llegar" (`MapPin`, `border-club/30 bg-club/5 text-club`, alto 44px)
+que `ProximoEntrenamientoCard` de Deportista, ajustado a su contenido en vez
+de `flex-1`. Es un añadido sobre el mockup de sesión (`VentanaSesion_*.png`),
+que no lo lleva; se usa en `/entrenador/sesion/[id]` y
+`/entrenador/partido/[id]`. El bloque "Hoy" del dashboard no lo lleva (su
+mockup solo tiene "Abrir sesión"), y "Próximos partidos" ya lo tenía vía
+`DetalleProximoPartidoModal` ("Ver en Google Maps").
+
 ## Administración
 
 * F051_Personas_Desktop.png

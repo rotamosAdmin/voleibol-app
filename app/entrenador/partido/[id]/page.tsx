@@ -15,9 +15,9 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
   const partido = await conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+         p.id, p.rival, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado,
          p.balones_entregados, p.todos_devueltos, p.balones_no_devueltos,
-         e.fecha_hora, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         e.fecha_hora, eq.nombre as equipo_nombre, ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id

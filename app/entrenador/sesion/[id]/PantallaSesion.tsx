@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowRight, TriangleAlert, Trash2, Square } from 'lucide-react'
 import { MOTIVOS_CANCELACION, etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
+import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 import TrainingSessionHeader from '@/components/ui/TrainingSessionHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
 import ActionRow from '@/components/ui/ActionRow'
@@ -44,7 +45,7 @@ type Sesion = {
   conflicto_aviso: string | null
   comentario_cierre_automatico: string | null
   equipos: { nombre: string; tipo_liga: string | null } | null
-  canchas: { nombre: string; pabellones: { nombre: string } | null } | null
+  canchas: { nombre: string; pabellones: { nombre: string; direccion?: string | null } | null } | null
   entrenador_real: { nombre: string } | null
   entrenador_asignado: { nombre: string } | null
 }
@@ -313,6 +314,7 @@ export default function PantallaSesion({
           estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
           cancelada={cancelada}
           motivoCancelacion={cancelada ? etiquetaMotivoCancelacion(motivoCancelacionGuardado) : null}
+          enlaceComoLlegar={enlaceComoLlegar(sesion.canchas?.pabellones?.direccion ?? null, sesion.canchas?.pabellones?.nombre ?? null)}
         />
 
         {(finalizada && sesion.comentario_cierre_automatico) ||

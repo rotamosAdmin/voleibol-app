@@ -1017,6 +1017,14 @@ por cada hijo cuando la familia tiene varios.
     el entrenador dueño del partido
   - Reportar incidencia: mismo enlace ya soportado desde la #332
     (`/entrenador/incidencia/nueva?partidoId=`)
+- "Cómo llegar" (issue #534) en la cabecera de `/entrenador/partido/[id]`
+  y de `/entrenador/sesion/[id]`: enlace a Google Maps
+  (`lib/mapas/enlaceComoLlegar.ts`, nueva pestaña; en móvil abre la app de
+  Maps) con el mismo criterio que Deportista — como local, dirección del
+  pabellón con su nombre de respaldo; como visitante, `partidos.direccion`
+  con `lugar` de respaldo. Oculto si el evento está cancelado o no hay
+  ninguna ubicación. "Próximos partidos" del dashboard de Entrenador ya lo
+  ofrecía desde la #532 (`DetalleProximoPartidoModal`)
 - Sin resultado/marcador/acta (fuera de alcance del análisis #291)
 
 ---
