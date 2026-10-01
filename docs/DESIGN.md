@@ -511,6 +511,34 @@ vs Rival", hora + instalación, badge de tipo) es la misma de
 
 ---
 
+## UltimosResultadosEntrenador
+
+Sin mockup propio (issue #547): reproduce tal cual el bloque "Últimos
+resultados" de la vista Deportista, que es lo que pide la issue.
+
+Bloque "Últimos resultados" del nuevo dashboard de Entrenador
+(`components/entrenador/UltimosResultadosEntrenador.tsx`). Entrega aislada,
+igual que `ProximosPartidosEntrenador`: la monta la issue #525.
+
+No es un componente nuevo: reutiliza `CalendarioPartidosCard` con
+`soloResultados`, igual que Deportista. Lo que fija el envoltorio:
+
+* Cabecera: icono `History` + "Últimos resultados"; enlace "Ver todos" +
+  `ChevronRight`.
+* Solo partidos ya jugados (`finalizado`) de todos los equipos del
+  entrenador (principal o secundario), del más reciente al más antiguo.
+  Sin selector de equipo: no consume el filtro compartido de Mis
+  equipos/Asistencia/Clasificación.
+* Fila de Deportista: fecha, "Jornada N · Equipo vs Rival", marcador en
+  sets, desglose por set y badge de tipo de competición. La instalación
+  no va en la fila (tampoco en Deportista): aparece en el detalle
+  (`DetallePartidoJugadoModal`), decisión explícita del usuario.
+* Reserva altura para 3 filas (`filasMinimas`), igual que Deportista.
+* "Ver todos" abre `DetalleCalendarioPartidosModal` solo con resultados.
+  Sin ninguno, `EmptyState compacta` "Sin resultados".
+
+---
+
 ## SessionCounter
 
 Contador de balones.

@@ -149,6 +149,13 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 Deportista con los partidos de todos los equipos, sin selector de equipo;
 detalle sin "¿Asistirás?" (`sinAsistencia`).
 
+Y, desde la issue #547 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`UltimosResultadosEntrenador` (bloque "Últimos resultados", en
+`components/entrenador/`) — envoltorio de `CalendarioPartidosCard` con
+`soloResultados`, igual que Deportista, con los partidos jugados de todos
+los equipos; sin selector de equipo.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

@@ -24,6 +24,7 @@ import MisEquiposEntrenador from '@/components/entrenador/MisEquiposEntrenador'
 import AsistenciaEquipoEntrenador from '@/components/entrenador/AsistenciaEquipoEntrenador'
 import ClasificacionEntrenador from '@/components/entrenador/ClasificacionEntrenador'
 import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidosEntrenador'
+import UltimosResultadosEntrenador from '@/components/entrenador/UltimosResultadosEntrenador'
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
@@ -790,6 +791,14 @@ export default function PaginaDesignSystem() {
           <div className="grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2">
             <ProximosPartidosEntrenador partidos={CALENDARIO_PARTIDOS_DEMO} />
             <ProximosPartidosEntrenador partidos={[]} />
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="font-display uppercase text-[24px] font-bold text-ink">Últimos resultados (Entrenador)</h2>
+          <div className="grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2">
+            <UltimosResultadosEntrenador partidos={CALENDARIO_PARTIDOS_DEMO} />
+            <UltimosResultadosEntrenador partidos={[]} />
           </div>
         </section>
 
