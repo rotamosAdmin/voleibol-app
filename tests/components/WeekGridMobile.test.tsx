@@ -65,3 +65,34 @@ describe('WeekGridMobile', () => {
     expect(screen.getByText('Mar 8 sep')).toBeInTheDocument()
   })
 })
+
+describe('WeekGridMobile · eje horario (bugfix #561)', () => {
+  it('un partido de mañana se posiciona dentro del cuadrante, no con top negativo', () => {
+    const diasConPartido: CuadranteDia[] = [
+      {
+        fecha: '2026-10-03',
+        etiqueta: 'Sáb 3 oct',
+        esHoy: true,
+        eventos: [{ id: 'p1', inicioMinutos: 9 * 60 + 15, finMinutos: 11 * 60 + 15, contenido: 'Partido de mañana' }],
+      },
+    ]
+    render(<WeekGridMobile dias={diasConPartido} />)
+    const caja = screen.getByText('Partido de mañana')
+    expect(parseFloat(caja.style.top)).toBeGreaterThanOrEqual(0)
+    expect(screen.getByText('09:00')).toBeInTheDocument()
+  })
+
+  it('el eje es el de toda la semana: un día sin partidos de mañana también muestra esas horas', () => {
+    const semana: CuadranteDia[] = [
+      { fecha: '2026-09-28', etiqueta: 'Lun 28 sept', esHoy: true, eventos: [] },
+      {
+        fecha: '2026-10-03',
+        etiqueta: 'Sáb 3 oct',
+        eventos: [{ id: 'p1', inicioMinutos: 10 * 60, finMinutos: 12 * 60, contenido: 'Partido' }],
+      },
+    ]
+    render(<WeekGridMobile dias={semana} />)
+    expect(screen.getByText('Lun 28 sept')).toBeInTheDocument()
+    expect(screen.getByText('10:00')).toBeInTheDocument()
+  })
+})

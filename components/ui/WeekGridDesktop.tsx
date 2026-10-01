@@ -1,5 +1,5 @@
 import DiaColumnaCuadrante, { type CuadranteDia } from '@/components/ui/DiaColumnaCuadrante'
-import { ALTURA_TOTAL_CUADRANTE, formatoHora, marcasHoraCuadrante, posicionVertical } from '@/lib/ejeHorarioCuadrante'
+import { alturaTotalCuadrante, calcularEjeHorario, formatoHora, marcasHoraCuadrante, posicionVertical } from '@/lib/ejeHorarioCuadrante'
 
 export type { CuadranteDia } from '@/components/ui/DiaColumnaCuadrante'
 
@@ -10,7 +10,8 @@ type WeekGridDesktopProps = {
 
 /**
  * Cuadrícula semanal con eje horario real — ver docs/DESIGN.md §11. Un eje
- * de horas fijo (16:30–01:00, issue #203) y compartido por toda la semana
+ * de horas (16:30–01:00 por defecto, issue #203; ampliado si algún evento
+ * de la semana cae fuera, bugfix #561) compartido por toda la semana
  * (columna de la izquierda); dentro de cada columna de día, los
  * entrenamientos se posicionan por su hora real, no agrupados por
  * pabellón — un hueco sin entrenamientos se ve como espacio vacío en su
@@ -23,7 +24,10 @@ type WeekGridDesktopProps = {
  * la #219).
  */
 export default function WeekGridDesktop({ dias, mensajeVacio }: WeekGridDesktopProps) {
-  const marcasHora = marcasHoraCuadrante()
+  // Un único eje para las 7 columnas, ampliado si algún evento de la semana
+  // cae fuera de 16:30–01:00 (bugfix #561).
+  const eje = calcularEjeHorario(dias.flatMap((d) => d.eventos))
+  const marcasHora = marcasHoraCuadrante(eje)
   const columnas = `3.5rem repeat(${dias.length}, minmax(0, 1fr))`
 
   return (
@@ -43,12 +47,12 @@ export default function WeekGridDesktop({ dias, mensajeVacio }: WeekGridDesktopP
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: columnas }}>
-        <div className="relative bg-surface" style={{ height: ALTURA_TOTAL_CUADRANTE }}>
+        <div className="relative bg-surface" style={{ height: alturaTotalCuadrante(eje) }}>
           {marcasHora.map((m) => (
             <span
               key={m}
               className="absolute right-1.5 -translate-y-1/2 font-body text-[11px] text-text-secondary"
-              style={{ top: posicionVertical(m) }}
+              style={{ top: posicionVertical(m, eje) }}
             >
               {formatoHora(m)}
             </span>
@@ -56,7 +60,7 @@ export default function WeekGridDesktop({ dias, mensajeVacio }: WeekGridDesktopP
         </div>
 
         {dias.map((dia) => (
-          <DiaColumnaCuadrante key={dia.fecha} dia={dia} className="border-l border-line" mensajeVacio={mensajeVacio} />
+          <DiaColumnaCuadrante key={dia.fecha} dia={dia} eje={eje} className="border-l border-line" mensajeVacio={mensajeVacio} />
         ))}
       </div>
     </div>

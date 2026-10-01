@@ -629,9 +629,11 @@ afectaba a la visibilidad de fines de semana sin eventos): con él activo,
 los partidos de la semana se mezclan con los entrenamientos, reutilizando
 `TrainingCard`/`WeekGrid`/`DiaColumnaCuadrante` sin variante nueva —
 `equipoNombre` como "Equipo vs Rival", sede real si es local o el `lugar`
-en texto libre si es visitante, `estadoBadge` con el catálogo de 6 estados
-de `partidos` (primer uso de esa prop en `disposicion="cuadrante"`), y
-tachado solo si `estado = 'cancelado'` (no en aplazado/solicitud). Admin y
+en texto libre si es visitante, y tachado solo si `estado = 'cancelado'`
+(no en aplazado/solicitud). Sin `estadoBadge` desde el bugfix #561: en
+columnas estrechas (varios partidos a la vez) la etiqueta se salía de la
+tarjeta, y el estado no aporta en el cuadrante — si un partido aparece ahí
+es porque tiene horario; el detalle sigue en la ficha del partido. Admin y
 Entrenador ven los partidos de todos los equipos, sin filtrar por
 `entrenador_id` — mismo criterio que los entrenamientos de esta misma
 pantalla (bugfix #476: hasta entonces un entrenador ajeno al partido no lo

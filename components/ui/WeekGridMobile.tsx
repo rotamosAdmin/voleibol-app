@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import DiaColumnaCuadrante, { type CuadranteDia } from '@/components/ui/DiaColumnaCuadrante'
-import { formatoHora, marcasHoraCuadrante, posicionVertical, ALTURA_TOTAL_CUADRANTE } from '@/lib/ejeHorarioCuadrante'
+import { alturaTotalCuadrante, calcularEjeHorario, formatoHora, marcasHoraCuadrante, posicionVertical } from '@/lib/ejeHorarioCuadrante'
 
 type WeekGridMobileProps = {
   dias: CuadranteDia[]
@@ -16,7 +16,7 @@ const UMBRAL_SWIPE_PX = 40
 
 /**
  * Vista móvil del cuadrante (issue #219): un único día a pantalla completa,
- * con la misma franja horaria fija que WeekGridDesktop (eje compartido vía
+ * con la misma franja horaria que WeekGridDesktop (eje compartido vía
  * lib/ejeHorarioCuadrante.ts) y navegación entre días de la semana YA
  * CARGADA mediante flechas o swipe horizontal — no cruza a la semana
  * anterior/siguiente, eso lo sigue haciendo WeekSelector (arriba, en la
@@ -38,7 +38,10 @@ export default function WeekGridMobile({ dias, mensajeVacio }: WeekGridMobilePro
   const inicioTactilX = useRef<number | null>(null)
 
   const diaActual = dias[indice]
-  const marcasHora = marcasHoraCuadrante()
+  // Eje de toda la semana, no del día visible: así no cambia de altura al
+  // navegar entre días en móvil y coincide con el de escritorio (bugfix #561).
+  const eje = calcularEjeHorario(dias.flatMap((d) => d.eventos))
+  const marcasHora = marcasHoraCuadrante(eje)
 
   function irA(nuevoIndice: number) {
     setIndice(Math.min(Math.max(nuevoIndice, 0), dias.length - 1))
@@ -83,19 +86,19 @@ export default function WeekGridMobile({ dias, mensajeVacio }: WeekGridMobilePro
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: '3.5rem 1fr' }} onTouchStart={alTocar} onTouchEnd={alSoltar}>
-        <div className="relative bg-surface" style={{ height: ALTURA_TOTAL_CUADRANTE }}>
+        <div className="relative bg-surface" style={{ height: alturaTotalCuadrante(eje) }}>
           {marcasHora.map((m) => (
             <span
               key={m}
               className="absolute right-1.5 -translate-y-1/2 font-body text-[11px] text-text-secondary"
-              style={{ top: posicionVertical(m) }}
+              style={{ top: posicionVertical(m, eje) }}
             >
               {formatoHora(m)}
             </span>
           ))}
         </div>
 
-        <DiaColumnaCuadrante dia={diaActual} className="border-l border-line" mensajeVacio={mensajeVacio} />
+        <DiaColumnaCuadrante dia={diaActual} eje={eje} className="border-l border-line" mensajeVacio={mensajeVacio} />
       </div>
     </div>
   )
