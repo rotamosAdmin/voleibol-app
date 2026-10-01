@@ -162,6 +162,13 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 sustituye a "Accesos rápidos"; detalle del día en un `Modal`, `‹`/`›`
 cambian de semana con una Server Action, sin recargar el dashboard.
 
+Y, desde la issue #525 (feature, monta el nuevo dashboard de Entrenador en
+`app/entrenador/page.tsx` con los bloques de las #526-#533 y #547):
+`BloqueEquiposEntrenador` (zona Mis equipos + Clasificación | Asistencia,
+en `components/entrenador/`) — dueño del filtro de equipo compartido por
+esos tres bloques; y la prop `pie` de `BloqueHoyEntrenador` (enlaces de
+finalizados / segundo entrenador).
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

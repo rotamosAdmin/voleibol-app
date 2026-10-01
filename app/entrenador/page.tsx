@@ -1,17 +1,28 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { CalendarDays } from 'lucide-react'
-import { obtenerEventosHoyEntrenador, type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
+import { type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
+import { obtenerDashboardEntrenador } from '@/lib/entrenador/obtenerDashboardEntrenador'
+import { obtenerComunicadosVigentesEntrenador, obtenerEquiposEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerNombreTemporadaActiva } from '@/lib/temporadaActiva'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import PageHeader from '@/components/ui/PageHeader'
-import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
+import BloqueHoyEntrenador, { type EntradaHoyEntrenador } from '@/components/entrenador/BloqueHoyEntrenador'
+import MensajeEntrenadorEditable from '@/components/entrenador/MensajeEntrenadorEditable'
+import BloqueOperacionesAvisos from '@/components/entrenador/BloqueOperacionesAvisos'
+import BloqueEquiposEntrenador from '@/components/entrenador/BloqueEquiposEntrenador'
+import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidosEntrenador'
+import UltimosResultadosEntrenador from '@/components/entrenador/UltimosResultadosEntrenador'
+import MiSemanaEntrenador from '@/components/entrenador/MiSemanaEntrenador'
 import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
 import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
+import { cargarAsistenciaEventoEntrenador, cargarDetalleEquipoEntrenador, cargarMiSemanaEntrenador } from './actions'
+import { guardarMensajeMultiequipo } from './mensaje/actions'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -44,6 +55,25 @@ type SesionHoy = {
   _canchaPareja?: string | null
 }
 
+/**
+ * Dashboard del Entrenador (issue #525, épica #506) — monta en una sola
+ * pantalla los bloques construidos en aislado en `components/entrenador/`
+ * (#526-#533, #547), sobre el mockup `VentanaEntrenador_Desktop.png`
+ * (`public/Mocks/Staff`). La navegación (TopTabs) no cambia: el sidebar del
+ * mockup queda fuera de esta issue, decisión explícita del usuario.
+ *
+ * Composición: columna izquierda (2/3) con Hoy y, debajo, la zona de
+ * equipos (Mis equipos + Clasificación | Asistencia, con su filtro
+ * compartido); columna derecha con Mensaje, Operaciones, Próximos partidos
+ * y Últimos resultados; Mi semana a todo el ancho al final. Cada columna es
+ * su propia caja (docs/DESIGN.md §"Resumen (épica #377)"). El orden y las
+ * pantallas móviles del mockup son de la issue #535.
+ *
+ * El bloque Hoy conserva toda la lógica que ya tenía esta página
+ * (fusionadas, reasignaciones, cancelar/deshacer, `?todas=1` para ver los
+ * finalizados y `?segundo=1` para sumar las sesiones como segundo
+ * entrenador), ahora como enlaces al pie del bloque.
+ */
 export default async function PaginaEntrenador({
   searchParams,
 }: {
@@ -57,10 +87,16 @@ export default async function PaginaEntrenador({
   if (!usuarioId) redirect('/login')
 
   // Issue #508: entrenamientos + partidos de hoy y sesiones "como segundo
-  // entrenador" vienen ahora de un único servicio (antes, tres consultas
-  // inline en esta página).
+  // entrenador" vienen del bundle del dashboard (`eventosHoy`). El
+  // comunicado queda fuera de ese bundle (ver `obtenerDashboardEntrenador`).
+  const [dashboard, equiposMensaje, comunicados, temporadaNombre] = await Promise.all([
+    obtenerDashboardEntrenador(usuarioId),
+    obtenerEquiposEntrenador(usuarioId),
+    obtenerComunicadosVigentesEntrenador(usuarioId),
+    obtenerNombreTemporadaActiva(usuarioId),
+  ])
   const { sesiones, partidosHoy: partidosHoyRaw, sesionesComoSegundo: sesionesComoSegundoSinFiltrar } =
-    await obtenerEventosHoyEntrenador(usuarioId)
+    dashboard.eventosHoy
 
   const visiblesPorDefecto = sesiones.filter((s) => s.estado !== 'finalizada')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
@@ -102,25 +138,23 @@ export default async function PaginaEntrenador({
     return resultado
   }
 
-  function tarjetaSesion(sesion: SesionHoy, esComoSegundo = false) {
+  function horaMadrid(fecha: Date) {
+    return fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  }
+
+  function entradaSesion(sesion: SesionHoy, esComoSegundo = false): EntradaHoyEntrenador {
     const badge = BADGE_ESTADO[sesion.estado] ?? { texto: sesion.estado, tono: 'neutral' as const }
     const laHeCedido = !esComoSegundo && sesion.entrenador_asignado_id === usuarioId && sesion.entrenador_real_id !== usuarioId
     const laEstoyCubriendo = !esComoSegundo && sesion.entrenador_real_id === usuarioId && sesion.entrenador_asignado_id !== usuarioId
 
-    let etiquetaRol: string
-    if (esComoSegundo) {
-      etiquetaRol = 'Segundo entrenador'
-    } else if (sesion.equipos?.entrenador_principal_id === usuarioId) {
-      etiquetaRol = 'Entrenador principal'
-    } else if (sesion.equipos?.entrenador_secundario_id === usuarioId) {
-      etiquetaRol = 'Segundo entrenador'
-    } else {
-      // No es ni principal ni segundo del equipo según su ficha, pero la
-      // sesión está a su nombre (por horario planificado asignado a un
-      // tercero, un puntual creado para un equipo que no es suyo, o una
-      // reasignación) — es un entrenador temporal para esta sesión.
-      etiquetaRol = 'Entrenador temporal'
-    }
+    // No es ni principal ni segundo del equipo según su ficha, pero la
+    // sesión está a su nombre (por horario planificado asignado a un
+    // tercero, un puntual creado para un equipo que no es suyo, o una
+    // reasignación) — es un entrenador temporal para esta sesión.
+    const esTemporal =
+      !esComoSegundo &&
+      sesion.equipos?.entrenador_principal_id !== usuarioId &&
+      sesion.equipos?.entrenador_secundario_id !== usuarioId
 
     const nombreEntrenadorReal = esComoSegundo
       ? sesion.entrenador_real?.nombre ?? '—'
@@ -130,260 +164,195 @@ export default async function PaginaEntrenador({
     const finalizada = sesion.estado === 'finalizada'
 
     const inicio = new Date(sesion.fecha_hora)
-    const horaInicio = inicio.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const fin = new Date(inicio.getTime() + (sesion.duracion_minutos ?? 90) * 60000)
-    const horaFin = fin.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
-    const colorLiga = coloresTipoLiga(sesion.equipos?.tipo_liga ?? null)
     const canchaNombre = sesion._canchaPareja
       ? `${sesion.canchas?.nombre ?? ''} + ${sesion._canchaPareja}`
       : sesion.canchas?.nombre ?? null
 
-    const notaExtra = (
-      <>
-        {esComoSegundo && (
-          <p
-            key="cedida"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary"
-          >
-            Lleva: {sesion.entrenador_real?.nombre ?? '—'}
-          </p>
-        )}
-        {laHeCedido && (
-          <p
-            key="reasignada"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink"
-          >
-            Reasignado a {sesion.entrenador_real?.nombre ?? 'otra persona'}
-          </p>
-        )}
-        {laEstoyCubriendo && (
-          <p
-            key="cubriendo"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink"
-          >
-            Sustituyes a {sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}
-          </p>
-        )}
-        {etiquetaRol === 'Entrenador temporal' && !laHeCedido && !laEstoyCubriendo && (
-          <p
-            key="temporal"
-            className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary"
-          >
-            Entrenador temporal
-          </p>
-        )}
-      </>
-    )
-
-    const tarjeta = (
-      <TrainingCard
-        disposicion="lista"
-        horaInicio={horaInicio}
-        horaRango={`${horaInicio}–${horaFin}`}
-        equipoNombre={sesion.equipos?.nombre ?? '—'}
-        colorFondo={colorLiga.fondo}
-        colorBorde={colorLiga.borde}
-        pabellonNombre={sesion.canchas?.pabellones?.nombre ?? null}
-        canchaNombre={canchaNombre}
-        entrenadorEtiqueta={`Entrenador: ${nombreEntrenadorReal}`}
-        esPuntual={!sesion.horario_planificado_id}
-        cancelada={cancelada}
-        motivoCancelacion={cancelada ? etiquetaMotivoCancelacion(sesion.motivo_cancelacion) : null}
-        estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
-        contenidoExtra={
-          esComoSegundo || laHeCedido || laEstoyCubriendo || etiquetaRol === 'Entrenador temporal' ? notaExtra : undefined
-        }
-        acciones={
-          cancelada ? (
-            <BotonDeshacerCancelacion
-              sesionId={sesion.id}
-              contexto={{
-                equipoNombre: sesion.equipos?.nombre ?? '—',
-                pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
-                canchaNombre: sesion.canchas?.nombre ?? null,
-                fechaHora: sesion.fecha_hora,
-                duracionMinutos: sesion.duracion_minutos ?? null,
-              }}
-            />
-          ) : !finalizada ? (
-            <BotonCancelarCuadrante
-              objetivo={{ modo: 'sesion', sesionId: sesion.id }}
-              contexto={{
-                equipoNombre: sesion.equipos?.nombre ?? '—',
-                pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
-                canchaNombre: sesion.canchas?.nombre ?? null,
-                fechaHora: sesion.fecha_hora,
-                duracionMinutos: sesion.duracion_minutos ?? null,
-              }}
-            />
-          ) : undefined
-        }
-      />
-    )
-
-    if (cancelada) {
-      return <div key={sesion.id}>{tarjeta}</div>
+    const contextoCancelacion = {
+      equipoNombre: sesion.equipos?.nombre ?? '—',
+      pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+      canchaNombre: sesion.canchas?.nombre ?? null,
+      fechaHora: sesion.fecha_hora,
+      duracionMinutos: sesion.duracion_minutos ?? null,
     }
 
-    return (
-      <Link key={sesion.id} href={`/entrenador/sesion/${sesion.id}`} className="block">
-        {tarjeta}
-      </Link>
-    )
+    const notaExtra =
+      esComoSegundo || laHeCedido || laEstoyCubriendo || esTemporal ? (
+        <>
+          {esComoSegundo && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
+              Lleva: {sesion.entrenador_real?.nombre ?? '—'}
+            </p>
+          )}
+          {laHeCedido && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
+              Reasignado a {sesion.entrenador_real?.nombre ?? 'otra persona'}
+            </p>
+          )}
+          {laEstoyCubriendo && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
+              Sustituyes a {sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}
+            </p>
+          )}
+          {esTemporal && !laHeCedido && !laEstoyCubriendo && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
+              Entrenador temporal
+            </p>
+          )}
+        </>
+      ) : undefined
+
+    return {
+      id: esComoSegundo ? `segundo-${sesion.id}` : sesion.id,
+      href: cancelada ? undefined : `/entrenador/sesion/${sesion.id}`,
+      tipoEtiqueta: 'Entrenamiento',
+      horaInicio: horaMadrid(inicio),
+      horaFin: horaMadrid(fin),
+      equipoNombre: sesion.equipos?.nombre ?? '—',
+      pabellonNombre: sesion.canchas?.pabellones?.nombre ?? null,
+      canchaNombre,
+      entrenadorEtiqueta: `Entrenador: ${nombreEntrenadorReal}`,
+      contenidoExtra: notaExtra,
+      estadoBadge: <StatusBadge label={badge.texto} tono={badge.tono} solido />,
+      colorBorde: coloresTipoLiga(sesion.equipos?.tipo_liga ?? null).borde,
+      esPuntual: !sesion.horario_planificado_id,
+      cancelada,
+      motivoCancelacion: cancelada ? etiquetaMotivoCancelacion(sesion.motivo_cancelacion) : null,
+      // Las sesiones como segundo entrenador no las lleva este usuario:
+      // solo consulta, igual que en la sección "Como segundo entrenador"
+      // anterior al rediseño.
+      acciones: esComoSegundo ? undefined : cancelada ? (
+        <BotonDeshacerCancelacion sesionId={sesion.id} contexto={contextoCancelacion} />
+      ) : !finalizada ? (
+        <BotonCancelarCuadrante objetivo={{ modo: 'sesion', sesionId: sesion.id }} contexto={contextoCancelacion} />
+      ) : undefined,
+    }
   }
 
-  // Issue #347: un partido de hoy se muestra en la misma línea de tiempo que
-  // los entrenamientos, con el mismo componente (`TrainingCard`) — mismo
-  // criterio visual, pero llevando a `/entrenador/partido/[id]` en vez de a
-  // `/entrenador/sesion/[id]`. Sin fusión (issue #259: exclusiva de
-  // sesiones) ni bloque "como segundo entrenador" (un partido solo tiene un
-  // entrenador, `partidos.entrenador_id`).
-  function tarjetaPartido(partido: PartidoHoyEntrenador) {
-    const badge = {
-      texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado,
-      tono: TONO_ESTADO_PARTIDO[partido.estado] ?? ('neutral' as const),
-    }
+  // Issue #347: un partido de hoy va en la misma línea de tiempo que los
+  // entrenamientos, llevando a `/entrenador/partido/[id]`. Sin fusión
+  // (issue #259: exclusiva de sesiones) ni "como segundo entrenador" (un
+  // partido solo tiene un entrenador, `partidos.entrenador_id`). El dato no
+  // trae hora de fin: inicio y fin coinciden, igual que antes del rediseño.
+  function entradaPartido(partido: PartidoHoyEntrenador): EntradaHoyEntrenador {
     const cancelado = partido.estado === 'cancelado'
-    const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
-    const hora = new Date(partido.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const hora = horaMadrid(new Date(partido.fecha_hora))
     const etiquetaPartido = [partido.jornada, partido.competicion].filter(Boolean).join(' · ') || 'Partido'
 
-    const tarjeta = (
-      <TrainingCard
-        disposicion="lista"
-        horaInicio={hora}
-        horaRango={hora}
-        equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
-        colorFondo={colorLiga.fondo}
-        colorBorde={colorLiga.borde}
-        pabellonNombre={partido.es_local ? partido.pabellon_nombre : null}
-        canchaNombre={partido.es_local ? partido.cancha_nombre : partido.lugar ?? 'Visitante'}
-        entrenadorEtiqueta={etiquetaPartido}
-        cancelada={cancelado}
-        estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
-      />
-    )
-
-    if (cancelado) {
-      return <div key={`partido-${partido.id}`}>{tarjeta}</div>
+    return {
+      id: `partido-${partido.id}`,
+      href: cancelado ? undefined : `/entrenador/partido/${partido.id}`,
+      tipoEtiqueta: 'Partido',
+      horaInicio: hora,
+      horaFin: hora,
+      equipoNombre: `${partido.equipo_nombre} vs ${partido.rival}`,
+      pabellonNombre: partido.es_local ? partido.pabellon_nombre : null,
+      canchaNombre: partido.es_local ? partido.cancha_nombre : partido.lugar ?? 'Visitante',
+      entrenadorEtiqueta: etiquetaPartido,
+      estadoBadge: (
+        <StatusBadge
+          label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
+          tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'}
+          solido
+        />
+      ),
+      colorBorde: coloresTipoLiga(partido.equipo_tipo_liga).borde,
+      cancelada: cancelado,
     }
-
-    return (
-      <Link key={`partido-${partido.id}`} href={`/entrenador/partido/${partido.id}`} className="block">
-        {tarjeta}
-      </Link>
-    )
   }
 
-  const listaAgrupada = agruparFusionadas(listaAMostrar)
   const sesionesComoSegundoAgrupadas = agruparFusionadas(sesionesComoSegundo)
 
-  // Sesiones y partidos de hoy, en una única línea de tiempo ordenada por
-  // hora — cada uno conserva su propio tipo para que el `map` de más abajo
-  // sepa con qué función de tarjeta renderizarlo.
-  const itemsHoy = [
-    ...listaAgrupada.map((sesion) => ({ fechaHora: sesion.fecha_hora, nodo: tarjetaSesion(sesion) })),
-    ...partidosHoy.map((partido) => ({ fechaHora: partido.fecha_hora, nodo: tarjetaPartido(partido) })),
-  ].sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
+  // Sesiones, partidos y (con `?segundo=1`) sesiones como segundo
+  // entrenador, en una única línea de tiempo ordenada por hora.
+  const entradasHoy = [
+    ...agruparFusionadas(listaAMostrar).map((sesion) => ({ fechaHora: sesion.fecha_hora, entrada: entradaSesion(sesion) })),
+    ...partidosHoy.map((partido) => ({ fechaHora: partido.fecha_hora, entrada: entradaPartido(partido) })),
+    ...(mostrarSegundo
+      ? sesionesComoSegundoAgrupadas.map((sesion) => ({ fechaHora: sesion.fecha_hora, entrada: entradaSesion(sesion, true) }))
+      : []),
+  ]
+    .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
+    .map((item) => item.entrada)
 
-  if (listaAMostrar.length === 0 && partidosHoy.length === 0 && !mostrarSegundo) {
-    return (
-      <div className="px-4 py-8 md:py-12">
-        <div className="mx-auto max-w-md">
-          <PageHeader
-            titulo="Hoy"
-            subtitulo="Tus entrenamientos de hoy"
-            tamanoTitulo="h1"
-            icono={<CalendarDays size={44} className="text-club" aria-hidden="true" />}
-            contenidoInferior={
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-text-secondary">
-                <CalendarDays size={16} className="text-club" aria-hidden="true" />
-                {fechaCapitalizada}
-              </p>
-            }
-          />
-          <div className="mt-10 text-center">
-            <p className="mb-3 text-sm text-text-secondary">
-              {mostrarTodas
-                ? 'No tienes nada programado para hoy.'
-                : 'No tienes nada pendiente hoy.'}
-            </p>
-            {hayOcultosHoy && (
-              <Link href="/entrenador?todas=1" className="mb-2 block text-sm font-medium text-club underline">
-                Ver todo lo de hoy
-              </Link>
-            )}
-            {sesionesComoSegundoAgrupadas.length > 0 && (
-              <Link href="/entrenador?segundo=1" className="text-sm font-medium text-club underline">
-                Ver tus entrenamientos como segundo entrenador ({sesionesComoSegundoAgrupadas.length})
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-    )
+  const hrefHoy = (todas: boolean, segundo: boolean) => {
+    const params = [todas && 'todas=1', segundo && 'segundo=1'].filter(Boolean).join('&')
+    return params ? `/entrenador?${params}` : '/entrenador'
   }
+  const claseEnlacePie = 'text-xs text-text-secondary hover:underline'
 
-  return (
-    <div className="px-4 py-8 md:py-12">
-      <div className="mx-auto max-w-md">
-        <PageHeader
-          titulo="Hoy"
-          subtitulo="Tus entrenamientos de hoy"
-          tamanoTitulo="h1"
-          icono={<CalendarDays size={44} className="text-club" aria-hidden="true" />}
-          contenidoInferior={
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-text-secondary">
-              <CalendarDays size={16} className="text-club" aria-hidden="true" />
-              {fechaCapitalizada}
-            </p>
-          }
-        />
-
-        {itemsHoy.length > 0 && (
-          <div className="mt-6 space-y-3">{itemsHoy.map((item) => item.nodo)}</div>
-        )}
-
+  const pieHoy =
+    hayOcultosHoy || mostrarTodas || mostrarSegundo || sesionesComoSegundoAgrupadas.length > 0 ? (
+      <>
         {!mostrarTodas && hayOcultosHoy && (
-          <Link
-            href={`/entrenador?todas=1${mostrarSegundo ? '&segundo=1' : ''}`}
-            className="mt-4 block text-center text-xs text-text-secondary hover:underline"
-          >
+          <Link href={hrefHoy(true, mostrarSegundo)} className={claseEnlacePie}>
             Ver todo lo de hoy (incluidos los finalizados)
           </Link>
         )}
         {mostrarTodas && (
-          <Link href={`/entrenador${mostrarSegundo ? '?segundo=1' : ''}`} className="mt-4 block text-center text-xs text-text-secondary hover:underline">
+          <Link href={hrefHoy(false, mostrarSegundo)} className={claseEnlacePie}>
             Ver solo pendientes
           </Link>
         )}
-
-        {sesionesComoSegundoAgrupadas.length > 0 && !mostrarSegundo && (
-          <Link
-            href={`/entrenador?segundo=1${mostrarTodas ? '&todas=1' : ''}`}
-            className="mt-6 block rounded-lg border border-dashed border-club py-3 text-center text-sm font-medium text-club hover:bg-white transition-colors"
-          >
+        {!mostrarSegundo && sesionesComoSegundoAgrupadas.length > 0 && (
+          <Link href={hrefHoy(mostrarTodas, true)} className="text-sm font-medium text-club hover:underline">
             Ver también tus entrenamientos como segundo entrenador ({sesionesComoSegundoAgrupadas.length})
           </Link>
         )}
-
         {mostrarSegundo && (
-          <div className="mt-8">
-            <p className="mb-1 font-display text-sm font-semibold uppercase tracking-wide text-ink">
-              Como segundo entrenador
-            </p>
-            <p className="mb-3 text-xs text-text-secondary">
-              Equipos donde ayudas o sustituyes al entrenador principal.
-            </p>
-            {sesionesComoSegundoAgrupadas.length === 0 ? (
-              <p className="text-sm text-text-secondary">No hay nada que mostrar aquí hoy.</p>
-            ) : (
-              <div className="space-y-3">{sesionesComoSegundoAgrupadas.map((s) => tarjetaSesion(s, true))}</div>
-            )}
-          </div>
+          <Link href={hrefHoy(mostrarTodas, false)} className={claseEnlacePie}>
+            Ocultar tus entrenamientos como segundo entrenador
+          </Link>
         )}
+      </>
+    ) : undefined
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        titulo="Hoy"
+        subtitulo="Tus entrenamientos y partidos de hoy"
+        tamanoTitulo="h1"
+        icono={<CalendarDays size={44} className="text-club" aria-hidden="true" />}
+        acciones={
+          <div className="text-right">
+            <p className="flex items-center justify-end gap-2 font-body text-sm font-medium text-ink">
+              <CalendarDays size={20} strokeWidth={1.75} className="text-club" aria-hidden="true" />
+              {fechaCapitalizada}
+            </p>
+            {temporadaNombre && <p className="mt-1 font-body text-xs text-club">Temporada {temporadaNombre}</p>}
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          <BloqueHoyEntrenador entradas={entradasHoy} pie={pieHoy} />
+          <BloqueEquiposEntrenador
+            equipos={dashboard.equipos}
+            resumenAsistencia={dashboard.resumenAsistencia}
+            clasificaciones={dashboard.clasificaciones}
+            resultados={dashboard.resultados}
+            onCargarDetalle={cargarDetalleEquipoEntrenador}
+            onCargarAsistenciaEvento={cargarAsistenciaEventoEntrenador}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <MensajeEntrenadorEditable equipos={equiposMensaje} comunicados={comunicados} onGuardar={guardarMensajeMultiequipo} />
+          {/* /admin/operaciones es solo de admin hoy: se enlaza igual, por
+              decisión explícita del usuario, hasta el rediseño de su
+              visibilidad (docs/DESIGN.md §"BloqueOperacionesAvisos"). */}
+          <BloqueOperacionesAvisos hrefOperaciones="/admin/operaciones" />
+          <ProximosPartidosEntrenador partidos={dashboard.proximosPartidos} />
+          <div className="flex flex-1 flex-col [&>*]:flex-1">
+            <UltimosResultadosEntrenador partidos={dashboard.proximosPartidos} />
+          </div>
+        </div>
       </div>
+
+      <MiSemanaEntrenador semana={dashboard.miSemana} onCargarSemana={cargarMiSemanaEntrenador} />
     </div>
   )
 }
