@@ -32,7 +32,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
            eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
            eq.entrenador_principal_id as equipo_entrenador_principal_id,
            eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
-           ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+           ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
            prp.nombre as entrenador_real_nombre,
            pa2p.nombre as entrenador_asignado_nombre,
            hca.comentario as comentario_cierre_automatico
@@ -109,7 +109,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     },
     canchas: {
       nombre: filaPareja ? `${filaPrincipal.cancha_nombre} + ${filaPareja.cancha_nombre}` : filaPrincipal.cancha_nombre,
-      pabellones: { nombre: filaPrincipal.pabellon_nombre },
+      pabellones: { nombre: filaPrincipal.pabellon_nombre, direccion: filaPrincipal.pabellon_direccion },
     },
     entrenador_real: filaPrincipal.entrenador_real_nombre ? { nombre: filaPrincipal.entrenador_real_nombre } : null,
     entrenador_asignado: filaPrincipal.entrenador_asignado_nombre ? { nombre: filaPrincipal.entrenador_asignado_nombre } : null,

@@ -124,4 +124,38 @@ describe('PantallaPartido', () => {
       '/entrenador/incidencia/nueva?partidoId=p1'
     )
   })
+
+  it('issue #534: partido local — "Cómo llegar" usa la dirección del pabellón', () => {
+    render(<PantallaPartido partido={partidoBase({ pabellon_direccion: 'Calle Real 1' })} />)
+
+    const enlace = screen.getByRole('link', { name: 'Cómo llegar' })
+    expect(enlace).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Calle%20Real%201')
+    expect(enlace).toHaveAttribute('target', '_blank')
+  })
+
+  it('issue #534: partido de visitante — "Cómo llegar" usa partidos.direccion, con `lugar` de respaldo', () => {
+    const { unmount } = render(
+      <PantallaPartido partido={partidoBase({ es_local: false, lugar: 'Pabellón Rival', direccion: 'Av. Lejana 9' })} />
+    )
+    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=Av.%20Lejana%209'
+    )
+    unmount()
+
+    render(<PantallaPartido partido={partidoBase({ es_local: false, lugar: 'Pabellón Rival', direccion: null })} />)
+    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=Pabell%C3%B3n%20Rival'
+    )
+  })
+
+  it('issue #534: sin lugar conocido (visitante sin `lugar` ni dirección) o cancelado, no hay "Cómo llegar"', () => {
+    const { unmount } = render(<PantallaPartido partido={partidoBase({ es_local: false, lugar: null, direccion: null })} />)
+    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).not.toBeInTheDocument()
+    unmount()
+
+    render(<PantallaPartido partido={partidoBase({ estado: 'cancelado' })} />)
+    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).not.toBeInTheDocument()
+  })
 })

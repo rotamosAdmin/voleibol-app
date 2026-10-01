@@ -308,6 +308,31 @@ describe('PantallaSesion', () => {
 
     expect(screen.queryByText(/finalizada automáticamente/)).not.toBeInTheDocument()
   })
+
+  it('issue #534: "Cómo llegar" abre Google Maps con la dirección del pabellón en una pestaña nueva', () => {
+    renderPantalla({
+      sesion: sesionBase({ canchas: { nombre: 'Pista 1', pabellones: { nombre: 'Benlliure', direccion: 'Calle Real 1, Collado Villalba' } } }),
+    })
+
+    const enlace = screen.getByRole('link', { name: 'Cómo llegar' })
+    expect(enlace).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Calle%20Real%201%2C%20Collado%20Villalba')
+    expect(enlace).toHaveAttribute('target', '_blank')
+  })
+
+  it('issue #534: sin dirección guardada, "Cómo llegar" usa el nombre del pabellón', () => {
+    renderPantalla()
+
+    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=Benlliure'
+    )
+  })
+
+  it('issue #534: no ofrece "Cómo llegar" en una sesión cancelada', () => {
+    renderPantalla({ sesion: sesionBase({ estado: 'cancelada' }) })
+
+    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).not.toBeInTheDocument()
+  })
 })
 
 describe('PantallaSesion — entrenamiento fusionado (issue #261)', () => {

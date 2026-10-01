@@ -24,6 +24,13 @@ type TrainingSessionHeaderProps = {
    * jornada/competición de un partido (issue #347). Las sesiones no la usan.
    */
   subtitulo?: ReactNode
+  /**
+   * URL de Google Maps (`enlaceComoLlegar()`, `lib/mapas/enlaceComoLlegar.ts`)
+   * para el botón "Cómo llegar" al pie de la cabecera (issue #534) — mismo botón
+   * outline que `ProximoEntrenamientoCard` de Deportista. Sin URL, o con la
+   * sesión/partido cancelado, no se muestra.
+   */
+  enlaceComoLlegar?: string | null
 }
 
 /**
@@ -45,6 +52,7 @@ export default function TrainingSessionHeader({
   cancelada,
   motivoCancelacion,
   subtitulo,
+  enlaceComoLlegar,
 }: TrainingSessionHeaderProps) {
   const lugar = lugarTexto ?? [pabellonNombre, canchaNombre].filter(Boolean).join(' · ')
 
@@ -79,6 +87,17 @@ export default function TrainingSessionHeader({
           <p className="mt-1 font-body text-sm text-danger">
             Cancelado{motivoCancelacion ? ` — Motivo: ${motivoCancelacion}` : ''}
           </p>
+        )}
+        {enlaceComoLlegar && !cancelada && (
+          <a
+            href={enlaceComoLlegar}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-club/30 bg-club/5 px-4 font-body text-sm font-medium text-club transition-colors hover:bg-club/10"
+          >
+            <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
+            Cómo llegar
+          </a>
         )}
       </div>
       {estadoBadge && <span className="mt-2 shrink-0">{estadoBadge}</span>}
