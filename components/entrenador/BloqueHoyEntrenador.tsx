@@ -31,6 +31,12 @@ export type EntradaHoyEntrenador = {
 
 type BloqueHoyEntrenadorProps = {
   entradas: EntradaHoyEntrenador[]
+  /**
+   * Enlaces bajo la lista (issue #525): "Ver todo lo de hoy (incluidos los
+   * finalizados)" y "como segundo entrenador" — misma lógica (`?todas=1`,
+   * `?segundo=1`) que ya tenía Inicio del Entrenador antes del rediseño.
+   */
+  pie?: ReactNode
 }
 
 /**
@@ -39,13 +45,11 @@ type BloqueHoyEntrenadorProps = {
  * "BloqueHoyEntrenador", mockup `public/components/staffHoy.png` y
  * `public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #526).
  *
- * Entrega aislada (igual que `BloqueHoyEnElClub` antes de su integración en
- * el Resumen, épica #377): este componente no está montado todavía en
- * `app/entrenador/page.tsx` — eso lo resuelve la issue que junte el resto
- * de bloques del dashboard. El título grande "Hoy" y la fecha (PageHeader)
- * son de esa otra pieza y no viven aquí.
+ * Montado en `app/entrenador/page.tsx` por la issue #525 (antes, entrega
+ * aislada en /design-system). El título grande "Hoy" y la fecha
+ * (PageHeader) son de la página y no viven aquí.
  */
-export default function BloqueHoyEntrenador({ entradas }: BloqueHoyEntrenadorProps) {
+export default function BloqueHoyEntrenador({ entradas, pie }: BloqueHoyEntrenadorProps) {
   return (
     <div className="flex flex-col rounded-lg border border-line bg-surface p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
@@ -101,6 +105,8 @@ export default function BloqueHoyEntrenador({ entradas }: BloqueHoyEntrenadorPro
           })}
         </div>
       )}
+
+      {pie && <div className="mt-4 flex flex-col items-center gap-2">{pie}</div>}
     </div>
   )
 }

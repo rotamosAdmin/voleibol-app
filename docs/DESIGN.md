@@ -238,11 +238,13 @@ Bloque "Entrenamientos y partidos de hoy" del nuevo dashboard de
 Entrenador (`components/entrenador/BloqueHoyEntrenador.tsx`) — mismo
 patrón que `BloqueHoyEnElClub` en el Resumen de Administración (épica
 #377): cabecera propia con icono + título + `StatusBadge` de conteo, y
-lista de filas dentro. Entrega aislada, sin montar todavía en
-`app/entrenador/page.tsx` — el título grande "Hoy" y la fecha
-(`PageHeader`) son de esa pantalla, no de este componente; la issue que
-junte el resto de bloques del dashboard (ver
-`public/Mocks/Staff/VentanaEntrenador_Desktop.png`) decide cómo encajan.
+lista de filas dentro. Montado en `app/entrenador/page.tsx` desde la
+issue #525 — el título grande "Hoy" y la fecha (`PageHeader`) son de esa
+pantalla, no de este componente (ver §"Entrenador (épica #506)"). Prop
+opcional `pie`: enlaces centrados bajo la lista ("Ver todo lo de hoy
+(incluidos los finalizados)", "Ver solo pendientes", "Ver también tus
+entrenamientos como segundo entrenador (N)"/"Ocultar…"), que conservan las
+opciones de la pantalla Hoy anterior al rediseño.
 
 Cada fila usa `TrainingCard` con `disposicion="agenda"` (mismo componente
 que Cuadrante/Inicio del Entrenador, otra composición interna, no una
@@ -281,7 +283,7 @@ pantalla móvil "Mensaje del entrenador" de
 
 Tarjeta "Mensaje del entrenador" del nuevo dashboard de Entrenador
 (`components/entrenador/MensajeEntrenadorEditable.tsx`). Entrega aislada,
-igual que `BloqueHoyEntrenador`: la monta la issue #525.
+igual que `BloqueHoyEntrenador`: se monta en el dashboard desde la issue #525.
 
 Tarjeta (solo lectura, mismo orden que el mockup):
 
@@ -319,7 +321,7 @@ Referencia:
 
 Bloque "Operaciones / Avisos" del nuevo dashboard de Entrenador
 (`components/entrenador/BloqueOperacionesAvisos.tsx`). Entrega aislada,
-igual que `BloqueHoyEntrenador`: la monta la issue #525. Solo accesos
+igual que `BloqueHoyEntrenador`: se monta en el dashboard desde la issue #525. Solo accesos
 rápidos, sin conteos ni listado propio.
 
 * Cabecera: icono `MessageSquareMore` (`text-club`) + "Operaciones /
@@ -354,7 +356,7 @@ Referencia:
 
 Bloque "Mis equipos" del nuevo dashboard de Entrenador
 (`components/entrenador/MisEquiposEntrenador.tsx`). Entrega aislada, igual
-que `BloqueHoyEntrenador`: la monta la issue #525, que guarda el filtro de
+que `BloqueHoyEntrenador`: se monta en el dashboard desde la issue #525, que guarda el filtro de
 equipo compartido con Asistencia (#530) y Clasificación (#531). El
 componente solo lo muestra y lo cambia (`equipoSeleccionadoId`, `null` =
 "Todos los equipos", y `onSeleccionar`).
@@ -398,7 +400,7 @@ Referencia:
 
 Bloque "Asistencia del equipo" del nuevo dashboard de Entrenador
 (`components/entrenador/AsistenciaEquipoEntrenador.tsx`). Entrega aislada,
-igual que `MisEquiposEntrenador`: la monta la issue #525.
+igual que `MisEquiposEntrenador`: se monta en el dashboard desde la issue #525.
 
 * Cabecera: icono `Users` (`text-club`) + "Asistencia del equipo" (Inter,
   mismo criterio que `MisEquiposEntrenador`) y, a la derecha, el selector
@@ -446,7 +448,7 @@ Referencia:
 
 Bloque "Clasificación" del nuevo dashboard de Entrenador
 (`components/entrenador/ClasificacionEntrenador.tsx`). Entrega aislada,
-igual que `AsistenciaEquipoEntrenador`: la monta la issue #525.
+igual que `AsistenciaEquipoEntrenador`: se monta en el dashboard desde la issue #525.
 
 * Cabecera: icono `Trophy` (`text-club`) + "Clasificación" (Inter, mismo
   criterio que `AsistenciaEquipoEntrenador`) y, a la derecha,
@@ -485,7 +487,7 @@ Referencia:
 
 Bloque "Próximos partidos" del nuevo dashboard de Entrenador
 (`components/entrenador/ProximosPartidosEntrenador.tsx`). Entrega aislada,
-igual que `ClasificacionEntrenador`: la monta la issue #525.
+igual que `ClasificacionEntrenador`: se monta en el dashboard desde la issue #525.
 
 No es un componente nuevo: reutiliza tal cual `CalendarioPartidosCard` de
 la vista Deportista (la issue lo pide "muy similar a proximosPartidos en la
@@ -518,7 +520,7 @@ resultados" de la vista Deportista, que es lo que pide la issue.
 
 Bloque "Últimos resultados" del nuevo dashboard de Entrenador
 (`components/entrenador/UltimosResultadosEntrenador.tsx`). Entrega aislada,
-igual que `ProximosPartidosEntrenador`: la monta la issue #525.
+igual que `ProximosPartidosEntrenador`: se monta en el dashboard desde la issue #525.
 
 No es un componente nuevo: reutiliza `CalendarioPartidosCard` con
 `soloResultados`, igual que Deportista. Lo que fija el envoltorio:
@@ -546,7 +548,7 @@ Mockup: `public/components/miSemanaEntrenador.png` (issue #533).
 Bloque "Mi semana" del nuevo dashboard de Entrenador
 (`components/entrenador/MiSemanaEntrenador.tsx`), a todo el ancho de la
 parte inferior; sustituye a "Accesos rápidos". Entrega aislada, igual que
-el resto de bloques de la épica #506: la monta la issue #525. No reutiliza
+el resto de bloques de la épica #506: se monta en el dashboard desde la issue #525. No reutiliza
 `MiSemanaCard` de Deportista: su anatomía (franja de estado por tipo, sin
 contador) es otra.
 
@@ -1627,3 +1629,31 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   defecto) ya estira cada una al aplicar el alto mínimo a la fila —
   dejando espacio en blanco al final en vez de encoger, mismo criterio que
   `filasMinimas` en la columna derecha.
+
+## Entrenador (épica #506)
+
+Dashboard `app/entrenador/page.tsx` (issue #525), mockup
+`public/Mocks/Staff/VentanaEntrenador_Desktop.png`. Monta los bloques de
+`components/entrenador/` sin cambiar su anatomía:
+
+* `PageHeader` "Hoy" (h1, `CalendarDays` 44px `text-club`), subtítulo "Tus
+  entrenamientos y partidos de hoy"; a la derecha, `CalendarDays` + fecha
+  larga y "Temporada X" en `text-club`. El saludo del mockup móvil es de la
+  issue #535.
+* Grid `lg:grid-cols-3`: columna izquierda (`lg:col-span-2`) con
+  `BloqueHoyEntrenador` y, debajo, `BloqueEquiposEntrenador` (dos columnas
+  `md:`: Mis equipos + Clasificación | Asistencia del equipo); columna
+  derecha con Mensaje del entrenador, Operaciones / Avisos, Próximos
+  partidos y Últimos resultados. `MiSemanaEntrenador` a todo el ancho al
+  final.
+* Cada columna es su propia caja (nunca filas compartidas con `row-span`,
+  ver §"Resumen (épica #377)"). Las alturas se igualan solo con CSS: el
+  grid estira las columnas y el último bloque de cada una (Clasificación,
+  Asistencia, Últimos resultados) se envuelve en `flex-1 [&>*]:flex-1` para
+  ocupar el sobrante — sin `ResizeObserver`, a diferencia de Resumen y
+  Deportista, porque aquí no hay filas que sincronizar entre columnas.
+* Navegación: sigue con TopTabs/BottomNav. El sidebar del mockup
+  (Inicio, Mi semana, Sesiones…) queda fuera de la #525 por decisión
+  explícita del usuario.
+* Por debajo de `lg` los bloques se apilan en el orden del DOM; el orden y
+  las pantallas propias del mockup móvil son de la issue #535.

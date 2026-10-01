@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import {
   obtenerEquiposEntrenador,
@@ -54,5 +55,9 @@ export async function guardarMensajeMultiequipo(datos: {
 }): Promise<ResultadoGuardarMensajeEquipo> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  return guardarMensajeEquipos(usuarioId, datos)
+  const resultado = await guardarMensajeEquipos(usuarioId, datos)
+  // Issue #525: la tarjeta del dashboard (/entrenador) recibe `comunicados`
+  // del servidor — sin esto seguiría mostrando el comunicado anterior.
+  if (resultado.ok) revalidatePath('/entrenador')
+  return resultado
 }

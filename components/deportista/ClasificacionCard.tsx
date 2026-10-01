@@ -171,12 +171,15 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
   }
 
   return (
-    <table className="w-full text-left font-body text-sm">
+    // table-fixed: con ancho automático, `truncate` no recorta y un nombre
+    // largo ensancha la columna Equipo hasta desbordar la tarjeta en móvil
+    // (detectado al montar el dashboard de Entrenador, issue #525).
+    <table className="w-full table-fixed text-left font-body text-sm">
       <thead>
         <tr className="font-body text-xs text-text-secondary">
           <th className="w-8 py-1.5 font-normal">Pos</th>
           <th className="py-1.5 font-normal">Equipo</th>
-          <th className="py-1.5 text-right font-normal">Pts</th>
+          <th className="w-10 py-1.5 text-right font-normal">Pts</th>
           <th className="w-10 py-1.5 text-right font-normal">PJ</th>
           <th className="w-10 py-1.5 text-right font-normal">PG</th>
           <th className="w-10 py-1.5 text-right font-normal">PP</th>

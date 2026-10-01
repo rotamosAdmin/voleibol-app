@@ -488,6 +488,33 @@ disponible bajo la cabecera de la tarjeta.
 
 ---
 
+## Dashboard del Entrenador (issue #525, épica #506)
+
+`/entrenador` monta en una sola pantalla los bloques de la épica (antes
+solo en `/design-system`), sobre `VentanaEntrenador_Desktop.png`:
+
+- Cabecera "Hoy" con la fecha y la temporada activa.
+- "Entrenamientos y partidos de hoy" (`BloqueHoyEntrenador`): misma lógica
+  que la antigua pantalla Hoy — sesiones fusionadas como una sola fila,
+  pastillas de reasignación, cancelar (`Trash2`) / deshacer, finalizados
+  ocultos por defecto ("Ver todo lo de hoy", `?todas=1`) y las sesiones
+  como segundo entrenador bajo demanda (`?segundo=1`, solo consulta,
+  mezcladas por hora con su pastilla "Lleva:").
+- Mensaje del entrenador (editable en Modal; al guardar se revalida
+  `/entrenador`) y Operaciones / Avisos (enlaza a `/admin/operaciones`, que
+  hoy solo abre para admin — decisión explícita del usuario, pendiente del
+  rediseño de su visibilidad).
+- Mis equipos, Clasificación y Asistencia del equipo, con el filtro de
+  equipo compartido solo entre ellos.
+- Próximos partidos y Últimos resultados de todos sus equipos.
+- Mi semana a todo el ancho, con cambio de semana sin recargar.
+
+La navegación sigue siendo TopTabs/BottomNav (el sidebar del mockup queda
+fuera, decisión explícita del usuario). El orden móvil del mockup es de la
+issue #535.
+
+---
+
 ## Cancelación de entrenamientos
 
 **Estado:** Implementado
