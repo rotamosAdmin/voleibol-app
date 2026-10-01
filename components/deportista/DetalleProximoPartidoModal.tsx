@@ -15,6 +15,8 @@ type DetalleProximoPartidoModalProps = {
   partido: ProximoPartidoDeportista
   estadoInicial?: EstadoAsistencia | null
   onCerrar: () => void
+  /** Issue #532: oculta "¿Asistirás?" (toggle + motivo + Guardar) — el entrenador ve el mismo detalle de solo lectura; ese guardado va a `/api/deportistas/asistencia` y no le corresponde. */
+  sinAsistencia?: boolean
 }
 
 /**
@@ -60,7 +62,7 @@ type DetalleProximoPartidoModalProps = {
  * de evento materializado. Issue #488 (sin mockup propio): con `jornada`
  * conocida, una fila más en "Información del partido" (icono `Hash`).
  */
-export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar }: DetalleProximoPartidoModalProps) {
+export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar, sinAsistencia }: DetalleProximoPartidoModalProps) {
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
   const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
@@ -219,52 +221,56 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>
 
-      <hr className="my-4 border-line" />
+      {!sinAsistencia && (
+        <>
+          <hr className="my-4 border-line" />
 
-      <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
+          <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
 
-      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
-        <button
-          type="button"
-          onClick={() => setEstado('confirmado')}
-          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
-            estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
-          }`}
-        >
-          <Check size={16} strokeWidth={2} aria-hidden="true" />
-          Sí asistiré
-        </button>
-        <button
-          type="button"
-          onClick={() => setEstado('rechazado')}
-          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
-            estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
-          }`}
-        >
-          <CircleX size={16} strokeWidth={2} aria-hidden="true" />
-          No puedo ir
-        </button>
-      </div>
+          <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
+            <button
+              type="button"
+              onClick={() => setEstado('confirmado')}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
+                estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
+              }`}
+            >
+              <Check size={16} strokeWidth={2} aria-hidden="true" />
+              Sí asistiré
+            </button>
+            <button
+              type="button"
+              onClick={() => setEstado('rechazado')}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
+                estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
+              }`}
+            >
+              <CircleX size={16} strokeWidth={2} aria-hidden="true" />
+              No puedo ir
+            </button>
+          </div>
 
-      <div className="mt-3">
-        <FormField label="Motivo (opcional)" htmlFor="motivo-asistencia-partido">
-          <textarea
-            id="motivo-asistencia-partido"
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            rows={2}
-            placeholder="Escribe un motivo…"
-            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
-      </div>
+          <div className="mt-3">
+            <FormField label="Motivo (opcional)" htmlFor="motivo-asistencia-partido">
+              <textarea
+                id="motivo-asistencia-partido"
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                rows={2}
+                placeholder="Escribe un motivo…"
+                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+              />
+            </FormField>
+          </div>
 
-      {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
-      {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
+          {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
+          {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
 
-      <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando} className="mt-4 w-full">
-        {guardando ? 'Guardando…' : 'Guardar'}
-      </PrimaryButton>
+          <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando} className="mt-4 w-full">
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </PrimaryButton>
+        </>
+      )}
     </Modal>
   )
 }

@@ -477,6 +477,40 @@ muestra su propio "Clasificación no disponible".
 
 ---
 
+## ProximosPartidosEntrenador
+
+Referencia:
+
+`../public/components/proximosPartidosEntrenador.png` (issue #532).
+
+Bloque "Próximos partidos" del nuevo dashboard de Entrenador
+(`components/entrenador/ProximosPartidosEntrenador.tsx`). Entrega aislada,
+igual que `ClasificacionEntrenador`: la monta la issue #525.
+
+No es un componente nuevo: reutiliza tal cual `CalendarioPartidosCard` de
+la vista Deportista (la issue lo pide "muy similar a proximosPartidos en la
+vista Deportista"), así que la fila (fecha rellena `bg-club/10`, "Equipo
+vs Rival", hora + instalación, badge de tipo) es la misma de
+`misProximosPartidos.png`. Lo que fija el envoltorio:
+
+* Cabecera: icono `CalendarDays` (regla de cabeceras con fechas) +
+  "Próximos partidos"; enlace "Ver todas" + `ChevronRight` (mismo icono
+  que "Ver todos" en Deportista).
+* 2 filas, como en el mockup; "Ver todas" abre
+  `DetalleCalendarioPartidosModal` con la temporada completa.
+* Partidos de todos los equipos del entrenador (principal o secundario),
+  en orden cronológico. Sin selector de equipo: no consume el filtro
+  compartido de Mis equipos/Asistencia/Clasificación.
+* Sin próximos partidos, cae a los resultados ya jugados, igual que en
+  Deportista (decisión explícita del usuario). Sin ninguno, el mismo
+  `EmptyState compacta` "Sin partidos".
+* El detalle de un partido futuro (desde la fila o desde "Ver todas") es
+  `DetalleProximoPartidoModal` sin el bloque "¿Asistirás?" (prop
+  `sinAsistencia`, decisión explícita del usuario): la asistencia es del
+  deportista, no del entrenador.
+
+---
+
 ## SessionCounter
 
 Contador de balones.

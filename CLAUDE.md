@@ -142,6 +142,13 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 Deportista; y `SelectorEquipoEntrenador` (selector del filtro compartido,
 extraído de `AsistenciaEquipoEntrenador` para no duplicarlo).
 
+Y, desde la issue #532 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`ProximosPartidosEntrenador` (bloque "Próximos partidos", en
+`components/entrenador/`) — envoltorio de `CalendarioPartidosCard` de
+Deportista con los partidos de todos los equipos, sin selector de equipo;
+detalle sin "¿Asistirás?" (`sinAsistencia`).
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:
