@@ -7,6 +7,9 @@ import {
   obtenerCalendarioPartidosDeportista,
   type PartidoCalendarioDeportista,
 } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { obtenerMiSemanaEntrenador, type MiSemanaEntrenador } from './obtenerMiSemanaEntrenador'
+import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 export type DashboardEntrenador = {
   equipos: EquipoConDetalleEntrenador[]
@@ -25,6 +28,12 @@ export type DashboardEntrenador = {
    * `asistencias_evento` como deportista.
    */
   proximosPartidos: PartidoCalendarioDeportista[]
+  /**
+   * Issue #533 (`MiSemanaEntrenador`): la semana actual. Las demás semanas
+   * (`‹`/`›`) las carga el propio bloque con la Server Action
+   * `cargarMiSemanaEntrenador`, sin recargar el dashboard.
+   */
+  miSemana: MiSemanaEntrenador
 }
 
 /**
@@ -46,13 +55,16 @@ export async function obtenerDashboardEntrenador(usuarioId: string): Promise<Das
   const equipos = await obtenerMisEquiposEntrenador(usuarioId)
   const equipoIds = equipos.map((e) => e.id)
 
-  const [eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos] = await Promise.all([
+  const inicioSemana = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+
+  const [eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos, miSemana] = await Promise.all([
     obtenerEventosHoyEntrenador(usuarioId),
     obtenerResumenAsistenciaEntrenador(equipoIds, usuarioId),
     obtenerClasificaciones(equipoIds, usuarioId),
     obtenerResultados(equipoIds, usuarioId),
     obtenerCalendarioPartidosDeportista(equipoIds, usuarioId),
+    obtenerMiSemanaEntrenador(equipoIds, inicioSemana, usuarioId),
   ])
 
-  return { equipos, eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos }
+  return { equipos, eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos, miSemana }
 }

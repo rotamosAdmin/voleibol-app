@@ -156,6 +156,12 @@ construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
 `soloResultados`, igual que Deportista, con los partidos jugados de todos
 los equipos; sin selector de equipo.
 
+Y, desde la issue #533 (feature, nuevo dashboard de Entrenador —
+construido en aislado como `BloqueHoyEntrenador`, lo monta la #525):
+`MiSemanaEntrenador` (bloque "Mi semana", en `components/entrenador/`) —
+sustituye a "Accesos rápidos"; detalle del día en un `Modal`, `‹`/`›`
+cambian de semana con una Server Action, sin recargar el dashboard.
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:
