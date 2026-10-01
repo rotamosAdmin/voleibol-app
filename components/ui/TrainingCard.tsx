@@ -40,9 +40,10 @@ type TrainingCardProps = {
    * `StatusBadge` opcional, siempre en la esquina superior derecha, junto
    * al icono de puntual en `disposicion="cuadrante"`. Un entrenamiento no
    * lo usa ahí (su estado no es información central en la vista semanal),
-   * pero un partido sí (issue #348): su catálogo de 6 estados no tiene
-   * equivalente visual en el resto de la tarjeta, a diferencia de
-   * `cancelada`.
+   * y un partido tampoco desde el bugfix #561 (antes sí, issue #348): en
+   * columnas estrechas la etiqueta se salía de la tarjeta, y un partido en
+   * el cuadrante ya tiene horario asignado — `cancelada` sigue cubriendo el
+   * único estado que cambia su lectura.
    */
   estadoBadge?: ReactNode
   /**

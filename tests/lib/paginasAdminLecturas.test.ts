@@ -337,7 +337,8 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
       PaginaCuadranteAdmin({ searchParams: Promise.resolve({ partidos: '1' }) })
     )
     expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(true)
-    expect(contieneTexto(elemento, 'Confirmado')).toBe(true)
+    // Bugfix #561: el estado del partido ya no se muestra en el cuadrante.
+    expect(contieneTexto(elemento, 'Confirmado')).toBe(false)
   })
 
   it('sin "Mostrar partidos" activo, el partido no aparece en el cuadrante', async () => {

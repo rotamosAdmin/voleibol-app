@@ -7,7 +7,6 @@ import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
-import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import {
   aMinutos,
@@ -19,7 +18,6 @@ import {
   entradasRecurrentesDelDia,
 } from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
-import StatusBadge from '@/components/ui/StatusBadge'
 import WeekGrid from '@/components/ui/WeekGrid'
 import TrainingCard from '@/components/ui/TrainingCard'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
@@ -325,11 +323,6 @@ export default async function PaginaCuadrante({
               esPuntual={e.tipo === 'puntual'}
               cancelada={esPartido ? e.estado === 'cancelado' : e.cancelada}
               motivoCancelacion={!esPartido && e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
-              estadoBadge={
-                esPartido ? (
-                  <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[e.estado] ?? e.estado} tono={TONO_ESTADO_PARTIDO[e.estado] ?? 'neutral'} />
-                ) : undefined
-              }
               acciones={
                 e.tipo === 'puntual' ? (
                   <BotonBorrarPuntual
