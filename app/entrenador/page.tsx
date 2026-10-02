@@ -310,12 +310,14 @@ export default async function PaginaEntrenador({
     ) : undefined
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeader
         titulo="Hoy"
         subtitulo="Tus entrenamientos y partidos de hoy"
-        tamanoTitulo="h1"
-        icono={<CalendarDays size={44} className="text-club" aria-hidden="true" />}
+        tamanoTitulo="h3"
+        tipografiaTitulo="texto"
+        sinSeparador
+        icono={<CalendarDays size={36} className="text-club" aria-hidden="true" />}
         acciones={
           <div className="text-right">
             <p className="flex items-center justify-end gap-2 font-body text-sm font-medium text-ink">
