@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OperacionesExplorer, { type OperacionRow } from '@/app/admin/operaciones/OperacionesExplorer'
-import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa } from '@/app/admin/operaciones/actions'
+import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa, guardarConfiguracionAlertas } from '@/app/admin/operaciones/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/operaciones/actions', () => ({
   resolverOperacionesEnMasa: vi.fn(),
   eliminarOperacionesEnMasa: vi.fn(),
+  guardarConfiguracionAlertas: vi.fn(),
 }))
 
 // Sin relación con lo que se prueba aquí (issue #336: el enlace "Criterios
@@ -60,6 +61,50 @@ describe('OperacionesExplorer — "Criterios de alerta" (issue #336)', () => {
 
     await usuario.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('OperacionesExplorer — "Configurar alertas" (feature #570)', () => {
+  it('no muestra el enlace fuera de la pestaña Alerta', () => {
+    render(<OperacionesExplorer operacionesIniciales={[OPERACION_ALERTA]} responsablesDisponibles={[]} error={null} />)
+
+    expect(screen.queryByRole('button', { name: /Configurar alertas/i })).not.toBeInTheDocument()
+  })
+
+  it('en la pestaña Alerta, abre el modal con el estado guardado de cada alerta', async () => {
+    const usuario = userEvent.setup()
+    render(
+      <OperacionesExplorer
+        operacionesIniciales={[OPERACION_ALERTA]}
+        responsablesDisponibles={[]}
+        error={null}
+        tipoInicial="alerta"
+        configuracionAlertas={[
+          { codigo: 'entrenamiento_insuficiente', activa: true },
+          { codigo: 'pagina_no_encontrada', activa: false },
+        ]}
+      />
+    )
+
+    await usuario.click(screen.getByRole('button', { name: /Configurar alertas/i }))
+
+    const dialogo = screen.getByRole('dialog', { name: 'Configurar alertas' })
+    expect(within(dialogo).getByRole('checkbox', { name: /Entrenamiento insuficiente/i })).toBeChecked()
+    expect(within(dialogo).getByRole('checkbox', { name: /Página no encontrada/i })).not.toBeChecked()
+  })
+
+  it('al reabrir tras guardar muestra lo guardado, sin esperar al refresh', async () => {
+    vi.mocked(guardarConfiguracionAlertas).mockResolvedValue({ ok: true })
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={[OPERACION_ALERTA]} responsablesDisponibles={[]} error={null} tipoInicial="alerta" />)
+
+    await usuario.click(screen.getByRole('button', { name: /Configurar alertas/i }))
+    await usuario.click(screen.getByRole('checkbox', { name: /Página no encontrada/i }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: /Configurar alertas/i }))
+    expect(screen.getByRole('checkbox', { name: /Página no encontrada/i })).not.toBeChecked()
   })
 })
 

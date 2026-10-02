@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera, Info, CheckCheck, Trash2 } from 'lucide-react'
+import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera, Info, CheckCheck, Trash2, Settings } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -18,6 +18,8 @@ import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa } from './actions'
 import ModalOperacion from './ModalOperacion'
 import ModalNuevaTarea from './ModalNuevaTarea'
 import ModalCriteriosAlerta from './ModalCriteriosAlerta'
+import ModalConfigurarAlertas from './ModalConfigurarAlertas'
+import type { ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 
 export type OperacionRow = {
   id: string
@@ -47,6 +49,8 @@ type OperacionesExplorerProps = {
   error: string | null
   /** Tipo preseleccionado desde `?tipo=` (issue #381: enlaces desde el Resumen). Se ignora si no es un tipo conocido. */
   tipoInicial?: string
+  /** Estado activa/inactiva de cada alerta automática (feature #570, modal "Configurar alertas"). */
+  configuracionAlertas?: ConfiguracionAlerta[]
 }
 
 const TODOS = 'todos'
@@ -120,7 +124,7 @@ function celdaTipo(op: OperacionRow) {
   )
 }
 
-export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error, tipoInicial }: OperacionesExplorerProps) {
+export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error, tipoInicial, configuracionAlertas = [] }: OperacionesExplorerProps) {
   const router = useRouter()
   const [tipo, setTipo] = useState<string>(tipoInicial && tipoInicial in TIPO_INFO ? tipoInicial : TODOS)
   // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
@@ -131,6 +135,11 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
   const [operacionSeleccionada, setOperacionSeleccionada] = useState<OperacionRow | null>(null)
   const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
   const [modalCriteriosAbierto, setModalCriteriosAbierto] = useState(false)
+  const [modalConfigurarAlertasAbierto, setModalConfigurarAlertasAbierto] = useState(false)
+  // Copia local (feature #570): reabrir el modal justo después de guardar,
+  // antes de que `router.refresh()` traiga las props nuevas, no debe
+  // mostrar el estado anterior.
+  const [configuracionAlertasActual, setConfiguracionAlertasActual] = useState(configuracionAlertas)
   const [seleccionadas, setSeleccionadas] = useState<string[]>([])
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
   const [procesandoMasivo, setProcesandoMasivo] = useState(false)
@@ -310,14 +319,24 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
       />
 
       {tipo === 'alerta' && (
-        <button
-          type="button"
-          onClick={() => setModalCriteriosAbierto(true)}
-          className="-mt-2 flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
-        >
-          <Info size={14} aria-hidden="true" />
-          Criterios de alerta
-        </button>
+        <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <button
+            type="button"
+            onClick={() => setModalCriteriosAbierto(true)}
+            className="flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
+          >
+            <Info size={14} aria-hidden="true" />
+            Criterios de alerta
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalConfigurarAlertasAbierto(true)}
+            className="flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
+          >
+            <Settings size={14} aria-hidden="true" />
+            Configurar alertas
+          </button>
+        </div>
       )}
 
       <FilterBar filtros={filtrosBarra} valores={filtros} onCambiar={(id, valor) => setFiltros((f) => ({ ...f, [id]: valor }))} resultados={operacionesFiltradas.length} />
@@ -423,6 +442,20 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
       {modalCriteriosAbierto && (
         <Modal titulo="Criterios de alerta" onCerrar={() => setModalCriteriosAbierto(false)}>
           <ModalCriteriosAlerta />
+        </Modal>
+      )}
+
+      {modalConfigurarAlertasAbierto && (
+        <Modal titulo="Configurar alertas" onCerrar={() => setModalConfigurarAlertasAbierto(false)}>
+          <ModalConfigurarAlertas
+            configuracionInicial={configuracionAlertasActual}
+            onCancelar={() => setModalConfigurarAlertasAbierto(false)}
+            onGuardado={(configuracion) => {
+              setConfiguracionAlertasActual(configuracion)
+              setModalConfigurarAlertasAbierto(false)
+              router.refresh()
+            }}
+          />
         </Modal>
       )}
     </div>

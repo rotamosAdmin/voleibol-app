@@ -4,6 +4,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
+import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 
@@ -259,6 +260,42 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
   }
 
   return { ok: true }
+}
+
+/**
+ * Guarda qué alertas automáticas están activas (feature #570, modal
+ * "Configurar alertas" de la pestaña Alerta). Upsert por `codigo` — una
+ * alerta sin fila cuenta como activa (`alertaActiva()`), así que crear la
+ * fila aquí si faltara no cambia nada salvo lo que el admin haya marcado.
+ * Solo afecta a la generación futura: no toca las filas ya creadas en
+ * "operaciones". Mismo patrón admin-only que el resto de la bandeja.
+ */
+export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAlerta[]): Promise<ResultadoOperaciones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (configuracion.some((c) => !esCodigoAlerta(c.codigo))) return { ok: false, error: 'Alerta desconocida' }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return false
+
+      for (const { codigo, activa } of configuracion) {
+        await client.query(
+          `insert into configuracion_alertas (codigo, activa, actualizado_por)
+           values ($1, $2, $3)
+           on conflict (club_id, codigo) do update
+             set activa = excluded.activa, actualizado_por = excluded.actualizado_por, actualizado_en = now()`,
+          [codigo, activa, usuarioId]
+        )
+      }
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
 }
 
 export async function obtenerHistorialOperacion(operacionId: string): Promise<HistorialResponsableOperacion[]> {

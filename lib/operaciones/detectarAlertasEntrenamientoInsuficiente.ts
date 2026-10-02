@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
 
 // Marcador fijo al principio de la descripción — es lo único que distingue
 // esta alerta de cualquier otra fila `operaciones.tipo = 'alerta'` que pueda
@@ -37,11 +38,16 @@ const AREA_RESPONSABLE = 'Dirección Técnica'
  * `obtenerSemanaEntrenamientos` recibe `inicioSemana`: quien llama decide
  * qué es "hoy", y los tests pueden fijar una fecha concreta sin depender de
  * qué día real sea al ejecutarse.
+ *
+ * Desactivable desde la bandeja (feature #570, `configuracion_alertas`):
+ * desactivada no genera nada nuevo; las ya generadas no se tocan.
  */
 export async function detectarAlertasEntrenamientoInsuficiente(
   client: PoolClient,
   hoy: string = fechaHoyEnZonaClub().fechaISO
 ): Promise<void> {
+  if (!(await alertaActiva(client, 'entrenamiento_insuficiente'))) return
+
   const lunes = lunesDeLaSemana(hoy)
   const ayer = sumarDias(hoy, -1)
 

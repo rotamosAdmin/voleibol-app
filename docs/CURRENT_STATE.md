@@ -1339,6 +1339,18 @@ detalle en lenguaje llano de cuándo salta y cuándo no
 decidir si el criterio (comparar contra el propio horario del equipo, sin
 ningún mínimo configurable aparte) le sirve o hace falta pedir un cambio.
 
+Al lado, desde la feature #570, un enlace "Configurar alertas" (icono
+`Settings`) abre otro `Modal` (`ModalConfigurarAlertas.tsx`) con una casilla
+por alerta automática (Entrenamiento insuficiente / Página no encontrada,
+catálogo en `lib/operaciones/configuracionAlertas.ts`). Guardar
+(`guardarConfiguracionAlertas()`, solo admin) persiste el estado en
+`configuracion_alertas`; cancelar o cerrar descarta los cambios. Una alerta
+desactivada deja de generarse: `detectarAlertasEntrenamientoInsuficiente()`
+y `registrarPaginaHuerfana()` comprueban `alertaActiva()` antes de
+insertar (la pantalla 404 se sigue mostrando igual). Las alertas ya
+generadas no se tocan y se siguen resolviendo o eliminando como el resto.
+Por defecto ambas están activas.
+
 Solicitud (issue #335) es el primer tipo que no crea un admin: solo
 entrenador o tutor puede enviarla (confirmado con el usuario — el análisis
 #239 no lo definía), desde una pantalla propia fuera de `/admin`

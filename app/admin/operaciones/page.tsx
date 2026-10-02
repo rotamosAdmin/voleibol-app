@@ -2,6 +2,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
+import { obtenerConfiguracionAlertas, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 /**
@@ -25,10 +26,11 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarEsAdmin(client))) {
-          return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'Solo un administrador puede ver esto' }
+          return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'Solo un administrador puede ver esto' }
         }
 
         await detectarAlertasEntrenamientoInsuficiente(client)
+        const configuracionAlertas = await obtenerConfiguracionAlertas(client)
 
         const { rows } = await client.query(
           `select
@@ -121,9 +123,9 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
             order by p.nombre`
         )
 
-        return { operaciones, responsables: responsablesRows, error: null as string | null }
+        return { operaciones, responsables: responsablesRows, configuracionAlertas, error: null as string | null }
       }, usuarioId)
-    : { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], error: 'No autenticado' }
+    : { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'No autenticado' }
 
-  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} tipoInicial={tipo} />
+  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} tipoInicial={tipo} configuracionAlertas={datos.configuracionAlertas} />
 }
