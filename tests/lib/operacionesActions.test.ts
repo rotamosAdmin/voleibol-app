@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, vi, beforeEach } from 'vitest'
 import {
   reasignarOperacion,
   obtenerHistorialOperacion,
   actualizarEstadoIncidencia,
   crearTarea,
   actualizarEstadoOperacion,
+  resolverOperacionesEnMasa,
+  eliminarOperacionesEnMasa,
 } from '@/app/admin/operaciones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -14,6 +16,27 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
+
+// Storage mockeado (mismo criterio que tests/lib/incidenciasActions.test.ts):
+// lo que se prueba es qué rutas pide borrar eliminarOperacionesEnMasa()
+// (issue #567), no el comportamiento de Storage en sí.
+const storageFrom = vi.fn()
+const storageRemove = vi.fn()
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: {
+      from: (bucket: string) => {
+        storageFrom(bucket)
+        return { remove: storageRemove }
+      },
+    },
+  }),
+}))
+
+beforeEach(() => {
+  storageFrom.mockReset()
+  storageRemove.mockReset().mockResolvedValue({ data: [], error: null })
+})
 
 // Feature #333 (Fase 4, análisis #239): bandeja central de Operaciones.
 // `historial_operaciones_responsable` existe desde la #331 sin ninguna
@@ -262,5 +285,126 @@ describe('actualizarEstadoOperacion', () => {
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoOperacion(randomUUID(), 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+async function crearTareaDePrueba(): Promise<string> {
+  const resultado = await accionComo('admin', () =>
+    crearTarea({ descripcion: 'Tarea de prueba acciones masivas', areaResponsable: 'Material', prioridad: null })
+  )
+  if (!resultado.ok) throw new Error(resultado.error)
+  limpieza.operacion(resultado.id)
+  return resultado.id
+}
+
+describe('resolverOperacionesEnMasa (issue #567)', () => {
+  it('un admin resuelve a la vez una incidencia y una tarea abiertas', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+    const tareaId = await crearTareaDePrueba()
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+
+    const resultado = await accionComo('admin', () => resolverOperacionesEnMasa([incidenciaId, tareaId]))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: incidencia } = await admin.from('incidencias').select('estado').eq('id', incidenciaId).single()
+    expect(incidencia?.estado).toBe('resuelta')
+
+    const { data: operaciones } = await admin
+      .from('operaciones')
+      .select('id, estado, resuelta_en, resuelta_por')
+      .in('id', [incidenciaId, tareaId])
+    expect(operaciones).toHaveLength(2)
+    for (const op of operaciones ?? []) {
+      expect(op.estado).toBe('resuelta')
+      expect(op.resuelta_en).not.toBeNull()
+      expect(op.resuelta_por).toBe(idAdmin)
+    }
+  })
+
+  it('no toca las que ya estaban resueltas (conserva su resuelta_en)', async () => {
+    const tareaId = await crearTareaDePrueba()
+    await accionComo('admin', () => actualizarEstadoOperacion(tareaId, 'resuelta'))
+    const { data: antes } = await admin.from('operaciones').select('resuelta_en').eq('id', tareaId).single()
+
+    const resultado = await accionComo('admin', () => resolverOperacionesEnMasa([tareaId]))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: despues } = await admin.from('operaciones').select('resuelta_en').eq('id', tareaId).single()
+    expect(despues?.resuelta_en).toBe(antes?.resuelta_en)
+  })
+
+  it('un entrenador (no admin) NO puede resolver en masa', async () => {
+    const tareaId = await crearTareaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => resolverOperacionesEnMasa([tareaId]))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('operaciones').select('estado').eq('id', tareaId).single()
+    expect(data?.estado).toBe('abierta')
+  })
+
+  it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => resolverOperacionesEnMasa([randomUUID()]))
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+  })
+})
+
+describe('eliminarOperacionesEnMasa (issue #567)', () => {
+  it('un admin elimina a la vez una incidencia (con su historial) y una tarea', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+    const tareaId = await crearTareaDePrueba()
+    await accionComo('admin', () => reasignarOperacion(incidenciaId, 'Material', null))
+
+    const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId, tareaId]))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: incidencias } = await admin.from('incidencias').select('id').eq('id', incidenciaId)
+    expect(incidencias).toHaveLength(0)
+    const { data: operaciones } = await admin.from('operaciones').select('id').in('id', [incidenciaId, tareaId])
+    expect(operaciones).toHaveLength(0)
+    const { data: historial } = await admin.from('historial_operaciones_responsable').select('id').eq('operacion_id', incidenciaId)
+    expect(historial).toHaveLength(0)
+
+    // Sin foto: no se llama a Storage.
+    expect(storageRemove).not.toHaveBeenCalled()
+  })
+
+  it('borra del bucket "incidencias" la foto de una incidencia eliminada', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+    await admin
+      .from('incidencias')
+      .update({ foto_url: 'https://proyecto.supabase.co/storage/v1/object/public/incidencias/usuario-1/foto%201.jpg' })
+      .eq('id', incidenciaId)
+
+    const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
+    expect(resultado).toEqual({ ok: true })
+
+    expect(storageFrom).toHaveBeenCalledWith('incidencias')
+    expect(storageRemove).toHaveBeenCalledWith(['usuario-1/foto 1.jpg'])
+  })
+
+  it('si Storage falla, la eliminación sigue siendo correcta', async () => {
+    storageRemove.mockRejectedValue(new Error('Storage caído'))
+    const incidenciaId = await crearOperacionDePrueba()
+    await admin
+      .from('incidencias')
+      .update({ foto_url: 'https://proyecto.supabase.co/storage/v1/object/public/incidencias/usuario-1/foto.jpg' })
+      .eq('id', incidenciaId)
+
+    const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('operaciones').select('id').eq('id', incidenciaId)
+    expect(data).toHaveLength(0)
+  })
+
+  it('un entrenador (no admin) NO puede eliminar en masa', async () => {
+    const tareaId = await crearTareaDePrueba()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => eliminarOperacionesEnMasa([tareaId]))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('operaciones').select('id').eq('id', tareaId)
+    expect(data).toHaveLength(1)
   })
 })

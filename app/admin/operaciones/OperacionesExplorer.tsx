@@ -2,7 +2,7 @@
 
 import { ReactNode, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera, Info } from 'lucide-react'
+import { TriangleAlert, ListChecks, Bell, Send, Inbox, Eye, Building2, Users, Flag, Camera, Info, CheckCheck, Trash2 } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -12,6 +12,9 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import { formatoFecha } from '@/lib/formatoFecha'
 import Modal from '@/components/ui/Modal'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa } from './actions'
 import ModalOperacion from './ModalOperacion'
 import ModalNuevaTarea from './ModalNuevaTarea'
 import ModalCriteriosAlerta from './ModalCriteriosAlerta'
@@ -128,6 +131,10 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
   const [operacionSeleccionada, setOperacionSeleccionada] = useState<OperacionRow | null>(null)
   const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
   const [modalCriteriosAbierto, setModalCriteriosAbierto] = useState(false)
+  const [seleccionadas, setSeleccionadas] = useState<string[]>([])
+  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
+  const [procesandoMasivo, setProcesandoMasivo] = useState(false)
+  const [errorMasivo, setErrorMasivo] = useState<string | null>(null)
 
   // Botón de alta solo con sentido en "Todas" o en la propia pestaña de
   // Tarea (issue #334): alerta (issue #336) sigue sin flujo de creación.
@@ -150,6 +157,31 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
       ),
     [operacionesIniciales, tipo, filtros, busqueda]
   )
+
+  // Acciones masivas (issue #567): solo cuentan las seleccionadas que
+  // siguen visibles con el tipo/filtros/búsqueda actuales — cambiar de
+  // filtro nunca deja aplicar una acción sobre filas que ya no se ven.
+  const operacionesSeleccionadas = useMemo(() => {
+    const ids = new Set(seleccionadas)
+    return operacionesFiltradas.filter((o) => ids.has(o.id))
+  }, [operacionesFiltradas, seleccionadas])
+  const idsSeleccionados = operacionesSeleccionadas.map((o) => o.id)
+  const incluyeAlertas = operacionesSeleccionadas.some((o) => o.tipo === 'alerta')
+
+  async function ejecutarMasivo(accion: (ids: string[]) => ReturnType<typeof resolverOperacionesEnMasa>) {
+    setProcesandoMasivo(true)
+    setErrorMasivo(null)
+    const resultado = await accion(idsSeleccionados)
+    setProcesandoMasivo(false)
+    setConfirmandoEliminar(false)
+
+    if (!resultado.ok) {
+      setErrorMasivo(resultado.error)
+      return
+    }
+    setSeleccionadas([])
+    router.refresh()
+  }
 
   const columnas: DataTableColumna<OperacionRow>[] = [
     { id: 'tipo', etiqueta: 'Tipo', ordenable: true, valorOrden: (o) => o.tipo, render: celdaTipo },
@@ -292,6 +324,33 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
 
       {error && <p className="text-sm font-body text-danger">No se han podido cargar las operaciones: {error}</p>}
 
+      {!error && operacionesSeleccionadas.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border border-line bg-surface px-4 py-3 md:flex-row md:items-center">
+          <p className="text-sm font-medium font-body text-ink">
+            {operacionesSeleccionadas.length} {operacionesSeleccionadas.length === 1 ? 'seleccionada' : 'seleccionadas'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 md:ml-auto">
+            <button
+              type="button"
+              onClick={() => setSeleccionadas([])}
+              disabled={procesandoMasivo}
+              className="px-2 text-sm font-medium font-body text-text-secondary hover:text-ink disabled:opacity-50"
+            >
+              Quitar selección
+            </button>
+            <SecondaryButton type="button" onClick={() => ejecutarMasivo(resolverOperacionesEnMasa)} disabled={procesandoMasivo} className="flex items-center gap-2">
+              <CheckCheck size={16} className="text-club" aria-hidden="true" />
+              Marcar resueltas
+            </SecondaryButton>
+            <SecondaryButton type="button" onClick={() => setConfirmandoEliminar(true)} disabled={procesandoMasivo} className="flex items-center gap-2">
+              <Trash2 size={16} className="text-danger" aria-hidden="true" />
+              <span className="text-danger">Eliminar</span>
+            </SecondaryButton>
+          </div>
+          {errorMasivo && <p className="text-sm font-body text-danger md:basis-full">{errorMasivo}</p>}
+        </div>
+      )}
+
       {!error && (
         <DataTable
           columnas={columnas}
@@ -299,6 +358,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
           claveFila={(o) => o.id}
           accionesPorFila={accionesFila}
           renderMobile={tarjetaMovil}
+          seleccion={{ seleccionadas: idsSeleccionados, onCambiar: setSeleccionadas, etiquetaFila: (o) => o.descripcion || TIPO_INFO[o.tipo].etiqueta }}
           estadoVacio={
             <EmptyState
               icono={<Inbox size={48} className="text-club" aria-hidden="true" />}
@@ -333,6 +393,30 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
               router.refresh()
             }}
           />
+        </Modal>
+      )}
+
+      {confirmandoEliminar && (
+        <Modal titulo="Eliminar operaciones" onCerrar={() => !procesandoMasivo && setConfirmandoEliminar(false)}>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm font-body text-ink">
+              ¿Eliminar {operacionesSeleccionadas.length === 1 ? '1 operación' : `${operacionesSeleccionadas.length} operaciones`}? Esta acción no se puede deshacer.
+            </p>
+            {incluyeAlertas && (
+              <p className="flex items-start gap-1.5 rounded-md bg-competicion/20 px-2 py-1.5 text-xs font-body text-ink">
+                <Bell size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                Las alertas de entrenamiento insuficiente de esta semana se vuelven a generar al recargar la bandeja si la condición se sigue cumpliendo. Para quitarlas de la bandeja, márcalas resueltas.
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" onClick={() => setConfirmandoEliminar(false)} disabled={procesandoMasivo}>
+                Cancelar
+              </SecondaryButton>
+              <PrimaryButton type="button" tono="peligro" onClick={() => ejecutarMasivo(eliminarOperacionesEnMasa)} disabled={procesandoMasivo}>
+                Eliminar
+              </PrimaryButton>
+            </div>
+          </div>
         </Modal>
       )}
 

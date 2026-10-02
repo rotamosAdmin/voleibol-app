@@ -623,7 +623,9 @@ Estados oficiales:
 
 * PrimaryButton
 * SecondaryButton
-* DangerButton
+* DangerButton — implementado como `PrimaryButton tono="peligro"`
+  (`bg-danger`, issue #567), no como componente aparte: confirmar una
+  acción destructiva (p. ej. eliminar) dentro de un `Modal`.
 
 ---
 
@@ -772,6 +774,15 @@ Características:
 * Ordenación
 * Acciones
 * Paginación
+* Selección múltiple opcional (issue #567, prop `seleccion`): casilla
+  `accent-club` al principio de cada fila y en la cabecera (marca todas las
+  filas, también las de otras páginas; indeterminada con selección
+  parcial). En móvil, casilla a la izquierda de cada tarjeta y
+  "Seleccionar todas" encima de la lista. Quien la monta guarda los ids y
+  muestra su propia barra de acciones (primer uso: Operaciones — caja
+  `border-line` con "N seleccionadas" y botones `SecondaryButton`; la acción
+  destructiva lleva `Trash2` y texto `text-danger`, y se confirma en un
+  `Modal` con `PrimaryButton tono="peligro"`).
 
 ---
 

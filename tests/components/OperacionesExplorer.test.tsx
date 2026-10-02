@@ -1,10 +1,17 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OperacionesExplorer, { type OperacionRow } from '@/app/admin/operaciones/OperacionesExplorer'
+import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa } from '@/app/admin/operaciones/actions'
 
+const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ refresh: routerRefresh, push: vi.fn() }),
+}))
+
+vi.mock('@/app/admin/operaciones/actions', () => ({
+  resolverOperacionesEnMasa: vi.fn(),
+  eliminarOperacionesEnMasa: vi.fn(),
 }))
 
 // Sin relación con lo que se prueba aquí (issue #336: el enlace "Criterios
@@ -67,5 +74,99 @@ describe('OperacionesExplorer — pestaña inicial desde la URL (issue #381)', (
     render(<OperacionesExplorer operacionesIniciales={[OPERACION_ALERTA]} responsablesDisponibles={[]} error={null} tipoInicial="cancelacion" />)
 
     expect(screen.getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('OperacionesExplorer — acciones masivas (issue #567)', () => {
+  const OPERACION_TAREA: OperacionRow = { ...OPERACION_ALERTA, id: 'op-2', tipo: 'tarea', descripcion: 'Revisar balones', contexto: 'Creada por Admin' }
+  const OPERACION_RESUELTA: OperacionRow = { ...OPERACION_ALERTA, id: 'op-3', tipo: 'tarea', estado: 'resuelta', descripcion: 'Ya hecha' }
+  const OPERACIONES = [OPERACION_ALERTA, OPERACION_TAREA, OPERACION_RESUELTA]
+
+  beforeEach(() => {
+    routerRefresh.mockReset()
+    vi.mocked(resolverOperacionesEnMasa).mockReset().mockResolvedValue({ ok: true })
+    vi.mocked(eliminarOperacionesEnMasa).mockReset().mockResolvedValue({ ok: true })
+  })
+
+  // La tabla (desktop) y las tarjetas (móvil) se montan a la vez y se
+  // ocultan por CSS — en jsdom están las dos, la primera es la de la tabla.
+  const casilla = (nombre: string) => screen.getAllByRole('checkbox', { name: nombre })[0]
+
+  it('sin selección no muestra la barra de acciones', () => {
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+    expect(screen.queryByRole('button', { name: /Marcar resueltas/ })).not.toBeInTheDocument()
+  })
+
+  it('"Seleccionar todas" solo marca las visibles con el filtro actual, y "Marcar resueltas" actúa sobre ellas', async () => {
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+
+    // Filtro por defecto: abiertas — la resuelta no entra.
+    await usuario.click(casilla('Seleccionar todas'))
+    expect(screen.getByText('2 seleccionadas')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: /Marcar resueltas/ }))
+    expect(resolverOperacionesEnMasa).toHaveBeenCalledWith(['op-1', 'op-2'])
+    expect(routerRefresh).toHaveBeenCalled()
+    expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument()
+  })
+
+  it('al cambiar de pestaña, la acción ya no incluye las seleccionadas que dejan de verse', async () => {
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+
+    await usuario.click(casilla('Seleccionar todas'))
+    await usuario.click(screen.getByRole('button', { name: 'Tarea' }))
+    expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+
+    await usuario.click(screen.getByRole('button', { name: /Marcar resueltas/ }))
+    expect(resolverOperacionesEnMasa).toHaveBeenCalledWith(['op-2'])
+  })
+
+  it('"Eliminar" pide confirmación y avisa si hay alertas; al confirmar, elimina', async () => {
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+
+    await usuario.click(casilla('Seleccionar todas'))
+    await usuario.click(screen.getByRole('button', { name: /Eliminar/ }))
+
+    const dialogo = screen.getByRole('dialog', { name: 'Eliminar operaciones' })
+    expect(within(dialogo).getByText(/¿Eliminar 2 operaciones\?/)).toBeInTheDocument()
+    expect(within(dialogo).getByText(/se vuelven a generar/)).toBeInTheDocument()
+    expect(eliminarOperacionesEnMasa).not.toHaveBeenCalled()
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }))
+    expect(eliminarOperacionesEnMasa).toHaveBeenCalledWith(['op-1', 'op-2'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('sin alertas en la selección no muestra el aviso; "Cancelar" no elimina nada', async () => {
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+
+    await usuario.click(casilla('Seleccionar Revisar balones'))
+    await usuario.click(screen.getByRole('button', { name: /Eliminar/ }))
+
+    const dialogo = screen.getByRole('dialog', { name: 'Eliminar operaciones' })
+    expect(within(dialogo).getByText(/¿Eliminar 1 operación\?/)).toBeInTheDocument()
+    expect(within(dialogo).queryByText(/se vuelven a generar/)).not.toBeInTheDocument()
+
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    expect(eliminarOperacionesEnMasa).not.toHaveBeenCalled()
+    expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+  })
+
+  it('si la acción falla, muestra el error y mantiene la selección', async () => {
+    vi.mocked(resolverOperacionesEnMasa).mockResolvedValue({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    const usuario = userEvent.setup()
+    render(<OperacionesExplorer operacionesIniciales={OPERACIONES} responsablesDisponibles={[]} error={null} />)
+
+    await usuario.click(casilla('Seleccionar Revisar balones'))
+    await usuario.click(screen.getByRole('button', { name: /Marcar resueltas/ }))
+
+    expect(screen.getByText('Solo un administrador puede hacer esto.')).toBeInTheDocument()
+    expect(screen.getByText('1 seleccionada')).toBeInTheDocument()
+    expect(routerRefresh).not.toHaveBeenCalled()
   })
 })
