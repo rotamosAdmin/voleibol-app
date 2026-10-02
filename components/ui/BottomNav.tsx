@@ -17,8 +17,8 @@ type BottomNavProps = {
 
 /**
  * Navegación inferior fija de móvil — ver docs/DESIGN.md §21. Sustituye a
- * TopTabs por debajo del breakpoint md; layout/AppLayout decide cuál de
- * las dos montar. Reutiliza la misma lógica de ruta activa que TopTabs
+ * TopTabs o al sidebar (Admin, y Entrenador desde la issue #565) por debajo
+ * del breakpoint md; layout/AppLayout decide cuál montar. Reutiliza la misma lógica de ruta activa que TopTabs
  * (useHrefActivo) para no duplicar estado de navegación.
  */
 // Columnas por nº de items — solo Entrenador usa 4 hoy (docs/DESIGN.md

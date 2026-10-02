@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-09-29
+**Última sincronización:** 2026-10-02
 
 **Versión del proyecto:** 0.1.0
 
@@ -361,7 +361,7 @@ provisional que había hasta ahora. Decisiones explícitas del usuario, fuera
 de los criterios de aceptación textuales de la issue: la navegación no
 cambia (`TopTabs`/`AppHeader` intactos) aunque `VistaJugador_Desktop.png`
 muestra un sidebar propio — no hay pantallas reales detrás de la mayoría de
-sus enlaces todavía, y el sidebar es exclusivo de Admin (CLAUDE.md). "Tus
+sus enlaces todavía, y el sidebar es exclusivo de Admin y Entrenador (CLAUDE.md, issue #565). "Tus
 próximos partidos" (2 filas) y "Últimos resultados" (todas, issue #488) son
 dos instancias de `CalendarioPartidosCard` sobre los mismos datos — nueva
 prop opcional `limite` (recorta la lista ya decidida entre
@@ -509,9 +509,13 @@ solo en `/design-system`), sobre `VentanaEntrenador_Desktop.png`:
 - Próximos partidos y Últimos resultados de todos sus equipos.
 - Mi semana a todo el ancho, con cambio de semana sin recargar.
 
-La navegación sigue siendo TopTabs/BottomNav (el sidebar del mockup queda
-fuera, decisión explícita del usuario). El orden móvil del mockup es de la
-issue #535.
+Navegación (issue #565): menú lateral (`AdminSidebar`, el mismo de Admin)
+en desktop/tablet, plegable con la hamburguesa de la cabecera, con las 7
+opciones que antes tenía el menú horizontal (Inicio, Cuadrante,
+Entrenamiento puntual, Partidos, Incidencia general, Solicitud, Mensaje al
+equipo); en móvil, `BottomNav` + "Más" sin cambios. El dashboard usa sus 3
+columnas desde 1280px; por debajo los bloques se apilan. El orden móvil del
+mockup es de la issue #535.
 
 ---
 

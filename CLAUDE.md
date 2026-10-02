@@ -39,10 +39,10 @@ aplicación deportiva editorial.
 - Radio máximo 8px.
 - Bordes visibles de 1px.
 - Sin sombras salvo modales y popovers.
-- Navegación mediante tabs con línea inferior en Entrenador; sidebar en
-  Admin (confirmado como parte del alcance del rediseño, no un tab más) en
-  desktop/tablet. En móvil (issue #321, épica #24) Admin usa `BottomNav` +
-  pantalla "Más", igual que Entrenador — el sidebar no aparece ahí.
+- Navegación mediante sidebar (`AdminSidebar`) en Admin y, desde la issue
+  #565, en Entrenador, en desktop/tablet; tabs con línea inferior solo en
+  Deportista/Familia. En móvil (issue #321, épica #24) Admin y Entrenador
+  usan `BottomNav` + pantalla "Más" — el sidebar no aparece ahí.
 - El verde identifica; el amarillo representa acciones de competición.
 
 ### Al crear una pantalla nueva
@@ -82,7 +82,9 @@ AdminPageHeader, SegmentTabs, FilterBar.
 
 Y, desde la issue #321 (épica #24, F-005.6 · Navegación responsive de
 Administración): `AdminSidebar` (ya no pendiente); `BottomNav` reutilizado
-tal cual en Admin (antes solo Entrenador).
+tal cual en Admin (antes solo Entrenador). Desde la issue #565,
+`AdminSidebar` se reutiliza tal cual también en Entrenador (sustituye a
+TopTabs en desktop/tablet).
 
 Y, desde la issue #379 (épica #377 · Reconstrucción de Resumen): `KpiCard`
 (tarjeta de indicador, primer uso en la fila de KPIs del nuevo Resumen).

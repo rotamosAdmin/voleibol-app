@@ -1,19 +1,30 @@
 import { redirect } from 'next/navigation'
-import { Home, CalendarDays, Zap, Ellipsis } from 'lucide-react'
+import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import AdminSidebar from '@/components/ui/AdminSidebar'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
 
-const TABS = [
-  { href: '/entrenador', label: 'Inicio' },
-  { href: '/entrenador/cuadrante', label: 'Cuadrante' },
-  { href: '/entrenador/puntual', label: 'Entrenamiento puntual' },
-  { href: '/entrenador/partido', label: 'Partidos' },
-  { href: '/entrenador/incidencia/nueva', label: 'Incidencia general' },
-  { href: '/entrenador/solicitud/nueva', label: 'Solicitud' },
-  { href: '/entrenador/mensaje', label: 'Mensaje al equipo' },
+// Menú lateral de desktop/tablet (issue #565, mockup
+// public/Mocks/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
+// reutiliza AdminSidebar tal cual (mismo tamaño de fila que Admin, decisión
+// explícita). Las opciones son las que ya tenía TopTabs, no las del mockup
+// (Mi semana, Sesiones, Comunicados… no tienen pantalla propia). Iconos: los
+// ya fijados en la app para cada concepto — Zap/TriangleAlert (CLAUDE.md),
+// Send (Solicitud, BloqueOperacionesAvisos) y Swords/MessageSquare (los de
+// /entrenador/mas) en vez de los del mockup, para no tener dos iconos por
+// concepto. La caja "Cambiar equipo" y la ilustración del mockup quedan
+// fuera (el filtro de equipo vive en BloqueEquiposEntrenador).
+const ENLACES = [
+  { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/puntual', label: 'Entrenamiento puntual', icon: <Zap size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/partido', label: 'Partidos', icon: <Swords size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/incidencia/nueva', label: 'Incidencia general', icon: <TriangleAlert size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/solicitud/nueva', label: 'Solicitud', icon: <Send size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/mensaje', label: 'Mensaje al equipo', icon: <MessageSquare size={20} strokeWidth={1.75} /> },
 ]
 
 // BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"
@@ -23,8 +34,8 @@ const TABS = [
 // Cuadrante (consulta diaria) y Entreno extra se quedan fijos; Partidos
 // (issue #347 — tampoco es una consulta diaria) e Incidencia general y
 // Solicitud (acciones puntuales de reporte, no de consulta) se mueven a
-// /entrenador/mas — a diferencia de TABS (desktop), que no tiene ese límite
-// de columnas y las lista todas directas. Zap es el mismo icono que ya
+// /entrenador/mas — a diferencia de ENLACES (sidebar de desktop), que no
+// tiene ese límite de columnas y las lista todas directas. Zap es el mismo icono que ya
 // identifica "entrenamiento puntual" en el resto de la app (docs/DESIGN.md
 // §16.1).
 //
@@ -60,7 +71,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
       nombreClub={club.nombre}
       nombre={nombre ?? undefined}
       acciones={<BotonCerrarSesion />}
-      tabs={TABS}
+      sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >
       {children}

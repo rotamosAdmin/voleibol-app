@@ -16,7 +16,9 @@ type AdminSidebarProps = {
 }
 
 /**
- * Sidebar de Administración — ver docs/DESIGN.md §6. Regla contractual:
+ * Sidebar de Administración — ver docs/DESIGN.md §6. Reutilizado tal cual
+ * por Entrenador desde la issue #565 (mismo componente y tamaño, sin
+ * variante propia). Regla contractual:
  * fondo blanco, separador derecho gris, elemento activo verde suave, nunca
  * sidebar oscuro.
  *
@@ -25,8 +27,12 @@ type AdminSidebarProps = {
  * `data-colapsado` y la clase `group/sidebar`, y aquí las etiquetas se
  * ocultan con `group-data-[colapsado=true]/sidebar:hidden` — así este
  * componente no necesita saber si está colapsado ni cruzar ese estado
- * desde `app/admin/layout.tsx` (Server Component) hasta `AppLayout`
+ * desde `app/admin/layout.tsx`/`app/entrenador/layout.tsx` (Server
+ * Components) hasta `AppLayout`
  * ('use client').
+ *
+ * Etiquetas largas ("Entrenamiento puntual", Entrenador — issue #565)
+ * pasan a dos líneas en vez de truncarse, decisión explícita del usuario.
  */
 export default function AdminSidebar({ items }: AdminSidebarProps) {
   const hrefActivo = useHrefActivo(items.map((item) => item.href))
@@ -46,7 +52,7 @@ export default function AdminSidebar({ items }: AdminSidebarProps) {
                 }`}
               >
                 <span className="shrink-0">{item.icon}</span>
-                <span className="truncate group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
+                <span className="min-w-0 leading-tight group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
               </Link>
             </li>
           )

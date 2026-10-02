@@ -140,14 +140,15 @@ Contiene:
 * Nombre del club
 * Notificaciones
 * Perfil
-* Botón hamburguesa (`Menu`, junto al escudo) — solo en Administración,
-  solo desktop/tablet: pliega/expande `AdminSidebar` (ver más abajo). No
-  aparece en móvil (Admin no muestra sidebar ahí) ni en Entrenador (no
-  tiene sidebar en ningún breakpoint).
+* Botón hamburguesa (`Menu`, junto al escudo) — en Administración y, desde
+  la issue #565, en Entrenador; solo desktop/tablet: pliega/expande
+  `AdminSidebar` (ver más abajo). No aparece en móvil (ahí no hay sidebar)
+  ni en Deportista/Familia (siguen con TopTabs).
 
 ## TopNavigation
 
-Menú horizontal del entrenador.
+Menú horizontal de Deportista y Familia (Entrenador lo usaba hasta la issue
+#565, que lo sustituyó por `AdminSidebar` en desktop/tablet).
 
 Fondo blanco.
 
@@ -166,7 +167,16 @@ Cuatro elementos:
 
 ## AdminSidebar
 
-Sidebar claro de administración.
+Sidebar claro de administración. Reutilizado tal cual en Entrenador desde
+la issue #565 (mockup `public/Mocks/Staff/VentanaEntrenador_Desktop.png`),
+mismo componente y mismo tamaño de fila que en Admin — sin variante propia.
+Opciones de Entrenador: las 7 que tenía TopTabs (Inicio `Home`, Cuadrante
+`CalendarDays`, Entrenamiento puntual `Zap`, Partidos `Swords`, Incidencia
+general `TriangleAlert`, Solicitud `Send`, Mensaje al equipo
+`MessageSquare`), no las del mockup; Partidos y Mensaje usan los iconos ya
+fijados en `/entrenador/mas`, no los del mockup. La caja "Cambiar equipo" y
+la ilustración inferior del mockup quedan fuera (decisión explícita del
+usuario). Etiquetas largas pasan a dos líneas en vez de truncarse.
 
 **Regla contractual:**
 
@@ -182,7 +192,8 @@ separador y estado activo que expandido, nunca un tercer estilo. No hay
 mockup que cubra este estado; es una decisión de implementación, no
 contractual.
 
-**Móvil (`<768px`):** no se muestra — Admin usa `BottomNav` (Inicio /
+**Móvil (`<768px`):** no se muestra ni en Admin ni en Entrenador (que
+sigue con su `BottomNav` + "Más", sin cambios) — Admin usa `BottomNav` (Inicio /
 Personas / Temporadas / Más, issue #362 — Temporadas sustituye a Equipos,
 que dejó de ser una sección propia de Administración) igual que Entrenador.
 Ver "Más" más abajo.
@@ -1604,7 +1615,7 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `TopTabs` cambian en esta issue, aunque `VistaJugador_Desktop.png` muestra
   un sidebar propio de Deportista — la mayoría de sus enlaces (Partidos, Mi
   perfil, Ajustes) no tienen pantalla real todavía y el sidebar es exclusivo
-  de Admin (CLAUDE.md). Responsive de detalle (orden/breakpoints de móvil)
+  de Admin y Entrenador (CLAUDE.md, issue #565). Responsive de detalle (orden/breakpoints de móvil)
   queda para la #446.
 
 * Issue #510: se retira `AccesosRapidosCard` de la columna izquierda (sus
@@ -1652,7 +1663,7 @@ Dashboard `app/entrenador/page.tsx` (issue #525), mockup
   entre bloques). Subtítulo "Tus entrenamientos y partidos de hoy"; a la
   derecha, `CalendarDays` + fecha larga y "Temporada X" en `text-club`. El saludo del mockup móvil es de la
   issue #535.
-* Grid `lg:grid-cols-3`: columna izquierda (`lg:col-span-2`) con
+* Grid `xl:grid-cols-3`: columna izquierda (`xl:col-span-2`) con
   `BloqueHoyEntrenador` y, debajo, `BloqueEquiposEntrenador` (dos columnas
   `md:`: Mis equipos + Clasificación | Asistencia del equipo); columna
   derecha con Mensaje del entrenador, Operaciones / Avisos, Próximos
@@ -1664,8 +1675,8 @@ Dashboard `app/entrenador/page.tsx` (issue #525), mockup
   Asistencia, Últimos resultados) se envuelve en `flex-1 [&>*]:flex-1` para
   ocupar el sobrante — sin `ResizeObserver`, a diferencia de Resumen y
   Deportista, porque aquí no hay filas que sincronizar entre columnas.
-* Navegación: sigue con TopTabs/BottomNav. El sidebar del mockup
-  (Inicio, Mi semana, Sesiones…) queda fuera de la #525 por decisión
-  explícita del usuario.
-* Por debajo de `lg` los bloques se apilan en el orden del DOM; el orden y
+* Navegación: `AdminSidebar` en desktop/tablet (issue #565, ver §6
+  AdminSidebar), `BottomNav` en móvil.
+* Por debajo de `xl` (tablet incluido: con el sidebar, 1024px no dan para
+  3 columnas — issue #565) los bloques se apilan en el orden del DOM; el orden y
   las pantallas propias del mockup móvil son de la issue #535.

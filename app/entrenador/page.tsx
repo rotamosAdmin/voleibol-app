@@ -59,15 +59,18 @@ type SesionHoy = {
  * Dashboard del Entrenador (issue #525, épica #506) — monta en una sola
  * pantalla los bloques construidos en aislado en `components/entrenador/`
  * (#526-#533, #547), sobre el mockup `VentanaEntrenador_Desktop.png`
- * (`public/Mocks/Staff`). La navegación (TopTabs) no cambia: el sidebar del
- * mockup queda fuera de esta issue, decisión explícita del usuario.
+ * (`public/Mocks/Staff`). El sidebar del mockup llegó después, con la
+ * issue #565 (app/entrenador/layout.tsx).
  *
  * Composición: columna izquierda (2/3) con Hoy y, debajo, la zona de
  * equipos (Mis equipos + Clasificación | Asistencia, con su filtro
  * compartido); columna derecha con Mensaje, Operaciones, Próximos partidos
  * y Últimos resultados; Mi semana a todo el ancho al final. Cada columna es
- * su propia caja (docs/DESIGN.md §"Resumen (épica #377)"). El orden y las
- * pantallas móviles del mockup son de la issue #535.
+ * su propia caja (docs/DESIGN.md §"Resumen (épica #377)"). Las 3 columnas
+ * arrancan en `xl` (desktop, ≥1280px), no en `lg`: con el sidebar (issue
+ * #565) el ancho útil de un tablet de 1024px no da para ellas y por debajo
+ * se apilan. El orden y las pantallas móviles del mockup son de la issue
+ * #535.
  *
  * El bloque Hoy conserva toda la lógica que ya tenía esta página
  * (fusionadas, reasignaciones, cancelar/deshacer, `?todas=1` para ver los
@@ -329,8 +332,8 @@ export default async function PaginaEntrenador({
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
           <BloqueHoyEntrenador entradas={entradasHoy} pie={pieHoy} />
           <BloqueEquiposEntrenador
             equipos={dashboard.equipos}
