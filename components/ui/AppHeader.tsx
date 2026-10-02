@@ -14,9 +14,10 @@ type AppHeaderProps = {
    */
   onNotificaciones?: () => void
   /**
-   * Pliega/expande el `AdminSidebar` (issue #321) — solo lo pasa
-   * `AppLayout` cuando hay `sidebar`, y solo tiene sentido en
-   * desktop/tablet (oculto en móvil, donde Admin no muestra sidebar).
+   * Pliega/expande el `AdminSidebar` (issue #321; también en Entrenador
+   * desde la issue #565) — solo lo pasa `AppLayout` cuando hay `sidebar`,
+   * y solo tiene sentido en desktop/tablet (oculto en móvil, donde no se
+   * muestra sidebar).
    */
   onToggleSidebar?: () => void
 }

@@ -24,16 +24,17 @@ type AppLayoutProps = {
   tabs?: Tab[]
   /**
    * Accesos de BottomNav (ver docs/DESIGN.md §21) — misma navegación que
-   * `tabs`, pero con la etiqueta corta e icono que exige el espacio de una
-   * columna de móvil. No es una alternativa a `tabs`: ambas se pasan
-   * juntas para la misma sección (Entrenador) y AppLayout decide cuál
-   * mostrar según el breakpoint (`md`), por CSS y no por JS — igual que ya
-   * hace WeekGrid con WeekGridDesktop/WeekGridMobile — para no parpadear
-   * al hidratar.
+   * `tabs`/`sidebar`, pero con la etiqueta corta e icono que exige el
+   * espacio de una columna de móvil. No es una alternativa a ellos: se
+   * pasan juntos para la misma sección (Admin y Entrenador con `sidebar`)
+   * y AppLayout decide cuál mostrar según el breakpoint (`md`), por CSS y
+   * no por JS — igual que ya hace WeekGrid con
+   * WeekGridDesktop/WeekGridMobile — para no parpadear al hidratar.
    */
   tabsMobile?: TabMobile[]
   /**
-   * Navegación lateral del panel de Administrador — ver docs/DESIGN.md §9.
+   * Navegación lateral de Administrador y, desde la issue #565, de
+   * Entrenador — ver docs/DESIGN.md §9.
    * Desktop/tablet: sidebar plegable (issue #321), nunca TopTabs. Móvil:
    * ya no es excluyente con `tabsMobile` — el sidebar se oculta y
    * `tabsMobile` monta BottomNav, igual que Entrenador (antes Admin no
