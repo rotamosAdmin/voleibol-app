@@ -11,6 +11,11 @@ import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
 // La migración 1789579454309_corregir-listado-publico-buckets-storage la
 // retira — este fichero protege que (a) servir por URL pública sigue
 // funcionando y (b) listar ya no revela los objetos.
+//
+// Desde la techdebt #574 (épica #572, Compliance RGPD) solo se cubre
+// `incidencias`: la foto de persona se retiró y el bucket `personas` se
+// borra a mano (fuera de las migraciones), así que no debe darse por hecho
+// que exista.
 
 function clienteAnonimo() {
   return createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY)
@@ -25,7 +30,7 @@ afterAll(async () => {
   }
 })
 
-describe.each(['incidencias', 'personas'])('bucket público "%s" (issue #308)', (bucket) => {
+describe.each(['incidencias'])('bucket público "%s" (issue #308)', (bucket) => {
   it('un objeto subido por el service role sigue siendo accesible por su URL pública', async () => {
     const nombre = `${randomUUID()}.txt`
     const ruta = `${CARPETA_PRUEBA}/${nombre}`

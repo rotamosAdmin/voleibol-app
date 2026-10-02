@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
-import { actualizarDatosPersona, alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona, subirFotoPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from '@/app/admin/personas/actions'
 // DataTable monta a la vez la tabla de escritorio y las tarjetas de móvil
 // (ocultas por CSS, no por JS — docs/DESIGN.md, mismo patrón que
 // WeekGridDesktop/WeekGridMobile), así que jsdom (que no aplica `hidden
@@ -37,7 +37,6 @@ vi.mock('@/app/admin/personas/actions', () => ({
   alternarActivoPersona: vi.fn(),
   alternarActivoFamilia: vi.fn(),
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
-  subirFotoPersona: vi.fn(),
 }))
 
 vi.mock('@/app/admin/personas/FormularioEntrenador', () => ({
@@ -58,7 +57,6 @@ const ENTRENADORES: Entrenador[] = [
     dni: null,
     email_contacto: null,
     direccion: null,
-    foto_url: null,
     email: 'roberto@test.local',
     username: null,
     activo: true,
@@ -74,7 +72,6 @@ const ENTRENADORES: Entrenador[] = [
     dni: null,
     email_contacto: null,
     direccion: null,
-    foto_url: null,
     email: 'laura@test.local',
     username: null,
     activo: false,
@@ -93,7 +90,6 @@ const DEPORTISTAS: Deportista[] = [
     dni: null,
     email_contacto: null,
     direccion: null,
-    foto_url: null,
     email: 'lucia@test.local',
     username: null,
     activo: true,
@@ -145,7 +141,6 @@ beforeEach(() => {
   vi.mocked(alternarActivoPersona).mockReset()
   vi.mocked(alternarActivoFamilia).mockReset()
   vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockReset()
-  vi.mocked(subirFotoPersona).mockReset()
 })
 
 describe('PersonasExplorer — pestañas', () => {

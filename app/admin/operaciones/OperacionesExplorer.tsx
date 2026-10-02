@@ -260,7 +260,6 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
     return (
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales={info.etiqueta.slice(0, 2).toUpperCase()}
         estadoLabel={op.estado === 'abierta' ? 'Abierta' : 'Resuelta'}
         tono={op.estado === 'abierta' ? 'advertencia' : 'exito'}

@@ -7,7 +7,6 @@ describe('PersonHeader', () => {
   it('muestra los datos deportivos cuando se pasan (deportista)', () => {
     render(
       <PersonHeader
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         activo
@@ -31,7 +30,6 @@ describe('PersonHeader', () => {
   it('no rompe sin datos deportivos (entrenador)', () => {
     render(
       <PersonHeader
-        foto={null}
         iniciales="DR"
         estadoLabel="Activo"
         activo
@@ -47,7 +45,6 @@ describe('PersonHeader', () => {
   it('la fila de Equipo navega con equipoHref, el resto no lleva enlace de navegación', () => {
     render(
       <PersonHeader
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         activo
@@ -66,11 +63,21 @@ describe('PersonHeader', () => {
 
   it('sin equipoHref, el equipo se muestra como texto plano', () => {
     render(
-      <PersonHeader foto={null} iniciales="SV" estadoLabel="Activa" activo nombre="Sofía Vargas" equipoNombre="Alevín B" />
+      <PersonHeader iniciales="SV" estadoLabel="Activa" activo nombre="Sofía Vargas" equipoNombre="Alevín B" />
     )
 
     expect(screen.queryByRole('link', { name: /Alevín B/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('Alevín B').length).toBeGreaterThan(0)
+  })
+
+  // Techdebt #574 (épica #572, Compliance RGPD): la foto de persona se
+  // retiró por minimización de datos — el avatar solo muestra iniciales.
+  it('el avatar muestra solo las iniciales, sin imagen ni botón de cambiar foto', () => {
+    const { container } = render(<PersonHeader iniciales="SV" estadoLabel="Activa" activo nombre="Sofía Vargas" />)
+
+    expect(screen.getByText('SV')).toBeInTheDocument()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.queryByRole('button', { name: /cambiar foto/i })).not.toBeInTheDocument()
   })
 
   it('llama a onEditar y onMenu al pulsar sus botones', async () => {
@@ -79,7 +86,6 @@ describe('PersonHeader', () => {
     const onMenu = vi.fn()
     render(
       <PersonHeader
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         activo

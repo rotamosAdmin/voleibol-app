@@ -14,7 +14,7 @@ export default async function PaginaPersonas() {
         }
 
         const { rows: entrenadores } = await client.query<Entrenador>(
-          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
                   u.email, u.username, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas,
@@ -36,7 +36,7 @@ export default async function PaginaPersonas() {
         )
 
         const { rows: deportistas } = await client.query<Deportista>(
-          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion, p.foto_url,
+          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
                   u.email, u.username, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.categorias, '{}') as categorias,

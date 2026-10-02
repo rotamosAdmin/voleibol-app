@@ -26,7 +26,6 @@ export type DatosFichaDeportista = {
     dni: string | null
     email_contacto: string | null
     direccion: string | null
-    foto_url: string | null
     fecha_nacimiento: string | null
     activo: boolean
     ultimo_login_en: string | null
@@ -110,7 +109,6 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
       </Link>
 
       <PersonHeader
-        foto={deportista.foto_url}
         iniciales={iniciales(deportista.nombre)}
         estadoLabel={deportista.activo ? 'Activo' : 'Inactivo'}
         activo={deportista.activo}

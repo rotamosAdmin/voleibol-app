@@ -588,9 +588,7 @@ export default function PaginaDesignSystem() {
         <section className="flex flex-col gap-4">
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">PersonHeader</h2>
           <PersonHeader
-            foto={null}
             iniciales="SV"
-            onCambiarFoto={() => {}}
             estadoLabel="Activa"
             activo
             nombre="Sofía Vargas"
@@ -608,7 +606,6 @@ export default function PaginaDesignSystem() {
             onMenu={() => {}}
           />
           <PersonHeader
-            foto={null}
             iniciales="DR"
             estadoLabel="Activo"
             activo
@@ -627,7 +624,6 @@ export default function PaginaDesignSystem() {
             <div className="w-full max-w-2xl">
               <DataCard
                 variante="completa"
-                foto={null}
                 iniciales="SV"
                 estadoLabel="Activa"
                 tono="exito"
@@ -652,7 +648,6 @@ export default function PaginaDesignSystem() {
             <div className="w-full max-w-xs">
               <DataCard
                 variante="compacta"
-                foto={null}
                 iniciales="SV"
                 estadoLabel="Activa"
                 tono="exito"
@@ -667,7 +662,7 @@ export default function PaginaDesignSystem() {
               />
             </div>
             <div className="w-full max-w-xs">
-              <DataCard variante="pequena" foto={null} iniciales="SV" estadoLabel="Activa" tono="exito" nombre="Sofía Vargas" subtitulo="Alevín B · 12 años" href="#" />
+              <DataCard variante="pequena" iniciales="SV" estadoLabel="Activa" tono="exito" nombre="Sofía Vargas" subtitulo="Alevín B · 12 años" href="#" />
             </div>
           </div>
         </section>

@@ -8,7 +8,6 @@ describe('DataCard — completa', () => {
   it('muestra identidad, contacto, datos y familia', () => {
     render(
       <DataCard
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         tono="exito"
@@ -31,7 +30,7 @@ describe('DataCard — completa', () => {
   })
 
   it('no rompe sin ningún campo opcional', () => {
-    render(<DataCard foto={null} iniciales="DR" estadoLabel="Activo" nombre="Daniel Ruiz" />)
+    render(<DataCard iniciales="DR" estadoLabel="Activo" nombre="Daniel Ruiz" />)
 
     expect(screen.getByText('Daniel Ruiz')).toBeInTheDocument()
     expect(screen.queryByText('Información adicional')).not.toBeInTheDocument()
@@ -45,7 +44,6 @@ describe('DataCard — completa', () => {
     const onMenu = vi.fn()
     render(
       <DataCard
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         nombre="Sofía Vargas"
@@ -67,7 +65,7 @@ describe('DataCard — completa', () => {
   })
 
   it('sin onVerFicha/onEditar/onEliminar, no muestra la fila de acciones', () => {
-    render(<DataCard foto={null} iniciales="SV" estadoLabel="Activa" nombre="Sofía Vargas" />)
+    render(<DataCard iniciales="SV" estadoLabel="Activa" nombre="Sofía Vargas" />)
     expect(screen.queryByRole('button', { name: /Ver ficha/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Editar/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument()
@@ -79,7 +77,6 @@ describe('DataCard — compacta', () => {
     render(
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         nombre="Sofía Vargas"
@@ -97,7 +94,7 @@ describe('DataCard — compacta', () => {
   })
 
   it('sin href, no navega y no hay acciones de completa', () => {
-    render(<DataCard variante="compacta" foto={null} iniciales="SV" estadoLabel="Activa" nombre="Sofía Vargas" />)
+    render(<DataCard variante="compacta" iniciales="SV" estadoLabel="Activa" nombre="Sofía Vargas" />)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
@@ -105,7 +102,6 @@ describe('DataCard — compacta', () => {
     render(
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         nombre="Sofía Vargas"
@@ -117,11 +113,10 @@ describe('DataCard — compacta', () => {
 })
 
 describe('DataCard — pequena', () => {
-  it('muestra solo foto, nombre, estado y subtítulo, sin datos', () => {
+  it('muestra solo avatar, nombre, estado y subtítulo, sin datos', () => {
     render(
       <DataCard
         variante="pequena"
-        foto={null}
         iniciales="SV"
         estadoLabel="Activa"
         nombre="Sofía Vargas"

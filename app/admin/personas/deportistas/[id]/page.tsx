@@ -14,7 +14,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
 
     const { rows: deportistaRows } = await client.query(
       `select u.id, p.id as persona_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
-              p.direccion, p.foto_url, p.fecha_nacimiento,
+              p.direccion, p.fecha_nacimiento,
               u.email, u.username, u.activo, u.ultimo_login_en
          from usuarios u
          join personas p on p.id = u.persona_id
@@ -106,7 +106,6 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         dni: deportista.dni as string | null,
         email_contacto: deportista.email_contacto as string | null,
         direccion: deportista.direccion as string | null,
-        foto_url: deportista.foto_url as string | null,
         fecha_nacimiento: deportista.fecha_nacimiento as string | null,
         activo: deportista.activo as boolean,
         ultimo_login_en: deportista.ultimo_login_en as string | null,

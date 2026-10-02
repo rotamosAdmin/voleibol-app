@@ -1085,9 +1085,9 @@ Familias:
   antes), usuario/contraseña (sin email, contraseña inicial fija forzada a
   cambiar en el primer login) o ambos
 - Editar nombre/email de login/nombre de usuario/teléfono/DNI/email de
-  contacto/dirección, subir foto de perfil (issue #280 — bucket de Storage
-  `personas`, mismo patrón server-side que las fotos de incidencias),
-  activar/desactivar perfiles y reenviar el enlace de restablecimiento de
+  contacto/dirección (la subida de foto de perfil de la issue #280 se
+  retiró en la techdebt #574 por minimización de datos — los avatares de
+  `PersonHeader`/`DataCard` muestran solo iniciales), activar/desactivar perfiles y reenviar el enlace de restablecimiento de
   contraseña (solo si tiene email — issue #502), para Entrenadores y
   Deportistas. El email de login (`usuarios.email`) y el de contacto
   (`personas.email`) son campos distintos: el de login es único (valida

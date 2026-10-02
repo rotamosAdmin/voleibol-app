@@ -1,11 +1,9 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
-import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 
 export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
@@ -86,47 +84,6 @@ export async function actualizarDatosPersona(
       mensaje = 'La cuenta necesita al menos un email o un nombre de usuario para poder entrar.'
     }
     return { ok: false, error: mensaje }
-  }
-}
-
-/**
- * Foto de perfil de persona (issue #280). Sube a Storage vía service role
- * antes de tocar la base de datos — mismo motivo que `crearIncidencia()`
- * (sub-issue 120.5, issue #181): la policy de INSERT de `storage.objects`
- * exige `auth.role() = 'authenticated'`, inalcanzable para el cliente del
- * navegador.
- */
-export async function subirFotoPersona(id: string, foto: File): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-
-  const supabaseAdmin = crearClienteSupabaseAdmin()
-  const extension = foto.name.split('.').pop()
-  const ruta = `${id}/${randomUUID()}.${extension}`
-  const { error: errorSubida } = await supabaseAdmin.storage.from('personas').upload(ruta, foto)
-
-  if (errorSubida) {
-    return { ok: false, error: 'No se ha podido subir la foto: ' + errorSubida.message }
-  }
-
-  const fotoUrl = supabaseAdmin.storage.from('personas').getPublicUrl(ruta).data.publicUrl
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
-
-      await client.query(
-        `update personas set foto_url = $1
-           from usuarios where usuarios.persona_id = personas.id and usuarios.id = $2`,
-        [fotoUrl, id]
-      )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar la foto: ' + (error as Error).message }
   }
 }
 

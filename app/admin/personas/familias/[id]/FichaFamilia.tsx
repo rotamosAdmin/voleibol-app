@@ -122,7 +122,6 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
       </Link>
 
       <PersonHeader
-        foto={null}
         iniciales={iniciales(familia.nombre)}
         estadoLabel={familia.activo ? 'Activa' : 'Inactiva'}
         activo={familia.activo}
@@ -144,7 +143,6 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
           renderMobile={(t) => (
             <DataCard
               variante="compacta"
-              foto={null}
               iniciales={iniciales(t.nombre)}
               estadoLabel={t.esContactoPrincipal ? 'Principal' : 'Tutor'}
               tono={t.esContactoPrincipal ? 'exito' : 'neutral'}

@@ -2032,8 +2032,7 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "telefono" "text",
     "dni" "text",
     "email" "text",
-    "direccion" "text",
-    "foto_url" "text"
+    "direccion" "text"
 );
 
 

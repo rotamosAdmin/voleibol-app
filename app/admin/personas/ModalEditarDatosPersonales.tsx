@@ -1,11 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Camera, X } from 'lucide-react'
+import { useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { actualizarDatosPersona, subirFotoPersona } from './actions'
+import { actualizarDatosPersona } from './actions'
 
 type PersonaEditable = {
   id: string
@@ -39,10 +38,8 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   const [dni, setDni] = useState(persona.dni ?? '')
   const [emailContacto, setEmailContacto] = useState(persona.email_contacto ?? '')
   const [direccion, setDireccion] = useState(persona.direccion ?? '')
-  const [foto, setFoto] = useState<File | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const previsualizacionFoto = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto])
 
   async function guardar() {
     if (!nombre.trim()) {
@@ -54,15 +51,6 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
       return
     }
     setGuardando(true)
-
-    if (foto) {
-      const resultadoFoto = await subirFotoPersona(persona.id, foto)
-      if (!resultadoFoto.ok) {
-        setGuardando(false)
-        setError(resultadoFoto.error)
-        return
-      }
-    }
 
     const resultado = await actualizarDatosPersona(persona.id, { nombre, email, username, telefono, dni, emailContacto, direccion })
     setGuardando(false)
@@ -139,42 +127,6 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             placeholder="C/ Las Rozas, 12, Collado Villalba (Madrid)"
             className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
           />
-        </FormField>
-        <FormField label="Foto de perfil" htmlFor="edicion-foto">
-          {previsualizacionFoto ? (
-            <div className="relative inline-block">
-              <img
-                src={previsualizacionFoto}
-                alt="Previsualización de la foto de perfil"
-                className="h-20 w-20 rounded-full border border-line object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => setFoto(null)}
-                className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white"
-                aria-label="Quitar foto"
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <label
-              htmlFor="edicion-foto"
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-line px-3 py-3 text-sm font-body text-text-secondary transition-colors hover:bg-marfil"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-ink text-white">
-                <Camera size={14} aria-hidden="true" />
-              </span>
-              Cambiar foto
-              <input
-                id="edicion-foto"
-                type="file"
-                accept="image/*"
-                onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
-                className="hidden"
-              />
-            </label>
-          )}
         </FormField>
         {error && <p className="text-sm font-body text-danger">{error}</p>}
         <PrimaryButton type="button" onClick={guardar} disabled={guardando} className="self-end">
