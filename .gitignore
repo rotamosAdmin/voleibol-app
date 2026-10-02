@@ -51,3 +51,8 @@ docs/historico/
 
 # volcados locales (esquema y datos reales de Producción) — nunca comitear
 /backup/
+
+# compliance (issue #576): los PDF se generan desde el Markdown y los
+# documentos firmados (firmas y DNI) nunca entran en el repositorio
+/compliance/firmados/
+/compliance/**/*.pdf
