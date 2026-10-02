@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
@@ -105,6 +106,83 @@ describe('DataTable', () => {
     )
 
     await usuario.click(screen.getByRole('button', { name: 'Editar Carla' }))
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+})
+
+describe('DataTable — selección múltiple (issue #567)', () => {
+  function TablaConSeleccion({ inicial = [] as string[], pageSize = 10 }) {
+    const [seleccionadas, setSeleccionadas] = useState<string[]>(inicial)
+    return (
+      <>
+        <p data-testid="seleccion">{[...seleccionadas].sort().join(',')}</p>
+        <DataTable
+          columnas={COLUMNAS}
+          filas={FILAS}
+          claveFila={(f) => f.id}
+          estadoVacio={<p>Vacío</p>}
+          pageSize={pageSize}
+          seleccion={{ seleccionadas, onCambiar: setSeleccionadas, etiquetaFila: (f) => f.nombre }}
+        />
+      </>
+    )
+  }
+
+  it('sin la prop no muestra casillas', () => {
+    render(<DataTable columnas={COLUMNAS} filas={FILAS} claveFila={(f) => f.id} estadoVacio={<p>Vacío</p>} />)
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('marca y desmarca filas sueltas', async () => {
+    const usuario = userEvent.setup()
+    render(<TablaConSeleccion />)
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar Ana' }))
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar Carla' }))
+    expect(screen.getByTestId('seleccion')).toHaveTextContent('1,2')
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar Ana' }))
+    expect(screen.getByTestId('seleccion')).toHaveTextContent(/^1$/)
+  })
+
+  it('"Seleccionar todas" marca también las filas de otras páginas, y vuelve a desmarcarlas', async () => {
+    const usuario = userEvent.setup()
+    render(<TablaConSeleccion pageSize={2} />)
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar todas' }))
+    expect(screen.getByTestId('seleccion')).toHaveTextContent('1,2,3')
+    expect(screen.getByRole('checkbox', { name: 'Seleccionar todas' })).toBeChecked()
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar todas' }))
+    expect(screen.getByTestId('seleccion')).toHaveTextContent(/^$/)
+  })
+
+  it('con una selección parcial, la casilla de cabecera queda indeterminada', () => {
+    render(<TablaConSeleccion inicial={['2']} />)
+    const casilla = screen.getByRole('checkbox', { name: 'Seleccionar todas' }) as HTMLInputElement
+    expect(casilla.checked).toBe(false)
+    expect(casilla.indeterminate).toBe(true)
+  })
+
+  it('marcar la casilla de una fila navegable no dispara la navegación', async () => {
+    const usuario = userEvent.setup()
+    function TablaNavegable() {
+      const [seleccionadas, setSeleccionadas] = useState<string[]>([])
+      return (
+        <DataTable
+          columnas={COLUMNAS}
+          filas={FILAS}
+          claveFila={(f) => f.id}
+          estadoVacio={<p>Vacío</p>}
+          filaHref={(f) => `/personas/${f.id}`}
+          seleccion={{ seleccionadas, onCambiar: setSeleccionadas, etiquetaFila: (f) => f.nombre }}
+        />
+      )
+    }
+    render(<TablaNavegable />)
+
+    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar Ana' }))
+    expect(screen.getByRole('checkbox', { name: 'Seleccionar Ana' })).toBeChecked()
     expect(routerPush).not.toHaveBeenCalled()
   })
 })

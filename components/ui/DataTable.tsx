@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode, useMemo, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react'
 
@@ -32,6 +32,39 @@ type DataTableProps<T> = {
   renderMobile?: (fila: T) => ReactNode
   estadoVacio: ReactNode
   pageSize?: number
+  /**
+   * Selección múltiple (issue #567, acciones masivas en Operaciones):
+   * casilla al principio de cada fila/tarjeta y, en la cabecera (o encima
+   * de las tarjetas en móvil), una casilla que marca/desmarca TODAS las
+   * `filas` — también las de otras páginas, no solo la visible. El estado
+   * lo guarda quien monta la tabla (ids de `claveFila`).
+   */
+  seleccion?: {
+    seleccionadas: string[]
+    onCambiar: (ids: string[]) => void
+    /** Nombre accesible de cada fila para su casilla, p. ej. su descripción. */
+    etiquetaFila: (fila: T) => string
+  }
+}
+
+function CasillaSeleccionarTodas({ marcadas, total, onCambiar }: { marcadas: number; total: number; onCambiar: () => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const indeterminada = marcadas > 0 && marcadas < total
+  // `indeterminate` no existe como atributo HTML, solo como propiedad del DOM.
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminada
+  }, [indeterminada])
+
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      checked={total > 0 && marcadas === total}
+      onChange={onCambiar}
+      aria-label="Seleccionar todas"
+      className="h-4 w-4 accent-club"
+    />
+  )
 }
 
 /**
@@ -56,6 +89,7 @@ export default function DataTable<T>({
   renderMobile,
   estadoVacio,
   pageSize = 10,
+  seleccion,
 }: DataTableProps<T>) {
   const router = useRouter()
   const [orden, setOrden] = useState<{ columnaId: string; direccion: 'asc' | 'desc' } | null>(null)
@@ -78,6 +112,33 @@ export default function DataTable<T>({
   const totalPaginas = Math.max(1, Math.ceil(filasOrdenadas.length / pageSize))
   const paginaActual = Math.min(pagina, totalPaginas - 1)
   const filasPagina = filasOrdenadas.slice(paginaActual * pageSize, paginaActual * pageSize + pageSize)
+
+  const idsSeleccionados = new Set(seleccion?.seleccionadas ?? [])
+  const marcadas = filas.filter((fila) => idsSeleccionados.has(claveFila(fila))).length
+
+  function alternarTodas() {
+    if (!seleccion) return
+    seleccion.onCambiar(marcadas === filas.length ? [] : filas.map(claveFila))
+  }
+
+  function alternarFila(fila: T) {
+    if (!seleccion) return
+    const clave = claveFila(fila)
+    seleccion.onCambiar(idsSeleccionados.has(clave) ? seleccion.seleccionadas.filter((id) => id !== clave) : [...seleccion.seleccionadas, clave])
+  }
+
+  function casillaFila(fila: T) {
+    return (
+      <input
+        type="checkbox"
+        checked={idsSeleccionados.has(claveFila(fila))}
+        onChange={() => alternarFila(fila)}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`Seleccionar ${seleccion!.etiquetaFila(fila)}`}
+        className="h-4 w-4 accent-club"
+      />
+    )
+  }
 
   function alternarOrden(columnaId: string) {
     setPagina(0)
@@ -107,6 +168,11 @@ export default function DataTable<T>({
         <table className="w-full text-left text-sm font-body">
           <thead className="bg-marfil">
             <tr>
+              {seleccion && (
+                <th className="w-10 py-3 pl-4">
+                  <CasillaSeleccionarTodas marcadas={marcadas} total={filas.length} onCambiar={alternarTodas} />
+                </th>
+              )}
               {columnas.map((columna) => (
                 <th key={columna.id} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
                   {columna.ordenable ? (
@@ -140,6 +206,11 @@ export default function DataTable<T>({
                   onClick={href ? () => router.push(href) : undefined}
                   className={`h-[52px] hover:bg-marfil/50 ${href ? 'cursor-pointer' : ''}`}
                 >
+                  {seleccion && (
+                    <td className="w-10 py-2 pl-4 align-middle" onClick={(e) => e.stopPropagation()}>
+                      {casillaFila(fila)}
+                    </td>
+                  )}
                   {columnas.map((columna) => (
                     <td key={columna.id} className="px-4 py-2 align-middle text-ink">
                       {columna.render(fila)}
@@ -164,9 +235,22 @@ export default function DataTable<T>({
 
       {renderMobile && (
         <div className="flex flex-col gap-3 p-3 md:hidden">
-          {filasPagina.map((fila) => (
-            <div key={claveFila(fila)}>{renderMobile(fila)}</div>
-          ))}
+          {seleccion && (
+            <label className="flex items-center gap-2 text-sm font-body text-ink">
+              <CasillaSeleccionarTodas marcadas={marcadas} total={filas.length} onCambiar={alternarTodas} />
+              Seleccionar todas
+            </label>
+          )}
+          {filasPagina.map((fila) =>
+            seleccion ? (
+              <div key={claveFila(fila)} className="flex items-start gap-3">
+                <div className="pt-4">{casillaFila(fila)}</div>
+                <div className="min-w-0 flex-1">{renderMobile(fila)}</div>
+              </div>
+            ) : (
+              <div key={claveFila(fila)}>{renderMobile(fila)}</div>
+            )
+          )}
         </div>
       )}
 

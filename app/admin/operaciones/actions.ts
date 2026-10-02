@@ -3,6 +3,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 
@@ -164,6 +165,100 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
   }
+}
+
+/**
+ * Marca resueltas varias operaciones de golpe (issue #567) — misma
+ * escritura que `actualizarEstadoIncidencia`/`actualizarEstadoOperacion`,
+ * pero en una única transacción (o todas o ninguna). Solo toca las que
+ * siguen abiertas: una ya resuelta conserva su `resuelta_en`/`resuelta_por`
+ * originales. Incidencia sigue escribiendo en `incidencias.estado`
+ * (`registrar_resolucion_incidencia()` propaga a "operaciones"); el resto
+ * de tipos, directamente sobre "operaciones".
+ */
+export async function resolverOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (ids.length === 0) return { ok: true }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return false
+
+      await client.query(`update incidencias set estado = 'resuelta' where id = any($1::uuid[]) and estado = 'abierta'`, [ids])
+      await client.query(
+        `update operaciones
+            set estado = 'resuelta', resuelta_en = now(), resuelta_por = $2::uuid
+          where id = any($1::uuid[]) and tipo <> 'incidencia' and estado = 'abierta'`,
+        [ids, usuarioId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se han podido resolver: ' + (error as Error).message }
+  }
+}
+
+// Ruta dentro del bucket a partir de la URL pública que guarda
+// `crearIncidencia()` (`getPublicUrl()` → `.../object/public/incidencias/<ruta>`).
+const PREFIJO_URL_FOTO_INCIDENCIA = '/object/public/incidencias/'
+
+function rutaFotoIncidencia(fotoUrl: string): string | null {
+  const indice = fotoUrl.indexOf(PREFIJO_URL_FOTO_INCIDENCIA)
+  if (indice === -1) return null
+  return decodeURIComponent(fotoUrl.slice(indice + PREFIJO_URL_FOTO_INCIDENCIA.length))
+}
+
+/**
+ * Elimina varias operaciones de golpe (issue #567) en una única
+ * transacción. Incidencia se borra desde `incidencias` (fuente de escritura
+ * real, docs/DATABASE.md) — `borrar_operacion_de_incidencia()` se lleva su
+ * fila de "operaciones"; el resto de tipos, directamente de "operaciones".
+ * `historial_operaciones_responsable` cae por el FK ON DELETE CASCADE.
+ *
+ * Las fotos de las incidencias borradas se eliminan después del bucket
+ * `incidencias` (decisión de la issue: no dejar archivos huérfanos), fuera
+ * de la transacción y sin deshacer nada si Storage falla — la operación ya
+ * no existe y un archivo suelto no rompe nada.
+ */
+export async function eliminarOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (ids.length === 0) return { ok: true }
+
+  let fotos: string[]
+  try {
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return null
+
+      const { rows } = await client.query<{ foto_url: string | null }>(
+        'delete from incidencias where id = any($1::uuid[]) returning foto_url',
+        [ids]
+      )
+      await client.query('delete from operaciones where id = any($1::uuid[])', [ids])
+      return rows.map((fila) => fila.foto_url).filter((url): url is string => !!url)
+    }, usuarioId)
+
+    if (resultado === null) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    fotos = resultado
+  } catch (error) {
+    return { ok: false, error: 'No se han podido eliminar: ' + (error as Error).message }
+  }
+
+  const rutas = fotos.map(rutaFotoIncidencia).filter((ruta): ruta is string => !!ruta)
+  if (rutas.length > 0) {
+    try {
+      await crearClienteSupabaseAdmin().storage.from('incidencias').remove(rutas)
+    } catch {
+      // Ver comentario de la función: un archivo huérfano no justifica
+      // devolver error de una eliminación que ya se ha confirmado.
+    }
+  }
+
+  return { ok: true }
 }
 
 export async function obtenerHistorialOperacion(operacionId: string): Promise<HistorialResponsableOperacion[]> {
