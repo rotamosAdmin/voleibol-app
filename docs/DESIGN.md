@@ -203,7 +203,14 @@ Estructura:
 * Título Oswald
 * Subtítulo verde
 * Fecha verde
-* Línea divisoria
+* Línea divisoria (prop `sinSeparador` para omitirla solo donde el mockup
+  de la pantalla no la tiene — hoy, el dashboard del Entrenador, issue #563)
+
+Props de título: `tamanoTitulo` `h1` 42px / `h2` 32px (defecto) / `h3`
+24px; `tipografiaTitulo` `display` (defecto, Oswald mayúsculas) / `texto`
+(Inter negrita sin mayúsculas — solo el dashboard del Entrenador, issue #563,
+por decisión explícita del usuario; no usar en pantallas nuevas sin mockup
+que lo pida).
 
 ---
 
@@ -1636,9 +1643,14 @@ Dashboard `app/entrenador/page.tsx` (issue #525), mockup
 `public/Mocks/Staff/VentanaEntrenador_Desktop.png`. Monta los bloques de
 `components/entrenador/` sin cambiar su anatomía:
 
-* `PageHeader` "Hoy" (h1, `CalendarDays` 44px `text-club`), subtítulo "Tus
-  entrenamientos y partidos de hoy"; a la derecha, `CalendarDays` + fecha
-  larga y "Temporada X" en `text-club`. El saludo del mockup móvil es de la
+* `PageHeader` "Hoy" compacto como el mockup (issue #563): `tamanoTitulo="h3"`
+  (24px), `tipografiaTitulo="texto"` (Inter negrita, sin mayúsculas —
+  **excepción explícita del usuario** a la regla de títulos en Oswald
+  mayúsculas, solo en esta cabecera, porque así lo muestra el mockup),
+  `CalendarDays` 36px `text-club` y `sinSeparador` (el mockup no tiene línea
+  divisoria). Separación cabecera→bloques de 16px (`gap-4`, la misma que
+  entre bloques). Subtítulo "Tus entrenamientos y partidos de hoy"; a la
+  derecha, `CalendarDays` + fecha larga y "Temporada X" en `text-club`. El saludo del mockup móvil es de la
   issue #535.
 * Grid `lg:grid-cols-3`: columna izquierda (`lg:col-span-2`) con
   `BloqueHoyEntrenador` y, debajo, `BloqueEquiposEntrenador` (dos columnas
