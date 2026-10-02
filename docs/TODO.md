@@ -295,6 +295,27 @@ Sustituir el envío mediante Gmail por un dominio propio del club.
 
 Mejora la imagen institucional y la entregabilidad del correo.
 
+### Completar los datos de protección de datos del club piloto
+
+**Prioridad:** Media
+
+**Objetivo**
+
+La migración de la feature #575 dejó `clubes.email_proteccion_datos` con
+un Gmail personal provisional y `clubes.dpd_contacto` vacío. Sustituir el
+email por uno del club (en línea con la #586) y confirmar si el club tiene
+DPD. Hasta la épica de "Ajustes", el cambio se hace con una migración de
+datos (`UPDATE clubes ...`), para que local y Producción no diverjan.
+
+**Archivos afectados**
+
+- Migración nueva (solo datos)
+
+**Impacto**
+
+La política de privacidad (#577) mostrará un contacto de protección de
+datos institucional en vez de uno personal.
+
 ## Prioridad baja
 
 ### Mostrar las cancelaciones solo al entrenador que las realizó

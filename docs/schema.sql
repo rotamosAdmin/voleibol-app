@@ -1569,7 +1569,12 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
     "escudo_url" "text",
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "razon_social" "text",
+    "cif" "text",
+    "domicilio" "text",
+    "email_proteccion_datos" "text",
+    "dpd_contacto" "text"
 );
 
 
