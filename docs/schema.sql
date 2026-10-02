@@ -1492,6 +1492,33 @@ $$;
 
 ALTER FUNCTION "public"."temporada_activa_id"() OWNER TO "postgres";
 
+
+CREATE OR REPLACE FUNCTION "public"."textos_legales_fijar_hash"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  new.hash := encode(sha256(convert_to(new.contenido, 'UTF8')), 'hex');
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."textos_legales_fijar_hash"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."textos_legales_inmutable"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  raise exception 'textos_legales es inmutable: publica una versión nueva en vez de modificar o borrar la %', old.version;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."textos_legales_inmutable"() OWNER TO "postgres";
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -2139,6 +2166,23 @@ CREATE TABLE IF NOT EXISTS "public"."temporadas" (
 ALTER TABLE "public"."temporadas" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."textos_legales" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "tipo" "text" NOT NULL,
+    "version" integer NOT NULL,
+    "contenido" "text" NOT NULL,
+    "hash" "text" NOT NULL,
+    "vigente_desde" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "textos_legales_tipo_check" CHECK (("tipo" = ANY (ARRAY['privacidad'::"text"]))),
+    CONSTRAINT "textos_legales_version_check" CHECK (("version" > 0))
+);
+
+
+ALTER TABLE "public"."textos_legales" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "usuario_id" "uuid" NOT NULL,
@@ -2431,6 +2475,16 @@ ALTER TABLE ONLY "public"."temporadas"
 
 
 
+ALTER TABLE ONLY "public"."textos_legales"
+    ADD CONSTRAINT "textos_legales_club_tipo_version_key" UNIQUE ("club_id", "tipo", "version");
+
+
+
+ALTER TABLE ONLY "public"."textos_legales"
+    ADD CONSTRAINT "textos_legales_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."tokens_credencial"
     ADD CONSTRAINT "tokens_credencial_pkey" PRIMARY KEY ("id");
 
@@ -2611,6 +2665,14 @@ CREATE OR REPLACE TRIGGER "al_crear_incidencia_generar_operacion" BEFORE INSERT 
 
 
 CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AFTER INSERT ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."comprobar_conflicto_al_generar_sesion"();
+
+
+
+CREATE OR REPLACE TRIGGER "textos_legales_fijar_hash" BEFORE INSERT ON "public"."textos_legales" FOR EACH ROW EXECUTE FUNCTION "public"."textos_legales_fijar_hash"();
+
+
+
+CREATE OR REPLACE TRIGGER "textos_legales_inmutable" BEFORE DELETE OR UPDATE ON "public"."textos_legales" FOR EACH ROW EXECUTE FUNCTION "public"."textos_legales_inmutable"();
 
 
 
@@ -3064,6 +3126,11 @@ ALTER TABLE ONLY "public"."temporadas"
 
 
 
+ALTER TABLE ONLY "public"."textos_legales"
+    ADD CONSTRAINT "textos_legales_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
 ALTER TABLE ONLY "public"."tokens_credencial"
     ADD CONSTRAINT "tokens_credencial_perfil_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
@@ -3217,6 +3284,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" 
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."sesiones_autenticacion" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."textos_legales" TO "authenticated", "anon" USING (false);
 
 
 
@@ -3463,6 +3534,9 @@ ALTER TABLE "public"."sesiones_autenticacion" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."temporadas" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."textos_legales" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."tokens_credencial" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3632,6 +3706,16 @@ GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("
 
 REVOKE ALL ON FUNCTION "public"."temporada_activa_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."textos_legales_fijar_hash"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."textos_legales_inmutable"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "service_role";
 
 
 
@@ -3885,6 +3969,12 @@ GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "service_role";
 GRANT ALL ON TABLE "public"."temporadas" TO "anon";
 GRANT ALL ON TABLE "public"."temporadas" TO "authenticated";
 GRANT ALL ON TABLE "public"."temporadas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."textos_legales" TO "anon";
+GRANT ALL ON TABLE "public"."textos_legales" TO "authenticated";
+GRANT ALL ON TABLE "public"."textos_legales" TO "service_role";
 
 
 

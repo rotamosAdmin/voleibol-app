@@ -16,6 +16,10 @@ const RUTAS_PUBLICAS = [
   '/restablecer-contrasena',
   '/aceptar-invitacion',
   '/api/auth/google',
+  // Política de privacidad (feature #577): se informa antes de tener cuenta
+  // (enlace del login) y también desde dentro de la app, con o sin sesión —
+  // y, ya en la #578, desde la pantalla de acuse que bloquea el resto.
+  '/privacidad',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'

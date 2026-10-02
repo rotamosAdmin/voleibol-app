@@ -83,4 +83,19 @@ describe('AppLayout', () => {
 
     expect(screen.queryByRole('button', { name: 'Plegar u expandir el menú' })).not.toBeInTheDocument()
   })
+
+  // Feature #577: Deportista/Familia no tienen sidebar ni "Más" — el enlace
+  // a la política va en el pie, bajo el contenido.
+  it('con pie, lo pinta dentro de main y debajo del contenido', () => {
+    render(
+      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS} pie={<a href="/privacidad">Política de privacidad</a>}>
+        <p>Contenido</p>
+      </AppLayout>,
+    )
+
+    const contenido = screen.getByText('Contenido')
+    const pie = screen.getByRole('link', { name: 'Política de privacidad' })
+    expect(contenido.compareDocumentPosition(pie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(pie.closest('main')).not.toBeNull()
+  })
 })

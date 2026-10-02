@@ -51,6 +51,16 @@ describe('proxy — rutas públicas', () => {
     const response = await proxy(request)
     expect(response.headers.get('location')).toBeNull()
   })
+
+  it('deja pasar /privacidad sin sesión (feature #577: se informa antes de tener cuenta)', async () => {
+    const response = await proxy(new NextRequest('http://localhost/privacidad'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('deja pasar /privacidad con sesión (enlace desde dentro de la app)', async () => {
+    const response = await proxy(await construirPeticion('entrenadorAjeno', 'http://localhost/privacidad'))
+    expect(response.headers.get('location')).toBeNull()
+  })
 })
 
 describe('proxy — ruta inexistente (issue #371)', () => {

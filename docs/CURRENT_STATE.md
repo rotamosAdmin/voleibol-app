@@ -53,6 +53,42 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
+## Privacidad (feature #577, épica #572)
+
+**Estado:** Implementado
+
+### Incluye
+
+- Textos legales versionados en `textos_legales`: cada versión es
+  inmutable (la BD rechaza UPDATE/DELETE), con su `hash` sha256 y
+  `vigente_desde`, y con los datos del club ya rellenos. Versión 1 de la
+  política de privacidad publicada por migración para el club piloto, con
+  la plantilla de `compliance/03` tal cual (decisión de la usuaria, ver
+  `docs/TODO.md`).
+- Página pública `/privacidad` (con o sin sesión): versión vigente,
+  "Última actualización · Versión N". Enlazada desde las 4 pantallas
+  previas al login (`AuthLayout`), el sidebar y "Más" de Admin y
+  Entrenador (`FileText`, "Privacidad") y un pie discreto en Deportista y
+  Familia.
+- El email de invitación incluye la primera capa ("Información básica") y
+  el enlace a la política.
+- Cookies: solo técnicas (sesión y estado OAuth), sin banner; se informa
+  en la propia política (§8).
+
+### Pendiente
+
+- Acuse obligatorio y su registro (#578).
+
+### Archivos principales
+
+- `app/privacidad`
+- `lib/textosLegales.ts`
+- `lib/auth/invitacion.ts`
+- `components/ui/EnlacePrivacidad.tsx`
+- `proxy.ts`
+
+---
+
 ## Rol deportista
 
 **Estado:** Implementado
@@ -663,7 +699,7 @@ duración usada para posicionar la tarjeta es una estimación fija
   issue #362 — Temporadas sustituye a Equipos, que dejó de ser una sección
   propia de Administración) igual que Entrenador. `/admin/mas` reúne el
   resto de enlaces (Pabellones y canchas, Cuadrante, Reasignaciones,
-  Estadísticas, Incidencias) + Cerrar sesión.
+  Estadísticas, Incidencias, Privacidad — feature #577) + Cerrar sesión.
 - `/admin/cuadrante` pasó de `WeekGridDesktop` a `WeekGrid` (el mismo
   contenedor responsive que ya usaba Entrenador desde la #219): antes no
   tenía tratamiento móvil porque Admin no tenía navegación pensada para

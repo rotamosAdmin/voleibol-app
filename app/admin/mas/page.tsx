@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight } from 'lucide-react'
+import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
 
@@ -40,6 +40,12 @@ const ENLACES = [
     titulo: 'Estadísticas',
     descripcion: 'Datos de actividad del club',
     icon: <BarChart3 size={20} strokeWidth={1.75} />,
+  },
+  {
+    href: '/privacidad',
+    titulo: 'Privacidad',
+    descripcion: 'Política de privacidad del club',
+    icon: <FileText size={20} strokeWidth={1.75} />,
   },
 ]
 

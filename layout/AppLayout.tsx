@@ -42,6 +42,13 @@ type AppLayoutProps = {
    * la issue #321).
    */
   sidebar?: ReactNode
+  /**
+   * Línea final bajo el contenido — hoy, el enlace a la política de
+   * privacidad de Deportista/Familia (feature #577), que no tienen sidebar
+   * ni "Más" donde ponerlo y cuyo BottomNav ya va lleno en el caso
+   * deportista+tutor.
+   */
+  pie?: ReactNode
   children: ReactNode
 }
 
@@ -50,9 +57,15 @@ type AppLayoutProps = {
  * cabecera verde institucional, navegación horizontal, contenido marfil.
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
-export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobile, sidebar, children }: AppLayoutProps) {
+export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const conBottomNav = !!tabsMobile && tabsMobile.length > 0
+  const contenido = (
+    <>
+      {children}
+      {pie && <div className="mt-10 flex justify-center border-t border-line pt-4">{pie}</div>}
+    </>
+  )
 
   return (
     <div className="flex min-h-screen flex-col bg-marfil">
@@ -77,10 +90,10 @@ export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobi
           >
             {sidebar}
           </aside>
-          <main className={`min-w-0 flex-1 p-4 md:p-6 ${conBottomNav ? 'pb-24 md:pb-6' : ''}`}>{children}</main>
+          <main className={`min-w-0 flex-1 p-4 md:p-6 ${conBottomNav ? 'pb-24 md:pb-6' : ''}`}>{contenido}</main>
         </div>
       ) : (
-        <main className={`p-4 md:p-6 ${conBottomNav ? 'pb-24' : ''}`}>{children}</main>
+        <main className={`p-4 md:p-6 ${conBottomNav ? 'pb-24' : ''}`}>{contenido}</main>
       )}
       {conBottomNav && (
         <div className="md:hidden">

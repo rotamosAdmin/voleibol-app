@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight } from 'lucide-react'
+import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 
 // Incidencia, Solicitud, Partidos y (desde la issue #440) Mensaje al
@@ -35,6 +35,12 @@ const ENLACES = [
     titulo: 'Mensaje al equipo',
     descripcion: 'Publica un aviso para tus jugadores',
     icon: <MessageSquare size={20} strokeWidth={1.75} />,
+  },
+  {
+    href: '/privacidad',
+    titulo: 'Privacidad',
+    descripcion: 'Política de privacidad del club',
+    icon: <FileText size={20} strokeWidth={1.75} />,
   },
 ]
 

@@ -1,0 +1,157 @@
+import { createHash } from 'node:crypto'
+import { describe, it, expect } from 'vitest'
+import type { PoolClient } from 'pg'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { consultarTextoLegalVigente, extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegales'
+
+// Feature #577 (épica #572): textos legales versionados contra la BD local
+// real (migración 577-textos-legales). Las filas son inmutables — ni
+// siquiera los tests pueden borrarlas —, así que todo lo que inserta un test
+// va dentro de una transacción que se deshace al final (`sinConfirmar`).
+
+class Deshacer<T> extends Error {
+  constructor(readonly resultado: T) {
+    super('deshacer')
+  }
+}
+
+async function sinConfirmar<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  try {
+    await conTransaccion(async (client) => {
+      throw new Deshacer(await fn(client))
+    })
+  } catch (error) {
+    if (error instanceof Deshacer) return error.resultado as T
+    throw error
+  }
+  throw new Error('inalcanzable')
+}
+
+async function insertarVersion(client: PoolClient, version: number, vigenteDesde: string) {
+  await client.query(
+    `insert into textos_legales (tipo, version, contenido, vigente_desde) values ('privacidad', $1, $2, $3::timestamptz)`,
+    [version, `Texto de prueba v${version}`, vigenteDesde],
+  )
+}
+
+describe('textos_legales — versión 1 sembrada', () => {
+  it('el club piloto tiene publicada la política, rellena con sus datos y sin marcadores', async () => {
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    expect(texto).not.toBeNull()
+    expect(texto!.version).toBe(1)
+    expect(texto!.contenido).toMatch(/^## Información básica sobre protección de datos/)
+    expect(texto!.contenido).toContain('CIF G80696065')
+    expect(texto!.contenido).toContain('Calle las Águedas, 295, 28400 Collado Villalba, Madrid')
+    expect(texto!.contenido).not.toContain('{{')
+    // Texto ISO, no Date (lib/db/pool.ts): la página lo formatea con new Date().
+    expect(typeof texto!.vigenteDesde).toBe('string')
+    expect(Number.isNaN(new Date(texto!.vigenteDesde).getTime())).toBe(false)
+  })
+
+  it('sin DPD, omite la línea del delegado de protección de datos', async () => {
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    expect(texto!.contenido).not.toContain('Delegado de protección de datos')
+  })
+
+  it('el hash es el sha256 del contenido', async () => {
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    expect(texto!.hash).toBe(createHash('sha256').update(texto!.contenido, 'utf8').digest('hex'))
+  })
+})
+
+describe('textos_legales — inmutabilidad', () => {
+  it('rechaza modificar una versión', async () => {
+    await expect(
+      sinConfirmar((client) => client.query(`update textos_legales set contenido = 'otro' where version = 1`)),
+    ).rejects.toThrow(/inmutable/)
+  })
+
+  it('rechaza borrar una versión', async () => {
+    await expect(sinConfirmar((client) => client.query(`delete from textos_legales where version = 1`))).rejects.toThrow(
+      /inmutable/,
+    )
+  })
+
+  it('el hash lo fija la BD, no quien inserta', async () => {
+    const hash = await sinConfirmar(async (client) => {
+      const { rows } = await client.query<{ hash: string }>(
+        `insert into textos_legales (tipo, version, contenido, hash) values ('privacidad', 900, 'abc', 'falso') returning hash`,
+      )
+      return rows[0].hash
+    })
+
+    expect(hash).toBe(createHash('sha256').update('abc', 'utf8').digest('hex'))
+  })
+
+  it('no admite dos veces el mismo número de versión', async () => {
+    await expect(
+      sinConfirmar((client) => insertarVersion(client, 1, '2026-01-01T00:00:00+01:00')),
+    ).rejects.toThrow(/textos_legales_club_tipo_version_key/)
+  })
+})
+
+describe('consultarTextoLegalVigente', () => {
+  it('una versión nueva ya vigente sustituye a la anterior', async () => {
+    const vigente = await sinConfirmar(async (client) => {
+      await insertarVersion(client, 901, new Date(Date.now() - 1000).toISOString())
+      return consultarTextoLegalVigente(client, 'privacidad')
+    })
+
+    expect(vigente?.version).toBe(901)
+  })
+
+  it('una versión con vigencia futura todavía no cuenta', async () => {
+    const vigente = await sinConfirmar(async (client) => {
+      await insertarVersion(client, 902, '2999-01-01T00:00:00+01:00')
+      return consultarTextoLegalVigente(client, 'privacidad')
+    })
+
+    expect(vigente?.version).toBe(1)
+  })
+})
+
+describe('extraerPrimeraCapa', () => {
+  const contenido = [
+    '## Información básica sobre protección de datos',
+    '',
+    '| | |',
+    '|---|---|',
+    '| **Responsable** | Club X (`Club X`), CIF G1. |',
+    '| **Derechos** | Escribiendo a `a@b.es`. |',
+    '| **Más información** | En esta página. |',
+    '',
+    '---',
+    '',
+    '## 1. ¿Quién es el responsable del tratamiento?',
+    '',
+    '| Finalidad | Legitimación |',
+    '|---|---|',
+    '| Otra tabla | No entra |',
+  ].join('\n')
+
+  it('devuelve las filas de la tabla "Información básica" sin Markdown en línea', () => {
+    expect(extraerPrimeraCapa(contenido)).toEqual([
+      { etiqueta: 'Responsable', valor: 'Club X (Club X), CIF G1.' },
+      { etiqueta: 'Derechos', valor: 'Escribiendo a a@b.es.' },
+    ])
+  })
+
+  it('sin la sección, devuelve una lista vacía', () => {
+    expect(extraerPrimeraCapa('## Otra cosa\n\n| a | b |')).toEqual([])
+  })
+
+  it('con el texto real sembrado, saca responsable, finalidad, legitimación, destinatarios y derechos', async () => {
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    expect(extraerPrimeraCapa(texto!.contenido).map((fila) => fila.etiqueta)).toEqual([
+      'Responsable',
+      'Finalidad',
+      'Legitimación',
+      'Destinatarios',
+      'Derechos',
+    ])
+  })
+})

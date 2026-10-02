@@ -52,6 +52,26 @@ describe('POST /api/entrenadores', () => {
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })
 
+  // Feature #577 (art. 13 RGPD): la invitación lleva la primera capa de la
+  // política vigente (textos_legales) y el enlace a la página completa.
+  it('el email de invitación incluye la información básica de privacidad y el enlace a la política', async () => {
+    const email = `nuevo-privacidad-${randomUUID()}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email },
+    })
+    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+
+    expect(response.status).toBe(200)
+    const { text, html } = sendMail.mock.calls[0][0]
+    expect(text).toContain('Información básica sobre protección de datos')
+    expect(text).toMatch(/Responsable: Club Voleibol Collado Villalba .*CIF G80696065/)
+    expect(text).toContain('https://club.test/privacidad')
+    expect(html).toContain('href="https://club.test/privacidad"')
+    expect(html).not.toContain('**')
+  })
+
   it('un admin puede invitar a otro admin (rol: "admin")', async () => {
     const email = `nuevo-admin-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {

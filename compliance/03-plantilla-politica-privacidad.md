@@ -1,9 +1,13 @@
 # Plantilla de política de privacidad
 
-> Texto fuente de la página de privacidad de la app (#577). Los marcadores
-> `{{...}}` se rellenan con la fila del club en `clubes`
-> (`obtenerResponsableTratamiento()` de `lib/club.ts`). Orientativo:
-> revisar con un profesional de protección de datos antes de publicarlo.
+> Texto fuente de la página de privacidad de la app (`/privacidad`, #577).
+> No se lee en tiempo de ejecución: cada versión publicada es una fila
+> inmutable de `textos_legales`, con los marcadores `{{...}}` ya rellenos
+> con la fila del club en `clubes`. La migración que publica la versión es
+> la que copia este texto y lo rellena. **Versión 1:** migración
+> `577-textos-legales`, desde "Información básica" hasta el final.
+> Orientativo: revisar con un profesional de protección de datos antes de
+> publicarlo.
 >
 > Todo lo que hay por encima de la primera línea horizontal son notas
 > para quien mantiene la plantilla y **no** se publica.
@@ -13,9 +17,13 @@
 >   de acuse (#578).
 > - **Segunda capa**: el resto, en la página de privacidad.
 > - Si `{{dpd_contacto}}` está vacío, se omite la línea del DPD.
-> - Cada cambio de texto es una **versión nueva** en `textos_legales`
->   (#577) y obliga a volver a pedir el acuse (#578).
-> - `{{version}}` y `{{fecha_version}}` salen de `textos_legales` (#577).
+> - Cada cambio de texto, **o de los datos del club que lleva dentro**, es
+>   una **versión nueva** en `textos_legales` (migración nueva con el texto
+>   completo; la tabla rechaza UPDATE y DELETE) y obliga a volver a pedir
+>   el acuse (#578).
+> - `{{version}}` y `{{fecha_version}}` salen de `textos_legales`
+>   (`version` y `vigente_desde`): la página pinta el título y la línea de
+>   "Última actualización", que por eso no se copian a la versión.
 > - **Antes de publicar**, comprobar que es cierto lo que el texto afirma
 >   y que todavía está previsto:
 >   - en el §4, que los menores de 14 no tengan cuenta (#579);
@@ -25,6 +33,11 @@
 >
 >   Si alguna de esas issues no se ha cerrado, ajustar el texto: no se
 >   puede informar de una medida que no existe.
+>
+>   **Excepción consciente en la versión 1 (#577):** se publicó la plantilla
+>   tal cual, con #579 y #581 todavía abiertas y los DPA sin aceptar, por
+>   decisión de la usuaria, asumiendo que no habrá datos reales hasta que
+>   estén cerradas. Ver `docs/TODO.md`.
 
 ---
 

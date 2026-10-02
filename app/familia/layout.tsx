@@ -3,6 +3,7 @@ import { Home, CalendarDays, Send } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import BotonCerrarSesion from '@/app/entrenador/BotonCerrarSesion'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { obtenerClubActual } from '@/lib/club'
@@ -45,6 +46,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       acciones={<BotonCerrarSesion />}
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
+      pie={<EnlacePrivacidad />}
     >
       {children}
     </AppLayout>

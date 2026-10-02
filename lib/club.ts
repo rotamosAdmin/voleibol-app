@@ -27,7 +27,11 @@ export type ResponsableTratamiento = {
 
 /**
  * Datos del club como responsable del tratamiento (feature #575, épica
- * #572), para la página de privacidad (#577). Función aparte de
+ * #572). La página de privacidad (#577) no la llama: lee `textos_legales`,
+ * cuyo contenido ya trae estos datos rellenos por la migración que publica
+ * cada versión (así el texto aceptado no cambia al editar el club). Hoy sin
+ * llamadores en la app; queda para generar versiones nuevas cuando exista
+ * la pantalla de "Ajustes". Función aparte de
  * obtenerClubActual() a propósito: esa se llama en cada layout y su
  * resultado llega a componentes cliente (AppHeader), donde no pintan nada el
  * CIF ni el domicilio. Mismo criterio de club único que obtenerClubActual().
