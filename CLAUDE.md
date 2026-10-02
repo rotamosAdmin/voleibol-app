@@ -276,6 +276,7 @@ apuntaba a local y en realidad aplicó el rename directamente en Producción.)
 | docs/DATABASE.md | Esquema SQL, RLS y funciones |
 | docs/TODO.md | Backlog pendiente |
 | docs/PROJECT_HISTORY.md | Solo cuando el contexto histórico sea relevante |
+| compliance/README.md | Protección de datos (RGPD): registro de actividades, política de privacidad, contratos, conservación — al tocar datos personales, proveedores o permisos |
 
 No leer nunca `docs/HANDOFF_PROMPT.md` como fuente de contexto.
 

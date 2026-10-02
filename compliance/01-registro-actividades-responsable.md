@@ -1,0 +1,128 @@
+# Registro de actividades de tratamiento del responsable (art. 30.1 RGPD)
+
+> Plantilla orientativa, una por club. Revisar con un profesional de
+> protección de datos antes de usarla con datos reales.
+
+## Responsable del tratamiento
+
+| Campo | Valor |
+|-------|-------|
+| Nombre del club | `{{nombre}}` |
+| Razón social | `{{razon_social}}` |
+| CIF | `{{cif}}` |
+| Domicilio | `{{domicilio}}` |
+| Contacto de protección de datos | `{{email_proteccion_datos}}` |
+| Delegado de protección de datos (DPD) | `{{dpd_contacto}}` (si no hay, "No designado": un club deportivo aficionado no está obligado por el art. 34 LOPDGDD) |
+| Encargada del tratamiento | `{{encargada_nombre}}`, desarrolladora de la aplicación (ver [02](02-registro-actividades-encargado.md) y [04](04-plantilla-contrato-encargo.md)) |
+
+Versión del registro: `{{fecha}}`.
+
+## Criterios comunes a todas las actividades
+
+- **Bases legales decididas** (épica #572):
+  - La gestión deportiva se basa en la **relación con el club**
+    (inscripción como socio o deportista; art. 6.1.b RGPD) y, para lo que
+    exige la federación, en una **obligación legal** (art. 6.1.c RGPD, Ley
+    39/2022 del Deporte y normativa federativa). **No** se basa en el
+    consentimiento.
+  - No hay comunicaciones no esenciales, publicación de fotos ni datos de
+    salud. Por eso hoy no se pide ningún consentimiento opcional.
+  - Al darse de alta se pide un **acuse de información**, no una
+    aceptación. **Previsto** en #578.
+- **Menores (art. 7 LOPDGDD).**
+  - Los menores de 14 años **no tienen cuenta**: actúa por ellos su tutor.
+    **Previsto** en #579; hoy el alta de deportista siempre crea un
+    usuario.
+  - Desde los 14 años pueden tener cuenta propia.
+- **Transferencias internacionales**: ver
+  [05-proveedores-subencargados.md](05-proveedores-subencargados.md).
+- **Plazos de conservación**: ver
+  [09-politica-conservacion.md](09-politica-conservacion.md).
+- **Medidas de seguridad**: ver
+  [06-analisis-riesgos-eipd.md](06-analisis-riesgos-eipd.md), apartado
+  "Medidas".
+- **Destinatarios comunes**: la encargada y sus subencargados (Supabase,
+  Vercel, proveedor de email), solo para prestar el servicio.
+
+---
+
+## A1 · Deportistas y equipos
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Organizar la actividad deportiva del club: equipos, plantillas, posiciones, entrenamientos, partidos, convocatorias y asistencia. |
+| Interesados | Deportistas, incluidos menores de edad. |
+| Categorías de datos | Identificativos (nombre); fecha de nacimiento, de la que se derivan la categoría y la edad; contacto (teléfono, email, dirección); equipo y posición; asistencia a entrenamientos y partidos, con el motivo de la ausencia si se indica; lecturas de los mensajes del entrenador. |
+| Tablas | `personas`, `persona_roles`, `usuarios`, `equipo_deportistas`, `equipo_deportista_posiciones`, `asistencias_evento`, `mensajes_equipo_lecturas`. |
+| Base legal | Art. 6.1.b RGPD: relación del deportista con el club. |
+| Quién accede | Administración del club; entrenadores (solo sus equipos, sin DNI: matriz de permisos **prevista** en #581); el propio deportista con cuenta; su tutor. |
+| Datos especiales | Ninguno. El campo libre `asistencias_evento.motivo` podría recibir datos de salud ("lesión", "enfermo"): ver el riesgo R4 en [06](06-analisis-riesgos-eipd.md). |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A1. |
+
+## A2 · Tutores y familias
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Relacionar a cada deportista con sus tutores para contactar con ellos, permitirles seguir la actividad de sus hijos y, para los menores de 14, actuar en su nombre. |
+| Interesados | Padres, madres y tutores legales. |
+| Categorías de datos | Identificativos y de contacto (nombre, teléfono, email, dirección); vínculo familiar y contacto principal; observaciones de la familia. |
+| Tablas | `personas`, `persona_roles` (rol `tutor`), `familias`, `familia_tutores`, `familiares_deportista`, `usuarios`. |
+| Base legal | Art. 6.1.b RGPD: relación con el club derivada de la inscripción del menor; art. 7 LOPDGDD para la representación del menor de 14. |
+| Quién accede | Administración del club; el propio tutor; los entrenadores, solo el teléfono del tutor de sus deportistas (**previsto** en #581). |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A2. |
+
+## A3 · Licencias y competición
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Tramitar las licencias federativas e inscribir a los equipos en las competiciones; consultar los calendarios, resultados y clasificaciones de la federación. |
+| Interesados | Deportistas, entrenadores y delegados con licencia. |
+| Categorías de datos | DNI/NIE y fecha de nacimiento (datos federativos). Los calendarios, resultados y clasificaciones que se sincronizan de la federación son datos de **equipos**, no de personas. |
+| Tablas | `personas.dni`, que se moverá a una tabla federativa propia (**previsto** en #582); `competiciones`, `partidos`, `clasificaciones`, `catalogo_competiciones_proveedor`, `historial_sincronizaciones_competicion`. |
+| Base legal | Art. 6.1.c RGPD: obligación legal derivada de la normativa deportiva y federativa; art. 6.1.b RGPD para la inscripción. |
+| Destinatarios | La federación correspondiente, al tramitar la licencia, **fuera de la app** (la app no envía datos personales a la federación, solo los lee). |
+| Quién accede | Administración y secretaría (rol `secretaria` **previsto** en #581). El DNI se muestra enmascarado salvo al editar (**previsto** en #581). |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A3. |
+
+## A4 · Personal técnico y junta
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Gestionar a entrenadores, director técnico, responsable de material y administración: asignación de equipos, cuadrante de entrenamientos, reasignaciones, cancelaciones y operaciones (incidencias, tareas, solicitudes). |
+| Interesados | Entrenadores, miembros de la junta y voluntarios con rol en la app. |
+| Categorías de datos | Identificativos y de contacto; rol; equipos asignados; historial de reasignaciones y cancelaciones; operaciones creadas, asignadas o resueltas por cada persona; fotos de incidencias de material. |
+| Tablas | `personas`, `persona_roles`, `usuarios`, `equipos`, `sesiones`, `historial_reasignaciones`, `historial_cancelaciones`, `operaciones`, `historial_operaciones_responsable`, `incidencias` (y el bucket `incidencias` de Supabase Storage). |
+| Base legal | Art. 6.1.b RGPD: relación de voluntariado o colaboración con el club. |
+| Quién accede | Administración del club; cada persona, a lo suyo. |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A4. |
+
+## A5 · Comunicaciones
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Comunicaciones **esenciales** de la actividad: invitación a la app, recuperación de contraseña, avisos de incidencias y mensajes del entrenador a su equipo. No hay comunicaciones comerciales ni boletines. |
+| Interesados | Usuarios de la app (deportistas de 14 o más, tutores, personal técnico). |
+| Categorías de datos | Email, nombre, contenido del mensaje, fecha de lectura. |
+| Tablas | `mensajes_equipo`, `mensajes_equipo_destinatarios`, `mensajes_equipo_lecturas`; el email sale por `lib/email/transportador.ts`. |
+| Base legal | Art. 6.1.b RGPD: necesarias para la relación con el club y para el funcionamiento de la cuenta. |
+| Destinatarios | El proveedor de email. Hoy es un Gmail personal sin DPA, que debe sustituirse antes de introducir datos reales (#586). |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A5. |
+
+## A6 · Seguridad y registros de la app
+
+| Campo | Contenido |
+|-------|-----------|
+| Finalidad | Autenticar a los usuarios, mantener la sesión, proteger las cuentas frente a accesos indebidos y dejar evidencia de las acciones relevantes. |
+| Interesados | Usuarios de la app. |
+| Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación y recuperación (solo su hash); intentos de acceso de cuentas bloqueadas; registros técnicos del hosting (IP, user agent). **Previstos**: acuses de información con IP y user agent (#578) y auditoría de cambios en datos personales (#584). |
+| Tablas | `usuarios`, `sesiones_autenticacion`, `tokens_credencial`, `historial_intentos_acceso_bloqueado`. |
+| Cookies | Solo técnicas: `sesion_token` (sesión, hasta 30 días con "recordarme") y la cookie de estado de Google OAuth (10 minutos). No hay analítica ni publicidad. |
+| Base legal | Art. 6.1.b RGPD para la autenticación; art. 6.1.f RGPD (interés legítimo en la seguridad del servicio) y art. 6.1.c en relación con el art. 32 RGPD para los registros de seguridad. |
+| Destinatarios | Google, como responsable independiente, solo si el usuario elige iniciar sesión con Google. |
+| Conservación | Ver [09](09-politica-conservacion.md), actividad A6. |
+
+## A7 · Economía (pendiente)
+
+Llegará con el módulo de cuotas, que todavía no existe. Cuando exista, se
+añadirá aquí (cuotas, domiciliaciones, IBAN) con base legal art. 6.1.b y
+6.1.c RGPD y acceso exclusivo de tesorería.
