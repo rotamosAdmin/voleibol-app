@@ -113,7 +113,7 @@ puede marcarla ni la familia/deportista puede consultarla.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting.
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting. Desde la techdebt #586, también `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` (Brevo) en el hosting, aceptar el DPA de Vercel al crear el proyecto y comprobar que las funciones quedan en `dub1` (`vercel.json`); los DPA pendientes están en `compliance/05-proveedores-subencargados.md`.
 
 **Archivos afectados**
 
@@ -285,11 +285,14 @@ Reduce la necesidad de revisar manualmente las estadísticas.
 
 **Objetivo**
 
-Sustituir el envío mediante Gmail por un dominio propio del club.
+Enviar desde un dominio propio del club (verificado en Brevo con SPF/DKIM)
+en vez de una dirección genérica. Desde la techdebt #586 el proveedor ya es
+Brevo y el remitente sale de `SMTP_FROM`: el cambio es de configuración
+(dominio + DNS + `SMTP_FROM`), no de código.
 
 **Archivos afectados**
 
-- lib/notificarIncidencia.ts
+- Variables de entorno (`SMTP_FROM`)
 
 **Impacto**
 

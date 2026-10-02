@@ -1,15 +1,35 @@
 import nodemailer from 'nodemailer'
 
 // Configuración SMTP compartida por todo email saliente del sistema
-// (lib/notificarIncidencia.ts, lib/auth/recuperacion.ts) para no duplicarla.
+// (lib/notificarIncidencia.ts, lib/auth/recuperacion.ts,
+// lib/auth/invitacion.ts) para no duplicarla.
+//
+// Techdebt #586: el proveedor sale de variables de entorno, no del código
+// (antes, smtp.gmail.com con un Gmail personal sin DPA). Hoy es Brevo
+// (smtp-relay.brevo.com, UE, DPA en sus condiciones) — ver
+// compliance/05-proveedores-subencargados.md. Si falta alguna variable se
+// falla con un error claro, en vez de que nodemailer intente localhost.
+function variableObligatoria(nombre: string): string {
+  const valor = process.env[nombre]
+  if (!valor) throw new Error(`Falta la variable de entorno ${nombre} (envío de email)`)
+  return valor
+}
+
 export function crearTransportador() {
   return nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 587,
+    host: variableObligatoria('SMTP_HOST'),
+    port: Number(variableObligatoria('SMTP_PORT')),
     secure: false,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASSWORD,
+      user: variableObligatoria('SMTP_USER'),
+      pass: variableObligatoria('SMTP_PASSWORD'),
     },
   })
+}
+
+// Cabecera `from` de todo email saliente. Con un proveedor SMTP real, el
+// usuario de acceso (SMTP_USER) no es la dirección remitente: SMTP_FROM es
+// la dirección verificada en el proveedor.
+export function remitente(nombreClub: string): string {
+  return `"Gestión ${nombreClub}" <${variableObligatoria('SMTP_FROM')}>`
 }

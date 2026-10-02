@@ -16,12 +16,12 @@
 > - Cada cambio de texto es una **versión nueva** en `textos_legales`
 >   (#577) y obliga a volver a pedir el acuse (#578).
 > - `{{version}}` y `{{fecha_version}}` salen de `textos_legales` (#577).
->   `{{proveedor_email}}` es el proveedor elegido en #586.
 > - **Antes de publicar**, comprobar que es cierto lo que el texto afirma
 >   y que todavía está previsto:
 >   - en el §4, que los menores de 14 no tengan cuenta (#579);
 >   - en el §9, el acceso limitado por función (#581);
->   - en el §5, el proveedor de email con DPA (#586).
+>   - en el §5, que estén aceptados los DPA de Supabase, Vercel y Brevo
+>     (#586, ver [05](05-proveedores-subencargados.md)).
 >
 >   Si alguna de esas issues no se ha cerrado, ajustar el texto: no se
 >   puede informar de una medida que no existe.
@@ -102,8 +102,8 @@ No enviamos publicidad ni comunicaciones comerciales.
 - **A los proveedores tecnológicos** que prestan el servicio por cuenta del
   club, con contrato de encargo:
   - alojamiento de la base de datos (Supabase, en Irlanda, UE);
-  - alojamiento de la aplicación (Vercel);
-  - envío de emails (`{{proveedor_email}}`).
+  - alojamiento de la aplicación (Vercel, en Irlanda, UE);
+  - envío de emails (Brevo, en la UE).
 - **A Google**, solo si eliges iniciar sesión con tu cuenta de Google. En
   ese caso, Google trata tus datos según su propia política de privacidad.
 - Al abrir el mapa de un pabellón, se carga Google Maps, y Google recibe tu
