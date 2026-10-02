@@ -35,7 +35,7 @@ voleibol-app/
 │   ├── generarSesiones.ts     # materializarOcurrencia(client, horarioPlanificadoId, fecha) (issue #540): crea evento+sesión de una ocurrencia concreta de un horario recurrente, para cualquier fecha (idempotente, respeta vigencia/temporada cerrada/cancelación pendiente) — recibe el `client` de la transacción del llamante (p. ej. registrarRespuestaAsistenciaDeportista.ts). asegurarSesionesDeHoy(): genera sesiones del día desde horarios planificados llamando a materializarOcurrencia() para "hoy" por cada horario del entrenador, copiando duracion_minutos del horario a la sesión (bug corregido: antes se dejaba NULL, y coalesce(duracion_minutos, 90) en las comprobaciones de conflicto trataba cualquier planificado como si durara 90 min, dando falsos positivos de solape con el siguiente horario de la misma cancha) (si la ocurrencia de hoy tenía un override en horarios_ocurrencias_canceladas, nace ya cancelada); si el trigger de conflicto marca alguna, dispara notificarIncidencia() directamente (server-side, sin fetch); filtra las canceladas cuyo hueco ya ha sido ocupado (sesion_sigue_en_conflicto)
 │   ├── notificarIncidencia.ts # Envío de emails del sistema: nueva incidencia, conflicto resuelto, hueco liberado, hueco ocupado y cambio de entrenador de una sesión.
 │   ├── cerrarSesionesVencidas.ts # cerrarSesionesVencidas() (issue #32): un único UPDATE con CTE marca 'finalizada' toda sesión 'pendiente'/'en_curso' cuya fecha_hora + duracion_minutos quedó hace más de 60 minutos, e inserta una fila en historial_cierres_automaticos por cada una — la sola existencia de esa fila es la prueba auditable de que el cierre fue del sistema, no del entrenador; el WHERE estado IN (...) del propio UPDATE evita condición de carrera con un cierre manual simultáneo. Invocada por app/api/cerrar-sesiones-vencidas/route.ts, sin relación con lib/generarSesiones.ts.
-│   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts y auth/recuperacion.ts (extraída en la sub-issue 120.3, issue #179).
+│   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts, auth/recuperacion.ts y auth/invitacion.ts (extraída en la sub-issue 120.3, issue #179); remitente(nombreClub): cabecera `from` con SMTP_FROM. Techdebt #586: proveedor por variables SMTP_* (Brevo, UE, con DPA), no Gmail fijo en el código; falla con error claro si falta alguna.
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
@@ -929,8 +929,11 @@ API), no por `/api/entrenadores` — mismo mecanismo de invitación
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`
-- `SMTP_USER`
-- `SMTP_PASSWORD`
+- `SMTP_HOST` (techdebt #586 — servidor SMTP del proveedor de email; Brevo: `smtp-relay.brevo.com`)
+- `SMTP_PORT` (techdebt #586 — `587`, STARTTLS)
+- `SMTP_USER` (usuario de acceso SMTP; con Brevo es el login SMTP de la cuenta, no la dirección remitente)
+- `SMTP_PASSWORD` (clave SMTP del proveedor)
+- `SMTP_FROM` (techdebt #586 — dirección remitente verificada en el proveedor; la usa `remitente()` de `lib/email/transportador.ts`)
 - `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171, la #173 y la #176)
 - `FMVB_API_BASE_URL` (issue #360 — URL base de la API de intranet.fmvoley.com que consume `FMVBAdapter`, `lib/competiciones/proveedores/FMVBAdapter.ts`; API sin autenticación). Issue #460: también la usa `obtenerEscudoFMVB()` del mismo fichero (`GET /api/escudos/[proveedor]/[clubIdExterno]`).
 - `FMVB_CLUB_ID` (issue #360 — id del club propio en el sistema de FMVB, p.ej. `21` para Collado Villalba; por club, no hardcodeado, mismo criterio que la techdebt #240/#241)
@@ -939,3 +942,7 @@ API), no por `/api/entrenadores` — mismo mecanismo de invitación
 - `RFEVB_GRUPOS_IDS` (issue #505 — lista de ids de grupo de RFEVB en los que participa el club, separados por comas, p.ej. `226,87`; RFEVB no tiene un endpoint equivalente a `getEquiposByClubDeVoley` de FMVB para descubrirlos, así que `RFEVBAdapter.listCompetitions()` se alimenta de esta variable en vez de auto-descubrirlos — se actualiza a mano cuando cambien los grupos de temporada en temporada)
 
 No existe `.env.example` en el repositorio — No encontrado.
+
+Los tests fijan valores ficticios de `SMTP_*` en `tests/setup/config.ts` (nodemailer está mockeado, nunca se conecta).
+
+`vercel.json` (techdebt #586) solo fija la región de las funciones, `dub1` (Dublín, UE, junto a Supabase `eu-west-1`).

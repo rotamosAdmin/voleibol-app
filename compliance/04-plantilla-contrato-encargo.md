@@ -210,5 +210,5 @@ Ver el detalle en [05-proveedores-subencargados.md](05-proveedores-subencargados
 | Subencargado | Servicio | Ubicación de los datos |
 |--------------|----------|------------------------|
 | Supabase Inc. | Base de datos y almacenamiento de archivos | UE (Irlanda, `eu-west-1`) |
-| Vercel Inc. | Alojamiento de la aplicación | `{{region_vercel}}` (#586) |
-| `{{proveedor_email}}` | Envío de emails | `{{region_email}}` (#586) |
+| Vercel Inc. | Alojamiento de la aplicación | UE (Irlanda, `dub1`) para la ejecución; CDN global |
+| Brevo (Sendinblue SAS) | Envío de emails | UE |

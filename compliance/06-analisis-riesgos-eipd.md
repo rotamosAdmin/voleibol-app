@@ -70,7 +70,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
 |---|--------|-------|---------|--------|--------|----------|
 | R1 | Un rol ve más de lo que necesita (p. ej. un entrenador ve el DNI o la fecha de nacimiento completa de un menor). | Alta | Medio | Matriz de mínimo acceso y DNI enmascarado (#581); datos federativos separados (#582). | Previsto | Bajo |
 | R2 | Un fallo en una comprobación del código expone datos de otro rol o de otro club. Hoy el RLS es decorativo: la app se conecta como dueña de las tablas. | Media | Alto | RLS real en Postgres por `club_id` y por rol, con un rol de aplicación no propietario (#583). | Previsto | Bajo |
-| R3 | Los emails salen por un Gmail personal sin DPA. | Alta (hoy) | Medio | Proveedor con DPA, preferiblemente de la UE (#586). **Bloqueante antes de introducir datos reales.** | Previsto | Bajo |
+| R3 | Los emails salían por un Gmail personal sin DPA, y los DPA de Supabase y Vercel no estaban aceptados. | Alta (antes de #586) | Medio | Brevo (UE, con DPA) en vez de Gmail; funciones de Vercel en la UE (`dub1`) (#586). **Bloqueante antes de introducir datos reales**: falta aceptar los DPA y configurar Brevo (pasos manuales de [05](05-proveedores-subencargados.md)). | Parcial | Bajo |
 | R4 | Datos de salud en campos libres (`asistencias_evento.motivo`, `operaciones.descripcion`, `incidencias.descripcion`), como "no viene, está lesionada". | Media | Medio | Aviso en la política de privacidad; instrucción a entrenadores y familias en el [compromiso de confidencialidad](10-modelo-confidencialidad.md). Mejora posible: motivos de ausencia de una lista cerrada. | Parcial | Bajo-Medio |
 | R5 | Las fotos de incidencias se guardan en el bucket `incidencias` de Supabase Storage con **URL pública** (`getPublicUrl`). Si una foto muestra a una persona, cualquiera con el enlace la ve. | Baja | Medio | Instrucción de no fotografiar personas (compromiso de confidencialidad). Mejora recomendada: bucket privado con URL firmada (#590). | Parcial | Bajo |
 | R6 | El iframe de Google Maps envía la IP de quien abre el mapa de un pabellón. | Alta | Bajo | Se informa en la política. Mejora posible: cargar el mapa solo al pulsar. | Informado | Bajo |
@@ -83,7 +83,8 @@ residual es el que queda **cuando se cierre** la medida prevista.
 
 ## 4. Medidas vigentes
 
-- Base de datos en la UE (Supabase `eu-west-1`).
+- Base de datos en la UE (Supabase `eu-west-1`) y funciones de la app
+  también en la UE (Vercel `dub1`, `vercel.json`).
 - HTTPS en todas las conexiones.
 - Contraseñas con hash irreversible.
 - Sesiones propias con token aleatorio, del que solo se guarda el hash

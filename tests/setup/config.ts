@@ -16,3 +16,11 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = SUPABASE_LOCAL_SERVICE_ROLE_KEY
 // lib/db/pool.ts (techdebt #149) lee DATABASE_URL directamente de
 // process.env — mismo motivo que las tres variables anteriores.
 process.env.DATABASE_URL = DATABASE_URL_LOCAL
+// lib/email/transportador.ts (techdebt #586) exige las variables SMTP_* y
+// falla si falta alguna. Los tests mockean nodemailer, así que nunca se
+// conecta a este host: solo hacen falta valores presentes y no reales.
+process.env.SMTP_HOST = 'smtp.test.invalid'
+process.env.SMTP_PORT = '587'
+process.env.SMTP_USER = 'usuario-smtp-de-prueba'
+process.env.SMTP_PASSWORD = 'contrasena-smtp-de-prueba'
+process.env.SMTP_FROM = 'remitente@test.invalid'

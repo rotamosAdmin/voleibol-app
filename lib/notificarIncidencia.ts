@@ -1,4 +1,4 @@
-import { crearTransportador } from './email/transportador'
+import { crearTransportador, remitente } from './email/transportador'
 import { conTransaccion } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
@@ -182,7 +182,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+      from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
       text: textoPlano,
@@ -321,7 +321,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+      from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Conflicto de horario resuelto — ${contexto}`,
       text: textoPlano,
@@ -429,7 +429,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+      from: remitente(club.nombre),
       ...destinatariosParaEnvio([destinatario]),
       subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
       text: textoPlano,
@@ -511,7 +511,7 @@ export async function notificarHuecoLiberado(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+      from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento libre — ${contexto}`,
       text: textoPlano,
@@ -576,7 +576,7 @@ export async function notificarHuecoOcupado(datos: {
 
   try {
     await crearTransportador().sendMail({
-      from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+      from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
       text: textoPlano,

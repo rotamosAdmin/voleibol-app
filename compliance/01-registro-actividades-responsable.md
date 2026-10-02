@@ -105,7 +105,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Email, nombre, contenido del mensaje, fecha de lectura. |
 | Tablas | `mensajes_equipo`, `mensajes_equipo_destinatarios`, `mensajes_equipo_lecturas`; el email sale por `lib/email/transportador.ts`. |
 | Base legal | Art. 6.1.b RGPD: necesarias para la relación con el club y para el funcionamiento de la cuenta. |
-| Destinatarios | El proveedor de email. Hoy es un Gmail personal sin DPA, que debe sustituirse antes de introducir datos reales (#586). |
+| Destinatarios | El proveedor de email, Brevo (UE, con DPA), desde la #586. |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A5. |
 
 ## A6 · Seguridad y registros de la app

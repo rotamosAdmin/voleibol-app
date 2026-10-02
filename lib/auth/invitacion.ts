@@ -1,5 +1,5 @@
 import { origenActual } from '@/lib/origenPeticion'
-import { crearTransportador } from '@/lib/email/transportador'
+import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { crearToken } from './tokens'
 
@@ -30,7 +30,7 @@ export async function enviarInvitacion(
   const club = await obtenerClubActual()
 
   await crearTransportador().sendMail({
-    from: `"Gestión ${club.nombre}" <${process.env.SMTP_USER}>`,
+    from: remitente(club.nombre),
     to: email,
     subject: `Te han invitado a Gestión ${club.nombre}`,
     text: `Hola ${nombre},\n\nTe han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):\n\n${enlace}\n\nSi no esperabas este email, ignóralo.`,
