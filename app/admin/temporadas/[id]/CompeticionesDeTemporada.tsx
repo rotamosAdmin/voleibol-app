@@ -190,7 +190,6 @@ export default function CompeticionesDeTemporada({ temporadaId, competiciones, c
     return (
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales={competicion.equipoNombre.slice(0, 2).toUpperCase()}
         estadoLabel={ETIQUETA_ESTADO_SYNC[competicion.estadoSync] ?? competicion.estadoSync}
         tono={TONO_ESTADO_SYNC[competicion.estadoSync] ?? 'neutral'}

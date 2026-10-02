@@ -452,19 +452,18 @@ existe.
 Evita que una futura rama `feature/207-...` intente migrar una ruta que ya
 no existe.
 
-### Completar la paridad local de los buckets de Storage "incidencias" y "personas"
+### Completar la paridad local del bucket de Storage "incidencias"
 
 **Prioridad:** Deuda técnica
 
 **Objetivo**
 
-La issue #308 (avisos Supabase) ya creó el registro de `storage.buckets` que faltaba en Supabase local para `incidencias` y `personas` (migración `1789579454309_corregir-listado-publico-buckets-storage`, idempotente en Producción) y retiró la policy de SELECT que permitía listar ambos buckets enteros. Sigue faltando la policy de INSERT de `personas` en local (la de `incidencias` sí venía con la baseline congelada de `supabase/migrations/`) — sin ella no se puede escribir un test de integración real para la subida de foto de persona (issue #181 tuvo que mockear `crearClienteSupabaseAdmin()` en `tests/lib/incidenciasActions.test.ts`, y la #280 hace lo mismo en `tests/lib/personasActions.test.ts`). Antes de replicarla, revisar si de verdad debe seguir exigiendo `auth.role() = 'authenticated'` — ya inalcanzable para cualquier cliente de la app desde la subida server-side de la 120.5.
+La issue #308 (avisos Supabase) ya creó el registro de `storage.buckets` que faltaba en Supabase local para `incidencias` (migración `1789579454309_corregir-listado-publico-buckets-storage`, idempotente en Producción) y retiró la policy de SELECT que permitía listar el bucket entero; la policy de INSERT venía con la baseline congelada de `supabase/migrations/`. Aun así, la subida de foto de incidencia no tiene un test de integración real (issue #181 tuvo que mockear `crearClienteSupabaseAdmin()` en `tests/lib/incidenciasActions.test.ts`). Antes de escribirlo, revisar si esa policy de INSERT debe seguir exigiendo `auth.role() = 'authenticated'` — ya inalcanzable para cualquier cliente de la app desde la subida server-side de la 120.5. (El bucket `personas` ya no forma parte de este punto: la techdebt #574 retiró la foto de persona.)
 
 **Archivos afectados**
 
-- Nueva migración (`node-pg-migrate`) para la policy de INSERT de `personas`
+- Posible migración (`node-pg-migrate`) si se revisa la policy de INSERT de `incidencias`
 - tests/lib/incidenciasActions.test.ts
-- tests/lib/personasActions.test.ts
 
 **Impacto**
 

@@ -1,12 +1,10 @@
 import { ReactNode } from 'react'
-import { Camera, ChevronRight, MapPin, Mail, Phone, Pencil, MoreHorizontal, Users, CalendarDays, FileText } from 'lucide-react'
+import { ChevronRight, MapPin, Mail, Phone, Pencil, MoreHorizontal, Users, CalendarDays, FileText } from 'lucide-react'
 import StatusBadge from './StatusBadge'
 import VolleyballIcon from './VolleyballIcon'
 
 type PersonHeaderProps = {
-  foto: string | null
   iniciales: string
-  onCambiarFoto?: () => void
   estadoLabel: string
   activo: boolean
   nombre: string
@@ -37,14 +35,15 @@ type PersonHeaderProps = {
  * Material/Documentación del mockup no tienen Feature que las respalde en
  * la épica #24 y no se renderizan, ni como placeholder.
  *
+ * El avatar muestra solo las iniciales: la foto de persona se retiró por
+ * minimización de datos (techdebt #574, épica #572 Compliance RGPD).
+ *
  * Los campos de información deportiva (equipo/dorsal/posición) son
  * opcionales porque una ficha de Entrenador o Familia no los tiene — el
  * mismo componente se reutiliza tal cual, sin variantes.
  */
 export default function PersonHeader({
-  foto,
   iniciales,
-  onCambiarFoto,
   estadoLabel,
   activo,
   nombre,
@@ -80,27 +79,8 @@ export default function PersonHeader({
     <div className="rounded-lg border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-1 items-start gap-4">
-          <div className="relative shrink-0">
-            <div className="h-16 w-16 overflow-hidden rounded-full border border-line bg-marfil md:h-20 md:w-20">
-              {foto ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={foto} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="flex h-full w-full items-center justify-center font-display text-xl font-bold text-text-secondary">
-                  {iniciales}
-                </span>
-              )}
-            </div>
-            {onCambiarFoto && (
-              <button
-                type="button"
-                onClick={onCambiarFoto}
-                aria-label="Cambiar foto"
-                className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-club text-white"
-              >
-                <Camera size={12} aria-hidden="true" />
-              </button>
-            )}
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-line bg-marfil md:h-20 md:w-20">
+            <span className="font-display text-xl font-bold text-text-secondary">{iniciales}</span>
           </div>
 
           <div className="min-w-0">

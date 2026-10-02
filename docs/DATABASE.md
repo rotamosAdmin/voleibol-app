@@ -184,17 +184,17 @@ columna "Teléfono" que no tenía ninguna fuente de datos hasta entonces — ni
 (`actualizarDatosPersona()`, junto con el nombre); no se pide en el
 formulario de alta, solo en la edición posterior.
 
-`personas.dni`/`email`/`direccion`/`foto_url` (todas `text`, `NULL`, issue
-#280) siguen el mismo criterio que `telefono`: los añaden los mockups
+`personas.dni`/`email`/`direccion` (todas `text`, `NULL`, issue #280)
+siguen el mismo criterio que `telefono`: los añaden los mockups
 contractuales F055 (`PersonHeader`/`DataCard`) y se editan solo desde
 `/admin/personas` (`actualizarDatosPersona()`), no en el alta. `email` es
 un contacto opcional propio de la persona, independiente del email de login
 de `usuarios` — no toda persona tiene `usuarios` (techdebt #247), y ninguna
-de las cuatro columnas lleva validación de formato ni `UNIQUE`. `foto_url`
-se rellena subiendo la imagen a un bucket de Storage nuevo (`personas`)
-desde el servidor con `crearClienteSupabaseAdmin()`, mismo patrón que
-`incidencias` (sub-issue 120.5, issue #181) — ver más abajo, sección
-"Supabase SDK", sobre el estado de ese bucket en Supabase local.
+de las tres columnas lleva validación de formato ni `UNIQUE`. La #280
+añadía también `foto_url` (foto de perfil en un bucket de Storage
+`personas`); la techdebt #574 (épica #572, Compliance RGPD) la eliminó por
+minimización de datos — migración `1790950709525_574-eliminar-foto-personas`.
+No confundir con `incidencias.foto_url`, que se mantiene.
 
 `actualizarDatosPersona()` edita además `usuarios.email` (el de login,
 issue #297): antes de la #280 era el único email editable desde
@@ -781,14 +781,14 @@ petición que llegue vía PostgREST— devuelve `NULL`.
 ## Supabase SDK
 
 Ya no se usa para autenticación (épica #120 cerrada) ni desde el navegador
-para nada — solo queda Storage (subida de fotos de incidencias y, desde la
-issue #280, fotos de perfil de persona), y desde la sub-issue 120.5 (issue
+para nada — solo queda Storage (subida de fotos de incidencias; las fotos
+de perfil de persona de la issue #280 se retiraron en la techdebt #574), y
+desde la sub-issue 120.5 (issue
 #181) esa subida se hace en el servidor con `crearClienteSupabaseAdmin()`
 (service role), no con el cliente del navegador: la policy de INSERT de
 `storage.objects` para el bucket `incidencias` exige `auth.role() =
 'authenticated'`, algo que ningún cliente del navegador puede satisfacer ya
-sin una sesión real de Supabase Auth. El bucket `personas` (issue #280)
-sigue el mismo patrón. Aparte de Storage, el SDK ya no se instancia en el
+sin una sesión real de Supabase Auth. Aparte de Storage, el SDK ya no se instancia en el
 servidor: la techdebt #413 migró a `lib/db/` las últimas RPC de lectura que
 quedaban (`entrenadores_activos`, `nombres_usuarios`,
 `cuadrante_entrenamientos_puntuales`, `sesion_sigue_en_conflicto`,
@@ -796,16 +796,25 @@ quedaban (`entrenadores_activos`, `nombres_usuarios`,
 `lib/supabaseServer.ts` — ver `docs/ARCHITECTURE.md`, sección "Server
 Actions".
 
-Ambos buckets se crearon a mano en el dashboard de Producción, fuera de
-cualquier control de versiones — la migración
+Los buckets `incidencias` y `personas` se crearon a mano en el dashboard
+de Producción, fuera de cualquier control de versiones — la migración
 `1789579454309_corregir-listado-publico-buckets-storage` (issue #308) crea
 ahora el registro de `storage.buckets` que faltaba en Supabase local
 (`ON CONFLICT DO NOTHING`, sin efecto en Producción, donde ya existía).
-Sigue faltando en local la policy de INSERT de `personas` (la de
-`incidencias` sí llegó con la baseline congelada de
-`supabase/migrations/`) y los tests siguen mockeando
+La policy de INSERT de `incidencias` llegó con la baseline congelada de
+`supabase/migrations/`, pero los tests siguen mockeando
 `crearClienteSupabaseAdmin()` en vez de subir de verdad — ver
-`docs/TODO.md`, "Configurar los buckets de Storage...".
+`docs/TODO.md`, "Completar la paridad local del bucket de Storage
+"incidencias"".
+
+**Bucket `personas` retirado (techdebt #574):** sin la foto de persona ya
+no se usa. Borrado **a mano** en Producción desde el dashboard el
+2026-10-02 (estaba vacío), fuera de la migración
+`1790950709525_574-eliminar-foto-personas`, que solo elimina la columna:
+borrar filas de `storage.objects`/`storage.buckets` con SQL no borra los
+ficheros físicos. En Supabase local el registro puede seguir existiendo
+(lo crea la migración de la #308 en cada `db reset`): es inofensivo,
+ningún código ni test lo usa ya.
 
 **`public_bucket_allows_listing` (issue #308, avisos Supabase):** ambos
 buckets son públicos — Supabase sirve

@@ -22,7 +22,6 @@ export type DatosFichaEntrenador = {
     dni: string | null
     email_contacto: string | null
     direccion: string | null
-    foto_url: string | null
     activo: boolean
     ultimo_login_en: string | null
     incidencias: number
@@ -55,7 +54,6 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
       </Link>
 
       <PersonHeader
-        foto={entrenador.foto_url}
         iniciales={iniciales(entrenador.nombre)}
         estadoLabel={entrenador.activo ? 'Activo' : 'Inactivo'}
         activo={entrenador.activo}

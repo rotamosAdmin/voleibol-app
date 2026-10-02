@@ -121,7 +121,6 @@ export default function PartidosDeTemporada({ partidos, equipos, entrenadores, p
     return (
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales={partido.rival.slice(0, 2).toUpperCase()}
         estadoLabel={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
         tono={tonoDataCard(partido.estado)}

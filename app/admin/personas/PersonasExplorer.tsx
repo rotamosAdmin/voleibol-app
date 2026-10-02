@@ -25,7 +25,6 @@ export type Entrenador = {
   dni: string | null
   email_contacto: string | null
   direccion: string | null
-  foto_url: string | null
   email: string | null
   username: string | null
   activo: boolean
@@ -42,7 +41,6 @@ export type Deportista = {
   dni: string | null
   email_contacto: string | null
   direccion: string | null
-  foto_url: string | null
   email: string | null
   username: string | null
   activo: boolean
@@ -313,7 +311,6 @@ export default function PersonasExplorer({
     return (
       <DataCard
         variante="compacta"
-        foto={null}
         iniciales={iniciales(familia.nombre)}
         estadoLabel={familia.activo ? 'Activa' : 'Inactiva'}
         tono={familia.activo ? 'exito' : 'neutral'}
@@ -354,7 +351,6 @@ export default function PersonasExplorer({
     return (
       <DataCard
         variante="compacta"
-        foto={persona.foto_url}
         iniciales={iniciales(persona.nombre)}
         estadoLabel={persona.activo ? 'Activo' : 'Inactivo'}
         tono={persona.activo ? 'exito' : 'neutral'}

@@ -721,7 +721,9 @@ Cabecera de fichas personales.
 
 Contiene:
 
-* Avatar
+* Avatar (solo iniciales — la foto de persona se retiró en la techdebt
+  #574, épica #572 Compliance RGPD, aunque el mockup muestre una foto y un
+  botón de cámara)
 * Nombre
 * Rol
 * Estado
@@ -796,7 +798,7 @@ Conversión móvil de cualquier fila de tabla.
 
 Elementos:
 
-* Avatar
+* Avatar (solo iniciales, techdebt #574)
 * Información principal
 * Estado
 * Flecha

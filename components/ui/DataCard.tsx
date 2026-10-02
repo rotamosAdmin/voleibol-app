@@ -9,7 +9,6 @@ export type DataCardDato = { icono: ReactNode; etiqueta: string; valor: string }
 type DataCardProps = {
   /** `completa` por defecto. */
   variante?: 'completa' | 'compacta' | 'pequena'
-  foto: string | null
   iniciales: string
   estadoLabel: string
   /** El llamador traduce su estado de negocio al tono — mismo criterio que StatusBadge. */
@@ -55,11 +54,11 @@ type DataCardProps = {
  * docs/DESIGN.md §20.15, mockup
  * `public/Mocks/users/components/F055_DataCard.png` (issue #283, épica #24
  * F-005.5). Tres variantes: completa, compacta, pequena — mismos datos,
- * nunca reinterpretadas entre sí.
+ * nunca reinterpretadas entre sí. El avatar muestra solo las iniciales: la
+ * foto de persona se retiró por minimización de datos (techdebt #574).
  */
 export default function DataCard({
   variante = 'completa',
-  foto,
   iniciales,
   estadoLabel,
   tono = 'neutral',
@@ -77,16 +76,11 @@ export default function DataCard({
   onMenu,
   acciones,
 }: DataCardProps) {
-  const tamanoFoto = variante === 'completa' ? 'h-16 w-16' : variante === 'compacta' ? 'h-14 w-14' : 'h-12 w-12'
+  const tamanoAvatar = variante === 'completa' ? 'h-16 w-16' : variante === 'compacta' ? 'h-14 w-14' : 'h-12 w-12'
 
   const avatar = (
-    <div className={`flex ${tamanoFoto} shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-marfil`}>
-      {foto ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={foto} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <span className="font-display text-sm font-bold text-text-secondary">{iniciales}</span>
-      )}
+    <div className={`flex ${tamanoAvatar} shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-marfil`}>
+      <span className="font-display text-sm font-bold text-text-secondary">{iniciales}</span>
     </div>
   )
 

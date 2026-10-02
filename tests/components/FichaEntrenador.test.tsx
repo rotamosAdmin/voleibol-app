@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaEntrenador, { type DatosFichaEntrenador } from '@/app/admin/personas/entrenadores/[id]/FichaEntrenador'
-import { actualizarDatosPersona, subirFotoPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona } from '@/app/admin/personas/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -11,7 +11,6 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
-  subirFotoPersona: vi.fn(),
 }))
 
 const DATOS_BASE: DatosFichaEntrenador = {
@@ -24,7 +23,6 @@ const DATOS_BASE: DatosFichaEntrenador = {
     dni: '12345678A',
     email_contacto: 'roberto@email.com',
     direccion: 'C/ Las Rozas, 12',
-    foto_url: null,
     activo: true,
     ultimo_login_en: '2026-09-10T12:34:00Z',
     incidencias: 1,
@@ -42,7 +40,6 @@ const DATOS_BASE: DatosFichaEntrenador = {
 beforeEach(() => {
   routerRefresh.mockReset()
   vi.mocked(actualizarDatosPersona).mockReset()
-  vi.mocked(subirFotoPersona).mockReset()
 })
 
 describe('FichaEntrenador', () => {
