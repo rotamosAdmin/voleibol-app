@@ -1600,6 +1600,20 @@ CREATE TABLE IF NOT EXISTS "public"."competiciones" (
 ALTER TABLE "public"."competiciones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."configuracion_alertas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "codigo" "text" NOT NULL,
+    "activa" boolean DEFAULT true NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "actualizado_por" "uuid",
+    CONSTRAINT "configuracion_alertas_codigo_check" CHECK (("codigo" = ANY (ARRAY['entrenamiento_insuficiente'::"text", 'pagina_no_encontrada'::"text"])))
+);
+
+
+ALTER TABLE "public"."configuracion_alertas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."equipo_deportista_posiciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "equipo_deportista_id" "uuid" NOT NULL,
@@ -2203,6 +2217,16 @@ ALTER TABLE ONLY "public"."competiciones"
 
 
 
+ALTER TABLE ONLY "public"."configuracion_alertas"
+    ADD CONSTRAINT "configuracion_alertas_club_codigo_key" UNIQUE ("club_id", "codigo");
+
+
+
+ALTER TABLE ONLY "public"."configuracion_alertas"
+    ADD CONSTRAINT "configuracion_alertas_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."equipo_deportista_posiciones"
     ADD CONSTRAINT "equipo_deportista_posiciones_pkey" PRIMARY KEY ("id");
 
@@ -2628,6 +2652,16 @@ ALTER TABLE ONLY "public"."competiciones"
 
 ALTER TABLE ONLY "public"."competiciones"
     ADD CONSTRAINT "competiciones_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."configuracion_alertas"
+    ADD CONSTRAINT "configuracion_alertas_actualizado_por_fkey" FOREIGN KEY ("actualizado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."configuracion_alertas"
+    ADD CONSTRAINT "configuracion_alertas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
 
 
@@ -3142,6 +3176,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."competiciones" TO "authen
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."configuracion_alertas" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."eventos" TO "authenticated", "anon" USING (false);
 
 
@@ -3326,6 +3364,9 @@ ALTER TABLE "public"."clubes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."competiciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."configuracion_alertas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipo_deportista_posiciones" ENABLE ROW LEVEL SECURITY;
@@ -3623,6 +3664,12 @@ GRANT ALL ON TABLE "public"."clubes" TO "service_role";
 GRANT ALL ON TABLE "public"."competiciones" TO "anon";
 GRANT ALL ON TABLE "public"."competiciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."configuracion_alertas" TO "anon";
+GRANT ALL ON TABLE "public"."configuracion_alertas" TO "authenticated";
+GRANT ALL ON TABLE "public"."configuracion_alertas" TO "service_role";
 
 
 
