@@ -4,6 +4,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
+import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoIncidencia'
 import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
@@ -203,16 +204,6 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
   }
 }
 
-// Ruta dentro del bucket a partir de la URL pública que guarda
-// `crearIncidencia()` (`getPublicUrl()` → `.../object/public/incidencias/<ruta>`).
-const PREFIJO_URL_FOTO_INCIDENCIA = '/object/public/incidencias/'
-
-function rutaFotoIncidencia(fotoUrl: string): string | null {
-  const indice = fotoUrl.indexOf(PREFIJO_URL_FOTO_INCIDENCIA)
-  if (indice === -1) return null
-  return decodeURIComponent(fotoUrl.slice(indice + PREFIJO_URL_FOTO_INCIDENCIA.length))
-}
-
 /**
  * Elimina varias operaciones de golpe (issue #567) en una única
  * transacción. Incidencia se borra desde `incidencias` (fuente de escritura
@@ -230,29 +221,28 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
   if (ids.length === 0) return { ok: true }
 
-  let fotos: string[]
+  let rutas: string[]
   try {
     const resultado = await conTransaccion(async (client) => {
       if (!(await comprobarEsAdmin(client))) return null
 
-      const { rows } = await client.query<{ foto_url: string | null }>(
-        'delete from incidencias where id = any($1::uuid[]) returning foto_url',
+      const { rows } = await client.query<{ foto_ruta: string | null }>(
+        'delete from incidencias where id = any($1::uuid[]) returning foto_ruta',
         [ids]
       )
       await client.query('delete from operaciones where id = any($1::uuid[])', [ids])
-      return rows.map((fila) => fila.foto_url).filter((url): url is string => !!url)
+      return rows.map((fila) => fila.foto_ruta).filter((ruta): ruta is string => !!ruta)
     }, usuarioId)
 
     if (resultado === null) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
-    fotos = resultado
+    rutas = resultado
   } catch (error) {
     return { ok: false, error: 'No se han podido eliminar: ' + (error as Error).message }
   }
 
-  const rutas = fotos.map(rutaFotoIncidencia).filter((ruta): ruta is string => !!ruta)
   if (rutas.length > 0) {
     try {
-      await crearClienteSupabaseAdmin().storage.from('incidencias').remove(rutas)
+      await crearClienteSupabaseAdmin().storage.from(BUCKET_FOTOS_INCIDENCIAS).remove(rutas)
     } catch {
       // Ver comentario de la función: un archivo huérfano no justifica
       // devolver error de una eliminación que ya se ha confirmado.
@@ -296,6 +286,28 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
   }
+}
+
+/**
+ * URL firmada de corta duración de la foto de una incidencia (techdebt
+ * #590): el bucket es privado, así que el modal de Operaciones la pide al
+ * abrirse en vez de recibir una URL pública con la fila. Admin-only, igual
+ * que el resto de la bandeja. null si no hay foto o Storage falla.
+ */
+export async function obtenerUrlFotoIncidencia(incidenciaId: string): Promise<string | null> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return null
+
+  const ruta = await conTransaccion(async (client) => {
+    if (!(await comprobarEsAdmin(client))) return null
+    const { rows } = await client.query<{ foto_ruta: string | null }>(
+      'select foto_ruta from incidencias where id = $1',
+      [incidenciaId]
+    )
+    return rows[0]?.foto_ruta ?? null
+  }, usuarioId)
+
+  return ruta ? firmarUrlFotoIncidencia(ruta) : null
 }
 
 export async function obtenerHistorialOperacion(operacionId: string): Promise<HistorialResponsableOperacion[]> {

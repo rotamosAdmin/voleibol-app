@@ -6,6 +6,7 @@ import ModalOperacion from '@/app/admin/operaciones/ModalOperacion'
 import {
   reasignarOperacion,
   obtenerHistorialOperacion,
+  obtenerUrlFotoIncidencia,
   actualizarEstadoIncidencia,
   actualizarEstadoOperacion,
 } from '@/app/admin/operaciones/actions'
@@ -15,6 +16,7 @@ import {
 vi.mock('@/app/admin/operaciones/actions', () => ({
   reasignarOperacion: vi.fn(),
   obtenerHistorialOperacion: vi.fn(),
+  obtenerUrlFotoIncidencia: vi.fn(),
   actualizarEstadoIncidencia: vi.fn(),
   actualizarEstadoOperacion: vi.fn(),
 }))
@@ -38,7 +40,7 @@ const OPERACION_INCIDENCIA: Operacion = {
   // 'poste' (no 'material'): evita colisionar con la opción "Material" del
   // selector de área responsable en las aserciones por texto.
   incidenciaSubtipo: 'poste',
-  fotoUrl: null,
+  tieneFoto: false,
   fotoError: null,
 }
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   vi.mocked(actualizarEstadoIncidencia).mockReset()
   vi.mocked(actualizarEstadoOperacion).mockReset()
   vi.mocked(obtenerHistorialOperacion).mockReset().mockResolvedValue([])
+  vi.mocked(obtenerUrlFotoIncidencia).mockReset().mockResolvedValue('https://ejemplo.test/firmada/foto.jpg?token=t')
 })
 
 describe('ModalOperacion — detalle', () => {
@@ -70,21 +73,34 @@ describe('ModalOperacion — detalle', () => {
 })
 
 describe('ModalOperacion — foto', () => {
-  it('con fotoUrl, muestra la miniatura y al hacer clic abre la vista ampliada', async () => {
+  // Techdebt #590: bucket privado — la URL firmada se pide al abrir el modal.
+  it('con foto, pide la URL firmada, muestra la miniatura y al hacer clic abre la vista ampliada', async () => {
     const usuario = userEvent.setup()
-    renderModal({ ...OPERACION_INCIDENCIA, fotoUrl: 'https://ejemplo.test/foto.jpg' })
+    renderModal({ ...OPERACION_INCIDENCIA, tieneFoto: true })
 
-    expect(screen.getAllByAltText('Foto de la operación')).toHaveLength(1)
+    const miniatura = await screen.findByAltText('Foto de la operación')
+    expect(obtenerUrlFotoIncidencia).toHaveBeenCalledWith('operacion-1')
+    expect(miniatura).toHaveAttribute('src', 'https://ejemplo.test/firmada/foto.jpg?token=t')
     await usuario.click(screen.getByRole('button', { name: 'Ver foto en grande' }))
 
     expect(screen.getByAltText('Foto de la operación ampliada')).toBeInTheDocument()
   })
 
-  it('sin fotoUrl, no muestra ninguna miniatura', () => {
-    renderModal({ ...OPERACION_INCIDENCIA, fotoUrl: null })
+  it('sin foto, no pide URL ni muestra ninguna miniatura', async () => {
+    renderModal({ ...OPERACION_INCIDENCIA, tieneFoto: false })
 
+    await waitFor(() => expect(obtenerHistorialOperacion).toHaveBeenCalled())
+    expect(obtenerUrlFotoIncidencia).not.toHaveBeenCalled()
     expect(screen.queryByAltText('Foto de la operación')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ver foto en grande' })).not.toBeInTheDocument()
+  })
+
+  it('si no se puede firmar la URL, avisa en vez de mostrar una miniatura rota', async () => {
+    vi.mocked(obtenerUrlFotoIncidencia).mockResolvedValue(null)
+    renderModal({ ...OPERACION_INCIDENCIA, tieneFoto: true })
+
+    expect(await screen.findByText('No se ha podido cargar la foto.')).toBeInTheDocument()
+    expect(screen.queryByAltText('Foto de la operación')).not.toBeInTheDocument()
   })
 
   it('con fotoError, muestra el aviso de que la foto no llegó', () => {

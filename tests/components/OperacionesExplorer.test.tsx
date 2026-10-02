@@ -35,7 +35,7 @@ const OPERACION_ALERTA: OperacionRow = {
   resueltaEn: null,
   resueltaPorNombre: null,
   incidenciaSubtipo: null,
-  fotoUrl: null,
+  tieneFoto: false,
   fotoError: null,
 }
 

@@ -63,7 +63,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_sincronizaciones_competicion | Auditoría de cada intento de sincronización de una `competicion_id` con su proveedor (issue #357): `resultado` (`exito`/`error`), `detalle`, `creado_en` |
 | operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239). Filas `tipo='incidencia'`: `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, `NOT NULL` desde la #332) y se mantiene al día mediante triggers en `incidencias` (dual-write, issue #332) — mismo patrón que `eventos` durante la Fase 3a de la #325 — así que para ese tipo `operaciones` sigue siendo una copia, no la fuente de escritura real. Filas `tipo='tarea'` (issue #334) y `tipo='solicitud'` (issue #335) no cuelgan de ninguna otra tabla: `operaciones` ES la fuente de escritura real para ellas (`crearTarea()`/`lib/operaciones/crearSolicitud.ts`, ambas resueltas con `actualizarEstadoOperacion()`). `prioridad` tiene catálogo cerrado desde la #334 (`operaciones_prioridad_check`: `Alta`/`Media`/`Baja` o `NULL`); `crearSolicitud()` nunca le pone valor — sin selector para quien solicita, el admin la valora si hace falta reasignando después |
 | configuracion_alertas | Activa/inactiva de cada alerta automática de `operaciones` (feature #570): `codigo` (`entrenamiento_insuficiente`/`pagina_no_encontrada`, `CHECK`), `activa` (`DEFAULT true`), `club_id` (`DEFAULT club_unico_id()`), `actualizado_en`/`actualizado_por` (FK `usuarios`, `ON DELETE SET NULL`); único `(club_id, codigo)`. Sembrada con ambas filas activas. Nombre y descripción de cada alerta viven en código (`lib/operaciones/configuracionAlertas.ts`), no aquí. Leída por `alertaActiva()` al principio de `detectarAlertasEntrenamientoInsuficiente()`/`registrarPaginaHuerfana()` (sin fila → activa) y escrita por `guardarConfiguracionAlertas()` (`app/admin/operaciones/actions.ts`, admin-only en código). Desactivar no toca las filas ya generadas en `operaciones`. RLS activo con deny-all para PostgREST |
-| incidencias | Incidencias con fotografías; `estado`/`descripcion`/`reportado_por`/fechas siguen siendo la fuente de escritura real (issue #332 no las trasladó, solo las sincroniza hacia `operaciones`) — `foto_url`/`foto_error` no tienen equivalente en `operaciones`. `incidencias.tipo` (red/poste/material/otra/conflicto_horario/cierre_recurso) NO se sincroniza ni se lee de `operaciones.tipo` — son conceptos distintos aunque compartan nombre de columna: `operaciones.tipo` es solo el discriminador grueso de la bandeja central (`incidencia`/`tarea`/`alerta`/`solicitud`, siempre `'incidencia'` para toda fila colgada de aquí). `operacion_id` ya no es nullable: `crear_operacion_para_incidencia()` (trigger `BEFORE INSERT`) lo rellena en cada fila nueva; `borrar_operacion_de_incidencia()` (trigger `AFTER DELETE`) borra la operación al borrarse la incidencia (`operacion_id` es `ON DELETE SET NULL` hacia `operaciones`, no al revés — sin este trigger quedaría huérfana) |
+| incidencias | Incidencias con fotografías; `estado`/`descripcion`/`reportado_por`/fechas siguen siendo la fuente de escritura real (issue #332 no las trasladó, solo las sincroniza hacia `operaciones`) — `foto_ruta`/`foto_error` no tienen equivalente en `operaciones`. `foto_ruta` (antes `foto_url`, techdebt #590) guarda la ruta del objeto en el bucket privado `incidencias`, no una URL: la URL firmada se genera bajo demanda (ver "Supabase SDK"). `incidencias.tipo` (red/poste/material/otra/conflicto_horario/cierre_recurso) NO se sincroniza ni se lee de `operaciones.tipo` — son conceptos distintos aunque compartan nombre de columna: `operaciones.tipo` es solo el discriminador grueso de la bandeja central (`incidencia`/`tarea`/`alerta`/`solicitud`, siempre `'incidencia'` para toda fila colgada de aquí). `operacion_id` ya no es nullable: `crear_operacion_para_incidencia()` (trigger `BEFORE INSERT`) lo rellena en cada fila nueva; `borrar_operacion_de_incidencia()` (trigger `AFTER DELETE`) borra la operación al borrarse la incidencia (`operacion_id` es `ON DELETE SET NULL` hacia `operaciones`, no al revés — sin este trigger quedaría huérfana) |
 | historial_balones | Auditoría de balones |
 | historial_operaciones_responsable | Auditoría de cambios de responsable/área de una operación (issue #331); escrita desde `reasignarOperacion()` (`app/admin/operaciones/actions.ts`, issue #333) — sin función SQL propia, `UPDATE`+`INSERT` en la misma transacción de `lib/db/`, admin-only vía `es_admin()` en código |
 | historial_reasignaciones | Auditoría de cambios de entrenador |
@@ -194,7 +194,7 @@ de las tres columnas lleva validación de formato ni `UNIQUE`. La #280
 añadía también `foto_url` (foto de perfil en un bucket de Storage
 `personas`); la techdebt #574 (épica #572, Compliance RGPD) la eliminó por
 minimización de datos — migración `1790950709525_574-eliminar-foto-personas`.
-No confundir con `incidencias.foto_url`, que se mantiene.
+No confundir con la foto de incidencia (`incidencias.foto_ruta`, antes `foto_url`), que se mantiene.
 
 `actualizarDatosPersona()` edita además `usuarios.email` (el de login,
 issue #297): antes de la #280 era el único email editable desde
@@ -816,8 +816,28 @@ ficheros físicos. En Supabase local el registro puede seguir existiendo
 (lo crea la migración de la #308 en cada `db reset`): es inofensivo,
 ningún código ni test lo usa ya.
 
+**Bucket `incidencias` privado (techdebt #590, épica #572 Compliance
+RGPD):** la migración `1790965899771_590-bucket-incidencias-privado` lo pasa
+a `public = false` y renombra `incidencias.foto_url` a `foto_ruta`,
+convirtiendo las URLs públicas existentes en la ruta del objeto
+(`<usuario_id>/<uuid>.<ext>`). Una foto puede mostrar a una persona y la URL
+pública la exponía a cualquiera con el enlace. No hace falta ninguna policy
+nueva sobre `storage.objects`: la app solo accede con la service role
+(`lib/fotoIncidencia.ts`, que ignora RLS), y sin policy de SELECT ni anon
+ni authenticated pueden leerlo. Accesos:
+
+- Subida: `crearIncidencia()` guarda la ruta subida.
+- Ver: `obtenerUrlFotoIncidencia()` (admin-only) devuelve una URL firmada de
+  5 minutos; `ModalOperacion` la pide al abrirse.
+- Email: `notificarIncidencia()` descarga la foto y la adjunta, incrustada
+  por `cid:` (una URL firmada caducaría en el buzón).
+- Borrado: `eliminarOperacionesEnMasa()` borra por la ruta guardada.
+
+El down de la migración no reconstruye las URLs (llevan el host de cada
+entorno). Regresión en `tests/rpc/bucketIncidenciasPrivado.test.ts`.
+
 **`public_bucket_allows_listing` (issue #308, avisos Supabase):** ambos
-buckets son públicos — Supabase sirve
+buckets eran públicos entonces — Supabase sirve
 `/storage/v1/object/public/<bucket>/<ruta>` sin comprobar RLS, así que no
 necesitan ninguna policy de SELECT sobre `storage.objects` para que
 `getPublicUrl()` funcione. La policy `"Cualquiera puede ver fotos de

@@ -13,19 +13,17 @@ afterAll(() => limpieza.limpiar())
 // Storage local no tiene el bucket "incidencias" configurado (a diferencia
 // de Producción, ver docs/TODO.md), así que se mockea aquí en vez de subir
 // de verdad; lo que cubren estos tests es la lógica propia de
-// crearIncidencia() (qué guarda en foto_url/foto_error según lo que
+// crearIncidencia() (qué guarda en foto_ruta/foto_error según lo que
 // devuelva Storage), no el comportamiento de Storage en sí.
 const storageUpload = vi.fn()
-const storageGetPublicUrl = vi.fn()
 vi.mock('@/lib/supabaseAdmin', () => ({
   crearClienteSupabaseAdmin: () => ({
-    storage: { from: () => ({ upload: storageUpload, getPublicUrl: storageGetPublicUrl }) },
+    storage: { from: () => ({ upload: storageUpload }) },
   }),
 }))
 
 beforeEach(() => {
   storageUpload.mockReset().mockResolvedValue({ error: null })
-  storageGetPublicUrl.mockReset().mockReturnValue({ data: { publicUrl: 'https://storage.test/incidencias/foto.jpg' } })
 })
 
 // Regresión de la techdebt #156 (119.8, mismo patrón que #151-155): tras pasar
@@ -269,25 +267,29 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
     )
   }
 
-  async function fotoUrlYErrorDe(resultado: Awaited<ReturnType<typeof crearIncidenciaGeneralConFoto>>) {
+  async function fotoRutaYErrorDe(resultado: Awaited<ReturnType<typeof crearIncidenciaGeneralConFoto>>) {
     if (!resultado.ok) throw new Error('Se esperaba ok:true')
     const { data } = await admin
       .from('incidencias')
-      .select('foto_url, foto_error')
+      .select('foto_ruta, foto_error')
       .eq('id', resultado.id)
       .single()
-    return data as { foto_url: string | null; foto_error: string | null }
+    return data as { foto_ruta: string | null; foto_error: string | null }
   }
 
-  it('subida correcta: guarda foto_url y no hay aviso', async () => {
+  // Techdebt #590: bucket privado — se guarda la ruta del objeto (la misma
+  // que se sube), nunca una URL pública.
+  it('subida correcta: guarda en foto_ruta la ruta subida y no hay aviso', async () => {
     const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
     expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
     expect(storageUpload).toHaveBeenCalledTimes(1)
-    const fila = await fotoUrlYErrorDe(resultado)
-    expect(fila.foto_url).toBe('https://storage.test/incidencias/foto.jpg')
+    const fila = await fotoRutaYErrorDe(resultado)
+    const rutaSubida = storageUpload.mock.calls[0][0] as string
+    expect(rutaSubida).toMatch(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/)
+    expect(fila.foto_ruta).toBe(rutaSubida)
     expect(fila.foto_error).toBeNull()
   })
 
@@ -298,8 +300,8 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
     expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: 'No se ha podido subir: fallo de red' })
-    const fila = await fotoUrlYErrorDe(resultado)
-    expect(fila.foto_url).toBeNull()
+    const fila = await fotoRutaYErrorDe(resultado)
+    expect(fila.foto_ruta).toBeNull()
     expect(fila.foto_error).toBe('No se ha podido subir: fallo de red')
   })
 
@@ -315,8 +317,8 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
       avisoFoto: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.',
     })
     expect(storageUpload).not.toHaveBeenCalled()
-    const fila = await fotoUrlYErrorDe(resultado)
-    expect(fila.foto_url).toBeNull()
+    const fila = await fotoRutaYErrorDe(resultado)
+    expect(fila.foto_ruta).toBeNull()
     expect(fila.foto_error).toBe('Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.')
   })
 })
