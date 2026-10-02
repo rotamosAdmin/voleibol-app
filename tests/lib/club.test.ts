@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { obtenerClubActual } from '@/lib/club'
+import { obtenerClubActual, obtenerResponsableTratamiento } from '@/lib/club'
 
 // Issue #241 (Fase 0 de la #239): lee el club sembrado por la migración de
 // la issue #240 contra Supabase local real (memoria del proyecto: nunca se
@@ -11,5 +11,21 @@ describe('obtenerClubActual', () => {
 
     expect(club.nombre).toBeTruthy()
     expect(typeof club.nombre).toBe('string')
+  })
+})
+
+// Feature #575 (épica #572): datos del responsable del tratamiento sembrados
+// por la migración 575-datos-responsable-club para el club piloto.
+describe('obtenerResponsableTratamiento', () => {
+  it('devuelve los datos del club piloto, sin DPD', async () => {
+    const responsable = await obtenerResponsableTratamiento()
+
+    expect(responsable).toEqual({
+      razonSocial: 'Club Voleibol Collado Villalba',
+      cif: 'G80696065',
+      domicilio: 'Calle las Águedas, 295, 28400 Collado Villalba, Madrid',
+      emailProteccionDatos: expect.any(String),
+      dpdContacto: null,
+    })
   })
 })
