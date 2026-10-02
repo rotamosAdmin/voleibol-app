@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis } from 'lucide-react'
+import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -28,6 +28,10 @@ const ENLACES = [
   { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} /> },
   { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} /> },
   { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} /> },
+  // Política de privacidad (feature #577): página pública fuera de este
+  // layout (/privacidad). `FileText` y no `ShieldCheck`, que ya identifica
+  // el bloque "Administración" de las fichas de persona.
+  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
 // BottomNav de Admin (issue #321) — mismo patrón que Entrenador

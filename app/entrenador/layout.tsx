@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare } from 'lucide-react'
+import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import BotonCerrarSesion from './BotonCerrarSesion'
@@ -25,6 +25,9 @@ const ENLACES = [
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general', icon: <TriangleAlert size={20} strokeWidth={1.75} /> },
   { href: '/entrenador/solicitud/nueva', label: 'Solicitud', icon: <Send size={20} strokeWidth={1.75} /> },
   { href: '/entrenador/mensaje', label: 'Mensaje al equipo', icon: <MessageSquare size={20} strokeWidth={1.75} /> },
+  // Política de privacidad (feature #577): página pública fuera de este
+  // layout (/privacidad), mismo icono que en Admin.
+  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
 // BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"

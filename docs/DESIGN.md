@@ -178,6 +178,11 @@ fijados en `/entrenador/mas`, no los del mockup. La caja "Cambiar equipo" y
 la ilustración inferior del mockup quedan fuera (decisión explícita del
 usuario). Etiquetas largas pasan a dos líneas en vez de truncarse.
 
+Desde la feature #577, Admin y Entrenador cierran su lista con
+"Privacidad" (`FileText`) → `/privacidad`, también en su pantalla "Más".
+No se usa `ShieldCheck`, que ya identifica el bloque "Administración" de
+las fichas de persona.
+
 **Regla contractual:**
 
 * Fondo blanco.
@@ -669,6 +674,29 @@ ni funcionalidad detrás (delimitado en el análisis #320): esos quedan
 fuera hasta que exista el módulo real que representen. "Cerrar sesión"
 cierra la lista, misma fila sin `ChevronRight` (ejecuta la acción, no
 entra en una pantalla).
+
+## Política de privacidad (feature #577)
+
+Sin mockup: página editorial. `/privacidad` es una única ruta pública,
+para usuarios con y sin sesión, así que no monta la navegación de ningún
+rol:
+
+* `AppHeader` sin acciones;
+* columna de lectura (`max-w-3xl`) sobre marfil;
+* enlace "Volver" (`ArrowLeft`);
+* `PageHeader` con "Última actualización · Versión N" como subtítulo.
+
+El Markdown del texto versionado se pinta con Oswald mayúsculas en los
+`h2` e Inter en el cuerpo, con tablas de borde `line` de 1px, sin tarjetas
+ni sombras (`ContenidoTextoLegal`). Sin versión publicada se muestra un
+`EmptyState`.
+
+`EnlacePrivacidad` (Inter `text-xs`, `text-text-secondary`) es el enlace
+discreto donde no hay menú en el que ponerlo:
+
+* bajo el formulario de `AuthLayout`;
+* en el `pie` de `AppLayout` de Deportista y Familia, separado del
+  contenido por una línea `border-line`.
 
 ---
 

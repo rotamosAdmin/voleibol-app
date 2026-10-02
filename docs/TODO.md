@@ -310,14 +310,51 @@ email por uno del club (en línea con la #586) y confirmar si el club tiene
 DPD. Hasta la épica de "Ajustes", el cambio se hace con una migración de
 datos (`UPDATE clubes ...`), para que local y Producción no diverjan.
 
+Desde la #577, la política publicada no lee `clubes` al pintarse: lleva
+los datos dentro de su versión inmutable de `textos_legales`. La misma
+migración tiene que publicar también una **versión nueva** de la política
+(texto completo con el email nuevo, `version` siguiente). Si no, la página
+seguirá mostrando el Gmail. Puede hacerse a la vez que la versión 2 de la
+tarea siguiente.
+
 **Archivos afectados**
 
-- Migración nueva (solo datos)
+- Migración nueva (`UPDATE clubes` + `INSERT` en `textos_legales`)
 
 **Impacto**
 
-La política de privacidad (#577) mostrará un contacto de protección de
-datos institucional en vez de uno personal.
+La política de privacidad mostrará un contacto de protección de datos
+institucional en vez de uno personal.
+
+### Publicar la versión 2 de la política de privacidad
+
+**Prioridad:** Alta (antes de introducir datos reales)
+
+**Objetivo**
+
+La versión 1 (#577) se publicó con la plantilla de
+`compliance/03-plantilla-politica-privacidad.md` tal cual, por decisión de
+la usuaria, aunque afirma tres medidas que todavía no existen:
+
+- §4: los menores de 14 no tienen cuenta (#579);
+- §9: acceso limitado a lo que necesita cada función (#581);
+- §5: DPA de Supabase, Vercel y Brevo aceptados (pendiente manual, #586).
+
+Cuando estén cerradas, revisar el texto contra el código y publicar la
+versión 2 con una migración (`INSERT` en `textos_legales`, nunca
+`UPDATE`). Si alguna no llega antes de usar datos reales, publicar en su
+lugar una versión que no la afirme. Con la #578 ya hecha, la versión nueva
+vuelve a pedir el acuse.
+
+**Archivos afectados**
+
+- Migración nueva (solo datos)
+- `compliance/03-plantilla-politica-privacidad.md`
+
+**Impacto**
+
+Que la política no informe de medidas que no existen (art. 5.1.a y 13
+RGPD).
 
 ## Prioridad baja
 

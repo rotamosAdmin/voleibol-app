@@ -171,6 +171,11 @@ en `components/entrenador/`) — dueño del filtro de equipo compartido por
 esos tres bloques; y la prop `pie` de `BloqueHoyEntrenador` (enlaces de
 finalizados / segundo entrenador).
 
+Y, desde la issue #577 (feature, épica #572 · página de privacidad):
+`EnlacePrivacidad` (enlace discreto a `/privacidad`, pie de `AuthLayout` y
+de Deportista/Familia) y la prop `pie` de `AppLayout` (línea final bajo el
+contenido, para lo que no cabe en una navegación sin "Más").
+
 Y, desde la issue #198 (techdebt, unificación de selectores de horario):
 `SelectorPabellonCancha` (selector pabellón→cancha en cascada) — cubre las
 3 combinaciones visuales que ya existían en distintas pantallas (`variante`:

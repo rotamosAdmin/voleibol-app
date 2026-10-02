@@ -20,4 +20,12 @@ describe('AuthLayout', () => {
     expect(screen.getAllByText('Majadahonda')).toHaveLength(2)
     expect(screen.queryByText('Collado Villalba')).not.toBeInTheDocument()
   })
+
+  // Feature #577 (art. 13 RGPD): se informa antes de tener cuenta, así que
+  // las 4 pantallas previas al login enlazan la política.
+  it('enlaza la política de privacidad', () => {
+    render(<AuthLayout nombreClub="Club Voleibol Collado Villalba">contenido</AuthLayout>)
+
+    expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad')
+  })
 })

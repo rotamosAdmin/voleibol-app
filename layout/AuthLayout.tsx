@@ -1,5 +1,6 @@
 import { ReactNode } from 'react'
 import { partirNombreClub } from '@/lib/partirNombreClub'
+import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 
 type AuthLayoutProps = {
   nombreClub: string
@@ -17,6 +18,10 @@ type AuthLayoutProps = {
  * El fondo del panel foto usa `background-image` (no `<img>`) sobre
  * `bg-club`: si `/login-hero.png` todavía no existe en `public/`, se ve el
  * verde institucional sólido en vez de un icono de imagen rota.
+ *
+ * El enlace a la política de privacidad (feature #577) va aquí y no en
+ * cada pantalla: el deber de información (art. 13 RGPD) es anterior a tener
+ * cuenta, así que debe estar en las 4.
  */
 export default function AuthLayout({ nombreClub, titulo, subtitulo, children }: AuthLayoutProps) {
   const { generico, propio } = partirNombreClub(nombreClub)
@@ -56,6 +61,8 @@ export default function AuthLayout({ nombreClub, titulo, subtitulo, children }: 
           )}
           {children}
         </div>
+
+        <EnlacePrivacidad />
       </div>
     </div>
   )
