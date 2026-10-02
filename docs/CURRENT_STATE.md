@@ -1256,7 +1256,10 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
   creador ("Creada por …") cuando ninguno de esos aplica
 - `ModalOperacion` (icono `Eye`, "Gestionar operación") reúne, por fila:
   - Detalle: descripción, contexto, y — solo para incidencias — foto
-    adjunta (miniatura con vista ampliada) y subtipo
+    adjunta (miniatura con vista ampliada) y subtipo. La foto vive en un
+    bucket privado (techdebt #590): el modal pide una URL firmada de 5
+    minutos al abrirse y, si Storage falla, avisa "No se ha podido cargar
+    la foto." en vez de mostrar una miniatura rota
   - Marcar resuelta/reabrir, para incidencia y tarea:
     - Incidencia: `actualizarEstadoIncidencia` (trasladada desde la antigua
       `/admin/incidencias`) sigue escribiendo sobre `incidencias.estado`,
@@ -1443,7 +1446,7 @@ Incluye:
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
 | Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.password_hash`/`username`/`google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
-| Subida de fotos de incidencias | Supabase Storage, desde el servidor (service role) |
+| Fotos de incidencias | Supabase Storage, bucket privado, solo desde el servidor (service role): subida, URL firmada para verla, descarga para adjuntarla al email (techdebt #590) |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.
 

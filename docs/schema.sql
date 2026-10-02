@@ -1867,7 +1867,7 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "partido_id" "uuid",
     "tipo" "text" NOT NULL,
     "descripcion" "text",
-    "foto_url" "text",
+    "foto_ruta" "text",
     "estado" "text" DEFAULT 'abierta'::"text" NOT NULL,
     "reportado_por" "uuid",
     "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,

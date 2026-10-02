@@ -11,6 +11,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import {
   reasignarOperacion,
   obtenerHistorialOperacion,
+  obtenerUrlFotoIncidencia,
   actualizarEstadoIncidencia,
   actualizarEstadoOperacion,
   type HistorialResponsableOperacion,
@@ -44,10 +45,18 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [fotoAmpliada, setFotoAmpliada] = useState(false)
+  // undefined = cargando; null = Storage no la ha podido firmar.
+  const [fotoUrl, setFotoUrl] = useState<string | null | undefined>(undefined)
 
   useEffect(() => {
     obtenerHistorialOperacion(operacion.id).then(setHistorial)
   }, [operacion.id])
+
+  // Bucket privado (techdebt #590): URL firmada de corta duración, pedida
+  // solo cuando se va a mostrar.
+  useEffect(() => {
+    if (operacion.tieneFoto) obtenerUrlFotoIncidencia(operacion.id).then(setFotoUrl)
+  }, [operacion.id, operacion.tieneFoto])
 
   async function guardarReasignacion() {
     setGuardandoReasignacion(true)
@@ -102,7 +111,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
           <p className="mt-0.5 text-xs font-body text-text-secondary">{operacion.contexto}</p>
         </div>
 
-        {operacion.fotoUrl && (
+        {fotoUrl && (
           <button
             type="button"
             onClick={() => setFotoAmpliada(true)}
@@ -110,8 +119,11 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
             aria-label="Ver foto en grande"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={operacion.fotoUrl} alt="Foto de la operación" className="h-16 w-16 rounded-lg object-cover" />
+            <img src={fotoUrl} alt="Foto de la operación" className="h-16 w-16 rounded-lg object-cover" />
           </button>
+        )}
+        {operacion.tieneFoto && fotoUrl === null && (
+          <p className="text-xs font-body text-text-secondary">No se ha podido cargar la foto.</p>
         )}
         {operacion.fotoError && (
           <p className="flex items-center gap-1.5 rounded-md bg-competicion/20 px-2 py-1 text-xs font-body text-ink">
@@ -205,14 +217,14 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
         </div>
       </div>
 
-      {fotoAmpliada && operacion.fotoUrl && (
+      {fotoAmpliada && fotoUrl && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/70 p-6"
           onClick={() => setFotoAmpliada(false)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={operacion.fotoUrl}
+            src={fotoUrl}
             alt="Foto de la operación ampliada"
             className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
             onClick={(e) => e.stopPropagation()}

@@ -44,7 +44,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
              seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
              pa.rival as partido_rival, peq.nombre as partido_equipo_nombre,
              gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre,
-             i.tipo as incidencia_subtipo, i.foto_url, i.foto_error
+             i.tipo as incidencia_subtipo, i.foto_ruta is not null as tiene_foto, i.foto_error
            from operaciones o
            left join usuarios respu on respu.id = o.responsable_id
            left join personas respp on respp.id = respu.persona_id
@@ -66,7 +66,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
            left join canchas gca on gca.id = o.cancha_id
            -- Solo para tipo='incidencia': operaciones.id == incidencias.id
            -- (crear_operacion_para_incidencia() los iguala al crear la
-           -- fila) — foto_url/foto_error y el subtipo fino (red/poste/...)
+           -- fila) — foto_ruta/foto_error y el subtipo fino (red/poste/...)
            -- no tienen equivalente en "operaciones" (docs/DATABASE.md).
            left join incidencias i on i.id = o.id
            order by o.fecha_hora desc`
@@ -107,7 +107,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
             resueltaEn: fila.resuelta_en,
             resueltaPorNombre: fila.resuelta_por_nombre,
             incidenciaSubtipo: fila.incidencia_subtipo,
-            fotoUrl: fila.foto_url,
+            tieneFoto: fila.tiene_foto === true,
             fotoError: fila.foto_error,
           }
         })

@@ -37,7 +37,9 @@ export type OperacionRow = {
   resueltaPorNombre: string | null
   /** Solo para tipo='incidencia' (docs/DATABASE.md: sin equivalente en "operaciones" para el resto de tipos). */
   incidenciaSubtipo: string | null
-  fotoUrl: string | null
+  // La foto (bucket privado, techdebt #590) no viaja con la fila: el modal
+  // pide su URL firmada al abrirse (`obtenerUrlFotoIncidencia`).
+  tieneFoto: boolean
   fotoError: string | null
 }
 
@@ -201,7 +203,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
         <div className="max-w-xs">
           <p className="flex items-center gap-1.5 truncate font-medium text-ink">
             {o.descripcion || '—'}
-            {o.fotoUrl && <Camera size={14} className="shrink-0 text-text-secondary" aria-label="Con foto adjunta" />}
+            {o.tieneFoto && <Camera size={14} className="shrink-0 text-text-secondary" aria-label="Con foto adjunta" />}
           </p>
           <p className="truncate text-xs text-text-secondary">{o.contexto}</p>
         </div>
@@ -255,7 +257,7 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
     ]
     if (subtipo) datos.push({ icono: <TriangleAlert size={16} />, etiqueta: 'Subtipo', valor: subtipo })
     if (op.prioridad) datos.push({ icono: <Flag size={16} />, etiqueta: 'Prioridad', valor: op.prioridad })
-    if (op.fotoUrl) datos.push({ icono: <Camera size={16} />, etiqueta: 'Foto', valor: 'Adjunta' })
+    if (op.tieneFoto) datos.push({ icono: <Camera size={16} />, etiqueta: 'Foto', valor: 'Adjunta' })
 
     return (
       <DataCard

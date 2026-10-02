@@ -9,8 +9,9 @@ hace falta que haya mala fe. Algunos ejemplos en esta app:
 - un usuario ve datos de otro club o de otro rol por un fallo de permisos;
 - un email con datos personales se envía al destinatario equivocado;
 - se filtran credenciales de Supabase, Vercel o del proveedor de email;
-- una URL pública de una foto de incidencia muestra a una persona y se
-  difunde;
+- una foto de incidencia que muestra a una persona se descarga y se
+  difunde (el bucket es privado, pero quien la recibe por email o la ve
+  en Operaciones puede reenviarla);
 - se pierde o borra la base de datos sin copia recuperable;
 - una migración altera datos personales por error.
 

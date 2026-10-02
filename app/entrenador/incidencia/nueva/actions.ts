@@ -6,6 +6,7 @@ import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
+import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
 
 // Mismas formas que usa el componente presentacional — se reexportan aquí
@@ -130,7 +131,7 @@ export async function crearIncidencia(datos: {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  let fotoUrl: string | null = null
+  let fotoRuta: string | null = null
   let fotoError: string | null = datos.fotoErrorPrevio
 
   if (datos.foto) {
@@ -145,12 +146,14 @@ export async function crearIncidencia(datos: {
     const supabaseAdmin = crearClienteSupabaseAdmin()
     const extension = datos.foto.name.split('.').pop()
     const ruta = `${usuarioId}/${randomUUID()}.${extension}`
-    const { error: errorSubida } = await supabaseAdmin.storage.from('incidencias').upload(ruta, datos.foto)
+    const { error: errorSubida } = await supabaseAdmin.storage.from(BUCKET_FOTOS_INCIDENCIAS).upload(ruta, datos.foto)
 
     if (errorSubida) {
       fotoError = 'No se ha podido subir: ' + errorSubida.message
     } else {
-      fotoUrl = supabaseAdmin.storage.from('incidencias').getPublicUrl(ruta).data.publicUrl
+      // Bucket privado (techdebt #590): se guarda la ruta, no una URL — la
+      // URL firmada se genera al mostrarla (Operaciones) y el email la adjunta.
+      fotoRuta = ruta
     }
   }
 
@@ -164,7 +167,7 @@ export async function crearIncidencia(datos: {
 
       const { rows } = await client.query<{ id: string }>(
         `insert into incidencias
-           (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, foto_url, foto_error, reportado_por)
+           (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, foto_ruta, foto_error, reportado_por)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          returning id`,
         [
@@ -174,7 +177,7 @@ export async function crearIncidencia(datos: {
           datos.canchaId,
           datos.tipo,
           datos.descripcion,
-          fotoUrl,
+          fotoRuta,
           fotoError,
           usuarioId,
         ]

@@ -30,8 +30,17 @@ vi.mock('nodemailer', () => ({
 const sendMail = vi.fn().mockResolvedValue(undefined)
 vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
 
+// Storage mockeado: el aviso de incidencia descarga la foto del bucket
+// privado para adjuntarla (techdebt #590) — lo que se prueba es cómo se
+// adjunta, no el comportamiento de Storage en sí.
+const storageDownload = vi.fn()
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({ storage: { from: () => ({ download: storageDownload }) } }),
+}))
+
 beforeEach(() => {
   sendMail.mockClear()
+  storageDownload.mockReset().mockResolvedValue({ data: new Blob(['jpg'], { type: 'image/jpeg' }), error: null })
 })
 
 const limpieza = registroDeLimpieza()
@@ -123,6 +132,54 @@ describe('notificarIncidencia', () => {
     expect(enviado.subject).toContain('Nueva incidencia (Red)')
     expect(enviado.html).toContain('Red rota')
     expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    // Sin foto: ni descarga ni adjunto.
+    expect(storageDownload).not.toHaveBeenCalled()
+    expect(enviado.attachments).toBeUndefined()
+  })
+
+  // Techdebt #590: bucket privado — la foto va adjunta e incrustada por
+  // cid:, nunca enlazada por URL (una URL firmada caducaría en el buzón).
+  async function crearIncidenciaConFoto(): Promise<string> {
+    const principal = await perfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(principal.id)
+    const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
+    const { data: incidencia, error } = await admin
+      .from('incidencias')
+      .insert({ sesion_id: sesionId, tipo: 'red', foto_ruta: 'usuario-1/foto.jpg', reportado_por: principal.id })
+      .select('id')
+      .single()
+    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
+    return incidencia.id
+  }
+
+  it('con foto, la adjunta y la incrusta por cid: en vez de enlazarla', async () => {
+    const incidenciaId = await crearIncidenciaConFoto()
+
+    const resultado = await notificarIncidencia(incidenciaId)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(storageDownload).toHaveBeenCalledWith('usuario-1/foto.jpg')
+    const enviado = sendMail.mock.calls[0][0]
+    expect(enviado.attachments).toEqual([
+      { filename: 'foto.jpg', content: Buffer.from('jpg'), contentType: 'image/jpeg', cid: 'foto-incidencia' },
+    ])
+    expect(enviado.html).toContain('src="cid:foto-incidencia"')
+    expect(enviado.html).not.toContain('usuario-1/foto.jpg')
+    expect(enviado.text).toContain('Foto: adjunta')
+  })
+
+  it('si no se puede descargar la foto, el email sale igual, sin adjunto y con el aviso', async () => {
+    storageDownload.mockResolvedValue({ data: null, error: { message: 'Object not found' } })
+    const incidenciaId = await crearIncidenciaConFoto()
+
+    const resultado = await notificarIncidencia(incidenciaId)
+
+    expect(resultado).toEqual({ ok: true })
+    const enviado = sendMail.mock.calls[0][0]
+    expect(enviado.attachments).toBeUndefined()
+    expect(enviado.html).not.toContain('cid:')
+    expect(enviado.html).toContain('no se ha podido adjuntar: Object not found')
   })
 })
 

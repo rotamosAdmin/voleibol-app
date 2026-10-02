@@ -1,6 +1,7 @@
 import { crearTransportador, remitente } from './email/transportador'
 import { conTransaccion } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
+import { descargarFotoIncidencia } from './fotoIncidencia'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
@@ -46,6 +47,9 @@ async function obtenerDestinatariosAdmin(): Promise<string[]> {
   return filas.map((f) => f.email).filter(Boolean) as string[]
 }
 
+// Identificador del adjunto que el HTML del aviso de incidencia incrusta.
+const CID_FOTO_INCIDENCIA = 'foto-incidencia'
+
 type ResultadoNotificacion =
   | { ok: true; aviso?: string }
   | { ok: false; status: number; error: string }
@@ -74,7 +78,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   const fila = await conTransaccion(async (client) => {
     const { rows } = await client.query(
       `select
-         i.tipo, o.descripcion, i.foto_url, i.foto_error, o.fecha_hora,
+         i.tipo, o.descripcion, i.foto_ruta, i.foto_error, o.fecha_hora,
          repp.nombre as reportado_por_nombre,
          seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
          p.rival as partido_rival, peq.nombre as partido_equipo_nombre, pca.nombre as partido_cancha_nombre, ppa.nombre as partido_pabellon_nombre,
@@ -110,7 +114,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   const inc: any = {
     tipo: fila.tipo,
     descripcion: fila.descripcion,
-    foto_url: fila.foto_url,
+    foto_ruta: fila.foto_ruta,
     foto_error: fila.foto_error,
     fecha_hora: fila.fecha_hora,
     reportado_por: fila.reportado_por_nombre ? { nombre: fila.reportado_por_nombre } : null,
@@ -142,6 +146,12 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   const descripcion = inc.descripcion ?? '(sin descripción)'
   const fecha = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
 
+  // Bucket privado (techdebt #590): no hay URL pública que enlazar y una
+  // URL firmada caducaría en el buzón, así que la foto va adjunta e
+  // incrustada por `cid:`. Si no se puede descargar, el email sale igual.
+  const foto = inc.foto_ruta ? await descargarFotoIncidencia(inc.foto_ruta) : null
+  const errorAdjuntarFoto = foto && !foto.ok ? foto.error : null
+
   // Versión en texto plano, por si el cliente de correo no muestra HTML
   const textoPlano = [
     'Se ha reportado una nueva incidencia.',
@@ -151,11 +161,12 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
     `Descripción: ${descripcion}`,
     `Reportado por: ${nombreReportador}`,
     `Fecha: ${fecha}`,
-    inc.foto_url ? `Foto: ${inc.foto_url}` : '',
+    foto?.ok ? 'Foto: adjunta' : '',
+    errorAdjuntarFoto ? `(La incidencia tiene foto, pero no se ha podido adjuntar: ${errorAdjuntarFoto})` : '',
     inc.foto_error ? `(Se quiso adjuntar una foto pero no llegó: ${inc.foto_error})` : '',
   ].filter(Boolean).join('\n')
 
-  // Versión en HTML, con la foto incrustada de verdad (no solo un enlace)
+  // Versión en HTML, con la foto incrustada (adjunto referenciado por cid:)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
       <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">Nueva incidencia (${escaparHtml(tipoLegible)})</h2>
@@ -165,14 +176,20 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
       <p style="margin:0 0 8px; font-size:14px;"><strong>Reportado por:</strong> ${escaparHtml(nombreReportador)}</p>
       <p style="margin:0 0 16px; font-size:14px;"><strong>Fecha:</strong> ${escaparHtml(fecha)}</p>
 
-      ${inc.foto_url ? `
+      ${foto?.ok ? `
         <p style="margin:0 0 8px; font-size:14px;"><strong>Foto:</strong></p>
-        <img src="${inc.foto_url}" alt="Foto de la incidencia" style="max-width:100%; width:400px; border-radius:8px; border:1px solid #ddd; display:block;" />
+        <img src="cid:${CID_FOTO_INCIDENCIA}" alt="Foto de la incidencia" style="max-width:100%; width:400px; border-radius:8px; border:1px solid #ddd; display:block;" />
       ` : ''}
 
       ${inc.foto_error ? `
         <p style="margin:16px 0 0; font-size:13px; color:#7A5F0A; background:#FBF0CC; padding:10px 12px; border-radius:8px;">
           Se quiso adjuntar una foto pero no llegó: ${escaparHtml(inc.foto_error)}
+        </p>
+      ` : ''}
+
+      ${errorAdjuntarFoto ? `
+        <p style="margin:16px 0 0; font-size:13px; color:#7A5F0A; background:#FBF0CC; padding:10px 12px; border-radius:8px;">
+          La incidencia tiene foto, pero no se ha podido adjuntar: ${escaparHtml(errorAdjuntarFoto)}. Puedes verla en Operaciones.
         </p>
       ` : ''}
     </div>
@@ -187,6 +204,16 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
       text: textoPlano,
       html: htmlContenido,
+      attachments: foto?.ok
+        ? [
+            {
+              filename: inc.foto_ruta.split('/').pop(),
+              content: foto.contenido,
+              contentType: foto.tipo || undefined,
+              cid: CID_FOTO_INCIDENCIA,
+            },
+          ]
+        : undefined,
     })
   } catch (e: any) {
     return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }

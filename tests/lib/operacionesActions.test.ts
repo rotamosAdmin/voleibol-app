@@ -8,6 +8,7 @@ import {
   actualizarEstadoOperacion,
   resolverOperacionesEnMasa,
   eliminarOperacionesEnMasa,
+  obtenerUrlFotoIncidencia,
 } from '@/app/admin/operaciones/actions'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -19,15 +20,17 @@ afterAll(() => limpieza.limpiar())
 
 // Storage mockeado (mismo criterio que tests/lib/incidenciasActions.test.ts):
 // lo que se prueba es qué rutas pide borrar eliminarOperacionesEnMasa()
-// (issue #567), no el comportamiento de Storage en sí.
+// (issue #567) y cuál pide firmar obtenerUrlFotoIncidencia() (techdebt
+// #590), no el comportamiento de Storage en sí.
 const storageFrom = vi.fn()
 const storageRemove = vi.fn()
+const storageCreateSignedUrl = vi.fn()
 vi.mock('@/lib/supabaseAdmin', () => ({
   crearClienteSupabaseAdmin: () => ({
     storage: {
       from: (bucket: string) => {
         storageFrom(bucket)
-        return { remove: storageRemove }
+        return { remove: storageRemove, createSignedUrl: storageCreateSignedUrl }
       },
     },
   }),
@@ -36,6 +39,7 @@ vi.mock('@/lib/supabaseAdmin', () => ({
 beforeEach(() => {
   storageFrom.mockReset()
   storageRemove.mockReset().mockResolvedValue({ data: [], error: null })
+  storageCreateSignedUrl.mockReset().mockResolvedValue({ data: { signedUrl: 'https://storage.test/firmada?token=t' }, error: null })
 })
 
 // Feature #333 (Fase 4, análisis #239): bandeja central de Operaciones.
@@ -373,7 +377,7 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
     const incidenciaId = await crearOperacionDePrueba()
     await admin
       .from('incidencias')
-      .update({ foto_url: 'https://proyecto.supabase.co/storage/v1/object/public/incidencias/usuario-1/foto%201.jpg' })
+      .update({ foto_ruta: 'usuario-1/foto 1.jpg' })
       .eq('id', incidenciaId)
 
     const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
@@ -388,7 +392,7 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
     const incidenciaId = await crearOperacionDePrueba()
     await admin
       .from('incidencias')
-      .update({ foto_url: 'https://proyecto.supabase.co/storage/v1/object/public/incidencias/usuario-1/foto.jpg' })
+      .update({ foto_ruta: 'usuario-1/foto.jpg' })
       .eq('id', incidenciaId)
 
     const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
@@ -406,5 +410,47 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
 
     const { data } = await admin.from('operaciones').select('id').eq('id', tareaId)
     expect(data).toHaveLength(1)
+  })
+})
+
+describe('obtenerUrlFotoIncidencia (techdebt #590)', () => {
+  it('un admin obtiene una URL firmada de la ruta guardada', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+    await admin.from('incidencias').update({ foto_ruta: 'usuario-1/foto.jpg' }).eq('id', incidenciaId)
+
+    const url = await accionComo('admin', () => obtenerUrlFotoIncidencia(incidenciaId))
+
+    expect(url).toBe('https://storage.test/firmada?token=t')
+    expect(storageFrom).toHaveBeenCalledWith('incidencias')
+    expect(storageCreateSignedUrl).toHaveBeenCalledWith('usuario-1/foto.jpg', expect.any(Number))
+  })
+
+  it('sin foto devuelve null sin llamar a Storage', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+
+    const url = await accionComo('admin', () => obtenerUrlFotoIncidencia(incidenciaId))
+
+    expect(url).toBeNull()
+    expect(storageCreateSignedUrl).not.toHaveBeenCalled()
+  })
+
+  it('si Storage no puede firmarla, devuelve null', async () => {
+    storageCreateSignedUrl.mockResolvedValue({ data: null, error: { message: 'Object not found' } })
+    const incidenciaId = await crearOperacionDePrueba()
+    await admin.from('incidencias').update({ foto_ruta: 'usuario-1/foto.jpg' }).eq('id', incidenciaId)
+
+    const url = await accionComo('admin', () => obtenerUrlFotoIncidencia(incidenciaId))
+
+    expect(url).toBeNull()
+  })
+
+  it('un entrenador (no admin) NO obtiene la URL', async () => {
+    const incidenciaId = await crearOperacionDePrueba()
+    await admin.from('incidencias').update({ foto_ruta: 'usuario-1/foto.jpg' }).eq('id', incidenciaId)
+
+    const url = await accionComo('entrenadorPrincipal', () => obtenerUrlFotoIncidencia(incidenciaId))
+
+    expect(url).toBeNull()
+    expect(storageCreateSignedUrl).not.toHaveBeenCalled()
   })
 })
