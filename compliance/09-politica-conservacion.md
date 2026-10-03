@@ -44,7 +44,7 @@ Las actividades A1-A7 son las del
 | **A6 · Intentos de acceso bloqueado** (`historial_intentos_acceso_bloqueado`) | — | **1 año** | Interés legítimo en la seguridad |
 | **A6 · Registros técnicos del hosting** (Vercel) | Los que fije el proveedor | — | Configuración del proveedor: Vercel fija la retención de sus registros según el plan |
 | **A6 · Acuses de información** (#578) | Mientras exista la cuenta | **3 años** tras la baja | Prescripción de las infracciones muy graves (art. 78 LOPDGDD): es la prueba de haber informado |
-| **A6 · Auditoría de datos personales** (**prevista**, #584) | — | **3 años** | Ídem: prueba ante reclamaciones (art. 78 LOPDGDD) |
+| **A6 · Auditoría de datos personales** (`auditoria_datos_personales`, #584): cambios en datos personales y accesos al DNI completo | — | **3 años** desde cada registro, también si la persona se ha suprimido (la auditoría guarda el DNI enmascarado y nunca contraseñas) | Ídem: prueba ante reclamaciones (art. 78 LOPDGDD) |
 | **Cuenta de usuario** (`usuarios`) sin otra finalidad | Mientras la persona tenga rol activo | Desactivar con la baja; suprimir con la persona | — |
 | **Invitación no aceptada** | — | **No se borra sola**: a los 30 días se genera una alerta en Operaciones para que el admin decida si reenviarla, dar de baja o suprimir (#585) | La base legal es la inscripción, no la aceptación |
 | **A7 · Economía** (futuro módulo de cuotas) | Mientras dure la relación | **6 años** | Art. 30 del Código de Comercio y normativa tributaria (validar) |

@@ -118,6 +118,7 @@ export async function actualizarDatosPersona(
  * DNI completo de una persona, solo para el modal de edición (feature #581):
  * en el resto de la app llega enmascarado (`enmascararDni`, lib/dni.ts), así
  * que el completo no viaja al navegador hasta que alguien abre "Editar".
+ * Cada lectura queda auditada (`registrar_lectura_dni`, feature #584).
  */
 export async function obtenerDniPersona(
   personaId: string
@@ -132,7 +133,11 @@ export async function obtenerDniPersona(
         'select dni from datos_federativos_persona where persona_id = $1',
         [personaId]
       )
-      return { dni: rows[0]?.dni ?? null }
+      const dni = rows[0]?.dni ?? null
+      // Feature #584: cada vez que alguien ve el DNI completo queda en
+      // `auditoria_datos_personales` (sin el valor visto).
+      if (dni) await client.query('select registrar_lectura_dni($1)', [personaId])
+      return { dni }
     }, usuarioId)
 
     if (!resultado) return { ok: false, error: ERROR_NO_ADMIN }

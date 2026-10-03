@@ -122,6 +122,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   completo solo se pide al abrir "Editar datos personales"
   (`obtenerDniPersona`). Desde la feature #582 se guarda aparte, en
   `datos_federativos_persona` (datos federativos, 1:1 con `personas`).
+  Cada vez que alguien lo ve completo queda registrado en la auditoría
+  (feature #584).
 - `director_tecnico` y `responsable_material` siguen sin permisos ni
   pantallas (issues propias); `tesorero`, con el módulo de cuotas. El
   entrenador no ve ningún dato personal de los deportistas.
@@ -162,6 +164,33 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `migrations/1791063011561_583-rls-real.sql`,
   `migrations/1791064015111_583-renombrar-politicas-largas.sql`
 - `tests/rpc/rlsReal.test.ts`
+
+---
+
+## Auditoría de datos personales (feature #584, épica #572)
+
+**Estado:** Implementado (sin interfaz)
+
+### Incluye
+
+- Cada alta, cambio o baja en `personas`, `usuarios`, `persona_roles`,
+  `datos_federativos_persona`, `familias`, `familia_tutores` y
+  `familiares_deportista` deja una fila en `auditoria_datos_personales`
+  (triggers): quién, qué tabla y registro, persona afectada, operación,
+  cuándo, valores anterior y nuevo, y club.
+- El DNI se guarda enmascarado y el hash de la contraseña nunca; los
+  logins (`ultimo_login_en`) no dejan rastro.
+- Cada vez que alguien ve el DNI completo (modal "Editar datos personales"
+  de Admin › Personas) queda una fila `VER_DNI`.
+- La app no puede escribir ni borrar la auditoría; solo el admin de su club
+  puede leerla (todavía sin pantalla). Conservación: 3 años
+  (`compliance/09`); la purga automática llega con la #585.
+
+### Archivos principales
+
+- `migrations/1791066579918_584-auditoria-datos-personales.sql`
+- `app/admin/personas/actions.ts` (`obtenerDniPersona`)
+- `tests/rpc/auditoriaDatosPersonales.test.ts`
 
 ---
 

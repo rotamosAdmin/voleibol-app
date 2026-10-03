@@ -46,6 +46,18 @@ export async function personaIdDe(usuarioId: string): Promise<string> {
  * (caso normal desde la 120.5, issue #181: casi ningún usuario de prueba
  * pasa ya por Supabase Auth), así que sigue siendo seguro llamarla siempre.
  */
+/**
+ * Feature #584: los triggers de auditoría dejan filas en
+ * `auditoria_datos_personales` por cada alta y borrado de prueba. Se borran
+ * aparte, en su propia transacción (el borrado de la persona puede abortar la
+ * suya), para no repetir la acumulación de basura de la techdebt #296.
+ */
+export async function borrarAuditoriaDePrueba(personaId: string): Promise<void> {
+  await conTransaccionPropietario((client) =>
+    client.query('delete from auditoria_datos_personales where persona_id = $1', [personaId])
+  )
+}
+
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
   await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ persona_id: string }>(
@@ -59,7 +71,8 @@ export async function borrarUsuarioDePrueba(id: string): Promise<void> {
       // mismo criterio "best effort" que ya tenía esta limpieza.
       await client.query('delete from personas where id = $1', [personaId]).catch(() => {})
     }
-  })
+    return personaId
+  }).then((personaId) => (personaId ? borrarAuditoriaDePrueba(personaId) : undefined))
   await admin.auth.admin.deleteUser(id)
 }
 
