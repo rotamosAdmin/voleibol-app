@@ -76,7 +76,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
 | R6 | El iframe de Google Maps envía la IP de quien abre el mapa de un pabellón. | Alta | Bajo | Se informa en la política. Mejora posible: cargar el mapa solo al pulsar. | Informado | Bajo |
 | R7 | Conservación indefinida: hoy no hay supresión ni purga. | Alta | Medio | [Política de conservación](09-politica-conservacion.md) y baja, supresión y purga (#585). | Previsto | Bajo |
 | R8 | Falta de trazabilidad ante una reclamación (quién cambió o vio qué). | Media | Medio | Auditoría de datos personales y de los accesos al DNI (#584). | Previsto | Bajo |
-| R9 | Menores de 14 con cuenta propia (art. 7 LOPDGDD). | Media | Medio | Deportista sin cuenta y regla de los 14 años (#579, implementado); el tutor responde por él (#580, previsto). | Parcial | Bajo |
+| R9 | Menores de 14 con cuenta propia (art. 7 LOPDGDD). | Media | Medio | Deportista sin cuenta y regla de los 14 años (#579, implementado); el tutor responde por él (#580, implementado). | Implementado | Bajo |
 | R10 | No hay evidencia de que cada usuario recibió la información (art. 13 RGPD). | Alta | Medio | Textos versionados (#577) y registro de acuses con fecha, IP y versión (#578). | Implementado | Bajo |
 | R11 | Compromiso de las cuentas de la encargada en los proveedores, que dan acceso a Producción. | Baja | Alto | Contraseña única y segundo factor en cada proveedor; migraciones ejecutadas solo a mano. | A verificar | Bajo |
 | R12 | Fuga de datos reales en entornos de prueba. | Baja | Medio | Los tests usan una base de datos local o efímera con datos ficticios, nunca una copia de Producción. | Implantado | Bajo |

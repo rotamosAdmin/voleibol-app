@@ -9,6 +9,9 @@ type MiSemanaNavegableProps = {
   rangoTexto: string
   hrefAnterior: string
   hrefSiguiente: string
+  /** Feature #580: se pasan tal cual a `MiSemanaCard` (vista Familia). */
+  titulo?: string
+  deportistaId?: string
 }
 
 /**
@@ -19,7 +22,14 @@ type MiSemanaNavegableProps = {
  * componente cliente porque `MiSemanaCard` espera funciones, no `href`.
  * `MiSemanaCard` no se modifica.
  */
-export default function MiSemanaNavegable({ dias, rangoTexto, hrefAnterior, hrefSiguiente }: MiSemanaNavegableProps) {
+export default function MiSemanaNavegable({
+  dias,
+  rangoTexto,
+  hrefAnterior,
+  hrefSiguiente,
+  titulo,
+  deportistaId,
+}: MiSemanaNavegableProps) {
   const router = useRouter()
 
   return (
@@ -28,6 +38,8 @@ export default function MiSemanaNavegable({ dias, rangoTexto, hrefAnterior, href
       rangoTexto={rangoTexto}
       onSemanaAnterior={() => router.push(hrefAnterior)}
       onSemanaSiguiente={() => router.push(hrefSiguiente)}
+      titulo={titulo}
+      deportistaId={deportistaId}
     />
   )
 }

@@ -187,4 +187,33 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
 
     expect(contieneTexto(elemento, 'Liga familia')).toBe(true)
   })
+
+  // Feature #580: el tutor confirma la asistencia de sus hijos desde
+  // /familia con las tarjetas y modales de Deportista, que reciben el
+  // personas.id del hijo como `deportistaId`.
+  it('un hijo con equipo muestra su semana y sus próximos partidos, respondiendo por él', async () => {
+    const tutorUsuarioId = await crearPerfilDePrueba(`tutor-${randomUUID()}@test.local`, { rol: 'tutor' })
+    usuariosCreados.push(tutorUsuarioId)
+    const { data: tutor } = await admin.from('usuarios').select('persona_id').eq('id', tutorUsuarioId).single()
+
+    const { data: hijo, error } = await admin
+      .from('personas')
+      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .select('id')
+      .single()
+    if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+    limpieza.persona(hijo.id)
+    const equipoId = await crearEquipoDePrueba(`Equipo hijo ${randomUUID()}`)
+    await admin.from('equipo_deportistas').insert({ persona_id: hijo.id, equipo_id: equipoId })
+
+    const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
+    await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
+
+    const elemento = await comoPersonaDePrueba(tutorUsuarioId, () => PaginaFamilia())
+
+    expect(contieneTexto(elemento, 'Su semana')).toBe(true)
+    expect(contieneTexto(elemento, 'Próximos partidos')).toBe(true)
+    expect(contieneTexto(elemento, hijo.id)).toBe(true)
+  })
 })

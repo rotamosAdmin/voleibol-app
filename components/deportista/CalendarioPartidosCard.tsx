@@ -55,6 +55,8 @@ type CalendarioPartidosCardProps = {
   sinAsistencia?: boolean
   /** Issue #532: texto del enlace al calendario completo (mockup `proximosPartidosEntrenador.png`: "Ver todas"). */
   textoVerTodos?: string
+  /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
+  deportistaId?: string
 }
 
 // Altura aproximada de una fila de una sola línea de detalle (hora/lugar) y
@@ -124,6 +126,7 @@ export default function CalendarioPartidosCard({
   filasMinimas,
   sinAsistencia,
   textoVerTodos = 'Ver todos',
+  deportistaId,
 }: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
@@ -178,7 +181,12 @@ export default function CalendarioPartidosCard({
 
       {partidoAbierto &&
         (esPartidoFuturo(partidoAbierto) ? (
-          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia={sinAsistencia} />
+          <DetalleProximoPartidoModal
+            partido={partidoAbierto}
+            onCerrar={() => setPartidoAbierto(null)}
+            sinAsistencia={sinAsistencia}
+            deportistaId={deportistaId}
+          />
         ) : (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
         ))}
@@ -189,6 +197,7 @@ export default function CalendarioPartidosCard({
           onCerrar={() => setCalendarioAbierto(false)}
           soloResultados={soloResultados}
           sinAsistencia={sinAsistencia}
+          deportistaId={deportistaId}
         />
       )}
     </>

@@ -15,6 +15,8 @@ type DetalleProximoEntrenamientoModalProps = {
   entrenamiento: ProximoEntrenamientoDeportista
   estadoInicial?: EstadoAsistencia | null
   onCerrar: () => void
+  /** Feature #580: persona por la que se responde (un hijo, vista Familia) — se envía como `deportistaId` a `/api/deportistas/asistencia`. Sin ella, responde el propio usuario. */
+  deportistaId?: string
 }
 
 const MESES_CORTOS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
@@ -49,6 +51,7 @@ export default function DetalleProximoEntrenamientoModal({
   entrenamiento,
   estadoInicial = null,
   onCerrar,
+  deportistaId,
 }: DetalleProximoEntrenamientoModalProps) {
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? entrenamiento.respuestaActual?.estado ?? null)
   const [motivo, setMotivo] = useState(entrenamiento.respuestaActual?.motivo ?? '')
@@ -75,7 +78,7 @@ export default function DetalleProximoEntrenamientoModal({
       const respuesta = await fetch('/api/deportistas/asistencia', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...objetivo, estado, motivo }),
+        body: JSON.stringify({ ...objetivo, estado, motivo, deportistaId }),
       })
       const datos = await respuesta.json()
 

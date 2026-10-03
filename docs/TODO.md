@@ -361,8 +361,8 @@ La versión 1 (#577) se publicó con la plantilla de
 `compliance/03-plantilla-politica-privacidad.md` tal cual, por decisión de
 la usuaria, aunque afirma tres medidas que todavía no existen:
 
-- §4: los menores de 14 no tienen cuenta (#579 — ya implementado; queda
-  que el tutor responda por ellos, #580);
+- §4: los menores de 14 no tienen cuenta (#579) y el tutor responde por
+  ellos (#580) — ambos ya implementados;
 - §9: acceso limitado a lo que necesita cada función (#581);
 - §5: DPA de Supabase, Vercel y Brevo aceptados (pendiente manual, #586).
 
