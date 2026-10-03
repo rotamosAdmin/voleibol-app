@@ -125,6 +125,24 @@ export async function crearUsuariosDePrueba() {
           rol,
         ])
       }
+
+      // Acuse de la política vigente (feature #578): sin él, proxy.ts
+      // redirige cualquier ruta protegida a /acuse-privacidad. Idempotente
+      // (índice único), y no hace nada si el club no tiene política.
+      await client.query(
+        `insert into aceptaciones_textos_legales (usuario_id, texto_legal_id)
+         select u.id, t.id
+           from usuarios u
+          cross join lateral (
+            select id from textos_legales
+             where club_id = club_unico_id() and tipo = 'privacidad' and vigente_desde <= now()
+             order by vigente_desde desc, version desc
+             limit 1
+          ) t
+          where u.email = $1
+         on conflict do nothing`,
+        [datos.email]
+      )
     }
   })
 }

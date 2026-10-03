@@ -7,6 +7,7 @@ import {
   restablecerContrasena,
   aceptarInvitacion,
   cambiarContrasenaInicial,
+  registrarAcusePrivacidad,
 } from '@/lib/actions/auth'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
@@ -15,6 +16,7 @@ import { hashContrasena } from '@/lib/auth/contrasena'
 import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -31,6 +33,7 @@ vi.mock('nodemailer', () => ({
 }))
 vi.mock('@/lib/origenPeticion', () => ({
   origenActual: async () => 'https://club.test',
+  ipYUserAgentActuales: async () => ({ ip: '198.51.100.4', userAgent: 'Navegador de prueba' }),
 }))
 
 // El factory de vi.mock() no puede cerrar sobre variables externas (se eleva
@@ -414,3 +417,34 @@ describe('aceptarInvitacion', () => {
   })
 })
 
+
+// Feature #578: acción de la pantalla /acuse-privacidad. La lógica de quién
+// queda cubierto está en tests/lib/acuseTextosLegales.test.ts; aquí, la
+// sesión y la evidencia de red (IP/user agent de ipYUserAgentActuales()).
+describe('registrarAcusePrivacidad', () => {
+  it('sin sesión: devuelve no autenticado', async () => {
+    const resultado = await almacenCookiePeticion.run('', () => registrarAcusePrivacidad('cualquiera'))
+
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado.' })
+  })
+
+  it('registra el acuse del usuario de la sesión con su IP y user agent', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`, false)
+    const cookie = `${NOMBRE_COOKIE_SESION}=${await crearSesion(id)}`
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => registrarAcusePrivacidad(texto!.id))
+
+    expect(resultado).toEqual({ ok: true })
+    const filas = await conTransaccion(async (client) => {
+      const { rows } = await client.query(
+        'select texto_legal_id, ip, user_agent, en_nombre_de_persona_id from aceptaciones_textos_legales where usuario_id = $1',
+        [id]
+      )
+      return rows
+    })
+    expect(filas).toEqual([
+      { texto_legal_id: texto!.id, ip: '198.51.100.4', user_agent: 'Navegador de prueba', en_nombre_de_persona_id: null },
+    ])
+  })
+})

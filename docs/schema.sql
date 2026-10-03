@@ -23,6 +23,19 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 
 
+CREATE OR REPLACE FUNCTION "public"."aceptaciones_textos_legales_inmutable"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  raise exception 'aceptaciones_textos_legales es inmutable: un acuse registrado no se modifica';
+end;
+$$;
+
+
+ALTER FUNCTION "public"."aceptaciones_textos_legales_inmutable"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1524,6 +1537,23 @@ SET default_tablespace = '';
 SET default_table_access_method = "heap";
 
 
+CREATE TABLE IF NOT EXISTS "public"."aceptaciones_textos_legales" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "usuario_id" "uuid" NOT NULL,
+    "texto_legal_id" "uuid" NOT NULL,
+    "tipo" "text" DEFAULT 'acuse_informacion'::"text" NOT NULL,
+    "en_nombre_de_persona_id" "uuid",
+    "aceptado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "ip" "text",
+    "user_agent" "text",
+    CONSTRAINT "aceptaciones_textos_legales_tipo_check" CHECK (("tipo" = ANY (ARRAY['acuse_informacion'::"text"])))
+);
+
+
+ALTER TABLE "public"."aceptaciones_textos_legales" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."asistencias_evento" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "evento_id" "uuid" NOT NULL,
@@ -2220,6 +2250,11 @@ ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"
 
 
 
+ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
+    ADD CONSTRAINT "aceptaciones_textos_legales_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."asistencias_evento"
     ADD CONSTRAINT "asistencias_evento_evento_deportista_unico" UNIQUE ("evento_id", "deportista_id");
 
@@ -2500,6 +2535,10 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 
+CREATE UNIQUE INDEX "aceptaciones_textos_legales_unico" ON "public"."aceptaciones_textos_legales" USING "btree" ("usuario_id", "texto_legal_id", "tipo", COALESCE("en_nombre_de_persona_id", '00000000-0000-0000-0000-000000000000'::"uuid"));
+
+
+
 CREATE UNIQUE INDEX "equipo_deportista_posiciones_sin_repetir" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id", "posicion");
 
 
@@ -2648,6 +2687,10 @@ CREATE UNIQUE INDEX "usuarios_username_unico" ON "public"."usuarios" USING "btre
 
 
 
+CREATE OR REPLACE TRIGGER "aceptaciones_textos_legales_inmutable" BEFORE UPDATE ON "public"."aceptaciones_textos_legales" FOR EACH ROW EXECUTE FUNCTION "public"."aceptaciones_textos_legales_inmutable"();
+
+
+
 CREATE OR REPLACE TRIGGER "al_borrar_incidencia_borrar_operacion" AFTER DELETE ON "public"."incidencias" FOR EACH ROW EXECUTE FUNCTION "public"."borrar_operacion_de_incidencia"();
 
 
@@ -2673,6 +2716,26 @@ CREATE OR REPLACE TRIGGER "textos_legales_fijar_hash" BEFORE INSERT ON "public".
 
 
 CREATE OR REPLACE TRIGGER "textos_legales_inmutable" BEFORE DELETE OR UPDATE ON "public"."textos_legales" FOR EACH ROW EXECUTE FUNCTION "public"."textos_legales_inmutable"();
+
+
+
+ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
+    ADD CONSTRAINT "aceptaciones_textos_legales_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
+    ADD CONSTRAINT "aceptaciones_textos_legales_en_nombre_de_persona_id_fkey" FOREIGN KEY ("en_nombre_de_persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
+    ADD CONSTRAINT "aceptaciones_textos_legales_texto_legal_id_fkey" FOREIGN KEY ("texto_legal_id") REFERENCES "public"."textos_legales"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
+    ADD CONSTRAINT "aceptaciones_textos_legales_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
 
 
@@ -3231,6 +3294,10 @@ CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."ses
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."aceptaciones_textos_legales" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."asistencias_evento" TO "authenticated", "anon" USING (false);
 
 
@@ -3423,6 +3490,9 @@ CREATE POLICY "Ver operaciones propias o todas si admin" ON "public"."operacione
 
 
 
+ALTER TABLE "public"."aceptaciones_textos_legales" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."asistencias_evento" ENABLE ROW LEVEL SECURITY;
 
 
@@ -3547,6 +3617,11 @@ GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() TO "service_role";
 
 
 
@@ -3716,6 +3791,12 @@ GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "service_role";
 
 REVOKE ALL ON FUNCTION "public"."textos_legales_inmutable"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "anon";
+GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "authenticated";
+GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "service_role";
 
 
 

@@ -75,14 +75,23 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Cookies: solo técnicas (sesión y estado OAuth), sin banner; se informa
   en la propia política (§8).
 
-### Pendiente
-
-- Acuse obligatorio y su registro (#578).
+- Acuse obligatorio (feature #578): pantalla `/acuse-privacidad` con la
+  primera capa de la versión vigente, enlace a la política completa y la
+  casilla "He leído la información sobre protección de datos". `proxy.ts`
+  bloquea el resto de la app hasta registrarlo (después del cambio de
+  contraseña inicial, si lo hay). Vuelve a pedirse al publicarse una
+  versión nueva del texto y cuando a un tutor le vinculan un hijo menor de
+  14. Se guarda en `aceptaciones_textos_legales`: usuario, versión, fecha,
+  IP y user agent, y una fila más por cada hijo menor de 14 de la familia
+  del tutor (los hijos sin fecha de nacimiento cuentan como menores hasta
+  la #579). Es un acuse de información, no un consentimiento.
 
 ### Archivos principales
 
 - `app/privacidad`
+- `app/acuse-privacidad`
 - `lib/textosLegales.ts`
+- `lib/acuseTextosLegales.ts`
 - `lib/auth/invitacion.ts`
 - `components/ui/EnlacePrivacidad.tsx`
 - `proxy.ts`

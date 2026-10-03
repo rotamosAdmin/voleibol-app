@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
+import { consultarAcusePendiente } from '@/lib/acuseTextosLegales'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
 // proxy.ts (a diferencia del middleware.ts anterior) siempre corre en
@@ -18,11 +19,12 @@ const RUTAS_PUBLICAS = [
   '/api/auth/google',
   // Política de privacidad (feature #577): se informa antes de tener cuenta
   // (enlace del login) y también desde dentro de la app, con o sin sesión —
-  // y, ya en la #578, desde la pantalla de acuse que bloquea el resto.
+  // y desde la pantalla de acuse (#578) que bloquea el resto.
   '/privacidad',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'
+const RUTA_ACUSE_PRIVACIDAD = '/acuse-privacidad'
 
 function borrarCookieSesion(response: NextResponse) {
   response.cookies.set(NOMBRE_COOKIE_SESION, '', { path: '/', maxAge: 0 })
@@ -48,7 +50,12 @@ export async function proxy(request: NextRequest) {
         'select activo, debe_cambiar_contrasena from usuarios where id = $1',
         [usuarioId]
       )
-      return rows[0] ?? null
+      if (!rows[0]) return null
+      // Misma transacción (una sola conexión) para no sumar otro viaje a la
+      // BD por petición; solo hace falta si va a poder navegar.
+      const acusePendiente =
+        rows[0].activo && !rows[0].debe_cambiar_contrasena ? await consultarAcusePendiente(client, usuarioId) : null
+      return { ...rows[0], acusePendiente }
     }, usuarioId)
 
     if (perfil && !perfil.activo) {
@@ -65,6 +72,15 @@ export async function proxy(request: NextRequest) {
     // distinta de la inicial en /cambiar-contrasena-inicial.
     if (perfil?.activo && perfil.debe_cambiar_contrasena && request.nextUrl.pathname !== RUTA_CAMBIO_CONTRASENA_INICIAL) {
       return NextResponse.redirect(new URL(RUTA_CAMBIO_CONTRASENA_INICIAL, request.url))
+    }
+
+    // Acuse de la información de privacidad (feature #578, épica #572):
+    // mismo bloqueo, después del cambio de contraseña inicial. Se pide en el
+    // primer acceso (también tras aceptar la invitación), cuando se publica
+    // una versión nueva del texto y cuando a un tutor le vinculan un hijo
+    // menor de 14 — ver consultarAcusePendiente().
+    if (perfil?.acusePendiente && request.nextUrl.pathname !== RUTA_ACUSE_PRIVACIDAD) {
+      return NextResponse.redirect(new URL(RUTA_ACUSE_PRIVACIDAD, request.url))
     }
   }
 

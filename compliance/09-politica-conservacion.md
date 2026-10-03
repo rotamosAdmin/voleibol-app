@@ -43,7 +43,7 @@ Las actividades A1-A7 son las del
 | **A6 · Tokens** (`tokens_credencial`) | Hasta su uso o caducidad (7 días la invitación, 1 hora la recuperación) | Borrar a los 30 días de usarse o caducar | — |
 | **A6 · Intentos de acceso bloqueado** (`historial_intentos_acceso_bloqueado`) | — | **1 año** | Interés legítimo en la seguridad |
 | **A6 · Registros técnicos del hosting** (Vercel) | Los que fije el proveedor | — | Configuración del proveedor: Vercel fija la retención de sus registros según el plan |
-| **A6 · Acuses de información** (**previsto**, #578) | Mientras exista la cuenta | **3 años** tras la baja | Prescripción de las infracciones muy graves (art. 78 LOPDGDD): es la prueba de haber informado |
+| **A6 · Acuses de información** (#578) | Mientras exista la cuenta | **3 años** tras la baja | Prescripción de las infracciones muy graves (art. 78 LOPDGDD): es la prueba de haber informado |
 | **A6 · Auditoría de datos personales** (**prevista**, #584) | — | **3 años** | Ídem: prueba ante reclamaciones (art. 78 LOPDGDD) |
 | **Cuenta de usuario** (`usuarios`) sin otra finalidad | Mientras la persona tenga rol activo | Desactivar con la baja; suprimir con la persona | — |
 | **Invitación no aceptada** | — | **No se borra sola**: a los 30 días se genera una alerta en Operaciones para que el admin decida si reenviarla, dar de baja o suprimir (#585) | La base legal es la inscripción, no la aceptación |
