@@ -38,6 +38,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     fecha_nacimiento_solo_anio: false,
     activo: true,
     ultimo_login_en: null,
+    fecha_baja: null,
   },
   equipoActual: {
     id: 'eq1',

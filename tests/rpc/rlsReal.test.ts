@@ -170,6 +170,8 @@ describe('RLS real: catálogo', () => {
            join pg_namespace n on n.oid = c.relnamespace
           where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
             and c.relname <> 'pgmigrations'
+            -- Feature #585: la copia bloqueada es invisible para la app a propósito.
+            and c.relname <> 'datos_bloqueados_persona'
             and not exists (
               select 1 from pg_policies p
                where p.schemaname = 'public' and p.tablename = c.relname

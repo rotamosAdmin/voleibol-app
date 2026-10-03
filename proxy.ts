@@ -21,6 +21,12 @@ const RUTAS_PUBLICAS = [
   // (enlace del login) y también desde dentro de la app, con o sin sesión —
   // y desde la pantalla de acuse (#578) que bloquea el resto.
   '/privacidad',
+  // Endpoints de cron (feature #585): sin sesión de usuario, se protegen
+  // ellos mismos con `Authorization: Bearer CRON_SECRET`. Sin esto, el
+  // disparador externo recibía una redirección a /login.
+  '/api/cerrar-sesiones-vencidas',
+  '/api/actualizar-competiciones',
+  '/api/purgar-datos-vencidos',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'

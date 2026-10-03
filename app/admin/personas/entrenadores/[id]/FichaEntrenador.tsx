@@ -10,6 +10,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
+import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import { formatoFecha } from '@/lib/formatoFecha'
 
 export type DatosFichaEntrenador = {
@@ -26,6 +27,8 @@ export type DatosFichaEntrenador = {
     activo: boolean
     ultimo_login_en: string | null
     incidencias: number
+    /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
+    fecha_baja: string | null
   }
   equipos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
@@ -44,11 +47,20 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-/** `enlazarEquipos`: mismo criterio que en FichaDeportista (feature #581). */
-export default function FichaEntrenador({ datos, enlazarEquipos = true }: { datos: DatosFichaEntrenador; enlazarEquipos?: boolean }) {
+/** `enlazarEquipos`/`puedeSuprimir`: mismo criterio que en FichaDeportista (features #581/#585). */
+export default function FichaEntrenador({
+  datos,
+  enlazarEquipos = true,
+  puedeSuprimir = false,
+}: {
+  datos: DatosFichaEntrenador
+  enlazarEquipos?: boolean
+  puedeSuprimir?: boolean
+}) {
   const router = useRouter()
   const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
+  const estadoLabel = entrenador.fecha_baja ? 'De baja' : entrenador.activo ? 'Activo' : 'Inactivo'
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,7 +71,7 @@ export default function FichaEntrenador({ datos, enlazarEquipos = true }: { dato
 
       <PersonHeader
         iniciales={iniciales(entrenador.nombre)}
-        estadoLabel={entrenador.activo ? 'Activo' : 'Inactivo'}
+        estadoLabel={estadoLabel}
         activo={entrenador.activo}
         nombre={entrenador.nombre}
         subtitulo="Entrenador"
@@ -163,7 +175,7 @@ export default function FichaEntrenador({ datos, enlazarEquipos = true }: { dato
 
       <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Administración" columnas={2}>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Estado">
-          <StatusBadge label={entrenador.activo ? 'Activo' : 'Inactivo'} tono={entrenador.activo ? 'exito' : 'neutral'} />
+          <StatusBadge label={estadoLabel} tono={entrenador.activo ? 'exito' : 'neutral'} />
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
           {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
@@ -175,6 +187,13 @@ export default function FichaEntrenador({ datos, enlazarEquipos = true }: { dato
           {formatoFecha(entrenador.ultimo_login_en)}
         </InfoBlockCampo>
       </InfoBlock>
+
+      <BloqueProteccionDatos
+        personaId={entrenador.personaId}
+        nombre={entrenador.nombre}
+        fechaBaja={entrenador.fecha_baja}
+        puedeSuprimir={puedeSuprimir}
+      />
 
       {editando && (
         <ModalEditarDatosPersonales

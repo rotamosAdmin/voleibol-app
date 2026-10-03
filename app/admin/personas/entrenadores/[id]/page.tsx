@@ -16,7 +16,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
 
     const { rows: entrenadorRows } = await client.query(
       `select u.id, p.id as persona_id, p.nombre, p.telefono, dfp.dni, p.email as email_contacto, p.direccion,
-              u.email, u.username, u.activo, u.ultimo_login_en,
+              u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja,
               coalesce(inc.total, 0)::int as incidencias
          from usuarios u
          join personas p on p.id = u.persona_id
@@ -77,6 +77,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         activo: entrenador.activo as boolean,
         ultimo_login_en: entrenador.ultimo_login_en as string | null,
         incidencias: entrenador.incidencias as number,
+        fecha_baja: entrenador.fecha_baja as string | null,
       },
       equipos: equipos.map((e) => ({ id: e.id, nombre: e.nombre, temporadaId: e.temporada_id })),
       historial: historial.map((h: any) => ({
@@ -93,5 +94,11 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
 
   if (!datos) notFound()
 
-  return <FichaEntrenador datos={datos} enlazarEquipos={puede(identidad, 'gestionarClub')} />
+  return (
+    <FichaEntrenador
+      datos={datos}
+      enlazarEquipos={puede(identidad, 'gestionarClub')}
+      puedeSuprimir={puede(identidad, 'suprimirPersonas')}
+    />
+  )
 }

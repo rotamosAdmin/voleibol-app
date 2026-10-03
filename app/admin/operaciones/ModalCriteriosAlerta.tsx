@@ -1,7 +1,9 @@
 /**
  * Contenido informativo (sin lógica ni escritura) del modal "Criterios de
- * alerta" — issue #336: la única alerta autogenerada hoy es "entrenamiento
- * insuficiente en la semana" (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`).
+ * alerta" — issue #336: "entrenamiento insuficiente en la semana"
+ * (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`) y, desde la
+ * feature #585, "invitación no aceptada"
+ * (`lib/operaciones/detectarAlertasInvitacionNoAceptada.ts`).
  * Explica en lenguaje llano, sin nombrar tablas ni funciones, cuándo salta y
  * cuándo no, para que un admin pueda decidir si el criterio le sirve o hace
  * falta pedir un cambio — no hay ningún mínimo configurable en la app aparte
@@ -40,6 +42,15 @@ export default function ModalCriteriosAlerta() {
         Hoy no existe ningún mínimo semanal configurable aparte del propio
         horario de cada equipo — si este criterio no encaja con la realidad
         del club, hace falta pedirlo como cambio.
+      </p>
+
+      <p>
+        <strong>Invitación no aceptada:</strong> al abrir esta bandeja, salta
+        una alerta por cada persona que tiene cuenta desde hace 30 días o más
+        y nunca ha entrado en la aplicación. No se borra nada solo: decide si
+        reenviarle la invitación, darla de baja o suprimir sus datos desde su
+        ficha en Personas. Una vez resuelta, no vuelve a saltar para esa
+        persona.
       </p>
     </div>
   )

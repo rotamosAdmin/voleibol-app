@@ -113,7 +113,7 @@ puede marcarla ni la familia/deportista puede consultarla.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting. Desde la techdebt #586, también `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` (Brevo) en el hosting, aceptar el DPA de Vercel al crear el proyecto y comprobar que las funciones quedan en `dub1` (`vercel.json`); los DPA pendientes están en `compliance/05-proveedores-subencargados.md`. Desde la feature #583, también `DATABASE_URL_APP` (rol `app_voleibol` por el pooler, con su contraseña fijada antes con `ALTER ROLE`) y desactivar la Data API de Supabase — pasos en docs/CI.md, "Rol de la aplicación".
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491), y activar el de la purga de datos vencidos (feature #585, una vez al día basta): añadir el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml`, `.github/workflows/actualizar-competiciones.yml` y `.github/workflows/purgar-datos-vencidos.yml` (retirados o sin activar porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting. Desde la techdebt #586, también `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` (Brevo) en el hosting, aceptar el DPA de Vercel al crear el proyecto y comprobar que las funciones quedan en `dub1` (`vercel.json`); los DPA pendientes están en `compliance/05-proveedores-subencargados.md`. Desde la feature #583, también `DATABASE_URL_APP` (rol `app_voleibol` por el pooler, con su contraseña fijada antes con `ALTER ROLE`) y desactivar la Data API de Supabase — pasos en docs/CI.md, "Rol de la aplicación".
 
 **Archivos afectados**
 
@@ -121,10 +121,11 @@ Verificar la publicación de la aplicación y configurar el despliegue si todav�
 - Variables de entorno
 - .github/workflows/cerrar-sesiones-vencidas.yml
 - .github/workflows/actualizar-competiciones.yml
+- .github/workflows/purgar-datos-vencidos.yml
 
 **Impacto**
 
-Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32) y la actualización masiva de competiciones (issue #491) empiecen a ejecutarse solos, sin depender de disparos manuales (`workflow_dispatch`).
+Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el cierre automático de sesiones (issue #32), la actualización masiva de competiciones (issue #491) y la purga de los plazos de conservación (feature #585, `compliance/09`) empiecen a ejecutarse solos, sin depender de disparos manuales (`workflow_dispatch`).
 
 ## Prioridad media
 
@@ -382,6 +383,33 @@ vuelve a pedir el acuse automáticamente (`consultarAcusePendiente()`).
 
 Que la política no informe de medidas que no existen (art. 5.1.a y 13
 RGPD).
+
+### Decidir si se anonimiza la asistencia antigua de las personas en activo
+
+**Prioridad:** Media
+
+**Objetivo**
+
+`compliance/09` dice que la asistencia (A1), pasada la temporada en curso y
+la siguiente, "se anonimiza y se borra `motivo`". La purga de la feature
+#585 borra `motivo` (y el resto de historiales pierden a sus personas),
+pero la fila de `asistencias_evento` sigue ligada a `deportista_id`: la
+persona solo se anonimiza cuando se suprime. Desligarla de verdad exige
+hacer `deportista_id` nullable y deja sin datos las estadísticas por
+deportista de temporadas antiguas. Decidir con un profesional si basta lo
+actual (ajustando el texto de `compliance/09`) o hay que desligar la
+asistencia, y aplicar lo que se decida.
+
+**Archivos afectados**
+
+- `compliance/09-politica-conservacion.md`
+- Migración nueva (si se desliga): `asistencias_evento.deportista_id`, `purgar_datos_vencidos()`
+- Lecturas de asistencias por deportista
+
+**Impacto**
+
+Que la política de conservación describa exactamente lo que hace la app
+(art. 5.1.a y 5.1.e RGPD).
 
 ## Prioridad baja
 

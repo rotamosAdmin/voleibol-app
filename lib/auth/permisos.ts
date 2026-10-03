@@ -15,6 +15,9 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * - `gestionarPersonas`: Admin › Personas — contacto, DNI, altas,
  *   edición e invitaciones de deportistas, familias y entrenadores.
  * - `gestionarAdministradores`: dar de alta a un admin o a una secretaria.
+ * - `suprimirPersonas`: suprimir (anonimizar y bloquear) los datos de una
+ *   persona (feature #585). Es irreversible: solo el admin. Dar de baja y
+ *   exportar van con `gestionarPersonas`.
  * - `accederEntrenador`/`accederDeportista`/`accederFamilia`: las áreas
  *   propias de cada rol.
  *
@@ -32,12 +35,13 @@ export type Permiso =
   | 'gestionarClub'
   | 'gestionarPersonas'
   | 'gestionarAdministradores'
+  | 'suprimirPersonas'
   | 'accederEntrenador'
   | 'accederDeportista'
   | 'accederFamilia'
 
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
-  admin: ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores'],
+  admin: ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores', 'suprimirPersonas'],
   secretaria: ['accederAdmin', 'gestionarPersonas'],
   director_tecnico: [],
   tesorero: [],

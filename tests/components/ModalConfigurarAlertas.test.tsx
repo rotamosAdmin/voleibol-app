@@ -8,9 +8,10 @@ vi.mock('@/app/admin/operaciones/actions', () => ({
   guardarConfiguracionAlertas: vi.fn(),
 }))
 
-const AMBAS_ACTIVAS = [
+const TODAS_ACTIVAS = [
   { codigo: 'entrenamiento_insuficiente', activa: true },
   { codigo: 'pagina_no_encontrada', activa: true },
+  { codigo: 'invitacion_no_aceptada', activa: true },
 ] as const
 
 // Feature #570: contenido del modal "Configurar alertas" de Operaciones.
@@ -24,12 +25,13 @@ describe('ModalConfigurarAlertas', () => {
 
     expect(screen.getByRole('checkbox', { name: /Entrenamiento insuficiente/i })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Página no encontrada/i })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Invitación no aceptada/i })).toBeChecked()
   })
 
   it('al guardar envía el estado de todas las alertas y avisa', async () => {
     const usuario = userEvent.setup()
     const onGuardado = vi.fn()
-    render(<ModalConfigurarAlertas configuracionInicial={[...AMBAS_ACTIVAS]} onGuardado={onGuardado} onCancelar={vi.fn()} />)
+    render(<ModalConfigurarAlertas configuracionInicial={[...TODAS_ACTIVAS]} onGuardado={onGuardado} onCancelar={vi.fn()} />)
 
     await usuario.click(screen.getByRole('checkbox', { name: /Página no encontrada/i }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -37,17 +39,19 @@ describe('ModalConfigurarAlertas', () => {
     expect(guardarConfiguracionAlertas).toHaveBeenCalledWith([
       { codigo: 'entrenamiento_insuficiente', activa: true },
       { codigo: 'pagina_no_encontrada', activa: false },
+      { codigo: 'invitacion_no_aceptada', activa: true },
     ])
     expect(onGuardado).toHaveBeenCalledWith([
       { codigo: 'entrenamiento_insuficiente', activa: true },
       { codigo: 'pagina_no_encontrada', activa: false },
+      { codigo: 'invitacion_no_aceptada', activa: true },
     ])
   })
 
   it('cancelar no envía nada', async () => {
     const usuario = userEvent.setup()
     const onCancelar = vi.fn()
-    render(<ModalConfigurarAlertas configuracionInicial={[...AMBAS_ACTIVAS]} onGuardado={vi.fn()} onCancelar={onCancelar} />)
+    render(<ModalConfigurarAlertas configuracionInicial={[...TODAS_ACTIVAS]} onGuardado={vi.fn()} onCancelar={onCancelar} />)
 
     await usuario.click(screen.getByRole('checkbox', { name: /Entrenamiento insuficiente/i }))
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
@@ -60,7 +64,7 @@ describe('ModalConfigurarAlertas', () => {
     vi.mocked(guardarConfiguracionAlertas).mockResolvedValue({ ok: false, error: 'Solo un administrador puede hacer esto.' })
     const usuario = userEvent.setup()
     const onGuardado = vi.fn()
-    render(<ModalConfigurarAlertas configuracionInicial={[...AMBAS_ACTIVAS]} onGuardado={onGuardado} onCancelar={vi.fn()} />)
+    render(<ModalConfigurarAlertas configuracionInicial={[...TODAS_ACTIVAS]} onGuardado={onGuardado} onCancelar={vi.fn()} />)
 
     await usuario.click(screen.getByRole('checkbox', { name: /Página no encontrada/i }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))

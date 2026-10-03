@@ -184,13 +184,68 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   de Admin › Personas) queda una fila `VER_DNI`.
 - La app no puede escribir ni borrar la auditoría; solo el admin de su club
   puede leerla (todavía sin pantalla). Conservación: 3 años
-  (`compliance/09`); la purga automática llega con la #585.
+  (`compliance/09`); la borra la purga (feature #585).
+- Desde la feature #585, también cada exportación (`EXPORTAR`) y cada
+  supresión (`SUPRIMIR`); los valores que se suprimen no se copian a la
+  auditoría (`[suprimido]`).
 
 ### Archivos principales
 
 - `migrations/1791066579918_584-auditoria-datos-personales.sql`
 - `app/admin/personas/actions.ts` (`obtenerDniPersona`)
 - `tests/rpc/auditoriaDatosPersonales.test.ts`
+
+---
+
+## Baja, supresión, purga y exportación (feature #585, épica #572)
+
+**Estado:** Implementado (purga sin `schedule` hasta el despliegue)
+
+### Incluye
+
+- **Baja lógica** desde la ficha de la persona (Admin › Personas, bloque
+  "Protección de datos", admin y secretaría): `personas.fecha_baja`, cuenta
+  desactivada y altas de equipo cerradas; sus datos quedan como histórico.
+  Sirve también para un menor sin cuenta. "Reactivar" la deshace (los
+  equipos no se recuperan). Una persona de baja sale como "De baja" en la
+  lista, con su propio valor en el filtro Estado, y su cuenta no se
+  reactiva con el interruptor de la lista.
+- **Supresión** (solo admin, confirmada escribiendo el nombre): la persona
+  queda como "Persona suprimida · <8 primeros caracteres del id>"
+  (`personas.nombre` es único), sin contacto, DNI, cuenta, roles ni
+  vínculos familiares; su histórico de equipos y asistencias se conserva
+  (sin motivos). Los datos originales se guardan en una copia bloqueada
+  (`datos_bloqueados_persona`) inaccesible para la app, que se borra a los
+  5 años de la baja. No se puede suprimir a un admin ni al único tutor de
+  una familia con hijos de alta. En la ficha de familia, un bloque por tutor.
+- **Exportación** (admin y secretaría): descarga un JSON con los datos de la
+  persona (contacto, DNI, cuentas, roles, vínculos, equipos, asistencias y
+  acuses) para los derechos de acceso y portabilidad.
+- **Purga** de los plazos de `compliance/09` (`purgar_datos_vencidos()` +
+  fotos de incidencias en Storage), por `POST /api/purgar-datos-vencidos`
+  con `CRON_SECRET`; el workflow solo tiene `workflow_dispatch` hasta el
+  despliegue (docs/TODO.md).
+- **Alerta "Invitación no aceptada"** en Operaciones (área Administración):
+  una por persona con cuenta de hace 30 días o más que nunca ha entrado;
+  no borra nada. Activable y desactivable como el resto.
+- Los endpoints de cron (`/api/cerrar-sesiones-vencidas`,
+  `/api/actualizar-competiciones`, `/api/purgar-datos-vencidos`) son rutas
+  públicas en `proxy.ts`: sin eso, el cron sin sesión recibía una
+  redirección a `/login`.
+
+### Archivos principales
+
+- `migrations/1791068267771_585-baja-supresion-purga.sql`,
+  `migrations/1791069653290_585-nombre-persona-suprimida-unico.sql`
+- `app/admin/personas/BloqueProteccionDatos.tsx`
+- `app/admin/personas/actions.ts` (`darDeBajaPersona`, `reactivarPersona`,
+  `suprimirPersona`, `exportarDatosPersona`)
+- `lib/compliance/exportarDatosPersona.ts`, `lib/compliance/purgarDatosVencidos.ts`
+- `app/api/purgar-datos-vencidos/route.ts`, `.github/workflows/purgar-datos-vencidos.yml`
+- `lib/operaciones/detectarAlertasInvitacionNoAceptada.ts`
+- `tests/lib/bajaSupresionPersonas.test.ts`, `tests/lib/purgarDatosVencidos.test.ts`,
+  `tests/lib/detectarAlertasInvitacionNoAceptada.test.ts`,
+  `tests/components/BloqueProteccionDatos.test.tsx`
 
 ---
 
@@ -1541,15 +1596,22 @@ ningún mínimo configurable aparte) le sirve o hace falta pedir un cambio.
 
 Al lado, desde la feature #570, un enlace "Configurar alertas" (icono
 `Settings`) abre otro `Modal` (`ModalConfigurarAlertas.tsx`) con una casilla
-por alerta automática (Entrenamiento insuficiente / Página no encontrada,
-catálogo en `lib/operaciones/configuracionAlertas.ts`). Guardar
+por alerta automática (Entrenamiento insuficiente / Página no encontrada /
+Invitación no aceptada — feature #585, catálogo en `lib/operaciones/configuracionAlertas.ts`). Guardar
 (`guardarConfiguracionAlertas()`, solo admin) persiste el estado en
 `configuracion_alertas`; cancelar o cerrar descarta los cambios. Una alerta
-desactivada deja de generarse: `detectarAlertasEntrenamientoInsuficiente()`
-y `registrarPaginaHuerfana()` comprueban `alertaActiva()` antes de
+desactivada deja de generarse: `detectarAlertasEntrenamientoInsuficiente()`,
+`registrarPaginaHuerfana()` y `detectarAlertasInvitacionNoAceptada()` comprueban `alertaActiva()` antes de
 insertar (la pantalla 404 se sigue mostrando igual). Las alertas ya
 generadas no se tocan y se siguen resolviendo o eliminando como el resto.
-Por defecto ambas están activas.
+Por defecto todas están activas.
+
+Desde la feature #585, `detectarAlertasInvitacionNoAceptada()` es una
+tercera fuente de `tipo = 'alerta'`, bajo demanda al cargar la bandeja como
+la de entrenamiento insuficiente: una por persona (`persona_id`, área
+Administración) con cuenta activa creada hace 30 días o más, que nunca ha
+iniciado sesión y no está de baja — idempotente por persona, también si ya
+está resuelta.
 
 Solicitud (issue #335) es el primer tipo que no crea un admin: solo
 entrenador o tutor puede enviarla (confirmado con el usuario — el análisis

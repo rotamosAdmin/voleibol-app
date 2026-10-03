@@ -38,8 +38,10 @@ club se separan por `club_id`.
    incidencias, solo cuando es necesario y siempre en nombre del club.
 4. **Ejercicio de derechos y supresión**: ejecuta en la base de datos las
    peticiones que el club le traslade
-   ([07-procedimiento-derechos.md](07-procedimiento-derechos.md)) mientras
-   la app no tenga la funcionalidad propia (**prevista** en #585).
+   ([07-procedimiento-derechos.md](07-procedimiento-derechos.md)) cuando
+   la app no las cubre: la baja, la supresión y la exportación se hacen
+   desde la propia app (#585); a mano quedan, por ejemplo, consultar una
+   copia bloqueada a petición de una autoridad.
 
 La encargada **no** usa los datos para fines propios, **no** los cede y
 **no** los usa para probar la app: los tests se ejecutan contra una base de
