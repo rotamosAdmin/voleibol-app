@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { NextRequest } from 'next/server'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import { proxy } from '@/proxy'
 import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion } from '../setup/peticionComo'
-import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { crearSesion } from '@/lib/auth/sesion'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashToken } from '@/lib/auth/tokenHash'
 
@@ -98,5 +100,49 @@ describe('proxy — expiración de sesiones_autenticacion', () => {
     const response = await proxy(request)
 
     expect(response.headers.get('location')).toMatch(/\/login$/)
+  })
+})
+
+describe('proxy — acuse de la información de privacidad (feature #578)', () => {
+  const limpieza = registroDeLimpieza()
+  afterAll(() => limpieza.limpiar())
+
+  async function peticionDeUsuarioSinAcuse(ruta: string, opciones: { debeCambiarContrasena?: boolean } = {}) {
+    const usuarioId = await crearPerfilDePrueba(`acuse-${randomUUID()}@test.local`)
+    limpieza.usuario(usuarioId)
+    if (opciones.debeCambiarContrasena) {
+      await conTransaccion(async (client) => {
+        await client.query('update usuarios set debe_cambiar_contrasena = true where id = $1', [usuarioId])
+      })
+    }
+    const token = await crearSesion(usuarioId)
+    return new NextRequest(ruta, { headers: { cookie: construirCookieSesion(token) } })
+  }
+
+  it('sin acuse de la versión vigente, redirige cualquier ruta protegida a /acuse-privacidad', async () => {
+    const response = await proxy(await peticionDeUsuarioSinAcuse('http://localhost/entrenador'))
+    expect(response.headers.get('location')).toMatch(/\/acuse-privacidad$/)
+  })
+
+  it('deja pasar la propia pantalla de acuse', async () => {
+    const response = await proxy(await peticionDeUsuarioSinAcuse('http://localhost/acuse-privacidad'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('deja pasar /privacidad, que la pantalla de acuse enlaza', async () => {
+    const response = await proxy(await peticionDeUsuarioSinAcuse('http://localhost/privacidad'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('el cambio de contraseña inicial va antes que el acuse', async () => {
+    const response = await proxy(
+      await peticionDeUsuarioSinAcuse('http://localhost/entrenador', { debeCambiarContrasena: true })
+    )
+    expect(response.headers.get('location')).toMatch(/\/cambiar-contrasena-inicial$/)
+  })
+
+  it('con el acuse ya registrado (usuarios de prueba sembrados) no redirige', async () => {
+    const response = await proxy(await construirPeticion('entrenadorAjeno'))
+    expect(response.headers.get('location')).toBeNull()
   })
 })

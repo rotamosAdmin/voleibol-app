@@ -344,7 +344,7 @@ Cuando estén cerradas, revisar el texto contra el código y publicar la
 versión 2 con una migración (`INSERT` en `textos_legales`, nunca
 `UPDATE`). Si alguna no llega antes de usar datos reales, publicar en su
 lugar una versión que no la afirme. Con la #578 ya hecha, la versión nueva
-vuelve a pedir el acuse.
+vuelve a pedir el acuse automáticamente (`consultarAcusePendiente()`).
 
 **Archivos afectados**
 

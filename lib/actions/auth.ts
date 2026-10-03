@@ -6,6 +6,8 @@ import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/se
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
+import { registrarAcuse } from '@/lib/acuseTextosLegales'
+import { ipYUserAgentActuales } from '@/lib/origenPeticion'
 import {
   comprobarAccesoBloqueadoPorEmail,
   comprobarBloqueoTrasLogin,
@@ -151,4 +153,21 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
   }, usuarioId)
 
   return { ok: true }
+}
+
+// Pantalla obligatoria /acuse-privacidad (feature #578, épica #572): registra
+// el acuse de la versión de la política que se le mostró, con IP y user
+// agent como evidencia. Al no quedar nada pendiente, proxy.ts deja de
+// bloquear el resto de la app.
+export async function registrarAcusePrivacidad(textoLegalId: string): Promise<ResultadoAuth> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) {
+    return { ok: false, error: 'No autenticado.' }
+  }
+
+  const { ip, userAgent } = await ipYUserAgentActuales()
+  return conTransaccion(
+    (client) => registrarAcuse(client, { usuarioId, textoLegalId, ip, userAgent }),
+    usuarioId
+  )
 }

@@ -38,6 +38,7 @@ voleibol-app/
 │   ├── cerrarSesionesVencidas.ts # cerrarSesionesVencidas() (issue #32): un único UPDATE con CTE marca 'finalizada' toda sesión 'pendiente'/'en_curso' cuya fecha_hora + duracion_minutos quedó hace más de 60 minutos, e inserta una fila en historial_cierres_automaticos por cada una — la sola existencia de esa fila es la prueba auditable de que el cierre fue del sistema, no del entrenador; el WHERE estado IN (...) del propio UPDATE evita condición de carrera con un cierre manual simultáneo. Invocada por app/api/cerrar-sesiones-vencidas/route.ts, sin relación con lib/generarSesiones.ts.
 │   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts, auth/recuperacion.ts y auth/invitacion.ts (extraída en la sub-issue 120.3, issue #179); remitente(nombreClub): cabecera `from` con SMTP_FROM. Techdebt #586: proveedor por variables SMTP_* (Brevo, UE, con DPA), no Gmail fijo en el código; falla con error claro si falta alguna.
 │   ├── textosLegales.ts       # Textos legales versionados (feature #577, épica #572): consultarTextoLegalVigente(client, tipo) / obtenerTextoLegalVigente(tipo) — versión vigente de `textos_legales` del club (la de vigente_desde más reciente ya llegada); recibe `client` para que el acuse (#578) lea en la misma transacción. extraerPrimeraCapa(contenido): tabla "Información básica" de la política como pares etiqueta/valor, para el email de invitación (auth/invitacion.ts) y la pantalla de acuse (#578)
+│   ├── acuseTextosLegales.ts  # Acuse de la información de privacidad (feature #578, épica #572): consultarAcusePendiente(client, usuarioId) — versión vigente y quién falta (el usuario y cada hijo menor de 14, o sin fecha de nacimiento, de su familia), `null` si nada o club sin política; la usan proxy.ts y /acuse-privacidad. registrarAcuse(client, …): una fila por persona pendiente en `aceptaciones_textos_legales`, solo si la versión acusada sigue siendo la vigente
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
@@ -147,6 +148,7 @@ voleibol-app/
 │   ├── privacidad/page.tsx      # Política de privacidad (feature #577, épica #572): versión vigente de `textos_legales` (obtenerTextoLegalVigente()), pintada por ContenidoTextoLegal.tsx (react-markdown + remark-gfm con los tokens del Design System). Ruta pública (RUTAS_PUBLICAS de proxy.ts), una sola para con y sin sesión: monta solo AppHeader (sin navegación de ningún rol) + PageHeader con "Última actualización · Versión N"; "Volver" va a `/`. Sin versión publicada → EmptyState. Enlazada desde AuthLayout, sidebar y "Más" de Admin/Entrenador y pie de Deportista/Familia.
 │   ├── login/page.tsx           # Server Component: resuelve el club (obtenerClubActual(), issue #241) y lo pasa a AuthLayout; el formulario interactivo vive en FormularioLogin.tsx (issue #202/#241). Desde la issue #502: campo único email/usuario, checkbox Recordarme y botón "Entrar con Google" (redirige a /api/auth/google).
 │   ├── cambiar-contrasena-inicial/page.tsx # Server Component, mismo patrón AuthLayout — pantalla obligatoria (bloqueada por proxy.ts) tras el primer login de una cuenta dada de alta solo con usuario; FormularioCambiarContrasenaInicial.tsx llama a cambiarContrasenaInicial() (issue #502).
+│   ├── acuse-privacidad/page.tsx # Feature #578: mismo patrón AuthLayout — acuse obligatorio de la información de privacidad (bloqueado por proxy.ts tras el cambio de contraseña inicial). Primera capa de la versión vigente (extraerPrimeraCapa()), enlace a /privacidad, hijos menores de 14 cubiertos si es tutor y casilla "He leído…"; FormularioAcusePrivacidad.tsx llama a registrarAcusePrivacidad() (lib/actions/auth.ts, IP/user agent de ipYUserAgentActuales()). Sin nada pendiente → `/`.
 │   ├── api/auth/google/route.ts, api/auth/google/callback/route.ts # Flujo OAuth 2.0 de Google (lib/auth/google.ts): la primera genera el `state` CSRF y redirige a Google; la segunda lo valida, intercambia el code, vincula por email (google_id) si ya existe un usuario con ese email y crea sesión — nunca da de alta una cuenta nueva (issue #502).
 │   ├── recuperar-contrasena/page.tsx # Server Component: mismo patrón que login/page.tsx; el formulario vive en FormularioRecuperarContrasena.tsx (issue #202/#241).
 │   ├── restablecer-contrasena/page.tsx # Server Component: lee `token` de `searchParams` y el club (obtenerClubActual(), issue #241), los pasa a AuthLayout/FormularioRestablecerContrasena.tsx (issue #202).
@@ -564,7 +566,9 @@ ya las tres páginas (`/login`, `/recuperar-contrasena`,
 (issue #180), `/api/auth/google` (issue #502) y `/privacidad` (feature
 #577: se informa antes de tener cuenta y también con sesión; al ser
 pública se salta además el bloqueo de `debe_cambiar_contrasena`, que es
-lo que necesitará la pantalla de acuse de la #578 para enlazarla).
+lo que necesita la pantalla de acuse de la #578 para enlazarla). El
+acuse (#578) no es pública: bloquea como `debe_cambiar_contrasena`, con su
+propia excepción `RUTA_ACUSE_PRIVACIDAD`.
 
 ## Autenticación
 
