@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
@@ -51,7 +51,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   const finDia = construirFechaHora(sumarDias(hoy, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 

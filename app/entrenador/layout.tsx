@@ -4,7 +4,8 @@ import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import BotonCerrarSesion from './BotonCerrarSesion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
@@ -63,8 +64,8 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   if (usuarioId) {
     const identidad = await obtenerIdentidad(usuarioId)
 
-    if (tieneRol(identidad, 'admin')) redirect('/admin')
-    if (!tieneRol(identidad, 'entrenador') && tieneRol(identidad, 'deportista')) redirect('/deportista')
+    if (puede(identidad, 'gestionarClub')) redirect('/admin')
+    if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) redirect('/deportista')
 
     nombre = identidad?.nombre ?? identidad?.email ?? null
   }

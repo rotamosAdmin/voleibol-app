@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest'
+import LayoutAdmin from '@/app/admin/layout'
+import PaginaInicio from '@/app/page'
+import { accionComo } from '../setup/peticionComo'
+import { contieneTexto } from '../setup/contieneTexto'
+
+// Feature #581: el menú de Administración se filtra por el permiso de cada
+// entrada, y el aterrizaje depende de los permisos (rutaInicial()).
+
+async function capturarRedirect(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn()
+  } catch (error: unknown) {
+    const digest = (error as { digest?: unknown })?.digest
+    if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) {
+      return digest.split(';')[2]
+    }
+    throw error
+  }
+  throw new Error('Se esperaba un redirect y no se ha producido ninguno')
+}
+
+describe('LayoutAdmin', () => {
+  it('un admin ve todas las secciones', async () => {
+    const elemento = await accionComo('admin', () => LayoutAdmin({ children: null }))
+
+    for (const ruta of ['/admin/temporadas', '/admin/personas', '/admin/operaciones', '/admin/mas', '/privacidad']) {
+      expect(contieneTexto(elemento, ruta)).toBe(true)
+    }
+  })
+
+  it('una secretaria solo ve Personas y Privacidad', async () => {
+    const elemento = await accionComo('secretaria', () => LayoutAdmin({ children: null }))
+
+    expect(contieneTexto(elemento, '/admin/personas')).toBe(true)
+    expect(contieneTexto(elemento, '/privacidad')).toBe(true)
+    for (const ruta of ['/admin/temporadas', '/admin/pabellones', '/admin/cuadrante', '/admin/operaciones', '/admin/reasignaciones', '/admin/estadisticas', '/admin/mas', 'Resumen']) {
+      expect(contieneTexto(elemento, ruta)).toBe(false)
+    }
+  })
+
+  it('un entrenador no entra en Administración', async () => {
+    expect(await capturarRedirect(() => accionComo('entrenadorPrincipal', () => LayoutAdmin({ children: null })))).toBe('/')
+  })
+})
+
+describe('PaginaInicio (aterrizaje)', () => {
+  it.each([
+    ['admin', '/admin'],
+    ['secretaria', '/admin/personas'],
+    ['entrenadorPrincipal', '/entrenador'],
+  ] as const)('%s aterriza en %s', async (usuario, ruta) => {
+    expect(await capturarRedirect(() => accionComo(usuario, () => PaginaInicio()))).toBe(ruta)
+  })
+})

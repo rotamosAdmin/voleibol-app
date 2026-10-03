@@ -1,7 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreDia } from '@/lib/diasSemana'
@@ -63,7 +63,7 @@ export async function crearPabellon(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
         `insert into pabellones (nombre, direccion, club_id, sede_partidos, proveedor_direccion_id, pabellon_externo_id)
@@ -104,7 +104,7 @@ export async function actualizarPabellon(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(
         `update pabellones
@@ -135,7 +135,7 @@ export async function obtenerPabellonesExternos(proveedorId: string): Promise<Re
 
   try {
     return await conTransaccion(async (client): Promise<ResultadoPabellonesExternos> => {
-      if (!(await comprobarEsAdmin(client))) return { ok: false, error: ERROR_NO_ADMIN }
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: ERROR_NO_ADMIN }
 
       const { rows } = await client.query<{ code: string }>(
         'select code from proveedores_competicion where id = $1 and activo = true',
@@ -158,7 +158,7 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query('delete from pabellones where id = $1', [id])
       return true
@@ -182,7 +182,7 @@ export async function actualizarCancha(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query('update canchas set nombre = $1, balones_v4000 = $2, balones_v5000 = $3 where id = $4', [
         nombre.trim(),
@@ -206,7 +206,7 @@ export async function borrarCancha(id: string, nombre: string): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query('delete from canchas where id = $1', [id])
       return true
@@ -230,7 +230,7 @@ export async function crearCancha(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(
         'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
@@ -252,7 +252,7 @@ export async function cerrarPabellon(id: string, motivo: string, fechaFin: strin
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       const { rows: afectados } = await client.query<FilaAfectado>(
         `select equipo_id, equipo_nombre, cancha_id, cancha_nombre, origen, dia_semana, hora_inicio, sesion_id, fecha_hora
@@ -287,7 +287,7 @@ export async function reabrirPabellon(id: string): Promise<ResultadoPabellones> 
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(
         'update pabellones set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',
@@ -309,7 +309,7 @@ export async function cerrarCancha(id: string, motivo: string, fechaFin: string 
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       const { rows: canchaRows } = await client.query<{ pabellon_id: string }>(
         'select pabellon_id from canchas where id = $1',
@@ -354,7 +354,7 @@ export async function reabrirCancha(id: string): Promise<ResultadoPabellones> {
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(
         'update canchas set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',

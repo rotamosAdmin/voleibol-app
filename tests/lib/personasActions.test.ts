@@ -5,6 +5,7 @@ import {
   actualizarDatosPersona,
   alternarActivoPersona,
   enviarEnlaceRestablecerContrasenaPersona,
+  obtenerDniPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
@@ -51,9 +52,9 @@ function emailDePrueba() {
   return `persona-prueba-${randomUUID()}@test.local`
 }
 
-async function crearPersonaDePrueba() {
+async function crearPersonaDePrueba(rol: 'entrenador' | 'admin' | 'secretaria' = 'entrenador') {
   const email = emailDePrueba()
-  const id = limpieza.usuario(await crearPerfilDePrueba(email))
+  const id = limpieza.usuario(await crearPerfilDePrueba(email, { rol }))
   return { id, email, personaId: await personaIdDe(id) }
 }
 
@@ -150,7 +151,7 @@ describe('actualizarDatosPersona', () => {
     )
 
     expect(resultado.ok).toBe(false)
-    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
     expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
   })
@@ -206,7 +207,7 @@ describe('alternarActivoPersona', () => {
     const resultado = await accionComo('entrenadorPrincipal', () => alternarActivoPersona(id, false))
 
     expect(resultado.ok).toBe(false)
-    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
     const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(true)
   })
@@ -222,5 +223,56 @@ describe('enviarEnlaceRestablecerContrasenaPersona', () => {
     expect(resultado).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
+  })
+})
+
+// Feature #581: la secretaria gestiona Personas, salvo a un admin o a otra
+// secretaria (podría cambiarle el email de login y quedarse con la cuenta).
+describe('secretaria', () => {
+  it('puede editar los datos de un entrenador', async () => {
+    const { id, email, personaId } = await crearPersonaDePrueba()
+
+    const resultado = await accionComo('secretaria', () =>
+      actualizarDatosPersona(personaId, { nombre: `Editado ${randomUUID()}`, email, telefono: '600999999', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado).toEqual({ ok: true })
+    const { data: perfil } = await admin.from('usuarios').select('personas(telefono)').eq('id', id).single()
+    expect((perfil as any)?.personas?.telefono).toBe('600999999')
+  })
+
+  it.each(['admin', 'secretaria'] as const)('NO puede editar ni desactivar a un %s', async (rol) => {
+    const { id, email, personaId } = await crearPersonaDePrueba(rol)
+
+    const editado = await accionComo('secretaria', () =>
+      actualizarDatosPersona(personaId, { nombre: 'Intruso', email: `robado-${randomUUID()}@test.local`, telefono: '', ...SIN_DATOS_AMPLIADOS })
+    )
+    const desactivado = await accionComo('secretaria', () => alternarActivoPersona(id, false))
+
+    expect(editado.ok).toBe(false)
+    expect(desactivado.ok).toBe(false)
+    const { data: perfil } = await admin.from('usuarios').select('email, activo').eq('id', id).single()
+    expect(perfil).toEqual({ email, activo: true })
+  })
+})
+
+describe('obtenerDniPersona', () => {
+  async function conDni() {
+    const persona = await crearPersonaDePrueba()
+    await admin.from('personas').update({ dni: '12345678A' }).eq('id', persona.personaId)
+    return persona
+  }
+
+  it.each(['admin', 'secretaria'] as const)('%s recibe el DNI completo para editarlo', async (usuario) => {
+    const { personaId } = await conDni()
+
+    expect(await accionComo(usuario, () => obtenerDniPersona(personaId))).toEqual({ ok: true, dni: '12345678A' })
+  })
+
+  it('un entrenador NO lo recibe', async () => {
+    const { personaId } = await conDni()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => obtenerDniPersona(personaId))
+    expect(resultado.ok).toBe(false)
   })
 })

@@ -1,17 +1,18 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import FichaFamilia, { type DatosFichaFamilia } from './FichaFamilia'
 
 export default async function PaginaFichaFamilia({ params }: { params: Promise<{ id: string }> }) {
+  await exigirPermiso('gestionarPersonas')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) return null
+    if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: familiaRows } = await client.query<{ id: string; activo: boolean; observaciones: string | null }>(
       'select id, activo, observaciones from familias where id = $1',

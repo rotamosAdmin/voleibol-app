@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 
 export type ProximoPartido = {
   id: string
@@ -31,7 +31,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { filas: [] as any[], error: 'Solo un administrador puede ver esto' }
     }
 

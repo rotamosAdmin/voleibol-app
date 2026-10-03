@@ -57,7 +57,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos (nombre); fecha de nacimiento, de la que se derivan la categoría y la edad; contacto (teléfono, email, dirección); equipo y posición; asistencia a entrenamientos y partidos, con el motivo de la ausencia si se indica; lecturas de los mensajes del entrenador. |
 | Tablas | `personas`, `persona_roles`, `usuarios`, `equipo_deportistas`, `equipo_deportista_posiciones`, `asistencias_evento`, `mensajes_equipo_lecturas`. |
 | Base legal | Art. 6.1.b RGPD: relación del deportista con el club. |
-| Quién accede | Administración del club; entrenadores (solo sus equipos, sin DNI: matriz de permisos **prevista** en #581); el propio deportista con cuenta; su tutor. |
+| Quién accede | Administración y secretaría del club (matriz de permisos, #581); el propio deportista con cuenta; su tutor. Los entrenadores no ven datos personales de los deportistas; ver la categoría, la edad y el teléfono del tutor de sus equipos está **previsto** en #605. |
 | Datos especiales | Ninguno. El campo libre `asistencias_evento.motivo` podría recibir datos de salud ("lesión", "enfermo"): ver el riesgo R4 en [06](06-analisis-riesgos-eipd.md). |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A1. |
 
@@ -70,7 +70,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos y de contacto (nombre, teléfono, email, dirección); vínculo familiar y contacto principal; observaciones de la familia. |
 | Tablas | `personas`, `persona_roles` (rol `tutor`), `familias`, `familia_tutores`, `familiares_deportista`, `usuarios`. |
 | Base legal | Art. 6.1.b RGPD: relación con el club derivada de la inscripción del menor; art. 7 LOPDGDD para la representación del menor de 14. |
-| Quién accede | Administración del club; el propio tutor; los entrenadores, solo el teléfono del tutor de sus deportistas (**previsto** en #581). |
+| Quién accede | Administración y secretaría del club; el propio tutor; los entrenadores, solo el teléfono del tutor de sus deportistas (**previsto** en #605). |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A2. |
 
 ## A3 · Licencias y competición
@@ -83,7 +83,7 @@ Versión del registro: `{{fecha}}`.
 | Tablas | `personas.dni`, que se moverá a una tabla federativa propia (**previsto** en #582); `competiciones`, `partidos`, `clasificaciones`, `catalogo_competiciones_proveedor`, `historial_sincronizaciones_competicion`. |
 | Base legal | Art. 6.1.c RGPD: obligación legal derivada de la normativa deportiva y federativa; art. 6.1.b RGPD para la inscripción. |
 | Destinatarios | La federación correspondiente, al tramitar la licencia, **fuera de la app** (la app no envía datos personales a la federación, solo los lee). |
-| Quién accede | Administración y secretaría (rol `secretaria` **previsto** en #581). El DNI se muestra enmascarado salvo al editar (**previsto** en #581). |
+| Quién accede | Administración y secretaría (rol `secretaria`, #581). El DNI se muestra enmascarado a todos salvo al editar (#581). |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A3. |
 
 ## A4 · Personal técnico y junta

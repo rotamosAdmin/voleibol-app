@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import {
@@ -82,7 +82,7 @@ export async function POST(peticion: Request) {
   try {
     const resultado = await conTransaccion<Resultado>(async (client) => {
       const sinCambios = { personaId: null, nombrePersona: null, nuevoUsuarioId: null, requiereInvitacion: false }
-      const esAdmin = await comprobarEsAdmin(client)
+      const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
       if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
       let idPersona: string
@@ -134,7 +134,7 @@ export async function POST(peticion: Request) {
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede dar de alta deportistas' }, { status: 403 })
+      return NextResponse.json({ error: 'No tienes permiso para dar de alta deportistas' }, { status: 403 })
     }
 
     if (resultado.error || !resultado.personaId) {

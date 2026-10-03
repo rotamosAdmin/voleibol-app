@@ -6,7 +6,7 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-10-02
+**Última sincronización:** 2026-10-03
 
 **Versión del proyecto:** 0.1.0
 
@@ -95,6 +95,43 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `lib/auth/invitacion.ts`
 - `components/ui/EnlacePrivacidad.tsx`
 - `proxy.ts`
+
+---
+
+## Roles y permisos (feature #581, épica #572)
+
+**Estado:** Implementado
+
+### Incluye
+
+- Matriz de permisos por rol en `lib/auth/permisos.ts` (mínimo acceso):
+  layouts, páginas, Server Actions y Route Handlers preguntan por un
+  permiso (`puede()`, `comprobarPermiso()`, `exigirPermiso()`), no por un
+  rol. Ver la tabla en `docs/DATABASE.md` §Roles.
+- Rol `secretaria`: entra en Administración, pero solo ve Personas (y
+  Privacidad); el resto de `/admin` la devuelve a `/admin/personas`, que es
+  también donde aterriza. Gestión completa de Personas (altas, edición,
+  invitaciones, familias), salvo dar de alta, editar o desactivar a un
+  admin u otra secretaria. Los equipos de las fichas no enlazan a
+  Temporadas para ella. En móvil, su BottomNav solo tiene Personas y
+  Privacidad va en el pie.
+- Alta de staff (`+ Nuevo entrenador`): un admin elige rol Entrenador /
+  Administrador / Secretaría; una secretaria solo da de alta entrenadores.
+- DNI enmascarado para todos los roles (`•••••678A`, `lib/dni.ts`): las
+  fichas lo reciben ya enmascarado del servidor y el listado no lo lee; el
+  completo solo se pide al abrir "Editar datos personales"
+  (`obtenerDniPersona`).
+- `director_tecnico` y `responsable_material` siguen sin permisos ni
+  pantallas (issues propias); `tesorero`, con el módulo de cuotas. El
+  entrenador no ve ningún dato personal de los deportistas.
+
+### Archivos principales
+
+- `lib/auth/permisos.ts`
+- `lib/dni.ts`
+- `app/admin/layout.tsx`
+- `app/admin/personas/*`
+- `migrations/1791056740783_581-rol-secretaria.sql`
 
 ---
 
@@ -1181,7 +1218,8 @@ Familias:
   parten de `personas`, así que listan también a los menores de 14 sin
   cuenta, con estado "Sin cuenta" y sin acciones de acceso. La ficha permite
   editar la fecha de nacimiento y, si ya tiene 14 años, "Crear cuenta"
-- Editar nombre/email de login/nombre de usuario/teléfono/DNI/email de
+- Editar nombre/email de login/nombre de usuario/teléfono/DNI (enmascarado
+  fuera del modal de edición, feature #581)/email de
   contacto/dirección (la subida de foto de perfil de la issue #280 se
   retiró en la techdebt #574 por minimización de datos — los avatares de
   `PersonHeader`/`DataCard` muestran solo iniciales), activar/desactivar perfiles y reenviar el enlace de restablecimiento de

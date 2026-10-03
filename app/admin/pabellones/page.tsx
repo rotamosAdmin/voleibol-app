@@ -1,6 +1,6 @@
 import { MapPin } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
@@ -34,11 +34,12 @@ type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
 
 export default async function PaginaPabellones() {
+  await exigirPermiso('gestionarClub')
   const usuarioId = await obtenerUsuarioActual()
 
   const { pabellones, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
+        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
           return {
             pabellones: [] as PabellonConCanchas[],
             perdidosEntrenos: [] as FilaSesionBalon[],

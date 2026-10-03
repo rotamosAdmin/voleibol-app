@@ -1,14 +1,16 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 
 export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
-const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+// Feature #581: también una secretaria (`gestionarPersonas`), salvo sobre
+// un admin u otra secretaria (`comprobarPermisoSobrePersonas`).
+const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
 
 /**
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
@@ -55,7 +57,7 @@ export async function actualizarDatosPersona(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return false
 
       await client.query(
         `update personas set nombre = $1, telefono = $2, dni = $3, email = $4, direccion = $5
@@ -106,6 +108,31 @@ export async function actualizarDatosPersona(
   }
 }
 
+/**
+ * DNI completo de una persona, solo para el modal de edición (feature #581):
+ * en el resto de la app llega enmascarado (`enmascararDni`, lib/dni.ts), así
+ * que el completo no viaja al navegador hasta que alguien abre "Editar".
+ */
+export async function obtenerDniPersona(
+  personaId: string
+): Promise<{ ok: true; dni: string | null } | { ok: false; error: string }> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
+      const { rows } = await client.query<{ dni: string | null }>('select dni from personas where id = $1', [personaId])
+      return { dni: rows[0]?.dni ?? null }
+    }, usuarioId)
+
+    if (!resultado) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true, dni: resultado.dni }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido leer el DNI: ' + (error as Error).message }
+  }
+}
+
 /** Sustituye a `alternarActivoEntrenador`/`alternarActivoDeportista`/`alternarActivoFamilia` (issue #276). */
 export async function alternarActivoPersona(id: string, activo: boolean): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
@@ -113,7 +140,8 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      const { rows } = await client.query<{ persona_id: string }>('select persona_id from usuarios where id = $1', [id])
+      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return false
 
       await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
       return true
@@ -139,7 +167,11 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      const { rows } = await client.query<{ persona_id: string }>(
+        'select persona_id from familia_tutores where familia_id = $1',
+        [familiaId]
+      )
+      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return false
 
       await client.query('update familias set activo = $1 where id = $2', [activo, familiaId])
       await client.query(

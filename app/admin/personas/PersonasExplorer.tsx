@@ -22,7 +22,6 @@ export type Entrenador = {
   id: string
   nombre: string
   telefono: string | null
-  dni: string | null
   email_contacto: string | null
   direccion: string | null
   email: string | null
@@ -44,7 +43,6 @@ export type Deportista = {
   usuario_id: string | null
   nombre: string
   telefono: string | null
-  dni: string | null
   email_contacto: string | null
   direccion: string | null
   email: string | null
@@ -97,6 +95,8 @@ type PersonasExplorerProps = {
   familiasIniciales: Familia[]
   deportistasDisponibles: { id: string; nombre: string }[]
   personasVinculables: PersonaVinculable[]
+  /** Permiso `gestionarAdministradores` (feature #581): ofrecer el alta de admins y secretarias. */
+  puedeAltaAdministracion?: boolean
   error: string | null
 }
 
@@ -137,6 +137,7 @@ export default function PersonasExplorer({
   familiasIniciales,
   deportistasDisponibles,
   personasVinculables,
+  puedeAltaAdministracion = false,
   error,
 }: PersonasExplorerProps) {
   const router = useRouter()
@@ -426,7 +427,7 @@ export default function PersonasExplorer({
         { id: 'temporada', etiqueta: 'Temporada', opciones: opcionesDe(entrenadoresIniciales.flatMap((e) => e.temporadas), 'Todas') },
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
       ],
-      formulario: <FormularioEntrenador />,
+      formulario: <FormularioEntrenador puedeAltaAdministracion={puedeAltaAdministracion} />,
     },
     deportistas: {
       botonLabel: 'Nuevo deportista',

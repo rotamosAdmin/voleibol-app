@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 
@@ -53,7 +53,7 @@ export async function obtenerResumenSemanal(
   const finRango = construirFechaHora(sumarDias(fin, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { error: { message: 'Solo un administrador puede ver esto' } }
     }
 

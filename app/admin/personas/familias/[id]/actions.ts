@@ -1,13 +1,13 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoFamilia = { ok: true } | { ok: false; error: string }
 
-const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
 
 /**
  * Marca un tutor como contacto principal de su familia (issue #303) — el
@@ -21,7 +21,7 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
 
       await client.query('update familia_tutores set es_contacto_principal = false where familia_id = $1', [familiaId])
       await client.query(
@@ -52,7 +52,7 @@ export async function ficharComoDeportista(personaId: string, equipoId: string):
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -83,7 +83,7 @@ export async function actualizarObservacionesFamilia(familiaId: string, observac
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
 
       await client.query('update familias set observaciones = $1 where id = $2', [observaciones.trim() || null, familiaId])
       return true

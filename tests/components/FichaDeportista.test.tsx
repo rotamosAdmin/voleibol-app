@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaDeportista, { type DatosFichaDeportista } from '@/app/admin/personas/deportistas/[id]/FichaDeportista'
-import { actualizarDatosPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
+  obtenerDniPersona: vi.fn(),
 }))
 
 function edadEsperada(fechaNacimientoISO: string): number {
@@ -63,6 +64,7 @@ const DATOS_BASE: DatosFichaDeportista = {
 beforeEach(() => {
   routerRefresh.mockReset()
   vi.mocked(actualizarDatosPersona).mockReset()
+  vi.mocked(obtenerDniPersona).mockResolvedValue({ ok: true, dni: '12345678A' })
 })
 
 describe('FichaDeportista', () => {
@@ -176,9 +178,14 @@ describe('FichaDeportista', () => {
 
     await usuario.clear(fecha)
     await usuario.type(fecha, '03/06/2015')
+    // Guardar se habilita cuando llega el DNI completo (feature #581).
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled())
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarDatosPersona).toHaveBeenCalledWith('d1', expect.objectContaining({ fechaNacimiento: '03/06/2015' }))
+    expect(actualizarDatosPersona).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ fechaNacimiento: '03/06/2015', dni: '12345678A' })
+    )
     expect(vi.mocked(actualizarDatosPersona).mock.calls[0][1]).not.toHaveProperty('email')
   })
 

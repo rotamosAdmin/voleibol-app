@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { actualizarDatosPersona } from './actions'
+import { actualizarDatosPersona, obtenerDniPersona } from './actions'
 
 type PersonaEditable = {
   personaId: string
@@ -20,7 +20,6 @@ type PersonaEditable = {
   email: string | null
   username?: string | null
   telefono: string | null
-  dni: string | null
   email_contacto: string | null
   direccion: string | null
 }
@@ -37,19 +36,40 @@ type ModalEditarDatosPersonalesProps = {
  * entrenador: el botón "Editar" del header edita solo estos datos, nunca
  * "toda la ficha". Incluye el email de login (`usuarios.email`, issue #297)
  * además del de contacto opcional (`personas.email`, issue #280).
+ *
+ * El DNI no llega por props: las fichas solo tienen el enmascarado (feature
+ * #581), así que el completo se pide al abrir. Hasta tenerlo no se puede
+ * guardar — se borraría el DNI guardado.
  */
 export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuardado }: ModalEditarDatosPersonalesProps) {
   const [nombre, setNombre] = useState(persona.nombre)
   const [email, setEmail] = useState(persona.email ?? '')
   const [username, setUsername] = useState(persona.username ?? '')
   const [telefono, setTelefono] = useState(persona.telefono ?? '')
-  const [dni, setDni] = useState(persona.dni ?? '')
+  const [dni, setDni] = useState('')
+  const [dniCargado, setDniCargado] = useState(false)
   const [emailContacto, setEmailContacto] = useState(persona.email_contacto ?? '')
   const [direccion, setDireccion] = useState(persona.direccion ?? '')
   const [fechaNacimiento, setFechaNacimiento] = useState(persona.fechaNacimiento ?? '')
   const editaFechaNacimiento = persona.fechaNacimiento !== undefined
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    obtenerDniPersona(persona.personaId).then((resultado) => {
+      if (!vigente) return
+      if (!resultado.ok) {
+        setError(resultado.error)
+        return
+      }
+      setDni(resultado.dni ?? '')
+      setDniCargado(true)
+    })
+    return () => {
+      vigente = false
+    }
+  }, [persona.personaId])
 
   async function guardar() {
     if (!nombre.trim()) {
@@ -143,7 +163,8 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             id="edicion-dni"
             value={dni}
             onChange={(e) => setDni(e.target.value)}
-            placeholder="12345678A"
+            disabled={!dniCargado}
+            placeholder={dniCargado ? '12345678A' : 'Cargando…'}
             className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
           />
         </FormField>
@@ -167,7 +188,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
           />
         </FormField>
         {error && <p className="text-sm font-body text-danger">{error}</p>}
-        <PrimaryButton type="button" onClick={guardar} disabled={guardando} className="self-end">
+        <PrimaryButton type="button" onClick={guardar} disabled={guardando || !dniCargado} className="self-end">
           {guardando ? 'Guardando…' : 'Guardar'}
         </PrimaryButton>
       </div>

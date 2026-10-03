@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 // Solo los módulos reales de la app (mockup F056_Admin_Mobile_More.png
 // incluye además Configuración/Documentación/Comunicaciones/Material/
@@ -57,7 +58,8 @@ const ENLACES = [
  * "Más" de la app — la fila icono+título+descripción+`ChevronRight`
  * reproduce la anatomía exacta del mockup.
  */
-export default function PaginaMas() {
+export default async function PaginaMas() {
+  await exigirPermiso('gestionarClub')
   return (
     <div className="space-y-6">
       <PageHeader titulo="Más" subtitulo="Accede a las herramientas y opciones de la aplicación" />

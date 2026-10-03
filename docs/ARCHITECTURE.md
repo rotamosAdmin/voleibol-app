@@ -52,6 +52,7 @@ voleibol-app/
 │   ├── erroresSupabase.ts     # Traduce el error 23503 (FK) a un mensaje legible
 │   ├── auth/accesoBloqueado.ts # Lógica de bloqueo de perfiles inactivos y comprobación de acceso durante la autenticación.
 │   ├── auth/contrasena.ts     # hashContrasena()/verificarContrasena() (node:crypto scrypt) — mecanismo de identidad propia (issue #177), en uso desde la 120.2 en iniciarSesion().
+│   ├── auth/permisos.ts       # Matriz de permisos por rol (feature #581): PERMISOS_POR_ROL, puede()/comprobarPermiso(client, ...)/comprobarPermisoSobrePersonas()/exigirPermiso()/rutaInicial(). Punto único de decisión de acceso — sustituye a lib/db/comprobarEsAdmin.ts (techdebt #411) y a los tieneRol() de layouts.
 │   ├── auth/sesion.ts         # crearSesion()/destruirSesion()/obtenerUsuarioActual()/buscarSesionPorToken() sobre sesiones_autenticacion (issue #177) — obtenerUsuarioActual() es la resolución de identidad de todo el código servidor desde la 120.2 (issue #178); buscarSesionPorToken() la reutiliza proxy.ts.
 │   ├── auth/tokens.ts         # crearToken()/consumirToken() (recuperación/invitación, un solo uso) sobre tokens_credencial (issue #177) — tipo `recuperacion` en uso desde la 120.3 (issue #179), tipo `invitacion` desde la 120.4 (issue #180).
 │   ├── auth/tokenHash.ts      # hashToken(): hash compartido por sesion.ts, tokens.ts y proxy.ts para no duplicar la consulta.
@@ -422,8 +423,8 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
-| `/api/deportistas` | POST | admin | Invita a un deportista (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='deportista')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "deportistas disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). Feature #579: `fechaNacimiento` obligatoria y cuenta opcional (`crearCuenta`), rechazada a un menor de 14; con `personaId` crea solo la cuenta de un deportista ya existente que ha cumplido 14. |
+| `/api/entrenadores` | POST | admin o secretaria (`gestionarPersonas`; `gestionarAdministradores` para `rol` admin/secretaria, feature #581) | Invita a un entrenador o, con `rol: 'admin'`/`'secretaria'` en el body, a otro administrador o a una secretaria: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
+| `/api/deportistas` | POST | admin o secretaria (`gestionarPersonas`, feature #581) | Invita a un deportista (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='deportista')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "deportistas disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). Feature #579: `fechaNacimiento` obligatoria y cuenta opcional (`crearCuenta`), rechazada a un menor de 14; con `personaId` crea solo la cuenta de un deportista ya existente que ha cumplido 14. |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -941,6 +942,25 @@ API), no por `/api/entrenadores` — mismo mecanismo de invitación
 (`enviarInvitacion()`, `lib/auth/invitacion.ts`) en ruta propia. Desde la
 feature #579 la cuenta es opcional: un menor de 14 es solo persona + rol, y
 la asistencia (`asistencias_evento.deportista_id`) cuelga de `personas`.
+
+**Matriz de permisos y rol secretaria (feature #581, épica #572):** todas
+las comprobaciones de acceso pasan por `lib/auth/permisos.ts`. Layouts y
+`app/page.tsx` usan `puede(identidad, permiso)`/`rutaInicial()`; las
+páginas de `/admin`, `exigirPermiso(permiso)` (sin él, redirige a la ruta
+de aterrizaje — una secretaria vuelve a `/admin/personas`); las Server
+Actions y Route Handlers, `comprobarPermiso(client, permiso)` con el
+`client` de su transacción (reemplaza a `comprobarEsAdmin`, mismo contrato
+de retorno en cada call site). Personas y `POST /api/{entrenadores,
+deportistas,familias}` piden `gestionarPersonas`; el resto de `/admin`,
+`gestionarClub`; el alta de un admin o una secretaria,
+`gestionarAdministradores`. Editar/desactivar a una persona pasa por
+`comprobarPermisoSobrePersonas()`: una secretaria no puede tocar a un admin
+ni a otra secretaria (si pudiera cambiar su email de login, se quedaría la
+cuenta con "recuperar contraseña"). El menú de `app/admin/layout.tsx` se
+filtra por el permiso de cada entrada. `/admin/cuadrante/importar` es un
+Client Component: su guardia va en un `layout.tsx` propio. El DNI llega
+enmascarado a los componentes (`enmascararDni`, `lib/dni.ts`) y el completo
+solo con `obtenerDniPersona()` al abrir el modal de edición.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

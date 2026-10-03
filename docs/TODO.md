@@ -363,7 +363,8 @@ la usuaria, aunque afirma tres medidas que todavía no existen:
 
 - §4: los menores de 14 no tienen cuenta (#579) y el tutor responde por
   ellos (#580) — ambos ya implementados;
-- §9: acceso limitado a lo que necesita cada función (#581);
+- §9: acceso limitado a lo que necesita cada función (#581) — ya
+  implementado (matriz de permisos, rol secretaria, DNI enmascarado);
 - §5: DPA de Supabase, Vercel y Brevo aceptados (pendiente manual, #586).
 
 Cuando estén cerradas, revisar el texto contra el código y publicar la

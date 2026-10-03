@@ -1,18 +1,20 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { enmascararDni } from '@/lib/dni'
 import FichaDeportista, { type DatosFichaDeportista } from './FichaDeportista'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default async function PaginaFichaDeportista({ params }: { params: Promise<{ id: string }> }) {
+  const identidad = await exigirPermiso('gestionarPersonas')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId || !UUID.test(id)) notFound()
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) return null
+    if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: deportistaRows } = await client.query(
       `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
@@ -105,7 +107,8 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         email: deportista.email as string | null,
         username: deportista.username as string | null,
         telefono: deportista.telefono as string | null,
-        dni: deportista.dni as string | null,
+        // Enmascarado (feature #581): el completo solo al editar.
+        dni: enmascararDni(deportista.dni as string | null),
         email_contacto: deportista.email_contacto as string | null,
         direccion: deportista.direccion as string | null,
         fecha_nacimiento: deportista.fecha_nacimiento as string | null,
@@ -144,5 +147,5 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
 
   if (!datos) notFound()
 
-  return <FichaDeportista datos={datos} />
+  return <FichaDeportista datos={datos} enlazarEquipos={puede(identidad, 'gestionarClub')} />
 }

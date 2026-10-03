@@ -1,7 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoIncidencia'
@@ -38,7 +38,7 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
       return true
@@ -69,7 +69,7 @@ export async function reasignarOperacion(
 
   try {
     return await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
 
       const { rows: actuales } = await client.query<{ area_responsable: string; responsable_id: string | null }>(
         'select area_responsable, responsable_id from operaciones where id = $1',
@@ -119,7 +119,7 @@ export async function crearTarea(datos: {
 
   try {
     return await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
 
       const { rows } = await client.query<{ id: string }>(
         `insert into operaciones (tipo, area_responsable, prioridad, descripcion, creador_id)
@@ -149,7 +149,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(
         `update operaciones
@@ -185,7 +185,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       await client.query(`update incidencias set estado = 'resuelta' where id = any($1::uuid[]) and estado = 'abierta'`, [ids])
       await client.query(
@@ -224,7 +224,7 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
   let rutas: string[]
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return null
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
 
       const { rows } = await client.query<{ foto_ruta: string | null }>(
         'delete from incidencias where id = any($1::uuid[]) returning foto_ruta',
@@ -267,7 +267,7 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
       for (const { codigo, activa } of configuracion) {
         await client.query(
@@ -299,7 +299,7 @@ export async function obtenerUrlFotoIncidencia(incidenciaId: string): Promise<st
   if (!usuarioId) return null
 
   const ruta = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) return null
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
     const { rows } = await client.query<{ foto_ruta: string | null }>(
       'select foto_ruta from incidencias where id = $1',
       [incidenciaId]
@@ -315,7 +315,7 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
   if (!usuarioId) return []
 
   return conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) return []
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) return []
 
     const { rows } = await client.query(
       `select

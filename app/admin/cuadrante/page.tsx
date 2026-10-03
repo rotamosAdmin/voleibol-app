@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
@@ -31,6 +31,7 @@ export default async function PaginaCuadrante({
 }: {
   searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
+  await exigirPermiso('gestionarClub')
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
@@ -62,7 +63,7 @@ export default async function PaginaCuadrante({
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
+        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
           return {
             pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[],
             ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[],

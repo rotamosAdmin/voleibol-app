@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import {
@@ -55,7 +55,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      const esAdmin = await comprobarEsAdmin(client)
+      const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
 
       const { rows: familiaRows } = await client.query('select 1 from familias where id = $1', [familiaId])
@@ -138,7 +138,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
+      return NextResponse.json({ error: 'No tienes permiso para invitar' }, { status: 403 })
     }
 
     if (resultado.error) {

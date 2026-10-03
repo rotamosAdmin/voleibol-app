@@ -1,14 +1,15 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import TemporadasExplorer, { type Temporada } from './TemporadasExplorer'
 
 export default async function PaginaTemporadas() {
+  await exigirPermiso('gestionarClub')
   const usuarioId = await obtenerUsuarioActual()
 
   const { temporadas, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
+        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
           return { temporadas: [] as Temporada[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 

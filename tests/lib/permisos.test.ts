@@ -1,0 +1,137 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import {
+  PERMISOS_POR_ROL,
+  ROLES_DE_ADMINISTRACION,
+  comprobarPermiso,
+  comprobarPermisoSobrePersonas,
+  puede,
+  rutaInicial,
+  tienePermiso,
+  type Permiso,
+} from '@/lib/auth/permisos'
+import type { IdentidadUsuario, Rol } from '@/lib/auth/roles'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { crearPerfilDePrueba, personaIdDe, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+function identidadCon(roles: Rol[]): IdentidadUsuario {
+  return { usuarioId: 'u', personaId: 'p', nombre: 'Prueba', email: null, username: null, roles }
+}
+
+describe('matriz de permisos (feature #581)', () => {
+  it.each<[Rol, Permiso[]]>([
+    ['admin', ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores']],
+    ['secretaria', ['accederAdmin', 'gestionarPersonas']],
+    ['entrenador', ['accederEntrenador']],
+    ['deportista', ['accederDeportista']],
+    ['tutor', ['accederFamilia']],
+    ['director_tecnico', []],
+    ['responsable_material', []],
+    ['tesorero', []],
+  ])('%s tiene exactamente %j', (rol, permisos) => {
+    expect([...PERMISOS_POR_ROL[rol]].sort()).toEqual([...permisos].sort())
+  })
+
+  it('la secretaria no gestiona el club ni da de alta administración', () => {
+    const secretaria = identidadCon(['secretaria'])
+    expect(puede(secretaria, 'gestionarPersonas')).toBe(true)
+    expect(puede(secretaria, 'gestionarClub')).toBe(false)
+    expect(puede(secretaria, 'gestionarAdministradores')).toBe(false)
+  })
+
+  it('con varios roles se suman los permisos', () => {
+    expect(tienePermiso(['secretaria', 'tutor'], 'accederFamilia')).toBe(true)
+    expect(tienePermiso(['secretaria', 'tutor'], 'gestionarPersonas')).toBe(true)
+  })
+
+  it('sin identidad no hay ningún permiso', () => {
+    expect(puede(null, 'accederAdmin')).toBe(false)
+  })
+
+  it('los roles de administración son admin y secretaria', () => {
+    expect([...ROLES_DE_ADMINISTRACION].sort()).toEqual(['admin', 'secretaria'])
+  })
+})
+
+describe('rutaInicial', () => {
+  it.each<[Rol[], string]>([
+    [['admin'], '/admin'],
+    [['secretaria'], '/admin/personas'],
+    [['entrenador'], '/entrenador'],
+    [['deportista'], '/deportista'],
+    [['tutor'], '/familia'],
+    [['deportista', 'tutor'], '/deportista'],
+    [['secretaria', 'tutor'], '/admin/personas'],
+    [['admin', 'entrenador'], '/admin'],
+    [[], '/entrenador'],
+  ])('%j aterriza en %s', (roles, ruta) => {
+    expect(rutaInicial(identidadCon(roles))).toBe(ruta)
+  })
+})
+
+async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string }>('select id from usuarios where email = $1', [
+      USUARIOS_PRUEBA[usuario].email,
+    ])
+    return rows[0].id
+  })
+}
+
+describe('comprobarPermiso / comprobarPermisoSobrePersonas (con la base de datos)', () => {
+  it('lee los roles del usuario de la transacción', async () => {
+    const secretaria = await idDe('secretaria')
+    const resultado = await conTransaccion(
+      async (client) => ({
+        personas: await comprobarPermiso(client, 'gestionarPersonas'),
+        club: await comprobarPermiso(client, 'gestionarClub'),
+      }),
+      secretaria
+    )
+    expect(resultado).toEqual({ personas: true, club: false })
+  })
+
+  it('una secretaria gestiona a un entrenador, pero no a un admin ni a otra secretaria', async () => {
+    const secretaria = await idDe('secretaria')
+    const entrenador = await personaIdDe(
+      limpieza.usuario(await crearPerfilDePrueba(`permisos-entrenador-${randomUUID()}@test.local`))
+    )
+    const otroAdmin = await personaIdDe(
+      limpieza.usuario(await crearPerfilDePrueba(`permisos-admin-${randomUUID()}@test.local`, { rol: 'admin' }))
+    )
+    const otraSecretaria = await personaIdDe(
+      limpieza.usuario(
+        await crearPerfilDePrueba(`permisos-secretaria-${randomUUID()}@test.local`, { rol: 'secretaria' })
+      )
+    )
+
+    const resultado = await conTransaccion(
+      async (client) => ({
+        entrenador: await comprobarPermisoSobrePersonas(client, [entrenador]),
+        admin: await comprobarPermisoSobrePersonas(client, [otroAdmin]),
+        secretaria: await comprobarPermisoSobrePersonas(client, [otraSecretaria]),
+        mezcla: await comprobarPermisoSobrePersonas(client, [entrenador, otroAdmin]),
+      }),
+      secretaria
+    )
+    expect(resultado).toEqual({ entrenador: true, admin: false, secretaria: false, mezcla: false })
+
+    const comoAdmin = await conTransaccion(
+      (client) => comprobarPermisoSobrePersonas(client, [otroAdmin, otraSecretaria]),
+      await idDe('admin')
+    )
+    expect(comoAdmin).toBe(true)
+  })
+
+  it('un entrenador no gestiona personas', async () => {
+    const resultado = await conTransaccion(
+      (client) => comprobarPermisoSobrePersonas(client, []),
+      await idDe('entrenadorPrincipal')
+    )
+    expect(resultado).toBe(false)
+  })
+})
