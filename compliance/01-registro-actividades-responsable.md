@@ -80,7 +80,7 @@ Versión del registro: `{{fecha}}`.
 | Finalidad | Tramitar las licencias federativas e inscribir a los equipos en las competiciones; consultar los calendarios, resultados y clasificaciones de la federación. |
 | Interesados | Deportistas, entrenadores y delegados con licencia. |
 | Categorías de datos | DNI/NIE y fecha de nacimiento (datos federativos). Los calendarios, resultados y clasificaciones que se sincronizan de la federación son datos de **equipos**, no de personas. |
-| Tablas | `personas.dni`, que se moverá a una tabla federativa propia (**previsto** en #582); `competiciones`, `partidos`, `clasificaciones`, `catalogo_competiciones_proveedor`, `historial_sincronizaciones_competicion`. |
+| Tablas | `datos_federativos_persona` (DNI, separado de `personas` en #582); `competiciones`, `partidos`, `clasificaciones`, `catalogo_competiciones_proveedor`, `historial_sincronizaciones_competicion`. |
 | Base legal | Art. 6.1.c RGPD: obligación legal derivada de la normativa deportiva y federativa; art. 6.1.b RGPD para la inscripción. |
 | Destinatarios | La federación correspondiente, al tramitar la licencia, **fuera de la app** (la app no envía datos personales a la federación, solo los lee). |
 | Quién accede | Administración y secretaría (rol `secretaria`, #581). El DNI se muestra enmascarado a todos salvo al editar (#581). |
