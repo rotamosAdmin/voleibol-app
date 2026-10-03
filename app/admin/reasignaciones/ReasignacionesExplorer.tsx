@@ -12,6 +12,8 @@ export type FilaHistorial = {
   id: string
   fecha_hora: string
   equipo_nombre: string | null
+  /** Feature #587: reasignación de un partido (no de un entrenamiento). */
+  es_partido: boolean
   anterior_id: string | null
   anterior_nombre: string | null
   nuevo_nombre: string | null
@@ -40,7 +42,7 @@ export default function ReasignacionesExplorer({
   historial,
   error,
 }: ReasignacionesExplorerProps) {
-  // Ranking: quién cede entrenamientos con más frecuencia (aparece como
+  // Ranking: quién cede entrenamientos o partidos con más frecuencia (aparece como
   // "anterior", es decir, se lo han quitado a él/ella)
   const conteoPorEntrenador = new Map<string, { nombre: string; total: number }>()
   for (const fila of historial) {
@@ -55,6 +57,13 @@ export default function ReasignacionesExplorer({
   const columnasHistorial: DataTableColumna<FilaHistorial>[] = [
     { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (f) => f.fecha_hora, render: (f) => formatoFecha(f.fecha_hora) },
     { id: 'equipo', etiqueta: 'Equipo', ordenable: true, valorOrden: (f) => f.equipo_nombre ?? '', render: (f) => f.equipo_nombre ?? '—' },
+    {
+      id: 'tipo',
+      etiqueta: 'Tipo',
+      ordenable: true,
+      valorOrden: (f) => (f.es_partido ? 'Partido' : 'Entrenamiento'),
+      render: (f) => (f.es_partido ? 'Partido' : 'Entrenamiento'),
+    },
     {
       id: 'cambio',
       etiqueta: 'Cambio',
@@ -75,7 +84,7 @@ export default function ReasignacionesExplorer({
 
       {error && <p className="text-sm text-danger mb-4">No se ha podido cargar el histórico: {error}</p>}
 
-      <p className="text-sm font-medium mb-2">Quién cede entrenamientos con más frecuencia</p>
+      <p className="text-sm font-medium mb-2">Quién cede entrenamientos o partidos con más frecuencia</p>
       <div className="mb-8">
         {ranking.length === 0 ? (
           <EmptyState

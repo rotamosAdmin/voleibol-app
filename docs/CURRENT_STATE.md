@@ -544,7 +544,11 @@ solo en `/design-system`), sobre `VentanaEntrenador_Desktop.png`:
   pastillas de reasignación, cancelar (`Trash2`) / deshacer, finalizados
   ocultos por defecto ("Ver todo lo de hoy", `?todas=1`) y las sesiones
   como segundo entrenador bajo demanda (`?segundo=1`, solo consulta,
-  mezcladas por hora con su pastilla "Lleva:").
+  mezcladas por hora con su pastilla "Lleva:"). Desde la feature #587 los
+  partidos siguen el mismo criterio: los ve el asignado (con "Reasignado a
+  X" si lo ha cedido) y quien lo lleva ("Sustituyes a X"), y el segundo
+  entrenador tras `?segundo=1` ("Lleva: X"; el enlace pasa a decir
+  "entrenamientos y partidos" si hay alguno).
 - Mensaje del entrenador (editable en Modal; al guardar se revalida
   `/entrenador`) y Operaciones / Avisos (enlaza a `/admin/operaciones`, que
   hoy solo abre para admin — decisión explícita del usuario, pendiente del
@@ -612,7 +616,7 @@ mockup es de la issue #535.
 
 ### Incluye
 
-- Reasignación temporal
+- Reasignación temporal (entrenamientos y, desde la feature #587, partidos)
 - Conservación del entrenador habitual
 - Sincronización opcional con la sesión de hoy
 - Aviso al entrenador sustituido
@@ -1077,26 +1081,33 @@ por cada hijo cuando la familia tiene varios.
 
 - `/entrenador/partido` (enlace "Partidos" desde "Más", icono `Swords` —
   mismo criterio que Incidencia/Solicitud: consulta puntual, no diaria):
-  listado de los partidos del propio entrenador (`partidos.entrenador_id`),
-  agrupados por fecha, ocultando por defecto los `finalizado`/`cancelado`
-  ("Ver todos" los reincorpora)
+  listado de los partidos del propio entrenador — asignados, los que lleva
+  por reasignación y los de los equipos donde es segundo (feature #587) —
+  con quién lo lleva, agrupados por fecha, ocultando por defecto los
+  `finalizado`/`cancelado` ("Ver todos" los reincorpora)
 - Los partidos de hoy se muestran también mezclados cronológicamente con los
   entrenamientos en `/entrenador` ("Hoy"), con el mismo `TrainingCard`,
   enlazando a `/entrenador/partido/[id]` en vez de a la sesión
-- `/entrenador/partido/[id]`: cabecera (`TrainingSessionHeader`, ampliado con
-  `subtitulo`/`lugarTexto` para jornada/competición y el lugar en texto libre
-  de un partido de visitante), balones del club (`balones_entregados`/
-  `todos_devueltos`/`balones_no_devueltos`) SOLO si `es_local = true` — un
-  visitante no gestiona balones que no son del club — y dos acciones:
+- `/entrenador/partido/[id]`: desde la feature #587, la misma composición
+  que el detalle de Deportista (`CabeceraDetallePartido`, extraída de
+  `DetalleProximoPartidoModal`: fecha, escudos, "Ver en Google Maps",
+  "Información del partido") más el estado, sin "¿Asistirás?"; debajo, quién
+  lo lleva ("Entrenador principal: X" / "Sustituido por: X"), balones del
+  club (`balones_entregados`/`todos_devueltos`/`balones_no_devueltos`) SOLO
+  si `es_local = true` — un visitante no gestiona balones que no son del
+  club — y tres acciones:
+  - Reasignar (feature #587, `ArrowRight`): mismo diálogo y comportamiento
+    que en los entrenamientos (`reasignar_partido()`), con "Deshacer
+    reasignación"
   - Solicitar aplazamiento: `crearSolicitud()` (`lib/operaciones/`) con
     `partidoId` — inserta la operación con `partido_id` y mueve
     `partidos.estado` a `solicitud_aplazamiento` en la misma transacción;
-    solo disponible desde `pendiente_programacion`/`confirmado`, y solo para
-    el entrenador dueño del partido
+    solo disponible desde `pendiente_programacion`/`confirmado`, y para los
+    mismos entrenadores que pueden reasignarlo
   - Reportar incidencia: mismo enlace ya soportado desde la #332
     (`/entrenador/incidencia/nueva?partidoId=`)
-- "Cómo llegar" (issue #534) en la cabecera de `/entrenador/partido/[id]`
-  y de `/entrenador/sesion/[id]`: enlace a Google Maps
+- "Cómo llegar" (issue #534) en la cabecera de `/entrenador/sesion/[id]` y,
+  como "Ver en Google Maps" desde la feature #587, de `/entrenador/partido/[id]`: enlace a Google Maps
   (`lib/mapas/enlaceComoLlegar.ts`, nueva pestaña; en móvil abre la app de
   Maps) con el mismo criterio que Deportista — como local, dirección del
   pabellón con su nombre de respaldo; como visitante, `partidos.direccion`
@@ -1104,6 +1115,19 @@ por cada hijo cuando la familia tiene varios.
   ninguna ubicación. "Próximos partidos" del dashboard de Entrenador ya lo
   ofrecía desde la #532 (`DetalleProximoPartidoModal`)
 - Sin resultado/marcador/acta (fuera de alcance del análisis #291)
+- Entrenador del partido (feature #587): por defecto el principal del
+  equipo (alta manual — `ModalPartido`/`FormularioPartido` lo prellenan —,
+  sincronización y migración de los existentes), y si cambia el principal
+  sus partidos futuros sin reasignar pasan al nuevo. Pueden entrar,
+  reasignarlo y pedir el aplazamiento el asignado, quien lo lleva, el
+  principal y el segundo del equipo (y el admin); los balones solo los edita
+  quien lo lleva (o el admin), y "Balones entregados" arranca con el total
+  disponible del pabellón (`balones_disponibles_pabellon()`, cancha
+  completa) hasta que alguien lo toque. Si dos partidos que lleva el mismo
+  entrenador se solapan (franja de 2 h), cada uno queda con una incidencia
+  `conflicto_horario` (email a los admins) que se resuelve sola al
+  desaparecer el solape — ver docs/DATABASE.md "Partidos (feature #587)".
+  Varios entrenadores por partido / "Me encargo yo": feature #597
 
 ---
 

@@ -2,12 +2,11 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Send, TriangleAlert } from 'lucide-react'
-import { formatoFecha } from '@/lib/formatoFecha'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, ArrowRight, Send, TriangleAlert } from 'lucide-react'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { crearSolicitud } from '@/lib/operaciones/crearSolicitud'
-import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
-import TrainingSessionHeader from '@/components/ui/TrainingSessionHeader'
+import CabeceraDetallePartido, { type PartidoCabeceraDetalle } from '@/components/deportista/CabeceraDetallePartido'
 import StatusBadge from '@/components/ui/StatusBadge'
 import ActionRow from '@/components/ui/ActionRow'
 import CounterField from '@/components/ui/CounterField'
@@ -15,26 +14,23 @@ import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import { actualizarBalonesEntregados, actualizarDevolucionBalones } from './actions'
+import { actualizarBalonesEntregados, actualizarDevolucionBalones, reasignarPartido } from './actions'
 
 type Partido = {
   id: string
-  rival: string
-  es_local: boolean
-  lugar: string | null
-  /** Issue #438: dirección postal de un partido de visitante, para "Cómo llegar" (issue #534). */
-  direccion?: string | null
-  jornada: string | null
-  competicion: string | null
   estado: string
-  balones_entregados: number | null
-  todos_devueltos: boolean | null
-  balones_no_devueltos: number
-  fecha_hora: string
-  equipo_nombre: string
-  cancha_nombre: string | null
-  pabellon_nombre: string | null
-  pabellon_direccion?: string | null
+  esLocal: boolean
+  balonesEntregados: number | null
+  todosDevueltos: boolean | null
+  balonesNoDevueltos: number
+  /** Feature #587: balones disponibles en todo el pabellón (`balones_disponibles_pabellon()`) — valor de "Balones entregados" mientras nadie lo toque. `null` si es visitante. */
+  balonesPabellon: number | null
+  entrenadorAsignadoId: string | null
+  entrenadorAsignadoNombre: string | null
+  /** `partidos.entrenador_real_id` — `null` = lo lleva el asignado (sin reasignar). */
+  entrenadorRealId: string | null
+  entrenadorRealNombre: string | null
+  cabecera: PartidoCabeceraDetalle
 }
 
 // Estados desde los que todavía tiene sentido pedir un aplazamiento — mismo
@@ -42,22 +38,46 @@ type Partido = {
 // lib/operaciones/crearSolicitud.ts (mantener en sincronía si cambia).
 const ESTADOS_CON_APLAZAMIENTO_DISPONIBLE = ['pendiente_programacion', 'confirmado']
 
+type PantallaPartidoProps = {
+  partido: Partido
+  entrenadores: { id: string; nombre: string }[]
+  usuarioId: string
+  /** Admin o principal/segundo del equipo: siguen pudiendo entrar aunque reasignen el partido a un tercero. */
+  accesoPermanente: boolean
+  esAdmin: boolean
+}
+
 /**
- * Detalle del partido de un entrenador (issue #347, Fase 5 del análisis
- * #239) — ver/solicitar aplazamiento/reportar incidencia, más los balones
- * del club cuando se juega como local (docs/CURRENT_STATE.md "Partidos
- * (administración)": quedaron fuera del alta administrativa a propósito,
- * para esta pantalla). Mismo patrón general que PantallaSesion, pero sin su
- * complejidad de fusión/sustitución/auto-ajuste de balones: un partido no
- * se reasigna ni se fusiona con otro.
+ * Detalle del partido de un entrenador (issue #347; rediseñado en la
+ * feature #587). Arriba, la misma composición que ve un deportista
+ * (`CabeceraDetallePartido`, extraída de `DetalleProximoPartidoModal`) más
+ * el estado del partido, sin "¿Asistirás?" ("Me encargo yo" va en la
+ * feature #597). Debajo, quién lo lleva, los balones del club si se juega
+ * como local y las acciones Reasignar / Aplazamiento / Incidencia.
+ *
+ * Reasignar funciona igual que en `PantallaSesion`: el partido sigue
+ * visible para el asignado con "Sustituido por", y "Deshacer reasignación"
+ * lo devuelve al asignado. Los balones solo los edita quien lo lleva ahora
+ * (o el admin); "Balones entregados" arranca con el total del pabellón
+ * (los partidos se juegan a cancha completa) hasta que alguien lo toque.
  */
-export default function PantallaPartido({ partido }: { partido: Partido }) {
+export default function PantallaPartido({ partido, entrenadores, usuarioId, accesoPermanente, esAdmin }: PantallaPartidoProps) {
+  const router = useRouter()
+
   const [estado, setEstado] = useState(partido.estado)
-  const [balonesEntregados, setBalonesEntregados] = useState(partido.balones_entregados ?? 0)
-  const [todosDevueltos, setTodosDevueltos] = useState(partido.todos_devueltos ?? true)
-  const [balonesNoDevueltos, setBalonesNoDevueltos] = useState(partido.balones_no_devueltos)
+  const [balonesEntregados, setBalonesEntregados] = useState(partido.balonesEntregados ?? partido.balonesPabellon ?? 0)
+  const [todosDevueltos, setTodosDevueltos] = useState(partido.todosDevueltos ?? true)
+  const [balonesNoDevueltos, setBalonesNoDevueltos] = useState(partido.balonesNoDevueltos)
   const [error, setError] = useState<string | null>(null)
 
+  // --- Reasignación ---
+  const [mostrarReasignar, setMostrarReasignar] = useState(false)
+  const [entrenadorRealId, setEntrenadorRealId] = useState(partido.entrenadorRealId)
+  const [nombreEntrenadorReal, setNombreEntrenadorReal] = useState(partido.entrenadorRealNombre)
+  const [entrenadorElegido, setEntrenadorElegido] = useState('')
+  const [reasignando, setReasignando] = useState(false)
+
+  // --- Aplazamiento ---
   const [mostrarAplazamiento, setMostrarAplazamiento] = useState(false)
   const [motivoAplazamiento, setMotivoAplazamiento] = useState('')
   const [enviandoAplazamiento, setEnviandoAplazamiento] = useState(false)
@@ -65,7 +85,10 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
 
   const cancelado = estado === 'cancelado'
   const aplazado = estado === 'aplazado'
-  const balonesBloqueados = cancelado || aplazado
+  const sustituido = entrenadorRealId !== null
+  const responsableId = entrenadorRealId ?? partido.entrenadorAsignadoId
+  const puedeEditarBalones = esAdmin || responsableId === usuarioId
+  const balonesBloqueados = cancelado || aplazado || !puedeEditarBalones
   const puedeSolicitarAplazamiento = ESTADOS_CON_APLAZAMIENTO_DISPONIBLE.includes(estado)
 
   function cambiarBalonesEntregados(delta: number) {
@@ -89,6 +112,68 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
   function cambiarBalonesNoDevueltos(delta: number) {
     const nuevo = Math.min(balonesEntregados, Math.max(0, balonesNoDevueltos + delta))
     guardarDevolucion(false, nuevo)
+  }
+
+  function cerrarReasignar() {
+    setMostrarReasignar(false)
+    setEntrenadorElegido('')
+    setError(null)
+  }
+
+  async function confirmarReasignacion() {
+    if (!entrenadorElegido) return
+    setReasignando(true)
+    setError(null)
+
+    const resultado = await reasignarPartido(partido.id, entrenadorElegido)
+
+    // Mismo criterio que PantallaSesion: si quien reasigna deja de tener
+    // acceso al partido (un tercero que lo cede), vuelve al inicio.
+    const sigueTeniendoAcceso =
+      accesoPermanente || usuarioId === partido.entrenadorAsignadoId || usuarioId === entrenadorElegido
+    if (resultado.ok && !sigueTeniendoAcceso) {
+      router.push('/entrenador')
+      router.refresh()
+      return
+    }
+
+    setReasignando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+
+    // Reasignar al propio asignado equivale a deshacer (reasignar_partido()).
+    const esElAsignado = entrenadorElegido === partido.entrenadorAsignadoId
+    setEntrenadorRealId(esElAsignado ? null : entrenadorElegido)
+    setNombreEntrenadorReal(esElAsignado ? null : entrenadores.find((en) => en.id === entrenadorElegido)?.nombre ?? null)
+    setMostrarReasignar(false)
+    setEntrenadorElegido('')
+  }
+
+  async function deshacerReasignacion() {
+    setReasignando(true)
+    setError(null)
+
+    const resultado = await reasignarPartido(partido.id, null)
+
+    const sigueTeniendoAcceso = accesoPermanente || usuarioId === partido.entrenadorAsignadoId
+    if (resultado.ok && !sigueTeniendoAcceso) {
+      router.push('/entrenador')
+      router.refresh()
+      return
+    }
+
+    setReasignando(false)
+
+    if (!resultado.ok) {
+      setError(resultado.error)
+      return
+    }
+
+    setEntrenadorRealId(null)
+    setNombreEntrenadorReal(null)
   }
 
   function cerrarAplazamiento() {
@@ -116,7 +201,12 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
   }
 
   const badge = { texto: ETIQUETA_ESTADO_PARTIDO[estado] ?? estado, tono: TONO_ESTADO_PARTIDO[estado] ?? 'neutral' }
-  const subtitulo = [partido.jornada, partido.competicion].filter(Boolean).join(' · ') || undefined
+
+  // Mismo texto que la cabecera de PantallaSesion.
+  const entrenadorEtiqueta =
+    sustituido && nombreEntrenadorReal
+      ? `Sustituido por: ${nombreEntrenadorReal}`
+      : `Entrenador principal: ${partido.entrenadorAsignadoNombre ?? '—'}`
 
   return (
     <div className="px-4 py-8 md:py-12">
@@ -130,30 +220,26 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
         </Link>
 
         <div className="rounded-lg border border-line bg-surface p-6">
-          <TrainingSessionHeader
-            fechaEtiqueta={formatoFecha(partido.fecha_hora)}
-            equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
-            subtitulo={subtitulo}
-            pabellonNombre={partido.es_local ? partido.pabellon_nombre : null}
-            canchaNombre={partido.es_local ? partido.cancha_nombre : null}
-            lugarTexto={partido.es_local ? null : partido.lugar ?? 'Visitante'}
+          <CabeceraDetallePartido
+            partido={partido.cabecera}
             estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
-            cancelada={cancelado}
-            enlaceComoLlegar={
-              // Mismo criterio que DetalleProximoPartidoModal de Deportista: como
-              // local, dirección/nombre del pabellón; como visitante,
-              // partidos.direccion con `lugar` de respaldo (nunca "Visitante").
-              partido.es_local
-                ? enlaceComoLlegar(partido.pabellon_direccion ?? null, partido.pabellon_nombre)
-                : enlaceComoLlegar(partido.direccion ?? null, partido.lugar)
-            }
+            sinComoLlegar={cancelado}
           />
 
-          {partido.es_local && (
-            <>
-              <hr className="my-6 border-t border-line" />
+          <hr className="my-4 border-line" />
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <p className="font-body text-sm font-medium text-ink">{entrenadorEtiqueta}</p>
+
+          {partido.esLocal && !puedeEditarBalones && !cancelado && !aplazado && (
+            <p className="mt-3 rounded-lg border border-line bg-marfil px-3 py-2 font-body text-xs text-text-secondary">
+              Este partido lo lleva ahora {nombreEntrenadorReal ?? partido.entrenadorAsignadoNombre ?? 'otra persona'}, así
+              que no puedes modificar los balones. Si necesitas hacerlo, reasígnatelo primero con el botón de abajo.
+            </p>
+          )}
+
+          {partido.esLocal && (
+            <>
+              <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
                 <CounterField
                   titulo="Balones entregados"
                   valor={balonesEntregados}
@@ -191,10 +277,18 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
 
           <hr className="my-6 border-t border-line" />
 
-          {error && <p className="mb-3 font-body text-sm text-danger">{error}</p>}
+          {error && !mostrarReasignar && <p className="mb-3 font-body text-sm text-danger">{error}</p>}
 
           <ActionRow
             acciones={[
+              {
+                icono: ArrowRight,
+                etiqueta: 'Reasignar',
+                descripcion: 'Cambiar entrenador',
+                tono: 'club',
+                onClick: () => setMostrarReasignar(true),
+                disabled: cancelado,
+              },
               {
                 icono: Send,
                 etiqueta: 'Aplazamiento',
@@ -212,7 +306,44 @@ export default function PantallaPartido({ partido }: { partido: Partido }) {
               },
             ]}
           />
+          {sustituido && (
+            <button
+              type="button"
+              onClick={deshacerReasignacion}
+              disabled={cancelado || reasignando}
+              className="mt-2 font-body text-xs text-text-secondary hover:underline disabled:opacity-40"
+            >
+              Deshacer reasignación
+            </button>
+          )}
         </div>
+
+        {mostrarReasignar && (
+          <Modal titulo={sustituido ? 'Cambiar sustitución' : 'Reasignar partido'} onCerrar={cerrarReasignar}>
+            <div className="flex flex-col gap-3">
+              <p className="font-body text-sm text-text-secondary">¿Quién va a llevar este partido?</p>
+              <select
+                value={entrenadorElegido}
+                onChange={(e) => setEntrenadorElegido(e.target.value)}
+                className="h-10 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink"
+              >
+                <option value="">Selecciona…</option>
+                {entrenadores
+                  .filter((en) => en.id !== responsableId)
+                  .map((en) => (
+                    <option key={en.id} value={en.id}>{en.nombre}</option>
+                  ))}
+              </select>
+              {error && <p className="font-body text-sm text-danger">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <SecondaryButton type="button" onClick={cerrarReasignar}>Volver</SecondaryButton>
+                <PrimaryButton type="button" onClick={confirmarReasignacion} disabled={!entrenadorElegido || reasignando}>
+                  {reasignando ? '…' : 'OK'}
+                </PrimaryButton>
+              </div>
+            </div>
+          </Modal>
+        )}
 
         {mostrarAplazamiento && (
           <Modal titulo="Solicitar aplazamiento" onCerrar={cerrarAplazamiento}>

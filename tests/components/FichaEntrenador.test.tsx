@@ -32,7 +32,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
     { id: 'eq2', nombre: 'Cadete A', temporadaId: 't1' },
   ],
   historial: [
-    { id: 'h1', fechaHora: '2026-09-01T18:00:00Z', equipoNombre: 'Infantil B', anteriorNombre: 'Roberto García', nuevoNombre: 'Laura Pérez' },
+    { id: 'h1', fechaHora: '2026-09-01T18:00:00Z', equipoNombre: 'Infantil B', esPartido: false, anteriorNombre: 'Roberto García', nuevoNombre: 'Laura Pérez' },
   ],
   invitacionEnviadaEn: '2026-09-08T09:00:00Z',
 }

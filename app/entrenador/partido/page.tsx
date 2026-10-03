@@ -56,20 +56,26 @@ export default async function PaginaPartidosEntrenador({
   const clasificaciones = await obtenerClasificaciones(equipoIds, usuarioId)
 
   const partidos = await conTransaccion(async (client) => {
-    // Mismo criterio que la policy de SELECT "Entrenador ve sus partidos o
-    // admin ve todos" (entrenador_id = app_current_user_id()) — la conexión
-    // pg no hereda RLS (techdebt #171).
+    // Feature #587: los que tiene asignados, los que lleva por reasignación
+    // y los de los equipos donde es segundo entrenador — los mismos en los
+    // que puede entrar (app/entrenador/partido/[id]/page.tsx). La conexión
+    // pg no hereda RLS (techdebt #171), así que se acota aquí.
     const { rows } = await client.query(
       `select
          p.id, p.rival, p.es_local, p.lugar, p.estado,
          e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         coalesce(rlp.nombre, asp.nombre) as responsable_nombre
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where p.entrenador_id = $1
+       left join usuarios asu on asu.id = p.entrenador_id
+       left join personas asp on asp.id = asu.persona_id
+       left join usuarios rlu on rlu.id = p.entrenador_real_id
+       left join personas rlp on rlp.id = rlu.persona_id
+       where p.entrenador_id = $1 or p.entrenador_real_id = $1 or eq.entrenador_secundario_id = $1
        order by e.fecha_hora asc`,
       [usuarioId]
     )
@@ -104,7 +110,7 @@ export default async function PaginaPartidosEntrenador({
           colorBorde={colorLiga.borde}
           pabellonNombre={partido.es_local ? partido.pabellon_nombre : partido.lugar ?? 'Visitante'}
           canchaNombre={partido.es_local ? partido.cancha_nombre : null}
-          entrenadorEtiqueta=""
+          entrenadorEtiqueta={`Entrenador: ${partido.responsable_nombre ?? '—'}`}
           estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
         />
       </Link>

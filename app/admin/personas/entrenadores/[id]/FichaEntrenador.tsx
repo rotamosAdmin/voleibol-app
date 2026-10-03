@@ -31,6 +31,8 @@ export type DatosFichaEntrenador = {
     id: string
     fechaHora: string
     equipoNombre: string | null
+    /** Feature #587: reasignación de un partido (no de un entrenamiento). */
+    esPartido: boolean
     anteriorNombre: string | null
     nuevoNombre: string | null
   }[]
@@ -127,7 +129,7 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
               compacta
               icono={<ArrowRight size={32} className="text-club" />}
               titulo="Sin historial de reasignaciones"
-              descripcion="Todavía no se ha reasignado ninguna sesión de este entrenador."
+              descripcion="Todavía no se ha reasignado ningún entrenamiento ni partido de este entrenador."
             />
           ) : (
             <div className="flex flex-col divide-y divide-line">
@@ -136,6 +138,7 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
                   <p className="font-body text-xs text-text-secondary">
                     {formatoFecha(h.fechaHora)}
                     {h.equipoNombre && ` · ${h.equipoNombre}`}
+                    {h.esPartido && ' · Partido'}
                   </p>
                   <p className="flex items-center gap-1.5 font-body text-sm text-ink">
                     {h.anteriorNombre ?? '—'}

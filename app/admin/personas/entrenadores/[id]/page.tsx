@@ -37,7 +37,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
     )
 
     const { rows: historial } = await client.query(
-      `select h.id, h.fecha_hora, e.nombre as equipo_nombre,
+      `select h.id, h.fecha_hora, e.nombre as equipo_nombre, (h.partido_id is not null) as es_partido,
               pa.nombre as anterior_nombre, pn.nombre as nuevo_nombre
          from historial_reasignaciones h
          left join equipos e on e.id = h.equipo_id
@@ -78,6 +78,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         id: h.id as string,
         fechaHora: h.fecha_hora as string,
         equipoNombre: h.equipo_nombre as string | null,
+        esPartido: h.es_partido as boolean,
         anteriorNombre: h.anterior_nombre as string | null,
         nuevoNombre: h.nuevo_nombre as string | null,
       })),

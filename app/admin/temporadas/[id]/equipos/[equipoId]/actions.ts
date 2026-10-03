@@ -12,6 +12,7 @@ import {
 } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
@@ -46,20 +47,24 @@ export async function actualizarEntrenadoresEquipo(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
 
+      // Feature #587: cambiar el principal mueve sus partidos futuros sin
+      // reasignar al nuevo (trigger en equipos), lo que puede abrir o
+      // resolver solapes de partidos — se recogen para avisar por email.
       await client.query(
         'update equipos set entrenador_principal_id = $1, entrenador_secundario_id = $2 where id = $3',
         [principal || null, segundo || null, equipoId]
       )
-      return true
+      return conflictosPartidoDeEstaTransaccion(client)
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

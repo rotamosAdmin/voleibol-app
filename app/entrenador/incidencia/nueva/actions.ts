@@ -86,7 +86,7 @@ export async function cargarContextoIncidencia(
          join equipos eq on eq.id = e.equipo_id
          left join canchas ca on ca.id = e.cancha_id
          left join pabellones pa on pa.id = ca.pabellon_id
-         left join usuarios pru on pru.id = p.entrenador_id
+         left join usuarios pru on pru.id = coalesce(p.entrenador_real_id, p.entrenador_id)
          left join personas prp on prp.id = pru.persona_id
          where p.id = $1`,
         [partidoId]

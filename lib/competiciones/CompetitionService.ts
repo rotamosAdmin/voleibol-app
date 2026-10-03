@@ -3,6 +3,7 @@ import { pool } from '@/lib/db/pool'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import type { CompeticionCatalogoDTO, CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
 
@@ -182,7 +183,7 @@ export class CompetitionService {
         this.provider.getStandings(ref),
       ])
 
-      await conTransaccion(async (client) => {
+      const conflictos = await conTransaccion(async (client) => {
         for (const fixture of fixtures) {
           const { rows: existentes } = await client.query<{ id: string; evento_id: string }>(
             'select id, evento_id from partidos where competicion_id = $1 and external_id = $2',
@@ -362,8 +363,14 @@ export class CompetitionService {
               (partidosEliminados > 0 ? `, ${partidosEliminados} obsoleto(s) eliminado(s)` : ''),
           ]
         )
+
+        // Feature #587: los partidos nuevos quedan asignados al principal del
+        // equipo y los cambios de fecha/estado recalculan los solapes de
+        // entrenador (triggers en BD) — aquí solo se recogen para avisar.
+        return conflictosPartidoDeEstaTransaccion(client)
       }, usuarioId)
 
+      notificarConflictosPartido(conflictos)
       return { ok: true }
     } catch (error) {
       const mensaje = (error as Error).message

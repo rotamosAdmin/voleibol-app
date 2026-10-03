@@ -8,6 +8,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { usePabellonCancha } from '@/lib/pabellonCancha'
+import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
@@ -61,6 +62,11 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
   const [nuevoEstado, setNuevoEstado] = useState(partido.estado)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
+
+  function cambiarEquipo(nuevoEquipoId: string) {
+    setEntrenadorId(entrenadorTrasCambiarEquipo(equipos, equipoId, nuevoEquipoId, entrenadorId))
+    setEquipoId(nuevoEquipoId)
+  }
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -187,7 +193,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
             <select
               id="editar-partido-equipo"
               value={equipoId}
-              onChange={(e) => setEquipoId(e.target.value)}
+              onChange={(e) => cambiarEquipo(e.target.value)}
               className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
             >
               {equipos.map((eq) => (

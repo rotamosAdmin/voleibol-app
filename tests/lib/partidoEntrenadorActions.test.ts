@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { crearPartido, type DatosPartido } from '@/app/admin/temporadas/actions'
-import { actualizarBalonesEntregados, actualizarDevolucionBalones } from '@/app/entrenador/partido/[id]/actions'
+import { actualizarBalonesEntregados, actualizarDevolucionBalones, reasignarPartido } from '@/app/entrenador/partido/[id]/actions'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -129,5 +130,61 @@ describe('actualizarDevolucionBalones', () => {
     const { data } = await admin.from('partidos').select('todos_devueltos, balones_no_devueltos').eq('id', partidoId).single()
     expect(data?.todos_devueltos).toBe(true)
     expect(data?.balones_no_devueltos).toBe(0)
+  })
+})
+
+// Feature #587: los balones los edita quien lleva el partido ahora mismo
+// (coalesce(entrenador_real_id, entrenador_id)), no el asignado que lo ha
+// cedido; "Balones entregados" arranca con el total del pabellón.
+describe('feature #587 · responsable del partido', () => {
+  it('tras reasignarlo, el nuevo responsable edita los balones y el asignado ya no', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idAjeno = await idPerfilPorEmail('ajeno@test.local')
+    const equipoId = await crearEquipoDePrueba()
+    const partidoId = await crearPartidoDePrueba(equipoId, idPrincipal)
+
+    const reasignacion = await accionComo('entrenadorPrincipal', () => reasignarPartido(partidoId, idAjeno))
+    expect(reasignacion).toEqual({ ok: true })
+
+    const delAsignado = await accionComo('entrenadorPrincipal', () => actualizarBalonesEntregados(partidoId, 6))
+    expect(delAsignado.ok).toBe(false)
+
+    const delResponsable = await accionComo('entrenadorAjeno', () => actualizarBalonesEntregados(partidoId, 7))
+    expect(delResponsable).toEqual({ ok: true })
+
+    const { data } = await admin.from('partidos').select('balones_entregados, entrenador_real_id').eq('id', partidoId).single()
+    expect(data?.balones_entregados).toBe(7)
+    expect(data?.entrenador_real_id).toBe(idAjeno)
+  })
+
+  it('reasignarPartido devuelve el error de permisos para un entrenador sin relación con el partido', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idAjeno = await idPerfilPorEmail('ajeno@test.local')
+    const equipoId = await crearEquipoDePrueba()
+    const partidoId = await crearPartidoDePrueba(equipoId, idPrincipal)
+
+    const resultado = await accionComo('entrenadorAjeno', () => reasignarPartido(partidoId, idAjeno))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
+  })
+
+  it('registrar la devolución sin haber tocado "entregados" fija el total del pabellón', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const equipoId = await crearEquipoDePrueba()
+    const partidoId = await crearPartidoDePrueba(equipoId, idPrincipal)
+
+    const esperado = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ total: number }>(
+        `select balones_disponibles_pabellon(ca.pabellon_id, 'v4000') as total from canchas ca where ca.id = $1`,
+        [CANCHA_SEED_ID]
+      )
+      return rows[0].total
+    })
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarDevolucionBalones(partidoId, false, 1))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data } = await admin.from('partidos').select('balones_entregados').eq('id', partidoId).single()
+    expect(data?.balones_entregados).toBe(esperado)
   })
 })
