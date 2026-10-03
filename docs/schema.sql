@@ -1982,6 +1982,16 @@ CREATE TABLE IF NOT EXISTS "public"."configuracion_alertas" (
 ALTER TABLE "public"."configuracion_alertas" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."datos_federativos_persona" (
+    "persona_id" "uuid" NOT NULL,
+    "dni" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."datos_federativos_persona" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."equipo_deportista_posiciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "equipo_deportista_id" "uuid" NOT NULL,
@@ -2401,7 +2411,6 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "telefono" "text",
-    "dni" "text",
     "email" "text",
     "direccion" "text",
     "fecha_nacimiento_solo_anio" boolean DEFAULT false NOT NULL
@@ -2617,6 +2626,11 @@ ALTER TABLE ONLY "public"."configuracion_alertas"
 
 ALTER TABLE ONLY "public"."configuracion_alertas"
     ADD CONSTRAINT "configuracion_alertas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."datos_federativos_persona"
+    ADD CONSTRAINT "datos_federativos_persona_pkey" PRIMARY KEY ("persona_id");
 
 
 
@@ -3125,6 +3139,11 @@ ALTER TABLE ONLY "public"."configuracion_alertas"
 
 
 
+ALTER TABLE ONLY "public"."datos_federativos_persona"
+    ADD CONSTRAINT "datos_federativos_persona_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."equipo_deportista_posiciones"
     ADD CONSTRAINT "equipo_deportista_posiciones_equipo_deportista_id_fkey" FOREIGN KEY ("equipo_deportista_id") REFERENCES "public"."equipo_deportistas"("id") ON DELETE CASCADE;
 
@@ -3549,6 +3568,10 @@ CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "p
 
 
 
+CREATE POLICY "Admin o secretaria gestiona datos_federativos_persona" ON "public"."datos_federativos_persona" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
 CREATE POLICY "Admin o secretaria gestiona familia_tutores" ON "public"."familia_tutores" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
 
 
@@ -3821,6 +3844,12 @@ CREATE POLICY "Ver la propia persona o todas si gestiona personas" ON "public"."
 
 
 
+CREATE POLICY "Ver los propios datos federativos o todos si gestiona personas" ON "public"."datos_federativos_persona" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
+   FROM "public"."usuarios"
+  WHERE (("usuarios"."persona_id" = "datos_federativos_persona"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
+
+
+
 CREATE POLICY "Ver los propios roles o todos si gestiona personas" ON "public"."persona_roles" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
    FROM "public"."usuarios"
   WHERE (("usuarios"."persona_id" = "persona_roles"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
@@ -3853,6 +3882,9 @@ ALTER TABLE "public"."competiciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."configuracion_alertas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."datos_federativos_persona" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipo_deportista_posiciones" ENABLE ROW LEVEL SECURITY;
@@ -4232,6 +4264,12 @@ GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "anon";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "authenticated";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "anon";
+GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "authenticated";
+GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "service_role";
 
 
 

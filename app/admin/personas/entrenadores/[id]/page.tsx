@@ -15,12 +15,13 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
     if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: entrenadorRows } = await client.query(
-      `select u.id, p.id as persona_id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
+      `select u.id, p.id as persona_id, p.nombre, p.telefono, dfp.dni, p.email as email_contacto, p.direccion,
               u.email, u.username, u.activo, u.ultimo_login_en,
               coalesce(inc.total, 0)::int as incidencias
          from usuarios u
          join personas p on p.id = u.persona_id
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+         left join datos_federativos_persona dfp on dfp.persona_id = p.id
          left join lateral (
            select count(*) as total from incidencias i where i.reportado_por = u.id
          ) inc on true

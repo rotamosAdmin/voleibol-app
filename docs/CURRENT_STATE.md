@@ -120,7 +120,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - DNI enmascarado para todos los roles (`•••••678A`, `lib/dni.ts`): las
   fichas lo reciben ya enmascarado del servidor y el listado no lo lee; el
   completo solo se pide al abrir "Editar datos personales"
-  (`obtenerDniPersona`).
+  (`obtenerDniPersona`). Desde la feature #582 se guarda aparte, en
+  `datos_federativos_persona` (datos federativos, 1:1 con `personas`).
 - `director_tecnico` y `responsable_material` siguen sin permisos ni
   pantallas (issues propias); `tesorero`, con el módulo de cuotas. El
   entrenador no ve ningún dato personal de los deportistas.

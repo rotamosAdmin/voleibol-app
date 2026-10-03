@@ -58,6 +58,12 @@ async function crearPersonaDePrueba(rol: 'entrenador' | 'admin' | 'secretaria' =
   return { id, email, personaId: await personaIdDe(id) }
 }
 
+// Feature #582: el DNI vive en `datos_federativos_persona`, no en `personas`.
+async function dniGuardado(personaId: string) {
+  const { data } = await admin.from('datos_federativos_persona').select('dni').eq('persona_id', personaId)
+  return data?.length ? data[0].dni : undefined
+}
+
 describe('actualizarDatosPersona', () => {
   it('un admin puede cambiar el nombre y el teléfono de otra persona', async () => {
     const { id, email, personaId } = await crearPersonaDePrueba()
@@ -90,10 +96,10 @@ describe('actualizarDatosPersona', () => {
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('personas(dni, email, direccion)')
+      .select('personas(email, direccion)')
       .eq('id', id)
       .single()
-    expect((perfil as any)?.personas?.dni).toBe('12345678A')
+    expect(await dniGuardado(personaId)).toBe('12345678A')
     expect((perfil as any)?.personas?.email).toBe('contacto@email.com')
     expect((perfil as any)?.personas?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
   })
@@ -256,10 +262,46 @@ describe('secretaria', () => {
   })
 })
 
+describe('datos federativos (feature #582)', () => {
+  function editarDni(personaId: string, email: string, dni: string) {
+    return accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email, telefono: '', ...SIN_DATOS_AMPLIADOS, dni })
+    )
+  }
+
+  it('la primera edición crea la fila y las siguientes la actualizan', async () => {
+    const { email, personaId } = await crearPersonaDePrueba()
+    expect(await dniGuardado(personaId)).toBeUndefined()
+
+    expect(await editarDni(personaId, email, '12345678A')).toEqual({ ok: true })
+    expect(await dniGuardado(personaId)).toBe('12345678A')
+
+    expect(await editarDni(personaId, email, '87654321B')).toEqual({ ok: true })
+    expect(await dniGuardado(personaId)).toBe('87654321B')
+
+    expect(await editarDni(personaId, email, '  ')).toEqual({ ok: true })
+    expect(await dniGuardado(personaId)).toBeNull()
+  })
+
+  it('se borran con la persona (ON DELETE CASCADE)', async () => {
+    // Persona sin cuenta (feature #579): se puede borrar sin tocar `usuarios`.
+    const personaId = randomUUID()
+    await admin.from('personas').insert({ id: personaId, nombre: `Persona de prueba ${personaId}` })
+    limpieza.persona(personaId)
+    await admin.from('datos_federativos_persona').insert({ persona_id: personaId, dni: '12345678A' })
+    expect(await dniGuardado(personaId)).toBe('12345678A')
+
+    const { error } = await admin.from('personas').delete().eq('id', personaId)
+
+    expect(error).toBeNull()
+    expect(await dniGuardado(personaId)).toBeUndefined()
+  })
+})
+
 describe('obtenerDniPersona', () => {
   async function conDni() {
     const persona = await crearPersonaDePrueba()
-    await admin.from('personas').update({ dni: '12345678A' }).eq('id', persona.personaId)
+    await admin.from('datos_federativos_persona').insert({ persona_id: persona.personaId, dni: '12345678A' })
     return persona
   }
 

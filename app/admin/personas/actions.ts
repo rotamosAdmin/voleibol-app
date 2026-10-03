@@ -60,16 +60,22 @@ export async function actualizarDatosPersona(
       if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return false
 
       await client.query(
-        `update personas set nombre = $1, telefono = $2, dni = $3, email = $4, direccion = $5
-          where id = $6`,
+        `update personas set nombre = $1, telefono = $2, email = $3, direccion = $4
+          where id = $5`,
         [
           datos.nombre.trim(),
           datos.telefono.trim() || null,
-          datos.dni.trim() || null,
           datos.emailContacto.trim() || null,
           datos.direccion.trim() || null,
           personaId,
         ]
+      )
+      // Feature #582: el DNI vive en `datos_federativos_persona` (1:1, sin
+      // fila hasta la primera edición).
+      await client.query(
+        `insert into datos_federativos_persona (persona_id, dni) values ($1, $2)
+         on conflict (persona_id) do update set dni = excluded.dni`,
+        [personaId, datos.dni.trim() || null]
       )
       if (datos.fechaNacimiento !== undefined) {
         await client.query('update personas set fecha_nacimiento = $1, fecha_nacimiento_solo_anio = $2 where id = $3', [
@@ -122,7 +128,10 @@ export async function obtenerDniPersona(
   try {
     const resultado = await conTransaccion(async (client) => {
       if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
-      const { rows } = await client.query<{ dni: string | null }>('select dni from personas where id = $1', [personaId])
+      const { rows } = await client.query<{ dni: string | null }>(
+        'select dni from datos_federativos_persona where persona_id = $1',
+        [personaId]
+      )
       return { dni: rows[0]?.dni ?? null }
     }, usuarioId)
 

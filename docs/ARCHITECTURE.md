@@ -960,7 +960,9 @@ cuenta con "recuperar contraseña"). El menú de `app/admin/layout.tsx` se
 filtra por el permiso de cada entrada. `/admin/cuadrante/importar` es un
 Client Component: su guardia va en un `layout.tsx` propio. El DNI llega
 enmascarado a los componentes (`enmascararDni`, `lib/dni.ts`) y el completo
-solo con `obtenerDniPersona()` al abrir el modal de edición.
+solo con `obtenerDniPersona()` al abrir el modal de edición. Desde la
+feature #582 el DNI se lee y escribe en `datos_federativos_persona` (1:1
+con `personas`), no en `personas`.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

@@ -17,12 +17,13 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: deportistaRows } = await client.query(
-      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
+      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, dfp.dni, p.email as email_contacto,
               p.direccion, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio,
               u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en
          from personas p
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
          left join usuarios u on u.persona_id = p.id
+         left join datos_federativos_persona dfp on dfp.persona_id = p.id
         where p.id = $1`,
       [id]
     )

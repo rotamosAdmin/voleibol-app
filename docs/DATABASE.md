@@ -42,6 +42,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real. Desde la feature #575 (épica #572, Compliance RGPD), datos del club como responsable del tratamiento: `razon_social`, `cif`, `domicilio`, `email_proteccion_datos` y `dpd_contacto` (todas `text`, nullables — un club nuevo puede no tenerlos aún; `dpd_contacto` es opcional, el club no está obligado a tener DPD). Rellenas para el club piloto por la propia migración; sin pantalla de edición hasta la futura épica de "Ajustes". La página de privacidad (#577) no las lee al pintarse: la migración que publica cada versión de `textos_legales` copia estos datos dentro del texto (cambiarlos exige una versión nueva). `obtenerResponsableTratamiento()` (`lib/club.ts`) las devuelve, hoy sin llamadores en la app |
 | temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
 | personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) — en particular un deportista menor de 14 (feature #579). `fecha_nacimiento_solo_anio` (feature #579): si solo se conoce el año, `fecha_nacimiento` guarda el 31/12 y se muestra "2012" en vez de la fecha completa |
+| datos_federativos_persona | Datos federativos de una persona, 1:1 con `personas` (feature #582, épica #572): `persona_id` (PK, FK `personas`, `ON DELETE CASCADE`), `dni` (`text`, `NULL`) y `created_at`. Separados de `personas` para poder aplicar permisos y RLS por categoría de dato; las licencias (número y estado) irán aquí cuando exista ese módulo. Sin fila = sin datos: `actualizarDatosPersona()` hace upsert al editar. La fecha de nacimiento se queda en `personas` (de ella salen la categoría y la edad). RLS con las mismas policies que `personas` (`puede_gestionar_personas()`, o la propia persona para leer) |
 | usuarios | Credenciales de acceso (email y/o nombre de usuario, contraseña) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable: una cuenta puede darse de alta solo con `username` (nullable también, único case-insensitive), pero no puede quedar sin los dos a la vez (`CHECK usuarios_email_o_username_chk`). `google_id` (nullable, único) vincula opcionalmente una cuenta de Google — se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva. `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con la contraseña inicial fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
@@ -197,6 +198,11 @@ añadía también `foto_url` (foto de perfil en un bucket de Storage
 `personas`); la techdebt #574 (épica #572, Compliance RGPD) la eliminó por
 minimización de datos — migración `1790950709525_574-eliminar-foto-personas`.
 No confundir con la foto de incidencia (`incidencias.foto_ruta`, antes `foto_url`), que se mantiene.
+
+Desde la feature #582, el DNI ya no está en `personas`: se movió a
+`datos_federativos_persona` (migración `1791060516328_582-datos-federativos-persona`,
+que copió los existentes y borró la columna). Se sigue editando desde el mismo
+modal de `/admin/personas`.
 
 `actualizarDatosPersona()` edita además `usuarios.email` (el de login,
 issue #297): antes de la #280 era el único email editable desde
@@ -372,8 +378,8 @@ dato personal de los deportistas.
 
 En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
 `puede_gestionar_personas()` (admin o secretaria) en las policies de
-`personas`, `usuarios`, `persona_roles`, `familias`, `familia_tutores` y
-`familiares_deportista`; en `persona_roles`, la secretaria no puede escribir
+`personas`, `datos_federativos_persona` (#582), `usuarios`, `persona_roles`,
+`familias`, `familia_tutores` y `familiares_deportista`; en `persona_roles`, la secretaria no puede escribir
 filas `admin`/`secretaria`. Hoy esas policies no se aplican (la app conecta
 como dueña de las tablas, techdebt #583): la barrera real es el código.
 
