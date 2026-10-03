@@ -16,6 +16,8 @@ type DetalleProximoPartidoModalProps = {
   onCerrar: () => void
   /** Issue #532: oculta "¿Asistirás?" (toggle + motivo + Guardar) — el entrenador ve el mismo detalle de solo lectura; ese guardado va a `/api/deportistas/asistencia` y no le corresponde. */
   sinAsistencia?: boolean
+  /** Feature #580: persona por la que se responde (un hijo, vista Familia) — se envía como `deportistaId` a `/api/deportistas/asistencia`. Sin ella, responde el propio usuario. */
+  deportistaId?: string
 }
 
 /**
@@ -64,7 +66,13 @@ type DetalleProximoPartidoModalProps = {
  * Feature #587: todo lo anterior a "¿Asistirás?" vive en
  * `CabeceraDetallePartido`, compartido con `/entrenador/partido/[id]`.
  */
-export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar, sinAsistencia }: DetalleProximoPartidoModalProps) {
+export default function DetalleProximoPartidoModal({
+  partido,
+  estadoInicial = null,
+  onCerrar,
+  sinAsistencia,
+  deportistaId,
+}: DetalleProximoPartidoModalProps) {
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
   const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
@@ -81,7 +89,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
       const respuesta = await fetch('/api/deportistas/asistencia', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventoId: partido.eventoId, estado, motivo }),
+        body: JSON.stringify({ eventoId: partido.eventoId, estado, motivo, deportistaId }),
       })
       const datos = await respuesta.json()
 

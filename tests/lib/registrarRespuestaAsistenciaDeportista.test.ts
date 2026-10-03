@@ -237,3 +237,96 @@ describe('registrarRespuestaAsistenciaDeportista — fallback horarioPlanificado
     expect(evento).toBeNull()
   })
 })
+
+describe('registrarRespuestaAsistenciaDeportista — el tutor responde por un hijo (feature #580)', () => {
+  const familias: string[] = []
+  afterAll(async () => {
+    if (familias.length > 0) await admin.from('familias').delete().in('id', familias)
+  })
+
+  async function crearTutorConFamilia(): Promise<{ usuarioId: string; familiaId: string }> {
+    const usuarioId = await crearPerfilDePrueba(`tutor-580-${randomUUID()}@test.local`, { rol: 'tutor' })
+    limpieza.usuario(usuarioId)
+    const { data: familia, error } = await admin.from('familias').insert({}).select('id').single()
+    if (error || !familia) throw new Error(`No se pudo crear la familia de prueba: ${error?.message}`)
+    familias.push(familia.id)
+    await admin
+      .from('familia_tutores')
+      .insert({ familia_id: familia.id, persona_id: await personaIdDe(usuarioId), es_contacto_principal: true })
+    return { usuarioId, familiaId: familia.id as string }
+  }
+
+  // Deportista menor de 14, sin cuenta (feature #579): solo una persona.
+  async function crearHijoSinCuenta(equipoId: string, familiaId: string | null): Promise<string> {
+    const { data: persona, error } = await admin
+      .from('personas')
+      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .select('id')
+      .single()
+    if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+    limpieza.persona(persona.id)
+    await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
+    await admin.from('equipo_deportistas').insert({ persona_id: persona.id, equipo_id: equipoId })
+    if (familiaId) await admin.from('familiares_deportista').insert({ familia_id: familiaId, persona_deportista_id: persona.id })
+    return persona.id as string
+  }
+
+  it('responde por un hijo sin cuenta y guarda al tutor en respondido_por', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+    const { usuarioId: tutorId, familiaId } = await crearTutorConFamilia()
+    const hijoId = await crearHijoSinCuenta(equipoId, familiaId)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(tutorId, { eventoId }, 'rechazado', 'Médico', hijoId)
+
+    expect(resultado.ok).toBe(true)
+    const { data: filas } = await admin
+      .from('asistencias_evento')
+      .select('deportista_id, estado, respondido_por')
+      .eq('evento_id', eventoId)
+    expect(filas).toEqual([{ deportista_id: hijoId, estado: 'rechazado', respondido_por: tutorId }])
+  })
+
+  it('responde por un hijo de 14 o más con cuenta propia, que sigue pudiendo responder él mismo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+    const { usuarioId: tutorId, familiaId } = await crearTutorConFamilia()
+    const hijoUsuarioId = await crearDeportistaDePrueba(equipoId)
+    const hijoId = await personaIdDe(hijoUsuarioId)
+    await admin.from('familiares_deportista').insert({ familia_id: familiaId, persona_deportista_id: hijoId })
+
+    const delTutor = await registrarRespuestaAsistenciaDeportista(tutorId, { eventoId }, 'confirmado', null, hijoId)
+    expect(delTutor.ok).toBe(true)
+
+    const delHijo = await registrarRespuestaAsistenciaDeportista(hijoUsuarioId, { eventoId }, 'rechazado')
+    expect(delHijo.ok).toBe(true)
+
+    const { data: filas } = await admin.from('asistencias_evento').select('estado, respondido_por').eq('evento_id', eventoId)
+    expect(filas).toEqual([{ estado: 'rechazado', respondido_por: hijoUsuarioId }])
+  })
+
+  it('rechaza responder por un deportista que no es de su familia', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+    const { usuarioId: tutorId } = await crearTutorConFamilia()
+    const ajenoId = await crearHijoSinCuenta(equipoId, null)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(tutorId, { eventoId }, 'confirmado', null, ajenoId)
+
+    expect(resultado.ok).toBe(false)
+    const { data: filas } = await admin.from('asistencias_evento').select('id').eq('evento_id', eventoId)
+    expect(filas).toHaveLength(0)
+  })
+
+  it('rechaza si el hijo no pertenece al equipo del evento', async () => {
+    const equipoDelHijo = await crearEquipoDePrueba()
+    const otroEquipo = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(otroEquipo)
+    const { usuarioId: tutorId, familiaId } = await crearTutorConFamilia()
+    const hijoId = await crearHijoSinCuenta(equipoDelHijo, familiaId)
+
+    const resultado = await registrarRespuestaAsistenciaDeportista(tutorId, { eventoId }, 'confirmado', null, hijoId)
+
+    expect(resultado.ok).toBe(false)
+  })
+})

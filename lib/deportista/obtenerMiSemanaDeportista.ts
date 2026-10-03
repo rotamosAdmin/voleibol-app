@@ -46,11 +46,15 @@ type CandidatoPartido = PartidoSemana
  * usuario, caso no cubierto por el mockup `public/components/miSemana.png`)
  * no elige uno: `MiSemanaCard` divide la franja de estado del día en dos
  * mitades independientes, una por tipo.
+ *
+ * Feature #580: `personaDeportistaId`, mismo criterio que en
+ * `obtenerProximoEntrenamientoDeportista`.
  */
 export async function obtenerMiSemanaDeportista(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<{ dias: DiaMiSemana[] }> {
   const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha } = await obtenerEventosSemanaEquipos(
     equipoIds,
@@ -60,7 +64,11 @@ export async function obtenerMiSemanaDeportista(
 
   const eventoIdsEntrenamiento = [...entrenamientosPorFecha.values()].flat().map((c) => c.eventoId).filter(Boolean) as string[]
   const eventoIdsPartido = [...partidosPorFecha.values()].flat().map((c) => c.eventoId)
-  const respuestasPorEvento = await obtenerRespuestasPorEvento([...eventoIdsEntrenamiento, ...eventoIdsPartido], usuarioId)
+  const respuestasPorEvento = await obtenerRespuestasPorEvento(
+    [...eventoIdsEntrenamiento, ...eventoIdsPartido],
+    usuarioId,
+    personaDeportistaId
+  )
 
   const porHoraInicio = (a: { horaInicio: string }, b: { horaInicio: string }) => a.horaInicio.localeCompare(b.horaInicio)
 
@@ -109,7 +117,8 @@ function quitarCanceladoPartido(c: CandidatoPartido): ProximoPartidoDeportista {
 
 async function obtenerRespuestasPorEvento(
   eventoIds: string[],
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<Map<string, { estado: 'confirmado' | 'rechazado'; motivo: string | null }>> {
   const idsUnicos = [...new Set(eventoIds)]
   if (idsUnicos.length === 0 || !usuarioId) return new Map()
@@ -118,8 +127,9 @@ async function obtenerRespuestasPorEvento(
     const { rows } = await client.query(
       `select evento_id, estado, motivo
          from asistencias_evento
-        where evento_id = any($1::uuid[]) and deportista_id = (select persona_id from usuarios where id = $2) and estado <> 'pendiente'`,
-      [idsUnicos, usuarioId]
+        where evento_id = any($1::uuid[]) and deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
+          and estado <> 'pendiente'`,
+      [idsUnicos, usuarioId, personaDeportistaId ?? null]
     )
     return new Map(rows.map((r: any) => [r.evento_id, { estado: r.estado, motivo: r.motivo }]))
   }, usuarioId)

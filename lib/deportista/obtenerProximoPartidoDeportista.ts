@@ -59,10 +59,14 @@ const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
  * de esa misma competición — lo necesita el llamante para construir
  * `/api/escudos/[proveedor]/[clubIdExterno]` (varios proveedores de escudo
  * desde la #505, ya no solo FMVB).
+ *
+ * Feature #580: `personaDeportistaId`, mismo criterio que en
+ * `obtenerProximoEntrenamientoDeportista`.
  */
 export async function obtenerProximoPartidoDeportista(
   equipoIds: string[],
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<ProximoPartidoDeportista | null> {
   if (equipoIds.length === 0) return null
 
@@ -99,8 +103,8 @@ export async function obtenerProximoPartidoDeportista(
       const { rows: respuestas } = await client.query(
         `select estado, motivo
            from asistencias_evento
-          where evento_id = $1 and deportista_id = (select persona_id from usuarios where id = $2)`,
-        [p.evento_id, usuarioId]
+          where evento_id = $1 and deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))`,
+        [p.evento_id, usuarioId, personaDeportistaId ?? null]
       )
       if (respuestas.length > 0 && respuestas[0].estado !== 'pendiente') {
         respuestaActual = { estado: respuestas[0].estado, motivo: respuestas[0].motivo }

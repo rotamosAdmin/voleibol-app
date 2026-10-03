@@ -89,3 +89,71 @@ describe('POST /api/deportistas/asistencia', () => {
     expect(response.status).toBe(401)
   })
 })
+
+describe('POST /api/deportistas/asistencia — el tutor responde por un hijo (feature #580)', () => {
+  const familias: string[] = []
+  afterAll(async () => {
+    if (familias.length > 0) await admin.from('familias').delete().in('id', familias)
+  })
+
+  // Tutor con familia y, si `vincularHijo`, un hijo sin cuenta en `equipoId`.
+  async function peticionComoTutor(equipoId: string, body: (hijoId: string) => unknown, vincularHijo = true) {
+    const tutorId = await crearPerfilDePrueba(`tutor-580-${randomUUID()}@test.local`, { rol: 'tutor' })
+    limpieza.usuario(tutorId)
+    const { data: tutor } = await admin.from('usuarios').select('persona_id').eq('id', tutorId).single()
+    const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    familias.push(familia!.id)
+    await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
+
+    const { data: hijo } = await admin
+      .from('personas')
+      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .select('id')
+      .single()
+    limpieza.persona(hijo!.id)
+    await admin.from('equipo_deportistas').insert({ persona_id: hijo!.id, equipo_id: equipoId })
+    if (vincularHijo) await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo!.id })
+
+    const token = await crearSesion(tutorId)
+    const request = new Request('http://localhost/api/deportistas/asistencia', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body(hijo!.id)),
+    })
+    const response = await almacenCookiePeticion.run(construirCookieSesion(token), () => POST(request))
+    return { response, hijoId: hijo!.id as string, tutorId }
+  }
+
+  it('confirma la asistencia de un hijo vinculado', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+
+    const { response, hijoId, tutorId } = await peticionComoTutor(equipoId, (deportistaId) => ({ eventoId, estado: 'confirmado', deportistaId }))
+
+    expect(response.status).toBe(200)
+    const { data: fila } = await admin
+      .from('asistencias_evento')
+      .select('deportista_id, respondido_por')
+      .eq('evento_id', eventoId)
+      .maybeSingle()
+    expect(fila).toEqual({ deportista_id: hijoId, respondido_por: tutorId })
+  })
+
+  it('no puede responder por un deportista que no es de su familia', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+
+    const { response } = await peticionComoTutor(equipoId, (deportistaId) => ({ eventoId, estado: 'confirmado', deportistaId }), false)
+
+    expect(response.status).toBe(403)
+  })
+
+  it('rechaza un deportistaId que no es un uuid', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const eventoId = await crearEventoDePrueba(equipoId)
+
+    const { response } = await peticionComoTutor(equipoId, () => ({ eventoId, estado: 'confirmado', deportistaId: 'no-es-un-uuid' }))
+
+    expect(response.status).toBe(400)
+  })
+})

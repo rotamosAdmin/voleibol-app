@@ -114,8 +114,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   de 14 se da de alta **sin cuenta** (no puede tenerla). Al cumplir 14,
   "Crear cuenta" en su ficha de Admin. La asistencia cuelga de la persona,
   no de la cuenta, así que un deportista sin cuenta sale en las listas de
-  asistencia del entrenador; todavía no puede responderla nadie por él
-  (el tutor, #580)
+  asistencia del entrenador; la responde su tutor desde `/familia`
+  (feature #580)
 - Login propio (solo deportistas con cuenta, es decir, de 14 años o más,
   salvo las cuentas creadas antes de la #579)
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
@@ -508,6 +508,18 @@ disponible bajo la cabecera de la tarjeta.
   desde `horarios_planificados` con superposición de `eventos`/`sesiones`
 - Vista de inicio con doble rol (tutor + deportista a la vez): ver nota de la
   issue #305 en "Rol deportista" — mismas tabs, misma regla de aterrizaje
+- Confirmación de asistencia por los hijos (feature #580, épica #572): en
+  `/familia`, bajo los equipos de cada hijo, "Próximo entrenamiento",
+  "Próximo partido", "Su semana" y "Próximos partidos" — las mismas
+  tarjetas y modales de Deportista, con su "¿Asistirás?", que responden por
+  ese hijo (de cualquier edad, tenga o no cuenta propia). El deportista de 14
+  o más con cuenta sigue pudiendo responder él mismo; vale la última
+  respuesta. `POST /api/deportistas/asistencia` acepta `deportistaId`
+  (`personas.id`) y comprueba en código que es el propio llamante o un hijo
+  de su familia, y que tiene alta activa en el equipo del evento.
+  `asistencias_evento.respondido_por` guarda la cuenta que respondió (tutor
+  o deportista). Una sola semana (`?semana=`) para todos los hijos de la
+  página
 
 ### Archivos principales
 
@@ -516,6 +528,8 @@ disponible bajo la cabecera de la tarjeta.
 - `app/familia`
 - `lib/familia/obtenerHijosFamilia.ts`
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/deportista/calendario`)
+- `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` y
+  `app/api/deportistas/asistencia/route.ts` (respuesta por un hijo, #580)
 
 ---
 

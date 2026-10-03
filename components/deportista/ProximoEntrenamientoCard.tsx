@@ -9,6 +9,8 @@ import DetalleProximoEntrenamientoModal from './DetalleProximoEntrenamientoModal
 
 type ProximoEntrenamientoCardProps = {
   entrenamiento: ProximoEntrenamientoDeportista
+  /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
+  deportistaId?: string
 }
 
 /**
@@ -29,7 +31,7 @@ type ProximoEntrenamientoCardProps = {
  * `registrarRespuestaAsistenciaDeportista` (issue #432) ya soportaba el
  * upsert desde el principio.
  */
-export default function ProximoEntrenamientoCard({ entrenamiento }: ProximoEntrenamientoCardProps) {
+export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId }: ProximoEntrenamientoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
 
@@ -113,6 +115,7 @@ export default function ProximoEntrenamientoCard({ entrenamiento }: ProximoEntre
           entrenamiento={entrenamiento}
           estadoInicial={estadoInicial}
           onCerrar={() => setDetalleAbierto(false)}
+          deportistaId={deportistaId}
         />
       )}
     </>

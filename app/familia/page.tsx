@@ -1,13 +1,91 @@
 import { redirect } from 'next/navigation'
-import { Trophy } from 'lucide-react'
+import { CalendarDays, Trophy } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
+import EmptyState from '@/components/ui/EmptyState'
+import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
+import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
+import MiSemanaNavegable from '@/components/deportista/MiSemanaNavegable'
+import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerHijosFamilia, type HijoFamilia } from '@/lib/familia/obtenerHijosFamilia'
 import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
+import { obtenerProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
+import { obtenerProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
+import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
+import { obtenerCalendarioPartidosDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+
+const PARTIDOS_VISIBLES_TARJETA = 2
+
+type Semana = { inicio: string; rangoTexto: string; hrefAnterior: string; hrefSiguiente: string }
+
+/**
+ * Asistencia de un hijo (feature #580, épica #572): el tutor responde por
+ * cualquiera de sus hijos vinculados, tenga o no cuenta propia. Reutiliza
+ * tal cual las tarjetas y modales de Deportista (#435-#439, #444) con
+ * `deportistaId`, que el modal envía a `/api/deportistas/asistencia` — ahí
+ * se comprueba que el hijo pertenece a la familia del tutor. Las lecturas
+ * reciben la persona del hijo para precargar su respuesta, no la del tutor.
+ */
+async function bloqueAsistenciaHijo(hijo: HijoFamilia, usuarioId: string, semana: Semana) {
+  const equipoIds = hijo.equipos.map((e) => e.id)
+  const [proximoEntrenamiento, proximoPartido, { dias }, partidos] = await Promise.all([
+    obtenerProximoEntrenamientoDeportista(equipoIds, usuarioId, hijo.id),
+    obtenerProximoPartidoDeportista(equipoIds, usuarioId, hijo.id),
+    obtenerMiSemanaDeportista(equipoIds, semana.inicio, usuarioId, hijo.id),
+    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, hijo.id),
+  ])
+
+  return (
+    <div className="mt-3 flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {proximoEntrenamiento ? (
+          <ProximoEntrenamientoCard entrenamiento={proximoEntrenamiento} deportistaId={hijo.id} />
+        ) : (
+          <EmptyState
+            compacta
+            icono={<CalendarDays size={32} className="text-club" aria-hidden="true" />}
+            titulo="Sin próximo entrenamiento"
+            descripcion="No hay ningún entrenamiento programado."
+          />
+        )}
+        {proximoPartido ? (
+          <ProximoPartidoCard partido={proximoPartido} deportistaId={hijo.id} />
+        ) : (
+          <EmptyState
+            compacta
+            icono={<Trophy size={32} className="text-club" aria-hidden="true" />}
+            titulo="Sin próximo partido"
+            descripcion="No hay ningún partido programado."
+          />
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <MiSemanaNavegable
+          dias={dias}
+          rangoTexto={semana.rangoTexto}
+          hrefAnterior={semana.hrefAnterior}
+          hrefSiguiente={semana.hrefSiguiente}
+          titulo="Su semana"
+          deportistaId={hijo.id}
+        />
+        <CalendarioPartidosCard
+          partidos={partidos}
+          titulo="Próximos partidos"
+          icono={<Trophy size={22} strokeWidth={1.75} aria-hidden="true" />}
+          limite={PARTIDOS_VISIBLES_TARJETA}
+          filasMinimas={PARTIDOS_VISIBLES_TARJETA}
+          deportistaId={hijo.id}
+        />
+      </div>
+    </div>
+  )
+}
 
 async function bloqueClasificacionHijo(hijo: HijoFamilia, usuarioId: string) {
   const clasificaciones = await obtenerClasificaciones(
@@ -36,7 +114,12 @@ async function bloqueClasificacionHijo(hijo: HijoFamilia, usuarioId: string) {
   )
 }
 
-export default async function PaginaFamilia() {
+export default async function PaginaFamilia({
+  searchParams = Promise.resolve({}),
+}: {
+  searchParams?: Promise<{ semana?: string }>
+} = {}) {
+  const sp = await searchParams
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
@@ -44,7 +127,25 @@ export default async function PaginaFamilia() {
   if (!identidad) redirect('/login')
 
   const hijos = await obtenerHijosFamilia(identidad.personaId)
-  const bloquesClasificacion = await Promise.all(hijos.map((hijo) => bloqueClasificacionHijo(hijo, usuarioId)))
+
+  // Misma navegación por `?semana=` que el dashboard de Deportista: una sola
+  // semana para todos los hijos de la página.
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const inicioSemana = sp.semana || lunesDeLaSemana(hoy)
+  const finSemana = sumarDias(inicioSemana, 6)
+  const semana: Semana = {
+    inicio: inicioSemana,
+    rangoTexto:
+      `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
+      ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`,
+    hrefAnterior: `/familia?semana=${sumarDias(inicioSemana, -7)}`,
+    hrefSiguiente: `/familia?semana=${sumarDias(inicioSemana, 7)}`,
+  }
+
+  const [bloquesClasificacion, bloquesAsistencia] = await Promise.all([
+    Promise.all(hijos.map((hijo) => bloqueClasificacionHijo(hijo, usuarioId))),
+    Promise.all(hijos.map((hijo) => (hijo.equipos.length > 0 ? bloqueAsistenciaHijo(hijo, usuarioId, semana) : null))),
+  ])
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,6 +178,8 @@ export default async function PaginaFamilia() {
                 ))}
               </div>
             )}
+
+            {bloquesAsistencia[i]}
 
             {bloquesClasificacion[i]}
           </div>

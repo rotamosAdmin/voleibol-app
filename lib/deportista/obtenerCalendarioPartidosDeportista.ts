@@ -35,10 +35,14 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  * competiciones distintas mostraba la misma etiqueta en ambas (ver
  * `lib/clasificacionEquipos.ts#etiquetaTipoPartido`, docs/DESIGN.md
  * §"Deportista (épica #430)").
+ *
+ * Feature #580: `personaDeportistaId`, mismo criterio que en
+ * `obtenerProximoEntrenamientoDeportista`.
  */
 export async function obtenerCalendarioPartidosDeportista(
   equipoIds: string[],
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<PartidoCalendarioDeportista[]> {
   if (equipoIds.length === 0) return []
 
@@ -101,10 +105,10 @@ export async function obtenerCalendarioPartidosDeportista(
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = (select persona_id from usuarios where id = $2)
+       left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
        where e.equipo_id = any($1::uuid[])
        order by e.fecha_hora asc`,
-      [equipoIds, usuarioId ?? null]
+      [equipoIds, usuarioId ?? null, personaDeportistaId ?? null]
     )
 
     return rows.map((p) => ({

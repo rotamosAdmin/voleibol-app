@@ -17,6 +17,10 @@ type MiSemanaCardProps = {
   rangoTexto: string
   onSemanaAnterior: () => void
   onSemanaSiguiente: () => void
+  /** Feature #580: en la vista Familia la semana es la de un hijo, no "Mi semana". */
+  titulo?: string
+  /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
+  deportistaId?: string
 }
 
 /**
@@ -50,7 +54,14 @@ type MiSemanaCardProps = {
  * establecido por `StatusBadge` para su tono `advertencia`
  * (`bg-competicion/20 text-ink`), no una excepción nueva.
  */
-export default function MiSemanaCard({ dias, rangoTexto, onSemanaAnterior, onSemanaSiguiente }: MiSemanaCardProps) {
+export default function MiSemanaCard({
+  dias,
+  rangoTexto,
+  onSemanaAnterior,
+  onSemanaSiguiente,
+  titulo = 'Mi semana',
+  deportistaId,
+}: MiSemanaCardProps) {
   const [entrenamientoAbierto, setEntrenamientoAbierto] = useState<ProximoEntrenamientoDeportista | null>(null)
   const [partidoAbierto, setPartidoAbierto] = useState<ProximoPartidoDeportista | null>(null)
 
@@ -60,7 +71,7 @@ export default function MiSemanaCard({ dias, rangoTexto, onSemanaAnterior, onSem
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex items-center gap-2">
             <CalendarDays size={22} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-            <h3 className="font-body text-base font-bold text-ink">Mi semana</h3>
+            <h3 className="font-body text-base font-bold text-ink">{titulo}</h3>
           </div>
           <WeekSelector
             variante="compacta"
@@ -92,9 +103,15 @@ export default function MiSemanaCard({ dias, rangoTexto, onSemanaAnterior, onSem
       </div>
 
       {entrenamientoAbierto && (
-        <DetalleProximoEntrenamientoModal entrenamiento={entrenamientoAbierto} onCerrar={() => setEntrenamientoAbierto(null)} />
+        <DetalleProximoEntrenamientoModal
+          entrenamiento={entrenamientoAbierto}
+          onCerrar={() => setEntrenamientoAbierto(null)}
+          deportistaId={deportistaId}
+        />
       )}
-      {partidoAbierto && <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />}
+      {partidoAbierto && (
+        <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} deportistaId={deportistaId} />
+      )}
     </>
   )
 }

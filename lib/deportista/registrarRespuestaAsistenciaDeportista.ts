@@ -40,16 +40,30 @@ export type ObjetivoAsistencia = { eventoId: string } | { horarioPlanificadoId: 
  * como deportista. Desde la feature #579, `deportista_id` referencia
  * `personas(id)` (un deportista sin cuenta también tiene asistencia), así que
  * se guarda la persona del llamante y su cuenta en `respondido_por`.
+ *
+ * Feature #580: con `personaDeportistaId`, el llamante responde por esa
+ * persona — él mismo, o un hijo vinculado a su familia (`familia_tutores` →
+ * `familiares_deportista`, mismo JOIN que `obtenerHijosFamilia`), de
+ * cualquier edad y tenga o no cuenta propia. `respondido_por` guarda
+ * entonces la cuenta del tutor, no la del hijo: así queda registrado quién
+ * respondió. La pertenencia al equipo se comprueba siempre sobre la persona
+ * por la que se responde, no sobre el tutor.
  */
 export async function registrarRespuestaAsistenciaDeportista(
   usuarioId: string,
   objetivo: ObjetivoAsistencia,
   estado: EstadoAsistenciaDeportista,
-  motivo: string | null = null
+  motivo: string | null = null,
+  personaDeportistaId: string | null = null
 ): Promise<ResultadoRespuestaAsistencia> {
   const { resultado, incidenciaParaNotificar } = await conTransaccion(async (client) => {
     let eventoId: string
     let incidenciaParaNotificar: string | null = null
+
+    const personaId = await resolverPersonaQueResponde(client, usuarioId, personaDeportistaId)
+    if (!personaId) {
+      return { resultado: { ok: false as const, error: 'No puedes responder por este deportista' }, incidenciaParaNotificar: null }
+    }
 
     if ('eventoId' in objetivo) {
       eventoId = objetivo.eventoId
@@ -65,7 +79,7 @@ export async function registrarRespuestaAsistenciaDeportista(
         [objetivo.horarioPlanificadoId]
       )
       const equipoId = horarioRows[0]?.equipo_id
-      if (!equipoId || !(await perteneceAlEquipo(client, equipoId, usuarioId))) {
+      if (!equipoId || !(await perteneceAlEquipo(client, equipoId, personaId))) {
         return { resultado: { ok: false as const, error: 'No perteneces al equipo de este evento' }, incidenciaParaNotificar: null }
       }
 
@@ -90,14 +104,13 @@ export async function registrarRespuestaAsistenciaDeportista(
       }
     }
 
-    const { rows: autorizacion } = await client.query<{ persona_id: string }>(
-      `select ej.persona_id
+    const { rows: autorizacion } = await client.query(
+      `select 1
          from eventos e
          join equipo_deportistas ej on ej.equipo_id = e.equipo_id
-         join usuarios u on u.persona_id = ej.persona_id
-        where e.id = $1 and u.id = $2 and ej.fecha_baja is null
+        where e.id = $1 and ej.persona_id = $2 and ej.fecha_baja is null
         limit 1`,
-      [eventoId, usuarioId]
+      [eventoId, personaId]
     )
     if (autorizacion.length === 0) {
       return { resultado: { ok: false as const, error: 'No perteneces al equipo de este evento' }, incidenciaParaNotificar: null }
@@ -110,7 +123,7 @@ export async function registrarRespuestaAsistenciaDeportista(
        do update set estado = excluded.estado, motivo = excluded.motivo,
                      respondido_en = excluded.respondido_en, respondido_por = excluded.respondido_por
        returning id, evento_id, estado, motivo, respondido_en`,
-      [eventoId, autorizacion[0].persona_id, estado, motivo, usuarioId]
+      [eventoId, personaId, estado, motivo, usuarioId]
     )
 
     const fila = rows[0]
@@ -140,13 +153,41 @@ export async function registrarRespuestaAsistenciaDeportista(
   return resultado
 }
 
-async function perteneceAlEquipo(client: PoolClient, equipoId: string, usuarioId: string): Promise<boolean> {
+/**
+ * Persona por la que responde el llamante (feature #580): la suya propia sin
+ * `personaDeportistaId`; con él, esa persona solo si es la del llamante o un
+ * hijo de su familia. `null` = no autorizado.
+ */
+async function resolverPersonaQueResponde(
+  client: PoolClient,
+  usuarioId: string,
+  personaDeportistaId: string | null
+): Promise<string | null> {
+  if (!personaDeportistaId) {
+    const { rows } = await client.query<{ persona_id: string }>(`select persona_id from usuarios where id = $1`, [usuarioId])
+    return rows[0]?.persona_id ?? null
+  }
+
+  const { rows } = await client.query(
+    `select 1
+       from usuarios u
+      where u.id = $1
+        and (u.persona_id = $2
+             or exists (select 1
+                          from familia_tutores ft
+                          join familiares_deportista fj on fj.familia_id = ft.familia_id
+                         where ft.persona_id = u.persona_id and fj.persona_deportista_id = $2))`,
+    [usuarioId, personaDeportistaId]
+  )
+  return rows.length > 0 ? personaDeportistaId : null
+}
+
+async function perteneceAlEquipo(client: PoolClient, equipoId: string, personaId: string): Promise<boolean> {
   const { rows } = await client.query(
     `select 1
        from equipo_deportistas ej
-       join usuarios u on u.persona_id = ej.persona_id
-      where ej.equipo_id = $1 and u.id = $2 and ej.fecha_baja is null`,
-    [equipoId, usuarioId]
+      where ej.equipo_id = $1 and ej.persona_id = $2 and ej.fecha_baja is null`,
+    [equipoId, personaId]
   )
   return rows.length > 0
 }

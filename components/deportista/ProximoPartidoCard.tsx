@@ -9,6 +9,8 @@ import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 
 type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
+  /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
+  deportistaId?: string
 }
 
 /**
@@ -34,7 +36,7 @@ type ProximoPartidoCardProps = {
  * #488 (sin mockup propio): con `jornada` conocida, una línea más bajo el
  * lugar (icono `Hash`).
  */
-export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps) {
+export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPartidoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
 
@@ -133,6 +135,7 @@ export default function ProximoPartidoCard({ partido }: ProximoPartidoCardProps)
           partido={partido}
           estadoInicial={estadoInicial}
           onCerrar={() => setDetalleAbierto(false)}
+          deportistaId={deportistaId}
         />
       )}
     </>

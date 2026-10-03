@@ -236,6 +236,28 @@ describe('obtenerProximoPartidoDeportista', () => {
     expect(proximo!.respuestaActual).toEqual({ estado: 'rechazado', motivo: 'Lesión' })
   })
 
+  it('feature #580: con personaDeportistaId devuelve la respuesta de esa persona, no la del usuario conectado', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const tutorId = await crearPerfilDePrueba(`tutor-580-${randomUUID()}@test.local`, { rol: 'tutor' })
+    limpieza.usuario(tutorId)
+    const hijoUsuarioId = await crearDeportistaDePrueba(equipoId)
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    await admin.from('asistencias_evento').insert({
+      evento_id: eventoId,
+      deportista_id: await personaIdDe(hijoUsuarioId),
+      estado: 'confirmado',
+      respondido_en: new Date().toISOString(),
+      respondido_por: tutorId,
+    })
+
+    const delHijo = await obtenerProximoPartidoDeportista([equipoId], tutorId, await personaIdDe(hijoUsuarioId))
+    const delTutor = await obtenerProximoPartidoDeportista([equipoId], tutorId)
+
+    expect(delHijo!.respuestaActual).toEqual({ estado: 'confirmado', motivo: null })
+    expect(delTutor!.respuestaActual).toBeNull()
+  })
+
   it('incluye el tipo de liga y la categoría del equipo (issue #436)', async () => {
     const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado', categoria: 'cadete' })
     const { fechaISO: hoy } = fechaHoyEnZonaClub()

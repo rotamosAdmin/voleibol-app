@@ -32,8 +32,9 @@ Versión del registro: `{{fecha}}`.
 - **Menores (art. 7 LOPDGDD).**
   - Los menores de 14 años **no tienen cuenta**: actúa por ellos su tutor.
     **Implementado** en #579 (alta sin cuenta, fecha de nacimiento
-    obligatoria y cuenta imposible antes de los 14). Que el tutor responda
-    la asistencia por ellos está **previsto** en #580.
+    obligatoria y cuenta imposible antes de los 14). El tutor responde la
+    asistencia por ellos (y por los hijos de 14 o más): **implementado** en
+    #580, queda registrado quién respondió (`respondido_por`).
   - Desde los 14 años pueden tener cuenta propia.
 - **Transferencias internacionales**: ver
   [05-proveedores-subencargados.md](05-proveedores-subencargados.md).

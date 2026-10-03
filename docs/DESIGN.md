@@ -1715,6 +1715,18 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   dejando espacio en blanco al final en vez de encoger, mismo criterio que
   `filasMinimas` en la columna derecha.
 
+### Familia: asistencia de los hijos (feature #580)
+
+Sin mockup propio: la issue pide reutilizar los modales de detalle de
+Deportista con su "¿Asistirás?". En `/familia`, bajo los equipos de cada
+hijo (antes de su bloque de Clasificación), dos filas de 2 columnas en
+desktop (1 en móvil): `ProximoEntrenamientoCard` | `ProximoPartidoCard` y
+`MiSemanaCard` ("Su semana", vía la prop `titulo`) | `CalendarioPartidosCard`
+("Próximos partidos", 2 filas). Son los mismos componentes sin variante
+visual; solo reciben `deportistaId`, que el modal envía para responder por
+ese hijo. Los textos del modal ("¿Asistirás?", "Sí asistiré") se mantienen
+tal cual.
+
 ## Entrenador (épica #506)
 
 Dashboard `app/entrenador/page.tsx` (issue #525), mockup

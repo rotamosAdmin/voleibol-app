@@ -58,10 +58,15 @@ const SEMANAS_VENTANA = 6
  * Ventana de búsqueda de 6 semanas: un equipo sin entrenamientos en ese
  * horizonte (pretemporada, parón) simplemente no tiene "próximo
  * entrenamiento" todavía — se devuelve `null`, no se amplía la ventana.
+ *
+ * Feature #580: `personaDeportistaId` lee la respuesta guardada de esa
+ * persona (un hijo, desde la vista Familia) en vez de la del usuario
+ * conectado; el llamante ya la ha resuelto con `obtenerHijosFamilia`.
  */
 export async function obtenerProximoEntrenamientoDeportista(
   equipoIds: string[],
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<ProximoEntrenamientoDeportista | null> {
   if (equipoIds.length === 0) return null
 
@@ -163,7 +168,7 @@ export async function obtenerProximoEntrenamientoDeportista(
 
   if (!proximo) return null
 
-  const respuestaActual = await obtenerRespuestaActual(proximo.eventoId, usuarioId)
+  const respuestaActual = await obtenerRespuestaActual(proximo.eventoId, usuarioId, personaDeportistaId)
 
   return {
     fecha: proximo.fecha,
@@ -189,7 +194,8 @@ export async function obtenerProximoEntrenamientoDeportista(
  */
 async function obtenerRespuestaActual(
   eventoId: string | null,
-  usuarioId?: string
+  usuarioId?: string,
+  personaDeportistaId?: string
 ): Promise<ProximoEntrenamientoDeportista['respuestaActual']> {
   if (!eventoId || !usuarioId) return null
 
@@ -197,8 +203,8 @@ async function obtenerRespuestaActual(
     const { rows } = await client.query(
       `select estado, motivo
          from asistencias_evento
-        where evento_id = $1 and deportista_id = (select persona_id from usuarios where id = $2)`,
-      [eventoId, usuarioId]
+        where evento_id = $1 and deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))`,
+      [eventoId, usuarioId, personaDeportistaId ?? null]
     )
     if (rows.length === 0 || rows[0].estado === 'pendiente') return null
     return { estado: rows[0].estado, motivo: rows[0].motivo }
