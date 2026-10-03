@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
 import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -49,7 +55,7 @@ async function responderAsistenciaDePrueba(eventoId: string, deportistaId: strin
 
 describe('obtenerResumenAsistenciaEntrenador', () => {
   it('sin equipos, devuelve el resumen a cero sin consultar la base', async () => {
-    expect(await obtenerResumenAsistenciaEntrenador([])).toEqual({
+    expect(await obtenerResumenAsistenciaEntrenador([], usuarioPruebaId)).toEqual({
       confirmadas: 0,
       noAsisten: 0,
       pendientes: 0,
@@ -70,7 +76,7 @@ describe('obtenerResumenAsistenciaEntrenador', () => {
     await responderAsistenciaDePrueba(eventoId, confirmada2, 'confirmado')
     await responderAsistenciaDePrueba(eventoId, rechazada, 'rechazado')
 
-    const resumen = await obtenerResumenAsistenciaEntrenador([equipoId])
+    const resumen = await obtenerResumenAsistenciaEntrenador([equipoId], usuarioPruebaId)
 
     expect(resumen.confirmadas).toBe(2)
     expect(resumen.noAsisten).toBe(1)
@@ -90,7 +96,7 @@ describe('obtenerResumenAsistenciaEntrenador', () => {
     const equipoId = await crearEquipoDePrueba()
     await crearEventoDeHoyDePrueba(equipoId, { estado: 'cancelado' })
 
-    const resumen = await obtenerResumenAsistenciaEntrenador([equipoId])
+    const resumen = await obtenerResumenAsistenciaEntrenador([equipoId], usuarioPruebaId)
 
     expect(resumen.eventos).toHaveLength(0)
   })

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { iniciarSesion } from '@/lib/actions/auth'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { USUARIOS_PRUEBA } from './setup/seedUsuarios'
+import { conTransaccionPropietario } from './setup/conTransaccionPropietario'
 
 describe('usuarios de prueba', () => {
   it('el admin puede iniciar sesión (mecanismo de identidad propia) y su perfil sembrado tiene rol admin', async () => {
@@ -9,7 +9,7 @@ describe('usuarios de prueba', () => {
     const resultado = await iniciarSesion(email, password)
     expect(resultado.ok).toBe(true)
 
-    const rol = await conTransaccion(async (client) => {
+    const rol = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ rol: string }>(
         `select pr.rol
            from usuarios u

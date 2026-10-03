@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import { actualizarEstadoOperacion } from '@/app/admin/operaciones/actions'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -50,7 +50,7 @@ async function crearHorarioDePrueba(equipoId: string, canchaId: string): Promise
 }
 
 async function detectar(): Promise<void> {
-  await conTransaccion((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
+  await conTransaccionSistema((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
 }
 
 async function alertasDelEquipo(equipoId: string): Promise<{ id: string; descripcion: string; area_responsable: string; creador_id: string | null }[]> {

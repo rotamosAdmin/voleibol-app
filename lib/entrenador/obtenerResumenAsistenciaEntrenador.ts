@@ -32,7 +32,7 @@ export type ResumenAsistenciaEntrenador = {
  */
 export async function obtenerResumenAsistenciaEntrenador(
   equipoIds: string[],
-  usuarioId?: string
+  usuarioId: string
 ): Promise<ResumenAsistenciaEntrenador> {
   if (equipoIds.length === 0) return { confirmadas: 0, noAsisten: 0, pendientes: 0, eventos: [] }
 

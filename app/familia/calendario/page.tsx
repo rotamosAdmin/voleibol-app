@@ -25,7 +25,7 @@ export default async function PaginaCalendarioFamilia({
   const identidad = await obtenerIdentidad(usuarioId)
   if (!identidad) redirect('/login')
 
-  const hijos = await obtenerHijosFamilia(identidad.personaId)
+  const hijos = await obtenerHijosFamilia(identidad.personaId, usuarioId)
   // Deduplicado: dos hermanos en el mismo equipo comparten el mismo
   // entrenamiento, no dos tarjetas iguales.
   const equipoIds = [...new Set(hijos.flatMap((h) => h.equipos.map((e) => e.id)))]

@@ -1,6 +1,6 @@
 'use server'
 
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
@@ -23,7 +23,7 @@ export async function registrarPaginaHuerfana(ruta: string): Promise<void> {
   const identidad = usuarioId ? await obtenerIdentidad(usuarioId) : null
   const quien = identidad ? ` (visitada por ${identidad.nombre})` : ''
 
-  await conTransaccion(async (client) => {
+  await conTransaccionSistema(async (client) => {
     if (!(await alertaActiva(client, 'pagina_no_encontrada'))) return
 
     await client.query(

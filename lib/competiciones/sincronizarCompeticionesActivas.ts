@@ -1,4 +1,4 @@
-import { pool } from '@/lib/db/pool'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { CompetitionService, type ResultadoCompetitionService } from './CompetitionService'
 import { construirAdaptador } from './proveedores/construirAdaptador'
 
@@ -12,7 +12,8 @@ type FilaCompeticionActiva = { id: string; adaptador: string }
 /**
  * Sincroniza todas las competiciones activas sin depender de una sesión de
  * admin (issue #491), mismo criterio que `cerrarSesionesVencidas()` (issue
- * #32): `pool.query` directo, pensada para invocarse desde un cron.
+ * #32): camino de sistema (`conTransaccionSistema`, feature #583), pensada
+ * para invocarse desde un cron.
  *
  * "Activa" = proveedor con sincronización real (`activo` y distinto de
  * 'manual', que no tiene nada que sincronizar) y temporada del equipo
@@ -25,8 +26,9 @@ type FilaCompeticionActiva = { id: string; adaptador: string }
  * sincronización manual.
  */
 export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincronizacionMasiva[]> {
-  const { rows } = await pool.query<FilaCompeticionActiva>(
-    `select c.id, pc.adaptador
+  const { rows } = await conTransaccionSistema((client) =>
+    client.query<FilaCompeticionActiva>(
+      `select c.id, pc.adaptador
        from competiciones c
        join proveedores_competicion pc on pc.id = c.proveedor_id
        join equipos e on e.id = c.equipo_id
@@ -34,6 +36,7 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
       where pc.activo = true
         and pc.adaptador <> 'manual'
         and t.cerrada = false`
+    )
   )
 
   return sincronizarFilas(rows)
@@ -47,15 +50,17 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
  * comprueba `es_admin()`/temporada abierta antes de invocarla.
  */
 export async function sincronizarCompeticionesDeTemporada(temporadaId: string): Promise<ResultadoSincronizacionMasiva[]> {
-  const { rows } = await pool.query<FilaCompeticionActiva>(
-    `select c.id, pc.adaptador
+  const { rows } = await conTransaccionSistema((client) =>
+    client.query<FilaCompeticionActiva>(
+      `select c.id, pc.adaptador
        from competiciones c
        join proveedores_competicion pc on pc.id = c.proveedor_id
        join equipos e on e.id = c.equipo_id
       where e.temporada_id = $1
         and pc.activo = true
         and pc.adaptador <> 'manual'`,
-    [temporadaId]
+      [temporadaId]
+    )
   )
 
   return sincronizarFilas(rows)

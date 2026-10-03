@@ -29,7 +29,7 @@ export type MensajeEntrenadorDeportista = {
  */
 export async function obtenerMensajeEntrenadorDeportista(
   equipoIds: string[],
-  usuarioId?: string
+  usuarioId: string
 ): Promise<MensajeEntrenadorDeportista | null> {
   if (equipoIds.length === 0) return null
 

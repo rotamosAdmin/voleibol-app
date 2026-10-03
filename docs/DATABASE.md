@@ -25,7 +25,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 
 | Área | Estado |
 |---|---|
-| RLS | Activo en todas las tablas, pero decorativo para el acceso real de la app desde la techdebt #413 — ver sección "Row Level Security" |
+| RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Políticas por club y rol en las tablas de datos personales; permisiva en el resto — ver sección "Row Level Security" |
 | Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181). Desde la issue #502: login por email o nombre de usuario indistintamente, alta sin email (usuario/contraseña, con contraseña inicial forzada a cambiar en el primer login) y login con Google (OAuth 2.0 propio, sin Supabase Auth) con vinculación automática por email |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
@@ -380,8 +380,9 @@ En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
 `puede_gestionar_personas()` (admin o secretaria) en las policies de
 `personas`, `datos_federativos_persona` (#582), `usuarios`, `persona_roles`,
 `familias`, `familia_tutores` y `familiares_deportista`; en `persona_roles`, la secretaria no puede escribir
-filas `admin`/`secretaria`. Hoy esas policies no se aplican (la app conecta
-como dueña de las tablas, techdebt #583): la barrera real es el código.
+filas `admin`/`secretaria`. Desde la feature #583 se aplican de verdad, y
+además por club (ver "Row Level Security"); el código sigue comprobando
+los permisos por su cuenta.
 
 ### Secretaria
 
@@ -437,22 +438,73 @@ Puede (issue #251):
 
 ## Row Level Security
 
-**Estado:** Activo en todas las tablas — pero ya no es la barrera de
-seguridad efectiva de la aplicación. Desde la techdebt #413 (que cerró la
-migración a `pg` directo arrancada en la #149/#151/#173, épica #119), el
-100% del acceso a datos desde `app/`/`lib/` pasa por `lib/db/`: cero
-llamadas reales a `supabase.from()` o `.rpc()` quedan en el código de la
-aplicación (solo Storage, ver más abajo, sigue pasando por el SDK). Como esa
-conexión corre como dueño de las tablas (detalle más abajo), ninguna policy
-`CREATE POLICY` de `docs/schema.sql` se evalúa hoy en un camino real de la
-app — la barrera activa es el código (`es_admin()`, `obtenerUsuarioActual()`,
-comprobaciones dentro de cada Server Action/Route Handler y de cada función
-`SECURITY DEFINER`). Las ~40 policies detalladas por rol que siguen en
-`docs/schema.sql` no son dead code a eliminar sin más: documentan la
-intención de acceso por rol y seguirían protegiendo a un cliente PostgREST
-real (Supabase Studio con rol `authenticated`/`anon`, herramientas de
-administración) si alguna vez volviera a usarse — pero no puede asumirse que
-protegen nada del tráfico real de la aplicación.
+**Estado (feature #583):** RLS real. El 100% del acceso a datos desde
+`app/`/`lib/` pasa por `lib/db/` (techdebt #413; solo Storage sigue por el
+SDK de Supabase), y `lib/db/pool.ts` conecta con el rol `app_voleibol`
+(`DATABASE_URL_APP`): no es dueño de las tablas ni tiene `BYPASSRLS`, así
+que todas las políticas se le aplican. Las migraciones siguen corriendo como
+`postgres` (`DATABASE_URL`), igual que las funciones `SECURITY DEFINER`,
+que por eso siguen saltándose el RLS — a propósito. No se usa `FORCE ROW
+LEVEL SECURITY`: solo afecta al dueño, que es justo quien debe saltárselo.
+
+Rol `app_voleibol` (migración `1791063011561_583-rls-real`): se crea sin
+`LOGIN` ni contraseña (la contraseña nunca va en una migración) y se activa a
+mano en cada entorno — ver docs/CI.md. Tiene `SELECT/INSERT/UPDATE/DELETE`
+en todas las tablas de `public` salvo `pgmigrations`, y `EXECUTE` en todas
+las funciones; los `ALTER DEFAULT PRIVILEGES` de esa migración se lo dan
+también a las tablas y funciones que creen migraciones futuras.
+
+**Identidad de cada transacción** (`lib/db/conTransaccion.ts`):
+
+- `conTransaccion(fn, usuarioId)` — usuario con sesión; `usuarioId` es
+  obligatorio. Fija `app.current_user_id`, que las políticas leen con
+  `app_current_user_id()`.
+- `conTransaccionSistema(fn)` — proceso sin usuario: login, sesión y tokens
+  (`lib/auth/`), crons (`cerrarSesionesVencidas`, sincronización de
+  competiciones), avisos por email (`notificarIncidencia.ts`), alertas y
+  datos públicos (`club.ts`, `textosLegales.ts`). Fija `app.contexto =
+  'sistema'`, que las políticas aceptan con `app_es_sistema()`. Es el
+  único camino sin usuario: no usarlo donde haya alguien identificado.
+
+**Alcance:** políticas reales por club y rol solo en las tablas de datos
+personales (`personas`, `usuarios`, `persona_roles`,
+`datos_federativos_persona`, `familias`, `familia_tutores`,
+`familiares_deportista`, `aceptaciones_textos_legales`). El resto de tablas
+con RLS tiene una política permisiva `"Acceso de la aplicación (RLS real
+pendiente)"` (`TO app_voleibol USING (true)`), que conserva el
+comportamiento anterior; extenderlo está pendiente en docs/TODO.md. La
+auditoría (#584) llegará con su propia tabla.
+
+Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
+
+| Tabla | Ver | Escribir |
+|-------|-----|----------|
+| `personas` | Cualquier usuario, las de su club | Admin/secretaría de su club |
+| `usuarios` | Cualquier usuario, los de su club (y la propia fila) | Admin/secretaría de su club; cada uno, su propia fila (`UPDATE`) |
+| `persona_roles` | Cualquier usuario, los de su club | Admin de su club; secretaría, salvo filas `admin`/`secretaria` |
+| `datos_federativos_persona` | La propia persona; admin/secretaría de su club | Admin/secretaría de su club |
+| `familias`, `familia_tutores`, `familiares_deportista` | Cualquier usuario, las de su club | Admin/secretaría de su club |
+| `aceptaciones_textos_legales` | Los propios; admin/secretaría, los de su club | Cada uno, los suyos (`INSERT`); sin `UPDATE`/`DELETE` |
+
+El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
+`persona_es_de_mi_club()` y `familia_es_de_mi_club()` completan las
+funciones de apoyo. Son `SECURITY DEFINER` para que una política no vuelva a
+pasar por las políticas de `usuarios`/`personas`. La lectura es por club y
+no por rol porque las pantallas de todos los roles muestran nombres de
+compañeros, entrenadores y tutores; lo que el rol no debe ver (DNI, datos de
+contacto) lo limitan la tabla aparte (#582) y la matriz de permisos del
+código (#581).
+
+**Data API (PostgREST):** la app no la usa. En Producción se desactiva en el
+panel de Supabase; en local se mantiene activa solo porque los tests
+siembran datos con el cliente `service_role` (`admin.from(...)`). `anon` y
+`authenticated` no tienen ninguna política en las tablas sensibles.
+
+**Regresión:** `tests/rpc/rlsReal.test.ts` comprueba por rol y por club, y
+que toda tabla con RLS tenga alguna política para `app_voleibol` (una tabla
+nueva con RLS y sin política sería invisible para la app). Los tests siembran
+y limpian con la conexión de dueño (`tests/setup/conTransaccionPropietario.ts`),
+nunca ejercitan el código de la app con ella.
 
 `sesiones_autenticacion`, `tokens_credencial` e `historial_cierres_automaticos`
 son de uso exclusivo del driver Postgres directo (`lib/db/`), que corre como
@@ -484,17 +536,12 @@ aún. Las policies reales (quién puede ver/editar qué) llegan con esas
 issues; hasta entonces, deny-all explícito en vez de dejarlas sin ninguna
 policy.
 
-**RLS es decorativo sobre la conexión de `lib/db/` (decisión explícita,
-issue #181, cierre de la épica #120):** como esa conexión corre como dueño
-de las tablas, ninguna policy la afecta nunca, ni siquiera en tablas que sí
-tienen policies activas para PostgREST/`anon`/`authenticated`. Se decidió
-conscientemente no cambiar esto (p. ej. con `FORCE ROW LEVEL SECURITY` + un
-rol de aplicación no propietario) porque cada punto de escritura de la app
-ya lleva su propio chequeo explícito de permisos en código desde la
-techdebt #151 en adelante (`es_admin()`, comprobación de propiedad/pertenencia,
-`puede_reportar_incidencia()`, etc.) — pero eso significa que **esa
-comprobación explícita es la única red de seguridad real** para cualquier
-escritura (o lectura sensible) que pase por `lib/db/`.
+**Antes de la #583** el RLS era decorativo sobre `lib/db/` (decisión de la
+issue #181, cierre de la épica #120): la app conectaba como dueña de las
+tablas y la única barrera era el código. Esa decisión queda sustituida por la
+de la #583, pero la comprobación explícita en código sigue siendo
+obligatoria: es la única barrera en las tablas con la política permisiva, y
+la primera en las sensibles.
 
 Principios:
 
@@ -503,10 +550,16 @@ Principios:
 - El código nunca debe asumir permisos implícitos.
 - Toda Server Action/Route Handler que escriba (o lea algo sensible) vía
   `lib/db/conTransaccion()` debe comprobar por sí misma quién puede hacer
-  qué — nunca asumir que RLS la protege, porque para esta conexión no lo
-  hace. Si una tabla tiene una policy pensada para "solo el admin" o "solo
-  el propio usuario", esa misma condición debe replicarse explícitamente en
-  el código antes de escribir.
+  qué — el RLS es una segunda barrera (y en las tablas con la política
+  permisiva, ninguna). Si una tabla tiene una policy pensada para "solo el
+  admin" o "solo el propio usuario", esa misma condición debe replicarse
+  explícitamente en el código antes de escribir.
+- Tabla nueva: `ENABLE ROW LEVEL SECURITY` y, en la misma migración, una
+  política para `app_voleibol` (real si guarda datos personales; si no, la
+  permisiva). Sin política, la app no la ve.
+- Nombres de política de 63 caracteres como máximo: Postgres trunca los
+  identificadores más largos sin error (dos políticas de la #583 quedaron
+  cortadas y se renombraron en `1791064015111_583-renombrar-politicas-largas`).
 
 **GRANT EXECUTE en funciones RPC (issue #308, avisos Supabase):** por
 defecto Supabase concede `EXECUTE` a `anon` y `authenticated` en toda
@@ -585,7 +638,8 @@ red de seguridad real. Desde la issue #336, una cuarta policy de INSERT
 'alerta'`: a diferencia de las otras tres, no la crea ninguna persona —
 exige `creador_id IS NULL` en vez de comprobar ningún rol, ya que la
 inserta el propio sistema (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`,
-corriendo por `lib/db/`, sin sujeción real a RLS, igual que el resto). Desde
+corriendo por `lib/db/`; `operaciones` tiene la política permisiva de la
+#583, así que estas policies no la limitan). Desde
 la issue #310, `lib/operaciones/registrarPaginaHuerfana.ts` reutiliza la
 misma policy y el mismo criterio (`creador_id IS NULL`) para una segunda
 alerta generada por el sistema — no crea policy propia, ya la cubre la de
@@ -599,10 +653,9 @@ resto de funciones de escritura — no pasan por estas policies;
 `crearSolicitud()` del issue #335, `detectarAlertasEntrenamientoInsuficiente()`
 del issue #336 y `registrarPaginaHuerfana()` del issue #310 tampoco, escriben
 vía `lib/db/`) y se lee
-(`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Sigue
-siendo tan decorativa como el resto de `lib/db/`: nada de esto pasa por
-PostgREST todavía, así que estas policies no han sido ejercitadas de
-verdad por ningún cliente autenticado.
+(`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Desde la
+#583 la app conecta con `app_voleibol`, pero `operaciones` tiene la política
+permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 
 ---
 

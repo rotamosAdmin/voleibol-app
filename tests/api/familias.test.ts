@@ -7,8 +7,8 @@ import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 // `familias`/`personas sin usuario` no tienen un `crearXDePrueba()` en
@@ -196,7 +196,7 @@ describe('POST /api/familias', () => {
       .eq('persona_id', deportistaPersona!.persona_id)
       .single()
     limpiezaExtra.push(() =>
-      conTransaccion((client) => client.query('delete from familias where id = $1', [tutorLink!.familia_id]))
+      conTransaccionPropietario((client) => client.query('delete from familias where id = $1', [tutorLink!.familia_id]))
     )
     expect(tutorLink?.es_contacto_principal).toBe(true)
   })
@@ -205,7 +205,7 @@ describe('POST /api/familias', () => {
     const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()
 
-    const personaSinUsuarioId = await conTransaccion(async (client) => {
+    const personaSinUsuarioId = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ id: string }>(
         'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
         [`Sin usuario ${randomUUID()}`]
@@ -213,7 +213,7 @@ describe('POST /api/familias', () => {
       return rows[0].id
     })
     limpiezaExtra.push(() =>
-      conTransaccion((client) => client.query('delete from personas where id = $1', [personaSinUsuarioId]))
+      conTransaccionPropietario((client) => client.query('delete from personas where id = $1', [personaSinUsuarioId]))
     )
 
     const response = await peticionComo('admin', POST, {

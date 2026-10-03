@@ -8,10 +8,10 @@ import {
   NOMBRE_COOKIE_SESION,
 } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // crearSesion() no depende de que cookies().set() tenga efecto observable (el
 // mock de tests/setup/mockNextHeaders.ts lo ignora), así que se llama fuera
@@ -52,7 +52,7 @@ describe('crearSesion / buscarSesionPorToken / destruirSesion', () => {
     const perfilId = await crearPerfilDePrueba('sesion-expirada')
     const tokenHash = hashToken(randomUUID())
 
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query(
         `insert into sesiones_autenticacion (token_hash, usuario_id, expira_en)
          values ($1, $2, now() - interval '1 day')`,

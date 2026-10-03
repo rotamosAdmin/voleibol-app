@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -45,7 +51,7 @@ describe('obtenerSemanaEntrenamientos', () => {
       vigente_desde: '2020-01-01',
     })
 
-    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioDeEstaSemana())
+    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioDeEstaSemana(), usuarioPruebaId)
 
     expect(error).toBeNull()
     expect(contieneTexto(dias, nombreEquipo)).toBe(true)
@@ -69,7 +75,7 @@ describe('obtenerSemanaEntrenamientos', () => {
       vigente_desde: '2020-01-01',
     })
 
-    const { dias } = await obtenerSemanaEntrenamientos([equipoPropio], inicioDeEstaSemana())
+    const { dias } = await obtenerSemanaEntrenamientos([equipoPropio], inicioDeEstaSemana(), usuarioPruebaId)
 
     expect(contieneTexto(dias, nombreAjeno)).toBe(false)
   })
@@ -113,13 +119,13 @@ describe('obtenerSemanaEntrenamientos', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'cancelada' })
 
-    const { dias } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana)
+    const { dias } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(contieneTexto(dias, 'Material insuficiente')).toBe(true)
   })
 
   it('sin equipos, no consulta nada y devuelve la semana vacía', async () => {
-    const { dias, error } = await obtenerSemanaEntrenamientos([], inicioDeEstaSemana())
+    const { dias, error } = await obtenerSemanaEntrenamientos([], inicioDeEstaSemana(), usuarioPruebaId)
 
     expect(dias).toEqual([])
     expect(error).toBeNull()
@@ -148,7 +154,7 @@ describe('obtenerSemanaEntrenamientos', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
 
-    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana)
+    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(error).toBeNull()
     expect(contieneTexto(dias, nombreEquipo)).toBe(true)
@@ -179,7 +185,7 @@ describe('obtenerSemanaEntrenamientos', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
 
-    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana)
+    const { dias, error } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(error).toBeNull()
     expect(contieneTexto(dias, nombreEquipo)).toBe(true)

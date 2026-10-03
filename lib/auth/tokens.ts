@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
 
 export type TipoTokenCredencial = 'recuperacion' | 'invitacion'
@@ -16,7 +16,7 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_MS[tipo])
 
-  await conTransaccion(async (client) => {
+  await conTransaccionSistema(async (client) => {
     await client.query(
       'insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, $2, $3, $4)',
       [perfilId, tipo, hashToken(token), expiraEn]
@@ -32,7 +32,7 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
 // (el segundo no encuentra ninguna fila que cumpla usado_en is null).
 // Devuelve el usuario_id del token, o null si no es válido.
 export async function consumirToken(token: string, tipo: TipoTokenCredencial): Promise<string | null> {
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ usuario_id: string }>(
       `update tokens_credencial
           set usado_en = now()

@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMensajeEntrenadorDeportista } from '@/lib/deportista/obtenerMensajeEntrenadorDeportista'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -48,7 +54,7 @@ async function crearMensajeDePrueba(opciones: {
 
 describe('obtenerMensajeEntrenadorDeportista', () => {
   it('sin equipoIds, devuelve null sin consultar', async () => {
-    expect(await obtenerMensajeEntrenadorDeportista([])).toBeNull()
+    expect(await obtenerMensajeEntrenadorDeportista([], usuarioPruebaId)).toBeNull()
   })
 
   it('devuelve el mensaje activo y vigente más reciente entre los equipos del deportista', async () => {
@@ -60,7 +66,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     await crearMensajeDePrueba({ equipoId: equipoAntiguo, titulo: 'Antiguo', publicadoEn: new Date(Date.now() - 60_000).toISOString() })
     await crearMensajeDePrueba({ equipoId: equipoReciente, titulo: 'Reciente', publicadoEn: new Date().toISOString() })
 
-    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoAntiguo, equipoReciente])
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoAntiguo, equipoReciente], usuarioPruebaId)
 
     expect(mensaje?.titulo).toBe('Reciente')
   })
@@ -69,7 +75,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     const equipoId = await crearEquipoDePrueba()
     await crearMensajeDePrueba({ equipoId, activo: false })
 
-    expect(await obtenerMensajeEntrenadorDeportista([equipoId])).toBeNull()
+    expect(await obtenerMensajeEntrenadorDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
   it('un mensaje ya expirado no aparece', async () => {
@@ -80,14 +86,14 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
       expiraEn: new Date(Date.now() - 60_000).toISOString(),
     })
 
-    expect(await obtenerMensajeEntrenadorDeportista([equipoId])).toBeNull()
+    expect(await obtenerMensajeEntrenadorDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
   it('un mensaje sin expira_en sigue vigente', async () => {
     const equipoId = await crearEquipoDePrueba()
     await crearMensajeDePrueba({ equipoId, titulo: 'Sin caducidad', expiraEn: null })
 
-    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioPruebaId)
     expect(mensaje?.titulo).toBe('Sin caducidad')
   })
 
@@ -100,7 +106,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     limpieza.usuario(entrenadorId)
     await crearMensajeDePrueba({ equipoId, entrenadorId })
 
-    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId])
+    const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioPruebaId)
     expect(mensaje?.entrenadorNombre).toBe('Entrenador de prueba')
   })
 
@@ -109,7 +115,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     const equipoAjeno = await crearEquipoDePrueba()
     await crearMensajeDePrueba({ equipoId: equipoAjeno })
 
-    expect(await obtenerMensajeEntrenadorDeportista([equipoPropio])).toBeNull()
+    expect(await obtenerMensajeEntrenadorDeportista([equipoPropio], usuarioPruebaId)).toBeNull()
   })
 
   it('leido es false sin marca de lectura del usuario', async () => {

@@ -1,6 +1,6 @@
 'use server'
 
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
 import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
@@ -34,7 +34,7 @@ export async function iniciarSesion(
 ): Promise<ResultadoAuth> {
   // Un único campo acepta email o nombre de usuario (issue #502, mockup
   // public/Mocks/Login/Login.png) — se prueban ambas columnas a la vez.
-  const perfil = await conTransaccion(async (client) => {
+  const perfil = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
       'select id, password_hash from usuarios where email ilike $1 or username ilike $1 limit 1',
       [identificador.trim()]

@@ -23,7 +23,7 @@ export type FichaDeportista = {
  * (`obtenerIdentidad()`), nunca de un dato ajeno — no hace falta ninguna
  * comprobación de permisos adicional (lectura de los propios datos).
  */
-export async function obtenerFichaDeportista(personaId: string): Promise<FichaDeportista | null> {
+export async function obtenerFichaDeportista(personaId: string, usuarioId: string): Promise<FichaDeportista | null> {
   return conTransaccion(async (client) => {
     const { rows: personaRows } = await client.query<{ nombre: string; fecha_nacimiento: string | null }>(
       'select nombre, fecha_nacimiento from personas where id = $1',
@@ -57,5 +57,5 @@ export async function obtenerFichaDeportista(personaId: string): Promise<FichaDe
         genero: fila.genero,
       })),
     }
-  })
+  }, usuarioId)
 }

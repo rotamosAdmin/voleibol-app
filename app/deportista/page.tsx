@@ -76,7 +76,7 @@ export default async function PaginaDeportista({
   const identidad = await obtenerIdentidad(usuarioId)
   if (!identidad) redirect('/login')
 
-  const ficha = await obtenerFichaDeportista(identidad.personaId)
+  const ficha = await obtenerFichaDeportista(identidad.personaId, usuarioId)
   if (!ficha) redirect('/login')
 
   const equipoIds = ficha.equipos.map((e) => e.id)

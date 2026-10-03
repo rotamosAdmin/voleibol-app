@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
@@ -59,7 +59,7 @@ export async function proxy(request: NextRequest) {
     }, usuarioId)
 
     if (perfil && !perfil.activo) {
-      await conTransaccion(async (client) => {
+      await conTransaccionSistema(async (client) => {
         await client.query('delete from sesiones_autenticacion where token_hash = $1', [hashToken(token!)])
       })
       const response = NextResponse.redirect(new URL('/login', request.url))

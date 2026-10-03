@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -60,18 +66,18 @@ async function insertarFilaClasificacion(
 
 describe('obtenerClasificaciones', () => {
   it('sin equipoIds, devuelve la lista vacía sin consultar', async () => {
-    expect(await obtenerClasificaciones([])).toEqual([])
+    expect(await obtenerClasificaciones([], usuarioPruebaId)).toEqual([])
   })
 
   it('un equipo sin competición enlazada no genera ninguna entrada', async () => {
     const equipoId = await crearEquipoDePrueba()
-    expect(await obtenerClasificaciones([equipoId])).toEqual([])
+    expect(await obtenerClasificaciones([equipoId], usuarioPruebaId)).toEqual([])
   })
 
   it('una competición sin clasificación sincronizada todavía no genera entrada', async () => {
     const equipoId = await crearEquipoDePrueba()
     await crearCompeticionDePrueba(equipoId)
-    expect(await obtenerClasificaciones([equipoId])).toEqual([])
+    expect(await obtenerClasificaciones([equipoId], usuarioPruebaId)).toEqual([])
   })
 
   it('devuelve las filas ordenadas por posición, con la etiqueta de la competición', async () => {
@@ -80,7 +86,7 @@ describe('obtenerClasificaciones', () => {
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Segundo', equipoId: null, posicion: 2, puntos: 8 })
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Primero', equipoId, posicion: 1, puntos: 10 })
 
-    const resultado = await obtenerClasificaciones([equipoId])
+    const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
 
     expect(resultado).toHaveLength(1)
     expect(resultado[0].equipoId).toBe(equipoId)
@@ -98,7 +104,7 @@ describe('obtenerClasificaciones', () => {
     const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba', tipoCompeticion: 'Federadas' })
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Primero', equipoId, posicion: 1, puntos: 10 })
 
-    const resultado = await obtenerClasificaciones([equipoId])
+    const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
 
     expect(resultado[0].competicionEtiqueta).toBe('Federadas · Liga de prueba')
   })
@@ -111,7 +117,7 @@ describe('obtenerClasificaciones', () => {
     await insertarFilaClasificacion(competicionA, { equipoNombre: 'Equipo A', equipoId: equipoA, posicion: 1, puntos: 10 })
     await insertarFilaClasificacion(competicionB, { equipoNombre: 'Equipo B', equipoId: equipoB, posicion: 3, puntos: 4 })
 
-    const resultado = await obtenerClasificaciones([equipoA, equipoB])
+    const resultado = await obtenerClasificaciones([equipoA, equipoB], usuarioPruebaId)
 
     expect(resultado.map((c) => c.equipoId).sort()).toEqual([equipoA, equipoB].sort())
   })
@@ -126,7 +132,7 @@ describe('obtenerClasificaciones', () => {
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Con escudo', posicion: 1, puntos: 10, clubIdExterno: '21' })
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Sin escudo', posicion: 2, puntos: 8 })
 
-    const resultado = await obtenerClasificaciones([equipoId])
+    const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
 
     const filas = resultado[0].filas
     expect(filas.find((f) => f.equipoNombre === 'Con escudo')?.clubIdExterno).toBe('21')
@@ -140,7 +146,7 @@ describe('obtenerClasificaciones', () => {
     const competicionId = await crearCompeticionDePrueba(equipoId)
     await insertarFilaClasificacion(competicionId, { equipoNombre: 'Fila', posicion: 1, puntos: 10 })
 
-    const resultado = await obtenerClasificaciones([equipoId])
+    const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
 
     expect(resultado[0].filas[0].proveedorCode).toBe('manual')
   })

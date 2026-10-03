@@ -32,7 +32,7 @@ export type DashboardDeportista = {
  * rutas separadas de `/deportista`.
  */
 export async function obtenerDashboardDeportista(usuarioId: string, personaId: string): Promise<DashboardDeportista | null> {
-  const ficha = await obtenerFichaDeportista(personaId)
+  const ficha = await obtenerFichaDeportista(personaId, usuarioId)
   if (!ficha) return null
 
   const equipoIds = ficha.equipos.map((e) => e.id)

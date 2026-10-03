@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { crearToken, consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { crearPerfilDePrueba as crearPerfilDePruebaBase } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -39,7 +39,7 @@ describe('consumirToken', () => {
     const perfilId = await crearPerfilDePrueba('token-expirado')
     const tokenPlano = randomUUID()
 
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query(
         `insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en)
          values ($1, 'recuperacion', $2, now() - interval '1 hour')`,

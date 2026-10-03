@@ -1,11 +1,14 @@
 import type { PoolClient } from 'pg'
-import { pool } from '@/lib/db/pool'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import type { CompeticionCatalogoDTO, CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
+
+// Feature #583: la sincronización corre en nombre del admin que la lanza o,
+// desde el cron, por el camino de sistema.
+type EjecutorTransaccion = <T>(fn: (client: PoolClient) => Promise<T>) => Promise<T>
 
 export type ResultadoCompetitionService = { ok: true } | { ok: false; error: string }
 export type ResultadoBusquedaCatalogo = { ok: true; competicion: CompeticionCatalogoDTO } | { ok: false; error: string }
@@ -145,30 +148,33 @@ export class CompetitionService {
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (!previo.competicion) return { ok: false, error: 'La competición no existe.' }
-    return this.ejecutarSincronizacion(previo.competicion, usuarioId)
+    return this.ejecutarSincronizacion(previo.competicion, (fn) => conTransaccion(fn, usuarioId))
   }
 
   /**
    * Misma sincronización que `sincronizarCompeticion()`, sin la comprobación
    * de sesión/admin (issue #491, job de actualización masiva sin sesión de
    * admin, mismo criterio que `cerrarSesionesVencidas()` — issue #32): lee la
-   * competición con `pool.query` directo, igual que ese cron. Pensada para
+   * competición por el camino de sistema (`conTransaccionSistema`, feature
+   * #583), igual que ese cron. Pensada para
    * invocarse desde `sincronizarCompeticionesActivas()`, nunca desde una
    * pantalla con usuario autenticado.
    */
   async sincronizarSinSesion(competicionId: string): Promise<ResultadoCompetitionService> {
-    const { rows } = await pool.query<FilaCompeticion>(
-      'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
-      [competicionId]
-    )
-    const competicion = rows[0]
+    const competicion = await conTransaccionSistema(async (client) => {
+      const { rows } = await client.query<FilaCompeticion>(
+        'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
+        [competicionId]
+      )
+      return rows[0]
+    })
     if (!competicion) return { ok: false, error: 'La competición no existe.' }
-    return this.ejecutarSincronizacion(competicion)
+    return this.ejecutarSincronizacion(competicion, conTransaccionSistema)
   }
 
   private async ejecutarSincronizacion(
     competicion: FilaCompeticion,
-    usuarioId?: string
+    enTransaccion: EjecutorTransaccion
   ): Promise<ResultadoCompetitionService> {
     const competicionId = competicion.id
     const ref: CompetitionRef = {
@@ -183,7 +189,7 @@ export class CompetitionService {
         this.provider.getStandings(ref),
       ])
 
-      const conflictos = await conTransaccion(async (client) => {
+      const conflictos = await enTransaccion(async (client) => {
         for (const fixture of fixtures) {
           const { rows: existentes } = await client.query<{ id: string; evento_id: string }>(
             'select id, evento_id from partidos where competicion_id = $1 and external_id = $2',
@@ -368,14 +374,14 @@ export class CompetitionService {
         // equipo y los cambios de fecha/estado recalculan los solapes de
         // entrenador (triggers en BD) — aquí solo se recogen para avisar.
         return conflictosPartidoDeEstaTransaccion(client)
-      }, usuarioId)
+      })
 
       notificarConflictosPartido(conflictos)
       return { ok: true }
     } catch (error) {
       const mensaje = (error as Error).message
       try {
-        await conTransaccion(async (client) => {
+        await enTransaccion(async (client) => {
           await client.query(
             `update competiciones set estado_sync = 'error', ultimo_error = $1, updated_at = now() where id = $2`,
             [mensaje, competicionId]
@@ -385,7 +391,7 @@ export class CompetitionService {
              values ($1, $2, 'error', $3)`,
             [competicionId, competicion.proveedor_id, mensaje]
           )
-        }, usuarioId)
+        })
       } catch {
         // Si ni siquiera se puede dejar constancia del fallo, no hay más que hacer aquí.
       }

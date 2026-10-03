@@ -123,6 +123,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
+      - name: Activar el rol de la app (app_voleibol)
+        # Feature #583: la migración crea el rol sin LOGIN ni contraseña (nunca
+        # van en una migración). En esta base efímera de CI se le da la misma
+        # contraseña de desarrollo que en local (tests/setup/config.ts).
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
+
       - name: Correr los tests de integración
         run: npm run test:db
         env:

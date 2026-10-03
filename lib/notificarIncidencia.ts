@@ -1,5 +1,5 @@
 import { crearTransportador, remitente } from './email/transportador'
-import { conTransaccion } from './db/conTransaccion'
+import { conTransaccionSistema } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
 import { descargarFotoIncidencia } from './fotoIncidencia'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
@@ -36,7 +36,7 @@ function construirContexto(incidencia: any): string {
 }
 
 async function obtenerDestinatariosAdmin(): Promise<string[]> {
-  const filas = await conTransaccion(async (client) => {
+  const filas = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select u.email
          from usuarios u
@@ -75,7 +75,7 @@ function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: str
  * (techdebt #176).
  */
 export async function notificarIncidencia(incidenciaId: string): Promise<ResultadoNotificacion> {
-  const fila = await conTransaccion(async (client) => {
+  const fila = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select
          i.tipo, o.descripcion, i.foto_ruta, i.foto_error, o.fecha_hora,
@@ -235,7 +235,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
  * leerla.
  */
 export async function notificarConflictoResuelto(incidenciaId: string): Promise<ResultadoNotificacion> {
-  const fila = await conTransaccion(async (client) => {
+  const fila = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select
          i.tipo, o.descripcion, o.fecha_hora, o.resuelta_en,
@@ -398,7 +398,7 @@ function formatearFechaHoraCompleta(
 }
 
 async function obtenerEmailPerfil(id: string): Promise<string | null> {
-  const fila = await conTransaccion(async (client) => {
+  const fila = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query('select email from usuarios where id = $1', [id])
     return rows[0] ?? null
   })
@@ -470,7 +470,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
 }
 
 async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<string[]> {
-  const filas = await conTransaccion(async (client) => {
+  const filas = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select u.email
          from usuarios u

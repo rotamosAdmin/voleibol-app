@@ -23,7 +23,15 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (valor) => valor)
 // instancia (`conTransaccion` solo retiene un cliente a la vez) sin dejar
 // que el efecto de multiplicación crezca sin control. Si el uso real algún
 // día necesita más margen, es este único número el que hay que subir.
+//
+// Feature #583 (RLS real): la app conecta con el rol `app_voleibol` (no
+// propietario, sujeto a RLS) vía DATABASE_URL_APP. DATABASE_URL queda solo
+// para las migraciones (node-pg-migrate), que siguen corriendo como dueño.
+// Sin fallback a DATABASE_URL a propósito: un despliegue sin configurar
+// seguiría funcionando como dueño en silencio, sin ninguna política activa.
+// La comprobación va al conectar (conTransaccion), no al importar: importar
+// este módulo sin base de datos (build, tests de componentes) no debe fallar.
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: process.env.DATABASE_URL_APP,
   max: 5,
 })

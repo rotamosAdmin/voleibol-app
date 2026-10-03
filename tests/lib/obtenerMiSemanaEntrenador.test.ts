@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -47,7 +53,7 @@ describe('obtenerMiSemanaEntrenador', () => {
   it('sin equipos, devuelve los 7 días sin eventos y marca hoy', async () => {
     const inicioSemana = inicioDeEstaSemana()
 
-    const semana = await obtenerMiSemanaEntrenador([], inicioSemana)
+    const semana = await obtenerMiSemanaEntrenador([], inicioSemana, usuarioPruebaId)
 
     expect(semana.inicioSemana).toBe(inicioSemana)
     expect(semana.dias.map((d) => d.fecha)).toEqual(Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i)))
@@ -74,7 +80,7 @@ describe('obtenerMiSemanaEntrenador', () => {
     await crearPartidoDePrueba(equipoB, construirFechaHora(martes, '10:00'), { rival: 'Getafe', estado: 'cancelado' })
     await crearPartidoDePrueba(equipoAjeno, construirFechaHora(martes, '12:00'))
 
-    const { dias } = await obtenerMiSemanaEntrenador([equipoA, equipoB], inicioSemana)
+    const { dias } = await obtenerMiSemanaEntrenador([equipoA, equipoB], inicioSemana, usuarioPruebaId)
 
     expect(dias[1].eventos).toEqual([
       expect.objectContaining({ tipo: 'partido', horaInicio: '10:00', rival: 'Getafe', cancelado: true }),

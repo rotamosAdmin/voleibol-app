@@ -1,5 +1,5 @@
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { borrarUsuarioDePrueba } from './seedUsuarios'
+import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Techdebt #296: los tests de tests/lib, tests/rpc y tests/api insertan
 // equipos, pabellones/canchas e incidencias directamente contra Supabase
@@ -51,7 +51,7 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
-      await conTransaccion(async (client) => {
+      await conTransaccionPropietario(async (client) => {
         await client.query('delete from horarios_planificados where equipo_id = $1', [equipoId])
         // Issue #325 (Fase 3, contract): eventos.equipo_id es ON DELETE
         // RESTRICT; sesiones ya no tiene equipo_id propio (vive en eventos)
@@ -95,7 +95,7 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
-      await conTransaccion(async (client) => {
+      await conTransaccionPropietario(async (client) => {
         const { rows } = await client.query<{ id: string }>('select id from canchas where pabellon_id = $1', [
           pabellonId,
         ])
@@ -125,7 +125,7 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
  * duplicar ese borrado aquí.
  */
 async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from incidencias where id = $1', [incidenciaId])
   })
 }
@@ -138,7 +138,7 @@ async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
  * pasos previos — a diferencia de `borrarEquipoDePrueba`/`borrarPabellonDePrueba`.
  */
 async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from operaciones where id = $1', [operacionId])
   })
 }
@@ -165,7 +165,7 @@ async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
-      await conTransaccion(async (client) => {
+      await conTransaccionPropietario(async (client) => {
         await client.query('update equipos set temporada_id = temporada_activa_id() where temporada_id = $1', [
           temporadaId,
         ])
@@ -189,7 +189,7 @@ async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
  * borrar la competición antes que el equipo si ambas son de prueba).
  */
 async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from competiciones where id = $1', [competicionId])
   })
 }
@@ -201,7 +201,7 @@ async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
  * con `usuario()`.
  */
 async function borrarPersonaDePrueba(personaId: string): Promise<void> {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from personas where id = $1', [personaId])
   })
 }
