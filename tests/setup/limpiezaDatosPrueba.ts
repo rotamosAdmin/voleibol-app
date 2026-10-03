@@ -195,6 +195,18 @@ async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
 }
 
 /**
+ * Borra una persona de prueba sin cuenta (feature #579: deportista menor de
+ * 14). `persona_roles`, `equipo_deportistas`, `familiares_deportista` y
+ * `asistencias_evento` caen en cascada. Las personas con cuenta se limpian
+ * con `usuario()`.
+ */
+async function borrarPersonaDePrueba(personaId: string): Promise<void> {
+  await conTransaccion(async (client) => {
+    await client.query('delete from personas where id = $1', [personaId])
+  })
+}
+
+/**
  * Registro de limpieza para un fichero de test: cada `crearXDePrueba()`
  * anota el id que acaba de crear (normalmente envolviendo su `return`), y un
  * único `afterAll` (o `afterEach`, si el fichero crea datos nuevos en cada
@@ -217,6 +229,7 @@ export function registroDeLimpieza() {
   const operaciones: string[] = []
   const competiciones: string[] = []
   const usuarios: string[] = []
+  const personas: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -224,6 +237,10 @@ export function registroDeLimpieza() {
     },
     usuario(id: string): string {
       usuarios.push(id)
+      return id
+    },
+    persona(id: string): string {
+      personas.push(id)
       return id
     },
     competicion(id: string): string {
@@ -254,6 +271,7 @@ export function registroDeLimpieza() {
       for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
       for (const id of operaciones.splice(0)) await borrarOperacionDePrueba(id)
       for (const id of usuarios.splice(0)) await borrarUsuarioDePrueba(id)
+      for (const id of personas.splice(0)) await borrarPersonaDePrueba(id)
     },
   }
 }

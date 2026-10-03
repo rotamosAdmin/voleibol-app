@@ -12,13 +12,17 @@ import SegmentTabs from '@/components/ui/SegmentTabs'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
+import ModalCrearCuentaDeportista from './ModalCrearCuentaDeportista'
 import { formatoFecha } from '@/lib/formatoFecha'
+import { EDAD_MINIMA_CUENTA_PROPIA, calcularEdad, formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { POSICIONES } from '@/lib/posicionesDeportista'
 
 export type DatosFichaDeportista = {
   deportista: {
+    /** `personas.id` (feature #579): un menor de 14 no tiene cuenta. */
     id: string
+    usuarioId: string | null
     nombre: string
     email: string | null
     username: string | null
@@ -27,6 +31,7 @@ export type DatosFichaDeportista = {
     email_contacto: string | null
     direccion: string | null
     fecha_nacimiento: string | null
+    fecha_nacimiento_solo_anio: boolean
     activo: boolean
     ultimo_login_en: string | null
   }
@@ -48,7 +53,7 @@ export type DatosFichaDeportista = {
     dorsal: number | null
   }[]
   tutores: { nombre: string; telefono: string | null; email: string | null }[]
-  hermanos: { id: string | null; nombre: string }[]
+  hermanos: { id: string; nombre: string }[]
   invitacionEnviadaEn: string | null
 }
 
@@ -72,27 +77,31 @@ function combinarPosiciones(posiciones: { posicion: string; esPrincipal: boolean
   return partes.join(' · ')
 }
 
-function formatoFechaNacimiento(fechaISO: string | null): string {
+/** Con solo el año (feature #579) se muestra "2012", sin edad: el 31/12 es una suposición. */
+function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): string {
   if (!fechaISO) return '—'
-  const fecha = new Date(fechaISO)
-  const fechaTexto = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(
-    fecha
-  )
-  const hoy = new Date()
-  let edad = hoy.getFullYear() - fecha.getFullYear()
-  const cumpleEsteAnio = new Date(hoy.getFullYear(), fecha.getMonth(), fecha.getDate())
-  if (hoy < cumpleEsteAnio) edad--
-  return `${fechaTexto} (${edad} años)`
+  const fechaTexto = formatearFechaNacimiento(fechaISO, soloAnio)
+  return soloAnio ? fechaTexto : `${fechaTexto} (${calcularEdad(fechaISO)} años)`
 }
 
 export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista }) {
   const router = useRouter()
   const { deportista, equipoActual, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
+  const [creandoCuenta, setCreandoCuenta] = useState(false)
+  const tieneCuenta = deportista.usuarioId !== null
+  const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento)
+  const estado = !tieneCuenta
+    ? { label: 'Sin cuenta', tono: 'neutral' as const }
+    : deportista.activo
+      ? { label: 'Activo', tono: 'exito' as const }
+      : { label: 'Inactivo', tono: 'neutral' as const }
   const [pestana, setPestana] = useState<Pestana>('informacion')
 
   const posicionActual = equipoActual ? combinarPosiciones(equipoActual.posiciones) : null
-  const fechaNacimientoTexto = deportista.fecha_nacimiento ? formatoFechaNacimiento(deportista.fecha_nacimiento) : null
+  const fechaNacimientoTexto = deportista.fecha_nacimiento
+    ? formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)
+    : null
 
   const columnasHistorial: DataTableColumna<DatosFichaDeportista['historial'][number]>[] = [
     { id: 'temporada', etiqueta: 'Temporada', render: (h) => h.temporadaNombre },
@@ -110,8 +119,8 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
 
       <PersonHeader
         iniciales={iniciales(deportista.nombre)}
-        estadoLabel={deportista.activo ? 'Activo' : 'Inactivo'}
-        activo={deportista.activo}
+        estadoLabel={estado.label}
+        activo={tieneCuenta && deportista.activo}
         nombre={deportista.nombre}
         subtitulo="Deportista"
         telefono={deportista.telefono}
@@ -147,7 +156,7 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
               {deportista.dni ?? '—'}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Fecha de nacimiento">
-              {formatoFechaNacimiento(deportista.fecha_nacimiento)}
+              {formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
               {deportista.telefono ?? '—'}
@@ -228,15 +237,30 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
             <BloqueFamilia tutores={tutores} hermanos={hermanos} />
           </InfoBlock>
 
-          <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Administración" columnas={2}>
+          <InfoBlock
+            icono={<ShieldCheck size={18} aria-hidden="true" />}
+            titulo="Administración"
+            columnas={2}
+            accion={!tieneCuenta && admiteCuenta ? { label: 'Crear cuenta', onClick: () => setCreandoCuenta(true) } : undefined}
+          >
             <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Estado">
-              <StatusBadge label={deportista.activo ? 'Activo' : 'Inactivo'} tono={deportista.activo ? 'exito' : 'neutral'} />
+              <StatusBadge label={estado.label} tono={estado.tono} />
             </InfoBlockCampo>
-            <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-              {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
-            </InfoBlockCampo>
+            {tieneCuenta ? (
+              <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
+                {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
+              </InfoBlockCampo>
+            ) : (
+              <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Cuenta">
+                {admiteCuenta
+                  ? 'Puede tener cuenta propia.'
+                  : deportista.fecha_nacimiento
+                    ? `Menor de ${EDAD_MINIMA_CUENTA_PROPIA} años: no puede tener cuenta propia.`
+                    : 'Sin fecha de nacimiento: añádela para poder crearle cuenta.'}
+              </InfoBlockCampo>
+            )}
             <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
-              <StatusBadge label={deportista.activo ? 'Sí' : 'No'} tono={deportista.activo ? 'exito' : 'neutral'} />
+              <StatusBadge label={tieneCuenta && deportista.activo ? 'Sí' : 'No'} tono={tieneCuenta && deportista.activo ? 'exito' : 'neutral'} />
             </InfoBlockCampo>
           </InfoBlock>
         </div>
@@ -288,10 +312,28 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
 
       {editando && (
         <ModalEditarDatosPersonales
-          persona={deportista}
+          persona={{
+            ...deportista,
+            personaId: deportista.id,
+            tieneCuenta,
+            fechaNacimiento: deportista.fecha_nacimiento
+              ? formatearFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)
+              : '',
+          }}
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false)
+            router.refresh()
+          }}
+        />
+      )}
+
+      {creandoCuenta && (
+        <ModalCrearCuentaDeportista
+          personaId={deportista.id}
+          onCerrar={() => setCreandoCuenta(false)}
+          onCreada={() => {
+            setCreandoCuenta(false)
             router.refresh()
           }}
         />
@@ -341,22 +383,16 @@ function BloqueFamilia({
         <div>
           <p className="mb-2 font-body text-xs font-semibold uppercase tracking-wide text-text-secondary">Hermanos / Familiares</p>
           <div className="flex flex-col divide-y divide-line">
-            {hermanos.map((hermano) =>
-              hermano.id ? (
-                <Link
-                  key={hermano.id}
-                  href={`/admin/personas/deportistas/${hermano.id}`}
-                  className="flex items-center justify-between gap-2 py-2 font-body text-sm text-info hover:underline"
-                >
-                  {hermano.nombre}
-                  <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-                </Link>
-              ) : (
-                <p key={hermano.nombre} className="py-2 font-body text-sm text-ink">
-                  {hermano.nombre}
-                </p>
-              )
-            )}
+            {hermanos.map((hermano) => (
+              <Link
+                key={hermano.id}
+                href={`/admin/personas/deportistas/${hermano.id}`}
+                className="flex items-center justify-between gap-2 py-2 font-body text-sm text-info hover:underline"
+              >
+                {hermano.nombre}
+                <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+              </Link>
+            ))}
           </div>
         </div>
       )}

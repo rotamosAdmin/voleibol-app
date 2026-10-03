@@ -197,7 +197,7 @@ async function obtenerRespuestaActual(
     const { rows } = await client.query(
       `select estado, motivo
          from asistencias_evento
-        where evento_id = $1 and deportista_id = $2`,
+        where evento_id = $1 and deportista_id = (select persona_id from usuarios where id = $2)`,
       [eventoId, usuarioId]
     )
     if (rows.length === 0 || rows[0].estado === 'pendiente') return null

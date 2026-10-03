@@ -37,7 +37,8 @@ export type DatosFichaFamilia = {
     ultimoLoginEn: string | null
     esDeportista: boolean
   }[]
-  hijos: { id: string | null; nombre: string }[]
+  /** `id` es `personas.id`: la ficha de deportista se abre por persona (feature #579). */
+  hijos: { id: string; nombre: string }[]
   personasVinculables: PersonaVinculable[]
   equiposDisponibles: EquipoDisponible[]
 }
@@ -189,22 +190,16 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
           />
         ) : (
           <div className="flex flex-col divide-y divide-line">
-            {hijos.map((hijo) =>
-              hijo.id ? (
-                <Link
-                  key={hijo.id}
-                  href={`/admin/personas/deportistas/${hijo.id}`}
-                  className="flex items-center justify-between gap-2 py-2 font-body text-sm text-info hover:underline"
-                >
-                  {hijo.nombre}
-                  <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-                </Link>
-              ) : (
-                <p key={hijo.nombre} className="py-2 font-body text-sm text-ink">
-                  {hijo.nombre}
-                </p>
-              )
-            )}
+            {hijos.map((hijo) => (
+              <Link
+                key={hijo.id}
+                href={`/admin/personas/deportistas/${hijo.id}`}
+                className="flex items-center justify-between gap-2 py-2 font-body text-sm text-info hover:underline"
+              >
+                {hijo.nombre}
+                <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+              </Link>
+            ))}
           </div>
         )}
       </InfoBlock>

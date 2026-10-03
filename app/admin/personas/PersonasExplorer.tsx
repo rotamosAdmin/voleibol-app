@@ -34,8 +34,14 @@ export type Entrenador = {
   incidencias: number
 }
 
+/**
+ * `id` es `personas.id` (feature #579): un deportista menor de 14 no tiene
+ * cuenta, así que `usuario_id` puede ser `null` — entonces `activo` no
+ * aplica (sale `true`) y no hay acciones de acceso.
+ */
 export type Deportista = {
   id: string
+  usuario_id: string | null
   nombre: string
   telefono: string | null
   dni: string | null
@@ -74,6 +80,16 @@ export type Familia = {
 // persona con email/estado propios, sino una unidad con varios tutores — se
 // gestiona con sus propias funciones de filtrado/columnas/acciones más abajo.
 type Persona = Entrenador | Deportista
+
+/** Cuenta de la persona: el id de un entrenador ya es el de su cuenta. */
+function usuarioIdDe(persona: Persona): string | null {
+  return 'usuario_id' in persona ? persona.usuario_id : persona.id
+}
+
+function etiquetaEstado(persona: Persona): { label: string; tono: 'exito' | 'neutral' } {
+  if (usuarioIdDe(persona) === null) return { label: 'Sin cuenta', tono: 'neutral' }
+  return persona.activo ? { label: 'Activo', tono: 'exito' } : { label: 'Inactivo', tono: 'neutral' }
+}
 
 type PersonasExplorerProps = {
   entrenadoresIniciales: Entrenador[]
@@ -182,6 +198,7 @@ export default function PersonasExplorer({
 
   function accionesFila(persona: Persona) {
     const enviando = procesandoId === persona.id
+    const cuentaId = usuarioIdDe(persona)
     return (
       <>
         <button
@@ -219,21 +236,23 @@ export default function PersonasExplorer({
             <KeyRound size={16} />
           </button>
         )}
-        <button
-          type="button"
-          disabled={enviando}
-          onClick={async () => {
-            setProcesandoId(persona.id)
-            const resultado = await alternarActivoPersona(persona.id, !persona.activo)
-            setProcesandoId(null)
-            if (resultado.ok) router.refresh()
-          }}
-          className={`rounded-lg p-1.5 hover:bg-marfil disabled:opacity-50 ${persona.activo ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
-          aria-label={persona.activo ? 'Desactivar' : 'Reactivar'}
-          title={persona.activo ? 'Desactivar' : 'Reactivar'}
-        >
-          {persona.activo ? <Trash2 size={16} /> : <RotateCcw size={16} />}
-        </button>
+        {cuentaId && (
+          <button
+            type="button"
+            disabled={enviando}
+            onClick={async () => {
+              setProcesandoId(persona.id)
+              const resultado = await alternarActivoPersona(cuentaId, !persona.activo)
+              setProcesandoId(null)
+              if (resultado.ok) router.refresh()
+            }}
+            className={`rounded-lg p-1.5 hover:bg-marfil disabled:opacity-50 ${persona.activo ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
+            aria-label={persona.activo ? 'Desactivar' : 'Reactivar'}
+            title={persona.activo ? 'Desactivar' : 'Reactivar'}
+          >
+            {persona.activo ? <Trash2 size={16} /> : <RotateCcw size={16} />}
+          </button>
+        )}
       </>
     )
   }
@@ -352,8 +371,8 @@ export default function PersonasExplorer({
       <DataCard
         variante="compacta"
         iniciales={iniciales(persona.nombre)}
-        estadoLabel={persona.activo ? 'Activo' : 'Inactivo'}
-        tono={persona.activo ? 'exito' : 'neutral'}
+        estadoLabel={etiquetaEstado(persona).label}
+        tono={etiquetaEstado(persona).tono}
         nombre={persona.nombre}
         subtitulo={subtitulo}
         href={href}
@@ -383,7 +402,7 @@ export default function PersonasExplorer({
     { id: 'categoria', etiqueta: 'Categoría', ordenable: true, valorOrden: (d) => d.categorias.join(', '), render: (d) => d.categorias.map((c) => etiquetaDe(CATEGORIAS, c)).join(', ') || '—' },
     { id: 'temporada', etiqueta: 'Temporada', ordenable: true, valorOrden: (d) => d.temporadas.join(', '), render: (d) => d.temporadas.join(', ') || '—' },
     { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (d) => d.telefono ?? '', render: (d) => d.telefono ?? '—' },
-    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (d) => (d.activo ? 1 : 0), render: (d) => <StatusBadge label={d.activo ? 'Activo' : 'Inactivo'} tono={d.activo ? 'exito' : 'neutral'} /> },
+    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (d) => etiquetaEstado(d).label, render: (d) => <StatusBadge {...etiquetaEstado(d)} /> },
     { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (d) => d.ultimo_login_en ?? '', render: (d) => formatoFecha(d.ultimo_login_en) },
     { id: 'incidencias', etiqueta: 'Incidencias', render: () => <span className="text-text-secondary">—</span> },
   ]

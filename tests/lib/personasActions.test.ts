@@ -7,7 +7,7 @@ import {
   enviarEnlaceRestablecerContrasenaPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // afterEach (no afterAll): varios tests de este fichero reutilizan el mismo
@@ -54,16 +54,16 @@ function emailDePrueba() {
 async function crearPersonaDePrueba() {
   const email = emailDePrueba()
   const id = limpieza.usuario(await crearPerfilDePrueba(email))
-  return { id, email }
+  return { id, email, personaId: await personaIdDe(id) }
 }
 
 describe('actualizarDatosPersona', () => {
   it('un admin puede cambiar el nombre y el teléfono de otra persona', async () => {
-    const { id, email } = await crearPersonaDePrueba()
+    const { id, email, personaId } = await crearPersonaDePrueba()
     const nuevoNombre = `Nombre nuevo ${randomUUID()}`
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: nuevoNombre, email, telefono: '600123123', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: nuevoNombre, email, telefono: '600123123', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado).toEqual({ ok: true })
@@ -73,10 +73,10 @@ describe('actualizarDatosPersona', () => {
   })
 
   it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
-    const { id, email } = await crearPersonaDePrueba()
+    const { id, email, personaId } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, {
+      actualizarDatosPersona(personaId, {
         nombre: 'Nombre sin cambios',
         email,
         telefono: '',
@@ -98,11 +98,11 @@ describe('actualizarDatosPersona', () => {
   })
 
   it('un admin puede cambiar el email de login de otra persona (issue #297)', async () => {
-    const { id } = await crearPersonaDePrueba()
+    const { id, personaId } = await crearPersonaDePrueba()
     const nuevoEmail = emailDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: nuevoEmail, telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: nuevoEmail, telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado).toEqual({ ok: true })
@@ -115,10 +115,10 @@ describe('actualizarDatosPersona', () => {
   // permite es quedarse sin los dos a la vez, forzado por el CHECK
   // `usuarios_email_o_username_chk` de la base de datos.
   it('no permite dejar vacíos a la vez el email y el nombre de usuario de login', async () => {
-    const { id, email } = await crearPersonaDePrueba()
+    const { id, email, personaId } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: '  ', username: '', telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: '  ', username: '', telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
@@ -129,10 +129,10 @@ describe('actualizarDatosPersona', () => {
 
   it('no permite cambiar el email de login a uno ya usado por otro usuario', async () => {
     const otra = await crearPersonaDePrueba()
-    const { id, email } = await crearPersonaDePrueba()
+    const { id, email, personaId } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre sin cambios', email: otra.email, telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: otra.email, telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
@@ -142,17 +142,50 @@ describe('actualizarDatosPersona', () => {
   })
 
   it('un entrenador (no admin) NO puede cambiar el nombre de otra persona', async () => {
-    const { id, email } = await crearPersonaDePrueba()
+    const { id, email, personaId } = await crearPersonaDePrueba()
     const { data: antes } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
 
     const resultado = await accionComo('entrenadorPrincipal', () =>
-      actualizarDatosPersona(id, { nombre: 'Nombre no autorizado', email, telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre no autorizado', email, telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
     expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
+  })
+
+  // Feature #579: un deportista menor de 14 no tiene cuenta, así que la
+  // edición se identifica por persona y no toca `usuarios`.
+  async function crearPersonaSinCuentaDePrueba(): Promise<string> {
+    const { data, error } = await admin.from('personas').insert({ nombre: `Sin cuenta ${randomUUID()}` }).select('id').single()
+    if (error || !data) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+    return limpieza.persona(data.id as string)
+  }
+
+  it('edita a una persona sin cuenta y guarda la fecha de nacimiento con solo el año (feature #579)', async () => {
+    const personaId = await crearPersonaSinCuentaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { nombre: `Nombre ${randomUUID()}`, telefono: '611222333', fechaNacimiento: '2015', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado).toEqual({ ok: true })
+    const { data } = await admin.from('personas').select('telefono, fecha_nacimiento, fecha_nacimiento_solo_anio').eq('id', personaId).single()
+    expect(data).toEqual({ telefono: '611222333', fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true })
+  })
+
+  it('rechaza una fecha de nacimiento mal escrita sin guardar nada (feature #579)', async () => {
+    const personaId = await crearPersonaSinCuentaDePrueba()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { nombre: 'Nombre cambiado', telefono: '', fechaNacimiento: '2015-07-01', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado.ok).toBe(false)
+    const { data } = await admin.from('personas').select('nombre, fecha_nacimiento').eq('id', personaId).single()
+    expect(data?.nombre).not.toBe('Nombre cambiado')
+    expect(data?.fecha_nacimiento).toBeNull()
   })
 })
 

@@ -15,6 +15,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 export type DatosFichaEntrenador = {
   entrenador: {
     id: string
+    personaId: string
     nombre: string
     email: string | null
     username: string | null
@@ -169,7 +170,7 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
 
       {editando && (
         <ModalEditarDatosPersonales
-          persona={entrenador}
+          persona={{ ...entrenador, tieneCuenta: true }}
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false)

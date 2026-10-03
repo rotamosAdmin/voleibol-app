@@ -4,6 +4,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
+import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 
 export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
@@ -12,9 +13,8 @@ const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 /**
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
  * `actualizarNombreFamilia` (issue #276): las tres eran idénticas salvo el
- * nombre — `usuarios.id` ya identifica a la persona sin ambigüedad, no hace
- * falta una función por rol. Amplía además a `telefono` (issue #276), a
- * `dni`/`emailContacto`/`direccion` (issue #280, migración
+ * nombre — no hace falta una función por rol. Amplía además a `telefono`
+ * (issue #276), a `dni`/`emailContacto`/`direccion` (issue #280, migración
  * `add-datos-ampliados-personas`) y a `email` — el de login de `usuarios`
  * (issue #297: antes de la #280 era el único email editable desde aquí; la
  * #280 añadió `personas.email` como contacto opcional pero dejó sin forma
@@ -24,24 +24,34 @@ const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
  * cuenta dada de alta solo con usuario no tiene email, y viceversa — pero
  * no los dos a la vez: lo impone el CHECK `usuarios_email_o_username_chk`
  * de la base de datos (más simple que repetir aquí esa comprobación).
+ *
+ * Feature #579: se identifica por `personas.id`, porque un deportista menor
+ * de 14 no tiene cuenta. Sin `email`/`username` (persona sin cuenta) no se
+ * toca `usuarios`. `fechaNacimiento` ("2012" o "01/07/2012", vacío = sin
+ * fecha) solo lo envía la ficha de deportista; sin él, la fecha no cambia.
  */
 export async function actualizarDatosPersona(
-  id: string,
+  personaId: string,
   datos: {
     nombre: string
-    email: string
+    email?: string
     username?: string
     telefono: string
     dni: string
     emailContacto: string
     direccion: string
+    fechaNacimiento?: string
   }
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
-  const emailTrim = datos.email.trim()
-  const usernameTrim = datos.username?.trim() ?? ''
+  let fecha: FechaNacimiento | null = null
+  if (datos.fechaNacimiento?.trim()) {
+    const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento)
+    if (interpretada.error) return { ok: false, error: interpretada.error }
+    fecha = interpretada.fecha
+  }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -49,21 +59,30 @@ export async function actualizarDatosPersona(
 
       await client.query(
         `update personas set nombre = $1, telefono = $2, dni = $3, email = $4, direccion = $5
-           from usuarios where usuarios.persona_id = personas.id and usuarios.id = $6`,
+          where id = $6`,
         [
           datos.nombre.trim(),
           datos.telefono.trim() || null,
           datos.dni.trim() || null,
           datos.emailContacto.trim() || null,
           datos.direccion.trim() || null,
-          id,
+          personaId,
         ]
       )
-      await client.query('update usuarios set email = nullif($1, \'\'), username = nullif($2, \'\') where id = $3', [
-        emailTrim,
-        usernameTrim,
-        id,
-      ])
+      if (datos.fechaNacimiento !== undefined) {
+        await client.query('update personas set fecha_nacimiento = $1, fecha_nacimiento_solo_anio = $2 where id = $3', [
+          fecha?.fechaISO ?? null,
+          fecha?.soloAnio ?? false,
+          personaId,
+        ])
+      }
+      if (datos.email !== undefined || datos.username !== undefined) {
+        await client.query("update usuarios set email = nullif($1, ''), username = nullif($2, '') where persona_id = $3", [
+          datos.email?.trim() ?? '',
+          datos.username?.trim() ?? '',
+          personaId,
+        ])
+      }
       return true
     }, usuarioId)
 

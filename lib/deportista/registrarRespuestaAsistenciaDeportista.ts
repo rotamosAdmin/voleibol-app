@@ -37,9 +37,9 @@ export type ObjetivoAsistencia = { eventoId: string } | { horarioPlanificadoId: 
  * `competiciones`/`clasificaciones` de la #356): la única barrera de
  * permisos real es esta comprobación en código — el evento debe pertenecer
  * a un equipo donde el propio llamante (`usuarioId`) tiene alta activa
- * como deportista. `deportista_id` en `asistencias_evento` referencia
- * `usuarios(id)`, no `personas(id)` (ver `docs/DATABASE.md`), así que se
- * compara directamente con `usuarioId`.
+ * como deportista. Desde la feature #579, `deportista_id` referencia
+ * `personas(id)` (un deportista sin cuenta también tiene asistencia), así que
+ * se guarda la persona del llamante y su cuenta en `respondido_por`.
  */
 export async function registrarRespuestaAsistenciaDeportista(
   usuarioId: string,
@@ -90,12 +90,13 @@ export async function registrarRespuestaAsistenciaDeportista(
       }
     }
 
-    const { rows: autorizacion } = await client.query(
-      `select 1
+    const { rows: autorizacion } = await client.query<{ persona_id: string }>(
+      `select ej.persona_id
          from eventos e
          join equipo_deportistas ej on ej.equipo_id = e.equipo_id
          join usuarios u on u.persona_id = ej.persona_id
-        where e.id = $1 and u.id = $2 and ej.fecha_baja is null`,
+        where e.id = $1 and u.id = $2 and ej.fecha_baja is null
+        limit 1`,
       [eventoId, usuarioId]
     )
     if (autorizacion.length === 0) {
@@ -103,12 +104,13 @@ export async function registrarRespuestaAsistenciaDeportista(
     }
 
     const { rows } = await client.query(
-      `insert into asistencias_evento (evento_id, deportista_id, estado, motivo, respondido_en)
-       values ($1, $2, $3, $4, now())
+      `insert into asistencias_evento (evento_id, deportista_id, estado, motivo, respondido_en, respondido_por)
+       values ($1, $2, $3, $4, now(), $5)
        on conflict (evento_id, deportista_id)
-       do update set estado = excluded.estado, motivo = excluded.motivo, respondido_en = excluded.respondido_en
+       do update set estado = excluded.estado, motivo = excluded.motivo,
+                     respondido_en = excluded.respondido_en, respondido_por = excluded.respondido_por
        returning id, evento_id, estado, motivo, respondido_en`,
-      [eventoId, usuarioId, estado, motivo]
+      [eventoId, autorizacion[0].persona_id, estado, motivo, usuarioId]
     )
 
     const fila = rows[0]

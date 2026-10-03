@@ -101,7 +101,7 @@ export async function obtenerCalendarioPartidosDeportista(
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = $2
+       left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = (select persona_id from usuarios where id = $2)
        where e.equipo_id = any($1::uuid[])
        order by e.fecha_hora asc`,
       [equipoIds, usuarioId ?? null]

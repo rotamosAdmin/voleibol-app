@@ -7,7 +7,15 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import { actualizarDatosPersona } from './actions'
 
 type PersonaEditable = {
-  id: string
+  personaId: string
+  /** Sin cuenta (deportista menor de 14, feature #579) no hay email/usuario de login que editar. */
+  tieneCuenta: boolean
+  /**
+   * Texto inicial de la fecha de nacimiento ("2012" o "01/07/2012", vacío si
+   * no la tiene). Solo la ficha de deportista lo pasa; sin él, el campo no
+   * aparece (feature #579).
+   */
+  fechaNacimiento?: string
   nombre: string
   email: string | null
   username?: string | null
@@ -38,6 +46,8 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   const [dni, setDni] = useState(persona.dni ?? '')
   const [emailContacto, setEmailContacto] = useState(persona.email_contacto ?? '')
   const [direccion, setDireccion] = useState(persona.direccion ?? '')
+  const [fechaNacimiento, setFechaNacimiento] = useState(persona.fechaNacimiento ?? '')
+  const editaFechaNacimiento = persona.fechaNacimiento !== undefined
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -46,13 +56,21 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
       setError('El nombre no puede quedar vacío.')
       return
     }
-    if (!email.trim() && !username.trim()) {
+    if (persona.tieneCuenta && !email.trim() && !username.trim()) {
       setError('Indica al menos un email o un nombre de usuario para poder entrar.')
       return
     }
     setGuardando(true)
 
-    const resultado = await actualizarDatosPersona(persona.id, { nombre, email, username, telefono, dni, emailContacto, direccion })
+    const resultado = await actualizarDatosPersona(persona.personaId, {
+      nombre,
+      telefono,
+      dni,
+      emailContacto,
+      direccion,
+      ...(persona.tieneCuenta ? { email, username } : {}),
+      ...(editaFechaNacimiento ? { fechaNacimiento } : {}),
+    })
     setGuardando(false)
     if (!resultado.ok) {
       setError(resultado.error)
@@ -72,25 +90,45 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
           />
         </FormField>
-        <FormField label="Email de login" htmlFor="edicion-email">
-          <input
-            id="edicion-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="ana.ruiz@email.com"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
-        <FormField label="Nombre de usuario" htmlFor="edicion-username" helper="Necesita al menos email o usuario para poder entrar.">
-          <input
-            id="edicion-username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="ana.ruiz"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
+        {editaFechaNacimiento && (
+          <FormField
+            label="Fecha de nacimiento"
+            htmlFor="edicion-fecha-nacimiento"
+            helper="Año (2012) o fecha completa (01/07/2012). Con solo el año se asume el 31/12."
+          >
+            <input
+              id="edicion-fecha-nacimiento"
+              value={fechaNacimiento}
+              onChange={(e) => setFechaNacimiento(e.target.value)}
+              placeholder="2012"
+              inputMode="numeric"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            />
+          </FormField>
+        )}
+        {persona.tieneCuenta && (
+          <>
+            <FormField label="Email de login" htmlFor="edicion-email">
+              <input
+                id="edicion-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ana.ruiz@email.com"
+                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              />
+            </FormField>
+            <FormField label="Nombre de usuario" htmlFor="edicion-username" helper="Necesita al menos email o usuario para poder entrar.">
+              <input
+                id="edicion-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="ana.ruiz"
+                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              />
+            </FormField>
+          </>
+        )}
         <FormField label="Teléfono" htmlFor="edicion-telefono">
           <input
             id="edicion-telefono"

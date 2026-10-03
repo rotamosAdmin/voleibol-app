@@ -16,6 +16,13 @@ export const USUARIOS_PRUEBA = {
   entrenadorAjeno: { email: 'ajeno@test.local', password: 'Test1234!' },
 }
 
+/** `personas.id` de un usuario de prueba (feature #579: la asistencia cuelga de la persona). */
+export async function personaIdDe(usuarioId: string): Promise<string> {
+  const { data, error } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
+  if (error || !data) throw new Error(`No se encontró la persona del usuario ${usuarioId}: ${error?.message}`)
+  return data.persona_id as string
+}
+
 /**
  * Borra un usuario de prueba (y su persona asociada) y el usuario de
  * Supabase Auth asociado, si lo tiene. Desde que la 120.2 quitó

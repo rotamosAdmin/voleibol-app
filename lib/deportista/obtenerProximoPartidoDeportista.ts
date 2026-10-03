@@ -99,7 +99,7 @@ export async function obtenerProximoPartidoDeportista(
       const { rows: respuestas } = await client.query(
         `select estado, motivo
            from asistencias_evento
-          where evento_id = $1 and deportista_id = $2`,
+          where evento_id = $1 and deportista_id = (select persona_id from usuarios where id = $2)`,
         [p.evento_id, usuarioId]
       )
       if (respuestas.length > 0 && respuestas[0].estado !== 'pendiente') {

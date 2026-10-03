@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { registrarRespuestaAsistenciaDeportista } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
@@ -72,10 +72,11 @@ describe('registrarRespuestaAsistenciaDeportista', () => {
 
     const { data: filas } = await admin
       .from('asistencias_evento')
-      .select('id')
+      .select('id, respondido_por')
       .eq('evento_id', eventoId)
-      .eq('deportista_id', usuarioId)
+      .eq('deportista_id', await personaIdDe(usuarioId))
     expect(filas).toHaveLength(1)
+    expect(filas![0].respondido_por).toBe(usuarioId)
   })
 
   it('rechaza si el deportista no pertenece al equipo del evento', async () => {

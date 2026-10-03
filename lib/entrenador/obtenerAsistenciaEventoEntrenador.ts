@@ -24,8 +24,8 @@ export type AsistenciaJugadora = {
  * Mismo criterio que `obtenerResumenAsistenciaEntrenador`: el roster activo
  * del equipo (`fecha_baja is null`), y quien no tiene fila de respuesta para
  * este evento cuenta como pendiente (no se siembra al crear el evento).
- * `asistencias_evento.deportista_id` referencia `usuarios(id)`, de ahí el
- * paso por `usuarios.persona_id`.
+ * `asistencias_evento.deportista_id` referencia `personas(id)` desde la
+ * feature #579, así que incluye a los deportistas sin cuenta.
  */
 export async function obtenerAsistenciaEventoEntrenador(usuarioId: string, eventoId: string): Promise<AsistenciaJugadora[] | null> {
   if (!UUID.test(eventoId)) return null
@@ -49,13 +49,7 @@ export async function obtenerAsistenciaEventoEntrenador(usuarioId: string, event
       `select ej.persona_id, p.nombre, a.estado, a.motivo
          from equipo_deportistas ej
          join personas p on p.id = ej.persona_id
-         left join lateral (
-           select ae.estado, ae.motivo
-             from usuarios u
-             join asistencias_evento ae on ae.deportista_id = u.id and ae.evento_id = $2
-            where u.persona_id = ej.persona_id
-            limit 1
-         ) a on true
+         left join asistencias_evento a on a.deportista_id = ej.persona_id and a.evento_id = $2
         where ej.equipo_id = $1 and ej.fecha_baja is null
         order by p.nombre`,
       [evento[0].equipo_id, eventoId]

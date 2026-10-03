@@ -25,6 +25,7 @@ function edadEsperada(fechaNacimientoISO: string): number {
 const DATOS_BASE: DatosFichaDeportista = {
   deportista: {
     id: 'd1',
+    usuarioId: 'u1',
     nombre: 'Carla Blanco',
     email: 'carla.login@email.com',
     username: null,
@@ -33,6 +34,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     email_contacto: 'carla@email.com',
     direccion: 'C/ Las Rozas, 12',
     fecha_nacimiento: '2012-09-08',
+    fecha_nacimiento_solo_anio: false,
     activo: true,
     ultimo_login_en: null,
   },
@@ -114,7 +116,7 @@ describe('FichaDeportista', () => {
     expect(screen.getByText('Sin historial deportivo')).toBeInTheDocument()
   })
 
-  it('muestra tutores y hermanos, con enlace a la ficha del hermano si tiene usuario propio', () => {
+  it('muestra tutores y hermanos, con enlace a la ficha del hermano (por persona, tenga o no cuenta)', () => {
     render(<FichaDeportista datos={DATOS_BASE} />)
 
     expect(screen.getByText('Laura Pérez')).toBeInTheDocument()
@@ -123,11 +125,61 @@ describe('FichaDeportista', () => {
     expect(enlace).toHaveAttribute('href', '/admin/personas/deportistas/d2')
   })
 
-  it('un hermano sin usuario propio se muestra como texto plano, sin enlace', () => {
-    render(<FichaDeportista datos={{ ...DATOS_BASE, hermanos: [{ id: null, nombre: 'Sofía Blanco' }] }} />)
+  it('con solo el año de nacimiento muestra "2012", sin día ni edad (feature #579)', () => {
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, fecha_nacimiento: '2012-12-31', fecha_nacimiento_solo_anio: true } }}
+      />
+    )
 
-    expect(screen.getByText('Sofía Blanco')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Sofía Blanco/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('2012').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/31\/12\/2012/)).not.toBeInTheDocument()
+  })
+
+  it('sin cuenta y con 14 años cumplidos, ofrece "Crear cuenta" y lo marca como "Sin cuenta"', async () => {
+    const usuario = userEvent.setup()
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: '2010-01-01' } }}
+      />
+    )
+
+    expect(screen.getAllByText('Sin cuenta').length).toBeGreaterThan(0)
+    await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    expect(screen.getByText('Método de acceso')).toBeInTheDocument()
+  })
+
+  it('sin cuenta y menor de 14, no ofrece "Crear cuenta" y explica por qué', () => {
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true } }}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Menor de 14 años/)).toBeInTheDocument()
+  })
+
+  it('sin cuenta, el modal de edición oculta el login y guarda por persona con la fecha de nacimiento', async () => {
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    const usuario = userEvent.setup()
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true } }}
+      />
+    )
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.queryByLabelText('Email de login')).not.toBeInTheDocument()
+    const fecha = screen.getByLabelText('Fecha de nacimiento')
+    expect(fecha).toHaveValue('2015')
+
+    await usuario.clear(fecha)
+    await usuario.type(fecha, '03/06/2015')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarDatosPersona).toHaveBeenCalledWith('d1', expect.objectContaining({ fechaNacimiento: '03/06/2015' }))
+    expect(vi.mocked(actualizarDatosPersona).mock.calls[0][1]).not.toHaveProperty('email')
   })
 
   it('sin tutores ni hermanos, muestra el EmptyState de familia', () => {

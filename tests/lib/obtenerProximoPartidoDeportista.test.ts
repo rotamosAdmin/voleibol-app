@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 
@@ -229,7 +229,7 @@ describe('obtenerProximoPartidoDeportista', () => {
     const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
     await admin
       .from('asistencias_evento')
-      .insert({ evento_id: eventoId, deportista_id: usuarioId, estado: 'rechazado', motivo: 'Lesión', respondido_en: new Date().toISOString() })
+      .insert({ evento_id: eventoId, deportista_id: await personaIdDe(usuarioId), estado: 'rechazado', motivo: 'Lesión', respondido_en: new Date().toISOString() })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioId)
 

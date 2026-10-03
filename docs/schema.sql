@@ -1851,6 +1851,7 @@ CREATE TABLE IF NOT EXISTS "public"."asistencias_evento" (
     "motivo" "text",
     "respondido_en" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "respondido_por" "uuid",
     CONSTRAINT "asistencias_evento_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'confirmado'::"text", 'rechazado'::"text"])))
 );
 
@@ -2386,7 +2387,8 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "telefono" "text",
     "dni" "text",
     "email" "text",
-    "direccion" "text"
+    "direccion" "text",
+    "fecha_nacimiento_solo_anio" boolean DEFAULT false NOT NULL
 );
 
 
@@ -3048,12 +3050,17 @@ ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
-    ADD CONSTRAINT "asistencias_evento_deportista_id_fkey" FOREIGN KEY ("deportista_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "asistencias_evento_deportista_id_fkey" FOREIGN KEY ("deportista_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
 
 
 
 ALTER TABLE ONLY "public"."asistencias_evento"
     ADD CONSTRAINT "asistencias_evento_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."asistencias_evento"
+    ADD CONSTRAINT "asistencias_evento_respondido_por_fkey" FOREIGN KEY ("respondido_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 

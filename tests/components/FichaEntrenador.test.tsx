@@ -16,6 +16,7 @@ vi.mock('@/app/admin/personas/actions', () => ({
 const DATOS_BASE: DatosFichaEntrenador = {
   entrenador: {
     id: 'e1',
+    personaId: 'p-e1',
     nombre: 'Roberto García',
     email: 'roberto.login@email.com',
     username: null,
