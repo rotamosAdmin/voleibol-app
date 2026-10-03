@@ -186,4 +186,19 @@ describe('crearSolicitud — origen "partido" (issue #347)', () => {
       error: 'No se ha podido enviar la solicitud: Este partido ya no admite una solicitud de aplazamiento.',
     })
   })
+
+  it('feature #587: el segundo entrenador del equipo también puede pedir el aplazamiento', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const partidoId = await crearPartidoDePrueba(idPrincipal)
+    const { data: partido } = await admin.from('partidos').select('evento_id').eq('id', partidoId).single()
+    const { data: evento } = await admin.from('eventos').select('equipo_id').eq('id', partido!.evento_id).single()
+    await admin.from('equipos').update({ entrenador_secundario_id: idSecundario }).eq('id', evento!.equipo_id)
+
+    const resultado = await accionComo('entrenadorSecundario', () => crearSolicitud('Coincide con un torneo', partidoId))
+    expect(resultado).toEqual({ ok: true })
+
+    const { data: actualizado } = await admin.from('partidos').select('estado').eq('id', partidoId).single()
+    expect(actualizado?.estado).toBe('solicitud_aplazamiento')
+  })
 })

@@ -4,6 +4,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
+import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 
 export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
@@ -229,8 +230,8 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -257,10 +258,13 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
           datos.competicion?.trim() || null,
         ]
       )
-      return true
+      // Feature #587: los triggers de partidos/eventos recalculan los solapes
+      // de entrenador; aquí solo se recogen para avisar por email.
+      return conflictosPartidoDeEstaTransaccion(client)
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -277,8 +281,8 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return null
 
       const { rows: partidoRows } = await client.query<{ evento_id: string; equipo_id: string }>(
         `select p.evento_id, e.equipo_id
@@ -287,7 +291,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
           where p.id = $1`,
         [partidoId]
       )
-      if (partidoRows.length === 0) return false
+      if (partidoRows.length === 0) return null
       const { evento_id: eventoId, equipo_id: equipoActualId } = partidoRows[0]
 
       const errorTemporada =
@@ -316,10 +320,13 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
           partidoId,
         ]
       )
-      return true
+      // Feature #587: los triggers de partidos/eventos recalculan los solapes
+      // de entrenador; aquí solo se recogen para avisar por email.
+      return conflictosPartidoDeEstaTransaccion(client)
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -340,8 +347,8 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarEsAdmin(client))) return false
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarEsAdmin(client))) return null
 
       const { rows: partidoRows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id
@@ -350,16 +357,19 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
           where p.id = $1`,
         [partidoId]
       )
-      if (partidoRows.length === 0) return false
+      if (partidoRows.length === 0) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, partidoRows[0].equipo_id)
       if (errorTemporada) throw new Error(errorTemporada)
 
       await client.query('update partidos set estado = $1 where id = $2', [nuevoEstado, partidoId])
-      return true
+      // Feature #587: los triggers de partidos/eventos recalculan los solapes
+      // de entrenador; aquí solo se recogen para avisar por email.
+      return conflictosPartidoDeEstaTransaccion(client)
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }

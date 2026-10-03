@@ -185,6 +185,12 @@ porque el propio protocolo de techdebt de `docs/WORKFLOW.md` exige no
 alterar el comportamiento funcional existente de cada pantalla. Usado por
 los formularios de horario de equipo, partidos y entrenamiento puntual.
 
+Y, desde la feature #587 (entrenador responsable de un partido):
+`CabeceraDetallePartido` (`components/deportista/`) — cabecera del detalle
+de un partido (fecha, escudos, Maps, "Información del partido"), extraída
+de `DetalleProximoPartidoModal` y reutilizada tal cual en
+`/entrenador/partido/[id]`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

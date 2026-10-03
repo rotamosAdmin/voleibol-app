@@ -128,6 +128,31 @@ Permite utilizar la aplicación fuera del entorno de desarrollo local, y que el 
 
 ## Prioridad media
 
+### Varios entrenadores por partido: "Me encargo yo" y confirmar quién lo hizo (issue #597)
+
+**Prioridad:** Media
+
+**Objetivo**
+
+Desgajada de la feature #587, que deja un único responsable por partido
+(`partidos.entrenador_id` + `entrenador_real_id`). Permitir varios
+entrenadores en un mismo partido, la acción "Me encargo yo de asistir al
+partido" en `/entrenador/partido/[id]` (análoga a "¿Asistirás?" de
+Deportista) y que, tras el partido o el entrenamiento, se pueda confirmar
+quién lo hizo finalmente. Pendiente de refinar (`pte refinar`): cómo convive
+con la reasignación 1→1 ya implementada.
+
+**Archivos afectados**
+
+- Por determinar al refinar: modelo de datos nuevo, `app/entrenador/partido/[id]`,
+  detección de solapes de la #587.
+
+**Impacto**
+
+Sin esto, cuando acuden varios entrenadores a un partido solo consta uno.
+
+---
+
 ### Restablecer contraseña de una cuenta solo-usuario (sin email)
 
 **Prioridad:** Media

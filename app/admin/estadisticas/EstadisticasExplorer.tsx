@@ -182,7 +182,7 @@ export default function EstadisticasExplorer({
       </div>
 
       {/* Ranking reasignaciones */}
-      <p className="text-sm font-medium mb-2">Reasignaciones (entrenamientos cedidos a otra persona)</p>
+      <p className="text-sm font-medium mb-2">Reasignaciones (entrenamientos y partidos cedidos a otra persona)</p>
       {rankingReasignaciones.length === 0 ? (
         <EmptyState
           compacta

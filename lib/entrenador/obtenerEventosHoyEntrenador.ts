@@ -15,6 +15,12 @@ export type PartidoHoyEntrenador = {
   equipo_tipo_liga: string | null
   cancha_nombre: string | null
   pabellon_nombre: string | null
+  /** Feature #587: entrenador asignado (`partidos.entrenador_id`, el principal por defecto). */
+  entrenador_id: string | null
+  /** Feature #587: quién lo lleva tras una reasignación — `null` = el asignado. */
+  entrenador_real_id: string | null
+  entrenador_asignado_nombre: string | null
+  entrenador_real_nombre: string | null
 }
 
 export type SesionComoSegundoEntrenador = {
@@ -49,11 +55,31 @@ type FilaSesionComoSegundo = {
 export type EventosHoyEntrenador = {
   /** Sesiones de hoy donde el usuario es entrenador asignado o real (`asegurarSesionesDeHoy`, ya materializa lo que falte). */
   sesiones: Awaited<ReturnType<typeof asegurarSesionesDeHoy>>
-  /** Partidos de hoy asignados a este entrenador (`partidos.entrenador_id`), sin filtrar por estado. */
+  /** Partidos de hoy donde es el entrenador asignado o quien lo lleva tras una reasignación (feature #587), sin filtrar por estado. */
   partidosHoy: PartidoHoyEntrenador[]
   /** Sesiones de hoy de equipos donde es entrenador secundario, excluidas las ya presentes en `sesiones`. */
   sesionesComoSegundo: SesionComoSegundoEntrenador[]
+  /** Feature #587: partidos de hoy de equipos donde es entrenador secundario, excluidos los ya presentes en `partidosHoy`. */
+  partidosComoSegundo: PartidoHoyEntrenador[]
 }
+
+const COLUMNAS_PARTIDO_HOY = `
+  p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+  e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+  ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+  p.entrenador_id, p.entrenador_real_id,
+  asp.nombre as entrenador_asignado_nombre, rlp.nombre as entrenador_real_nombre`
+
+const JOINS_PARTIDO_HOY = `
+  from partidos p
+  join eventos e on e.id = p.evento_id
+  join equipos eq on eq.id = e.equipo_id
+  left join canchas ca on ca.id = e.cancha_id
+  left join pabellones pa on pa.id = ca.pabellon_id
+  left join usuarios asu on asu.id = p.entrenador_id
+  left join personas asp on asp.id = asu.persona_id
+  left join usuarios rlu on rlu.id = p.entrenador_real_id
+  left join personas rlp on rlp.id = rlu.persona_id`
 
 /**
  * Entrenamientos y partidos de hoy del entrenador (issue #508, `getTodayEvents`)
@@ -70,17 +96,27 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
   const inicioManana = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
 
   const partidosHoy = await conTransaccion(async (client) => {
+    // Feature #587: mismo criterio que las sesiones (asignado o real) — el
+    // asignado lo sigue viendo tras cederlo ("Reasignado a X").
     const { rows } = await client.query<PartidoHoyEntrenador>(
-      `select
-         p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
-         e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
-       where p.entrenador_id = $1
+      `select ${COLUMNAS_PARTIDO_HOY}
+       ${JOINS_PARTIDO_HOY}
+       where (p.entrenador_id = $1 or p.entrenador_real_id = $1)
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+       order by e.fecha_hora`,
+      [usuarioId, inicioHoy, inicioManana]
+    )
+    return rows
+  }, usuarioId)
+
+  // Feature #587: como segundo entrenador ve los partidos de sus equipos
+  // igual que los entrenamientos (solo consulta, tras `?segundo=1`).
+  const partidosComoSegundo = await conTransaccion(async (client) => {
+    const { rows } = await client.query<PartidoHoyEntrenador>(
+      `select ${COLUMNAS_PARTIDO_HOY}
+       ${JOINS_PARTIDO_HOY}
+       where eq.entrenador_secundario_id = $1
+         and p.entrenador_id is distinct from $1 and p.entrenador_real_id is distinct from $1
          and e.fecha_hora >= $2 and e.fecha_hora < $3
        order by e.fecha_hora`,
       [usuarioId, inicioHoy, inicioManana]
@@ -160,5 +196,5 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
     sesionesComoSegundo = candidatas.filter((s) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
   }
 
-  return { sesiones, partidosHoy, sesionesComoSegundo }
+  return { sesiones, partidosHoy, sesionesComoSegundo, partidosComoSegundo }
 }

@@ -1,63 +1,135 @@
+import type { ComponentProps } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantallaPartido from '@/app/entrenador/partido/[id]/PantallaPartido'
-import { actualizarBalonesEntregados, actualizarDevolucionBalones } from '@/app/entrenador/partido/[id]/actions'
+import {
+  actualizarBalonesEntregados,
+  actualizarDevolucionBalones,
+  reasignarPartido,
+} from '@/app/entrenador/partido/[id]/actions'
 import { crearSolicitud } from '@/lib/operaciones/crearSolicitud'
 
-// Detalle de partido del entrenador (issue #347, Fase 5 del análisis #239):
-// ver el partido, balones del club solo si es local (docs/CURRENT_STATE.md
-// "Partidos (administración)": quedaron fuera del alta administrativa a
-// propósito, para esta pantalla), solicitar aplazamiento (crearSolicitud con
-// origen "partido") y reportar incidencia (enlace ya soportado).
+// Detalle de partido del entrenador (issue #347; rediseñado en la feature
+// #587): cabecera igual que el detalle de Deportista, quién lo lleva,
+// balones del club solo si es local (valor inicial = total del pabellón,
+// editables solo por quien lo lleva), reasignar/deshacer, solicitar
+// aplazamiento y reportar incidencia.
+
+const routerPush = vi.fn()
+const routerRefresh = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
+}))
 
 vi.mock('@/app/entrenador/partido/[id]/actions', () => ({
   actualizarBalonesEntregados: vi.fn(),
   actualizarDevolucionBalones: vi.fn(),
+  reasignarPartido: vi.fn(),
 }))
 
 vi.mock('@/lib/operaciones/crearSolicitud', () => ({
   crearSolicitud: vi.fn(),
 }))
 
-function partidoBase(overrides: Record<string, unknown> = {}) {
+const PRINCIPAL = 'u-principal'
+const TERCERO = 'u-tercero'
+
+const ENTRENADORES = [
+  { id: PRINCIPAL, nombre: 'Ana Principal' },
+  { id: TERCERO, nombre: 'Tomás Tercero' },
+]
+
+type Overrides = Record<string, unknown> & { cabecera?: Record<string, unknown> }
+
+function partidoBase(overrides: Overrides = {}) {
+  const { cabecera, ...resto } = overrides
   return {
     id: 'p1',
-    rival: 'Club Rival',
-    es_local: true,
-    lugar: null,
-    jornada: 'Jornada 5',
-    competicion: 'Liga autonómica',
     estado: 'confirmado',
-    balones_entregados: 3,
-    todos_devueltos: true,
-    balones_no_devueltos: 0,
-    fecha_hora: '2026-11-15T18:00:00+01:00',
-    equipo_nombre: 'Alevín A',
-    cancha_nombre: 'Pista 1',
-    pabellon_nombre: 'Benlliure',
-    ...overrides,
+    esLocal: true,
+    balonesEntregados: 3 as number | null,
+    todosDevueltos: true,
+    balonesNoDevueltos: 0,
+    balonesPabellon: 40 as number | null,
+    entrenadorAsignadoId: PRINCIPAL as string | null,
+    entrenadorAsignadoNombre: 'Ana Principal' as string | null,
+    entrenadorRealId: null as string | null,
+    entrenadorRealNombre: null as string | null,
+    ...resto,
+    cabecera: {
+      fechaHora: '2026-11-15T18:00:00+01:00',
+      equipoNombre: 'Alevín A',
+      rival: 'Club Rival',
+      esLocal: (resto.esLocal as boolean | undefined) ?? true,
+      pabellonNombre: 'Benlliure',
+      pabellonDireccion: null,
+      canchaNombre: 'Pista 1',
+      lugar: null,
+      direccion: null,
+      tipoLiga: 'federado',
+      tipoCompeticion: 'Liga autonómica',
+      categoria: 'alevin',
+      competicionGrupo: null,
+      jornada: 'Jornada 5',
+      origen: 'manual',
+      clubIdExterno: null,
+      rivalClubIdExterno: null,
+      proveedorCode: null,
+      ...cabecera,
+    },
   }
 }
 
+function renderPantalla(
+  overrides: Overrides = {},
+  props: { usuarioId?: string; accesoPermanente?: boolean; esAdmin?: boolean } = {}
+) {
+  return render(
+    <PantallaPartido
+      partido={partidoBase(overrides) as ComponentProps<typeof PantallaPartido>['partido']}
+      entrenadores={ENTRENADORES}
+      usuarioId={props.usuarioId ?? PRINCIPAL}
+      accesoPermanente={props.accesoPermanente ?? true}
+      esAdmin={props.esAdmin ?? false}
+    />
+  )
+}
+
 beforeEach(() => {
+  routerPush.mockReset()
+  routerRefresh.mockReset()
   vi.mocked(actualizarBalonesEntregados).mockReset().mockResolvedValue({ ok: true })
   vi.mocked(actualizarDevolucionBalones).mockReset().mockResolvedValue({ ok: true })
+  vi.mocked(reasignarPartido).mockReset().mockResolvedValue({ ok: true })
   vi.mocked(crearSolicitud).mockReset().mockResolvedValue({ ok: true })
 })
 
 describe('PantallaPartido', () => {
-  it('muestra el equipo, el rival, la jornada/competición y el estado', () => {
-    render(<PantallaPartido partido={partidoBase()} />)
+  it('muestra la cabecera de Deportista (equipos, información del partido) y el estado, sin "¿Asistirás?"', () => {
+    renderPantalla()
 
-    expect(screen.getByText('Alevín A vs Club Rival')).toBeInTheDocument()
-    expect(screen.getByText('Jornada 5 · Liga autonómica')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Alevín A vs Club Rival' })).toBeInTheDocument()
+    expect(screen.getByText('Información del partido')).toBeInTheDocument()
+    expect(screen.getByText('Jornada 5')).toBeInTheDocument()
+    expect(screen.getAllByText('Liga autonómica').length).toBeGreaterThan(0)
     expect(screen.getByText('Confirmado')).toBeInTheDocument()
+    expect(screen.queryByText('¿Asistirás?')).not.toBeInTheDocument()
+  })
+
+  it('muestra quién lo lleva: el principal, o "Sustituido por" si está reasignado', () => {
+    const { unmount } = renderPantalla()
+    expect(screen.getByText('Entrenador principal: Ana Principal')).toBeInTheDocument()
+    unmount()
+
+    renderPantalla({ entrenadorRealId: TERCERO, entrenadorRealNombre: 'Tomás Tercero' })
+    expect(screen.getByText('Sustituido por: Tomás Tercero')).toBeInTheDocument()
   })
 
   it('partido local: muestra los balones del club y persiste el contador de entregados', async () => {
     const usuario = userEvent.setup()
-    render(<PantallaPartido partido={partidoBase()} />)
+    renderPantalla()
 
     expect(screen.getByText('Balones entregados')).toBeInTheDocument()
 
@@ -67,9 +139,26 @@ describe('PantallaPartido', () => {
     await waitFor(() => expect(actualizarBalonesEntregados).toHaveBeenCalledWith('p1', 4))
   })
 
+  it('feature #587: sin balones entregados guardados, arranca con el total del pabellón', () => {
+    renderPantalla({ balonesEntregados: null, balonesPabellon: 40 })
+
+    expect(screen.getByText('40')).toBeInTheDocument()
+  })
+
+  it('feature #587: quien no lleva el partido ve los balones pero no puede cambiarlos', () => {
+    renderPantalla(
+      { entrenadorRealId: TERCERO, entrenadorRealNombre: 'Tomás Tercero' },
+      { usuarioId: PRINCIPAL }
+    )
+
+    expect(screen.getByLabelText('Sumar balón entregado')).toBeDisabled()
+    expect(screen.getByLabelText('Todos los balones han sido devueltos')).toBeDisabled()
+    expect(screen.getByText(/lo lleva ahora Tomás Tercero/)).toBeInTheDocument()
+  })
+
   it('desmarcar "todos devueltos" revela el contador de no devueltos y lo persiste', async () => {
     const usuario = userEvent.setup()
-    render(<PantallaPartido partido={partidoBase()} />)
+    renderPantalla()
 
     expect(screen.queryByText('Balones no devueltos')).not.toBeInTheDocument()
 
@@ -80,21 +169,65 @@ describe('PantallaPartido', () => {
   })
 
   it('partido de visitante: no muestra la sección de balones', () => {
-    render(<PantallaPartido partido={partidoBase({ es_local: false, lugar: 'Pabellón del rival' })} />)
+    renderPantalla({ esLocal: false, cabecera: { lugar: 'Pabellón del rival', pabellonNombre: null, canchaNombre: null } })
 
     expect(screen.queryByText('Balones entregados')).not.toBeInTheDocument()
-    expect(screen.getByText('Pabellón del rival')).toBeInTheDocument()
+    expect(screen.getAllByText(/Pabellón del rival/).length).toBeGreaterThan(0)
+  })
+
+  it('feature #587: reasignar a otro entrenador llama a reasignarPartido y muestra "Sustituido por"', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla()
+
+    await usuario.click(screen.getByRole('button', { name: /reasignar/i }))
+    await usuario.selectOptions(screen.getByRole('combobox'), TERCERO)
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
+
+    await waitFor(() => expect(reasignarPartido).toHaveBeenCalledWith('p1', TERCERO))
+    expect(await screen.findByText('Sustituido por: Tomás Tercero')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Deshacer reasignación' })).toBeInTheDocument()
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('feature #587: "Deshacer reasignación" devuelve el partido al asignado', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla({ entrenadorRealId: TERCERO, entrenadorRealNombre: 'Tomás Tercero' })
+
+    await usuario.click(screen.getByRole('button', { name: 'Deshacer reasignación' }))
+
+    await waitFor(() => expect(reasignarPartido).toHaveBeenCalledWith('p1', null))
+    expect(await screen.findByText('Entrenador principal: Ana Principal')).toBeInTheDocument()
+  })
+
+  it('feature #587: un tercero que cede el partido pierde el acceso y vuelve al inicio', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla(
+      { entrenadorRealId: TERCERO, entrenadorRealNombre: 'Tomás Tercero' },
+      { usuarioId: TERCERO, accesoPermanente: false }
+    )
+
+    await usuario.click(screen.getByRole('button', { name: /reasignar/i }))
+    await usuario.selectOptions(screen.getByRole('combobox'), PRINCIPAL)
+    await usuario.click(screen.getByRole('button', { name: 'OK' }))
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
+  })
+
+  it('feature #587: un partido cancelado no se puede reasignar', () => {
+    renderPantalla({ estado: 'cancelado' })
+
+    expect(screen.getByRole('button', { name: /reasignar/i })).toBeDisabled()
   })
 
   it('desde un estado sin aplazamiento disponible, la acción aparece deshabilitada', () => {
-    render(<PantallaPartido partido={partidoBase({ estado: 'aplazado' })} />)
+    renderPantalla({ estado: 'aplazado' })
 
     expect(screen.getByRole('button', { name: /aplazamiento/i })).toBeDisabled()
   })
 
   it('solicitar aplazamiento: envía el motivo con el id del partido y refleja el nuevo estado', async () => {
     const usuario = userEvent.setup()
-    render(<PantallaPartido partido={partidoBase()} />)
+    renderPantalla()
 
     await usuario.click(screen.getByRole('button', { name: /aplazamiento/i }))
     await usuario.type(screen.getByLabelText('Motivo'), 'Lesión de varias deportistas')
@@ -107,7 +240,7 @@ describe('PantallaPartido', () => {
   it('si crearSolicitud falla, muestra el error y no cierra el modal', async () => {
     vi.mocked(crearSolicitud).mockResolvedValue({ ok: false, error: 'Este partido ya no admite una solicitud de aplazamiento.' })
     const usuario = userEvent.setup()
-    render(<PantallaPartido partido={partidoBase()} />)
+    renderPantalla()
 
     await usuario.click(screen.getByRole('button', { name: /aplazamiento/i }))
     await usuario.type(screen.getByLabelText('Motivo'), 'Motivo cualquiera')
@@ -117,7 +250,7 @@ describe('PantallaPartido', () => {
   })
 
   it('el enlace de incidencia lleva el partidoId', () => {
-    render(<PantallaPartido partido={partidoBase()} />)
+    renderPantalla()
 
     expect(screen.getByRole('link', { name: /incidencia/i })).toHaveAttribute(
       'href',
@@ -125,37 +258,42 @@ describe('PantallaPartido', () => {
     )
   })
 
-  it('issue #534: partido local — "Cómo llegar" usa la dirección del pabellón', () => {
-    render(<PantallaPartido partido={partidoBase({ pabellon_direccion: 'Calle Real 1' })} />)
+  it('partido local: "Ver en Google Maps" usa la dirección del pabellón', () => {
+    renderPantalla({ cabecera: { pabellonDireccion: 'Calle Real 1' } })
 
-    const enlace = screen.getByRole('link', { name: 'Cómo llegar' })
+    const enlace = screen.getByRole('link', { name: 'Ver en Google Maps' })
     expect(enlace).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=Calle%20Real%201')
     expect(enlace).toHaveAttribute('target', '_blank')
   })
 
-  it('issue #534: partido de visitante — "Cómo llegar" usa partidos.direccion, con `lugar` de respaldo', () => {
-    const { unmount } = render(
-      <PantallaPartido partido={partidoBase({ es_local: false, lugar: 'Pabellón Rival', direccion: 'Av. Lejana 9' })} />
-    )
-    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute(
+  it('partido de visitante: "Ver en Google Maps" usa partidos.direccion, con `lugar` de respaldo', () => {
+    const visitante = { esLocal: false }
+    const { unmount } = renderPantalla({
+      ...visitante,
+      cabecera: { lugar: 'Pabellón Rival', direccion: 'Av. Lejana 9', pabellonNombre: null, canchaNombre: null },
+    })
+    expect(screen.getByRole('link', { name: 'Ver en Google Maps' })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=Av.%20Lejana%209'
     )
     unmount()
 
-    render(<PantallaPartido partido={partidoBase({ es_local: false, lugar: 'Pabellón Rival', direccion: null })} />)
-    expect(screen.getByRole('link', { name: 'Cómo llegar' })).toHaveAttribute(
+    renderPantalla({ ...visitante, cabecera: { lugar: 'Pabellón Rival', direccion: null, pabellonNombre: null, canchaNombre: null } })
+    expect(screen.getByRole('link', { name: 'Ver en Google Maps' })).toHaveAttribute(
       'href',
       'https://www.google.com/maps/search/?api=1&query=Pabell%C3%B3n%20Rival'
     )
   })
 
-  it('issue #534: sin lugar conocido (visitante sin `lugar` ni dirección) o cancelado, no hay "Cómo llegar"', () => {
-    const { unmount } = render(<PantallaPartido partido={partidoBase({ es_local: false, lugar: null, direccion: null })} />)
-    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).not.toBeInTheDocument()
+  it('sin lugar conocido (visitante sin `lugar` ni dirección) o cancelado, no hay enlace a Maps', () => {
+    const { unmount } = renderPantalla({
+      esLocal: false,
+      cabecera: { lugar: null, direccion: null, pabellonNombre: null, canchaNombre: null },
+    })
+    expect(screen.queryByRole('link', { name: 'Ver en Google Maps' })).not.toBeInTheDocument()
     unmount()
 
-    render(<PantallaPartido partido={partidoBase({ estado: 'cancelado' })} />)
-    expect(screen.queryByRole('link', { name: 'Cómo llegar' })).not.toBeInTheDocument()
+    renderPantalla({ estado: 'cancelado' })
+    expect(screen.queryByRole('link', { name: 'Ver en Google Maps' })).not.toBeInTheDocument()
   })
 })

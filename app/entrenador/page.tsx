@@ -98,8 +98,12 @@ export default async function PaginaEntrenador({
     obtenerComunicadosVigentesEntrenador(usuarioId),
     obtenerNombreTemporadaActiva(usuarioId),
   ])
-  const { sesiones, partidosHoy: partidosHoyRaw, sesionesComoSegundo: sesionesComoSegundoSinFiltrar } =
-    dashboard.eventosHoy
+  const {
+    sesiones,
+    partidosHoy: partidosHoyRaw,
+    sesionesComoSegundo: sesionesComoSegundoSinFiltrar,
+    partidosComoSegundo: partidosComoSegundoSinFiltrar,
+  } = dashboard.eventosHoy
 
   const visiblesPorDefecto = sesiones.filter((s) => s.estado !== 'finalizada')
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
@@ -125,6 +129,9 @@ export default async function PaginaEntrenador({
   const sesionesComoSegundo = mostrarTodas
     ? sesionesComoSegundoSinFiltrar
     : sesionesComoSegundoSinFiltrar.filter((s) => s.estado !== 'finalizada')
+  const partidosComoSegundo = mostrarTodas
+    ? partidosComoSegundoSinFiltrar
+    : partidosComoSegundoSinFiltrar.filter((p) => p.estado !== 'finalizado')
 
   // Issue #261: dos sesiones de hoy cuyo horario está fusionado (issue #259)
   // se presentan como una única tarjeta — se elige como "principal" la de
@@ -236,16 +243,42 @@ export default async function PaginaEntrenador({
 
   // Issue #347: un partido de hoy va en la misma línea de tiempo que los
   // entrenamientos, llevando a `/entrenador/partido/[id]`. Sin fusión
-  // (issue #259: exclusiva de sesiones) ni "como segundo entrenador" (un
-  // partido solo tiene un entrenador, `partidos.entrenador_id`). El dato no
-  // trae hora de fin: inicio y fin coinciden, igual que antes del rediseño.
-  function entradaPartido(partido: PartidoHoyEntrenador): EntradaHoyEntrenador {
+  // (issue #259: exclusiva de sesiones). El dato no trae hora de fin: inicio
+  // y fin coinciden, igual que antes del rediseño. Feature #587: mismas
+  // pastillas de reasignación que las sesiones, y también "como segundo
+  // entrenador" (con "Lleva: X"), que en un partido sí se puede abrir — el
+  // segundo puede reasignarlo o pedir el aplazamiento.
+  function entradaPartido(partido: PartidoHoyEntrenador, esComoSegundo = false): EntradaHoyEntrenador {
     const cancelado = partido.estado === 'cancelado'
     const hora = horaMadrid(new Date(partido.fecha_hora))
     const etiquetaPartido = [partido.jornada, partido.competicion].filter(Boolean).join(' · ') || 'Partido'
+    const responsableNombre = partido.entrenador_real_nombre ?? partido.entrenador_asignado_nombre
+    const laHeCedido = !esComoSegundo && !!partido.entrenador_real_id && partido.entrenador_id === usuarioId
+    const laEstoyCubriendo = !esComoSegundo && partido.entrenador_real_id === usuarioId
+
+    const notaExtra =
+      esComoSegundo || laHeCedido || laEstoyCubriendo ? (
+        <>
+          {esComoSegundo && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
+              Lleva: {responsableNombre ?? '—'}
+            </p>
+          )}
+          {laHeCedido && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
+              Reasignado a {partido.entrenador_real_nombre ?? 'otra persona'}
+            </p>
+          )}
+          {laEstoyCubriendo && (
+            <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
+              Sustituyes a {partido.entrenador_asignado_nombre ?? 'otro entrenador'}
+            </p>
+          )}
+        </>
+      ) : undefined
 
     return {
-      id: `partido-${partido.id}`,
+      id: esComoSegundo ? `segundo-partido-${partido.id}` : `partido-${partido.id}`,
       href: cancelado ? undefined : `/entrenador/partido/${partido.id}`,
       tipoEtiqueta: 'Partido',
       horaInicio: hora,
@@ -254,6 +287,7 @@ export default async function PaginaEntrenador({
       pabellonNombre: partido.es_local ? partido.pabellon_nombre : null,
       canchaNombre: partido.es_local ? partido.cancha_nombre : partido.lugar ?? 'Visitante',
       entrenadorEtiqueta: etiquetaPartido,
+      contenidoExtra: notaExtra,
       estadoBadge: (
         <StatusBadge
           label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
@@ -267,6 +301,7 @@ export default async function PaginaEntrenador({
   }
 
   const sesionesComoSegundoAgrupadas = agruparFusionadas(sesionesComoSegundo)
+  const totalComoSegundo = sesionesComoSegundoAgrupadas.length + partidosComoSegundo.length
 
   // Sesiones, partidos y (con `?segundo=1`) sesiones como segundo
   // entrenador, en una única línea de tiempo ordenada por hora.
@@ -274,7 +309,10 @@ export default async function PaginaEntrenador({
     ...agruparFusionadas(listaAMostrar).map((sesion) => ({ fechaHora: sesion.fecha_hora, entrada: entradaSesion(sesion) })),
     ...partidosHoy.map((partido) => ({ fechaHora: partido.fecha_hora, entrada: entradaPartido(partido) })),
     ...(mostrarSegundo
-      ? sesionesComoSegundoAgrupadas.map((sesion) => ({ fechaHora: sesion.fecha_hora, entrada: entradaSesion(sesion, true) }))
+      ? [
+          ...sesionesComoSegundoAgrupadas.map((sesion) => ({ fechaHora: sesion.fecha_hora, entrada: entradaSesion(sesion, true) })),
+          ...partidosComoSegundo.map((partido) => ({ fechaHora: partido.fecha_hora, entrada: entradaPartido(partido, true) })),
+        ]
       : []),
   ]
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
@@ -285,9 +323,11 @@ export default async function PaginaEntrenador({
     return params ? `/entrenador?${params}` : '/entrenador'
   }
   const claseEnlacePie = 'text-xs text-text-secondary hover:underline'
+  // Feature #587: el enlace nombra los partidos solo si hay alguno.
+  const textoComoSegundo = partidosComoSegundo.length > 0 ? 'entrenamientos y partidos' : 'entrenamientos'
 
   const pieHoy =
-    hayOcultosHoy || mostrarTodas || mostrarSegundo || sesionesComoSegundoAgrupadas.length > 0 ? (
+    hayOcultosHoy || mostrarTodas || mostrarSegundo || totalComoSegundo > 0 ? (
       <>
         {!mostrarTodas && hayOcultosHoy && (
           <Link href={hrefHoy(true, mostrarSegundo)} className={claseEnlacePie}>
@@ -299,14 +339,14 @@ export default async function PaginaEntrenador({
             Ver solo pendientes
           </Link>
         )}
-        {!mostrarSegundo && sesionesComoSegundoAgrupadas.length > 0 && (
+        {!mostrarSegundo && totalComoSegundo > 0 && (
           <Link href={hrefHoy(mostrarTodas, true)} className="text-sm font-medium text-club hover:underline">
-            Ver también tus entrenamientos como segundo entrenador ({sesionesComoSegundoAgrupadas.length})
+            Ver también tus {textoComoSegundo} como segundo entrenador ({totalComoSegundo})
           </Link>
         )}
         {mostrarSegundo && (
           <Link href={hrefHoy(mostrarTodas, false)} className={claseEnlacePie}>
-            Ocultar tus entrenamientos como segundo entrenador
+            Ocultar tus {textoComoSegundo} como segundo entrenador
           </Link>
         )}
       </>

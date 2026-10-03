@@ -35,11 +35,11 @@ const ESTADOS_PARTIDO_CON_APLAZAMIENTO_DISPONIBLE = ['pendiente_programacion', '
  *
  * `partidoId` (issue #347, Fase 5 del análisis #239): origen "partido" —
  * además de la operación, mueve `partidos.estado` a
- * 'solicitud_aplazamiento' en la misma transacción. Solo el entrenador
- * dueño del partido (`partidos.entrenador_id`, mismo criterio que la policy
- * de UPDATE "Entrenador actualiza su partido o admin todos") puede pedirlo,
- * y solo desde un estado que todavía no tiene ya una gestión de
- * aplazamiento en curso o cerrada.
+ * 'solicitud_aplazamiento' en la misma transacción. Desde la feature #587
+ * pueden pedirlo los mismos entrenadores que pueden reasignarlo (asignado,
+ * quien lo lleva ahora, principal o segundo del equipo), y solo desde un
+ * estado que todavía no tiene ya una gestión de aplazamiento en curso o
+ * cerrada.
  */
 export async function crearSolicitud(
   descripcion: string,
@@ -59,12 +59,19 @@ export async function crearSolicitud(
   try {
     await conTransaccion(async (client) => {
       if (partidoId) {
-        const { rows } = await client.query<{ entrenador_id: string | null; estado: string }>(
-          'select entrenador_id, estado from partidos where id = $1',
-          [partidoId]
+        // Feature #587: los mismos que pueden reasignarlo (reasignar_partido()).
+        const { rows } = await client.query<{ puede: boolean; estado: string }>(
+          `select (p.entrenador_id = $2 or p.entrenador_real_id = $2
+                   or eq.entrenador_principal_id = $2 or eq.entrenador_secundario_id = $2) as puede,
+                  p.estado
+             from partidos p
+             join eventos e on e.id = p.evento_id
+             join equipos eq on eq.id = e.equipo_id
+            where p.id = $1`,
+          [partidoId, usuarioId]
         )
         const partido = rows[0]
-        if (!partido || partido.entrenador_id !== usuarioId) {
+        if (!partido || !partido.puede) {
           throw new Error('No tienes permiso para solicitar el aplazamiento de este partido.')
         }
         if (!ESTADOS_PARTIDO_CON_APLAZAMIENTO_DISPONIBLE.includes(partido.estado)) {

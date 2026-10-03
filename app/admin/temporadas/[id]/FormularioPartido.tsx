@@ -5,6 +5,7 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { usePabellonCancha } from '@/lib/pabellonCancha'
+import { entrenadorTrasCambiarEquipo, principalDelEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { crearPartido, comprobarConflictoHorarioPartido, type DatosPartido } from '../actions'
@@ -36,9 +37,15 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
   const [direccion, setDireccion] = useState('')
   const [jornada, setJornada] = useState('')
   const [competicion, setCompeticion] = useState('')
-  const [entrenadorId, setEntrenadorId] = useState(SIN_ENTRENADOR)
+  // Feature #587: por defecto, el entrenador principal del equipo elegido.
+  const [entrenadorId, setEntrenadorId] = useState(() => principalDelEquipo(equipos, equipos[0]?.id ?? ''))
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+
+  function cambiarEquipo(nuevoEquipoId: string) {
+    setEntrenadorId(entrenadorTrasCambiarEquipo(equipos, equipoId, nuevoEquipoId, entrenadorId))
+    setEquipoId(nuevoEquipoId)
+  }
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -123,7 +130,7 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
         <select
           id="partido-equipo"
           value={equipoId}
-          onChange={(e) => setEquipoId(e.target.value)}
+          onChange={(e) => cambiarEquipo(e.target.value)}
           className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
           {equipos.map((eq) => (

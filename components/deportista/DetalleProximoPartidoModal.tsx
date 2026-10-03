@@ -1,13 +1,12 @@
 'use client'
 
-import { ReactNode, useState } from 'react'
-import { Check, CircleX, Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
+import { useState } from 'react'
+import { Check, CircleX } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import CabeceraDetallePartido from './CabeceraDetallePartido'
 
 type EstadoAsistencia = 'confirmado' | 'rechazado'
 
@@ -61,6 +60,9 @@ type DetalleProximoPartidoModalProps = {
  * modal de entrenamiento el toggle nunca necesita deshabilitarse por falta
  * de evento materializado. Issue #488 (sin mockup propio): con `jornada`
  * conocida, una fila más en "Información del partido" (icono `Hash`).
+ *
+ * Feature #587: todo lo anterior a "¿Asistirás?" vive en
+ * `CabeceraDetallePartido`, compartido con `/entrenador/partido/[id]`.
  */
 export default function DetalleProximoPartidoModal({ partido, estadoInicial = null, onCerrar, sinAsistencia }: DetalleProximoPartidoModalProps) {
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
@@ -68,34 +70,6 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardado, setGuardado] = useState(false)
-  const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
-  const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
-
-  // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
-  // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
-  // timestamptz real, a diferencia de la fecha-sin-hora que usa
-  // DetalleProximoEntrenamientoModal (esa sí puede fijar mediodía local sin
-  // riesgo de cruzar de día).
-  const fecha = new Date(partido.fechaHora)
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-
-  const lugar = partido.esLocal
-    ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
-    : partido.lugar
-  const enlaceMaps = partido.esLocal
-    ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
-    : enlaceComoLlegar(partido.direccion, partido.lugar)
-  const etiquetaTipo = etiquetaTipoPartido(partido)
-  const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
-
-  const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
-  const escudoPropioSrc =
-    esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.clubIdExterno}` : null
-  const escudoRivalSrc =
-    esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.rivalClubIdExterno}` : null
 
   async function guardar() {
     if (!estado) return
@@ -126,100 +100,7 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
 
   return (
     <Modal onCerrar={onCerrar}>
-      <div className="flex items-start gap-3">
-        <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
-          <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
-          <span className="font-display text-xl font-bold text-ink">{dia}</span>
-          <span className="text-[10px] font-semibold text-text-secondary">{mes}</span>
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <h2 className="font-body text-base font-bold text-ink">
-            {partido.equipoNombre} vs {partido.rival}
-          </h2>
-          <p className="mt-0.5 truncate font-body text-sm text-text-secondary">
-            {hora}
-            {lugar ? ` · ${lugar}` : ''}
-          </p>
-        </div>
-
-        <span
-          className={`max-w-[9rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
-        >
-          {etiquetaTipo}
-        </span>
-      </div>
-
-      {/*
-       * Issue #520 (mismo bug de `DetallePartidoJugadoModal`, misma
-       * composición copiada): columnas de ancho libre + `items-center`
-       * desalineaban los escudos cuando un nombre de equipo era más largo
-       * que el otro (cada columna se centraba en su propia altura, no en la
-       * fila). Columnas de ancho fijo + `items-start` los mantienen siempre
-       * arriba, con el "vs" en su propia caja de la altura del escudo.
-       */}
-      <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoPropioSrc && !escudoPropioFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoPropioSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoPropioFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
-        </div>
-        <div className="flex h-12 shrink-0 items-center">
-          <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
-        </div>
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoRivalSrc && !escudoRivalFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoRivalSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoRivalFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.rival}</span>
-        </div>
-      </div>
-
-      {enlaceMaps && (
-        <a
-          href={enlaceMaps}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 flex h-11 items-center justify-center gap-1.5 rounded-lg bg-club font-body text-sm font-medium text-white transition-colors hover:bg-club/90"
-        >
-          <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
-          Ver en Google Maps
-        </a>
-      )}
-
-      <hr className="my-4 border-line" />
-
-      <h3 className="font-body text-sm font-bold text-ink">Información del partido</h3>
-
-      <dl className="mt-3 flex flex-col gap-3">
-        <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
-        <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
-        <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
-        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
-        {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
-        {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
-      </dl>
+      <CabeceraDetallePartido partido={partido} />
 
       {!sinAsistencia && (
         <>
@@ -272,19 +153,5 @@ export default function DetalleProximoPartidoModal({ partido, estadoInicial = nu
         </>
       )}
     </Modal>
-  )
-}
-
-function FilaInformacion({ icono, etiqueta, valor }: { icono: ReactNode; etiqueta: string; valor: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 shrink-0 text-text-secondary" aria-hidden="true">
-        {icono}
-      </span>
-      <div>
-        <dt className="font-body text-xs text-text-secondary">{etiqueta}</dt>
-        <dd className="font-body text-sm font-medium text-ink">{valor}</dd>
-      </div>
-    </div>
   )
 }

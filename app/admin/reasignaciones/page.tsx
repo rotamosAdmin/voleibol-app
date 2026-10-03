@@ -35,7 +35,7 @@ export default async function PaginaReasignaciones({
         const { rows: historialRows } = await client.query<FilaHistorial>(
           `select
              hr.id, hr.fecha_hora,
-             eq.nombre as equipo_nombre,
+             eq.nombre as equipo_nombre, (hr.partido_id is not null) as es_partido,
              ant.id as anterior_id, antp.nombre as anterior_nombre,
              nuep.nombre as nuevo_nombre,
              reap.nombre as reasignado_por_nombre
@@ -59,7 +59,7 @@ export default async function PaginaReasignaciones({
 
   return (
     <div>
-      <PageHeader titulo="Reasignaciones" subtitulo="Historial de entrenamientos cedidos a otro entrenador, por periodo" />
+      <PageHeader titulo="Reasignaciones" subtitulo="Historial de entrenamientos y partidos cedidos a otro entrenador, por periodo" />
 
       <ReasignacionesExplorer
         desde={desde}

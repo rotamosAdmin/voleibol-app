@@ -603,6 +603,30 @@ contador) es otra.
 
 ---
 
+## Detalle de partido del Entrenador (feature #587)
+
+`/entrenador/partido/[id]` (`PantallaPartido`), dentro de la tarjeta
+blanca con borde de siempre, de arriba abajo:
+
+1. `CabeceraDetallePartido` (`components/deportista/`): exactamente la
+   composición del detalle de Deportista (`DetalleProximoPartidoModal`,
+   mockup `detalleProximoPartido.png`) — caja de fecha, título "Equipo vs
+   Rival", hora · instalación, pastilla de tipo, escudos, "Ver en Google
+   Maps" e "Información del partido". Único añadido: el `StatusBadge`
+   sólido del estado del partido bajo la pastilla de tipo (`estadoBadge`).
+   Sin "¿Asistirás?" ("Me encargo yo" queda para la feature #597). Un
+   partido cancelado no muestra "Ver en Google Maps" (`sinComoLlegar`).
+2. Línea "Entrenador principal: X" / "Sustituido por: X" (mismo texto que
+   `PantallaSesion`) y, si quien mira no lo lleva, el mismo aviso marfil de
+   "no puedes modificar los balones".
+3. Balones del club, solo si es local (`CounterField` ×2 + casilla
+   "Todos los balones han sido devueltos").
+4. `ActionRow`: Reasignar (`ArrowRight`), Aplazamiento (`Send`),
+   Incidencia (`TriangleAlert`) — con 3 acciones la rejilla de 2 columnas
+   deja la tercera en una segunda fila — y debajo "Deshacer reasignación"
+   (texto pequeño) si está reasignado. El diálogo de reasignar es el mismo
+   `Modal` + `select` que en `PantallaSesion`.
+
 ## SessionCounter
 
 Contador de balones.
@@ -1016,8 +1040,10 @@ cancelado, pinta al pie de la columna de información el mismo botón outline
 "Cómo llegar" (`MapPin`, `border-club/30 bg-club/5 text-club`, alto 44px)
 que `ProximoEntrenamientoCard` de Deportista, ajustado a su contenido en vez
 de `flex-1`. Es un añadido sobre el mockup de sesión (`VentanaSesion_*.png`),
-que no lo lleva; se usa en `/entrenador/sesion/[id]` y
-`/entrenador/partido/[id]`. El bloque "Hoy" del dashboard no lo lleva (su
+que no lo lleva; se usa en `/entrenador/sesion/[id]` (y lo usó
+`/entrenador/partido/[id]` hasta la feature #587, que pasó esa pantalla a
+`CabeceraDetallePartido`, con el "Ver en Google Maps" del detalle de
+Deportista). El bloque "Hoy" del dashboard no lo lleva (su
 mockup solo tiene "Abrir sesión"), y "Próximos partidos" ya lo tenía vía
 `DetalleProximoPartidoModal` ("Ver en Google Maps").
 
