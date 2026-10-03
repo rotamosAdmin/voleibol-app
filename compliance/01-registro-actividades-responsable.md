@@ -116,7 +116,7 @@ Versión del registro: `{{fecha}}`.
 |-------|-----------|
 | Finalidad | Autenticar a los usuarios, mantener la sesión, proteger las cuentas frente a accesos indebidos y dejar evidencia de las acciones relevantes. |
 | Interesados | Usuarios de la app. |
-| Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación y recuperación (solo su hash); intentos de acceso de cuentas bloqueadas; registros técnicos del hosting (IP, user agent). Acuses de información con IP y user agent (#578). **Prevista**: auditoría de cambios en datos personales (#584). |
+| Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación y recuperación (solo su hash); intentos de acceso de cuentas bloqueadas; registros técnicos del hosting (IP, user agent). Acuses de información con IP y user agent (#578). Auditoría de cambios en datos personales y de los accesos al DNI completo, con el DNI enmascarado y sin contraseñas (#584). |
 | Tablas | `usuarios`, `sesiones_autenticacion`, `tokens_credencial`, `historial_intentos_acceso_bloqueado`. |
 | Cookies | Solo técnicas: `sesion_token` (sesión, hasta 30 días con "recordarme") y la cookie de estado de Google OAuth (10 minutos). No hay analítica ni publicidad. |
 | Base legal | Art. 6.1.b RGPD para la autenticación; art. 6.1.f RGPD (interés legítimo en la seguridad del servicio) y art. 6.1.c en relación con el art. 32 RGPD para los registros de seguridad. |

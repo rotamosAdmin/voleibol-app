@@ -26,6 +26,7 @@ const TABLAS_SENSIBLES = [
   'familia_tutores',
   'familiares_deportista',
   'aceptaciones_textos_legales',
+  'auditoria_datos_personales',
 ]
 
 type Rol = 'admin' | 'secretaria' | 'entrenador' | 'deportista' | 'tutor'
@@ -149,6 +150,8 @@ afterAll(async () => {
     )
     await client.query('delete from personas where club_id = $1', [clubB])
     await client.query('delete from clubes where id = $1', [clubB])
+    // Feature #584: filas de auditoría que dejan las altas y bajas del club B.
+    await client.query('delete from auditoria_datos_personales where club_id = $1', [clubB])
   })
   await limpieza.limpiar()
 })

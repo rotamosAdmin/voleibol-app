@@ -207,6 +207,127 @@ $$;
 ALTER FUNCTION "public"."asignar_entrenador_principal_partido"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."auditar_datos_personales"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_anterior jsonb;
+  v_nuevo jsonb;
+  v_fila jsonb;
+  v_clave text;
+  v_persona_id uuid;
+  v_familia_id uuid;
+  v_club_id uuid;
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    v_anterior := to_jsonb(OLD) - 'ultimo_login_en';
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    v_nuevo := to_jsonb(NEW) - 'ultimo_login_en';
+  END IF;
+  v_fila := coalesce(v_nuevo, v_anterior);
+
+  IF TG_OP = 'UPDATE' THEN
+    FOR v_clave IN SELECT jsonb_object_keys(v_nuevo) LOOP
+      IF v_anterior->v_clave IS NOT DISTINCT FROM v_nuevo->v_clave THEN
+        v_anterior := v_anterior - v_clave;
+        v_nuevo := v_nuevo - v_clave;
+      END IF;
+    END LOOP;
+    IF v_nuevo = '{}'::jsonb THEN
+      RETURN NULL;
+    END IF;
+  END IF;
+
+  CASE TG_TABLE_NAME
+    WHEN 'personas' THEN
+      v_persona_id := (v_fila->>'id')::uuid;
+      v_club_id := (v_fila->>'club_id')::uuid;
+    WHEN 'persona_roles' THEN
+      v_persona_id := (v_fila->>'persona_id')::uuid;
+      v_club_id := (v_fila->>'club_id')::uuid;
+    WHEN 'familias' THEN
+      v_familia_id := (v_fila->>'id')::uuid;
+      v_club_id := (v_fila->>'club_id')::uuid;
+    WHEN 'familia_tutores' THEN
+      v_persona_id := (v_fila->>'persona_id')::uuid;
+      v_familia_id := (v_fila->>'familia_id')::uuid;
+    WHEN 'familiares_deportista' THEN
+      v_persona_id := (v_fila->>'persona_deportista_id')::uuid;
+      v_familia_id := (v_fila->>'familia_id')::uuid;
+    ELSE
+      -- usuarios, datos_federativos_persona
+      v_persona_id := (v_fila->>'persona_id')::uuid;
+  END CASE;
+
+  IF v_club_id IS NULL AND v_familia_id IS NOT NULL THEN
+    SELECT f.club_id INTO v_club_id FROM familias f WHERE f.id = v_familia_id;
+  END IF;
+  IF v_club_id IS NULL AND v_persona_id IS NOT NULL THEN
+    SELECT p.club_id INTO v_club_id FROM personas p WHERE p.id = v_persona_id;
+  END IF;
+  -- En un borrado en cascada la persona o la familia ya no existe.
+  v_club_id := coalesce(v_club_id, app_club_id(), club_unico_id());
+
+  INSERT INTO auditoria_datos_personales
+    (club_id, usuario_id, contexto, tabla, registro_id, persona_id, operacion, valores_anteriores, valores_nuevos)
+  VALUES (
+    v_club_id,
+    app_current_user_id(),
+    auditoria_contexto_actual(),
+    TG_TABLE_NAME,
+    coalesce(v_fila->>'id', v_fila->>'persona_id')::uuid,
+    v_persona_id,
+    TG_OP,
+    auditoria_ocultar_valores(v_anterior),
+    auditoria_ocultar_valores(v_nuevo)
+  );
+  RETURN NULL;
+END
+$$;
+
+
+ALTER FUNCTION "public"."auditar_datos_personales"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."auditoria_contexto_actual"() RETURNS "text"
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO 'public'
+    AS $$
+  select case
+    when app_current_user_id() is not null then 'usuario'
+    when app_es_sistema() then 'sistema'
+    else 'directo'
+  end
+$$;
+
+
+ALTER FUNCTION "public"."auditoria_contexto_actual"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") RETURNS "jsonb"
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF p_valores IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF p_valores ? 'dni' THEN
+    p_valores := jsonb_set(p_valores, '{dni}', coalesce(to_jsonb(enmascarar_dni(p_valores->>'dni')), 'null'::jsonb));
+  END IF;
+  IF p_valores ? 'password_hash' AND p_valores->>'password_hash' IS NOT NULL THEN
+    p_valores := jsonb_set(p_valores, '{password_hash}', '"[oculto]"'::jsonb);
+  END IF;
+  RETURN p_valores;
+END
+$$;
+
+
+ALTER FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS integer
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1049,6 +1170,21 @@ $$;
 ALTER FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."enmascarar_dni"("p_dni" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  select case
+    when nullif(btrim(p_dni), '') is null then null
+    when length(btrim(p_dni)) <= 4 then repeat('•', length(btrim(p_dni)))
+    else repeat('•', length(btrim(p_dni)) - 4) || right(btrim(p_dni), 4)
+  end
+$$;
+
+
+ALTER FUNCTION "public"."enmascarar_dni"("p_dni" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."entrenadores_activos"() RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1690,6 +1826,27 @@ $$;
 ALTER FUNCTION "public"."registrar_cambio_balones"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."registrar_lectura_dni"("p_persona_id" "uuid") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  insert into auditoria_datos_personales
+    (club_id, usuario_id, contexto, tabla, registro_id, persona_id, operacion)
+  select coalesce(p.club_id, app_club_id(), club_unico_id()),
+         app_current_user_id(),
+         auditoria_contexto_actual(),
+         'datos_federativos_persona',
+         p_persona_id,
+         p_persona_id,
+         'VER_DNI'
+    from (select p_persona_id as id) x
+    left join personas p on p.id = x.id
+$$;
+
+
+ALTER FUNCTION "public"."registrar_lectura_dni"("p_persona_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."registrar_resolucion_incidencia"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1935,6 +2092,26 @@ CREATE TABLE IF NOT EXISTS "public"."asistencias_evento" (
 
 
 ALTER TABLE "public"."asistencias_evento" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."auditoria_datos_personales" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" NOT NULL,
+    "usuario_id" "uuid",
+    "contexto" "text" NOT NULL,
+    "tabla" "text" NOT NULL,
+    "registro_id" "uuid" NOT NULL,
+    "persona_id" "uuid",
+    "operacion" "text" NOT NULL,
+    "valores_anteriores" "jsonb",
+    "valores_nuevos" "jsonb",
+    "creado_en" timestamp with time zone DEFAULT "clock_timestamp"() NOT NULL,
+    CONSTRAINT "auditoria_datos_personales_contexto_chk" CHECK (("contexto" = ANY (ARRAY['usuario'::"text", 'sistema'::"text", 'directo'::"text"]))),
+    CONSTRAINT "auditoria_datos_personales_operacion_chk" CHECK (("operacion" = ANY (ARRAY['INSERT'::"text", 'UPDATE'::"text", 'DELETE'::"text", 'VER_DNI'::"text"])))
+);
+
+
+ALTER TABLE "public"."auditoria_datos_personales" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."canchas" (
@@ -2646,6 +2823,11 @@ ALTER TABLE ONLY "public"."asistencias_evento"
 
 
 
+ALTER TABLE ONLY "public"."auditoria_datos_personales"
+    ADD CONSTRAINT "auditoria_datos_personales_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_pkey" PRIMARY KEY ("id");
 
@@ -2925,6 +3107,14 @@ CREATE UNIQUE INDEX "aceptaciones_textos_legales_unico" ON "public"."aceptacione
 
 
 
+CREATE INDEX "auditoria_datos_personales_club_idx" ON "public"."auditoria_datos_personales" USING "btree" ("club_id", "creado_en");
+
+
+
+CREATE INDEX "auditoria_datos_personales_persona_idx" ON "public"."auditoria_datos_personales" USING "btree" ("persona_id", "creado_en");
+
+
+
 CREATE UNIQUE INDEX "equipo_deportista_posiciones_sin_repetir" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id", "posicion");
 
 
@@ -3110,6 +3300,34 @@ CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AF
 
 
 CREATE OR REPLACE TRIGGER "al_mover_evento_partido_recalcular_conflictos" AFTER UPDATE OF "fecha_hora" ON "public"."eventos" FOR EACH ROW WHEN ((("new"."tipo" = 'partido'::"text") AND ("new"."fecha_hora" IS DISTINCT FROM "old"."fecha_hora"))) EXECUTE FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_datos_federativos_persona" AFTER INSERT OR DELETE OR UPDATE ON "public"."datos_federativos_persona" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_familia_tutores" AFTER INSERT OR DELETE OR UPDATE ON "public"."familia_tutores" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_familiares_deportista" AFTER INSERT OR DELETE OR UPDATE ON "public"."familiares_deportista" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_familias" AFTER INSERT OR DELETE OR UPDATE ON "public"."familias" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_persona_roles" AFTER INSERT OR DELETE OR UPDATE ON "public"."persona_roles" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_personas" AFTER INSERT OR DELETE OR UPDATE ON "public"."personas" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "auditar_usuarios" AFTER INSERT OR DELETE OR UPDATE ON "public"."usuarios" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
 
 
 
@@ -3790,6 +4008,10 @@ CREATE POLICY "Admin o secretaria gestiona los usuarios de su club" ON "public".
 
 
 
+CREATE POLICY "Admin ve la auditoría de su club" ON "public"."auditoria_datos_personales" FOR SELECT TO "app_voleibol" USING ((("club_id" = "public"."app_club_id"()) AND "public"."es_admin"()));
+
+
+
 CREATE POLICY "Cada usuario actualiza su propia fila" ON "public"."usuarios" FOR UPDATE TO "app_voleibol" USING (("id" = "public"."app_current_user_id"())) WITH CHECK (("id" = "public"."app_current_user_id"()));
 
 
@@ -4066,6 +4288,9 @@ ALTER TABLE "public"."aceptaciones_textos_legales" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."asistencias_evento" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."auditoria_datos_personales" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
 
 
@@ -4255,6 +4480,23 @@ GRANT ALL ON FUNCTION "public"."asignar_entrenador_principal_partido"() TO "app_
 
 
 
+REVOKE ALL ON FUNCTION "public"."auditar_datos_personales"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."auditar_datos_personales"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."auditoria_contexto_actual"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."auditoria_contexto_actual"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."auditoria_contexto_actual"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") TO "service_role";
+GRANT ALL ON FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "app_voleibol";
@@ -4352,6 +4594,12 @@ GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id
 REVOKE ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."enmascarar_dni"("p_dni" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."enmascarar_dni"("p_dni" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."enmascarar_dni"("p_dni" "text") TO "app_voleibol";
 
 
 
@@ -4457,6 +4705,12 @@ GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "app_voleibol";
 
 
 
+REVOKE ALL ON FUNCTION "public"."registrar_lectura_dni"("p_persona_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."registrar_lectura_dni"("p_persona_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."registrar_lectura_dni"("p_persona_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "app_voleibol";
@@ -4504,6 +4758,11 @@ GRANT ALL ON TABLE "public"."asistencias_evento" TO "anon";
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "authenticated";
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."asistencias_evento" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."auditoria_datos_personales" TO "service_role";
+GRANT SELECT ON TABLE "public"."auditoria_datos_personales" TO "app_voleibol";
 
 
 

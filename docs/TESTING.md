@@ -171,6 +171,14 @@ antes se acumulaban para siempre en la base local, hasta hacerla ilegible
 `tests/setup/limpiezaDatosPrueba.ts` (`borrarEquipoDePrueba`,
 `borrarPabellonDePrueba`, `registroDeLimpieza`).
 
+Desde la feature #584, cada alta y baja de una persona (o de sus datos
+personales) deja filas en `auditoria_datos_personales`.
+`borrarUsuarioDePrueba` y `limpieza.persona()` las borran también, por
+`persona_id`, con `borrarAuditoriaDePrueba()` (`tests/setup/seedUsuarios.ts`).
+Un fichero que borre personas por su cuenta (sin esos helpers) debe llamar
+a ese helper, o borrar la auditoría de su club de prueba (ver
+`tests/rpc/rlsReal.test.ts`).
+
 ### Regla obligatoria: registrar la limpieza ANTES de cualquier `expect()` (techdebt #368)
 
 Un dato de prueba (`crearPerfilDePrueba`, `crearEquipoDePrueba`,

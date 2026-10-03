@@ -198,7 +198,7 @@ irán incorporando con la épica #572.
 | Cookies | Solo técnicas, `httpOnly`. |
 | Separación | Datos de cada club identificados por `club_id`. |
 | Control de acceso | Matriz de mínimo acceso por rol en el código de la aplicación y DNI enmascarado salvo al editar (#581); datos federativos en una tabla aparte (#582); seguridad a nivel de fila en la base de datos, por club y por rol, sobre los datos personales (#583). |
-| Trazabilidad | Historiales de reasignaciones, cancelaciones y operaciones. **Previsto**: auditoría de cambios en datos personales y de los accesos al DNI (#584). |
+| Trazabilidad | Historiales de reasignaciones, cancelaciones y operaciones. Auditoría de cambios en datos personales y de los accesos al DNI (#584): quién, qué, cuándo y valores anterior y nuevo, inmutable para la aplicación. |
 | Ciclo de vida | **Previsto**: baja lógica, supresión con anonimización y bloqueo, y purga (#585). |
 | Desarrollo | Los tests usan una base de datos local con datos ficticios; las migraciones en Producción las ejecuta personalmente la Encargada; secretos fuera del repositorio. |
 | Copias | Copias de seguridad automáticas del proveedor de la base de datos. |

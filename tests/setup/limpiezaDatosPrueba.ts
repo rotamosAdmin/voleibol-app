@@ -1,4 +1,4 @@
-import { borrarUsuarioDePrueba } from './seedUsuarios'
+import { borrarAuditoriaDePrueba, borrarUsuarioDePrueba } from './seedUsuarios'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Techdebt #296: los tests de tests/lib, tests/rpc y tests/api insertan
@@ -204,6 +204,7 @@ async function borrarPersonaDePrueba(personaId: string): Promise<void> {
   await conTransaccionPropietario(async (client) => {
     await client.query('delete from personas where id = $1', [personaId])
   })
+  await borrarAuditoriaDePrueba(personaId)
 }
 
 /**

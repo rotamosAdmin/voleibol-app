@@ -8,7 +8,8 @@ import {
   obtenerDniPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
-import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // afterEach (no afterAll): varios tests de este fichero reutilizan el mismo
@@ -305,10 +306,29 @@ describe('obtenerDniPersona', () => {
     return persona
   }
 
+  async function lecturasDni(personaId: string): Promise<(string | null)[]> {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ usuario_id: string | null }>(
+        "select usuario_id from auditoria_datos_personales where persona_id = $1 and operacion = 'VER_DNI'",
+        [personaId]
+      )
+    )
+    return rows.map((r) => r.usuario_id)
+  }
+
   it.each(['admin', 'secretaria'] as const)('%s recibe el DNI completo para editarlo', async (usuario) => {
     const { personaId } = await conDni()
 
     expect(await accionComo(usuario, () => obtenerDniPersona(personaId))).toEqual({ ok: true, dni: '12345678A' })
+    // Feature #584: cada lectura del DNI completo queda auditada.
+    expect(await lecturasDni(personaId)).toEqual([await idDeUsuarioDePrueba(usuario)])
+  })
+
+  it('sin DNI guardado no registra ninguna lectura', async () => {
+    const { personaId } = await crearPersonaDePrueba()
+
+    expect(await accionComo('admin', () => obtenerDniPersona(personaId))).toEqual({ ok: true, dni: null })
+    expect(await lecturasDni(personaId)).toEqual([])
   })
 
   it('un entrenador NO lo recibe', async () => {
@@ -316,5 +336,6 @@ describe('obtenerDniPersona', () => {
 
     const resultado = await accionComo('entrenadorPrincipal', () => obtenerDniPersona(personaId))
     expect(resultado.ok).toBe(false)
+    expect(await lecturasDni(personaId)).toEqual([])
   })
 })
