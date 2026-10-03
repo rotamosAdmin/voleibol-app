@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import { purgarDatosVencidos } from '@/lib/compliance/purgarDatosVencidos'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { POST } from '@/app/api/purgar-datos-vencidos/route'
+import { crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #585: purga de los plazos de compliance/09-politica-conservacion.md.
+// Se siembra todo de una vez (dentro y fuera de plazo), se purga una sola
+// vez y cada `it` comprueba una regla.
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function consultar<T extends Record<string, unknown>>(sql: string, parametros: unknown[] = []): Promise<T[]> {
+  const { rows } = await conTransaccionPropietario((client) => client.query<T>(sql, parametros))
+  return rows
+}
+
+async function insertarUno(sql: string, parametros: unknown[] = []): Promise<string> {
+  const [fila] = await consultar<{ id: string }>(sql, parametros)
+  return fila.id
+}
+
+async function crearCuenta() {
+  const usuarioId = limpieza.usuario(await crearPerfilDePrueba(`purga-${randomUUID()}@test.local`, { rol: 'deportista' }))
+  const personaId = limpieza.persona(await personaIdDe(usuarioId))
+  return { usuarioId, personaId }
+}
+
+const s: Record<string, string> = {}
+let resultado: Record<string, number>
+
+beforeAll(async () => {
+  // Bloqueo: una copia vencida, otra con los acuses vencidos, otra vigente.
+  for (const [clave, acuses, total] of [
+    ['copiaVencida', '2001-01-01', '2003-01-01'],
+    ['copiaAcusesVencidos', '2001-01-01', '2999-01-01'],
+    ['copiaVigente', '2999-01-01', '2999-01-01'],
+  ] as const) {
+    s[clave] = limpieza.persona(
+      await insertarUno("insert into personas (nombre, fecha_baja, suprimida_en) values ($1, '2000-01-01', now()) returning id", [
+        `Persona suprimida ${randomUUID()}`,
+      ])
+    )
+    await consultar(
+      `insert into datos_bloqueados_persona (persona_id, club_id, datos, purgar_acuses_desde, purgar_desde)
+       values ($1, club_unico_id(), '{"persona": {}, "acuses": [{}]}', $2, $3)`,
+      [s[clave], acuses, total]
+    )
+  }
+
+  // Baja de hace 6 años: se suprime sin copia. De hace 1 año: nada.
+  s.bajaAntigua = limpieza.persona(
+    await insertarUno("insert into personas (nombre, fecha_baja) values ($1, current_date - interval '6 years') returning id", [
+      `Baja antigua ${randomUUID()}`,
+    ])
+  )
+  s.bajaReciente = limpieza.persona(
+    await insertarUno("insert into personas (nombre, fecha_baja) values ($1, current_date - interval '1 year') returning id", [
+      `Baja reciente ${randomUUID()}`,
+    ])
+  )
+
+  // Acuses: de baja hace 4 años, se borran; de alta, se quedan.
+  const [texto] = await consultar<{ id: string }>('select id from textos_legales limit 1')
+  const deBaja = await crearCuenta()
+  const deAlta = await crearCuenta()
+  await consultar("update personas set fecha_baja = current_date - interval '4 years' where id = $1", [deBaja.personaId])
+  for (const cuenta of [deBaja, deAlta]) {
+    await consultar('insert into aceptaciones_textos_legales (usuario_id, texto_legal_id) values ($1, $2)', [cuenta.usuarioId, texto.id])
+  }
+  s.acuseDeBaja = deBaja.usuarioId
+  s.acuseDeAlta = deAlta.usuarioId
+  s.personaAcuseDeBaja = deBaja.personaId
+
+  // Tokens, sesiones e intentos bloqueados.
+  s.tokenViejo = await insertarUno(
+    `insert into tokens_credencial (usuario_id, tipo, token_hash, creado_en, expira_en)
+     values ($1, 'invitacion', $2, now() - interval '50 days', now() - interval '43 days') returning id`,
+    [deAlta.usuarioId, randomUUID()]
+  )
+  s.tokenNuevo = await insertarUno(
+    `insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en)
+     values ($1, 'invitacion', $2, now() + interval '7 days') returning id`,
+    [deAlta.usuarioId, randomUUID()]
+  )
+  s.sesionCaducada = randomUUID()
+  await consultar("insert into sesiones_autenticacion (token_hash, usuario_id, expira_en) values ($1, $2, now() - interval '1 day')", [
+    s.sesionCaducada,
+    deAlta.usuarioId,
+  ])
+  s.intentoViejo = await insertarUno(
+    "insert into historial_intentos_acceso_bloqueado (email, tipo, fecha_hora) values ($1, 'login', now() - interval '2 years') returning id",
+    [`intento-${randomUUID()}@test.local`]
+  )
+  s.intentoNuevo = await insertarUno(
+    "insert into historial_intentos_acceso_bloqueado (email, tipo) values ($1, 'login') returning id",
+    [`intento-${randomUUID()}@test.local`]
+  )
+
+  // Auditoría de hace 4 años.
+  s.auditoriaVieja = await insertarUno(
+    `insert into auditoria_datos_personales (club_id, contexto, tabla, registro_id, operacion, creado_en)
+     values (club_unico_id(), 'directo', 'personas', gen_random_uuid(), 'UPDATE', now() - interval '4 years') returning id`
+  )
+
+  // Temporadas: una cerrada que empezó el 1/9/2000 deja fuera de plazo todo
+  // lo anterior (su temporada y la siguiente ya han pasado).
+  s.temporada = limpieza.temporada(
+    await insertarUno(
+      `insert into temporadas (nombre, fecha_inicio, fecha_fin, activa, cerrada, cerrada_en)
+       values ($1, '2000-09-01', '2001-06-30', false, true, now()) returning id`,
+      [`Temporada purga ${randomUUID()}`]
+    )
+  )
+  const equipoId = limpieza.equipo(randomUUID())
+  await consultar('insert into equipos (id, nombre) values ($1, $2)', [equipoId, `Equipo purga ${equipoId}`])
+  const eventoViejo = await insertarUno(
+    "insert into eventos (equipo_id, fecha_hora, tipo) values ($1, '1999-10-10 18:00+02', 'entrenamiento') returning id",
+    [equipoId]
+  )
+  const eventoNuevo = await insertarUno(
+    "insert into eventos (equipo_id, fecha_hora, tipo) values ($1, now() - interval '1 day', 'entrenamiento') returning id",
+    [equipoId]
+  )
+  for (const [clave, evento] of [
+    ['asistenciaVieja', eventoViejo],
+    ['asistenciaNueva', eventoNuevo],
+  ]) {
+    s[clave] = await insertarUno(
+      "insert into asistencias_evento (evento_id, deportista_id, estado, motivo) values ($1, $2, 'rechazado', 'Motivo') returning id",
+      [evento, deAlta.personaId]
+    )
+  }
+  s.mensajeViejo = await insertarUno(
+    "insert into mensajes_equipo (titulo, contenido, publicado_en) values ('Viejo', 'x', '1999-10-10') returning id"
+  )
+  s.cancelacionVieja = await insertarUno(
+    `insert into historial_cancelaciones (equipo_id, accion, motivo, actor_id, fecha_hora)
+     values ($1, 'cancelada', 'otros', $2, '1999-10-10') returning id`,
+    [equipoId, deAlta.usuarioId]
+  )
+
+  resultado = await purgarDatosVencidos()
+})
+
+describe('purgarDatosVencidos', () => {
+  it('borra las copias bloqueadas vencidas y quita los acuses de las que llevan 3 años', async () => {
+    expect(await consultar('select 1 from datos_bloqueados_persona where persona_id = $1', [s.copiaVencida])).toHaveLength(0)
+    const [conAcusesVencidos] = await consultar<{ datos: { acuses?: unknown[] } }>('select datos from datos_bloqueados_persona where persona_id = $1', [
+      s.copiaAcusesVencidos,
+    ])
+    expect(conAcusesVencidos.datos.acuses).toBeUndefined()
+    const [vigente] = await consultar<{ datos: { acuses?: unknown[] } }>('select datos from datos_bloqueados_persona where persona_id = $1', [s.copiaVigente])
+    expect(vigente.datos.acuses).toHaveLength(1)
+  })
+
+  it('suprime sin copia a quien lleva 5 años o más de baja', async () => {
+    const [antigua] = await consultar<{ nombre: string; suprimida_en: string | null }>(
+      'select nombre, suprimida_en from personas where id = $1',
+      [s.bajaAntigua]
+    )
+    expect(antigua.nombre).toBe(`Persona suprimida · ${s.bajaAntigua.slice(0, 8)}`)
+    expect(antigua.suprimida_en).not.toBeNull()
+    expect(await consultar('select 1 from datos_bloqueados_persona where persona_id = $1', [s.bajaAntigua])).toHaveLength(0)
+
+    const [reciente] = await consultar<{ suprimida_en: string | null }>('select suprimida_en from personas where id = $1', [s.bajaReciente])
+    expect(reciente.suprimida_en).toBeNull()
+    expect(resultado.personas_suprimidas).toBeGreaterThanOrEqual(1)
+  })
+
+  it('borra los acuses de quien lleva 3 años de baja, sin suprimirlo', async () => {
+    expect(await consultar('select 1 from aceptaciones_textos_legales where usuario_id = $1', [s.acuseDeBaja])).toHaveLength(0)
+    expect(await consultar('select 1 from aceptaciones_textos_legales where usuario_id = $1', [s.acuseDeAlta])).toHaveLength(1)
+    expect(await consultar('select 1 from personas where id = $1 and suprimida_en is null', [s.personaAcuseDeBaja])).toHaveLength(1)
+  })
+
+  it('borra tokens, sesiones caducadas, intentos de hace más de un año y auditoría de hace más de 3', async () => {
+    expect(await consultar('select 1 from tokens_credencial where id = $1', [s.tokenViejo])).toHaveLength(0)
+    expect(await consultar('select 1 from tokens_credencial where id = $1', [s.tokenNuevo])).toHaveLength(1)
+    expect(await consultar('select 1 from sesiones_autenticacion where token_hash = $1', [s.sesionCaducada])).toHaveLength(0)
+    expect(await consultar('select 1 from historial_intentos_acceso_bloqueado where id = $1', [s.intentoViejo])).toHaveLength(0)
+    expect(await consultar('select 1 from historial_intentos_acceso_bloqueado where id = $1', [s.intentoNuevo])).toHaveLength(1)
+    expect(await consultar('select 1 from auditoria_datos_personales where id = $1', [s.auditoriaVieja])).toHaveLength(0)
+  })
+
+  it('pasada la temporada siguiente, quita motivos, mensajes y personas de los historiales', async () => {
+    const [vieja] = await consultar<{ motivo: string | null; estado: string }>('select motivo, estado from asistencias_evento where id = $1', [
+      s.asistenciaVieja,
+    ])
+    expect(vieja).toEqual({ motivo: null, estado: 'rechazado' })
+    const [nueva] = await consultar<{ motivo: string | null }>('select motivo from asistencias_evento where id = $1', [s.asistenciaNueva])
+    expect(nueva.motivo).toBe('Motivo')
+
+    expect(await consultar('select 1 from mensajes_equipo where id = $1', [s.mensajeViejo])).toHaveLength(0)
+    const [cancelacion] = await consultar<{ actor_id: string | null }>('select actor_id from historial_cancelaciones where id = $1', [
+      s.cancelacionVieja,
+    ])
+    expect(cancelacion.actor_id).toBeNull()
+  })
+
+  it('solo la ejecuta un proceso de sistema, no un usuario', async () => {
+    await expect(
+      conTransaccion((client) => client.query('select purgar_datos_vencidos()'), await idDeUsuarioDePrueba('admin'))
+    ).rejects.toThrow('La purga solo la ejecuta un proceso de sistema')
+  })
+})
+
+describe('POST /api/purgar-datos-vencidos', () => {
+  it('sin el secreto del cron responde 401', async () => {
+    const respuesta = await POST(new Request('http://localhost/api/purgar-datos-vencidos', { method: 'POST' }))
+    expect(respuesta.status).toBe(401)
+  })
+})

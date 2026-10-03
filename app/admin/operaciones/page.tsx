@@ -2,6 +2,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
+import { detectarAlertasInvitacionNoAceptada } from '@/lib/operaciones/detectarAlertasInvitacionNoAceptada'
 import { obtenerConfiguracionAlertas, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
@@ -31,6 +32,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
         }
 
         await detectarAlertasEntrenamientoInsuficiente(client)
+        await detectarAlertasInvitacionNoAceptada(client)
         const configuracionAlertas = await obtenerConfiguracionAlertas(client)
 
         const { rows } = await client.query(

@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
+import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import FichaFamilia, { type DatosFichaFamilia } from './FichaFamilia'
 
 export default async function PaginaFichaFamilia({ params }: { params: Promise<{ id: string }> }) {
-  await exigirPermiso('gestionarPersonas')
+  const identidad = await exigirPermiso('gestionarPersonas')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
@@ -32,9 +32,10 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       activo: boolean
       ultimo_login_en: string | null
       es_deportista: boolean
+      fecha_baja: string | null
     }>(
       `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email, u.username,
-              ft.es_contacto_principal, u.activo, u.ultimo_login_en,
+              ft.es_contacto_principal, u.activo, u.ultimo_login_en, p.fecha_baja,
               exists (
                 select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista'
               ) as es_deportista
@@ -106,6 +107,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         activo: t.activo,
         ultimoLoginEn: t.ultimo_login_en,
         esDeportista: t.es_deportista,
+        fechaBaja: t.fecha_baja,
       })),
       hijos: hijosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
       personasVinculables,
@@ -115,5 +117,5 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
 
   if (!datos) notFound()
 
-  return <FichaFamilia datos={datos} />
+  return <FichaFamilia datos={datos} puedeSuprimir={puede(identidad, 'suprimirPersonas')} />
 }

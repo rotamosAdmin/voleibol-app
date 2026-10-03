@@ -63,6 +63,15 @@ describe('proxy — rutas públicas', () => {
     const response = await proxy(await construirPeticion('entrenadorAjeno', 'http://localhost/privacidad'))
     expect(response.headers.get('location')).toBeNull()
   })
+
+  // Feature #585: el cron no tiene sesión; cada endpoint comprueba CRON_SECRET.
+  it.each(['/api/cerrar-sesiones-vencidas', '/api/actualizar-competiciones', '/api/purgar-datos-vencidos'])(
+    'deja pasar el endpoint de cron %s sin sesión',
+    async (ruta) => {
+      const response = await proxy(new NextRequest(`http://localhost${ruta}`, { method: 'POST' }))
+      expect(response.headers.get('location')).toBeNull()
+    }
+  )
 })
 
 describe('proxy — ruta inexistente (issue #371)', () => {

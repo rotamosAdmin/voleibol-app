@@ -18,6 +18,12 @@ export const CATALOGO_ALERTAS = [
     nombre: 'Página no encontrada',
     descripcion: 'Registra una alerta cada vez que alguien visita una dirección de la aplicación que no existe.',
   },
+  {
+    // Feature #585 (compliance/09).
+    codigo: 'invitacion_no_aceptada',
+    nombre: 'Invitación no aceptada',
+    descripcion: 'Al abrir la bandeja, avisa de cada persona que tiene cuenta desde hace 30 días o más y nunca ha entrado, para decidir si reenviar la invitación, darla de baja o suprimir sus datos.',
+  },
 ] as const
 
 export type CodigoAlerta = (typeof CATALOGO_ALERTAS)[number]['codigo']

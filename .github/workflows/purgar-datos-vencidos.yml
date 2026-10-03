@@ -1,0 +1,24 @@
+name: Purgar datos vencidos
+
+# Disparador programado de la purga de datos personales (feature #585,
+# compliance/09-politica-conservacion.md) — solo invoca el endpoint, ver
+# app/api/purgar-datos-vencidos/route.ts. Sustituirlo por otra herramienta
+# de cron no requiere tocar ningún fichero de la app.
+#
+# Sin trigger "schedule" hasta el despliegue a Producción, por el mismo
+# motivo que cerrar-sesiones-vencidas.yml (ver "Desplegar la aplicación en
+# producción" en docs/TODO.md): sin app desplegada, vars.APP_URL no existe.
+# Cuando se active, basta una vez al día. Mientras tanto, "workflow_dispatch"
+# permite lanzarlo a mano.
+on:
+  workflow_dispatch:
+
+jobs:
+  purgar-datos-vencidos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invocar el endpoint de purga
+        run: |
+          curl --fail --silent --show-error \
+            -X POST "${{ vars.APP_URL }}/api/purgar-datos-vencidos" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

@@ -25,7 +25,7 @@ function identidadCon(roles: Rol[]): IdentidadUsuario {
 
 describe('matriz de permisos (feature #581)', () => {
   it.each<[Rol, Permiso[]]>([
-    ['admin', ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores']],
+    ['admin', ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores', 'suprimirPersonas']],
     ['secretaria', ['accederAdmin', 'gestionarPersonas']],
     ['entrenador', ['accederEntrenador']],
     ['deportista', ['accederDeportista']],

@@ -13,6 +13,7 @@ import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import ModalCrearCuentaDeportista from './ModalCrearCuentaDeportista'
+import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { EDAD_MINIMA_CUENTA_PROPIA, calcularEdad, formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
@@ -34,6 +35,8 @@ export type DatosFichaDeportista = {
     fecha_nacimiento_solo_anio: boolean
     activo: boolean
     ultimo_login_en: string | null
+    /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
+    fecha_baja: string | null
   }
   equipoActual: {
     id: string
@@ -87,16 +90,27 @@ function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): str
 /**
  * `enlazarEquipos` (feature #581): los equipos enlazan a su ficha de
  * Temporadas solo si quien mira puede entrar ahí (`gestionarClub`); a una
- * secretaria esa ficha la devolvería a Personas.
+ * secretaria esa ficha la devolvería a Personas. `puedeSuprimir` (feature
+ * #585): permiso `suprimirPersonas`.
  */
-export default function FichaDeportista({ datos, enlazarEquipos = true }: { datos: DatosFichaDeportista; enlazarEquipos?: boolean }) {
+export default function FichaDeportista({
+  datos,
+  enlazarEquipos = true,
+  puedeSuprimir = false,
+}: {
+  datos: DatosFichaDeportista
+  enlazarEquipos?: boolean
+  puedeSuprimir?: boolean
+}) {
   const router = useRouter()
   const { deportista, equipoActual, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
   const [creandoCuenta, setCreandoCuenta] = useState(false)
   const tieneCuenta = deportista.usuarioId !== null
   const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento)
-  const estado = !tieneCuenta
+  const estado = deportista.fecha_baja
+    ? { label: 'De baja', tono: 'neutral' as const }
+    : !tieneCuenta
     ? { label: 'Sin cuenta', tono: 'neutral' as const }
     : deportista.activo
       ? { label: 'Activo', tono: 'exito' as const }
@@ -272,6 +286,13 @@ export default function FichaDeportista({ datos, enlazarEquipos = true }: { dato
               <StatusBadge label={tieneCuenta && deportista.activo ? 'Sí' : 'No'} tono={tieneCuenta && deportista.activo ? 'exito' : 'neutral'} />
             </InfoBlockCampo>
           </InfoBlock>
+
+          <BloqueProteccionDatos
+            personaId={deportista.id}
+            nombre={deportista.nombre}
+            fechaBaja={deportista.fecha_baja}
+            puedeSuprimir={puedeSuprimir}
+          />
         </div>
       )}
 

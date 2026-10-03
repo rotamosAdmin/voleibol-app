@@ -1,7 +1,10 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
+import { comprobarPermiso, comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
+import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPersona'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
@@ -153,16 +156,22 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ persona_id: string }>('select persona_id from usuarios where id = $1', [id])
-      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return false
+    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
+      const { rows } = await client.query<{ persona_id: string; fecha_baja: string | null }>(
+        'select u.persona_id, p.fecha_baja from usuarios u join personas p on p.id = u.persona_id where u.id = $1',
+        [id]
+      )
+      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return { ok: false, error: ERROR_NO_ADMIN }
+      // Feature #585: de baja, la cuenta solo se reactiva con la persona.
+      if (activo && rows[0]?.fecha_baja) {
+        return { ok: false, error: 'Esta persona está de baja: reactívala desde su ficha.' }
+      }
 
       await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
-      return true
+      return { ok: true }
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
   }
@@ -205,6 +214,130 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
 }
 
 /** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Deportista,Familia}` (issue #276). */
+/**
+ * Baja lógica de una persona (feature #585, compliance/09): `fecha_baja` =
+ * hoy, sin cuenta activa y fuera de los equipos en los que seguía de alta.
+ * Sus datos se quedan como histórico; la fecha arranca los plazos de
+ * conservación que aplica la purga. Una persona sin cuenta (menor de 14)
+ * también puede darse de baja.
+ */
+export async function darDeBajaPersona(personaId: string): Promise<ResultadoPersonas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  const hoy = fechaHoyEnZonaClub().fechaISO
+
+  try {
+    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
+      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return { ok: false, error: ERROR_NO_ADMIN }
+      if (await esLaPersonaActual(client, personaId)) return { ok: false, error: 'No puedes darte de baja a ti mismo.' }
+
+      const { rowCount } = await client.query(
+        'update personas set fecha_baja = $1 where id = $2 and fecha_baja is null',
+        [hoy, personaId]
+      )
+      if (!rowCount) return { ok: false, error: 'Esta persona ya está de baja.' }
+      await client.query('update usuarios set activo = false where persona_id = $1', [personaId])
+      await client.query(
+        'update equipo_deportistas set fecha_baja = greatest(fecha_alta, $1::date) where persona_id = $2 and fecha_baja is null',
+        [hoy, personaId]
+      )
+      return { ok: true }
+    }, usuarioId)
+    return resultado
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido dar de baja: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Deshace la baja lógica (feature #585): vuelve a activar la cuenta, si la
+ * tiene. Los equipos no se recuperan solos: se le da de alta de nuevo desde
+ * el equipo. Una persona suprimida no se puede reactivar.
+ */
+export async function reactivarPersona(personaId: string): Promise<ResultadoPersonas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
+      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return { ok: false, error: ERROR_NO_ADMIN }
+
+      const { rowCount } = await client.query(
+        'update personas set fecha_baja = null where id = $1 and fecha_baja is not null and suprimida_en is null',
+        [personaId]
+      )
+      if (!rowCount) return { ok: false, error: 'Esta persona no está de baja.' }
+      await client.query('update usuarios set activo = true where persona_id = $1', [personaId])
+      return { ok: true }
+    }, usuarioId)
+    return resultado
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido reactivar: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Supresión (derecho de supresión con bloqueo, feature #585): irreversible,
+ * solo el admin (`suprimirPersonas`). Todo el trabajo lo hace la función SQL
+ * `suprimir_persona()`, que vuelve a comprobar el permiso y las reglas
+ * (no un admin, no el único tutor de una familia con hijos en activo) y
+ * devuelve su motivo como error.
+ */
+export async function suprimirPersona(personaId: string): Promise<ResultadoPersonas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
+      if (!(await comprobarPermiso(client, 'suprimirPersonas'))) return { ok: false, error: ERROR_NO_ADMIN }
+      await client.query('select suprimir_persona($1)', [personaId])
+      return { ok: true }
+    }, usuarioId)
+    return resultado
+  } catch (error) {
+    const pgError = error as { code?: string; message?: string }
+    // P0001: RAISE EXCEPTION de suprimir_persona(), mensaje ya para el usuario.
+    if (pgError.code === 'P0001') return { ok: false, error: pgError.message ?? 'No se ha podido suprimir.' }
+    return { ok: false, error: 'No se ha podido suprimir: ' + pgError.message }
+  }
+}
+
+/**
+ * Copia en JSON de los datos de una persona (derechos de acceso y
+ * portabilidad, feature #585). Cada exportación queda en la auditoría
+ * (`registrar_exportacion_datos`, operación EXPORTAR).
+ */
+export async function exportarDatosPersona(
+  personaId: string
+): Promise<{ ok: true; nombreArchivo: string; contenido: string } | { ok: false; error: string }> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const datos = await conTransaccion(async (client) => {
+      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
+      const exportables = await obtenerDatosExportablesPersona(client, personaId)
+      if (exportables) await client.query('select registrar_exportacion_datos($1)', [personaId])
+      return exportables
+    }, usuarioId)
+
+    if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
+    const fecha = fechaHoyEnZonaClub().fechaISO
+    return {
+      ok: true,
+      nombreArchivo: `datos-personales-${personaId}-${fecha}.json`,
+      contenido: JSON.stringify(datos, null, 2),
+    }
+  } catch (error) {
+    return { ok: false, error: 'No se han podido exportar los datos: ' + (error as Error).message }
+  }
+}
+
+async function esLaPersonaActual(client: PoolClient, personaId: string): Promise<boolean> {
+  const { rows } = await client.query('select 1 from usuarios where id = app_current_user_id() and persona_id = $1', [personaId])
+  return rows.length > 0
+}
+
 export async function enviarEnlaceRestablecerContrasenaPersona(email: string): Promise<ResultadoPersonas> {
   try {
     await enviarEnlaceRecuperacion(email)

@@ -63,10 +63,11 @@ async function alertasDelEquipo(equipoId: string): Promise<string[]> {
 }
 
 describe('configuración de alertas (feature #570)', () => {
-  it('por defecto ambas alertas están activas', async () => {
+  it('por defecto todas las alertas están activas', async () => {
     expect(await leerConfiguracion()).toEqual([
       { codigo: 'entrenamiento_insuficiente', activa: true },
       { codigo: 'pagina_no_encontrada', activa: true },
+      { codigo: 'invitacion_no_aceptada', activa: true },
     ])
   })
 
@@ -82,6 +83,7 @@ describe('configuración de alertas (feature #570)', () => {
     expect(await leerConfiguracion()).toEqual([
       { codigo: 'entrenamiento_insuficiente', activa: false },
       { codigo: 'pagina_no_encontrada', activa: true },
+      { codigo: 'invitacion_no_aceptada', activa: true },
     ])
   })
 

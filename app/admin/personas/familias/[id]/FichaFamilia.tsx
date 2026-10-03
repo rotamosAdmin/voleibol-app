@@ -16,6 +16,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import FormularioAnadirTutor from './FormularioAnadirTutor'
 import FormularioFicharDeportista, { type EquipoDisponible } from './FormularioFicharDeportista'
 import { type PersonaVinculable } from '../../SelectorPersonaExistente'
+import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia } from './actions'
 
 export type DatosFichaFamilia = {
@@ -36,6 +37,8 @@ export type DatosFichaFamilia = {
     activo: boolean
     ultimoLoginEn: string | null
     esDeportista: boolean
+    /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
+    fechaBaja: string | null
   }[]
   /** `id` es `personas.id`: la ficha de deportista se abre por persona (feature #579). */
   hijos: { id: string; nombre: string }[]
@@ -47,7 +50,8 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
+/** `puedeSuprimir` (feature #585): permiso `suprimirPersonas`. */
+export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: DatosFichaFamilia; puedeSuprimir?: boolean }) {
   const router = useRouter()
   const { familia, tutores, hijos, personasVinculables, equiposDisponibles } = datos
   const [modalTutorAbierto, setModalTutorAbierto] = useState(false)
@@ -246,6 +250,18 @@ export default function FichaFamilia({ datos }: { datos: DatosFichaFamilia }) {
           />
         )}
       </InfoBlock>
+
+      {tutores.map((t) => (
+        <BloqueProteccionDatos
+          key={t.personaId}
+          personaId={t.personaId}
+          nombre={t.nombre}
+          fechaBaja={t.fechaBaja}
+          puedeSuprimir={puedeSuprimir}
+          titulo={`Protección de datos · ${t.nombre}`}
+          volverTrasSuprimir={false}
+        />
+      ))}
 
       {modalTutorAbierto && (
         <Modal titulo="Añadir tutor" onCerrar={() => setModalTutorAbierto(false)}>

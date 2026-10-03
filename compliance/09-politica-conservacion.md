@@ -3,8 +3,11 @@
 > **Propuesta orientativa**: los plazos deben validarse con un profesional
 > de protección de datos y con la normativa de la federación
 > correspondiente. Es la referencia para la auditoría (#584) y para la
-> baja, supresión y purga (#585). Hoy la app **no** ejecuta ninguno de
-> estos plazos automáticamente.
+> baja, supresión y purga (#585), que la app aplica con
+> `purgar_datos_vencidos()` (ver docs/DATABASE.md). La purga se dispara
+> desde un cron externo; hasta el despliegue, solo a mano (docs/TODO.md).
+> Los registros técnicos de Vercel y el futuro módulo de cuotas (A7) quedan
+> fuera: los fija el proveedor y el módulo, respectivamente.
 
 ## Principios
 

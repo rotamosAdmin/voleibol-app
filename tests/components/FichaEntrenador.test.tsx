@@ -28,6 +28,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
     activo: true,
     ultimo_login_en: '2026-09-10T12:34:00Z',
     incidencias: 1,
+    fecha_baja: null,
   },
   equipos: [
     { id: 'eq1', nombre: 'Infantil B', temporadaId: 't1' },

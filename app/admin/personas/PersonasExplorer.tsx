@@ -28,6 +28,8 @@ export type Entrenador = {
   username: string | null
   activo: boolean
   ultimo_login_en: string | null
+  /** Baja lógica (feature #585). */
+  fecha_baja: string | null
   equipos: string[]
   temporadas: string[]
   incidencias: number
@@ -49,6 +51,8 @@ export type Deportista = {
   username: string | null
   activo: boolean
   ultimo_login_en: string | null
+  /** Baja lógica (feature #585). */
+  fecha_baja: string | null
   equipos: string[]
   categorias: string[]
   temporadas: string[]
@@ -85,8 +89,15 @@ function usuarioIdDe(persona: Persona): string | null {
 }
 
 function etiquetaEstado(persona: Persona): { label: string; tono: 'exito' | 'neutral' } {
+  if (persona.fecha_baja) return { label: 'De baja', tono: 'neutral' }
   if (usuarioIdDe(persona) === null) return { label: 'Sin cuenta', tono: 'neutral' }
   return persona.activo ? { label: 'Activo', tono: 'exito' } : { label: 'Inactivo', tono: 'neutral' }
+}
+
+/** Valor del filtro "Estado" de entrenadores y deportistas (feature #585: también "De baja"). */
+function estadoFiltro(persona: Persona): 'activo' | 'inactivo' | 'baja' {
+  if (persona.fecha_baja) return 'baja'
+  return persona.activo ? 'activo' : 'inactivo'
 }
 
 type PersonasExplorerProps = {
@@ -161,7 +172,7 @@ export default function PersonasExplorer({
           coincideBusqueda(e.nombre, e.email, e.username, busqueda) &&
           (filtros.equipo === TODOS || e.equipos.includes(filtros.equipo)) &&
           (filtros.temporada === TODOS || e.temporadas.includes(filtros.temporada)) &&
-          (filtros.estado === TODOS || (filtros.estado === 'activo') === e.activo)
+          (filtros.estado === TODOS || filtros.estado === estadoFiltro(e))
       ),
     [entrenadoresIniciales, busqueda, filtros]
   )
@@ -174,7 +185,7 @@ export default function PersonasExplorer({
           (filtros.equipo === TODOS || d.equipos.includes(filtros.equipo)) &&
           (filtros.temporada === TODOS || d.temporadas.includes(filtros.temporada)) &&
           (filtros.categoria === TODOS || d.categorias.includes(filtros.categoria)) &&
-          (filtros.estado === TODOS || (filtros.estado === 'activo') === d.activo)
+          (filtros.estado === TODOS || filtros.estado === estadoFiltro(d))
       ),
     [deportistasIniciales, busqueda, filtros]
   )
@@ -196,6 +207,8 @@ export default function PersonasExplorer({
     { value: 'activo', label: 'Activo' },
     { value: 'inactivo', label: 'Inactivo' },
   ]
+
+  const ESTADO_OPCIONES_PERSONAS = [...ESTADO_OPCIONES, { value: 'baja', label: 'De baja' }]
 
   function accionesFila(persona: Persona) {
     const enviando = procesandoId === persona.id
@@ -237,7 +250,8 @@ export default function PersonasExplorer({
             <KeyRound size={16} />
           </button>
         )}
-        {cuentaId && (
+        {/* De baja (feature #585), el acceso se recupera reactivando desde la ficha. */}
+        {cuentaId && !persona.fecha_baja && (
           <button
             type="button"
             disabled={enviando}
@@ -392,7 +406,7 @@ export default function PersonasExplorer({
     { id: 'nombre', etiqueta: 'Nombre', ordenable: true, valorOrden: (e) => e.nombre, render: (e) => celdaNombre(e, e.equipos.join(', ')) },
     { id: 'equipos', etiqueta: 'Equipos', ordenable: true, valorOrden: (e) => e.equipos.join(', '), render: (e) => e.equipos.join(', ') || '—' },
     { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (e) => e.telefono ?? '', render: (e) => e.telefono ?? '—' },
-    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (e) => (e.activo ? 1 : 0), render: (e) => <StatusBadge label={e.activo ? 'Activo' : 'Inactivo'} tono={e.activo ? 'exito' : 'neutral'} /> },
+    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (e) => etiquetaEstado(e).label, render: (e) => <StatusBadge {...etiquetaEstado(e)} /> },
     { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (e) => e.ultimo_login_en ?? '', render: (e) => formatoFecha(e.ultimo_login_en) },
     { id: 'incidencias', etiqueta: 'Incidencias', ordenable: true, valorOrden: (e) => e.incidencias, render: (e) => <StatusBadge label={String(e.incidencias)} tono={e.incidencias > 0 ? 'error' : 'neutral'} /> },
   ]
@@ -425,7 +439,7 @@ export default function PersonasExplorer({
       filtros: [
         { id: 'equipo', etiqueta: 'Equipo', opciones: opcionesDe(entrenadoresIniciales.flatMap((e) => e.equipos), 'Todos') },
         { id: 'temporada', etiqueta: 'Temporada', opciones: opcionesDe(entrenadoresIniciales.flatMap((e) => e.temporadas), 'Todas') },
-        { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
+        { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES_PERSONAS },
       ],
       formulario: <FormularioEntrenador puedeAltaAdministracion={puedeAltaAdministracion} />,
     },
@@ -438,7 +452,7 @@ export default function PersonasExplorer({
         { id: 'temporada', etiqueta: 'Temporada', opciones: opcionesDe(deportistasIniciales.flatMap((d) => d.temporadas), 'Todas') },
         { id: 'categoria', etiqueta: 'Categoría', opciones: [{ value: TODOS, label: 'Todas' }, ...CATEGORIAS.map((c) => ({ value: c.valor, label: c.etiqueta }))] },
         { id: 'equipo', etiqueta: 'Equipo', opciones: opcionesDe(deportistasIniciales.flatMap((d) => d.equipos), 'Todos') },
-        { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES },
+        { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES_PERSONAS },
       ],
       formulario: <FormularioDeportista />,
     },

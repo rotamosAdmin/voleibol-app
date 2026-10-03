@@ -50,12 +50,12 @@
 
 | Derecho | Qué hacer | Cómo, hoy |
 |---------|-----------|-----------|
-| **Acceso** (art. 15) | Entregar copia de los datos, con las finalidades, destinatarios, plazos y derechos (la política de privacidad sirve de base). | La exportación desde la app está **prevista** en #585. Hasta entonces, la encargada genera la copia con una consulta en Producción, a petición del club. |
+| **Acceso** (art. 15) | Entregar copia de los datos, con las finalidades, destinatarios, plazos y derechos (la política de privacidad sirve de base). | Ficha de la persona en Administración → Personas → "Exportar datos" (JSON, #585). Queda registrado en la auditoría. |
 | **Rectificación** (art. 16) | Corregir el dato inexacto. | Desde la ficha de la persona en Administración → Personas. |
-| **Supresión** (art. 17) | Anonimizar y bloquear (art. 32 LOPDGDD) sin romper el histórico deportivo, salvo que haya una obligación de conservar. | **Prevista** en #585. Hasta entonces, la encargada la ejecuta a mano a petición del club. Mientras tanto, la baja se hace desactivando la cuenta. |
+| **Supresión** (art. 17) | Anonimizar y bloquear (art. 32 LOPDGDD) sin romper el histórico deportivo, salvo que haya una obligación de conservar. | Ficha de la persona → "Suprimir datos" (solo el admin, #585): anonimiza a la persona sin romper el histórico deportivo y guarda una copia bloqueada fuera del alcance de la app, que se borra a los 5 años de la baja. La baja sin supresión, con "Dar de baja". |
 | **Oposición** (art. 21) | Solo cabe sobre lo basado en interés legítimo (registros de seguridad). Valorar caso por caso. | Manual. |
 | **Limitación** (art. 18) | Marcar los datos para que solo se conserven. | Manual: desactivar la cuenta y anotarlo en el registro de solicitudes. |
-| **Portabilidad** (art. 20) | Entregar los datos facilitados por el interesado en un formato estructurado (JSON o CSV). | Igual que el acceso (#585). |
+| **Portabilidad** (art. 20) | Entregar los datos facilitados por el interesado en un formato estructurado (JSON o CSV). | Igual que el acceso: el JSON exportado (#585). |
 | **No ser objeto de decisiones automatizadas** (art. 22) | No aplica: la app no toma decisiones automatizadas. | — |
 
 Si la petición de supresión afecta a datos que el club debe conservar (por
