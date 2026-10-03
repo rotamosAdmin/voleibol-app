@@ -507,8 +507,7 @@ describe('PaginaTemporadas (admin, issue #263)', () => {
       .single()
     limpieza.temporada(temporada!.id as string)
 
-    const elemento = await accionComo('entrenadorAjeno', () => PaginaTemporadas())
-    expect(contieneTexto(elemento, nombre)).toBe(false)
+    expect(await capturarRedirect(() => accionComo('entrenadorAjeno', () => PaginaTemporadas()))).toBe('/entrenador')
   })
 })
 
@@ -560,8 +559,9 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
       .single()
     const temporadaId = limpieza.temporada(temporada!.id as string)
 
-    await expect(
+    const destino = await capturarRedirect(() =>
       accionComo('entrenadorAjeno', () => PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) }))
-    ).rejects.toThrow()
+    )
+    expect(destino).toBe('/entrenador')
   })
 })

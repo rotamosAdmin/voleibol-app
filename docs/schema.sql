@@ -1323,6 +1323,22 @@ $$;
 ALTER FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."puede_gestionar_personas"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+    from usuarios u
+    join persona_roles pr on pr.persona_id = u.persona_id
+    where u.id = app_current_user_id() and pr.rol in ('admin', 'secretaria')
+  );
+$$;
+
+
+ALTER FUNCTION "public"."puede_gestionar_personas"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -2371,7 +2387,7 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
     "rol" "text" NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'deportista'::"text"])))
+    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'deportista'::"text"])))
 );
 
 
@@ -3533,6 +3549,30 @@ CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "p
 
 
 
+CREATE POLICY "Admin o secretaria gestiona familia_tutores" ON "public"."familia_tutores" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
+CREATE POLICY "Admin o secretaria gestiona familiares_deportista" ON "public"."familiares_deportista" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
+CREATE POLICY "Admin o secretaria gestiona familias" ON "public"."familias" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
+CREATE POLICY "Admin o secretaria gestiona persona_roles" ON "public"."persona_roles" USING (("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"]))))) WITH CHECK (("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"])))));
+
+
+
+CREATE POLICY "Admin o secretaria gestiona personas" ON "public"."personas" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
+CREATE POLICY "Admin o secretaria gestiona usuarios" ON "public"."usuarios" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+
+
+
 CREATE POLICY "Cualquier autenticado puede reportar una incidencia" ON "public"."incidencias" FOR INSERT WITH CHECK ((("public"."app_current_user_id"() IS NOT NULL) AND ("reportado_por" = "public"."app_current_user_id"()) AND "public"."puede_reportar_incidencia"("sesion_id", "partido_id")));
 
 
@@ -3731,18 +3771,6 @@ CREATE POLICY "Solo admin gestiona equipos" ON "public"."equipos" USING ("public
 
 
 
-CREATE POLICY "Solo admin gestiona familia_tutores" ON "public"."familia_tutores" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo admin gestiona familiares_deportista" ON "public"."familiares_deportista" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo admin gestiona familias" ON "public"."familias" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
 CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_planificados" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
@@ -3775,23 +3803,11 @@ CREATE POLICY "Solo admin ve el historial de responsables de operaciones" ON "pu
 
 
 
-CREATE POLICY "Solo el admin gestiona persona_roles" ON "public"."persona_roles" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo el admin gestiona personas" ON "public"."personas" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo el admin gestiona usuarios" ON "public"."usuarios" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
 CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "public"."sesiones" FOR UPDATE USING ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"())) WITH CHECK ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Ver el propio usuario o todos si admin" ON "public"."usuarios" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
+CREATE POLICY "Ver el propio usuario o todos si gestiona personas" ON "public"."usuarios" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."puede_gestionar_personas"()));
 
 
 
@@ -3799,13 +3815,13 @@ CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencia
 
 
 
-CREATE POLICY "Ver la propia persona o todas si admin" ON "public"."personas" FOR SELECT USING (("public"."es_admin"() OR (EXISTS ( SELECT 1
+CREATE POLICY "Ver la propia persona o todas si gestiona personas" ON "public"."personas" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
    FROM "public"."usuarios"
   WHERE (("usuarios"."persona_id" = "personas"."id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
 
 
 
-CREATE POLICY "Ver los propios roles o todos si admin" ON "public"."persona_roles" FOR SELECT USING (("public"."es_admin"() OR (EXISTS ( SELECT 1
+CREATE POLICY "Ver los propios roles o todos si gestiona personas" ON "public"."persona_roles" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
    FROM "public"."usuarios"
   WHERE (("usuarios"."persona_id" = "persona_roles"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
 
@@ -4099,6 +4115,13 @@ GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_
 
 REVOKE ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."puede_gestionar_personas"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "anon";
+GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "service_role";
 
 
 
