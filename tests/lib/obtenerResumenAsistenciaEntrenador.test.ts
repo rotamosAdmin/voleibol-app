@@ -37,7 +37,7 @@ async function darDeAltaDeportistaDePrueba(equipoId: string): Promise<string> {
   const { data: usuario } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
   const { error } = await admin.from('equipo_deportistas').insert({ persona_id: usuario!.persona_id, equipo_id: equipoId })
   if (error) throw new Error(`No se pudo dar de alta al deportista de prueba: ${error.message}`)
-  return usuarioId
+  return usuario!.persona_id as string
 }
 
 async function responderAsistenciaDePrueba(eventoId: string, deportistaId: string, estado: 'confirmado' | 'rechazado') {

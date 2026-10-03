@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { registrarAcusePrivacidad } from '@/lib/actions/auth'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import { navegarConCargaCompleta } from '@/lib/navegacionCompleta'
 import type { FilaPrimeraCapa } from '@/lib/textosLegales'
 import type { HijoCubierto } from '@/lib/acuseTextosLegales'
 
@@ -41,8 +42,8 @@ export default function FormularioAcusePrivacidad({ textoLegalId, filas, hijos }
       return
     }
 
-    router.push('/')
-    router.refresh()
+    // Carga completa, no router.push('/'): ver navegarConCargaCompleta().
+    navegarConCargaCompleta('/')
   }
 
   return (

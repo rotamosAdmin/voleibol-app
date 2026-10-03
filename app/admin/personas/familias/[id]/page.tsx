@@ -45,11 +45,10 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       [id]
     )
 
-    const { rows: hijosRows } = await client.query<{ usuario_id: string | null; nombre: string }>(
-      `select u2.id as usuario_id, p2.nombre
+    const { rows: hijosRows } = await client.query<{ persona_id: string; nombre: string }>(
+      `select p2.id as persona_id, p2.nombre
          from familiares_deportista fj
          join personas p2 on p2.id = fj.persona_deportista_id
-         left join usuarios u2 on u2.persona_id = p2.id
         where fj.familia_id = $1
         order by p2.nombre`,
       [id]
@@ -107,7 +106,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         ultimoLoginEn: t.ultimo_login_en,
         esDeportista: t.es_deportista,
       })),
-      hijos: hijosRows.map((h) => ({ id: h.usuario_id, nombre: h.nombre })),
+      hijos: hijosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
       personasVinculables,
       equiposDisponibles: equiposRows.map((e) => ({ id: e.id, nombre: e.nombre, temporadaNombre: e.temporada_nombre })),
     } satisfies DatosFichaFamilia

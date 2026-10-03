@@ -39,6 +39,7 @@ voleibol-app/
 │   ├── email/transportador.ts # crearTransportador(): configuración SMTP compartida por notificarIncidencia.ts, auth/recuperacion.ts y auth/invitacion.ts (extraída en la sub-issue 120.3, issue #179); remitente(nombreClub): cabecera `from` con SMTP_FROM. Techdebt #586: proveedor por variables SMTP_* (Brevo, UE, con DPA), no Gmail fijo en el código; falla con error claro si falta alguna.
 │   ├── textosLegales.ts       # Textos legales versionados (feature #577, épica #572): consultarTextoLegalVigente(client, tipo) / obtenerTextoLegalVigente(tipo) — versión vigente de `textos_legales` del club (la de vigente_desde más reciente ya llegada); recibe `client` para que el acuse (#578) lea en la misma transacción. extraerPrimeraCapa(contenido): tabla "Información básica" de la política como pares etiqueta/valor, para el email de invitación (auth/invitacion.ts) y la pantalla de acuse (#578)
 │   ├── acuseTextosLegales.ts  # Acuse de la información de privacidad (feature #578, épica #572): consultarAcusePendiente(client, usuarioId) — versión vigente y quién falta (el usuario y cada hijo menor de 14, o sin fecha de nacimiento, de su familia), `null` si nada o club sin política; la usan proxy.ts y /acuse-privacidad. registrarAcuse(client, …): una fila por persona pendiente en `aceptaciones_textos_legales`, solo si la versión acusada sigue siendo la vigente
+│   ├── fechaNacimiento.ts     # Feature #579 (art. 7 LOPDGDD): interpretarFechaNacimiento() ("2012" → 31/12, o "01/07/2012"), calcularEdad(), puedeTenerCuentaPropia() (14 años; sin fecha = menor) y formatearFechaNacimiento() ("2012" si solo se conoce el año). EDAD_MINIMA_CUENTA_PROPIA vive aquí (la usa también acuseTextosLegales.ts). Pura, sin base de datos: la usan el alta (cliente y servidor), la ficha y actualizarDatosPersona
 │   ├── zonaHoraria.ts         # Fecha/hora del club en Europe/Madrid, independiente del huso del servidor
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo()
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
@@ -422,7 +423,7 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
 | `/api/entrenadores` | POST | admin | Invita a un entrenador o, con `rol: 'admin'` en el body, a otro administrador: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
-| `/api/deportistas` | POST | admin | Invita a un deportista (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='deportista')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "deportistas disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). |
+| `/api/deportistas` | POST | admin | Invita a un deportista (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='deportista')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "deportistas disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). Feature #579: `fechaNacimiento` obligatoria y cuenta opcional (`crearCuenta`), rechazada a un menor de 14; con `personaId` crea solo la cuenta de un deportista ya existente que ha cumplido 14. |
 | `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`). Único endpoint del repo sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -937,7 +938,9 @@ deportista que no sea también entrenador se redirige a `/deportista`;
 `app/admin/layout.tsx` no cambia, ya bastaba con `tieneRol(..., 'admin')`).
 El alta con cuenta propia va por `POST /api/deportistas` (ver tabla de rutas
 API), no por `/api/entrenadores` — mismo mecanismo de invitación
-(`enviarInvitacion()`, `lib/auth/invitacion.ts`) en ruta propia.
+(`enviarInvitacion()`, `lib/auth/invitacion.ts`) en ruta propia. Desde la
+feature #579 la cuenta es opcional: un menor de 14 es solo persona + rol, y
+la asistencia (`asistencias_evento.deportista_id`) cuelga de `personas`.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 

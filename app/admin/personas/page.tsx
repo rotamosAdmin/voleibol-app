@@ -36,14 +36,14 @@ export default async function PaginaPersonas() {
         )
 
         const { rows: deportistas } = await client.query<Deportista>(
-          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
-                  u.email, u.username, u.activo, u.ultimo_login_en,
+          `select p.id, u.id as usuario_id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
+                  u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.categorias, '{}') as categorias,
                   coalesce(eq.temporadas, '{}') as temporadas
-             from usuarios u
-             join personas p on p.id = u.persona_id
+             from personas p
              join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
+             left join usuarios u on u.persona_id = p.id
              left join lateral (
                select array_agg(distinct e.nombre order by e.nombre) as equipos,
                       array_agg(distinct e.categoria) as categorias,

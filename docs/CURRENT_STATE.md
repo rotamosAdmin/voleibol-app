@@ -108,7 +108,16 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   (invitación por email, mismo mecanismo de token de un solo uso que
   entrenador/admin), usuario/contraseña (sin email, contraseña inicial
   forzada a cambiar) o ambos (issue #502)
-- Login propio, sin distinción por edad
+- Regla de los 14 años (feature #579, art. 7 LOPDGDD): la fecha de
+  nacimiento es obligatoria en el alta (año "2012", que se guarda como
+  31/12, o fecha completa "01/07/2012") y la cuenta es opcional; un menor
+  de 14 se da de alta **sin cuenta** (no puede tenerla). Al cumplir 14,
+  "Crear cuenta" en su ficha de Admin. La asistencia cuelga de la persona,
+  no de la cuenta, así que un deportista sin cuenta sale en las listas de
+  asistencia del entrenador; todavía no puede responderla nadie por él
+  (el tutor, #580)
+- Login propio (solo deportistas con cuenta, es decir, de 14 años o más,
+  salvo las cuentas creadas antes de la #579)
 - Pantalla mínima tras iniciar sesión: ficha propia (nombre, fecha de
   nacimiento) y el/los equipo(s) con alta activa
 - Calendario (`/deportista/calendario`, issue #328, Fase 3 del análisis #239):
@@ -1153,6 +1162,11 @@ Familias:
   (`SelectorMetodoAutenticacion`) — email (invitación por email, como
   antes), usuario/contraseña (sin email, contraseña inicial fija forzada a
   cambiar en el primer login) o ambos
+- Deportistas sin cuenta (feature #579): la pestaña Deportistas y su ficha
+  (`/admin/personas/deportistas/[personaId]`, antes por id de usuario)
+  parten de `personas`, así que listan también a los menores de 14 sin
+  cuenta, con estado "Sin cuenta" y sin acciones de acceso. La ficha permite
+  editar la fecha de nacimiento y, si ya tiene 14 años, "Crear cuenta"
 - Editar nombre/email de login/nombre de usuario/teléfono/DNI/email de
   contacto/dirección (la subida de foto de perfil de la issue #280 se
   retiró en la techdebt #574 por minimización de datos — los avatares de
@@ -1227,7 +1241,10 @@ esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
 `/admin/personas/deportistas/[id]` — navegable desde la fila de la pestaña
 Deportistas (fila completa o el lápiz de acciones rápidas). Sin cambios de
 esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
-la ficha de Entrenador):
+la ficha de Entrenador). Desde la feature #579, `[id]` es `personas.id` (no
+el id de usuario), para poder abrir la de un deportista sin cuenta; el
+bloque "Administración" muestra "Sin cuenta" y, si ya tiene 14 años,
+"Crear cuenta" (`ModalCrearCuentaDeportista`):
 
 - `PersonHeader` (teléfono, email de login, dirección, equipo actual con
   enlace a su ficha, fecha de nacimiento, DNI, dorsal, posición); su botón

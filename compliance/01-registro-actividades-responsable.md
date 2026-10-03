@@ -31,8 +31,9 @@ Versión del registro: `{{fecha}}`.
     aceptación. **Implementado** en #578 (`aceptaciones_textos_legales`).
 - **Menores (art. 7 LOPDGDD).**
   - Los menores de 14 años **no tienen cuenta**: actúa por ellos su tutor.
-    **Previsto** en #579; hoy el alta de deportista siempre crea un
-    usuario.
+    **Implementado** en #579 (alta sin cuenta, fecha de nacimiento
+    obligatoria y cuenta imposible antes de los 14). Que el tutor responda
+    la asistencia por ellos está **previsto** en #580.
   - Desde los 14 años pueden tener cuenta propia.
 - **Transferencias internacionales**: ver
   [05-proveedores-subencargados.md](05-proveedores-subencargados.md).

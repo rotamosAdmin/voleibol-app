@@ -41,7 +41,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 |---|---|
 | clubes | Entidad raíz del club (issue #240); hoy un único club sembrado en la migración, sin multi-tenant real. Desde la feature #575 (épica #572, Compliance RGPD), datos del club como responsable del tratamiento: `razon_social`, `cif`, `domicilio`, `email_proteccion_datos` y `dpd_contacto` (todas `text`, nullables — un club nuevo puede no tenerlos aún; `dpd_contacto` es opcional, el club no está obligado a tener DPD). Rellenas para el club piloto por la propia migración; sin pantalla de edición hasta la futura épica de "Ajustes". La página de privacidad (#577) no las lee al pintarse: la migración que publica cada versión de `textos_legales` copia estos datos dentro del texto (cambiarlos exige una versión nueva). `obtenerResponsableTratamiento()` (`lib/club.ts`) las devuelve, hoy sin llamadores en la app |
 | temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
-| personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) |
+| personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) — en particular un deportista menor de 14 (feature #579). `fecha_nacimiento_solo_anio` (feature #579): si solo se conoce el año, `fecha_nacimiento` guarda el 31/12 y se muestra "2012" en vez de la fecha completa |
 | usuarios | Credenciales de acceso (email y/o nombre de usuario, contraseña) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable: una cuenta puede darse de alta solo con `username` (nullable también, único case-insensitive), pero no puede quedar sin los dos a la vez (`CHECK usuarios_email_o_username_chk`). `google_id` (nullable, único) vincula opcionalmente una cuenta de Google — se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva. `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con la contraseña inicial fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club |
@@ -75,7 +75,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) |
-| asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe todavía para una ocurrencia futura de un horario recurrente sin materializar; desde la issue #540, `registrarRespuestaAsistenciaDeportista()` acepta también `horario_planificado_id`+`fecha` y materializa esa ocurrencia (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción, justo antes del `insert` — los partidos siempre tienen `evento_id` ya (se crea al dar de alta el partido), así que solo "Próximo entrenamiento"/"Mi semana" usan este fallback. Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales |
+| asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe todavía para una ocurrencia futura de un horario recurrente sin materializar; desde la issue #540, `registrarRespuestaAsistenciaDeportista()` acepta también `horario_planificado_id`+`fecha` y materializa esa ocurrencia (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción, justo antes del `insert` — los partidos siempre tienen `evento_id` ya (se crea al dar de alta el partido), así que solo "Próximo entrenamiento"/"Mi semana" usan este fallback. Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales. Desde la feature #579, `deportista_id` es `personas(id)` (un deportista sin cuenta también tiene asistencia) y `respondido_por` la cuenta que respondió |
 | mensajes_equipo | Contenido de una comunicación del cuerpo técnico (issue #431), con vigencia (`publicado_en`/`expira_en`). Desde la issue #507, el equipo (o equipos) destinatarios viven en `mensajes_equipo_destinatarios`, no en esta tabla. Leída por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (issue #432) para la tarjeta "Mensaje del entrenador" (issue #440); escrita por `lib/entrenador/gestionarMensajeEquipo.ts` (issue #440, `/entrenador/mensaje`) — sin histórico: si ya hay un mensaje vigente para el equipo y no está compartido con otro, guardar lo actualiza en el sitio en vez de insertar uno nuevo |
 | mensajes_equipo_destinatarios | Relación muchos-a-muchos entre `mensajes_equipo` y `equipos` (issue #507): `equipo_id` es la propia PRIMARY KEY, así que un equipo tiene como mucho un comunicado activo a la vez, garantizado por la base de datos — la existencia de la fila ES el estado "activo para ese equipo". Sin columna `activo` |
 | mensajes_equipo_lecturas | Marca de lectura por deportista de un `mensajes_equipo` (issue #440): único `(mensaje_id, usuario_id)`, `leido_en` es la primera lectura (`INSERT ... ON CONFLICT DO NOTHING`). Escrita por `lib/deportista/marcarMensajeEntrenadorLeido.ts` a través de `POST /api/deportistas/mensaje-leido`, desde `MensajeEntrenadorCard` |
@@ -256,9 +256,8 @@ sin columna `tipo_evento` propia — `eventos.tipo` ya distingue
 entrenamiento/partido/... desde la Fase 3/5 del análisis #239, y duplicarlo
 aquí abriría la puerta a que se desincronizara. Único `(evento_id,
 deportista_id)`: una sola respuesta de asistencia por deportista y evento.
-`deportista_id` referencia `usuarios(id)`, no `personas(id)` — mismo criterio
-que el resto de columnas que identifican a "quien" (ver más abajo,
-"Identidad del usuario actual"). `mensajes_equipo.entrenador_id` es nullable
+`deportista_id` referenciaba `usuarios(id)` hasta la feature #579, que la
+pasó a `personas(id)` (ver más abajo). `mensajes_equipo.entrenador_id` es nullable
 con `ON DELETE SET NULL` (autoría, igual que `reportado_por`/`creador_id`).
 
 **Issue #507 (épica #506):** evoluciona `mensajes_equipo` de "un mensaje
@@ -297,6 +296,21 @@ PostgREST"), la única barrera de permisos es código: antes de escribir en
 que el evento pertenece a un equipo donde el llamante tiene alta activa en
 `equipo_deportistas` (mismo criterio ya aceptado para `competiciones`/
 `clasificaciones`, épica #356).
+
+**Feature #579 (épica #572 · Compliance RGPD, art. 7 LOPDGDD):** un menor
+de 14 no puede tener cuenta propia, así que `POST /api/deportistas` puede
+dar de alta solo la persona (fecha de nacimiento obligatoria, `personas.
+fecha_nacimiento_solo_anio` si solo se conoce el año) y crear la cuenta más
+tarde, al cumplir 14, con `personaId`. Para que un deportista sin cuenta
+tenga asistencia, `asistencias_evento.deportista_id` pasa a referenciar
+`personas(id)` (`ON DELETE CASCADE`; la migración convirtió las filas
+existentes con `usuarios.persona_id`), y la nueva `respondido_por` (FK
+`usuarios`, `ON DELETE SET NULL`) guarda la cuenta que respondió — hoy el
+propio deportista; más adelante, también un tutor (#580). Sin fecha de
+nacimiento cuenta como menor (`lib/fechaNacimiento.ts`,
+`puedeTenerCuentaPropia`), mismo criterio que el acuse de la #578. La regla
+de los 14 se comprueba solo en código (al crear la cuenta), no con un CHECK:
+depende de la fecha de hoy.
 
 **Issue #540 (sub-issue del análisis #458):** `lib/generarSesiones.ts` expone
 `materializarOcurrencia(client, horarioPlanificadoId, fecha)`, extraída del

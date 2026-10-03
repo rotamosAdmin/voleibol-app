@@ -4,22 +4,24 @@ import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import FichaDeportista, { type DatosFichaDeportista } from './FichaDeportista'
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export default async function PaginaFichaDeportista({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) notFound()
+  if (!usuarioId || !UUID.test(id)) notFound()
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarEsAdmin(client))) return null
 
     const { rows: deportistaRows } = await client.query(
-      `select u.id, p.id as persona_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
-              p.direccion, p.fecha_nacimiento,
-              u.email, u.username, u.activo, u.ultimo_login_en
-         from usuarios u
-         join personas p on p.id = u.persona_id
+      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, p.dni, p.email as email_contacto,
+              p.direccion, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio,
+              u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en
+         from personas p
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
-        where u.id = $1`,
+         left join usuarios u on u.persona_id = p.id
+        where p.id = $1`,
       [id]
     )
     const deportista = deportistaRows[0]
@@ -75,12 +77,11 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       [personaId]
     )
 
-    const { rows: hermanosRows } = await client.query<{ persona_id: string; nombre: string; usuario_id: string | null }>(
-      `select distinct p2.id as persona_id, p2.nombre, u2.id as usuario_id
+    const { rows: hermanosRows } = await client.query<{ persona_id: string; nombre: string }>(
+      `select distinct p2.id as persona_id, p2.nombre
          from familiares_deportista fj1
          join familiares_deportista fj2 on fj2.familia_id = fj1.familia_id and fj2.persona_deportista_id <> fj1.persona_deportista_id
          join personas p2 on p2.id = fj2.persona_deportista_id
-         left join usuarios u2 on u2.persona_id = p2.id
         where fj1.persona_deportista_id = $1
         order by p2.nombre`,
       [personaId]
@@ -91,14 +92,15 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         where usuario_id = $1 and tipo = 'invitacion'
         order by creado_en desc
         limit 1`,
-      [id]
+      [deportista.usuario_id]
     )
 
     const equipoActual = activosRows[0]
 
     return {
       deportista: {
-        id: deportista.id as string,
+        id: personaId,
+        usuarioId: deportista.usuario_id as string | null,
         nombre: deportista.nombre as string,
         email: deportista.email as string | null,
         username: deportista.username as string | null,
@@ -107,6 +109,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         email_contacto: deportista.email_contacto as string | null,
         direccion: deportista.direccion as string | null,
         fecha_nacimiento: deportista.fecha_nacimiento as string | null,
+        fecha_nacimiento_solo_anio: deportista.fecha_nacimiento_solo_anio as boolean,
         activo: deportista.activo as boolean,
         ultimo_login_en: deportista.ultimo_login_en as string | null,
       },
@@ -134,7 +137,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         dorsal: r.dorsal_camiseta as number | null,
       })),
       tutores: tutoresRows,
-      hermanos: hermanosRows.map((h) => ({ id: h.usuario_id, nombre: h.nombre })),
+      hermanos: hermanosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
       invitacionEnviadaEn: invitacionRows[0]?.creado_en ?? null,
     } satisfies DatosFichaDeportista
   }, usuarioId)

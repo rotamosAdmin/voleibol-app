@@ -118,7 +118,7 @@ async function obtenerRespuestasPorEvento(
     const { rows } = await client.query(
       `select evento_id, estado, motivo
          from asistencias_evento
-        where evento_id = any($1::uuid[]) and deportista_id = $2 and estado <> 'pendiente'`,
+        where evento_id = any($1::uuid[]) and deportista_id = (select persona_id from usuarios where id = $2) and estado <> 'pendiente'`,
       [idsUnicos, usuarioId]
     )
     return new Map(rows.map((r: any) => [r.evento_id, { estado: r.estado, motivo: r.motivo }]))

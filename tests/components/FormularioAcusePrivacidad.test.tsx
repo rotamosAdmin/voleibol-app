@@ -24,10 +24,17 @@ const FILAS = [
   { etiqueta: 'Finalidad', valor: 'Gestionar la actividad deportiva del club.' },
 ]
 
+// Al terminar se navega con una carga completa (navegarConCargaCompleta), no
+// con router.push: el router del cliente tenía cacheado que "/" redirige a
+// esta pantalla y el push se quedaba aquí (bug reportado en la #579).
+const locationAssign = vi.fn()
+vi.mock('@/lib/navegacionCompleta', () => ({ navegarConCargaCompleta: (ruta: string) => locationAssign(ruta) }))
+
 describe('FormularioAcusePrivacidad', () => {
   beforeEach(() => {
     routerPush.mockClear()
     routerRefresh.mockClear()
+    locationAssign.mockClear()
     vi.mocked(registrarAcusePrivacidad).mockReset()
   })
 
@@ -75,7 +82,8 @@ describe('FormularioAcusePrivacidad', () => {
     await usuario.click(screen.getByRole('button', { name: 'Continuar' }))
 
     expect(registrarAcusePrivacidad).toHaveBeenCalledWith('t1')
-    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/'))
+    await waitFor(() => expect(locationAssign).toHaveBeenCalledWith('/'))
+    expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('si el texto cambió entretanto, muestra el error, desmarca la casilla y recarga', async () => {
@@ -91,5 +99,6 @@ describe('FormularioAcusePrivacidad', () => {
     expect(casilla).not.toBeChecked()
     expect(routerRefresh).toHaveBeenCalled()
     expect(routerPush).not.toHaveBeenCalled()
+    expect(locationAssign).not.toHaveBeenCalled()
   })
 })

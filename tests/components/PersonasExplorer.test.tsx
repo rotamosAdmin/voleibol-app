@@ -85,6 +85,7 @@ const ENTRENADORES: Entrenador[] = [
 const DEPORTISTAS: Deportista[] = [
   {
     id: 'dep-1',
+    usuario_id: 'usu-dep-1',
     nombre: 'Lucía García',
     telefono: '600999888',
     dni: null,
@@ -121,11 +122,11 @@ const FAMILIAS: Familia[] = [
   },
 ]
 
-function renderExplorer(overrides: { familiasIniciales?: Familia[] } = {}) {
+function renderExplorer(overrides: { familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[] } = {}) {
   return render(
     <PersonasExplorer
       entrenadoresIniciales={ENTRENADORES}
-      deportistasIniciales={DEPORTISTAS}
+      deportistasIniciales={overrides.deportistasIniciales ?? DEPORTISTAS}
       familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
       deportistasDisponibles={[]}
       personasVinculables={[]}
@@ -238,6 +239,31 @@ describe('PersonasExplorer — acciones de fila', () => {
     expect(routerPush).toHaveBeenCalledWith('/admin/personas/deportistas/dep-1')
     expect(screen.queryByText('Editar datos personales')).not.toBeInTheDocument()
     expect(actualizarDatosPersona).not.toHaveBeenCalled()
+  })
+
+  it('en Deportistas, desactivar actúa sobre la cuenta, no sobre la persona (feature #579)', async () => {
+    vi.mocked(alternarActivoPersona).mockResolvedValue({ ok: true })
+    const usuario = userEvent.setup()
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+
+    await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
+
+    expect(alternarActivoPersona).toHaveBeenCalledWith('usu-dep-1', false)
+  })
+
+  it('un deportista sin cuenta sale como "Sin cuenta" y sin acciones de acceso (feature #579)', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer({
+      deportistasIniciales: [{ ...DEPORTISTAS[0], usuario_id: null, email: null }],
+    })
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+
+    expect(tabla().getByText('Sin cuenta')).toBeInTheDocument()
+    expect(tabla().queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument()
+    expect(tabla().queryByRole('button', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
+    await usuario.click(tabla().getByRole('button', { name: 'Editar' }))
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/deportistas/dep-1')
   })
 
   it('en Familias, el lápiz navega a la ficha en vez de abrir ningún modal (issue #303)', async () => {

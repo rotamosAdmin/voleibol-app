@@ -1,8 +1,6 @@
 import type { PoolClient } from 'pg'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
-
-/** Edad desde la que un menor puede tener cuenta propia (art. 7 LOPDGDD). */
-export const EDAD_MINIMA_CUENTA_PROPIA = 14
+import { EDAD_MINIMA_CUENTA_PROPIA } from './fechaNacimiento'
 
 /** Hijo menor de 14 en cuyo nombre acusa el tutor. */
 export type HijoCubierto = { id: string; nombre: string }
@@ -25,7 +23,8 @@ export type AcusePendiente = {
  *
  * Un hijo sin `fecha_nacimiento` cuenta como menor de 14 (decisión de la
  * #578): una fila de acuse de más no hace daño, una que falte deja al menor
- * sin cubrir. La #579 hará obligatoria la fecha.
+ * sin cubrir. Desde la #579 la fecha es obligatoria en el alta de deportista,
+ * pero los deportistas anteriores pueden seguir sin ella.
  *
  * La usan proxy.ts (bloquea la app), la pantalla /acuse-privacidad y
  * registrarAcuse() dentro de la misma transacción que inserta.

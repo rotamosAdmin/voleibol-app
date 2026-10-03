@@ -1,17 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { cambiarContrasenaInicial } from '@/lib/actions/auth'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import { navegarConCargaCompleta } from '@/lib/navegacionCompleta'
 
 export default function FormularioCambiarContrasenaInicial() {
   const [contrasena, setContrasena] = useState('')
   const [confirmar, setConfirmar] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const router = useRouter()
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -33,8 +32,8 @@ export default function FormularioCambiarContrasenaInicial() {
       return
     }
 
-    router.push('/')
-    router.refresh()
+    // Carga completa, no router.push('/'): ver navegarConCargaCompleta().
+    navegarConCargaCompleta('/')
   }
 
   return (

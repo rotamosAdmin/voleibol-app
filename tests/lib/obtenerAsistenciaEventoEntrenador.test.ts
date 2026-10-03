@@ -66,7 +66,33 @@ async function responderAsistenciaDePrueba(
   if (error) throw new Error(`No se pudo registrar la asistencia de prueba: ${error.message}`)
 }
 
+/** Deportista menor de 14 sin cuenta (feature #579): solo persona + rol + alta en el equipo. */
+async function darDeAltaDeportistaSinCuentaDePrueba(equipoId: string): Promise<string> {
+  const { data: persona, error } = await admin
+    .from('personas')
+    .insert({ nombre: `Deportista sin cuenta ${randomUUID()}`, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true })
+    .select('id')
+    .single()
+  if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+  limpieza.persona(persona.id)
+  await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
+  await admin.from('equipo_deportistas').insert({ persona_id: persona.id, equipo_id: equipoId })
+  return persona.id as string
+}
+
 describe('obtenerAsistenciaEventoEntrenador', () => {
+  it('incluye a un deportista sin cuenta, con su respuesta (feature #579)', async () => {
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const eventoId = await crearEventoDeHoyDePrueba(equipoId)
+    const personaId = await darDeAltaDeportistaSinCuentaDePrueba(equipoId)
+
+    await responderAsistenciaDePrueba(eventoId, personaId, 'rechazado', 'Viaje')
+    const lista = await obtenerAsistenciaEventoEntrenador(entrenadorId, eventoId)
+
+    expect(lista).toEqual([expect.objectContaining({ personaId, estado: 'rechazado', motivo: 'Viaje' })])
+  })
+
   it('devuelve el roster activo con su respuesta y motivo, y a quien no ha respondido como pendiente', async () => {
     const entrenadorId = await crearEntrenadorDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
@@ -77,8 +103,8 @@ describe('obtenerAsistenciaEventoEntrenador', () => {
     const pendiente = await darDeAltaDeportistaDePrueba(equipoId)
     await darDeAltaDeportistaDePrueba(equipoId, { fechaBaja: '2020-01-01' }) // de baja — fuera de la lista
 
-    await responderAsistenciaDePrueba(eventoId, confirmada.usuarioId, 'confirmado')
-    await responderAsistenciaDePrueba(eventoId, rechazada.usuarioId, 'rechazado', 'Lesión')
+    await responderAsistenciaDePrueba(eventoId, confirmada.personaId, 'confirmado')
+    await responderAsistenciaDePrueba(eventoId, rechazada.personaId, 'rechazado', 'Lesión')
 
     const jugadoras = await obtenerAsistenciaEventoEntrenador(entrenadorId, eventoId)
 

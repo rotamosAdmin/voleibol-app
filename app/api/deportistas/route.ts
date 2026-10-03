@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -8,16 +9,45 @@ import {
   validarMetodoAutenticacion,
   type MetodoAutenticacion,
 } from '@/lib/auth/altaUsuario'
+import { interpretarFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre, email o nombre de usuario. Usa otros distintos.'
+const ERROR_MENOR_DE_14 = 'Un deportista menor de 14 años no puede tener cuenta propia.'
+const ERROR_PERSONA_INVALIDA = 'El deportista ya no existe.'
+const ERROR_YA_TIENE_CUENTA = 'Este deportista ya tiene cuenta.'
 
-// Alta de deportista con cuenta propia (issue #250, Fase 1 del análisis #239) —
-// mismo patrón que POST /api/entrenadores (persona + usuario + persona_roles
-// + enviarInvitacion), en ruta propia porque esa ruta da de alta
+type Resultado = {
+  esAdmin: boolean
+  error: string | null
+  personaId: string | null
+  nombrePersona: string | null
+  nuevoUsuarioId: string | null
+  requiereInvitacion: boolean
+}
+
+async function existeCuentaConCredenciales(client: PoolClient, emailTrim: string | null, usernameTrim: string | null) {
+  const { rows } = await client.query(
+    `select 1 from usuarios where $1::text is not null and email ilike $1
+     union all
+     select 1 from usuarios where $2::text is not null and username ilike $2
+     limit 1`,
+    [emailTrim, usernameTrim]
+  )
+  return rows.length > 0
+}
+
+// Alta de deportista (issue #250, Fase 1 del análisis #239) — mismo patrón
+// que POST /api/entrenadores (persona + usuario + persona_roles +
+// enviarInvitacion), en ruta propia porque esa ruta da de alta
 // explícitamente admin/entrenador, no deportista/familia (ver su propio
 // comentario). Alimenta la lista de "deportistas disponibles" que
 // app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
 // `metodo`/`username` (issue #502): igual que en /api/entrenadores.
+//
+// Feature #579 (art. 7 LOPDGDD): la fecha de nacimiento es obligatoria
+// ("2012" o "01/07/2012") y la cuenta es opcional (`crearCuenta`); un menor
+// de 14 no puede tenerla. Con `personaId` no se crea persona: se le crea la
+// cuenta a un deportista ya existente que no la tenía (al cumplir 14).
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 
@@ -25,81 +55,106 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, email, username, metodo } = await peticion.json()
+  const { nombre, fechaNacimiento, crearCuenta, email, username, metodo, personaId } = await peticion.json()
+  const creaPersona = !personaId
+  const conCuenta = !creaPersona || crearCuenta === true
 
-  if (!nombre?.trim()) {
+  if (creaPersona && !nombre?.trim()) {
     return NextResponse.json({ error: 'El nombre es obligatorio' }, { status: 400 })
   }
 
+  const fecha = creaPersona ? interpretarFechaNacimiento(fechaNacimiento ?? '') : null
+  if (fecha?.error) {
+    return NextResponse.json({ error: fecha.error }, { status: 400 })
+  }
+  if (fecha?.fecha && conCuenta && !puedeTenerCuentaPropia(fecha.fecha.fechaISO)) {
+    return NextResponse.json({ error: ERROR_MENOR_DE_14 }, { status: 400 })
+  }
+
   const metodoTrim: MetodoAutenticacion = metodo ?? 'email'
-  const { error: errorMetodo, emailTrim, usernameTrim } = validarMetodoAutenticacion(metodoTrim, email, username)
+  const { error: errorMetodo, emailTrim, usernameTrim } = conCuenta
+    ? validarMetodoAutenticacion(metodoTrim, email, username)
+    : { error: null, emailTrim: null, usernameTrim: null }
   if (errorMetodo) {
     return NextResponse.json({ error: errorMetodo }, { status: 400 })
   }
 
-  const nombreTrim = nombre.trim()
-
   try {
-    const resultado = await conTransaccion(async (client) => {
+    const resultado = await conTransaccion<Resultado>(async (client) => {
+      const sinCambios = { personaId: null, nombrePersona: null, nuevoUsuarioId: null, requiereInvitacion: false }
       const esAdmin = await comprobarEsAdmin(client)
-      if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
+      if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
-      const { rows: existentes } = await client.query(
-        `select 1 from personas where nombre ilike $1
-         union all
-         select 1 from usuarios where $2::text is not null and email ilike $2
-         union all
-         select 1 from usuarios where $3::text is not null and username ilike $3
-         limit 1`,
-        [nombreTrim, emailTrim, usernameTrim]
-      )
-      if (existentes.length > 0) {
-        return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null, requiereInvitacion: false }
+      let idPersona: string
+      let nombrePersona: string
+
+      if (creaPersona) {
+        nombrePersona = nombre.trim()
+        const { rows: existentes } = await client.query('select 1 from personas where nombre ilike $1 limit 1', [nombrePersona])
+        if (existentes.length > 0 || (await existeCuentaConCredenciales(client, emailTrim, usernameTrim))) {
+          return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
+        }
+
+        const { rows: personaRows } = await client.query<{ id: string }>(
+          `insert into personas (nombre, fecha_nacimiento, fecha_nacimiento_solo_anio, club_id)
+           values ($1, $2, $3, club_unico_id()) returning id`,
+          [nombrePersona, fecha!.fecha!.fechaISO, fecha!.fecha!.soloAnio]
+        )
+        idPersona = personaRows[0].id
+
+        await client.query(
+          "insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())",
+          [idPersona]
+        )
+      } else {
+        const { rows } = await client.query<{ nombre: string; fecha_nacimiento: string | null; tiene_cuenta: boolean }>(
+          `select p.nombre, p.fecha_nacimiento,
+                  exists (select 1 from usuarios u where u.persona_id = p.id) as tiene_cuenta
+             from personas p
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
+            where p.id = $1`,
+          [personaId]
+        )
+        const persona = rows[0]
+        if (!persona) return { esAdmin, error: ERROR_PERSONA_INVALIDA, ...sinCambios }
+        if (persona.tiene_cuenta) return { esAdmin, error: ERROR_YA_TIENE_CUENTA, ...sinCambios }
+        if (!puedeTenerCuentaPropia(persona.fecha_nacimiento)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
+        if (await existeCuentaConCredenciales(client, emailTrim, usernameTrim)) {
+          return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
+        }
+        idPersona = personaId
+        nombrePersona = persona.nombre
       }
 
-      const { rows: personaRows } = await client.query<{ id: string }>(
-        'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
-        [nombreTrim]
-      )
-      const personaId = personaRows[0].id
+      if (!conCuenta) return { esAdmin, error: null, ...sinCambios, personaId: idPersona, nombrePersona }
 
-      const { id: nuevoUsuarioId, requiereInvitacion } = await crearUsuarioConMetodo(
-        client,
-        personaId,
-        emailTrim,
-        usernameTrim
-      )
+      const { id: nuevoUsuarioId, requiereInvitacion } = await crearUsuarioConMetodo(client, idPersona, emailTrim, usernameTrim)
 
-      await client.query(
-        "insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())",
-        [personaId]
-      )
-
-      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion }
+      return { esAdmin, error: null, personaId: idPersona, nombrePersona, nuevoUsuarioId, requiereInvitacion }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
+      return NextResponse.json({ error: 'Solo un administrador puede dar de alta deportistas' }, { status: 403 })
     }
 
-    if (resultado.error || !resultado.nuevoUsuarioId) {
-      return NextResponse.json({ error: resultado.error ?? 'No se ha podido invitar' }, { status: 400 })
+    if (resultado.error || !resultado.personaId) {
+      return NextResponse.json({ error: resultado.error ?? 'No se ha podido dar de alta' }, { status: 400 })
     }
 
-    if (resultado.requiereInvitacion) {
-      await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, nombreTrim, 'deportista')
+    if (resultado.requiereInvitacion && resultado.nuevoUsuarioId) {
+      await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, resultado.nombrePersona!, 'deportista')
     }
 
-    return NextResponse.json({ ok: true })
+    return NextResponse.json({ ok: true, personaId: resultado.personaId, conCuenta })
   } catch (error) {
     const pgError = error as { code?: string }
     if (pgError.code === '23505') {
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al invitar deportista:', error)
+    console.error('Error al dar de alta deportista:', error)
     return NextResponse.json(
-      { error: 'No se ha podido invitar: ' + (error as Error).message },
+      { error: 'No se ha podido dar de alta: ' + (error as Error).message },
       { status: 500 }
     )
   }

@@ -361,7 +361,8 @@ La versión 1 (#577) se publicó con la plantilla de
 `compliance/03-plantilla-politica-privacidad.md` tal cual, por decisión de
 la usuaria, aunque afirma tres medidas que todavía no existen:
 
-- §4: los menores de 14 no tienen cuenta (#579);
+- §4: los menores de 14 no tienen cuenta (#579 — ya implementado; queda
+  que el tutor responda por ellos, #580);
 - §9: acceso limitado a lo que necesita cada función (#581);
 - §5: DPA de Supabase, Vercel y Brevo aceptados (pendiente manual, #586).
 
@@ -573,3 +574,19 @@ La issue #241 (Fase 0 del análisis funcional #239) resolvió cómo llevar nombr
 **Impacto**
 
 Evita repetir la división Server+Client en cada página nueva si el número de consumidores crece, y deja constancia de que la alternativa ya se evaluó una vez (issue #241) para no repetir el análisis desde cero.
+
+### Volver a activar la caché en disco de Turbopack en desarrollo
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+Durante la feature #579 se desactivó `experimental.turbopackFileSystemCacheForDev` en `next.config.ts`. Con la caché de `.next/dev` reutilizada entre arranques de `npm run dev` (comportamiento por defecto de Next.js 16), las rutas `/admin/temporadas/[id]` y `/admin/temporadas/[id]/equipos/[equipoId]` devolvían "Página no encontrada" con datos válidos. Con la caché recién creada funcionaban, y el fallo volvía al reiniciar. Al actualizar Next.js, probar a quitar la opción: arrancar dos veces seguidas y abrir un equipo desde una temporada. Si ya no falla, volver a activarla.
+
+**Archivos afectados**
+
+- next.config.ts
+
+**Impacto**
+
+Hoy cada arranque de `npm run dev` compila de cero (la primera visita a cada página tarda más). No afecta a `next build` ni a Producción.
