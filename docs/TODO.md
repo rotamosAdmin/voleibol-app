@@ -113,7 +113,7 @@ puede marcarla ni la familia/deportista puede consultarla.
 
 **Objetivo**
 
-Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting. Desde la techdebt #586, también `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` (Brevo) en el hosting, aceptar el DPA de Vercel al crear el proyecto y comprobar que las funciones quedan en `dub1` (`vercel.json`); los DPA pendientes están en `compliance/05-proveedores-subencargados.md`.
+Verificar la publicación de la aplicación y configurar el despliegue si todavía no existe. Incluye reactivar el cron de cierre automático de sesiones (issue #32) y el de actualización masiva de competiciones (issue #491): añadir de nuevo el trigger `schedule` en `.github/workflows/cerrar-sesiones-vencidas.yml` y en `.github/workflows/actualizar-competiciones.yml` (retirados temporalmente porque, sin despliegue, dispararían contra una URL inexistente) y configurar la variable de repo `APP_URL` (URL pública de Producción) y el secret `CRON_SECRET` en GitHub Actions, con ese mismo valor de `CRON_SECRET` también como variable de entorno en el proveedor de hosting. Desde la issue #502, también hay que añadir `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de Producción (credenciales propias, con el dominio real en "Orígenes de JavaScript autorizados"/"URI de redirección" de Google Cloud Console — las de desarrollo solo cubren `localhost`) como variables de entorno del proveedor de hosting. Desde la techdebt #586, también `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` (Brevo) en el hosting, aceptar el DPA de Vercel al crear el proyecto y comprobar que las funciones quedan en `dub1` (`vercel.json`); los DPA pendientes están en `compliance/05-proveedores-subencargados.md`. Desde la feature #583, también `DATABASE_URL_APP` (rol `app_voleibol` por el pooler, con su contraseña fijada antes con `ALTER ROLE`) y desactivar la Data API de Supabase — pasos en docs/CI.md, "Rol de la aplicación".
 
 **Archivos afectados**
 
@@ -575,6 +575,42 @@ La issue #241 (Fase 0 del análisis funcional #239) resolvió cómo llevar nombr
 **Impacto**
 
 Evita repetir la división Server+Client en cada página nueva si el número de consumidores crece, y deja constancia de que la alternativa ya se evaluó una vez (issue #241) para no repetir el análisis desde cero.
+
+### Extender el RLS real al resto de tablas
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+La feature #583 dio políticas reales por club y rol solo a las tablas de datos personales (`personas`, `usuarios`, `persona_roles`, `datos_federativos_persona`, `familias`, `familia_tutores`, `familiares_deportista`, `aceptaciones_textos_legales`). El resto tiene la política permisiva `"Acceso de la aplicación (RLS real pendiente)"`, y su única barrera sigue siendo el código. Sustituirla tabla a tabla por políticas reales, empezando por las que guardan datos de personas o credenciales: `asistencias_evento` (motivos de ausencia, posibles datos de salud), `sesiones_autenticacion` y `tokens_credencial` (solo camino de sistema), `mensajes_equipo*`, `incidencias`/`operaciones` (descripciones libres) e `historial_intentos_acceso_bloqueado`. Para aislar por club hará falta `club_id` en las tablas que hoy no lo tienen (o derivarlo de `equipos`).
+
+**Archivos afectados**
+
+- Migraciones nuevas
+- tests/rpc/rlsReal.test.ts
+- docs/DATABASE.md
+
+**Impacto**
+
+Completa la defensa en profundidad de la #583: un fallo en una comprobación de código dejaría de exponer también estos datos a otro rol u otro club.
+
+### Sembrar los datos de los tests sin PostgREST
+
+**Prioridad:** Deuda técnica
+
+**Objetivo**
+
+La feature #583 desactiva la Data API (PostgREST) en Producción, pero no en local: los tests siembran y comprueban datos con el cliente `service_role` (`admin.from(...)`, ~1.100 usos). Pasarlos a SQL con `tests/setup/conTransaccionPropietario.ts` permitiría desactivarla también en local (`[api] enabled = false` en `supabase/config.toml`) y que local y Producción coincidan.
+
+**Archivos afectados**
+
+- tests/**/*.test.ts
+- tests/setup/seedUsuarios.ts
+- supabase/config.toml
+
+**Impacto**
+
+Paridad local/Producción y una dependencia menos de los servicios de Supabase en los tests.
 
 ### Volver a activar la caché en disco de Turbopack en desarrollo
 

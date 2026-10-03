@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerFichaDeportista } from '@/lib/deportista/obtenerFichaDeportista'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -39,7 +45,7 @@ describe('obtenerFichaDeportista', () => {
       .from('equipo_deportistas')
       .insert({ persona_id: personaId, equipo_id: equipoBaja, fecha_baja: '2020-01-01' })
 
-    const ficha = await obtenerFichaDeportista(personaId)
+    const ficha = await obtenerFichaDeportista(personaId, usuarioPruebaId)
 
     expect(ficha).not.toBeNull()
     expect(ficha?.fechaNacimiento).toBe('2010-05-20')
@@ -54,7 +60,7 @@ describe('obtenerFichaDeportista', () => {
     await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoA })
     await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoB })
 
-    const ficha = await obtenerFichaDeportista(personaId)
+    const ficha = await obtenerFichaDeportista(personaId, usuarioPruebaId)
 
     expect(ficha?.equipos.map((e) => e.id).sort()).toEqual([equipoA, equipoB].sort())
   })
@@ -62,13 +68,13 @@ describe('obtenerFichaDeportista', () => {
   it('sin ningún equipo, devuelve la lista vacía', async () => {
     const personaId = await crearPersonaDeportistaDePrueba()
 
-    const ficha = await obtenerFichaDeportista(personaId)
+    const ficha = await obtenerFichaDeportista(personaId, usuarioPruebaId)
 
     expect(ficha?.equipos).toEqual([])
   })
 
   it('persona inexistente: devuelve null', async () => {
-    const ficha = await obtenerFichaDeportista(randomUUID())
+    const ficha = await obtenerFichaDeportista(randomUUID(), usuarioPruebaId)
     expect(ficha).toBeNull()
   })
 })

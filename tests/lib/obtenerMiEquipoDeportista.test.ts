@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
-import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -96,14 +102,14 @@ async function crearJugadorDePrueba(
 
 describe('obtenerMiEquipoDeportista', () => {
   it('sin equipoIds, devuelve null sin consultar', async () => {
-    expect(await obtenerMiEquipoDeportista([], randomUUID())).toBeNull()
+    expect(await obtenerMiEquipoDeportista([], randomUUID(), usuarioPruebaId)).toBeNull()
   })
 
   it('toma el primer equipo de la lista cuando hay varios (issue #441: sin mockup que contemple varios a la vez)', async () => {
     const equipoUno = await crearEquipoDePrueba({ categoria: 'cadete' })
     const equipoDos = await crearEquipoDePrueba({ categoria: 'senior' })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoUno, equipoDos], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoUno, equipoDos], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.id).toBe(equipoUno)
   })
@@ -111,7 +117,7 @@ describe('obtenerMiEquipoDeportista', () => {
   it('devuelve categoría/género/tipo de liga del equipo', async () => {
     const equipoId = await crearEquipoDePrueba({ categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado' })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo).toMatchObject({ categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado' })
   })
@@ -123,7 +129,7 @@ describe('obtenerMiEquipoDeportista', () => {
       const equipoId = await crearEquipoDePrueba()
       const { data: club } = await admin.from('clubes').select('escudo_url').single()
 
-      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
       expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
     } finally {
@@ -139,7 +145,7 @@ describe('obtenerMiEquipoDeportista', () => {
       const equipoId = await crearEquipoDePrueba()
       await crearCompeticionDePrueba(equipoId, null, 'fmvb')
 
-      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
       expect(miEquipo!.escudoUrl).toBe('/api/escudos/fmvb/21')
     } finally {
@@ -157,7 +163,7 @@ describe('obtenerMiEquipoDeportista', () => {
       const equipoId = await crearEquipoDePrueba()
       await crearCompeticionDePrueba(equipoId, null, 'rfevb')
 
-      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
       expect(miEquipo!.escudoUrl).toBe('/api/escudos/rfevb/9371')
     } finally {
@@ -178,7 +184,7 @@ describe('obtenerMiEquipoDeportista', () => {
       await crearCompeticionDePrueba(equipoId, null, 'rfevb')
       const { data: club } = await admin.from('clubes').select('escudo_url').single()
 
-      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+      const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
       expect(miEquipo!.escudoUrl).toBe(club!.escudo_url)
     } finally {
@@ -190,7 +196,7 @@ describe('obtenerMiEquipoDeportista', () => {
   it('sin competición enlazada, el grupo es null', async () => {
     const equipoId = await crearEquipoDePrueba()
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.grupo).toBeNull()
   })
@@ -199,7 +205,7 @@ describe('obtenerMiEquipoDeportista', () => {
     const equipoId = await crearEquipoDePrueba()
     await crearCompeticionDePrueba(equipoId, 'Grupo A')
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.grupo).toBe('Grupo A')
   })
@@ -210,7 +216,7 @@ describe('obtenerMiEquipoDeportista', () => {
     const lucia = await crearJugadorDePrueba(equipoId, { nombre: 'Lucía Ruiz', dorsal: 4 })
     const sinDorsal = await crearJugadorDePrueba(equipoId, { nombre: 'Sin Dorsal', dorsal: null })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.jugadores.map((j) => j.nombre)).toEqual([lucia.nombre, sara.nombre, sinDorsal.nombre])
   })
@@ -223,7 +229,7 @@ describe('obtenerMiEquipoDeportista', () => {
       posiciones: [{ posicion: 'libero', esPrincipal: true }],
     })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.jugadores[0].posiciones).toEqual([{ posicion: 'libero', esPrincipal: true }])
   })
@@ -233,7 +239,7 @@ describe('obtenerMiEquipoDeportista', () => {
     const yo = await crearJugadorDePrueba(equipoId, { nombre: 'Lucía Ruiz', dorsal: 4 })
     const otra = await crearJugadorDePrueba(equipoId, { nombre: 'Marta Pérez', dorsal: 6 })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], yo.personaId)
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], yo.personaId, usuarioPruebaId)
 
     const porNombre = Object.fromEntries(miEquipo!.jugadores.map((j) => [j.nombre, j.esYo]))
     expect(porNombre).toEqual({ [yo.nombre]: true, [otra.nombre]: false })
@@ -250,7 +256,7 @@ describe('obtenerMiEquipoDeportista', () => {
       .eq('equipo_id', equipoId)
     if (error) throw error
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.jugadores).toHaveLength(0)
   })
@@ -258,7 +264,7 @@ describe('obtenerMiEquipoDeportista', () => {
   it('sin entrenadores asignados, el cuerpo técnico está vacío', async () => {
     const equipoId = await crearEquipoDePrueba()
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.cuerpoTecnico).toEqual([])
   })
@@ -271,7 +277,7 @@ describe('obtenerMiEquipoDeportista', () => {
       entrenadorSecundarioId: secundario.usuarioId,
     })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.cuerpoTecnico).toEqual([
       { rol: 'principal', nombre: principal.nombre },
@@ -283,7 +289,7 @@ describe('obtenerMiEquipoDeportista', () => {
     const principal = await crearEntrenadorDePrueba('Marta Gómez')
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principal.usuarioId })
 
-    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID())
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.cuerpoTecnico).toEqual([{ rol: 'principal', nombre: principal.nombre }])
   })

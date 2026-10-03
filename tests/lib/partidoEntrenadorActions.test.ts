@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { crearPartido, type DatosPartido } from '@/app/admin/temporadas/actions'
 import { actualizarBalonesEntregados, actualizarDevolucionBalones, reasignarPartido } from '@/app/entrenador/partido/[id]/actions'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -173,7 +173,7 @@ describe('feature #587 · responsable del partido', () => {
     const equipoId = await crearEquipoDePrueba()
     const partidoId = await crearPartidoDePrueba(equipoId, idPrincipal)
 
-    const esperado = await conTransaccion(async (client) => {
+    const esperado = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ total: number }>(
         `select balones_disponibles_pabellon(ca.pabellon_id, 'v4000') as total from canchas ca where ca.id = $1`,
         [CANCHA_SEED_ID]

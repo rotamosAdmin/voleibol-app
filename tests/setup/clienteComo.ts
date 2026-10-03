@@ -1,6 +1,6 @@
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { crearSesion } from '@/lib/auth/sesion'
 import { USUARIOS_PRUEBA } from './seedUsuarios'
+import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 /**
  * Crea una sesión real (tabla sesiones_autenticacion, mecanismo de identidad
@@ -13,7 +13,7 @@ import { USUARIOS_PRUEBA } from './seedUsuarios'
 export async function clienteComo(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
 
-  const perfilId = await conTransaccion(async (client) => {
+  const perfilId = await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ id: string }>('select id from usuarios where email = $1', [email])
     return rows[0]?.id ?? null
   })

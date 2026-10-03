@@ -1,4 +1,4 @@
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 
 /**
  * Comprueba si el perfil de `userId` está desactivado y, si lo está, audita
@@ -46,14 +46,14 @@ export async function perfilEstaBloqueado(userId: string): Promise<boolean> {
  * recuperar-contraseña antes de resetPasswordForEmail), si el perfil
  * correspondiente está desactivado, y audita el intento si lo está. Sin
  * `usuarioId` de sesión que fijar — antes de la #151 usaba la service role
- * key para saltarse el RLS de "ver el propio perfil"; ahora la consulta ya
- * va por `lib/db/`, que no está sujeta a RLS.
+ * key para saltarse el RLS de "ver el propio perfil"; ahora va por el camino
+ * de sistema (`conTransaccionSistema`, feature #583).
  */
 export async function comprobarAccesoBloqueadoPorEmail(email: string): Promise<boolean> {
   const trimmed = email.trim()
   if (!trimmed) return false
 
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; activo: boolean }>(
       'select id, activo from usuarios where email ilike $1 limit 1',
       [trimmed]

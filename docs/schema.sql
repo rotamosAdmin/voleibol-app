@@ -140,6 +140,20 @@ $$;
 ALTER FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."app_club_id"() RETURNS "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select p.club_id
+    from usuarios u
+    join personas p on p.id = u.persona_id
+   where u.id = app_current_user_id()
+$$;
+
+
+ALTER FUNCTION "public"."app_club_id"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."app_current_user_id"() RETURNS "uuid"
     LANGUAGE "sql" STABLE
     SET "search_path" TO 'public'
@@ -149,6 +163,28 @@ $$;
 
 
 ALTER FUNCTION "public"."app_current_user_id"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."app_es_sistema"() RETURNS boolean
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO 'public'
+    AS $$
+  select coalesce(current_setting('app.contexto', true), '') = 'sistema'
+$$;
+
+
+ALTER FUNCTION "public"."app_es_sistema"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."app_persona_id"() RETURNS "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select u.persona_id from usuarios u where u.id = app_current_user_id()
+$$;
+
+
+ALTER FUNCTION "public"."app_persona_id"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."asignar_entrenador_principal_partido"() RETURNS "trigger"
@@ -1285,6 +1321,19 @@ $$;
 ALTER FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1 from familias f where f.id = p_familia_id and f.club_id = app_club_id()
+  )
+$$;
+
+
+ALTER FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1321,6 +1370,19 @@ $$;
 
 
 ALTER FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1 from personas p where p.id = p_persona_id and p.club_id = app_club_id()
+  )
+$$;
+
+
+ALTER FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."puede_gestionar_personas"() RETURNS boolean
@@ -3564,35 +3626,175 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."asistencias_evento" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."canchas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."catalogo_competiciones_proveedor" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."clasificaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."clubes" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."competiciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."configuracion_alertas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."equipo_deportista_posiciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."equipo_deportistas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."equipos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."eventos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_balones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_cancelaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_cierres_automaticos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_operaciones_responsable" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_reasignaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_sincronizaciones_competicion" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."horarios_ocurrencias_canceladas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."horarios_planificados" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."incidencias" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo_destinatarios" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo_lecturas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."operaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."pabellones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."partidos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."proveedores_competicion" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesiones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesiones_autenticacion" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."temporadas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."textos_legales" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."tokens_credencial" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "public"."app_current_user_id"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona datos_federativos_persona" ON "public"."datos_federativos_persona" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona las familias de su club" ON "public"."familias" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND "public"."puede_gestionar_personas"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona familia_tutores" ON "public"."familia_tutores" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona las personas de su club" ON "public"."personas" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND "public"."puede_gestionar_personas"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona familiares_deportista" ON "public"."familiares_deportista" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona los datos federativos de su club" ON "public"."datos_federativos_persona" TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("public"."persona_es_de_mi_club"("persona_id") AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR ("public"."persona_es_de_mi_club"("persona_id") AND "public"."puede_gestionar_personas"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona familias" ON "public"."familias" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona los hijos de las familias del club" ON "public"."familiares_deportista" TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("public"."familia_es_de_mi_club"("familia_id") AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR ("public"."familia_es_de_mi_club"("familia_id") AND "public"."puede_gestionar_personas"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona persona_roles" ON "public"."persona_roles" USING (("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"]))))) WITH CHECK (("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"])))));
+CREATE POLICY "Admin o secretaria gestiona los roles de su club" ON "public"."persona_roles" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"]))))))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"])))))));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona personas" ON "public"."personas" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona los tutores de su club" ON "public"."familia_tutores" TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("public"."familia_es_de_mi_club"("familia_id") AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR ("public"."familia_es_de_mi_club"("familia_id") AND "public"."puede_gestionar_personas"())));
 
 
 
-CREATE POLICY "Admin o secretaria gestiona usuarios" ON "public"."usuarios" USING ("public"."puede_gestionar_personas"()) WITH CHECK ("public"."puede_gestionar_personas"());
+CREATE POLICY "Admin o secretaria gestiona los usuarios de su club" ON "public"."usuarios" TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("public"."persona_es_de_mi_club"("persona_id") AND "public"."puede_gestionar_personas"()))) WITH CHECK (("public"."app_es_sistema"() OR ("public"."persona_es_de_mi_club"("persona_id") AND "public"."puede_gestionar_personas"())));
+
+
+
+CREATE POLICY "Cada usuario actualiza su propia fila" ON "public"."usuarios" FOR UPDATE TO "app_voleibol" USING (("id" = "public"."app_current_user_id"())) WITH CHECK (("id" = "public"."app_current_user_id"()));
+
+
+
+CREATE POLICY "Cada usuario registra sus propios acuses" ON "public"."aceptaciones_textos_legales" FOR INSERT TO "app_voleibol" WITH CHECK (("public"."app_es_sistema"() OR (("usuario_id" = "public"."app_current_user_id"()) AND ("club_id" = "public"."app_club_id"()))));
 
 
 
@@ -3644,18 +3846,6 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipo_deportistas" FOR S
 
 
 CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
-
-
-
-CREATE POLICY "Lectura para autenticados" ON "public"."familia_tutores" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
-
-
-
-CREATE POLICY "Lectura para autenticados" ON "public"."familiares_deportista" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
-
-
-
-CREATE POLICY "Lectura para autenticados" ON "public"."familias" FOR SELECT USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
@@ -3830,29 +4020,39 @@ CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "publi
 
 
 
-CREATE POLICY "Ver el propio usuario o todos si gestiona personas" ON "public"."usuarios" FOR SELECT USING ((("id" = "public"."app_current_user_id"()) OR "public"."puede_gestionar_personas"()));
-
-
-
 CREATE POLICY "Ver incidencias propias o todas si admin" ON "public"."incidencias" FOR SELECT USING ((("reportado_por" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
-CREATE POLICY "Ver la propia persona o todas si gestiona personas" ON "public"."personas" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
-   FROM "public"."usuarios"
-  WHERE (("usuarios"."persona_id" = "personas"."id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
+CREATE POLICY "Ver las familias del propio club" ON "public"."familias" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("club_id" = "public"."app_club_id"())));
 
 
 
-CREATE POLICY "Ver los propios datos federativos o todos si gestiona personas" ON "public"."datos_federativos_persona" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
-   FROM "public"."usuarios"
-  WHERE (("usuarios"."persona_id" = "datos_federativos_persona"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
+CREATE POLICY "Ver las personas del propio club" ON "public"."personas" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("club_id" = "public"."app_club_id"())));
 
 
 
-CREATE POLICY "Ver los propios roles o todos si gestiona personas" ON "public"."persona_roles" FOR SELECT USING (("public"."puede_gestionar_personas"() OR (EXISTS ( SELECT 1
-   FROM "public"."usuarios"
-  WHERE (("usuarios"."persona_id" = "persona_roles"."persona_id") AND ("usuarios"."id" = "public"."app_current_user_id"()))))));
+CREATE POLICY "Ver los datos federativos propios o del club si gestiona" ON "public"."datos_federativos_persona" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("persona_id" = "public"."app_persona_id"()) OR ("public"."persona_es_de_mi_club"("persona_id") AND "public"."puede_gestionar_personas"())));
+
+
+
+CREATE POLICY "Ver los deportistas de las familias del propio club" ON "public"."familiares_deportista" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR "public"."familia_es_de_mi_club"("familia_id")));
+
+
+
+CREATE POLICY "Ver los propios acuses o los del club si gestiona personas" ON "public"."aceptaciones_textos_legales" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("usuario_id" = "public"."app_current_user_id"()) OR (("club_id" = "public"."app_club_id"()) AND "public"."puede_gestionar_personas"())));
+
+
+
+CREATE POLICY "Ver los roles del propio club" ON "public"."persona_roles" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("club_id" = "public"."app_club_id"())));
+
+
+
+CREATE POLICY "Ver los tutores de las familias del propio club" ON "public"."familia_tutores" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR "public"."familia_es_de_mi_club"("familia_id")));
+
+
+
+CREATE POLICY "Ver los usuarios del propio club" ON "public"."usuarios" FOR SELECT TO "app_voleibol" USING (("public"."app_es_sistema"() OR ("id" = "public"."app_current_user_id"()) OR "public"."persona_es_de_mi_club"("persona_id")));
 
 
 
@@ -3990,62 +4190,92 @@ GRANT USAGE ON SCHEMA "public" TO "postgres";
 GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
+GRANT USAGE ON SCHEMA "public" TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "service_role";
+GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."al_cambiar_principal_equipo_actualizar_partidos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."al_cambiar_principal_equipo_actualizar_partidos"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."al_cambiar_principal_equipo_actualizar_partidos"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."app_club_id"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."app_club_id"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."app_club_id"() TO "app_voleibol";
 
 
 
 GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "anon";
 GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."app_current_user_id"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."app_es_sistema"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."app_es_sistema"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."app_es_sistema"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."app_persona_id"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."app_persona_id"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."app_persona_id"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."asignar_entrenador_principal_partido"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."asignar_entrenador_principal_partido"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."asignar_entrenador_principal_partido"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."balones_disponibles_pabellon"("p_pabellon_id" "uuid", "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."balones_disponibles_pabellon"("p_pabellon_id" "uuid", "p_tipo_balon" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."balones_disponibles_pabellon"("p_pabellon_id" "uuid", "p_tipo_balon" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."borrar_entrenamiento_puntual"("p_sesion_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") TO "app_voleibol";
 
 
 
@@ -4053,41 +4283,49 @@ REVOKE ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "anon";
 GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."club_unico_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_al_generar_sesion"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_equipo_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "app_voleibol";
 
 
 
@@ -4095,31 +4333,37 @@ REVOKE ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "anon";
 GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
+GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."deshacer_cancelacion_ocurrencia"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."entrenadores_activos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."entrenadores_activos"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."equipos_sesiones_afectados_por_cierre"("p_pabellon_id" "uuid", "p_cancha_id" "uuid") TO "app_voleibol";
 
 
 
@@ -4127,26 +4371,43 @@ REVOKE ALL ON FUNCTION "public"."es_admin"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "anon";
 GRANT ALL ON FUNCTION "public"."es_admin"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."es_admin"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) TO "service_role";
+GRANT ALL ON FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid", "p_excluir_sesion_id" "uuid", "p_excluir_fusionados" boolean) TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_role";
+GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") TO "app_voleibol";
 
 
 
@@ -4154,6 +4415,7 @@ REVOKE ALL ON FUNCTION "public"."puede_gestionar_personas"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "anon";
 GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."puede_gestionar_personas"() TO "app_voleibol";
 
 
 
@@ -4161,265 +4423,311 @@ REVOKE ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid"
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."reasignar_partido"("p_partido_id" "uuid", "p_nuevo_entrenador_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."reasignar_partido"("p_partido_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."reasignar_partido"("p_partido_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."reasignar_sesion"("p_sesion_id" "uuid", "p_nuevo_entrenador_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."recalcular_conflicto_partido"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."recalcular_conflicto_partido"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."recalcular_conflicto_partido"("p_partido_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."recalcular_conflictos_partidos_entrenador"("p_entrenador_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."recalcular_conflictos_partidos_entrenador"("p_entrenador_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."recalcular_conflictos_partidos_entrenador"("p_entrenador_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."registrar_cambio_balones"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "service_role";
+GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."temporada_activa_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."temporada_activa_id"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."textos_legales_fijar_hash"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "app_voleibol";
 
 
 
 REVOKE ALL ON FUNCTION "public"."textos_legales_inmutable"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "anon";
 GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "authenticated";
 GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."aceptaciones_textos_legales" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "anon";
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "authenticated";
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."asistencias_evento" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."canchas" TO "anon";
 GRANT ALL ON TABLE "public"."canchas" TO "authenticated";
 GRANT ALL ON TABLE "public"."canchas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."canchas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "anon";
 GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "authenticated";
 GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."catalogo_competiciones_proveedor" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."clasificaciones" TO "anon";
 GRANT ALL ON TABLE "public"."clasificaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."clasificaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."clasificaciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."clubes" TO "anon";
 GRANT ALL ON TABLE "public"."clubes" TO "authenticated";
 GRANT ALL ON TABLE "public"."clubes" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."clubes" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."competiciones" TO "anon";
 GRANT ALL ON TABLE "public"."competiciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."competiciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "anon";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "authenticated";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."configuracion_alertas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "anon";
 GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "authenticated";
 GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."datos_federativos_persona" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "anon";
 GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipo_deportista_posiciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."equipo_deportistas" TO "anon";
 GRANT ALL ON TABLE "public"."equipo_deportistas" TO "authenticated";
 GRANT ALL ON TABLE "public"."equipo_deportistas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipo_deportistas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."equipos" TO "anon";
 GRANT ALL ON TABLE "public"."equipos" TO "authenticated";
 GRANT ALL ON TABLE "public"."equipos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipos" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."eventos" TO "anon";
 GRANT ALL ON TABLE "public"."eventos" TO "authenticated";
 GRANT ALL ON TABLE "public"."eventos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."eventos" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."familia_tutores" TO "anon";
 GRANT ALL ON TABLE "public"."familia_tutores" TO "authenticated";
 GRANT ALL ON TABLE "public"."familia_tutores" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familia_tutores" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."familiares_deportista" TO "anon";
 GRANT ALL ON TABLE "public"."familiares_deportista" TO "authenticated";
 GRANT ALL ON TABLE "public"."familiares_deportista" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familiares_deportista" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."familias" TO "anon";
 GRANT ALL ON TABLE "public"."familias" TO "authenticated";
 GRANT ALL ON TABLE "public"."familias" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familias" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_balones" TO "anon";
 GRANT ALL ON TABLE "public"."historial_balones" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_balones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_balones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "anon";
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_cancelaciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_cierres_automaticos" TO "anon";
 GRANT ALL ON TABLE "public"."historial_cierres_automaticos" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_cierres_automaticos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_cierres_automaticos" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "anon";
 GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "anon";
 GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_operaciones_responsable" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "anon";
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_reasignaciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "anon";
 GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "authenticated";
 GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_sincronizaciones_competicion" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "anon";
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "authenticated";
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."horarios_ocurrencias_canceladas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."horarios_planificados" TO "anon";
 GRANT ALL ON TABLE "public"."horarios_planificados" TO "authenticated";
 GRANT ALL ON TABLE "public"."horarios_planificados" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."horarios_planificados" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."incidencias" TO "anon";
 GRANT ALL ON TABLE "public"."incidencias" TO "authenticated";
 GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "anon";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "authenticated";
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "anon";
 GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "authenticated";
 GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo_destinatarios" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "anon";
 GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "authenticated";
 GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo_lecturas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."operaciones" TO "anon";
 GRANT ALL ON TABLE "public"."operaciones" TO "authenticated";
 GRANT ALL ON TABLE "public"."operaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."operaciones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."pabellones" TO "anon";
 GRANT ALL ON TABLE "public"."pabellones" TO "authenticated";
 GRANT ALL ON TABLE "public"."pabellones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."pabellones" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."partidos" TO "anon";
 GRANT ALL ON TABLE "public"."partidos" TO "authenticated";
 GRANT ALL ON TABLE "public"."partidos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."partidos" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."persona_roles" TO "anon";
 GRANT ALL ON TABLE "public"."persona_roles" TO "authenticated";
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."personas" TO "anon";
 GRANT ALL ON TABLE "public"."personas" TO "authenticated";
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
 
 
 
@@ -4438,12 +4746,14 @@ GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "service_role";
 GRANT ALL ON TABLE "public"."proveedores_competicion" TO "anon";
 GRANT ALL ON TABLE "public"."proveedores_competicion" TO "authenticated";
 GRANT ALL ON TABLE "public"."proveedores_competicion" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."proveedores_competicion" TO "app_voleibol";
 
 
 
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."sesiones" TO "anon";
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."sesiones" TO "authenticated";
 GRANT ALL ON TABLE "public"."sesiones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones" TO "app_voleibol";
 
 
 
@@ -4475,30 +4785,35 @@ GRANT UPDATE("nota_horario_real") ON TABLE "public"."sesiones" TO "authenticated
 GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "anon";
 GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "authenticated";
 GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones_autenticacion" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."temporadas" TO "anon";
 GRANT ALL ON TABLE "public"."temporadas" TO "authenticated";
 GRANT ALL ON TABLE "public"."temporadas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."temporadas" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."textos_legales" TO "anon";
 GRANT ALL ON TABLE "public"."textos_legales" TO "authenticated";
 GRANT ALL ON TABLE "public"."textos_legales" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."textos_legales" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "anon";
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "authenticated";
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_voleibol";
 
 
 
 GRANT ALL ON TABLE "public"."usuarios" TO "anon";
 GRANT ALL ON TABLE "public"."usuarios" TO "authenticated";
 GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
 
 
 
@@ -4506,6 +4821,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,USAGE ON SEQUENCES TO "app_voleibol";
 
 
 
@@ -4516,6 +4832,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "app_voleibol";
 
 
 
@@ -4526,6 +4843,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INSERT,DELETE,UPDATE ON TABLES TO "app_voleibol";
 
 
 

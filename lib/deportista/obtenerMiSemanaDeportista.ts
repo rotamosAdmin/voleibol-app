@@ -53,7 +53,7 @@ type CandidatoPartido = PartidoSemana
 export async function obtenerMiSemanaDeportista(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<{ dias: DiaMiSemana[] }> {
   const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha } = await obtenerEventosSemanaEquipos(
@@ -117,7 +117,7 @@ function quitarCanceladoPartido(c: CandidatoPartido): ProximoPartidoDeportista {
 
 async function obtenerRespuestasPorEvento(
   eventoIds: string[],
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<Map<string, { estado: 'confirmado' | 'rechazado'; motivo: string | null }>> {
   const idsUnicos = [...new Set(eventoIds)]

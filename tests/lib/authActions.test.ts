@@ -11,7 +11,6 @@ import {
 } from '@/lib/actions/auth'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
@@ -19,6 +18,7 @@ import { obtenerClubActual } from '@/lib/club'
 import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -58,7 +58,7 @@ async function crearPerfilDePrueba(
   activo = true
 ): Promise<{ id: string; email: string }> {
   const email = `iniciar-sesion-${randomUUID()}@test.local`
-  const id = await conTransaccion(async (client) => {
+  const id = await conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
       'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
       [email]
@@ -81,7 +81,7 @@ function tokenDelUltimoEmail(): string {
 }
 
 async function crearPerfilConUsername(username: string, debeCambiarContrasena = true): Promise<{ id: string }> {
-  const id = await conTransaccion(async (client) => {
+  const id = await conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
       'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
       [username]
@@ -97,7 +97,7 @@ async function crearPerfilConUsername(username: string, debeCambiarContrasena = 
 }
 
 async function contarSesiones(perfilId: string): Promise<number> {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ total: string }>(
       'select count(*)::text as total from sesiones_autenticacion where usuario_id = $1',
       [perfilId]
@@ -107,7 +107,7 @@ async function contarSesiones(perfilId: string): Promise<number> {
 }
 
 async function ultimoLoginDe(perfilId: string): Promise<Date | null> {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ ultimo_login_en: string | null }>(
       'select ultimo_login_en from usuarios where id = $1',
       [perfilId]
@@ -171,7 +171,7 @@ describe('iniciarSesion', () => {
   it('con nombre de usuario y contraseña correcta crea una sesión', async () => {
     const username = `usuario-${randomUUID()}`
     const { id } = await crearPerfilConUsername(username, false)
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query('update usuarios set password_hash = $1 where id = $2', [hashContrasena(PASSWORD_CORRECTA), id])
     })
 
@@ -210,7 +210,7 @@ describe('cambiarContrasenaInicial', () => {
   }
 
   async function debeCambiarContrasenaDe(perfilId: string): Promise<boolean> {
-    return conTransaccion(async (client) => {
+    return conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ debe_cambiar_contrasena: boolean }>(
         'select debe_cambiar_contrasena from usuarios where id = $1',
         [perfilId]
@@ -257,7 +257,7 @@ describe('cambiarContrasenaInicial', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await debeCambiarContrasenaDe(id)).toBe(false)
 
-    const passwordHash = await conTransaccion(async (client) => {
+    const passwordHash = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ password_hash: string }>('select password_hash from usuarios where id = $1', [id])
       return rows[0].password_hash
     })
@@ -303,7 +303,7 @@ describe('restablecerContrasena', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
 
-    const passwordHash = await conTransaccion(async (client) => {
+    const passwordHash = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ password_hash: string }>(
         'select password_hash from usuarios where id = $1',
         [id]
@@ -336,7 +336,7 @@ describe('restablecerContrasena', () => {
     const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query('update usuarios set activo = false where id = $1', [id])
     })
 
@@ -363,7 +363,7 @@ describe('aceptarInvitacion', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
 
-    const passwordHash = await conTransaccion(async (client) => {
+    const passwordHash = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ password_hash: string }>(
         'select password_hash from usuarios where id = $1',
         [id]
@@ -406,7 +406,7 @@ describe('aceptarInvitacion', () => {
     const { id, email } = await crearPerfilDePrueba(null)
     await enviarInvitacion(id, email, 'Entrenador de prueba')
     const token = tokenDelUltimoEmail()
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query('update usuarios set activo = false where id = $1', [id])
     })
 
@@ -436,7 +436,7 @@ describe('registrarAcusePrivacidad', () => {
     const resultado = await almacenCookiePeticion.run(cookie, () => registrarAcusePrivacidad(texto!.id))
 
     expect(resultado).toEqual({ ok: true })
-    const filas = await conTransaccion(async (client) => {
+    const filas = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query(
         'select texto_legal_id, ip, user_agent, en_nombre_de_persona_id from aceptaciones_textos_legales where usuario_id = $1',
         [id]

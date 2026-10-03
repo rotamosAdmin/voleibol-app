@@ -56,8 +56,8 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
  * `historial_operaciones_responsable` (issue #331/#333) — tabla existente
  * desde la #331 sin ninguna función que la usara todavía. Mismo patrón que
  * `actualizarEstadoIncidencia`/`alternarActivoPersona`: admin-only vía
- * `es_admin()` en código, sin función SQL nueva (la escritura corre por
- * `lib/db/`, que no está sujeta a RLS).
+ * `es_admin()` en código, sin función SQL nueva (`operaciones` aún no tiene
+ * RLS real, feature #583 — la barrera es esta comprobación).
  */
 export async function reasignarOperacion(
   operacionId: string,

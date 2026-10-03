@@ -33,7 +33,7 @@ export type ResultadosDeEquipo = {
  * todavía, simplemente no genera entrada — el llamante decide qué
  * `EmptyState` mostrar, igual que `obtenerClasificaciones`.
  */
-export async function obtenerResultados(equipoIds: string[], usuarioId?: string): Promise<ResultadosDeEquipo[]> {
+export async function obtenerResultados(equipoIds: string[], usuarioId: string): Promise<ResultadosDeEquipo[]> {
   if (equipoIds.length === 0) return []
 
   return conTransaccion(async (client) => {

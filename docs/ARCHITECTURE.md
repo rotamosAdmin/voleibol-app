@@ -96,7 +96,7 @@ voleibol-app/
 │   │   └── obtenerDashboardEntrenador.ts # getCoachDashboard(): orquestador único (equipos + eventos de hoy + resumen de asistencia + clasificaciones (obtenerClasificaciones, reutilizada tal cual) + resultados (obtenerResultados, issue #531, pestaña "Resultados" del detalle de ClasificacionEntrenador) + calendario de partidos de todos sus equipos (obtenerCalendarioPartidosDeportista reutilizada tal cual desde la issue #532 — sustituyó a obtenerProximosPartidosEntrenador de la #508, que solo traía los 2 próximos sin los campos del detalle; respuestaActual siempre null para un entrenador) + la semana actual de "Mi semana" (obtenerMiSemanaEntrenador, issue #533), en paralelo tras resolver equipoIds) — mismo patrón Promise.all que obtenerDashboardDeportista. El comunicado (obtenerMensajeVigenteEquipo/guardarMensajeEquipo) queda fuera del bundle por ser por-equipo y depender del selector de la propia pantalla, igual que "Mi equipo"/"Mi semana" quedan fuera del dashboard del deportista.
 │   ├── mapas/enlaceComoLlegar.ts # enlaceComoLlegar(): URL de búsqueda de Google Maps a partir de la dirección guardada del pabellón, con el nombre como respaldo (issue #435, botón "Cómo llegar"). `pabellones` no tiene coordenadas propias, solo `direccion`. Issue #438: también partidos de visitante (`partidos.direccion`). Issue #534: también en la cabecera de `/entrenador/sesion/[id]` (prop `enlaceComoLlegar` de TrainingSessionHeader); `/entrenador/partido/[id]` lo muestra desde la feature #587 como "Ver en Google Maps" de CabeceraDetallePartido.
 │   ├── partidos/            # Feature #587 (entrenador responsable de un partido): conflictosPartido.ts recoge las incidencias de solape de partidos que los triggers de BD abren/resuelven en la transacción (por now()) y envía los emails tras el COMMIT (notificarIncidencia/notificarConflictoResuelto); entrenadorPorDefecto.ts prellena "Entrenador" con el principal del equipo en FormularioPartido/ModalPartido.
-│   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones y gestión de transacciones.
+│   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones (rol app_voleibol, sujeto a RLS — feature #583) y transacciones: conTransaccion(fn, usuarioId) para un usuario con sesión, conTransaccionSistema(fn) para procesos sin usuario.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
 ├── lib/design/useHrefActivo.ts # Hook `usePathname()` + "href más específico que encaje" — issue #228, extraído de TopTabs para que TopTabs y BottomNav compartan la misma lógica de ruta activa (docs/DESIGN.md §21) sin duplicarla. Único archivo real en lib/design/ (techdebt #405: colors.ts/radius.ts/spacing.ts/typography.ts se eliminaron por no tener consumidores — la fuente única de verdad de los tokens es @theme en app/globals.css, documentada en docs/DESIGN.md §2).
 ├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, BottomNav, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector, TrainingCard, WeekGridDesktop, WeekGrid, WeekGridMobile, DiaColumnaCuadrante, Modal, ActionRow, CounterField, TrainingSessionHeader, VolleyballIcon, AdminPageHeader, SegmentTabs, FilterBar, DataTable) — épica #72 (issues #96, #203, #219, #224, #228) y épica #24 (issue #276, que construyó AdminPageHeader/SegmentTabs/FilterBar/DataTable antes de lo previsto en la Fase 4.5 de la épica #72). Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1), desde la issue #203 (Fase 4.2) en app/entrenador/layout.tsx/app/admin/layout.tsx y las 3 pantallas de cuadrante, y desde la issue #276 en app/admin/personas — el resto de app/admin y app/entrenador sigue sin migrar (llega con el resto de las Fases 4.x de la épica #72).
@@ -746,8 +746,8 @@ vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
 `app/api/entrenadores/route.ts` y (desde la issue #276) `app/admin/personas/actions.ts`
 (antes `app/admin/entrenadores/actions.ts`) consultan esas tablas con SQL
 directo (`lib/db/conTransaccion()`) en vez de PostgREST. Como esa conexión
-corre como el dueño de las tablas (`postgres`), Postgres la exime de RLS por
-completo (ver `docs/DATABASE.md`, sección "Driver Postgres directo"):
+corría como el dueño de las tablas (`postgres`), Postgres la eximía de RLS por
+completo hasta la feature #583 (ver `docs/DATABASE.md`, sección "Row Level Security"):
 `actualizarDatosPersona`/`alternarActivoPersona` (`app/admin/personas/actions.ts`)
 y la invitación de `app/api/entrenadores/route.ts` comprueban ahora
 `es_admin()` explícitamente antes de escribir, sustituyendo la protección
@@ -898,7 +898,8 @@ fuera del alcance auditado en la #156 — `obtenerDestinatariosAdmin()`,
 `obtenerDestinatariosEntrenadores()`, las 4 funciones de
 `lib/notificarIncidencia.ts` que todavía leían `perfiles`/`incidencias` vía
 `crearClienteSupabaseAdmin()` (PostgREST con la service role key), pasan a
-SQL directo vía `lib/db/conTransaccion()` sin `usuarioId` — mismo patrón que
+SQL directo vía `lib/db/` sin `usuarioId` (desde la feature #583,
+`conTransaccionSistema()`) — mismo patrón que
 ya usaba `notificarIncidencia()` desde la #156: estas lecturas las dispara el
 propio sistema, nunca un usuario autenticado concreto, y no dependen de RLS.
 `notificarConflictoResuelto()` reconstruye a mano la misma forma anidada que
@@ -974,7 +975,8 @@ con `personas`), no en `personas`.
 - `SMTP_USER` (usuario de acceso SMTP; con Brevo es el login SMTP de la cuenta, no la dirección remitente)
 - `SMTP_PASSWORD` (clave SMTP del proveedor)
 - `SMTP_FROM` (techdebt #586 — dirección remitente verificada en el proveedor; la usa `remitente()` de `lib/email/transportador.ts`)
-- `DATABASE_URL` (techdebt #149 — conexión Postgres directa de `lib/db/pool.ts`; con llamadores reales desde la techdebt #151, la #152, la #153, la #154, la #155, la #156, la #171, la #173 y la #176)
+- `DATABASE_URL` (techdebt #149 — conexión Postgres como dueño (`postgres`). Desde la feature #583 solo la usan las migraciones (`node-pg-migrate`) y la siembra/limpieza de tests; la app usa `DATABASE_URL_APP`)
+- `DATABASE_URL_APP` (feature #583 — conexión de `lib/db/pool.ts` con el rol `app_voleibol`, no propietario y sujeto a RLS; obligatoria, sin fallback a `DATABASE_URL`. En Producción, por el pooler con usuario `app_voleibol.<ref>`; ver docs/CI.md)
 - `FMVB_API_BASE_URL` (issue #360 — URL base de la API de intranet.fmvoley.com que consume `FMVBAdapter`, `lib/competiciones/proveedores/FMVBAdapter.ts`; API sin autenticación). Issue #460: también la usa `obtenerEscudoFMVB()` del mismo fichero (`GET /api/escudos/[proveedor]/[clubIdExterno]`).
 - `FMVB_CLUB_ID` (issue #360 — id del club propio en el sistema de FMVB, p.ej. `21` para Collado Villalba; por club, no hardcodeado, mismo criterio que la techdebt #240/#241)
 - `RFEVB_API_BASE_URL` (issue #505 — URL base de la API de rfevb.fontventa.com que consume `RFEVBAdapter`, `lib/competiciones/proveedores/RFEVBAdapter.ts`; API sin autenticación, mismo criterio que `FMVB_API_BASE_URL`). También la usa `obtenerEscudoRFEVB()` del mismo fichero.

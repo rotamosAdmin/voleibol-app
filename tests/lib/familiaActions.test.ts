@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoDeportista } from '@/app/admin/personas/familias/[id]/actions'
 import { alternarActivoFamilia } from '@/app/admin/personas/actions'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -28,7 +28,7 @@ async function crearFamiliaConDosTutores() {
   const tutorUnoPersonaId = await personaIdDe(tutorUnoUsuarioId)
   const tutorDosPersonaId = await personaIdDe(tutorDosUsuarioId)
 
-  const familiaId = await conTransaccion(async (client) => {
+  const familiaId = await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ id: string }>('insert into familias (club_id) values (club_unico_id()) returning id')
     const id = rows[0].id
     await client.query('insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)', [
@@ -47,7 +47,7 @@ async function crearFamiliaConDosTutores() {
 
 async function borrarFamiliaDePrueba(familiaId: string, ...usuarioIds: string[]) {
   for (const id of usuarioIds) await borrarUsuarioDePrueba(id)
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from familias where id = $1', [familiaId])
   })
 }

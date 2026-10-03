@@ -126,7 +126,7 @@ export default async function PaginaFamilia({
   const identidad = await obtenerIdentidad(usuarioId)
   if (!identidad) redirect('/login')
 
-  const hijos = await obtenerHijosFamilia(identidad.personaId)
+  const hijos = await obtenerHijosFamilia(identidad.personaId, usuarioId)
 
   // Misma navegación por `?semana=` que el dashboard de Deportista: una sola
   // semana para todos los hijos de la página.

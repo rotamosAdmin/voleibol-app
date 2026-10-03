@@ -4,11 +4,12 @@ import { guardarConfiguracionAlertas } from '@/app/admin/operaciones/actions'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import { registrarPaginaHuerfana } from '@/lib/operaciones/registrarPaginaHuerfana'
 import { obtenerConfiguracionAlertas, type CodigoAlerta } from '@/lib/operaciones/configuracionAlertas'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -18,19 +19,19 @@ afterAll(() => limpieza.limpiar())
 // de suites (detectarAlertas…, registrarPaginaHuerfana) dan por hecho que
 // ambas alertas están activas.
 afterEach(async () => {
-  await conTransaccion((client) =>
+  await conTransaccionPropietario((client) =>
     client.query(`update configuracion_alertas set activa = true where club_id = club_unico_id()`)
   )
 })
 
 async function fijarActiva(codigo: CodigoAlerta, activa: boolean): Promise<void> {
-  await conTransaccion((client) =>
+  await conTransaccionPropietario((client) =>
     client.query('update configuracion_alertas set activa = $1 where club_id = club_unico_id() and codigo = $2', [activa, codigo])
   )
 }
 
 async function leerConfiguracion() {
-  return conTransaccion((client) => obtenerConfiguracionAlertas(client))
+  return conTransaccionSistema((client) => obtenerConfiguracionAlertas(client))
 }
 
 // Mismo escenario mínimo que tests/lib/detectarAlertasEntrenamientoInsuficiente.test.ts:
@@ -104,17 +105,17 @@ describe('configuración de alertas (feature #570)', () => {
     const equipoId = await crearEquipoSinEntrenar()
 
     await fijarActiva('entrenamiento_insuficiente', false)
-    await conTransaccion((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
+    await conTransaccionSistema((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
     expect(await alertasDelEquipo(equipoId)).toHaveLength(0)
 
     await fijarActiva('entrenamiento_insuficiente', true)
-    await conTransaccion((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
+    await conTransaccionSistema((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
     expect(await alertasDelEquipo(equipoId)).toHaveLength(1)
   })
 
   it('desactivar no borra las alertas ya generadas', async () => {
     const equipoId = await crearEquipoSinEntrenar()
-    await conTransaccion((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
+    await conTransaccionSistema((client) => detectarAlertasEntrenamientoInsuficiente(client, HOY))
 
     await fijarActiva('entrenamiento_insuficiente', false)
 

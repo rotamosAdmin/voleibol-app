@@ -41,7 +41,7 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  */
 export async function obtenerCalendarioPartidosDeportista(
   equipoIds: string[],
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<PartidoCalendarioDeportista[]> {
   if (equipoIds.length === 0) return []

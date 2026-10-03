@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg'
 
 /**
  * Issue #361 ("histórico inmutable"): comprobación de escritura en código,
- * mismo criterio que el resto de `lib/db/` (sin RLS real) y mismo patrón que
+ * (esas tablas aún no tienen RLS real, feature #583) y mismo patrón que
  * `errorCanchaNoDisponible` — bloquea cualquier alta/edición sobre un equipo
  * cuya temporada esté cerrada. Reutilizable desde cualquier acción que
  * escriba sobre `equipos`, `equipo_deportistas`, `horarios_planificados`,

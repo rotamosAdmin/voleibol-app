@@ -6,7 +6,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
  * A diferencia de `obtenerEquiposActivos` (lib/resumen/), no requiere rol
  * admin: el nombre de la temporada no es un dato sensible.
  */
-export async function obtenerNombreTemporadaActiva(usuarioId?: string): Promise<string | null> {
+export async function obtenerNombreTemporadaActiva(usuarioId: string): Promise<string | null> {
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ nombre: string }>('select nombre from temporadas where activa = true limit 1')
     return rows[0]?.nombre ?? null

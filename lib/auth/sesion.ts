@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
 
 export const NOMBRE_COOKIE_SESION = 'sesion_token'
@@ -31,7 +31,7 @@ export async function crearSesion(perfilId: string, recordarme = true): Promise<
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_SESION_MS)
 
-  await conTransaccion(async (client) => {
+  await conTransaccionSistema(async (client) => {
     await client.query(
       'insert into sesiones_autenticacion (token_hash, usuario_id, expira_en) values ($1, $2, $3)',
       [hashToken(token), perfilId, expiraEn]
@@ -49,7 +49,7 @@ export async function destruirSesion(): Promise<void> {
   const token = almacen.get(NOMBRE_COOKIE_SESION)?.value
 
   if (token) {
-    await conTransaccion(async (client) => {
+    await conTransaccionSistema(async (client) => {
       await client.query('delete from sesiones_autenticacion where token_hash = $1', [hashToken(token)])
     })
   }
@@ -60,7 +60,7 @@ export async function destruirSesion(): Promise<void> {
 // Sin dependencia de next/headers para que proxy.ts (sub-issue 120.2) la
 // reutilice tal cual, hasheando él mismo la cookie que lee de NextRequest.
 export async function buscarSesionPorToken(tokenHash: string): Promise<string | null> {
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ usuario_id: string }>(
       'select usuario_id from sesiones_autenticacion where token_hash = $1 and expira_en > now()',
       [tokenHash]

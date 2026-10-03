@@ -7,8 +7,8 @@ import { construirCookieSesion } from '../setup/peticionComo'
 import { admin, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { crearSesion } from '@/lib/auth/sesion'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashToken } from '@/lib/auth/tokenHash'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Regresión de la techdebt #173: el chequeo de "entrenador desactivado a
 // mitad de sesión" (issue #8) leía perfiles.activo vía PostgREST — sin el
@@ -86,7 +86,7 @@ describe('proxy — expiración de sesiones_autenticacion', () => {
     ).data!.id as string
 
     const token = randomUUID()
-    await conTransaccion(async (client) => {
+    await conTransaccionPropietario(async (client) => {
       await client.query(
         `insert into sesiones_autenticacion (token_hash, usuario_id, expira_en)
          values ($1, $2, now() - interval '1 day')`,
@@ -111,7 +111,7 @@ describe('proxy — acuse de la información de privacidad (feature #578)', () =
     const usuarioId = await crearPerfilDePrueba(`acuse-${randomUUID()}@test.local`)
     limpieza.usuario(usuarioId)
     if (opciones.debeCambiarContrasena) {
-      await conTransaccion(async (client) => {
+      await conTransaccionPropietario(async (client) => {
         await client.query('update usuarios set debe_cambiar_contrasena = true where id = $1', [usuarioId])
       })
     }

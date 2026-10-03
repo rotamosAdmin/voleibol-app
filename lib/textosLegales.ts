@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { conTransaccion } from './db/conTransaccion'
+import { conTransaccionSistema } from './db/conTransaccion'
 
 export type TipoTextoLegal = 'privacidad'
 
@@ -39,7 +39,7 @@ export async function consultarTextoLegalVigente(client: PoolClient, tipo: TipoT
 }
 
 export async function obtenerTextoLegalVigente(tipo: TipoTextoLegal): Promise<TextoLegal | null> {
-  return conTransaccion((client) => consultarTextoLegalVigente(client, tipo))
+  return conTransaccionSistema((client) => consultarTextoLegalVigente(client, tipo))
 }
 
 export type FilaPrimeraCapa = { etiqueta: string; valor: string }

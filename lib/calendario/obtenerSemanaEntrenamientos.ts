@@ -50,7 +50,7 @@ export type DiaSemana = {
 export async function obtenerSemanaEntrenamientos(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId?: string
+  usuarioId: string
 ): Promise<{ dias: DiaSemana[]; error: string | null }> {
   if (equipoIds.length === 0) {
     return { dias: [], error: null }

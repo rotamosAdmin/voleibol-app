@@ -33,7 +33,7 @@ export type ClasificacionDeEquipo = {
  * clasificación sincronizada todavía, simplemente no genera entrada — el
  * llamante decide qué `EmptyState` mostrar.
  */
-export async function obtenerClasificaciones(equipoIds: string[], usuarioId?: string): Promise<ClasificacionDeEquipo[]> {
+export async function obtenerClasificaciones(equipoIds: string[], usuarioId: string): Promise<ClasificacionDeEquipo[]> {
   if (equipoIds.length === 0) return []
 
   return conTransaccion(async (client) => {

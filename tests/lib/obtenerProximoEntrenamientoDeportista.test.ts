@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
-import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -75,12 +81,12 @@ async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
 
 describe('obtenerProximoEntrenamientoDeportista', () => {
   it('sin equipoIds, devuelve null sin consultar', async () => {
-    expect(await obtenerProximoEntrenamientoDeportista([])).toBeNull()
+    expect(await obtenerProximoEntrenamientoDeportista([], usuarioPruebaId)).toBeNull()
   })
 
   it('sin ningún horario ni puntual en la ventana, devuelve null', async () => {
     const equipoId = await crearEquipoDePrueba()
-    expect(await obtenerProximoEntrenamientoDeportista([equipoId])).toBeNull()
+    expect(await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
   it('encuentra el próximo horario recurrente (mañana)', async () => {
@@ -97,7 +103,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       vigente_desde: '2020-01-01',
     })
 
-    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)
 
     expect(proximo).toMatchObject({ fecha: manana, horaInicio: '10:00', equipoId, esPuntual: false })
     expect(proximo!.canchaNombre).toBeTruthy()
@@ -136,7 +142,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
 
-    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)
 
     expect(proximo).toMatchObject({ fecha, equipoId, esPuntual: false, eventoId: evento!.id })
     expect(proximo!.respuestaActual).toBeNull()
@@ -205,7 +211,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       motivo: 'otros',
     })
 
-    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)
 
     expect(proximo?.fecha).toBe(semanaSiguiente)
   })
@@ -241,7 +247,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: eventoPuntual!.id, estado: 'pendiente' })
 
-    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId])
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)
 
     expect(proximo).toMatchObject({ fecha: pasadoManana, esPuntual: true, equipoId, eventoId: eventoPuntual!.id })
   })
@@ -264,7 +270,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       .single()
     await admin.from('sesiones').insert({ evento_id: eventoPuntual!.id, estado: 'cancelada' })
 
-    expect(await obtenerProximoEntrenamientoDeportista([equipoId])).toBeNull()
+    expect(await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
   it('un horario de otro equipo no aparece', async () => {
@@ -282,6 +288,6 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
       vigente_desde: '2020-01-01',
     })
 
-    expect(await obtenerProximoEntrenamientoDeportista([equipoPropio])).toBeNull()
+    expect(await obtenerProximoEntrenamientoDeportista([equipoPropio], usuarioPruebaId)).toBeNull()
   })
 })

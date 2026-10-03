@@ -27,6 +27,18 @@ Incluye:
 
 ---
 
+### Conexiones a la base de datos en los tests (feature #583)
+
+El código de la app conecta con el rol `app_voleibol`, sujeto a RLS
+(`DATABASE_URL_APP`, que `tests/setup/config.ts` deriva de la URL local).
+Sembrar, limpiar y comprobar datos directamente va con la conexión de dueño:
+`conTransaccionPropietario()` (`tests/setup/conTransaccionPropietario.ts`)
+o `admin` (service role). Nunca ejercitar el código que se prueba con esa
+conexión: se saltaría el RLS. Las funciones de lectura de `lib/` reciben un
+usuario real del club (`idDeUsuarioDePrueba()` de `seedUsuarios.ts`).
+Requisito local: el rol `app_voleibol` con contraseña `app_voleibol` (ver
+docs/CI.md).
+
 ### Alcance mixto
 
 Ejecutar:

@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerCalendarioPartidosDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -74,7 +80,7 @@ async function crearCompeticionDePrueba(equipoId: string, opciones: { tipoCompet
 
 describe('obtenerCalendarioPartidosDeportista', () => {
   it('sin equipoIds, devuelve la lista vacía sin consultar', async () => {
-    expect(await obtenerCalendarioPartidosDeportista([])).toEqual([])
+    expect(await obtenerCalendarioPartidosDeportista([], usuarioPruebaId)).toEqual([])
   })
 
   it('incluye partidos pasados, futuros y cancelados, ordenados por fecha', async () => {
@@ -89,7 +95,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
       estado: 'cancelado',
     })
 
-    const partidos = await obtenerCalendarioPartidosDeportista([equipoId])
+    const partidos = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partidos.map((p) => p.rival)).toEqual(['Pasado', 'Cancelado', 'Futuro'])
   })
@@ -100,7 +106,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00'), rival: 'Ajeno' })
 
-    expect(await obtenerCalendarioPartidosDeportista([equipoPropio])).toEqual([])
+    expect(await obtenerCalendarioPartidosDeportista([equipoPropio], usuarioPruebaId)).toEqual([])
   })
 
   it('issue #444: incluye eventoId y el tipo de liga del equipo', async () => {
@@ -108,7 +114,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
 
-    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partido.eventoId).toBeTruthy()
     expect(partido.tipoLiga).toBe('federado')
@@ -125,7 +131,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
       setsContra: 1,
     })
 
-    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partido).toMatchObject({ setsFavor: 3, setsContra: 1 })
   })
@@ -135,7 +141,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
 
-    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partido).toMatchObject({ setsFavor: null, setsContra: null })
   })
@@ -159,7 +165,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
 
-    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partido.tipoCompeticion).toBeNull()
   })
@@ -170,7 +176,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
     const { fechaISO: hoy } = fechaHoyEnZonaClub()
     await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
 
-    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId])
+    const [partido] = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partido.tipoCompeticion).toBe('Copa CAM')
   })
@@ -193,7 +199,7 @@ describe('obtenerCalendarioPartidosDeportista', () => {
       fechaHoraISO: construirFechaHora(sumarDias(hoy, 2), '10:00'),
     })
 
-    const partidos = await obtenerCalendarioPartidosDeportista([equipoId])
+    const partidos = await obtenerCalendarioPartidosDeportista([equipoId], usuarioPruebaId)
 
     expect(partidos.find((p) => p.rival === 'Liga')?.tipoCompeticion).toBe('Federadas')
     expect(partidos.find((p) => p.rival === 'Copa')?.tipoCompeticion).toBe('Copa CAM')

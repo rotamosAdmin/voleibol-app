@@ -1,4 +1,4 @@
-import { conTransaccion } from './db/conTransaccion'
+import { conTransaccionSistema } from './db/conTransaccion'
 
 export type Club = {
   nombre: string
@@ -10,7 +10,7 @@ export type Club = {
  * en estilo a obtenerUsuarioActual() (lib/auth/sesion.ts), pero sin sesión.
  */
 export async function obtenerClubActual(): Promise<Club> {
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ nombre: string }>('select nombre from clubes limit 1')
     return { nombre: rows[0].nombre }
   })
@@ -37,7 +37,7 @@ export type ResponsableTratamiento = {
  * CIF ni el domicilio. Mismo criterio de club único que obtenerClubActual().
  */
 export async function obtenerResponsableTratamiento(): Promise<ResponsableTratamiento> {
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<ResponsableTratamiento>(
       `select razon_social as "razonSocial", cif, domicilio,
               email_proteccion_datos as "emailProteccionDatos",

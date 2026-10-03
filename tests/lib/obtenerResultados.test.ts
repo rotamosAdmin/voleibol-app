@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerResultados } from '@/lib/competiciones/obtenerResultados'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -78,18 +84,18 @@ async function crearPartidoDePrueba(
 
 describe('obtenerResultados', () => {
   it('sin equipoIds, devuelve la lista vacía sin consultar', async () => {
-    expect(await obtenerResultados([])).toEqual([])
+    expect(await obtenerResultados([], usuarioPruebaId)).toEqual([])
   })
 
   it('un equipo sin competición enlazada no genera ninguna entrada', async () => {
     const equipoId = await crearEquipoDePrueba()
-    expect(await obtenerResultados([equipoId])).toEqual([])
+    expect(await obtenerResultados([equipoId], usuarioPruebaId)).toEqual([])
   })
 
   it('una competición sin partidos finalizados todavía no genera entrada', async () => {
     const equipoId = await crearEquipoDePrueba()
     await crearCompeticionDePrueba(equipoId)
-    expect(await obtenerResultados([equipoId])).toEqual([])
+    expect(await obtenerResultados([equipoId], usuarioPruebaId)).toEqual([])
   })
 
   it('ignora partidos no finalizados y partidos manuales (origen distinto de sincronizado)', async () => {
@@ -98,7 +104,7 @@ describe('obtenerResultados', () => {
     await crearPartidoDePrueba(equipoId, competicionId, { estado: 'confirmado' })
     await crearPartidoDePrueba(equipoId, competicionId, { estado: 'finalizado', origen: 'manual' })
 
-    expect(await obtenerResultados([equipoId])).toEqual([])
+    expect(await obtenerResultados([equipoId], usuarioPruebaId)).toEqual([])
   })
 
   it('devuelve los partidos jugados ordenados por fecha descendente, con la etiqueta de la competición', async () => {
@@ -119,7 +125,7 @@ describe('obtenerResultados', () => {
       setsContra: 3,
     })
 
-    const resultado = await obtenerResultados([equipoId])
+    const resultado = await obtenerResultados([equipoId], usuarioPruebaId)
 
     expect(resultado).toHaveLength(1)
     expect(resultado[0].equipoId).toBe(equipoId)
@@ -135,7 +141,7 @@ describe('obtenerResultados', () => {
     const competicionId = await crearCompeticionDePrueba(equipoId)
     await crearPartidoDePrueba(equipoId, competicionId, { setsFavor: null, setsContra: null })
 
-    const resultado = await obtenerResultados([equipoId])
+    const resultado = await obtenerResultados([equipoId], usuarioPruebaId)
 
     expect(resultado[0].partidos[0]).toMatchObject({ setsFavor: null, setsContra: null })
   })
@@ -148,7 +154,7 @@ describe('obtenerResultados', () => {
     const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba', tipoCompeticion: 'Federadas' })
     await crearPartidoDePrueba(equipoId, competicionId, { jornada: '5' })
 
-    const resultado = await obtenerResultados([equipoId])
+    const resultado = await obtenerResultados([equipoId], usuarioPruebaId)
 
     expect(resultado[0].competicionEtiqueta).toBe('Federadas · Liga de prueba')
     expect(resultado[0].partidos[0].jornada).toBe('5')

@@ -38,7 +38,7 @@ export type MiSemanaEntrenador = {
 export async function obtenerMiSemanaEntrenador(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId?: string
+  usuarioId: string
 ): Promise<MiSemanaEntrenador> {
   const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha } = await obtenerEventosSemanaEquipos(
     equipoIds,

@@ -99,6 +99,40 @@ volver a aplicar cualquier migración de `migrations/` posterior a esa fecha.
 
 ---
 
+### Rol de la aplicación `app_voleibol` (feature #583)
+
+Desde la #583 la app no conecta como `postgres`: `lib/db/pool.ts` usa
+`DATABASE_URL_APP`, con el rol `app_voleibol` (no propietario, sujeto a RLS
+— ver `docs/DATABASE.md`, "Row Level Security"). `DATABASE_URL` (dueño)
+queda para las migraciones y para sembrar/limpiar en los tests. Sin
+`DATABASE_URL_APP`, la app falla al conectar (no cae a `DATABASE_URL`).
+
+La migración `1791063011561_583-rls-real` crea el rol **sin `LOGIN` ni
+contraseña** — la contraseña nunca va en una migración. Tras aplicarla, en
+cada entorno (lo ejecuta el usuario, no Claude Code):
+
+- **Local**: contraseña de desarrollo fija `app_voleibol`, la que esperan
+  `tests/setup/config.ts` y CI:
+
+  ```
+  psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"     -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
+  ```
+
+  y en `.env.local` (para `next dev`):
+  `DATABASE_URL_APP=postgresql://app_voleibol:app_voleibol@127.0.0.1:54322/postgres`.
+  Los tests derivan esa URL de `DATABASE_URL` de `.env.test` y no leen
+  `DATABASE_URL_APP` de la shell, para no acabar nunca en Producción.
+- **CI** (`tests.yml`): un paso tras las migraciones hace el mismo
+  `ALTER ROLE` sobre la base efímera.
+- **Producción**: `ALTER ROLE app_voleibol WITH LOGIN PASSWORD '<secreta>'`
+  desde el SQL Editor de Supabase; `DATABASE_URL_APP` en Vercel con la URL
+  del pooler cambiando el usuario por `app_voleibol.<ref-del-proyecto>` y la
+  contraseña nueva. Desactivar la Data API (Project Settings → Data API): la
+  app no usa PostgREST.
+
+En local la Data API sigue activa: los tests siembran con el cliente
+`service_role` (`admin.from(...)`).
+
 ## CLI de Supabase
 
 La versión utilizada por GitHub Actions debe coincidir con la dependencia del proyecto.

@@ -136,6 +136,35 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 
 ---
 
+## Seguridad a nivel de fila (feature #583, épica #572)
+
+**Estado:** Implementado en las tablas de datos personales
+
+### Incluye
+
+- La app conecta con el rol `app_voleibol` (`DATABASE_URL_APP`), no como
+  dueña de las tablas: las políticas de RLS se aplican de verdad.
+- Cada transacción va en nombre de un usuario (`conTransaccion(fn,
+  usuarioId)`) o, sin usuario, por el camino de sistema explícito
+  (`conTransaccionSistema`: login, tokens, crons, avisos, páginas públicas).
+- Políticas por club y por rol en `personas`, `usuarios`, `persona_roles`,
+  `datos_federativos_persona`, `familias`, `familia_tutores`,
+  `familiares_deportista` y `aceptaciones_textos_legales`: nadie ve datos
+  personales de otro club; solo admin/secretaría los modifican; el DNI solo
+  lo ven la propia persona y admin/secretaría. Detalle en
+  `docs/DATABASE.md`, "Row Level Security".
+- El resto de tablas, con una política permisiva (pendiente en
+  `docs/TODO.md`). Data API de Supabase desactivada en Producción.
+
+### Archivos principales
+
+- `lib/db/pool.ts`, `lib/db/conTransaccion.ts`
+- `migrations/1791063011561_583-rls-real.sql`,
+  `migrations/1791064015111_583-renombrar-politicas-largas.sql`
+- `tests/rpc/rlsReal.test.ts`
+
+---
+
 ## Rol deportista
 
 **Estado:** Implementado

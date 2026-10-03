@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
-import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -62,7 +68,7 @@ function inicioDeEstaSemana(): string {
 
 describe('obtenerMiSemanaDeportista', () => {
   it('sin equipoIds, devuelve los 7 días marcados como "ninguno" sin consultar', async () => {
-    const { dias } = await obtenerMiSemanaDeportista([], inicioDeEstaSemana())
+    const { dias } = await obtenerMiSemanaDeportista([], inicioDeEstaSemana(), usuarioPruebaId)
 
     expect(dias).toHaveLength(7)
     expect(dias.every((d) => d.entrenamientoEstado === 'ninguno' && d.partidoEstado === 'ninguno')).toBe(true)
@@ -70,7 +76,7 @@ describe('obtenerMiSemanaDeportista', () => {
 
   it('marca esHoy en exactamente un día de la semana actual', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioDeEstaSemana())
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioDeEstaSemana(), usuarioPruebaId)
 
     expect(dias.filter((d) => d.esHoy)).toHaveLength(1)
   })
@@ -88,7 +94,7 @@ describe('obtenerMiSemanaDeportista', () => {
       vigente_desde: '2020-01-01',
     })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
     const lunes = dias[0]
     expect(lunes.entrenamientoEstado).toBe('activo')
@@ -111,7 +117,7 @@ describe('obtenerMiSemanaDeportista', () => {
       motivo: 'otros',
     })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(dias[0].entrenamientoEstado).toBe('cancelado')
   })
@@ -121,7 +127,7 @@ describe('obtenerMiSemanaDeportista', () => {
     const inicioSemana = inicioDeEstaSemana()
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00'), rival: 'Leganés' })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(dias[5].partidoEstado).toBe('activo')
     expect(dias[5].partidoDetalle).toMatchObject({ rival: 'Leganés' })
@@ -133,7 +139,7 @@ describe('obtenerMiSemanaDeportista', () => {
     const inicioSemana = inicioDeEstaSemana()
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00'), estado: 'cancelado' })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(dias[5].partidoEstado).toBe('cancelado')
     expect(dias[5].partidoDetalle).not.toBeNull()
@@ -153,7 +159,7 @@ describe('obtenerMiSemanaDeportista', () => {
     })
     await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 1), '18:00') })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
     expect(dias[1]).toMatchObject({ entrenamientoEstado: 'activo', partidoEstado: 'activo' })
   })
@@ -164,7 +170,7 @@ describe('obtenerMiSemanaDeportista', () => {
     const inicioSemana = inicioDeEstaSemana()
     await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00') })
 
-    const { dias } = await obtenerMiSemanaDeportista([equipoPropio], inicioSemana)
+    const { dias } = await obtenerMiSemanaDeportista([equipoPropio], inicioSemana, usuarioPruebaId)
 
     expect(dias[5].partidoEstado).toBe('ninguno')
   })

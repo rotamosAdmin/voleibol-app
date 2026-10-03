@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { admin, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Feature #587: entrenador responsable de un partido (migración
 // 1791021836464_587-entrenador-partido). Cubre, contra la BD real:
@@ -52,7 +52,7 @@ async function crearPartido(
   fechaHora: string,
   opciones: { entrenadorId?: string | null; estado?: string; canchaId?: string } = {}
 ): Promise<string> {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows: eventos } = await client.query<{ id: string }>(
       `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora) values ('partido', $1, $2, $3) returning id`,
       [equipoId, opciones.canchaId ?? CANCHA_SEED_ID, fechaHora]
@@ -67,7 +67,7 @@ async function crearPartido(
 }
 
 async function partido(partidoId: string) {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ entrenador_id: string | null; entrenador_real_id: string | null }>(
       'select entrenador_id, entrenador_real_id from partidos where id = $1',
       [partidoId]
@@ -77,7 +77,7 @@ async function partido(partidoId: string) {
 }
 
 async function conflictos(partidoId: string): Promise<string[]> {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ estado: string }>(
       `select estado from incidencias where partido_id = $1 and tipo = 'conflicto_horario' order by fecha_hora`,
       [partidoId]
@@ -87,7 +87,7 @@ async function conflictos(partidoId: string): Promise<string[]> {
 }
 
 async function sql(texto: string, params: unknown[] = []) {
-  return conTransaccion((client) => client.query(texto, params))
+  return conTransaccionPropietario((client) => client.query(texto, params))
 }
 
 const FUTURO = '2031-03-08T10:00:00+01:00'

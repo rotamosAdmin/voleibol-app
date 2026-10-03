@@ -1,4 +1,4 @@
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
@@ -20,7 +20,7 @@ export async function enviarEnlaceRecuperacion(email: string): Promise<void> {
   const trimmed = email.trim()
   if (!trimmed) return
 
-  const perfilId = await conTransaccion(async (client) => {
+  const perfilId = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string }>(
       'select id from usuarios where email ilike $1 limit 1',
       [trimmed]

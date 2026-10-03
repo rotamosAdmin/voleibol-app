@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { consultarTextoLegalVigente, extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegales'
 
 // Feature #577 (épica #572): textos legales versionados contra la BD local
@@ -17,7 +17,7 @@ class Deshacer<T> extends Error {
 
 async function sinConfirmar<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
   try {
-    await conTransaccion(async (client) => {
+    await conTransaccionSistema(async (client) => {
       throw new Deshacer(await fn(client))
     })
   } catch (error) {

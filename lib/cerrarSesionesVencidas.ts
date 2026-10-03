@@ -1,4 +1,4 @@
-import { pool } from './db/pool'
+import { conTransaccionSistema } from './db/conTransaccion'
 
 export const COMENTARIO_CIERRE_AUTOMATICO =
   'Sesión finalizada automáticamente por el sistema al superarse 60 minutos desde la hora de finalización ' +
@@ -11,9 +11,11 @@ export const COMENTARIO_CIERRE_AUTOMATICO =
  * WHERE estado IN (...) es atómico frente a un cierre manual simultáneo:
  * si el entrenador ya finalizó la sesión, deja de cumplir la condición y
  * no genera fila de histórico ni se vuelve a tocar en corridas siguientes.
+ * Proceso sin usuario: camino de sistema (feature #583).
  */
 export async function cerrarSesionesVencidas(): Promise<string[]> {
-  const { rows } = await pool.query<{ sesion_id: string }>(
+  const { rows } = await conTransaccionSistema((client) =>
+    client.query<{ sesion_id: string }>(
     `with cerradas as (
        update sesiones s
           set estado = 'finalizada'
@@ -26,7 +28,8 @@ export async function cerrarSesionesVencidas(): Promise<string[]> {
      insert into historial_cierres_automaticos (sesion_id, comentario)
      select id, $1 from cerradas
      returning sesion_id`,
-    [COMENTARIO_CIERRE_AUTOMATICO]
+      [COMENTARIO_CIERRE_AUTOMATICO]
+    )
   )
 
   return rows.map((fila) => fila.sesion_id)

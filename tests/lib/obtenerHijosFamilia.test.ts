@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerHijosFamilia } from '@/lib/familia/obtenerHijosFamilia'
-import { admin } from '../setup/seedUsuarios'
+import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
+let usuarioPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
+})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -63,7 +69,7 @@ describe('obtenerHijosFamilia', () => {
     await admin.from('equipo_deportistas').insert({ persona_id: hijoA, equipo_id: equipoA })
     await admin.from('equipo_deportistas').insert({ persona_id: hijoB, equipo_id: equipoB })
 
-    const hijos = await obtenerHijosFamilia(tutorId)
+    const hijos = await obtenerHijosFamilia(tutorId, usuarioPruebaId)
 
     expect(hijos.map((h) => h.id).sort()).toEqual([hijoA, hijoB].sort())
     expect(hijos.find((h) => h.id === hijoA)?.equipos.map((e) => e.id)).toEqual([equipoA])
@@ -78,7 +84,7 @@ describe('obtenerHijosFamilia', () => {
 
     await vincular(familiaId, hijoVinculado)
 
-    const hijos = await obtenerHijosFamilia(tutorId)
+    const hijos = await obtenerHijosFamilia(tutorId, usuarioPruebaId)
 
     expect(hijos.map((h) => h.id)).toEqual([hijoVinculado])
     expect(hijos.map((h) => h.id)).not.toContain(deportistaAjeno)
@@ -88,7 +94,7 @@ describe('obtenerHijosFamilia', () => {
     const tutorId = await crearPersonaDePrueba('tutor')
     await crearFamiliaDePrueba(tutorId)
 
-    const hijos = await obtenerHijosFamilia(tutorId)
+    const hijos = await obtenerHijosFamilia(tutorId, usuarioPruebaId)
 
     expect(hijos).toEqual([])
   })
@@ -103,8 +109,8 @@ describe('obtenerHijosFamilia', () => {
 
     await vincular(familiaId, hijo)
 
-    const hijosDeA = await obtenerHijosFamilia(tutorAId)
-    const hijosDeB = await obtenerHijosFamilia(tutorBId)
+    const hijosDeA = await obtenerHijosFamilia(tutorAId, usuarioPruebaId)
+    const hijosDeB = await obtenerHijosFamilia(tutorBId, usuarioPruebaId)
 
     expect(hijosDeA.map((h) => h.id)).toEqual([hijo])
     expect(hijosDeB.map((h) => h.id)).toEqual([hijo])

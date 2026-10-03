@@ -65,7 +65,7 @@ const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
  */
 export async function obtenerProximoPartidoDeportista(
   equipoIds: string[],
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<ProximoPartidoDeportista | null> {
   if (equipoIds.length === 0) return null

@@ -39,7 +39,7 @@ export type EventosSemanaEquipos = {
 export async function obtenerEventosSemanaEquipos(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId?: string
+  usuarioId: string
 ): Promise<EventosSemanaEquipos> {
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))

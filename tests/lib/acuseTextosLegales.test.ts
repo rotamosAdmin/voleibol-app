@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { consultarTextoLegalVigente } from '@/lib/textosLegales'
 import { consultarAcusePendiente, ERROR_TEXTO_CAMBIADO, registrarAcuse } from '@/lib/acuseTextosLegales'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Feature #578 (épica #572): acuse de la información de privacidad contra la
 // BD local real (migraciones 577-textos-legales y 578-aceptaciones-textos-
@@ -17,9 +18,12 @@ class Deshacer<T> extends Error {
   }
 }
 
-async function sinConfirmar<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+async function sinConfirmar<T>(
+  fn: (client: PoolClient) => Promise<T>,
+  enTransaccion: <R>(fn: (client: PoolClient) => Promise<R>) => Promise<R> = conTransaccionSistema,
+): Promise<T> {
   try {
-    await conTransaccion(async (client) => {
+    await enTransaccion(async (client) => {
       throw new Deshacer(await fn(client))
     })
   } catch (error) {
@@ -162,12 +166,23 @@ describe('acuse de privacidad — usuario sin hijos', () => {
   })
 
   it('un acuse registrado no se puede modificar', async () => {
+    // Feature #583: la app (app_voleibol) no tiene política de UPDATE en esta
+    // tabla, así que el UPDATE no alcanza ninguna fila…
+    const filas = await sinConfirmar(async (client) => {
+      const { usuarioId } = await crearUsuario(client)
+      await registrarAcuse(client, { usuarioId, textoLegalId: await textoVigenteId(client), ...SIN_RED })
+      const { rowCount } = await client.query(`update aceptaciones_textos_legales set ip = '0.0.0.0' where usuario_id = $1`, [usuarioId])
+      return rowCount
+    })
+    expect(filas).toBe(0)
+
+    // …y, aunque se salte el RLS (dueño de las tablas), el trigger lo impide.
     await expect(
       sinConfirmar(async (client) => {
         const { usuarioId } = await crearUsuario(client)
         await registrarAcuse(client, { usuarioId, textoLegalId: await textoVigenteId(client), ...SIN_RED })
         await client.query(`update aceptaciones_textos_legales set ip = '0.0.0.0' where usuario_id = $1`, [usuarioId])
-      }),
+      }, conTransaccionPropietario),
     ).rejects.toThrow(/inmutable/)
   })
 })

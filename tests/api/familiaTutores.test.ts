@@ -6,7 +6,7 @@ import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Añadir un segundo tutor a una familia ya existente (issue #303) — mismo
 // mecanismo de invitación que tests/api/familias.test.ts (issue #302), pero
@@ -37,7 +37,7 @@ async function crearFamiliaDePrueba() {
   const hijoPersonaId = await personaIdDe(hijoUsuarioId)
   const tutorPersonaId = await personaIdDe(tutorUsuarioId)
 
-  const familiaId = await conTransaccion(async (client) => {
+  const familiaId = await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ id: string }>('insert into familias (club_id) values (club_unico_id()) returning id')
     const id = rows[0].id
     await client.query('insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)', [
@@ -53,7 +53,7 @@ async function crearFamiliaDePrueba() {
 
 async function borrarFamiliaDePrueba(familiaId: string, ...usuarioIds: string[]) {
   for (const id of usuarioIds) await borrarUsuarioDePrueba(id)
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     await client.query('delete from familias where id = $1', [familiaId])
   })
 }

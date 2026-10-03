@@ -65,7 +65,7 @@ const SEMANAS_VENTANA = 6
  */
 export async function obtenerProximoEntrenamientoDeportista(
   equipoIds: string[],
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<ProximoEntrenamientoDeportista | null> {
   if (equipoIds.length === 0) return null
@@ -194,7 +194,7 @@ export async function obtenerProximoEntrenamientoDeportista(
  */
 async function obtenerRespuestaActual(
   eventoId: string | null,
-  usuarioId?: string,
+  usuarioId: string,
   personaDeportistaId?: string
 ): Promise<ProximoEntrenamientoDeportista['respuestaActual']> {
   if (!eventoId || !usuarioId) return null

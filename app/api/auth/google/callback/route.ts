@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
 import { crearSesion } from '@/lib/auth/sesion'
 import { origenActual } from '@/lib/origenPeticion'
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   const emailGoogle = perfil.email.trim()
 
-  const usuario = await conTransaccion(async (client) => {
+  const usuario = await conTransaccionSistema(async (client) => {
     const { rows: porGoogleId } = await client.query<{ id: string; activo: boolean }>(
       'select id, activo from usuarios where google_id = $1',
       [perfil.sub]

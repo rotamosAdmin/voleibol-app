@@ -22,13 +22,13 @@ export type HijoFamilia = {
  * resuelve primero la familia del tutor vía `familia_tutores` y de ahí sus
  * hijos vía `familiares_deportista`: es la comprobación explícita que exige la
  * issue (un tutor nunca ve un deportista que no esté vinculado a su familia),
- * sin depender de RLS (decorativo sobre `lib/db/`, ver docs/DATABASE.md).
+ * además de las políticas de RLS (feature #583).
  * Como los hijos cuelgan de la familia y no del tutor, dos tutores de la
  * misma familia ven siempre los mismos sin depender de que cada uno se haya
  * vinculado por su cuenta. `personaTutorId` viene siempre de la identidad ya
  * resuelta en el servidor (`obtenerIdentidad()`).
  */
-export async function obtenerHijosFamilia(personaTutorId: string): Promise<HijoFamilia[]> {
+export async function obtenerHijosFamilia(personaTutorId: string, usuarioId: string): Promise<HijoFamilia[]> {
   return conTransaccion(async (client) => {
     const { rows: hijosRows } = await client.query<{
       id: string
@@ -76,5 +76,5 @@ export async function obtenerHijosFamilia(personaTutorId: string): Promise<HijoF
     }
 
     return hijos
-  })
+  }, usuarioId)
 }

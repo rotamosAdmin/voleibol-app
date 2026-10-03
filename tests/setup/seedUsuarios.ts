@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_SERVICE_ROLE_KEY } from './config'
-import { conTransaccion } from '@/lib/db/conTransaccion'
 import { hashContrasena } from '@/lib/auth/contrasena'
+import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Se conserva para Storage (subida de fotos de incidencias, issue #70) y
 // otros usos de tests que todavía hablan con Supabase Auth/Storage
@@ -16,6 +16,17 @@ export const USUARIOS_PRUEBA = {
   entrenadorPrincipal: { email: 'principal@test.local', password: 'Test1234!' },
   entrenadorSecundario: { email: 'secundario@test.local', password: 'Test1234!' },
   entrenadorAjeno: { email: 'ajeno@test.local', password: 'Test1234!' },
+}
+
+/**
+ * `usuarios.id` de un usuario de prueba de `USUARIOS_PRUEBA`. Feature #583
+ * (RLS real): las funciones de lectura de lib/ corren en nombre de un
+ * usuario, y las políticas solo dejan ver los datos personales de su club.
+ */
+export async function idDeUsuarioDePrueba(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
+  const { data, error } = await admin.from('usuarios').select('id').eq('email', USUARIOS_PRUEBA[usuario].email).single()
+  if (error || !data) throw new Error(`No se pudo resolver el id de "${usuario}": ${error?.message}`)
+  return data.id as string
 }
 
 /** `personas.id` de un usuario de prueba (feature #579: la asistencia cuelga de la persona). */
@@ -36,7 +47,7 @@ export async function personaIdDe(usuarioId: string): Promise<string> {
  * pasa ya por Supabase Auth), así que sigue siendo seguro llamarla siempre.
  */
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ persona_id: string }>(
       'delete from usuarios where id = $1 returning persona_id',
       [id]
@@ -71,7 +82,7 @@ export async function crearPerfilDePrueba(
   const activo = opciones.activo ?? true
   const rol = opciones.rol ?? 'entrenador'
 
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
       'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
       [nombre]
@@ -99,7 +110,7 @@ export async function crearPerfilDePrueba(
 // en vez de fallar), mismo criterio que el admin.auth.admin.createUser()
 // original ("already been registered").
 export async function crearUsuariosDePrueba() {
-  await conTransaccion(async (client) => {
+  await conTransaccionPropietario(async (client) => {
     for (const [clave, datos] of Object.entries(USUARIOS_PRUEBA)) {
       const rol = clave === 'admin' || clave === 'secretaria' ? clave : 'entrenador'
       const passwordHash = hashContrasena(datos.password)

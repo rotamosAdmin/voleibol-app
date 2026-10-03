@@ -14,6 +14,7 @@ import type { IdentidadUsuario, Rol } from '@/lib/auth/roles'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { crearPerfilDePrueba, personaIdDe, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -74,7 +75,7 @@ describe('rutaInicial', () => {
 })
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
-  return conTransaccion(async (client) => {
+  return conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ id: string }>('select id from usuarios where email = $1', [
       USUARIOS_PRUEBA[usuario].email,
     ])
