@@ -5,7 +5,8 @@ import BotonCerrarSesion from '@/app/entrenador/BotonCerrarSesion'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 
 // Familia/Calendario siempre visibles (issue #328); Mis equipos se añade
@@ -33,11 +34,11 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
 
   const identidad = await obtenerIdentidad(usuarioId)
 
-  if (tieneRol(identidad, 'admin')) redirect('/admin')
-  if (tieneRol(identidad, 'entrenador')) redirect('/entrenador')
-  if (!tieneRol(identidad, 'tutor')) redirect('/')
+  if (puede(identidad, 'gestionarClub')) redirect('/admin')
+  if (puede(identidad, 'accederEntrenador')) redirect('/entrenador')
+  if (!puede(identidad, 'accederFamilia')) redirect('/')
 
-  const esTambienDeportista = tieneRol(identidad, 'deportista')
+  const esTambienDeportista = puede(identidad, 'accederDeportista')
 
   return (
     <AppLayout

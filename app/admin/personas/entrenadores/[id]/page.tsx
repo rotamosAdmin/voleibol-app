@@ -1,16 +1,18 @@
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { enmascararDni } from '@/lib/dni'
 import FichaEntrenador, { type DatosFichaEntrenador } from './FichaEntrenador'
 
 export default async function PaginaFichaEntrenador({ params }: { params: Promise<{ id: string }> }) {
+  const identidad = await exigirPermiso('gestionarPersonas')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) return null
+    if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: entrenadorRows } = await client.query(
       `select u.id, p.id as persona_id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
@@ -67,7 +69,8 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         email: entrenador.email as string | null,
         username: entrenador.username as string | null,
         telefono: entrenador.telefono as string | null,
-        dni: entrenador.dni as string | null,
+        // Enmascarado (feature #581): el completo solo al editar.
+        dni: enmascararDni(entrenador.dni as string | null),
         email_contacto: entrenador.email_contacto as string | null,
         direccion: entrenador.direccion as string | null,
         activo: entrenador.activo as boolean,
@@ -89,5 +92,5 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
 
   if (!datos) notFound()
 
-  return <FichaEntrenador datos={datos} />
+  return <FichaEntrenador datos={datos} enlazarEquipos={puede(identidad, 'gestionarClub')} />
 }

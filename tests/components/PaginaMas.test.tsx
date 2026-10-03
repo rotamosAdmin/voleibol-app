@@ -21,6 +21,12 @@ vi.mock('@/lib/actions/auth', () => ({
   cerrarSesion: vi.fn(),
 }))
 
+// La guardia de permiso (feature #581) se prueba en
+// tests/lib/paginasAdminLecturas.test.ts; aquí solo el contenido.
+vi.mock('@/lib/auth/permisos', () => ({
+  exigirPermiso: vi.fn().mockResolvedValue(undefined),
+}))
+
 describe('PaginaMas (admin)', () => {
   beforeEach(() => {
     routerPush.mockClear()
@@ -28,8 +34,8 @@ describe('PaginaMas (admin)', () => {
     vi.mocked(cerrarSesion).mockReset().mockResolvedValue(undefined)
   })
 
-  it('enlaza a los módulos reales que no caben en el BottomNav', () => {
-    render(<PaginaMas />)
+  it('enlaza a los módulos reales que no caben en el BottomNav', async () => {
+    render(await PaginaMas())
 
     expect(screen.getByRole('link', { name: /Operaciones/ })).toHaveAttribute('href', '/admin/operaciones')
     expect(screen.getByRole('link', { name: /Pabellones y canchas/ })).toHaveAttribute('href', '/admin/pabellones')
@@ -40,8 +46,8 @@ describe('PaginaMas (admin)', () => {
     expect(screen.getByRole('link', { name: /Privacidad/ })).toHaveAttribute('href', '/privacidad')
   })
 
-  it('no repite Inicio/Personas/Temporadas (ya están en el BottomNav, issue #362)', () => {
-    render(<PaginaMas />)
+  it('no repite Inicio/Personas/Temporadas (ya están en el BottomNav, issue #362)', async () => {
+    render(await PaginaMas())
 
     expect(screen.queryByRole('link', { name: 'Personas' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Temporadas' })).not.toBeInTheDocument()
@@ -49,7 +55,7 @@ describe('PaginaMas (admin)', () => {
 
   it('la fila "Cerrar sesión" cierra sesión y redirige a login', async () => {
     const usuario = userEvent.setup()
-    render(<PaginaMas />)
+    render(await PaginaMas())
 
     await usuario.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
 

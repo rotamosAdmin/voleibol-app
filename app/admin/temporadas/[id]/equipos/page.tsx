@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 import FormularioEquipo from './FormularioEquipo'
@@ -14,6 +14,7 @@ export default async function PaginaEquipos({
   params: Promise<{ id: string }>
   searchParams: Promise<{ tipo_liga?: string; categoria?: string; genero?: string }>
 }) {
+  await exigirPermiso('gestionarClub')
   const { id: temporadaId } = await params
   const sp = await searchParams
   const tipoLigaFiltro = sp.tipo_liga || ''
@@ -24,7 +25,7 @@ export default async function PaginaEquipos({
   if (!usuarioId) notFound()
 
   const { temporada, equipos, error } = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { temporada: null, equipos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 

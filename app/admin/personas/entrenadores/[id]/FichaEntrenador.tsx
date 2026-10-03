@@ -44,7 +44,8 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador }) {
+/** `enlazarEquipos`: mismo criterio que en FichaDeportista (feature #581). */
+export default function FichaEntrenador({ datos, enlazarEquipos = true }: { datos: DatosFichaEntrenador; enlazarEquipos?: boolean }) {
   const router = useRouter()
   const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
@@ -106,19 +107,26 @@ export default function FichaEntrenador({ datos }: { datos: DatosFichaEntrenador
             />
           ) : (
             <div className="flex flex-col gap-2">
-              {equipos.map((equipo) => (
-                <Link
-                  key={equipo.id}
-                  href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
-                >
-                  <span className="flex items-center gap-2">
+              {equipos.map((equipo) =>
+                enlazarEquipos ? (
+                  <Link
+                    key={equipo.id}
+                    href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
+                  >
+                    <span className="flex items-center gap-2">
+                      <VolleyballIcon size={18} className="shrink-0" />
+                      {equipo.nombre}
+                    </span>
+                    <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <div key={equipo.id} className="flex items-center gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info">
                     <VolleyballIcon size={18} className="shrink-0" />
                     {equipo.nombre}
-                  </span>
-                  <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-                </Link>
-              ))}
+                  </div>
+                )
+              )}
             </div>
           )}
         </div>

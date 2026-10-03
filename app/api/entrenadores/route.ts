@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, ROLES_DE_ADMINISTRACION } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import {
@@ -10,7 +10,9 @@ import {
 } from '@/lib/auth/altaUsuario'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre, email o nombre de usuario. Usa otros distintos.'
-const ROLES_VALIDOS = ['admin', 'entrenador'] as const
+// `secretaria` desde la feature #581. Dar de alta un admin o una secretaria
+// exige `gestionarAdministradores`; un entrenador, `gestionarPersonas`.
+const ROLES_VALIDOS = ['admin', 'secretaria', 'entrenador'] as const
 type Rol = (typeof ROLES_VALIDOS)[number]
 
 export async function POST(peticion: Request) {
@@ -62,7 +64,10 @@ export async function POST(peticion: Request) {
     // login (admin/entrenador, issue #247) — invitar a una persona sin
     // usuario (familia/deportista) no pasa por aquí.
     const resultado = await conTransaccion(async (client) => {
-      const esAdmin = await comprobarEsAdmin(client)
+      const esAdmin = await comprobarPermiso(
+        client,
+        ROLES_DE_ADMINISTRACION.includes(rolTrim) ? 'gestionarAdministradores' : 'gestionarPersonas'
+      )
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
 
       const { rows: existentes } = await client.query(
@@ -100,7 +105,7 @@ export async function POST(peticion: Request) {
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
+      return NextResponse.json({ error: 'No tienes permiso para invitar' }, { status: 403 })
     }
 
     if (resultado.error || !resultado.nuevoUsuarioId) {

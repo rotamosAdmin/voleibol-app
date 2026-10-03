@@ -1,0 +1,130 @@
+import { redirect } from 'next/navigation'
+import type { PoolClient } from 'pg'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/roles'
+
+/**
+ * Matriz de permisos por rol (feature #581, épica #572 · Compliance RGPD):
+ * principio de mínimo acceso — cada rol solo ve lo que necesita. Punto
+ * único de decisión: layouts, páginas, Server Actions y Route Handlers
+ * preguntan por un permiso, nunca por un rol concreto.
+ *
+ * - `accederAdmin`: entrar en /admin (el menú se filtra con el resto).
+ * - `gestionarClub`: todo /admin salvo Personas (temporadas, pabellones,
+ *   cuadrante, operaciones, reasignaciones, estadísticas, resumen).
+ * - `gestionarPersonas`: Admin › Personas — contacto, DNI, altas,
+ *   edición e invitaciones de deportistas, familias y entrenadores.
+ * - `gestionarAdministradores`: dar de alta a un admin o a una secretaria.
+ * - `accederEntrenador`/`accederDeportista`/`accederFamilia`: las áreas
+ *   propias de cada rol.
+ *
+ * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
+ * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
+ *
+ * `director_tecnico` y `responsable_material` no tienen todavía ningún
+ * permiso: su acceso (temporada y aspectos deportivos; balones e
+ * incidencias de material) llega con sus propias issues. `tesorero`, con
+ * el módulo de cuotas. Las mismas reglas, para RLS, en las funciones SQL
+ * `es_admin()` y `puede_gestionar_personas()`.
+ */
+export type Permiso =
+  | 'accederAdmin'
+  | 'gestionarClub'
+  | 'gestionarPersonas'
+  | 'gestionarAdministradores'
+  | 'accederEntrenador'
+  | 'accederDeportista'
+  | 'accederFamilia'
+
+export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
+  admin: ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores'],
+  secretaria: ['accederAdmin', 'gestionarPersonas'],
+  director_tecnico: [],
+  tesorero: [],
+  responsable_material: [],
+  entrenador: ['accederEntrenador'],
+  tutor: ['accederFamilia'],
+  deportista: ['accederDeportista'],
+}
+
+export function rolesConPermiso(permiso: Permiso): Rol[] {
+  return (Object.keys(PERMISOS_POR_ROL) as Rol[]).filter((rol) => PERMISOS_POR_ROL[rol].includes(permiso))
+}
+
+export function tienePermiso(roles: readonly Rol[], permiso: Permiso): boolean {
+  return roles.some((rol) => PERMISOS_POR_ROL[rol]?.includes(permiso))
+}
+
+export function puede(identidad: IdentidadUsuario | null, permiso: Permiso): boolean {
+  return tienePermiso(identidad?.roles ?? [], permiso)
+}
+
+/**
+ * Ruta de aterrizaje tras iniciar sesión (app/page.tsx). Una persona con
+ * varios roles aterriza en el primero de esta lista, pero conserva acceso
+ * al resto (cada layout solo expulsa a quien no tiene su permiso).
+ */
+export function rutaInicial(identidad: IdentidadUsuario | null): string {
+  if (puede(identidad, 'gestionarClub')) return '/admin'
+  if (puede(identidad, 'gestionarPersonas')) return '/admin/personas'
+  if (puede(identidad, 'accederEntrenador')) return '/entrenador'
+  // deportista/tutor no son excluyentes entre sí (issue #305): con ambos
+  // roles se aterriza en deportista, con la tab de Familia para cambiar.
+  if (puede(identidad, 'accederDeportista')) return '/deportista'
+  if (puede(identidad, 'accederFamilia')) return '/familia'
+  // De momento, cualquier otro rol (o ninguno) se manda a una ruta
+  // pendiente de construir.
+  return '/entrenador'
+}
+
+/**
+ * Para Server Actions y Route Handlers, con la misma conexión `pg`/el mismo
+ * `client` que ya usa el llamante (dentro de `conTransaccion(..., usuarioId)`):
+ * lee los roles del usuario de `app.current_user_id`. El llamante decide qué
+ * hacer si no tiene el permiso — cada call site conserva su contrato de
+ * retorno (techdebt #411, antes `comprobarEsAdmin`).
+ */
+export async function comprobarPermiso(client: PoolClient, permiso: Permiso): Promise<boolean> {
+  const { rows } = await client.query<{ rol: Rol }>(
+    `select pr.rol
+       from usuarios u
+       join persona_roles pr on pr.persona_id = u.persona_id
+      where u.id = app_current_user_id()`
+  )
+  return tienePermiso(
+    rows.map((fila) => fila.rol),
+    permiso
+  )
+}
+
+/** Roles que entran en Administración: solo los da de alta o edita quien tiene `gestionarAdministradores`. */
+export const ROLES_DE_ADMINISTRACION: readonly Rol[] = rolesConPermiso('accederAdmin')
+
+/**
+ * `gestionarPersonas` sobre unas personas concretas: una secretaria no puede
+ * editar ni desactivar a un admin ni a otra secretaria — si pudiera cambiar
+ * su email de login, le bastaría "recuperar contraseña" para quedarse con la
+ * cuenta. `personaIds` vacío equivale a `comprobarPermiso(client, 'gestionarPersonas')`.
+ */
+export async function comprobarPermisoSobrePersonas(client: PoolClient, personaIds: string[]): Promise<boolean> {
+  if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
+  if (await comprobarPermiso(client, 'gestionarAdministradores')) return true
+  const { rows } = await client.query(
+    'select 1 from persona_roles where persona_id = any($1::uuid[]) and rol = any($2::text[]) limit 1',
+    [personaIds, ROLES_DE_ADMINISTRACION]
+  )
+  return rows.length === 0
+}
+
+/**
+ * Para páginas: sin el permiso, redirige a la ruta de aterrizaje del
+ * usuario (p. ej. una secretaria que abre /admin/temporadas vuelve a
+ * /admin/personas). El layout ya ha redirigido a /login sin sesión.
+ */
+export async function exigirPermiso(permiso: Permiso): Promise<IdentidadUsuario> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) redirect('/login')
+  const identidad = await obtenerIdentidad(usuarioId)
+  if (!identidad || !puede(identidad, permiso)) redirect(rutaInicial(identidad))
+  return identidad
+}

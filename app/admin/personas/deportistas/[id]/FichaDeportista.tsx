@@ -84,7 +84,12 @@ function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): str
   return soloAnio ? fechaTexto : `${fechaTexto} (${calcularEdad(fechaISO)} años)`
 }
 
-export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista }) {
+/**
+ * `enlazarEquipos` (feature #581): los equipos enlazan a su ficha de
+ * Temporadas solo si quien mira puede entrar ahí (`gestionarClub`); a una
+ * secretaria esa ficha la devolvería a Personas.
+ */
+export default function FichaDeportista({ datos, enlazarEquipos = true }: { datos: DatosFichaDeportista; enlazarEquipos?: boolean }) {
   const router = useRouter()
   const { deportista, equipoActual, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
@@ -127,7 +132,7 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
         email={deportista.email}
         direccion={deportista.direccion}
         equipoNombre={equipoActual?.nombre}
-        equipoHref={equipoActual ? `/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}` : undefined}
+        equipoHref={equipoActual && enlazarEquipos ? `/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}` : undefined}
         fechaNacimiento={fechaNacimientoTexto}
         dni={deportista.dni}
         dorsal={equipoActual?.dorsal ?? null}
@@ -178,9 +183,13 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
             {equipoActual ? (
               <>
                 <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipo actual">
-                  <Link href={`/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}`} className="text-info hover:underline">
-                    {equipoActual.nombre}
-                  </Link>
+                  {enlazarEquipos ? (
+                    <Link href={`/admin/temporadas/${equipoActual.temporadaId}/equipos/${equipoActual.id}`} className="text-info hover:underline">
+                      {equipoActual.nombre}
+                    </Link>
+                  ) : (
+                    equipoActual.nombre
+                  )}
                 </InfoBlockCampo>
                 <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Categoría">
                   {etiquetaDe(CATEGORIAS, equipoActual.categoria)}
@@ -277,19 +286,26 @@ export default function FichaDeportista({ datos }: { datos: DatosFichaDeportista
             />
           ) : (
             <div className="flex flex-col gap-2">
-              {equiposActivos.map((equipo) => (
-                <Link
-                  key={equipo.id}
-                  href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
-                >
-                  <span className="flex items-center gap-2">
+              {equiposActivos.map((equipo) =>
+                enlazarEquipos ? (
+                  <Link
+                    key={equipo.id}
+                    href={`/admin/temporadas/${equipo.temporadaId}/equipos/${equipo.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info hover:bg-info/20"
+                  >
+                    <span className="flex items-center gap-2">
+                      <VolleyballIcon size={18} className="shrink-0" />
+                      {equipo.nombre}
+                    </span>
+                    <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <div key={equipo.id} className="flex items-center gap-2 rounded-lg bg-info/10 px-3 py-2 font-body text-sm text-info">
                     <VolleyballIcon size={18} className="shrink-0" />
                     {equipo.nombre}
-                  </span>
-                  <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
-                </Link>
-              ))}
+                  </div>
+                )
+              )}
             </div>
           )}
         </InfoBlock>

@@ -107,6 +107,12 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     expect(sigueAhi?.nombre).toBe(nombre)
   })
 
+  // Feature #581: la secretaria entra en /admin, pero solo a Personas.
+  it('una secretaria no puede crear un pabellón (gestionarClub)', async () => {
+    const creado = await accionComo('secretaria', () => crearPabellon(`Intruso ${randomUUID()}`, '', []))
+    expect(creado.ok).toBe(false)
+  })
+
   it('borrar un pabellón con una cancha que tiene horarios asociados falla con un mensaje legible', async () => {
     const { id: pabellonId, nombre } = await crearPabellonDePrueba()
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)

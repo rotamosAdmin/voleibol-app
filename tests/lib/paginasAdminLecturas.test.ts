@@ -24,6 +24,21 @@ afterAll(() => limpieza.limpiar())
 // replicado a mano, mismo patrón que estadisticas/reasignaciones #156)
 // devolverían vacío para todo el mundo, admin incluido.
 
+// Feature #581: las páginas de /admin piden su permiso con exigirPermiso(),
+// que redirige a la ruta de aterrizaje de quien no lo tiene.
+async function capturarRedirect(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn()
+  } catch (error: unknown) {
+    const digest = (error as { digest?: unknown })?.digest
+    if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT')) {
+      return digest.split(';')[2]
+    }
+    throw error
+  }
+  throw new Error('Se esperaba un redirect y no se ha producido ninguno')
+}
+
 async function crearCanchaDePrueba(): Promise<string> {
   const pabellonId = randomUUID()
   const canchaId = randomUUID()
@@ -56,8 +71,12 @@ describe('PaginaResumen (dashboard admin)', () => {
     expect(contieneTexto(elemento, 'admin@test.local')).toBe(true)
   })
 
-  it('un entrenador (no admin) también puede ver la página (sin datos gateados por rol)', async () => {
-    await expect(accionComo('entrenadorAjeno', () => PaginaResumen())).resolves.toBeTruthy()
+  it('un entrenador (no admin) vuelve a su inicio', async () => {
+    expect(await capturarRedirect(() => accionComo('entrenadorAjeno', () => PaginaResumen()))).toBe('/entrenador')
+  })
+
+  it('una secretaria vuelve a Personas (feature #581)', async () => {
+    expect(await capturarRedirect(() => accionComo('secretaria', () => PaginaResumen()))).toBe('/admin/personas')
   })
 })
 
@@ -93,10 +112,12 @@ describe('PaginaEquipos (admin, issue #362: submódulo de Temporada)', () => {
     const { data: equipo } = await admin.from('equipos').insert({ nombre, temporada_id: temporadaId }).select('id').single()
     limpieza.equipo(equipo!.id)
 
-    const elemento = await accionComo('entrenadorAjeno', () =>
-      PaginaEquipos({ params: Promise.resolve({ id: temporadaId }), searchParams: Promise.resolve({}) })
+    const destino = await capturarRedirect(() =>
+      accionComo('entrenadorAjeno', () =>
+        PaginaEquipos({ params: Promise.resolve({ id: temporadaId }), searchParams: Promise.resolve({}) })
+      )
     )
-    expect(contieneTexto(elemento, nombre)).toBe(false)
+    expect(destino).toBe('/entrenador')
   })
 })
 
@@ -104,6 +125,15 @@ describe('PaginaPersonas (admin, issue #276)', () => {
   it('un admin ve el listado de entrenadores', async () => {
     const elemento = await accionComo('admin', () => PaginaPersonas())
     expect(contieneTexto(elemento, 'principal@test.local')).toBe(true)
+  })
+
+  it('una secretaria también ve el listado (feature #581)', async () => {
+    const elemento = await accionComo('secretaria', () => PaginaPersonas())
+    expect(contieneTexto(elemento, 'principal@test.local')).toBe(true)
+  })
+
+  it('un entrenador vuelve a su inicio', async () => {
+    expect(await capturarRedirect(() => accionComo('entrenadorAjeno', () => PaginaPersonas()))).toBe('/entrenador')
   })
 })
 
@@ -126,8 +156,10 @@ describe('PaginaOperaciones (admin, issue #333)', () => {
     const descripcion = `Incidencia de prueba ${randomUUID()}`
     await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
 
-    const elemento = await accionComo('entrenadorAjeno', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
-    expect(contieneTexto(elemento, descripcion)).toBe(false)
+    const destino = await capturarRedirect(() =>
+      accionComo('entrenadorAjeno', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
+    )
+    expect(destino).toBe('/entrenador')
   })
 })
 
@@ -230,10 +262,10 @@ describe('PaginaCuadranteAdmin', () => {
   })
 
   it('un entrenador (no admin) no ve el cuadrante', async () => {
-    const elemento = await accionComo('entrenadorAjeno', () =>
-      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    const destino = await capturarRedirect(() =>
+      accionComo('entrenadorAjeno', () => PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) }))
     )
-    expect(contieneTexto(elemento, 'Solo un administrador')).toBe(true)
+    expect(destino).toBe('/entrenador')
   })
 
   it('issue #261: un par de horarios fusionados (issue #259) se ve como una única tarjeta con las dos canchas combinadas', async () => {
@@ -475,8 +507,7 @@ describe('PaginaTemporadas (admin, issue #263)', () => {
       .single()
     limpieza.temporada(temporada!.id as string)
 
-    const elemento = await accionComo('entrenadorAjeno', () => PaginaTemporadas())
-    expect(contieneTexto(elemento, nombre)).toBe(false)
+    expect(await capturarRedirect(() => accionComo('entrenadorAjeno', () => PaginaTemporadas()))).toBe('/entrenador')
   })
 })
 
@@ -528,8 +559,9 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
       .single()
     const temporadaId = limpieza.temporada(temporada!.id as string)
 
-    await expect(
+    const destino = await capturarRedirect(() =>
       accionComo('entrenadorAjeno', () => PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) }))
-    ).rejects.toThrow()
+    )
+    expect(destino).toBe('/entrenador')
   })
 })

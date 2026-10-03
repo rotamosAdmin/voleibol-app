@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, CalendarDays, Users, ShieldCheck } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -27,6 +27,7 @@ function formatoFechaSolo(fechaISO: string): string {
 }
 
 export default async function PaginaDetalleTemporada({ params }: { params: Promise<{ id: string }> }) {
+  await exigirPermiso('gestionarClub')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
@@ -60,7 +61,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       catalogo: [] as CatalogoOpcion[],
     }
 
-    if (!(await comprobarEsAdmin(client))) return vacio
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) return vacio
 
     const { rows: temporadaRows } = await client.query(
       'select id, nombre, fecha_inicio, fecha_fin, activa, cerrada from temporadas where id = $1',

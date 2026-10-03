@@ -52,15 +52,18 @@ describe('FormularioEntrenador', () => {
     expect(routerRefresh).toHaveBeenCalled()
   })
 
-  it('con "Dar de alta como administrador" marcado, invita con rol "admin"', async () => {
+  it.each([
+    ['Administrador', 'admin', /Invitar administrador/],
+    ['Secretaría', 'secretaria', /Invitar secretario\/a/],
+  ])('con permiso, al elegir el rol "%s" invita con rol "%s"', async (etiqueta, rol, boton) => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
-    render(<FormularioEntrenador />)
+    render(<FormularioEntrenador puedeAltaAdministracion />)
 
     await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
     await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
-    await usuario.click(screen.getByRole('checkbox'))
-    await usuario.click(screen.getByRole('button', { name: /Invitar administrador/ }))
+    await usuario.click(screen.getByRole('button', { name: etiqueta }))
+    await usuario.click(screen.getByRole('button', { name: boton }))
 
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
@@ -71,11 +74,19 @@ describe('FormularioEntrenador', () => {
             metodo: 'email',
             email: 'ana.ruiz@email.com',
             username: '',
-            rol: 'admin',
+            rol,
           }),
         })
       )
     )
+  })
+
+  it('sin permiso para dar de alta administración (secretaria), no muestra el selector de rol', () => {
+    render(<FormularioEntrenador />)
+
+    expect(screen.queryByText('Rol')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Administrador' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Secretaría' })).not.toBeInTheDocument()
   })
 
   it('si la API devuelve error, lo muestra y no refresca', async () => {

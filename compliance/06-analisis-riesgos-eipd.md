@@ -1,6 +1,6 @@
 # Análisis de riesgos y decisión sobre la EIPD
 
-> Orientativo. Estado del código a 2026-10-02. Revisar este documento con
+> Orientativo. Estado del código a 2026-10-03. Revisar este documento con
 > cada issue de la épica #572 que cambie una medida, y siempre que cambie
 > el alcance del tratamiento.
 
@@ -68,7 +68,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
 
 | # | Riesgo | Prob. | Impacto | Medida | Estado | Residual |
 |---|--------|-------|---------|--------|--------|----------|
-| R1 | Un rol ve más de lo que necesita (p. ej. un entrenador ve el DNI o la fecha de nacimiento completa de un menor). | Alta | Medio | Matriz de mínimo acceso y DNI enmascarado (#581); datos federativos separados (#582). | Previsto | Bajo |
+| R1 | Un rol ve más de lo que necesita (p. ej. un entrenador ve el DNI o la fecha de nacimiento completa de un menor). | Alta | Medio | Matriz de mínimo acceso y DNI enmascarado (#581, hecho); datos federativos separados (#582). | Parcial | Bajo |
 | R2 | Un fallo en una comprobación del código expone datos de otro rol o de otro club. Hoy el RLS es decorativo: la app se conecta como dueña de las tablas. | Media | Alto | RLS real en Postgres por `club_id` y por rol, con un rol de aplicación no propietario (#583). | Previsto | Bajo |
 | R3 | Los emails salían por un Gmail personal sin DPA, y los DPA de Supabase y Vercel no estaban aceptados. | Alta (antes de #586) | Medio | Brevo (UE, con DPA) en vez de Gmail; funciones de Vercel en la UE (`dub1`) (#586). **Bloqueante antes de introducir datos reales**: falta aceptar los DPA y configurar Brevo (pasos manuales de [05](05-proveedores-subencargados.md)). | Parcial | Bajo |
 | R4 | Datos de salud en campos libres (`asistencias_evento.motivo`, `operaciones.descripcion`, `incidencias.descripcion`), como "no viene, está lesionada". | Media | Medio | Aviso en la política de privacidad; instrucción a entrenadores y familias en el [compromiso de confidencialidad](10-modelo-confidencialidad.md). Mejora posible: motivos de ausencia de una lista cerrada. | Parcial | Bajo-Medio |
@@ -95,7 +95,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
   hash y de un solo uso (`tokens_credencial`).
 - Las cuentas desactivadas por el club no pueden entrar, y los intentos
   quedan registrados (`historial_intentos_acceso_bloqueado`).
-- Permisos por rol en el código (`tieneRol()`, `comprobarEsAdmin`).
+- Matriz de permisos por rol en el código (`lib/auth/permisos.ts`, #581) y DNI enmascarado salvo al editar.
 - Datos de cada club identificados por `club_id`.
 - Foto de persona eliminada (#574): no se trata la imagen de deportistas.
 - Solo cookies técnicas; sin analítica ni publicidad.

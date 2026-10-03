@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
@@ -10,6 +10,7 @@ export default async function PaginaReasignaciones({
 }: {
   searchParams: Promise<{ desde?: string; hasta?: string; entrenador?: string }>
 }) {
+  await exigirPermiso('gestionarClub')
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const desde = sp.desde || primerDiaDelMes(hoy)
@@ -20,7 +21,7 @@ export default async function PaginaReasignaciones({
 
   const { entrenadores, historial, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
+        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
           return { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'Solo un administrador puede ver el historial de reasignaciones' }
         }
 

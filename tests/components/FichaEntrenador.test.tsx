@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaEntrenador, { type DatosFichaEntrenador } from '@/app/admin/personas/entrenadores/[id]/FichaEntrenador'
-import { actualizarDatosPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
+  obtenerDniPersona: vi.fn(),
 }))
 
 const DATOS_BASE: DatosFichaEntrenador = {
@@ -41,6 +42,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
 beforeEach(() => {
   routerRefresh.mockReset()
   vi.mocked(actualizarDatosPersona).mockReset()
+  vi.mocked(obtenerDniPersona).mockResolvedValue({ ok: true, dni: '12345678A' })
 })
 
 describe('FichaEntrenador', () => {
@@ -109,5 +111,37 @@ describe('FichaEntrenador', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
     expect(screen.getByText('Editar datos personales')).toBeInTheDocument()
+  })
+
+  it('el DNI completo solo se pide al editar (feature #581): la ficha muestra el enmascarado que le llega', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaEntrenador datos={{ ...DATOS_BASE, entrenador: { ...DATOS_BASE.entrenador, dni: '•••••678A' } }} />)
+
+    expect(screen.getAllByText(/•••••678A/).length).toBeGreaterThan(0)
+    expect(screen.queryByText('12345678A')).not.toBeInTheDocument()
+    expect(obtenerDniPersona).not.toHaveBeenCalled()
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+
+    expect(obtenerDniPersona).toHaveBeenCalledWith('p-e1')
+    expect(await screen.findByDisplayValue('12345678A')).toBeInTheDocument()
+  })
+
+  it('si no se puede leer el DNI completo, no deja guardar (se borraría el guardado)', async () => {
+    vi.mocked(obtenerDniPersona).mockResolvedValue({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    const usuario = userEvent.setup()
+    render(<FichaEntrenador datos={DATOS_BASE} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+
+    expect(await screen.findByText('No tienes permiso para hacer esto.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  })
+
+  it('sin enlazarEquipos (secretaria), los equipos no enlazan a Temporadas', () => {
+    render(<FichaEntrenador datos={DATOS_BASE} enlazarEquipos={false} />)
+
+    expect(screen.getByText('Infantil B')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Infantil B/ })).not.toBeInTheDocument()
   })
 })

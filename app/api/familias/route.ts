@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import {
@@ -58,7 +58,7 @@ export async function POST(peticion: Request) {
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      const esAdmin = await comprobarEsAdmin(client)
+      const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
 
       const { rows: deportistasValidos } = await client.query<{ id: string }>(
@@ -152,7 +152,7 @@ export async function POST(peticion: Request) {
     }, usuarioId)
 
     if (!resultado.esAdmin) {
-      return NextResponse.json({ error: 'Solo un administrador puede invitar' }, { status: 403 })
+      return NextResponse.json({ error: 'No tienes permiso para invitar' }, { status: 403 })
     }
 
     if (resultado.error) {

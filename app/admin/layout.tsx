@@ -2,8 +2,10 @@ import { redirect } from 'next/navigation'
 import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
+import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { puede, type Permiso } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 
@@ -19,15 +21,20 @@ import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 // Sin entrada propia de "Equipos" (issue #362): pasa a ser un submódulo de
 // cada temporada (/admin/temporadas/[id]/equipos), no una sección propia de
 // Administración — se retira también del BottomNav más abajo.
-const ENLACES = [
-  { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} /> },
-  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
-  { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} /> },
-  { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
-  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} /> },
-  { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} /> },
-  { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} /> },
-  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} /> },
+// Cada entrada lleva el permiso que hace falta para verla (feature #581): la
+// secretaria solo tiene Personas y Privacidad. Sin permiso = visible para
+// todo el que entra en /admin.
+type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Permiso }
+
+const ENLACES: Enlace[] = [
+  { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} />, permiso: 'gestionarPersonas' },
+  { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
   // Política de privacidad (feature #577): página pública fuera de este
   // layout (/privacidad). `FileText` y no `ShieldCheck`, que ya identifica
   // el bloque "Administración" de las fichas de persona.
@@ -39,11 +46,11 @@ const ENLACES = [
 // ENLACES que no caben en las 4 columnas de móvil. "Equipos" (ShieldCheck)
 // pasó a ser "Temporadas" (issue #362, mismo icono que en ENLACES) — ver
 // comentario de ENLACES arriba.
-const TABS_MOBILE = [
-  { href: '/admin', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
-  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={2.25} /> },
-  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
-  { href: '/admin/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} /> },
+const TABS_MOBILE: Enlace[] = [
+  { href: '/admin', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} />, permiso: 'gestionarClub' },
+  { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={2.25} />, permiso: 'gestionarPersonas' },
+  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={2.25} />, permiso: 'gestionarClub' },
+  { href: '/admin/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} />, permiso: 'gestionarClub' },
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
@@ -53,14 +60,20 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   const identidad = await obtenerIdentidad(usuarioId)
 
-  if (!tieneRol(identidad, 'admin')) redirect('/')
+  if (!puede(identidad, 'accederAdmin')) redirect('/')
+
+  const visibles = (enlaces: Enlace[]) =>
+    enlaces.filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso)).map(({ href, label, icon }) => ({ href, label, icon }))
 
   return (
     <AppLayout
       nombreClub={club.nombre}
       acciones={<BotonCerrarSesionAdmin />}
-      sidebar={<AdminSidebar items={ENLACES} />}
-      tabsMobile={TABS_MOBILE}
+      sidebar={<AdminSidebar items={visibles(ENLACES)} />}
+      tabsMobile={visibles(TABS_MOBILE)}
+      // Sin "Más" (secretaria), Privacidad no tiene sitio en el BottomNav:
+      // mismo pie que Deportista/Familia (feature #577).
+      pie={puede(identidad, 'gestionarClub') ? undefined : <EnlacePrivacidad />}
     >
       {children}
     </AppLayout>

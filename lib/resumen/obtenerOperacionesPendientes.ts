@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 
 export type OperacionesPendientesTipo = 'incidencia' | 'alerta' | 'solicitud' | 'tarea'
 
@@ -26,7 +26,7 @@ export async function obtenerOperacionesPendientes(
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { filas: [] as { tipo: OperacionesPendientesTipo; total: string }[], error: 'Solo un administrador puede ver esto' }
     }
 

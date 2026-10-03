@@ -599,7 +599,7 @@ export default function PaginaDesignSystem() {
             equipoNombre="Alevín B"
             equipoHref="/admin/temporadas/demo/equipos/demo"
             fechaNacimiento="03/06/2013 (12 años)"
-            dni="12345678A"
+            dni="•••••678A"
             dorsal={12}
             posicion="Receptora / Atacante"
             onEditar={() => {}}

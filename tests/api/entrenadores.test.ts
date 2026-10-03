@@ -113,6 +113,49 @@ describe('POST /api/entrenadores', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
+  // Feature #581: la secretaria gestiona Personas (da de alta entrenadores)
+  // pero no da de alta administración (admin ni secretaria).
+  it('una secretaria puede invitar a un entrenador', async () => {
+    const email = `nuevo-secretaria-${randomUUID()}@test.local`
+    const response = await peticionComo('secretaria', POST, {
+      method: 'POST',
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email },
+    })
+
+    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    expect(response.status).toBe(200)
+    expect(perfil).not.toBeNull()
+  })
+
+  it.each(['admin', 'secretaria'])('una secretaria NO puede dar de alta el rol "%s"', async (rol) => {
+    const email = `otro-${randomUUID()}@test.local`
+    const response = await peticionComo('secretaria', POST, {
+      method: 'POST',
+      body: { nombre: `Persona de prueba ${randomUUID()}`, email, rol },
+    })
+
+    expect(response.status).toBe(403)
+    expect(sendMail).not.toHaveBeenCalled()
+    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    expect(perfil).toBeNull()
+  })
+
+  it('un admin puede dar de alta a una secretaria', async () => {
+    const email = `nueva-secretaria-${randomUUID()}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Secretaria de prueba ${randomUUID()}`, email, rol: 'secretaria' },
+    })
+
+    const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    expect(response.status).toBe(200)
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', perfil!.persona_id)
+    expect(roles?.map((r) => r.rol)).toEqual(['secretaria'])
+    expect(sendMail.mock.calls[0][0].text).toMatch(/secretario\/a/)
+  })
+
   it('no se puede invitar con un email ya existente', async () => {
     const emailRepetido = `repetido-${randomUUID()}@test.local`
     limpieza.usuario(await crearPerfilDePrueba(emailRepetido))

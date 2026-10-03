@@ -1,20 +1,21 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from './PersonasExplorer'
 
 export default async function PaginaPersonas() {
+  const identidad = await exigirPermiso('gestionarPersonas')
   const usuarioId = await obtenerUsuarioActual()
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
-          return { entrenadores: [] as Entrenador[], deportistas: [] as Deportista[], familias: [] as Familia[], error: { message: 'Solo un administrador puede ver esto' } }
+        if (!(await comprobarPermiso(client, 'gestionarPersonas'))) {
+          return { entrenadores: [] as Entrenador[], deportistas: [] as Deportista[], familias: [] as Familia[], error: { message: 'No tienes permiso para ver esto' } }
         }
 
         const { rows: entrenadores } = await client.query<Entrenador>(
-          `select u.id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
+          `select u.id, p.nombre, p.telefono, p.email as email_contacto, p.direccion,
                   u.email, u.username, u.activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas,
@@ -36,7 +37,7 @@ export default async function PaginaPersonas() {
         )
 
         const { rows: deportistas } = await client.query<Deportista>(
-          `select p.id, u.id as usuario_id, p.nombre, p.telefono, p.dni, p.email as email_contacto, p.direccion,
+          `select p.id, u.id as usuario_id, p.nombre, p.telefono, p.email as email_contacto, p.direccion,
                   u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.categorias, '{}') as categorias,
@@ -173,6 +174,7 @@ export default async function PaginaPersonas() {
       familiasIniciales={datos.familias}
       deportistasDisponibles={datos.deportistasDisponibles ?? []}
       personasVinculables={datos.personasVinculables ?? []}
+      puedeAltaAdministracion={puede(identidad, 'gestionarAdministradores')}
       error={datos.error?.message ?? null}
     />
   )

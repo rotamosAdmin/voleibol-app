@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 
 /**
  * Nº de equipos de la temporada activa (`temporada_activa_id()`) para el
@@ -22,7 +22,7 @@ export async function obtenerEquiposActivos(
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return { total: 0, temporadaActivaId: null, error: 'Solo un administrador puede ver esto' }
     }
 

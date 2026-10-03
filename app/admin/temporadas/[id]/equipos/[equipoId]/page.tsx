@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
@@ -30,12 +30,13 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
 }
 
 export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string; equipoId: string }> }) {
+  await exigirPermiso('gestionarClub')
   const { id: temporadaId, equipoId: id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles } = await conTransaccion(async (client) => {
-    if (!(await comprobarEsAdmin(client))) {
+    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
       return {
         equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[],
         deportistas: [] as any[], deportistasDisponibles: [] as any[],

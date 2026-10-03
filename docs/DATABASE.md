@@ -337,17 +337,53 @@ se notifica al gestor de material por email igual que en ese otro flujo.
 
 ## Roles
 
-Catálogo de `persona_roles.rol` (issue #247): `admin`, `director_tecnico`,
+Catálogo de `persona_roles.rol` (issue #247): `admin`, `secretaria` (feature
+#581), `director_tecnico`,
 `tesorero`, `responsable_material`, `entrenador`, `tutor`, `deportista` (`tutor`
 antes `familia`, renombrado en la issue #302 para no confundir el rol con la
 unidad familiar). Una persona puede tener varias filas (varios roles a la
 vez) sin duplicarse — desde la issue #304, `/admin/personas` permite añadir
 un rol adicional a una persona ya existente (p. ej. fichar como deportista a un
 tutor, o vincular como tutor a un deportista) en vez de crear siempre una
-persona/usuario nueva. Hoy `admin`, `entrenador`, `deportista` (issue #250) y
-`tutor` (issue #251) tienen usuario/login y pantallas propias;
-`director_tecnico`, `tesorero` y `responsable_material` siguen catalogados
-como roles asignables pero sin ninguna pantalla ni permiso todavía.
+persona/usuario nueva. Hoy `admin`, `secretaria` (feature #581), `entrenador`,
+`deportista` (issue #250) y `tutor` (issue #251) tienen usuario/login y
+pantallas propias; `director_tecnico`, `tesorero` y `responsable_material`
+siguen catalogados como roles asignables pero sin ninguna pantalla ni permiso
+todavía.
+
+### Matriz de permisos (feature #581)
+
+Fuente única: `PERMISOS_POR_ROL` en `lib/auth/permisos.ts`. El código pregunta
+por un permiso, nunca por un rol (`puede()`, `comprobarPermiso()`,
+`exigirPermiso()`).
+
+| Permiso | Qué cubre | admin | secretaria | entrenador | deportista | tutor |
+|---|---|---|---|---|---|---|
+| `accederAdmin` | Entrar en `/admin` (menú filtrado por permiso) | ✓ | ✓ | | | |
+| `gestionarClub` | Todo `/admin` salvo Personas: resumen, temporadas, equipos, pabellones, cuadrante, operaciones, reasignaciones, estadísticas | ✓ | | | | |
+| `gestionarPersonas` | Admin › Personas: contacto, DNI, altas, edición, invitaciones, familias | ✓ | ✓ | | | |
+| `gestionarAdministradores` | Dar de alta, editar o desactivar a un admin o una secretaria | ✓ | | | | |
+| `accederEntrenador` / `accederDeportista` / `accederFamilia` | Área propia del rol | | | ✓ | ✓ | ✓ |
+
+`director_tecnico`, `responsable_material` y `tesorero` no tienen ningún
+permiso todavía. El DNI se muestra enmascarado a todos (`lib/dni.ts`); el
+completo solo viaja al abrir el modal de edición. El entrenador no ve ningún
+dato personal de los deportistas.
+
+En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
+`puede_gestionar_personas()` (admin o secretaria) en las policies de
+`personas`, `usuarios`, `persona_roles`, `familias`, `familia_tutores` y
+`familiares_deportista`; en `persona_roles`, la secretaria no puede escribir
+filas `admin`/`secretaria`. Hoy esas policies no se aplican (la app conecta
+como dueña de las tablas, techdebt #583): la barrera real es el código.
+
+### Secretaria
+
+Puede (feature #581): gestionar Admin › Personas — consultar y editar
+datos personales (contacto, DNI), dar de alta e invitar deportistas,
+familias y entrenadores, gestionar familias. No puede gestionar el resto
+de Administración ni dar de alta, editar o desactivar a un admin o a otra
+secretaria.
 
 ### Admin
 
@@ -506,7 +542,8 @@ suficiente.
 `EXECUTE` aunque nadie la llame vía `.rpc()` (issue #308).** `es_admin()` y
 `puede_reportar_incidencia()` no aparecían en ningún grep de `.rpc(` sobre
 `app/`/`lib/`, pero sí se invocan dentro de expresiones `USING`/`WITH
-CHECK` de policies (`docs/schema.sql`: 16 policies con `es_admin()`, la de
+CHECK` de policies (`docs/schema.sql`: policies con `es_admin()`, las de
+personas/familias con `puede_gestionar_personas()` desde la feature #581, la de
 `incidencias` con `puede_reportar_incidencia()`). Postgres evalúa esas
 expresiones con el rol que ejecuta la consulta — para cualquier tabla con
 RLS leída vía PostgREST eso es `anon` o `authenticated` — así que ese rol

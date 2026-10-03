@@ -2,7 +2,8 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
+import { obtenerIdentidad } from '@/lib/auth/roles'
+import { puede } from '@/lib/auth/permisos'
 
 // Área fija a la que cae toda solicitud (issue #335, confirmado con el
 // usuario: una única área para todas — el admin reasigna después vía
@@ -52,7 +53,7 @@ export async function crearSolicitud(
   if (!texto) return { ok: false, error: 'Describe la solicitud.' }
 
   const identidad = await obtenerIdentidad(usuarioId)
-  if (!tieneRol(identidad, 'entrenador') && !tieneRol(identidad, 'tutor')) {
+  if (!puede(identidad, 'accederEntrenador') && !puede(identidad, 'accederFamilia')) {
     return { ok: false, error: 'Solo un entrenador o un tutor puede enviar una solicitud.' }
   }
 

@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarEsAdmin } from '@/lib/db/comprobarEsAdmin'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import { obtenerConfiguracionAlertas, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
@@ -20,12 +20,13 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * viable hoy para recalcularla.
  */
 export default async function PaginaOperaciones({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
+  await exigirPermiso('gestionarClub')
   const { tipo } = await searchParams
   const usuarioId = await obtenerUsuarioActual()
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarEsAdmin(client))) {
+        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
           return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'Solo un administrador puede ver esto' }
         }
 

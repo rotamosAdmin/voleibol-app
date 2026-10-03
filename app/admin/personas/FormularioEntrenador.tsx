@@ -3,16 +3,31 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
+import SegmentTabs from '@/components/ui/SegmentTabs'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
-export default function FormularioEntrenador() {
+type RolAlta = 'entrenador' | 'admin' | 'secretaria'
+
+const ETIQUETA_ROL: Record<RolAlta, string> = {
+  entrenador: 'entrenador',
+  admin: 'administrador',
+  secretaria: 'secretario/a',
+}
+
+/**
+ * Alta de una persona con cuenta de staff. Desde la feature #581 el rol se
+ * elige con un selector (antes, un check "Dar de alta como administrador"):
+ * Administrador y Secretaría solo aparecen si quien da de alta tiene
+ * `gestionarAdministradores` — una secretaria solo da de alta entrenadores.
+ */
+export default function FormularioEntrenador({ puedeAltaAdministracion = false }: { puedeAltaAdministracion?: boolean }) {
   const [nombre, setNombre] = useState('')
   const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
-  const [comoAdmin, setComoAdmin] = useState(false)
+  const [rol, setRol] = useState<RolAlta>('entrenador')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState(false)
   const [guardando, setGuardando] = useState(false)
@@ -30,8 +45,6 @@ export default function FormularioEntrenador() {
     setExito(false)
     setGuardando(true)
 
-    const rol = comoAdmin ? 'admin' : 'entrenador'
-
     const respuesta = await fetch('/api/entrenadores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -42,7 +55,7 @@ export default function FormularioEntrenador() {
     setGuardando(false)
 
     if (!respuesta.ok) {
-      setError(resultado.error ?? `No se ha podido invitar al ${comoAdmin ? 'administrador' : 'entrenador'}.`)
+      setError(resultado.error ?? `No se ha podido invitar al ${ETIQUETA_ROL[rol]}.`)
       return
     }
 
@@ -50,7 +63,7 @@ export default function FormularioEntrenador() {
     setEmail('')
     setUsername('')
     setMetodo('email')
-    setComoAdmin(false)
+    setRol('entrenador')
     setExito(true)
     router.refresh()
   }
@@ -77,15 +90,20 @@ export default function FormularioEntrenador() {
         onCambiarUsername={setUsername}
       />
 
-      <label className="flex items-center gap-2 text-sm font-body text-ink">
-        <input
-          type="checkbox"
-          checked={comoAdmin}
-          onChange={(e) => setComoAdmin(e.target.checked)}
-          className="rounded border-line"
-        />
-        Dar de alta como administrador (en vez de entrenador)
-      </label>
+      {puedeAltaAdministracion && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium font-body text-ink">Rol</p>
+          <SegmentTabs
+            activa={rol}
+            onCambiar={(id) => setRol(id as RolAlta)}
+            opciones={[
+              { id: 'entrenador', etiqueta: 'Entrenador' },
+              { id: 'admin', etiqueta: 'Administrador' },
+              { id: 'secretaria', etiqueta: 'Secretaría' },
+            ]}
+          />
+        </div>
+      )}
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && (
@@ -97,7 +115,7 @@ export default function FormularioEntrenador() {
       )}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
-        {guardando ? 'Guardando…' : comoAdmin ? 'Invitar administrador' : 'Invitar entrenador'}
+        {guardando ? 'Guardando…' : `Invitar ${ETIQUETA_ROL[rol]}`}
       </PrimaryButton>
     </form>
   )
