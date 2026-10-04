@@ -126,14 +126,65 @@ describe('POST /api/deportistas', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it('sin fecha de nacimiento no da de alta', async () => {
+  it('da de alta sin fecha de nacimiento (feature #622)', async () => {
+    const personaId = await altaSinCuenta('')
+
+    const { data: persona } = await admin
+      .from('personas')
+      .select('fecha_nacimiento, mayor_de_14_sin_fecha')
+      .eq('id', personaId)
+      .single()
+    expect(persona).toEqual({ fecha_nacimiento: null, mayor_de_14_sin_fecha: false })
+  })
+
+  it('sin fecha y sin "ha cumplido 14 años" no crea cuenta (feature #622)', async () => {
     const nombre = `Deportista sin fecha ${randomUUID()}`
-    const response = await peticionComo('admin', POST, { method: 'POST', body: { nombre } })
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre, crearCuenta: true, email: `sin-fecha-${randomUUID()}@test.local` },
+    })
 
     expect(response.status).toBe(400)
-    expect((await response.json()).error).toMatch(/fecha de nacimiento es obligatoria/i)
+    expect((await response.json()).error).toMatch(/menor de 14/i)
     const { data } = await admin.from('personas').select('id').eq('nombre', nombre)
     expect(data).toEqual([])
+  })
+
+  it('sin fecha y con "ha cumplido 14 años" crea la cuenta (feature #622)', async () => {
+    const email = `mayor-sin-fecha-${randomUUID()}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Deportista mayor sin fecha ${randomUUID()}`, mayorDe14SinFecha: true, crearCuenta: true, email },
+    })
+
+    expect(response.status).toBe(200)
+    const { personaId } = await response.json()
+    limpieza.persona(personaId)
+    const { data: usuario } = await admin.from('usuarios').select('id').eq('persona_id', personaId).single()
+    if (usuario?.id) limpieza.usuario(usuario.id)
+    const { data: persona } = await admin
+      .from('personas')
+      .select('fecha_nacimiento, mayor_de_14_sin_fecha')
+      .eq('id', personaId)
+      .single()
+    expect(persona).toEqual({ fecha_nacimiento: null, mayor_de_14_sin_fecha: true })
+    expect(sendMail).toHaveBeenCalledTimes(1)
+  })
+
+  it('con fecha, "ha cumplido 14 años" no cuenta: manda la fecha (feature #622)', async () => {
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: {
+        nombre: `Deportista menor declarado ${randomUUID()}`,
+        fechaNacimiento: '2015',
+        mayorDe14SinFecha: true,
+        crearCuenta: true,
+        email: `menor-declarado-${randomUUID()}@test.local`,
+      },
+    })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/menor de 14/i)
   })
 
   it('no crea cuenta a un menor de 14 (ni la persona)', async () => {

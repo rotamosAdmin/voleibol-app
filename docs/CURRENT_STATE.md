@@ -286,9 +286,13 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   entrenador/admin), usuario/contraseña (sin email, contraseña inicial
   forzada a cambiar) o ambos (issue #502)
 - Regla de los 14 años (feature #579, art. 7 LOPDGDD): la fecha de
-  nacimiento es obligatoria en el alta (año "2012", que se guarda como
-  31/12, o fecha completa "01/07/2012") y la cuenta es opcional; un menor
-  de 14 se da de alta **sin cuenta** (no puede tenerla). Al cumplir 14,
+  nacimiento (año "2012", que se guarda como 31/12, o fecha completa
+  "01/07/2012") y la cuenta son opcionales; un menor de 14 se da de alta
+  **sin cuenta** (no puede tenerla). Desde la feature #622 la fecha no es
+  obligatoria (no siempre se conoce: un deportista puede jugar en una
+  categoría superior a la suya); sin ella, la casilla "Ha cumplido 14
+  años" es lo que permite crearle cuenta, y sin casilla cuenta como menor.
+  Al cumplir 14,
   "Crear cuenta" en su ficha de Admin. La asistencia cuelga de la persona,
   no de la cuenta, así que un deportista sin cuenta sale en las listas de
   asistencia del entrenador; la responde su tutor desde `/familia`
@@ -1376,7 +1380,8 @@ Familias:
   (`/admin/personas/deportistas/[personaId]`, antes por id de usuario)
   parten de `personas`, así que listan también a los menores de 14 sin
   cuenta, con estado "Sin cuenta" y sin acciones de acceso. La ficha permite
-  editar la fecha de nacimiento y, si ya tiene 14 años, "Crear cuenta"
+  editar la fecha de nacimiento (opcional; sin ella, "Ha cumplido 14 años",
+  feature #622) y, si ya tiene 14 años, "Crear cuenta"
 - Editar nombre/email de login/nombre de usuario/teléfono/DNI (enmascarado
   fuera del modal de edición, feature #581)/email de
   contacto/dirección (la subida de foto de perfil de la issue #280 se

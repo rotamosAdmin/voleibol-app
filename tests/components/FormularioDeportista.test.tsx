@@ -3,8 +3,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioDeportista from '@/app/admin/personas/FormularioDeportista'
 
-// Feature #579: fecha de nacimiento obligatoria (año o fecha completa) y
-// cuenta opcional, imposible para un menor de 14.
+// Feature #579: fecha de nacimiento (año o fecha completa) y cuenta
+// opcional, imposible para un menor de 14. Feature #622: la fecha es
+// opcional; sin ella, "Ha cumplido 14 años" decide si admite cuenta.
 
 const routerRefresh = vi.fn()
 
@@ -17,15 +18,41 @@ function cuerpoEnviado() {
 }
 
 describe('FormularioDeportista', () => {
-  it('sin fecha de nacimiento, no envía nada y muestra el error', async () => {
+  it('da de alta sin fecha de nacimiento y sin cuenta', async () => {
     const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
     render(<FormularioDeportista />)
 
     await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    expect(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' })).toBeDisabled()
     await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
 
-    expect(await screen.findByText('La fecha de nacimiento es obligatoria.')).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(cuerpoEnviado()).toMatchObject({ fechaNacimiento: '', mayorDe14SinFecha: false, crearCuenta: false })
+  })
+
+  it('sin fecha, "Ha cumplido 14 años" permite crear cuenta', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
+    render(<FormularioDeportista />)
+
+    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.click(screen.getByRole('checkbox', { name: 'Ha cumplido 14 años' }))
+    await usuario.click(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' }))
+    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    expect(cuerpoEnviado()).toMatchObject({ fechaNacimiento: '', mayorDe14SinFecha: true, crearCuenta: true })
+  })
+
+  it('con fecha no aparece "Ha cumplido 14 años"', async () => {
+    const usuario = userEvent.setup()
+    render(<FormularioDeportista />)
+
+    await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2015')
+
+    expect(screen.queryByRole('checkbox', { name: 'Ha cumplido 14 años' })).not.toBeInTheDocument()
   })
 
   it('un menor de 14 no puede marcar "Crear cuenta de acceso"', async () => {

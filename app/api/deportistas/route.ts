@@ -44,10 +44,14 @@ async function existeCuentaConCredenciales(client: PoolClient, emailTrim: string
 // app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
 // `metodo`/`username` (issue #502): igual que en /api/entrenadores.
 //
-// Feature #579 (art. 7 LOPDGDD): la fecha de nacimiento es obligatoria
-// ("2012" o "01/07/2012") y la cuenta es opcional (`crearCuenta`); un menor
+// Feature #579 (art. 7 LOPDGDD): la fecha de nacimiento se escribe como
+// "2012" o "01/07/2012" y la cuenta es opcional (`crearCuenta`); un menor
 // de 14 no puede tenerla. Con `personaId` no se crea persona: se le crea la
 // cuenta a un deportista ya existente que no la tenía (al cumplir 14).
+//
+// Feature #622: la fecha pasa a ser opcional; sin ella, `mayorDe14SinFecha`
+// declara que ya ha cumplido 14 (lo único que hace falta para la cuenta).
+// Con fecha se ignora: manda la fecha.
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 
@@ -55,7 +59,7 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, fechaNacimiento, crearCuenta, email, username, metodo, personaId } = await peticion.json()
+  const { nombre, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email, username, metodo, personaId } = await peticion.json()
   const creaPersona = !personaId
   const conCuenta = !creaPersona || crearCuenta === true
 
@@ -67,7 +71,8 @@ export async function POST(peticion: Request) {
   if (fecha?.error) {
     return NextResponse.json({ error: fecha.error }, { status: 400 })
   }
-  if (fecha?.fecha && conCuenta && !puedeTenerCuentaPropia(fecha.fecha.fechaISO)) {
+  const mayorDe14 = !fecha?.fecha && mayorDe14SinFecha === true
+  if (fecha && conCuenta && !puedeTenerCuentaPropia(fecha.fecha?.fechaISO ?? null, mayorDe14)) {
     return NextResponse.json({ error: ERROR_MENOR_DE_14 }, { status: 400 })
   }
 
@@ -96,9 +101,9 @@ export async function POST(peticion: Request) {
         }
 
         const { rows: personaRows } = await client.query<{ id: string }>(
-          `insert into personas (nombre, fecha_nacimiento, fecha_nacimiento_solo_anio, club_id)
-           values ($1, $2, $3, club_unico_id()) returning id`,
-          [nombrePersona, fecha!.fecha!.fechaISO, fecha!.fecha!.soloAnio]
+          `insert into personas (nombre, fecha_nacimiento, fecha_nacimiento_solo_anio, mayor_de_14_sin_fecha, club_id)
+           values ($1, $2, $3, $4, club_unico_id()) returning id`,
+          [nombrePersona, fecha?.fecha?.fechaISO ?? null, fecha?.fecha?.soloAnio ?? false, mayorDe14]
         )
         idPersona = personaRows[0].id
 
@@ -107,8 +112,13 @@ export async function POST(peticion: Request) {
           [idPersona]
         )
       } else {
-        const { rows } = await client.query<{ nombre: string; fecha_nacimiento: string | null; tiene_cuenta: boolean }>(
-          `select p.nombre, p.fecha_nacimiento,
+        const { rows } = await client.query<{
+          nombre: string
+          fecha_nacimiento: string | null
+          mayor_de_14_sin_fecha: boolean
+          tiene_cuenta: boolean
+        }>(
+          `select p.nombre, p.fecha_nacimiento, p.mayor_de_14_sin_fecha,
                   exists (select 1 from usuarios u where u.persona_id = p.id) as tiene_cuenta
              from personas p
              join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
@@ -118,7 +128,7 @@ export async function POST(peticion: Request) {
         const persona = rows[0]
         if (!persona) return { esAdmin, error: ERROR_PERSONA_INVALIDA, ...sinCambios }
         if (persona.tiene_cuenta) return { esAdmin, error: ERROR_YA_TIENE_CUENTA, ...sinCambios }
-        if (!puedeTenerCuentaPropia(persona.fecha_nacimiento)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
+        if (!puedeTenerCuentaPropia(persona.fecha_nacimiento, persona.mayor_de_14_sin_fecha)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
         if (await existeCuentaConCredenciales(client, emailTrim, usernameTrim)) {
           return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
         }

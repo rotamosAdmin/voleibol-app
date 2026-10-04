@@ -195,6 +195,9 @@ describe('acuse de privacidad — tutor con hijos', () => {
       const menor = await crearHijo(client, familiaId, 'A Menor', 13)
       const sinFecha = await crearHijo(client, familiaId, 'B Sin fecha', null)
       await crearHijo(client, familiaId, 'C Catorce', 14)
+      // Feature #622: sin fecha pero declarado mayor de 14, no hace falta acuse en su nombre.
+      const mayorSinFecha = await crearHijo(client, familiaId, 'D Mayor sin fecha', null)
+      await client.query('update personas set mayor_de_14_sin_fecha = true where id = $1', [mayorSinFecha])
       return { pendiente: await consultarAcusePendiente(client, usuarioId), menor, sinFecha }
     })
 

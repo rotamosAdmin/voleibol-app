@@ -31,8 +31,10 @@ Versión del registro: `{{fecha}}`.
     aceptación. **Implementado** en #578 (`aceptaciones_textos_legales`).
 - **Menores (art. 7 LOPDGDD).**
   - Los menores de 14 años **no tienen cuenta**: actúa por ellos su tutor.
-    **Implementado** en #579 (alta sin cuenta, fecha de nacimiento
-    obligatoria y cuenta imposible antes de los 14). El tutor responde la
+    **Implementado** en #579 (alta sin cuenta y cuenta imposible antes de
+    los 14). Desde #622 la fecha de nacimiento es opcional: sin ella solo
+    tiene cuenta si el club declara que ya ha cumplido 14; si no, cuenta
+    como menor. El tutor responde la
     asistencia por ellos (y por los hijos de 14 o más): **implementado** en
     #580, queda registrado quién respondió (`respondido_por`).
   - Desde los 14 años pueden tener cuenta propia.

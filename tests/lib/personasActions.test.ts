@@ -183,6 +183,27 @@ describe('actualizarDatosPersona', () => {
     expect(data).toEqual({ telefono: '611222333', fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true })
   })
 
+  it('sin fecha guarda "ha cumplido 14 años"; al poner una fecha se descarta (feature #622)', async () => {
+    const personaId = await crearPersonaSinCuentaDePrueba()
+    const nombre = `Nombre ${randomUUID()}`
+
+    expect(
+      await accionComo('admin', () =>
+        actualizarDatosPersona(personaId, { nombre, telefono: '', fechaNacimiento: '', mayorDe14SinFecha: true, ...SIN_DATOS_AMPLIADOS })
+      )
+    ).toEqual({ ok: true })
+    const { data: sinFecha } = await admin.from('personas').select('fecha_nacimiento, mayor_de_14_sin_fecha').eq('id', personaId).single()
+    expect(sinFecha).toEqual({ fecha_nacimiento: null, mayor_de_14_sin_fecha: true })
+
+    expect(
+      await accionComo('admin', () =>
+        actualizarDatosPersona(personaId, { nombre, telefono: '', fechaNacimiento: '2010', mayorDe14SinFecha: true, ...SIN_DATOS_AMPLIADOS })
+      )
+    ).toEqual({ ok: true })
+    const { data: conFecha } = await admin.from('personas').select('fecha_nacimiento, mayor_de_14_sin_fecha').eq('id', personaId).single()
+    expect(conFecha).toEqual({ fecha_nacimiento: '2010-12-31', mayor_de_14_sin_fecha: false })
+  })
+
   it('rechaza una fecha de nacimiento mal escrita sin guardar nada (feature #579)', async () => {
     const personaId = await crearPersonaSinCuentaDePrueba()
 

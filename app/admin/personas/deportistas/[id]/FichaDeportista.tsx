@@ -33,6 +33,8 @@ export type DatosFichaDeportista = {
     direccion: string | null
     fecha_nacimiento: string | null
     fecha_nacimiento_solo_anio: boolean
+    /** Sin fecha, consta que ha cumplido 14 (feature #622). */
+    mayor_de_14_sin_fecha: boolean
     activo: boolean
     ultimo_login_en: string | null
     /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
@@ -107,7 +109,7 @@ export default function FichaDeportista({
   const [editando, setEditando] = useState(false)
   const [creandoCuenta, setCreandoCuenta] = useState(false)
   const tieneCuenta = deportista.usuarioId !== null
-  const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento)
+  const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento, deportista.mayor_de_14_sin_fecha)
   const estado = deportista.fecha_baja
     ? { label: 'De baja', tono: 'neutral' as const }
     : !tieneCuenta
@@ -175,7 +177,9 @@ export default function FichaDeportista({
               {deportista.dni ?? '—'}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Fecha de nacimiento">
-              {formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)}
+              {deportista.mayor_de_14_sin_fecha
+                ? `Sin fecha (ha cumplido ${EDAD_MINIMA_CUENTA_PROPIA} años)`
+                : formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
               {deportista.telefono ?? '—'}
@@ -279,7 +283,7 @@ export default function FichaDeportista({
                   ? 'Puede tener cuenta propia.'
                   : deportista.fecha_nacimiento
                     ? `Menor de ${EDAD_MINIMA_CUENTA_PROPIA} años: no puede tener cuenta propia.`
-                    : 'Sin fecha de nacimiento: añádela para poder crearle cuenta.'}
+                    : `Sin fecha de nacimiento: añádela o marca que ha cumplido ${EDAD_MINIMA_CUENTA_PROPIA} años para poder crearle cuenta.`}
               </InfoBlockCampo>
             )}
             <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
@@ -356,6 +360,7 @@ export default function FichaDeportista({
             fechaNacimiento: deportista.fecha_nacimiento
               ? formatearFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)
               : '',
+            mayorDe14SinFecha: deportista.mayor_de_14_sin_fecha,
           }}
           onCerrar={() => setEditando(false)}
           onGuardado={() => {

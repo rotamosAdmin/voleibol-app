@@ -13,16 +13,17 @@ const REGEX_FECHA = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
  * año ("2012", el dato básico de la categoría federativa) o la fecha
  * completa ("01/07/2012"). Con solo el año se asume el 31/12 (feature #579):
  * es el día en que cumple años lo más tarde posible, así que nunca se le
- * atribuye una edad mayor que la real.
+ * atribuye una edad mayor que la real. Vacío es válido (`fecha: null`,
+ * feature #622): no siempre se conoce.
  */
 export function interpretarFechaNacimiento(
   texto: string,
   hoyISO: string = fechaHoyEnZonaClub().fechaISO
-): { fecha: FechaNacimiento; error: null } | { fecha: null; error: string } {
+): { fecha: FechaNacimiento | null; error: null } | { fecha: null; error: string } {
   const limpio = texto.trim()
   const error = (mensaje: string) => ({ fecha: null, error: mensaje })
 
-  if (!limpio) return error('La fecha de nacimiento es obligatoria.')
+  if (!limpio) return { fecha: null, error: null }
 
   let fecha: FechaNacimiento
   const soloAnio = REGEX_ANIO.exec(limpio)
@@ -59,10 +60,17 @@ export function calcularEdad(fechaISO: string, hoyISO: string = fechaHoyEnZonaCl
 /**
  * Un menor de 14 no puede tener cuenta propia (art. 7 LOPDGDD). Sin fecha
  * cuenta como menor, mismo criterio que el acuse de la #578: tratarlo como
- * mayor sin saberlo es el error que no se puede deshacer.
+ * mayor sin saberlo es el error que no se puede deshacer — salvo que el
+ * admin haya declarado que ya los ha cumplido (`mayorDe14SinFecha`,
+ * feature #622). Con fecha, la declaración no cuenta: manda la fecha.
  */
-export function puedeTenerCuentaPropia(fechaISO: string | null, hoyISO: string = fechaHoyEnZonaClub().fechaISO): boolean {
-  return fechaISO !== null && calcularEdad(fechaISO, hoyISO) >= EDAD_MINIMA_CUENTA_PROPIA
+export function puedeTenerCuentaPropia(
+  fechaISO: string | null,
+  mayorDe14SinFecha: boolean,
+  hoyISO: string = fechaHoyEnZonaClub().fechaISO
+): boolean {
+  if (fechaISO === null) return mayorDe14SinFecha
+  return calcularEdad(fechaISO, hoyISO) >= EDAD_MINIMA_CUENTA_PROPIA
 }
 
 /** "2012" si solo se conoce el año; si no, "01/07/2012". */

@@ -36,6 +36,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     direccion: 'C/ Las Rozas, 12',
     fecha_nacimiento: '2012-09-08',
     fecha_nacimiento_solo_anio: false,
+    mayor_de_14_sin_fecha: false,
     activo: true,
     ultimo_login_en: null,
     fecha_baja: null,
@@ -188,6 +189,53 @@ describe('FichaDeportista', () => {
       expect.objectContaining({ fechaNacimiento: '03/06/2015', dni: '12345678A' })
     )
     expect(vi.mocked(actualizarDatosPersona).mock.calls[0][1]).not.toHaveProperty('email')
+  })
+
+  it('sin fecha pero con 14 años cumplidos, lo indica y ofrece "Crear cuenta" (feature #622)', () => {
+    render(
+      <FichaDeportista
+        datos={{
+          ...DATOS_BASE,
+          deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: null, mayor_de_14_sin_fecha: true },
+        }}
+      />
+    )
+
+    expect(screen.getByText('Sin fecha (ha cumplido 14 años)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument()
+  })
+
+  it('sin fecha ni 14 años declarados, no ofrece "Crear cuenta" (feature #622)', () => {
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: null } }}
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Crear cuenta' })).not.toBeInTheDocument()
+    expect(screen.getByText(/marca que ha cumplido 14 años/)).toBeInTheDocument()
+  })
+
+  it('al borrar la fecha en la edición aparece "Ha cumplido 14 años" y se guarda (feature #622)', async () => {
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    const usuario = userEvent.setup()
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true } }}
+      />
+    )
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.queryByRole('checkbox', { name: 'Ha cumplido 14 años' })).not.toBeInTheDocument()
+    await usuario.clear(screen.getByLabelText('Fecha de nacimiento'))
+    await usuario.click(screen.getByRole('checkbox', { name: 'Ha cumplido 14 años' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled())
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarDatosPersona).toHaveBeenCalledWith(
+      'd1',
+      expect.objectContaining({ fechaNacimiento: '', mayorDe14SinFecha: true })
+    )
   })
 
   it('sin tutores ni hermanos, muestra el EmptyState de familia', () => {
