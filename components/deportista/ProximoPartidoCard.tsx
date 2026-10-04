@@ -35,6 +35,12 @@ type ProximoPartidoCardProps = {
  * confirmar en positivo ni de ver/modificar una respuesta previa. Issue
  * #488 (sin mockup propio): con `jornada` conocida, una línea más bajo el
  * lugar (icono `Hash`).
+ *
+ * Feature #546 (sin mockup): con convocatoria generada, `StatusBadge` "En
+ * convocatoria" (verde) o "Fuera de convocatoria" (rojo) a la derecha de
+ * "Equipo vs Rival" — en la cabecera, junto al de la respuesta, no cabía y
+ * truncaba el título; fuera, "Avisar ausencia" se deshabilita (el detalle sigue
+ * abriéndose, con la asistencia deshabilitada).
  */
 export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPartidoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
@@ -84,9 +90,17 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
           </div>
         </div>
 
-        <p className="mt-3 font-body text-sm font-bold text-ink">
-          {partido.equipoNombre} vs {partido.rival}
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="font-body text-sm font-bold text-ink">
+            {partido.equipoNombre} vs {partido.rival}
+          </p>
+          {partido.convocatoria && (
+            <StatusBadge
+              label={partido.convocatoria === 'en_convocatoria' ? 'En convocatoria' : 'Fuera de convocatoria'}
+              tono={partido.convocatoria === 'en_convocatoria' ? 'exito' : 'error'}
+            />
+          )}
+        </div>
 
         <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
           <CalendarDays size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
@@ -122,7 +136,8 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
           <button
             type="button"
             onClick={() => abrirDetalle('rechazado')}
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 font-body text-sm font-medium text-danger transition-colors hover:bg-danger/10"
+            disabled={partido.convocatoria === 'fuera_convocatoria'}
+            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 font-body text-sm font-medium text-danger transition-colors hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <TriangleAlert size={16} strokeWidth={1.75} aria-hidden="true" />
             Avisar ausencia

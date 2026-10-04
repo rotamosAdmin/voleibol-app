@@ -21,7 +21,13 @@ import UltimosResultadosEntrenador from '@/components/entrenador/UltimosResultad
 import MiSemanaEntrenador from '@/components/entrenador/MiSemanaEntrenador'
 import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
 import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
-import { cargarAsistenciaEventoEntrenador, cargarDetalleEquipoEntrenador, cargarMiSemanaEntrenador } from './actions'
+import {
+  cargarAsistenciaEventoEntrenador,
+  cargarConvocatoriaPartido,
+  cargarDetalleEquipoEntrenador,
+  cargarMiSemanaEntrenador,
+  guardarConvocatoriaPartidoEntrenador,
+} from './actions'
 import { guardarMensajeMultiequipo } from './mensaje/actions'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
@@ -390,7 +396,11 @@ export default async function PaginaEntrenador({
               decisión explícita del usuario, hasta el rediseño de su
               visibilidad (docs/DESIGN.md §"BloqueOperacionesAvisos"). */}
           <BloqueOperacionesAvisos hrefOperaciones="/admin/operaciones" />
-          <ProximosPartidosEntrenador partidos={dashboard.proximosPartidos} />
+          <ProximosPartidosEntrenador
+            partidos={dashboard.proximosPartidos}
+            onCargarConvocatoria={cargarConvocatoriaPartido}
+            onGuardarConvocatoria={guardarConvocatoriaPartidoEntrenador}
+          />
           <div className="flex flex-1 flex-col [&>*]:flex-1">
             <UltimosResultadosEntrenador partidos={dashboard.proximosPartidos} />
           </div>

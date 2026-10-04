@@ -29,6 +29,10 @@ export type ResumenAsistenciaEntrenador = {
  * existe fila cuando alguien ya respondió, así que "pendientes" se calcula
  * como el roster activo del equipo (`equipo_deportistas.fecha_baja is null`)
  * menos quienes ya tienen una fila de respuesta para ese evento concreto.
+ *
+ * Feature #546: en un partido con convocatoria generada, el roster es solo
+ * el de las convocadas (con alta activa); al guardarla ya se borraron las
+ * respuestas de quien quedó fuera.
  */
 export async function obtenerResumenAsistenciaEntrenador(
   equipoIds: string[],
@@ -70,6 +74,19 @@ export async function obtenerResumenAsistenciaEntrenador(
     const rosterPorEquipo = new Map(roster.map((r) => [r.equipo_id, Number(r.total)]))
 
     const idsEventos = eventos.map((e) => e.id)
+    const { rows: convocadas } = await client.query<{ evento_id: string; total: string }>(
+      `select p.evento_id, count(ed.persona_id) as total
+         from partidos p
+         join eventos e on e.id = p.evento_id
+         left join convocatorias_partido cp on cp.partido_id = p.id
+         left join equipo_deportistas ed
+                on ed.equipo_id = e.equipo_id and ed.persona_id = cp.deportista_id and ed.fecha_baja is null
+        where p.evento_id = any($1::uuid[]) and p.convocatoria_generada_en is not null
+        group by p.evento_id`,
+      [idsEventos]
+    )
+    const convocadasPorEvento = new Map(convocadas.map((c) => [c.evento_id, Number(c.total)]))
+
     const { rows: respuestas } = await client.query<{ evento_id: string; estado: string; total: string }>(
       `select evento_id, estado, count(*) as total
          from asistencias_evento
@@ -83,7 +100,7 @@ export async function obtenerResumenAsistenciaEntrenador(
     let pendientesTotal = 0
 
     const eventosResumen: AsistenciaEventoHoy[] = eventos.map((e) => {
-      const totalRoster = rosterPorEquipo.get(e.equipo_id) ?? 0
+      const totalRoster = convocadasPorEvento.get(e.id) ?? rosterPorEquipo.get(e.equipo_id) ?? 0
       const delEvento = respuestas.filter((r) => r.evento_id === e.id)
       const confirmados = Number(delEvento.find((r) => r.estado === 'confirmado')?.total ?? 0)
       const noAsistenEvento = Number(delEvento.find((r) => r.estado === 'rechazado')?.total ?? 0)

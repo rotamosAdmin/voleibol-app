@@ -6,6 +6,12 @@ import { obtenerMiSemanaEntrenador, type MiSemanaEntrenador } from '@/lib/entren
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { obtenerAsistenciaEventoEntrenador, type AsistenciaJugadora } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
+import {
+  guardarConvocatoriaPartido,
+  obtenerConvocatoriaPartidoEntrenador,
+  type ConvocatoriaPartido,
+  type ResultadoGuardarConvocatoria,
+} from '@/lib/entrenador/convocatoriaPartido'
 
 /** Detalle de un equipo del entrenador — `onCargarDetalle` de `MisEquiposEntrenador` (issue #529). */
 export async function cargarDetalleEquipoEntrenador(equipoId: string): Promise<MiEquipoDeportista | null> {
@@ -35,4 +41,24 @@ export async function cargarMiSemanaEntrenador(inicioSemana: string): Promise<Mi
     lunesDeLaSemana(inicioSemana),
     usuarioId
   )
+}
+
+/** Convocatoria de un partido — `onCargar` de `ConvocatoriaPartidoEntrenador` (feature #546). */
+export async function cargarConvocatoriaPartido(partidoId: string): Promise<ConvocatoriaPartido | null> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return null
+  return obtenerConvocatoriaPartidoEntrenador(usuarioId, partidoId)
+}
+
+/** Genera o edita la convocatoria de un partido — `onGuardar` de `ConvocatoriaPartidoEntrenador` (feature #546). */
+export async function guardarConvocatoriaPartidoEntrenador(
+  partidoId: string,
+  personaIds: string[]
+): Promise<ResultadoGuardarConvocatoria> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!Array.isArray(personaIds) || !personaIds.every((id) => typeof id === 'string')) {
+    return { ok: false, error: 'Datos de convocatoria no válidos' }
+  }
+  return guardarConvocatoriaPartido(usuarioId, partidoId, personaIds)
 }

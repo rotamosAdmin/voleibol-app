@@ -68,6 +68,18 @@ export async function obtenerDatosExportablesPersona(client: PoolClient, persona
     [personaId]
   )
 
+  // Feature #546: partidos en los que ha estado convocada.
+  const { rows: convocatorias } = await client.query(
+    `select ev.fecha_hora, e.nombre as equipo, p.rival, cp.created_at as convocada_en
+       from convocatorias_partido cp
+       join partidos p on p.id = cp.partido_id
+       join eventos ev on ev.id = p.evento_id
+       join equipos e on e.id = ev.equipo_id
+      where cp.deportista_id = $1
+      order by ev.fecha_hora`,
+    [personaId]
+  )
+
   const { rows: acuses } = await client.query(
     `select tl.tipo as texto, tl.version, a.aceptado_en, a.en_nombre_de_persona_id is not null as en_nombre_de_un_menor,
             a.ip, a.user_agent
@@ -87,6 +99,7 @@ export async function obtenerDatosExportablesPersona(client: PoolClient, persona
     familias,
     equipos,
     asistencias,
+    convocatorias,
     acuses,
   }
 }

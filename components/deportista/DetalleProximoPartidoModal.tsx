@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { Check, CircleX } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import StatusBadge from '@/components/ui/StatusBadge'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import CabeceraDetallePartido from './CabeceraDetallePartido'
 
@@ -18,6 +19,8 @@ type DetalleProximoPartidoModalProps = {
   sinAsistencia?: boolean
   /** Feature #580: persona por la que se responde (un hijo, vista Familia) — se envía como `deportistaId` a `/api/deportistas/asistencia`. Sin ella, responde el propio usuario. */
   deportistaId?: string
+  /** Feature #546: contenido bajo la cabecera cuando se abre `sinAsistencia` — la convocatoria del entrenador (`ConvocatoriaPartidoEntrenador`). */
+  pie?: ReactNode
 }
 
 /**
@@ -65,6 +68,12 @@ type DetalleProximoPartidoModalProps = {
  *
  * Feature #587: todo lo anterior a "¿Asistirás?" vive en
  * `CabeceraDetallePartido`, compartido con `/entrenador/partido/[id]`.
+ *
+ * Feature #546 (sin mockup): con convocatoria generada, "¿Asistirás?" lleva
+ * a la derecha `StatusBadge` "En convocatoria" (verde) o "Fuera de
+ * convocatoria" (rojo); fuera, el toggle, el motivo y "Guardar" se
+ * deshabilitan (el servidor también lo rechaza). Sin convocatoria, nada
+ * cambia.
  */
 export default function DetalleProximoPartidoModal({
   partido,
@@ -72,7 +81,9 @@ export default function DetalleProximoPartidoModal({
   onCerrar,
   sinAsistencia,
   deportistaId,
+  pie,
 }: DetalleProximoPartidoModalProps) {
+  const fueraDeConvocatoria = partido.convocatoria === 'fuera_convocatoria'
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
   const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
@@ -110,19 +121,36 @@ export default function DetalleProximoPartidoModal({
     <Modal onCerrar={onCerrar}>
       <CabeceraDetallePartido partido={partido} />
 
+      {sinAsistencia && pie}
+
       {!sinAsistencia && (
         <>
           <hr className="my-4 border-line" />
 
-          <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
+            {partido.convocatoria && (
+              <StatusBadge
+                label={partido.convocatoria === 'en_convocatoria' ? 'En convocatoria' : 'Fuera de convocatoria'}
+                tono={partido.convocatoria === 'en_convocatoria' ? 'exito' : 'error'}
+              />
+            )}
+          </div>
+
+          {fueraDeConvocatoria && (
+            <p className="mt-2 font-body text-sm text-text-secondary">
+              El entrenador no te ha incluido en la convocatoria de este partido.
+            </p>
+          )}
 
           <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
             <button
               type="button"
               onClick={() => setEstado('confirmado')}
+              disabled={fueraDeConvocatoria}
               className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
                 estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <Check size={16} strokeWidth={2} aria-hidden="true" />
               Sí asistiré
@@ -130,9 +158,10 @@ export default function DetalleProximoPartidoModal({
             <button
               type="button"
               onClick={() => setEstado('rechazado')}
+              disabled={fueraDeConvocatoria}
               className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
                 estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <CircleX size={16} strokeWidth={2} aria-hidden="true" />
               No puedo ir
@@ -145,9 +174,10 @@ export default function DetalleProximoPartidoModal({
                 id="motivo-asistencia-partido"
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
+                disabled={fueraDeConvocatoria}
                 rows={2}
                 placeholder="Escribe un motivo…"
-                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
             </FormField>
           </div>
@@ -155,7 +185,7 @@ export default function DetalleProximoPartidoModal({
           {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
           {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
 
-          <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando} className="mt-4 w-full">
+          <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando || fueraDeConvocatoria} className="mt-4 w-full">
             {guardando ? 'Guardando…' : 'Guardar'}
           </PrimaryButton>
         </>

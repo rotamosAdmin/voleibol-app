@@ -45,6 +45,7 @@ function datosPartido(extra: Partial<PartidoCalendarioDeportista> = {}): Partido
     rivalClubIdExterno: null,
     proveedorCode: null,
     respuestaActual: null,
+    convocatoria: null,
     setsFavor: null,
     setsContra: null,
     detalleSets: null,

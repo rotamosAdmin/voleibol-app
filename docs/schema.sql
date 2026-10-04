@@ -2545,6 +2545,17 @@ CREATE TABLE IF NOT EXISTS "public"."configuracion_alertas" (
 ALTER TABLE "public"."configuracion_alertas" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."convocatorias_partido" (
+    "partido_id" "uuid" NOT NULL,
+    "deportista_id" "uuid" NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."convocatorias_partido" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."datos_bloqueados_persona" (
     "persona_id" "uuid" NOT NULL,
     "club_id" "uuid" NOT NULL,
@@ -2958,6 +2969,8 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "set5_favor" integer,
     "set5_contra" integer,
     "entrenador_real_id" "uuid",
+    "convocatoria_generada_en" timestamp with time zone,
+    "convocatoria_generada_por" "uuid",
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
@@ -3212,6 +3225,11 @@ ALTER TABLE ONLY "public"."configuracion_alertas"
 
 ALTER TABLE ONLY "public"."configuracion_alertas"
     ADD CONSTRAINT "configuracion_alertas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."convocatorias_partido"
+    ADD CONSTRAINT "convocatorias_partido_pkey" PRIMARY KEY ("partido_id", "deportista_id");
 
 
 
@@ -3514,6 +3532,10 @@ CREATE INDEX "idx_competiciones_proveedor_id" ON "public"."competiciones" USING 
 
 
 
+CREATE INDEX "idx_convocatorias_partido_deportista_id" ON "public"."convocatorias_partido" USING "btree" ("deportista_id");
+
+
+
 CREATE INDEX "idx_equipo_deportista_posiciones_equipo_deportista_id" ON "public"."equipo_deportista_posiciones" USING "btree" ("equipo_deportista_id");
 
 
@@ -3763,6 +3785,21 @@ ALTER TABLE ONLY "public"."configuracion_alertas"
 
 ALTER TABLE ONLY "public"."configuracion_alertas"
     ADD CONSTRAINT "configuracion_alertas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."convocatorias_partido"
+    ADD CONSTRAINT "convocatorias_partido_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."convocatorias_partido"
+    ADD CONSTRAINT "convocatorias_partido_deportista_id_fkey" FOREIGN KEY ("deportista_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."convocatorias_partido"
+    ADD CONSTRAINT "convocatorias_partido_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
 
 
 
@@ -4117,6 +4154,11 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 ALTER TABLE ONLY "public"."partidos"
+    ADD CONSTRAINT "partidos_convocatoria_generada_por_fkey" FOREIGN KEY ("convocatoria_generada_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."partidos"
     ADD CONSTRAINT "partidos_entrenador_id_fkey" FOREIGN KEY ("entrenador_id") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
@@ -4221,6 +4263,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."compe
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."configuracion_alertas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."convocatorias_partido" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -4470,6 +4516,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."configuracion_alertas" TO
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."convocatorias_partido" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."eventos" TO "authenticated", "anon" USING (false);
 
 
@@ -4659,6 +4709,9 @@ ALTER TABLE "public"."competiciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."configuracion_alertas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."convocatorias_partido" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."datos_bloqueados_persona" ENABLE ROW LEVEL SECURITY;
@@ -5196,6 +5249,13 @@ GRANT ALL ON TABLE "public"."configuracion_alertas" TO "anon";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "authenticated";
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."configuracion_alertas" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."convocatorias_partido" TO "anon";
+GRANT ALL ON TABLE "public"."convocatorias_partido" TO "authenticated";
+GRANT ALL ON TABLE "public"."convocatorias_partido" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."convocatorias_partido" TO "app_voleibol";
 
 
 

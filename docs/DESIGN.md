@@ -540,6 +540,18 @@ vs Rival", hora + instalación, badge de tipo) es la misma de
   `DetalleProximoPartidoModal` sin el bloque "¿Asistirás?" (prop
   `sinAsistencia`, decisión explícita del usuario): la asistencia es del
   deportista, no del entrenador.
+* Feature #546 (sin mockup): en ese hueco, `ConvocatoriaPartidoEntrenador`
+  (prop `pie` de `DetalleProximoPartidoModal`, que llega por
+  `pieDetalleProximo` de `CalendarioPartidosCard`/
+  `DetalleCalendarioPartidosModal`) con la misma composición que
+  "¿Asistirás?": `hr`, título "Convocatoria" en negrita, una línea de estado
+  ("Sin convocatoria: todo el equipo puede confirmar asistencia." / "N de M
+  deportistas en convocatoria.") y `SecondaryButton` con `Users`
+  "Generar convocatoria"/"Editar convocatoria". Al pulsarlo, lista con
+  borde `border-line` y una fila por deportista: casilla nativa, nombre y
+  `StatusBadge` de su respuesta (mismo texto/tono que la tarjeta "Próximo
+  partido"); debajo, el contador y `SecondaryButton` "Cancelar" +
+  `PrimaryButton` "Guardar" en dos columnas. Sin anular.
 
 ---
 
@@ -1362,6 +1374,15 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   rápido de la tarjeta ("No puedo asistir"/"Avisar ausencia", que
   preselecciona `rechazado`) sigue ganando sobre la respuesta guardada: es
   una intención explícita y más reciente del propio clic.
+* Feature #546 (sin mockup): con convocatoria generada, `ProximoPartidoCard`
+  añade un `StatusBadge` "En convocatoria" (tono `exito`) o "Fuera de
+  convocatoria" (tono `error`) a la derecha de "Equipo vs Rival" (no en la
+  cabecera: junto al de la respuesta truncaba "Próximo partido"), y
+  `DetalleProximoPartidoModal` lo pone a la derecha de "¿Asistirás?". Fuera
+  de convocatoria, "Avisar ausencia", el toggle, el motivo y "Guardar" se
+  deshabilitan (`opacity-50`, `cursor-not-allowed`) y una línea explica que
+  el entrenador no la ha incluido. Sin convocatoria, nada cambia. Las filas
+  de las listas de partidos no llevan etiqueta.
 * public/components/miSemana.png (`MiSemanaCard`, issue #439): resumen
   compacto de 7 días (lunes-domingo) sobre `obtenerMiSemanaDeportista` — no
   sustituye a `/deportista/calendario` (criterio de aceptación de la #439).

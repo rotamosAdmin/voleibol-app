@@ -41,7 +41,7 @@
    [registro de actividades](01-registro-actividades-responsable.md). La
    persona está en `personas`, con su cuenta en `usuarios` y sus vínculos en
    `persona_roles`, `familia_tutores`, `familiares_deportista`,
-   `equipo_deportistas` y `asistencias_evento`.
+   `equipo_deportistas`, `asistencias_evento` y `convocatorias_partido`.
 4. **Ejecutar** según el derecho (apartado 5).
 5. **Contestar** por escrito dentro de plazo.
 6. **Cerrar** el registro con la fecha y el resultado.
