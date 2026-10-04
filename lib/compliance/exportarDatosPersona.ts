@@ -13,7 +13,7 @@ import type { PoolClient } from 'pg'
  */
 export async function obtenerDatosExportablesPersona(client: PoolClient, personaId: string) {
   const { rows: personaRows } = await client.query(
-    `select p.id, p.nombre, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio, p.telefono, p.email,
+    `select p.id, p.nombre, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio, p.mayor_de_14_sin_fecha, p.telefono, p.email,
             p.direccion, p.created_at, p.fecha_baja, p.suprimida_en, dfp.dni
        from personas p
        left join datos_federativos_persona dfp on dfp.persona_id = p.id

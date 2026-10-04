@@ -5,6 +5,7 @@ import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { actualizarDatosPersona, obtenerDniPersona } from './actions'
+import { EDAD_MINIMA_CUENTA_PROPIA } from '@/lib/fechaNacimiento'
 
 type PersonaEditable = {
   personaId: string
@@ -16,6 +17,8 @@ type PersonaEditable = {
    * aparece (feature #579).
    */
   fechaNacimiento?: string
+  /** Sin fecha, si ya consta que ha cumplido 14 (feature #622). Va con `fechaNacimiento`. */
+  mayorDe14SinFecha?: boolean
   nombre: string
   email: string | null
   username?: string | null
@@ -51,6 +54,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   const [emailContacto, setEmailContacto] = useState(persona.email_contacto ?? '')
   const [direccion, setDireccion] = useState(persona.direccion ?? '')
   const [fechaNacimiento, setFechaNacimiento] = useState(persona.fechaNacimiento ?? '')
+  const [mayorDe14, setMayorDe14] = useState(persona.mayorDe14SinFecha ?? false)
   const editaFechaNacimiento = persona.fechaNacimiento !== undefined
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -89,7 +93,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
       emailContacto,
       direccion,
       ...(persona.tieneCuenta ? { email, username } : {}),
-      ...(editaFechaNacimiento ? { fechaNacimiento } : {}),
+      ...(editaFechaNacimiento ? { fechaNacimiento, mayorDe14SinFecha: !fechaNacimiento.trim() && mayorDe14 } : {}),
     })
     setGuardando(false)
     if (!resultado.ok) {
@@ -114,7 +118,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
           <FormField
             label="Fecha de nacimiento"
             htmlFor="edicion-fecha-nacimiento"
-            helper="Año (2012) o fecha completa (01/07/2012). Con solo el año se asume el 31/12."
+            helper="Opcional. Año (2012) o fecha completa (01/07/2012). Con solo el año se asume el 31/12."
           >
             <input
               id="edicion-fecha-nacimiento"
@@ -125,6 +129,17 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
               className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
             />
           </FormField>
+        )}
+        {editaFechaNacimiento && !fechaNacimiento.trim() && (
+          <label className="flex items-center gap-2 text-sm font-body text-ink">
+            <input
+              type="checkbox"
+              checked={mayorDe14}
+              onChange={(e) => setMayorDe14(e.target.checked)}
+              className="rounded border-line"
+            />
+            Ha cumplido {EDAD_MINIMA_CUENTA_PROPIA} años
+          </label>
         )}
         {persona.tieneCuenta && (
           <>

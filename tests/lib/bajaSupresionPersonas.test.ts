@@ -137,6 +137,21 @@ describe('suprimirPersona', () => {
     return { ...persona, nombre: original.nombre, eventoId: evento.id }
   }
 
+  it('limpia también "ha cumplido 14 años" (feature #622)', async () => {
+    const persona = await crearPersonaConCuenta('deportista')
+    await conTransaccionPropietario((client) =>
+      client.query('update personas set mayor_de_14_sin_fecha = true where id = $1', [persona.personaId])
+    )
+
+    expect(await accionComo('admin', () => suprimirPersona(persona.personaId))).toEqual({ ok: true })
+
+    const [fila] = await consultar<{ mayor_de_14_sin_fecha: boolean }>(
+      'select mayor_de_14_sin_fecha from personas where id = $1',
+      [persona.personaId]
+    )
+    expect(fila.mayor_de_14_sin_fecha).toBe(false)
+  })
+
   it('anonimiza a la persona, borra cuenta, roles y DNI, y conserva el histórico deportivo', async () => {
     const { personaId, usuarioId, nombre, eventoId } = await prepararPersonaCompleta()
 

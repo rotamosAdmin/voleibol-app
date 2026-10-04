@@ -2315,6 +2315,7 @@ BEGIN
      SET nombre = 'Persona suprimida · ' || left(p_persona_id::text, 8),
          fecha_nacimiento = NULL,
          fecha_nacimiento_solo_anio = false,
+         mayor_de_14_sin_fecha = false,
          telefono = NULL,
          email = NULL,
          direccion = NULL,
@@ -2983,6 +2984,8 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "fecha_nacimiento_solo_anio" boolean DEFAULT false NOT NULL,
     "fecha_baja" "date",
     "suprimida_en" timestamp with time zone,
+    "mayor_de_14_sin_fecha" boolean DEFAULT false NOT NULL,
+    CONSTRAINT "personas_mayor_de_14_sin_fecha_chk" CHECK (((NOT "mayor_de_14_sin_fecha") OR ("fecha_nacimiento" IS NULL))),
     CONSTRAINT "personas_suprimida_con_baja_chk" CHECK ((("suprimida_en" IS NULL) OR ("fecha_baja" IS NOT NULL)))
 );
 

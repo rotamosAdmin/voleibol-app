@@ -23,8 +23,9 @@ export type AcusePendiente = {
  *
  * Un hijo sin `fecha_nacimiento` cuenta como menor de 14 (decisión de la
  * #578): una fila de acuse de más no hace daño, una que falte deja al menor
- * sin cubrir. Desde la #579 la fecha es obligatoria en el alta de deportista,
- * pero los deportistas anteriores pueden seguir sin ella.
+ * sin cubrir. Desde la #622 la fecha es opcional, pero sin ella el admin
+ * puede declarar que ya ha cumplido 14 (`mayor_de_14_sin_fecha`): entonces
+ * ya no hace falta acuse en su nombre.
  *
  * La usan proxy.ts (bloquea la app), la pantalla /acuse-privacidad y
  * registrarAcuse() dentro de la misma transacción que inserta.
@@ -47,7 +48,8 @@ export async function consultarAcusePendiente(client: PoolClient, usuarioId: str
          join personas p on p.id = fd.persona_deportista_id
         where u.id = $1
           and p.id <> u.persona_id
-          and (p.fecha_nacimiento is null or p.fecha_nacimiento > ($2::date - make_interval(years => $3))::date)
+          and ((p.fecha_nacimiento is null and not p.mayor_de_14_sin_fecha)
+               or p.fecha_nacimiento > ($2::date - make_interval(years => $3))::date)
      )
      select v.id as texto_legal_id, c.persona_id, c.nombre
        from vigente v

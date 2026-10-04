@@ -34,6 +34,8 @@ const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
  * de 14 no tiene cuenta. Sin `email`/`username` (persona sin cuenta) no se
  * toca `usuarios`. `fechaNacimiento` ("2012" o "01/07/2012", vacío = sin
  * fecha) solo lo envía la ficha de deportista; sin él, la fecha no cambia.
+ * Con él va `mayorDe14SinFecha` (feature #622): sin fecha, el admin declara
+ * que ya ha cumplido 14; con fecha se descarta (manda la fecha).
  */
 export async function actualizarDatosPersona(
   personaId: string,
@@ -46,13 +48,14 @@ export async function actualizarDatosPersona(
     emailContacto: string
     direccion: string
     fechaNacimiento?: string
+    mayorDe14SinFecha?: boolean
   }
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   let fecha: FechaNacimiento | null = null
-  if (datos.fechaNacimiento?.trim()) {
+  if (datos.fechaNacimiento !== undefined) {
     const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento)
     if (interpretada.error) return { ok: false, error: interpretada.error }
     fecha = interpretada.fecha
@@ -81,11 +84,11 @@ export async function actualizarDatosPersona(
         [personaId, datos.dni.trim() || null]
       )
       if (datos.fechaNacimiento !== undefined) {
-        await client.query('update personas set fecha_nacimiento = $1, fecha_nacimiento_solo_anio = $2 where id = $3', [
-          fecha?.fechaISO ?? null,
-          fecha?.soloAnio ?? false,
-          personaId,
-        ])
+        await client.query(
+          `update personas set fecha_nacimiento = $1, fecha_nacimiento_solo_anio = $2, mayor_de_14_sin_fecha = $3
+            where id = $4`,
+          [fecha?.fechaISO ?? null, fecha?.soloAnio ?? false, !fecha && datos.mayorDe14SinFecha === true, personaId]
+        )
       }
       if (datos.email !== undefined || datos.username !== undefined) {
         await client.query("update usuarios set email = nullif($1, ''), username = nullif($2, '') where persona_id = $3", [

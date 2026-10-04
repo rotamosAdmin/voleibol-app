@@ -10,13 +10,18 @@ import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuenta
 
 /**
  * Alta de deportista. Feature #579 (art. 7 LOPDGDD): fecha de nacimiento
- * obligatoria (año o fecha completa) y cuenta opcional — un menor de 14 no
- * puede tenerla, así que la casilla se deshabilita mientras la fecha no
- * demuestre que ya los ha cumplido. El servidor lo vuelve a comprobar.
+ * (año o fecha completa) y cuenta opcional — un menor de 14 no puede
+ * tenerla, así que la casilla se deshabilita mientras la fecha no demuestre
+ * que ya los ha cumplido. El servidor lo vuelve a comprobar.
+ *
+ * Feature #622: la fecha es opcional (no siempre se conoce: la categoría no
+ * la delata). Sin ella aparece "Ha cumplido 14 años", lo único que hace
+ * falta saber para la cuenta propia.
  */
 export default function FormularioDeportista() {
   const [nombre, setNombre] = useState('')
   const [fechaNacimiento, setFechaNacimiento] = useState('')
+  const [mayorDe14, setMayorDe14] = useState(false)
   const [crearCuenta, setCrearCuenta] = useState(false)
   const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
@@ -27,7 +32,9 @@ export default function FormularioDeportista() {
   const router = useRouter()
 
   const fecha = interpretarFechaNacimiento(fechaNacimiento)
-  const admiteCuenta = fecha.fecha !== null && puedeTenerCuentaPropia(fecha.fecha.fechaISO)
+  const sinFecha = !fechaNacimiento.trim()
+  const mayorDe14SinFecha = sinFecha && mayorDe14
+  const admiteCuenta = !fecha.error && puedeTenerCuentaPropia(fecha.fecha?.fechaISO ?? null, mayorDe14SinFecha)
   const conCuenta = crearCuenta && admiteCuenta
 
   async function guardar(evento: React.FormEvent) {
@@ -52,6 +59,7 @@ export default function FormularioDeportista() {
       body: JSON.stringify({
         nombre: nombre.trim(),
         fechaNacimiento: fechaNacimiento.trim(),
+        mayorDe14SinFecha,
         crearCuenta: conCuenta,
         metodo,
         email: email.trim(),
@@ -76,6 +84,7 @@ export default function FormularioDeportista() {
     )
     setNombre('')
     setFechaNacimiento('')
+    setMayorDe14(false)
     setCrearCuenta(false)
     setEmail('')
     setUsername('')
@@ -98,7 +107,7 @@ export default function FormularioDeportista() {
       <FormField
         label="Fecha de nacimiento"
         htmlFor="deportista-fecha-nacimiento"
-        helper="Año (2012) o fecha completa (01/07/2012). Con solo el año se asume el 31/12."
+        helper="Opcional. Año (2012) o fecha completa (01/07/2012). Con solo el año se asume el 31/12."
       >
         <input
           id="deportista-fecha-nacimiento"
@@ -109,6 +118,18 @@ export default function FormularioDeportista() {
           className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
         />
       </FormField>
+
+      {sinFecha && (
+        <label className="flex items-center gap-2 text-sm font-body text-ink">
+          <input
+            type="checkbox"
+            checked={mayorDe14}
+            onChange={(e) => setMayorDe14(e.target.checked)}
+            className="rounded border-line"
+          />
+          Ha cumplido {EDAD_MINIMA_CUENTA_PROPIA} años
+        </label>
+      )}
 
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-2 text-sm font-body text-ink">
@@ -124,6 +145,11 @@ export default function FormularioDeportista() {
         {fecha.fecha && !admiteCuenta && (
           <p className="text-sm font-body text-text-secondary">
             Menor de {EDAD_MINIMA_CUENTA_PROPIA} años: no puede tener cuenta propia.
+          </p>
+        )}
+        {sinFecha && !admiteCuenta && (
+          <p className="text-sm font-body text-text-secondary">
+            Sin fecha de nacimiento, solo puede tener cuenta si ha cumplido {EDAD_MINIMA_CUENTA_PROPIA} años.
           </p>
         )}
       </div>
