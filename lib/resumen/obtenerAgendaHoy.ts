@@ -34,6 +34,47 @@ export type AgendaHoyEntrada = {
   resultadoSincronizable?: boolean
 }
 
+type FilaHorario = {
+  id: string
+  hora_inicio: string
+  duracion_minutos: number | null
+  vigente_desde: string
+  vigente_hasta: string | null
+  fusionado_con_id: string | null
+  equipo_nombre: string
+  cancha_nombre: string | null
+  pabellon_id: string | null
+  pabellon_nombre: string | null
+}
+
+type FilaOcurrenciaCancelada = { horario_planificado_id: string }
+
+type FilaSesionMaterializada = { estado: string; horario_planificado_id: string }
+
+type FilaPuntual = {
+  id: string
+  estado: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_nombre: string
+  cancha_nombre: string | null
+  pabellon_id: string | null
+  pabellon_nombre: string | null
+}
+
+type FilaPartido = {
+  id: string
+  rival: string
+  estado: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_nombre: string
+  cancha_nombre: string | null
+  pabellon_id: string | null
+  pabellon_nombre: string | null
+  resultado_sincronizable: boolean
+}
+
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
   return h * 60 + m
@@ -76,10 +117,10 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], detallesPartidos: [] as PartidoCalendarioDeportista[], error: { message: 'Solo un administrador puede ver esto' } }
+      return { horarios: [] as FilaHorario[], ocurrenciasCanceladas: [] as FilaOcurrenciaCancelada[], sesionesMaterializadas: [] as FilaSesionMaterializada[], puntuales: [] as FilaPuntual[], partidos: [] as FilaPartido[], detallesPartidos: [] as PartidoCalendarioDeportista[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 
-    const { rows: horarios } = await client.query(
+    const { rows: horarios } = await client.query<FilaHorario>(
       `select
          h.id, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.fusionado_con_id,
          eq.nombre as equipo_nombre,
@@ -92,26 +133,26 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       [diaSemana]
     )
 
-    const horarioIds = horarios.map((h: any) => h.id)
+    const horarioIds = horarios.map((h) => h.id)
 
     const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
-      ? await client.query(
+      ? await client.query<FilaOcurrenciaCancelada>(
           'select horario_planificado_id from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha = $2',
           [horarioIds, hoy]
         )
-      : { rows: [] as any[] }
+      : { rows: [] as FilaOcurrenciaCancelada[] }
 
     const { rows: sesionesMaterializadas } = horarioIds.length > 0
-      ? await client.query(
+      ? await client.query<FilaSesionMaterializada>(
           `select s.estado, e.horario_planificado_id
            from sesiones s
            join eventos e on e.id = s.evento_id
            where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
           [horarioIds, inicioDia, finDia]
         )
-      : { rows: [] as any[] }
+      : { rows: [] as FilaSesionMaterializada[] }
 
-    const { rows: puntuales } = await client.query(
+    const { rows: puntuales } = await client.query<FilaPuntual>(
       `select
          s.id, s.estado, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
@@ -125,7 +166,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       [inicioDia, finDia]
     )
 
-    const { rows: partidos } = await client.query(
+    const { rows: partidos } = await client.query<FilaPartido>(
       `select
          p.id, p.rival, p.estado, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
@@ -144,7 +185,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
     const detallesPartidos = await obtenerPartidosCalendarioPorIds(
       client,
-      partidos.map((p: { id: string }) => p.id),
+      partidos.map((p) => p.id),
       usuarioId
     )
 
@@ -155,17 +196,17 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
     return { entradas: [], error: datos.error.message }
   }
 
-  const horariosCanceladosPorOcurrencia = new Set((datos.ocurrenciasCanceladas ?? []).map((o: any) => o.horario_planificado_id))
-  const estadoSesionPorHorario = new Map((datos.sesionesMaterializadas ?? []).map((s: any) => [s.horario_planificado_id, s.estado]))
+  const horariosCanceladosPorOcurrencia = new Set((datos.ocurrenciasCanceladas ?? []).map((o) => o.horario_planificado_id))
+  const estadoSesionPorHorario = new Map((datos.sesionesMaterializadas ?? []).map((s) => [s.horario_planificado_id, s.estado]))
 
   const lugar = (pabellonNombre: string | null, canchaNombre: string | null) =>
     [pabellonNombre, canchaNombre].filter(Boolean).join(' · ') || null
 
   const entradasRecurrentes: AgendaHoyEntrada[] = (datos.horarios ?? [])
-    .filter((h: any) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy))
+    .filter((h) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy))
     // Un par fusionado (issue #261) se presenta como una única entrada.
-    .filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
-    .map((h: any) => {
+    .filter((h) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+    .map((h) => {
       const inicio = h.hora_inicio.slice(0, 5)
       const duracionMin = h.duracion_minutos ?? 90
       const fin = minutosAHora(aMinutos(inicio) + duracionMin)
@@ -185,7 +226,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       }
     })
 
-  const entradasPuntuales: AgendaHoyEntrada[] = (datos.puntuales ?? []).map((s: any) => {
+  const entradasPuntuales: AgendaHoyEntrada[] = (datos.puntuales ?? []).map((s) => {
     const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
@@ -206,7 +247,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
   const detallePorPartido = new Map(datos.detallesPartidos.map((d) => [d.id, d]))
 
-  const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p: any) => {
+  const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p) => {
     const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const duracionMin = p.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
