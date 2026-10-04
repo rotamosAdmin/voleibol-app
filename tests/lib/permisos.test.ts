@@ -41,7 +41,7 @@ describe('matriz de permisos (feature #581)', () => {
       ],
     ],
     ['secretaria', ['accederAdmin', 'gestionarPersonas']],
-    ['entrenador', ['accederEntrenador']],
+    ['entrenador', ['accederEntrenador', 'verContactoDeportistas']],
     ['deportista', ['accederDeportista']],
     ['tutor', ['accederFamilia']],
     ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas']],

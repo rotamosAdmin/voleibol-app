@@ -1,6 +1,12 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { escudoDelClubPropio } from '@/lib/competiciones/escudoDelClubPropio'
-import { obtenerMiEquipoDeportista, type MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
+import {
+  obtenerMiEquipoDeportista,
+  type ContactoDeportista,
+  type MiEquipoDeportista,
+} from '@/lib/deportista/obtenerMiEquipoDeportista'
+import { comprobarPermiso } from '@/lib/auth/permisos'
+import { calcularEdad } from '@/lib/fechaNacimiento'
 
 export type EquipoConDetalleEntrenador = {
   id: string
@@ -83,18 +89,71 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  * `null` si el equipo no es suyo (ni principal ni secundario): el `equipoId`
  * llega del cliente vía Server Action y `obtenerMiEquipoDeportista` no
  * comprueba propiedad por sí misma.
+ *
+ * Feature #605: con `verContactoDeportistas`, cada jugadora lleva además su
+ * `contacto` (edad y teléfonos de sus tutores). Se añade aquí, no en
+ * `obtenerMiEquipoDeportista`, que también sirve a la vista Deportista.
  */
 export async function obtenerDetalleEquipoEntrenador(usuarioId: string, equipoId: string): Promise<MiEquipoDeportista | null> {
   // Un id mal formado haría fallar el cast a uuid de Postgres: se trata igual que un equipo ajeno.
   if (!UUID.test(equipoId)) return null
-  const esSuyo = await conTransaccion(async (client) => {
+  const acceso = await conTransaccion(async (client) => {
     const { rowCount } = await client.query(
       `select 1 from equipos
         where id = $1 and (entrenador_principal_id = $2 or entrenador_secundario_id = $2)`,
       [equipoId, usuarioId]
     )
-    return (rowCount ?? 0) > 0
+    if ((rowCount ?? 0) === 0) return null
+    return { verContacto: await comprobarPermiso(client, 'verContactoDeportistas') }
   }, usuarioId)
-  if (!esSuyo) return null
-  return obtenerMiEquipoDeportista([equipoId], null, usuarioId)
+  if (!acceso) return null
+  const equipo = await obtenerMiEquipoDeportista([equipoId], null, usuarioId)
+  if (!equipo || !acceso.verContacto) return equipo
+  const contactos = await obtenerContactoDeportistas(
+    equipo.jugadores.map((j) => j.personaId),
+    usuarioId
+  )
+  return {
+    ...equipo,
+    jugadores: equipo.jugadores.map((j) => ({
+      ...j,
+      contacto: contactos.get(j.personaId) ?? { edad: null, telefonosTutores: [] },
+    })),
+  }
+}
+
+/**
+ * Edad y teléfono del tutor de unos deportistas (feature #605, matriz de la
+ * #581): lo único que ve el entrenador de los deportistas de sus equipos.
+ * Solo se leen `fecha_nacimiento` (para la edad; la fecha nunca sale de
+ * aquí) y `telefono` de los tutores con familia activa y sin baja — ni DNI,
+ * ni dirección, ni email, ni el nombre del tutor. Quien llama ya ha
+ * comprobado que los deportistas son de un equipo suyo.
+ */
+async function obtenerContactoDeportistas(personaIds: string[], usuarioId: string): Promise<Map<string, ContactoDeportista>> {
+  if (personaIds.length === 0) return new Map()
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string; fecha_nacimiento: string | null; telefonos: string[] }>(
+      `select p.id, to_char(p.fecha_nacimiento, 'YYYY-MM-DD') as fecha_nacimiento,
+              coalesce(array_agg(distinct t.telefono) filter (where t.telefono is not null), '{}') as telefonos
+         from personas p
+         left join familiares_deportista fd on fd.persona_deportista_id = p.id
+         left join familias f on f.id = fd.familia_id and f.activo
+         left join familia_tutores ft on ft.familia_id = f.id
+         left join personas t on t.id = ft.persona_id and t.fecha_baja is null and btrim(t.telefono) <> ''
+        where p.id = any($1::uuid[])
+        group by p.id`,
+      [personaIds]
+    )
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          // Con solo el año se guarda el 31/12 (feature #579): calcularEdad da la edad mínima.
+          edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : null,
+          telefonosTutores: r.telefonos,
+        },
+      ])
+    )
+  }, usuarioId)
 }

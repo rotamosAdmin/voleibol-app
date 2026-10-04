@@ -411,6 +411,13 @@ en filas horizontales (composición de la pantalla "Mis equipos" del mockup
 móvil) y el mismo reparto de gestos; "Ver equipo" abre directamente el
 detalle del único equipo.
 
+Contacto (feature #605): abierto desde aquí, cada fila de la pestaña
+Jugadores de `DetalleMiEquipoModal` añade, bajo la posición, una línea
+`text-xs text-text-secondary` con "N años" y cada teléfono de tutor como
+enlace `tel:` con `Phone` 14px (mismo patrón que `DataCard`/
+`PersonHeader`), o "Sin teléfono de tutor". Solo se pinta si llega
+`jugador.contacto`; la vista Deportista no cambia.
+
 ---
 
 ## AsistenciaEquipoEntrenador

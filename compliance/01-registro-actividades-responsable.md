@@ -57,7 +57,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos (nombre); fecha de nacimiento, de la que se derivan la categoría y la edad; contacto (teléfono, email, dirección); equipo y posición; asistencia a entrenamientos y partidos, con el motivo de la ausencia si se indica; lecturas de los mensajes del entrenador. |
 | Tablas | `personas`, `persona_roles`, `usuarios`, `equipo_deportistas`, `equipo_deportista_posiciones`, `asistencias_evento`, `mensajes_equipo_lecturas`. |
 | Base legal | Art. 6.1.b RGPD: relación del deportista con el club. |
-| Quién accede | Administración y secretaría del club (matriz de permisos, #581); el propio deportista con cuenta; su tutor. El director técnico (#603) ve el nombre de los deportistas en las plantillas de equipo, como dato deportivo, pero no su contacto, fecha de nacimiento ni DNI (no entra en Personas). Los entrenadores no ven datos personales de los deportistas; ver la categoría, la edad y el teléfono del tutor de sus equipos está **previsto** en #605. |
+| Quién accede | Administración y secretaría del club (matriz de permisos, #581); el propio deportista con cuenta; su tutor. El director técnico (#603) ve el nombre de los deportistas en las plantillas de equipo, como dato deportivo, pero no su contacto, fecha de nacimiento ni DNI (no entra en Personas). Los entrenadores (#605) ven, de los deportistas de sus equipos, la categoría del equipo, la edad (nunca la fecha de nacimiento) y el teléfono de sus tutores; ni DNI, ni dirección, ni email. |
 | Datos especiales | Ninguno. El campo libre `asistencias_evento.motivo` podría recibir datos de salud ("lesión", "enfermo"): ver el riesgo R4 en [06](06-analisis-riesgos-eipd.md). |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A1. |
 
@@ -70,7 +70,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos y de contacto (nombre, teléfono, email, dirección); vínculo familiar y contacto principal; observaciones de la familia. |
 | Tablas | `personas`, `persona_roles` (rol `tutor`), `familias`, `familia_tutores`, `familiares_deportista`, `usuarios`. |
 | Base legal | Art. 6.1.b RGPD: relación con el club derivada de la inscripción del menor; art. 7 LOPDGDD para la representación del menor de 14. |
-| Quién accede | Administración y secretaría del club; el propio tutor; los entrenadores, solo el teléfono del tutor de sus deportistas (**previsto** en #605). |
+| Quién accede | Administración y secretaría del club; el propio tutor; los entrenadores, solo el teléfono del tutor de sus deportistas (#605), sin su nombre ni ningún otro dato. |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A2. |
 
 ## A3 · Licencias y competición
