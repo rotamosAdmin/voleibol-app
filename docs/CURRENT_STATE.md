@@ -966,7 +966,13 @@ duración usada para posicionar la tarjeta es una estimación fija
   auto-abrirlo. "Ver todos" enlaza a la ficha de la temporada activa
   (`/admin/temporadas/{temporadaActivaId}`), no al listado general.
 - "Esta semana" (issue #383): carga semanal (lunes-domingo actual, no
-  navegable) de entrenamientos y partidos.
+  navegable) de entrenamientos y partidos. Desde el bugfix #618 cada día
+  cuenta entrenamientos y partidos por separado (antes los partidos solo
+  entraban en el total semanal) y pulsar un día abre su detalle (hora,
+  equipo, entrenamiento/partido vs rival, cancelados marcados) — mismo
+  modal que "Mi semana" de Entrenador. Los datos salen del mismo núcleo
+  que "Mi semana" (`obtenerMiSemanaEntrenador` con todos los equipos del
+  club), con el día calculado en la zona del club.
 - "Accesos rápidos" (issue #384): navegación estática a Temporadas,
   Personas, Cuadrante y Estadísticas.
 - Todos los datos (`lib/resumen/*.ts`) son admin-only (`es_admin()` en

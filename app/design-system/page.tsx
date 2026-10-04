@@ -870,18 +870,31 @@ export default function PaginaDesignSystem() {
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">Esta semana</h2>
           <div className="max-w-2xl">
             <BloqueResumenSemanal
-              inicioSemana="2026-09-22"
-              finSemana="2026-09-28"
-              totalEntrenamientos={66}
-              totalPartidos={7}
+              inicioSemana="2025-09-22"
+              finSemana="2025-09-28"
+              totalEntrenamientos={82}
+              totalPartidos={4}
               dias={[
-                { fecha: '2026-09-22', letra: 'L', diaNumero: '22', esHoy: true, entrenamientos: 18 },
-                { fecha: '2026-09-23', letra: 'M', diaNumero: '23', esHoy: false, entrenamientos: 15 },
-                { fecha: '2026-09-24', letra: 'X', diaNumero: '24', esHoy: false, entrenamientos: 14 },
-                { fecha: '2026-09-25', letra: 'J', diaNumero: '25', esHoy: false, entrenamientos: 16 },
-                { fecha: '2026-09-26', letra: 'V', diaNumero: '26', esHoy: false, entrenamientos: 12 },
-                { fecha: '2026-09-27', letra: 'S', diaNumero: '27', esHoy: false, entrenamientos: 7 },
-                { fecha: '2026-09-28', letra: 'D', diaNumero: '28', esHoy: false, entrenamientos: 6 },
+                { fecha: '2025-09-22', letra: 'L', diaNumero: '22', esHoy: true, entrenamientos: 18, partidos: 0, eventos: [] },
+                { fecha: '2025-09-23', letra: 'M', diaNumero: '23', esHoy: false, entrenamientos: 15, partidos: 0, eventos: [] },
+                { fecha: '2025-09-24', letra: 'X', diaNumero: '24', esHoy: false, entrenamientos: 14, partidos: 0, eventos: [] },
+                { fecha: '2025-09-25', letra: 'J', diaNumero: '25', esHoy: false, entrenamientos: 16, partidos: 0, eventos: [] },
+                { fecha: '2025-09-26', letra: 'V', diaNumero: '26', esHoy: false, entrenamientos: 12, partidos: 1, eventos: [] },
+                {
+                  fecha: '2025-09-27',
+                  letra: 'S',
+                  diaNumero: '27',
+                  esHoy: false,
+                  entrenamientos: 1,
+                  partidos: 2,
+                  eventos: [
+                    { tipo: 'entrenamiento', eventoId: 'ds-e1', horaInicio: '10:00', equipoNombre: 'Infantil Blanco', rival: null, cancelado: false },
+                    { tipo: 'partido', eventoId: 'ds-p1', horaInicio: '12:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', cancelado: false },
+                    { tipo: 'partido', eventoId: 'ds-p2', horaInicio: '17:00', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', cancelado: false },
+                    { tipo: 'partido', eventoId: 'ds-p3', horaInicio: '19:00', equipoNombre: 'Senior Negro', rival: 'Alcobendas', cancelado: true },
+                  ],
+                },
+                { fecha: '2025-09-28', letra: 'D', diaNumero: '28', esHoy: false, entrenamientos: 6, partidos: 1, eventos: [] },
               ]}
             />
           </div>

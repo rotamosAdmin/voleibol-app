@@ -199,12 +199,16 @@ describe('obtenerResumenSemanal', () => {
     expect(resumen!.totalEntrenamientos).toBe(baseTotal)
   })
 
-  it('cuenta los partidos no cancelados de toda la semana, excluyendo los cancelados', async () => {
+  // Bugfix #618: los partidos se reparten también por día (antes solo
+  // entraban en el total semanal), y el cancelado sale en el detalle del día.
+  it('cuenta los partidos no cancelados en su día y en el total semanal, excluyendo los cancelados', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const { resumen: antes } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
     const baseTotalPartidos = antes!.totalPartidos
+    const basePartidosLunes = antes!.dias.find((d) => d.fecha === LUNES)!.partidos
+    const basePartidosMiercoles = antes!.dias.find((d) => d.fecha === MIERCOLES)!.partidos
 
     const { data: eventoOk } = await admin
       .from('eventos')
@@ -238,6 +242,48 @@ describe('obtenerResumenSemanal', () => {
 
     expect(error).toBeNull()
     expect(resumen!.totalPartidos).toBe(baseTotalPartidos + 1)
+    const lunes = resumen!.dias.find((d) => d.fecha === LUNES)!
+    const miercoles = resumen!.dias.find((d) => d.fecha === MIERCOLES)!
+    expect(lunes.partidos).toBe(basePartidosLunes + 1)
+    expect(lunes.eventos).toContainEqual(
+      expect.objectContaining({ tipo: 'partido', eventoId: eventoOk!.id, rival: 'Rival A', horaInicio: '18:00', cancelado: false })
+    )
+    expect(miercoles.partidos).toBe(basePartidosMiercoles)
+    expect(miercoles.eventos).toContainEqual(
+      expect.objectContaining({ tipo: 'partido', eventoId: eventoCancelado!.id, rival: 'Rival B', cancelado: true })
+    )
+  })
+
+  // Bugfix #618: el día de un evento se calcula en la zona del club, no con
+  // `slice(0, 10)` sobre el `timestamptz` en UTC (00:30 en Madrid = día
+  // anterior en UTC).
+  it('un entrenamiento puntual a las 00:30 de Madrid cuenta en su día, no en el anterior', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const MARTES = '2024-01-09'
+    const { resumen: antes } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
+    const baseMartes = antes!.dias.find((d) => d.fecha === MARTES)!.entrenamientos
+    const baseMiercoles = antes!.dias.find((d) => d.fecha === MIERCOLES)!.entrenamientos
+
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(MIERCOLES, '00:30'),
+        duracion_minutos: 60,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const { resumen, error } = await obtenerResumenSemanal(idAdmin, INICIO_SEMANA_PRUEBA)
+
+    expect(error).toBeNull()
+    expect(resumen!.dias.find((d) => d.fecha === MIERCOLES)!.entrenamientos).toBe(baseMiercoles + 1)
+    expect(resumen!.dias.find((d) => d.fecha === MARTES)!.entrenamientos).toBe(baseMartes)
   })
 
   it('con una semana histórica ningún día se marca como hoy', async () => {

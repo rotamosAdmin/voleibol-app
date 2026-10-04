@@ -618,7 +618,9 @@ contador) es otra.
   recuento y una fila por evento (punto de tipo, hora, equipo, "Entrenamiento"
   o "Partido vs Rival"), los cancelados con `opacity-60` + `StatusBadge`
   "Cancelado". Sin eventos, `EmptyState compacta` "Descanso" (mismo texto
-  que la pantalla móvil "Mi semana" del mockup de la épica).
+  que la pantalla móvil "Mi semana" del mockup de la épica). Desde el
+  bugfix #618 este modal es `components/ui/DetalleDiaSemanaModal.tsx`,
+  reutilizado tal cual por `BloqueResumenSemanal` (Resumen de Admin).
 
 ---
 
@@ -1266,6 +1268,13 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   club del mockup — mismo criterio ya fijado por `BloqueProximosPartidos`
   (issue #382) para el concepto "partido" en esta épica, en vez de crear un
   asset nuevo de un solo uso. Integrado en `app/admin/page.tsx` (issue #385).
+  Bugfix #618: cada día muestra siempre dos líneas — `CalendarDays` (14px)
+  + nº de entrenamientos y `VolleyballIcon` (14px) + nº de partidos, ambas
+  también con 0 (decisión explícita de la usuaria; antes los partidos solo
+  aparecían en el total del pie) —, mismos iconos que el pie. Cada día es
+  un botón (`hover:bg-marfil`, hoy `hover:bg-club/20`) que abre el detalle
+  del día en `DetalleDiaSemanaModal`, el mismo modal de
+  `MiSemanaEntrenador` (cancelados listados pero marcados, no cuentan).
 * public/components/accesosRapidos.png (`BloqueAccesosRapidos`, issue #384):
   cabecera propia + título "Accesos rápidos" en Inter sin mayúsculas, mismo
   criterio ligero que el resto de bloques de Resumen. El mockup usa `Zap`

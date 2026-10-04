@@ -3,9 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
-import EmptyState from '@/components/ui/EmptyState'
-import Modal from '@/components/ui/Modal'
-import StatusBadge from '@/components/ui/StatusBadge'
+import DetalleDiaSemanaModal, { textoEventos } from '@/components/ui/DetalleDiaSemanaModal'
 import { sumarDias } from '@/lib/zonaHoraria'
 import type {
   DiaMiSemanaEntrenador,
@@ -35,10 +33,6 @@ function fechaCortaDe(fecha: string): string {
 
 function activosDe(dia: DiaMiSemanaEntrenador): EventoMiSemanaEntrenador[] {
   return dia.eventos.filter((e) => !e.cancelado)
-}
-
-function textoEventos(n: number): string {
-  return `${n} ${n === 1 ? 'evento' : 'eventos'}`
 }
 
 /**
@@ -127,7 +121,7 @@ export default function MiSemanaEntrenador({ semana: semanaInicial, onCargarSema
         )}
       </div>
 
-      {diaAbierto && <DetalleDiaModal dia={diaAbierto} onCerrar={() => setDiaAbierto(null)} />}
+      {diaAbierto && <DetalleDiaSemanaModal dia={diaAbierto} onCerrar={() => setDiaAbierto(null)} />}
     </>
   )
 }
@@ -156,50 +150,5 @@ function TarjetaDia({ dia, onAbrir }: { dia: DiaMiSemanaEntrenador; onAbrir: () 
         <span className={`font-body text-xs ${dia.esHoy ? 'text-club' : 'text-ink'}`}>{textoEventos(activos.length)}</span>
       </span>
     </button>
-  )
-}
-
-function DetalleDiaModal({ dia, onCerrar }: { dia: DiaMiSemanaEntrenador; onCerrar: () => void }) {
-  const titulo = `${NOMBRES_DIA_LARGO[diaSemanaDe(dia.fecha)]} ${fechaCortaDe(dia.fecha)}`
-
-  return (
-    <Modal titulo={titulo} onCerrar={onCerrar} ancho="md">
-      {dia.eventos.length === 0 ? (
-        <EmptyState
-          compacta
-          icono={<CalendarDays size={32} className="text-club" />}
-          titulo="Descanso"
-          descripcion="Sin entrenamientos ni partidos este día."
-        />
-      ) : (
-        <>
-          <p className="pb-3 font-body text-sm text-text-secondary">{textoEventos(activosDe(dia).length)}</p>
-          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
-            {dia.eventos.map((evento, i) => (
-              <FilaEvento key={evento.eventoId ?? `${evento.tipo}-${evento.horaInicio}-${i}`} evento={evento} />
-            ))}
-          </ul>
-        </>
-      )}
-    </Modal>
-  )
-}
-
-function FilaEvento({ evento }: { evento: EventoMiSemanaEntrenador }) {
-  const esPartido = evento.tipo === 'partido'
-
-  return (
-    <li className={`flex items-center gap-3 px-3 py-2.5 ${evento.cancelado ? 'opacity-60' : ''}`}>
-      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${esPartido ? 'bg-competicion' : 'bg-club'}`} aria-hidden="true" />
-      <span className="w-12 shrink-0 font-body text-sm font-semibold text-ink">{evento.horaInicio}</span>
-      <span className="min-w-0 flex-1 font-body text-sm">
-        <span className="font-semibold text-ink">{evento.equipoNombre}</span>
-        <span className="text-text-secondary">
-          {' · '}
-          {esPartido ? `Partido${evento.rival ? ` vs ${evento.rival}` : ''}` : 'Entrenamiento'}
-        </span>
-      </span>
-      {evento.cancelado && <StatusBadge label="Cancelado" tono="error" />}
-    </li>
   )
 }
