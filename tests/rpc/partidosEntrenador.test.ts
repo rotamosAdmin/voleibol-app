@@ -212,6 +212,36 @@ describe('solape de partidos de un mismo entrenador', () => {
     expect(await conflictos(partidoB)).toEqual(['abierta'])
   })
 
+  it('la descripción de la incidencia dice qué entrenador es y la fecha y hora de ambos partidos (feature #617)', async () => {
+    const nombre = `Entrenador 617 ${randomUUID().slice(0, 8)}`
+    const principal = limpieza.usuario(await crearPerfilDePrueba(`entrenador-617-${randomUUID()}@test.local`, { nombre }))
+    const equipoA = await crearEquipo({ principalId: principal })
+    const equipoB = await crearEquipo({ principalId: principal })
+
+    const partidoA = await crearPartido(equipoA, FUTURO)
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H)
+
+    const { rows } = await sql(
+      `select i.partido_id, i.descripcion, eq.nombre as equipo, p.rival
+         from incidencias i
+         join partidos p on p.id = i.partido_id
+         join eventos e on e.id = p.evento_id
+         join equipos eq on eq.id = e.equipo_id
+        where i.partido_id = any($1::uuid[]) and i.tipo = 'conflicto_horario'`,
+      [[partidoA, partidoB]]
+    )
+    const fila = (id: string) => rows.find((r) => r.partido_id === id)
+
+    expect(fila(partidoA).descripcion).toBe(
+      `El entrenador ${nombre} lleva este partido el 08/03/2031 a las 10:00 y tiene otro que se solapa con él ` +
+        `(franja de 2 horas): ${fila(partidoB).equipo} vs ${fila(partidoB).rival} el 08/03/2031 a las 11:00.`
+    )
+    expect(fila(partidoB).descripcion).toBe(
+      `El entrenador ${nombre} lleva este partido el 08/03/2031 a las 11:00 y tiene otro que se solapa con él ` +
+        `(franja de 2 horas): ${fila(partidoA).equipo} vs ${fila(partidoA).rival} el 08/03/2031 a las 10:00.`
+    )
+  })
+
   it('con 2 horas exactas entre inicios no hay solape', async () => {
     const principal = await crearEntrenador()
     const equipoA = await crearEquipo({ principalId: principal })

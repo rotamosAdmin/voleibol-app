@@ -752,7 +752,9 @@ Solape = dos partidos en `pendiente_programacion`/`confirmado`/
 `lib/duracionPartido.ts`). Solo partido contra partido — los entrenamientos
 no intervienen. Cada partido en solape tiene una incidencia
 `conflicto_horario` abierta con `partido_id` (solo se abren para partidos
-futuros); al desaparecer el solape se resuelve sola, marcada como cierre
+futuros; desde la feature #617 la descripción nombra al responsable
+(`personas.nombre`) y da fecha y hora de ambos partidos); al desaparecer el
+solape se resuelve sola, marcada como cierre
 automático (`app.origen_incidencia`, ver `registrar_resolucion_incidencia()`).
 Los emails los envía la aplicación tras el COMMIT
 (`lib/partidos/conflictosPartido.ts`, que identifica las incidencias de la
