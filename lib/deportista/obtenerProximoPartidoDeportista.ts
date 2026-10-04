@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
 export type ProximoPartidoDeportista = {
   id: string
@@ -36,6 +37,13 @@ export type ProximoPartidoDeportista = {
    * `obtenerProximoEntrenamientoDeportista`.
    */
   respuestaActual: { estado: 'confirmado' | 'rechazado'; motivo: string | null } | null
+  /**
+   * Feature #546: si el entrenador ha generado convocatoria, si quien mira
+   * está dentro o fuera — `null` sin convocatoria o si quien mira no es
+   * deportista del equipo (ver `lib/deportista/convocatoria.ts`). Fuera de
+   * convocatoria no puede responder a la asistencia.
+   */
+  convocatoria: EstadoConvocatoria | null
 }
 
 const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
@@ -79,7 +87,8 @@ export async function obtenerProximoPartidoDeportista(
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo, c.tipo_competicion,
          pc.code as proveedor_code,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
+         ${sqlEstadoConvocatoria('coalesce($3::uuid, (select persona_id from usuarios where id = $4))')} as convocatoria
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
@@ -92,7 +101,7 @@ export async function obtenerProximoPartidoDeportista(
          and p.estado <> all($2::text[])
        order by e.fecha_hora asc
        limit 1`,
-      [equipoIds, ESTADOS_EXCLUIDOS]
+      [equipoIds, ESTADOS_EXCLUIDOS, personaDeportistaId ?? null, usuarioId || null]
     )
     if (rows.length === 0) return null
 
@@ -135,6 +144,7 @@ export async function obtenerProximoPartidoDeportista(
       rivalClubIdExterno: p.rival_club_id_externo,
       proveedorCode: p.proveedor_code,
       respuestaActual,
+      convocatoria: p.convocatoria,
     }
   }, usuarioId)
 }

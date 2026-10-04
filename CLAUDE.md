@@ -191,6 +191,12 @@ de un partido (fecha, escudos, Maps, "Información del partido"), extraída
 de `DetalleProximoPartidoModal` y reutilizada tal cual en
 `/entrenador/partido/[id]`.
 
+Y, desde la feature #546 (convocatoria de partido):
+`ConvocatoriaPartidoEntrenador` (`components/entrenador/`) — bloque
+"Convocatoria" del detalle de un próximo partido del Entrenador, como prop
+`pie` de `DetalleProximoPartidoModal` (llega por `pieDetalleProximo` de
+`CalendarioPartidosCard`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -3,10 +3,15 @@
 import { CalendarDays } from 'lucide-react'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import type { ConvocatoriaPartido, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
+import ConvocatoriaPartidoEntrenador from './ConvocatoriaPartidoEntrenador'
 
 type ProximosPartidosEntrenadorProps = {
   /** Calendario completo de todos los equipos del entrenador (`obtenerDashboardEntrenador().proximosPartidos`). */
   partidos: PartidoCalendarioDeportista[]
+  /** Feature #546: Server Actions de la convocatoria (app/entrenador/actions.ts). Sin ellas, el detalle no la muestra. */
+  onCargarConvocatoria?: (partidoId: string) => Promise<ConvocatoriaPartido | null>
+  onGuardarConvocatoria?: (partidoId: string, personaIds: string[]) => Promise<ResultadoGuardarConvocatoria>
 }
 
 /** Filas visibles en la tarjeta (mockup); "Ver todas" muestra el calendario completo. */
@@ -25,8 +30,11 @@ const FILAS_VISIBLES = 2
  * equipo: no consume el filtro compartido de Mis equipos/Asistencia/
  * Clasificación. El detalle de un partido futuro se abre sin "¿Asistirás?"
  * (`sinAsistencia`). Ver docs/DESIGN.md §"ProximosPartidosEntrenador".
+ *
+ * Feature #546: en su lugar, el detalle de un partido futuro lleva la
+ * convocatoria (`ConvocatoriaPartidoEntrenador`), también desde "Ver todas".
  */
-export default function ProximosPartidosEntrenador({ partidos }: ProximosPartidosEntrenadorProps) {
+export default function ProximosPartidosEntrenador({ partidos, onCargarConvocatoria, onGuardarConvocatoria }: ProximosPartidosEntrenadorProps) {
   return (
     <CalendarioPartidosCard
       partidos={partidos}
@@ -35,6 +43,18 @@ export default function ProximosPartidosEntrenador({ partidos }: ProximosPartido
       limite={FILAS_VISIBLES}
       textoVerTodos="Ver todas"
       sinAsistencia
+      pieDetalleProximo={
+        onCargarConvocatoria && onGuardarConvocatoria
+          ? (partido) => (
+              <ConvocatoriaPartidoEntrenador
+                key={partido.id}
+                partidoId={partido.id}
+                onCargar={onCargarConvocatoria}
+                onGuardar={onGuardarConvocatoria}
+              />
+            )
+          : undefined
+      }
     />
   )
 }

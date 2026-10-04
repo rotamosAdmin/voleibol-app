@@ -30,6 +30,7 @@ function partido(id: string, equipoNombre: string, rival: string, diasDesdeHoy: 
     rivalClubIdExterno: null,
     proveedorCode: null,
     respuestaActual: null,
+    convocatoria: null,
     setsFavor: 3,
     setsContra: 1,
     detalleSets: null,

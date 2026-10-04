@@ -116,6 +116,20 @@ export async function registrarRespuestaAsistenciaDeportista(
       return { resultado: { ok: false as const, error: 'No perteneces al equipo de este evento' }, incidenciaParaNotificar: null }
     }
 
+    // Feature #546: en un partido con convocatoria generada, solo responde
+    // quien está convocada — la interfaz ya deshabilita los botones, esto
+    // cubre a quien se la salte.
+    const { rows: fueraDeConvocatoria } = await client.query(
+      `select 1
+         from partidos p
+        where p.evento_id = $1 and p.convocatoria_generada_en is not null
+          and not exists (select 1 from convocatorias_partido cp where cp.partido_id = p.id and cp.deportista_id = $2)`,
+      [eventoId, personaId]
+    )
+    if (fueraDeConvocatoria.length > 0) {
+      return { resultado: { ok: false as const, error: 'No estás en la convocatoria de este partido' }, incidenciaParaNotificar: null }
+    }
+
     const { rows } = await client.query(
       `insert into asistencias_evento (evento_id, deportista_id, estado, motivo, respondido_en, respondido_por)
        values ($1, $2, $3, $4, now(), $5)

@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
+import { sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
 export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   equipoId: string
@@ -116,6 +117,7 @@ async function consultarPartidosCalendario(
     pabellon_direccion: string | null
     asistencia_estado: 'confirmado' | 'rechazado' | 'pendiente' | null
     asistencia_motivo: string | null
+    convocatoria: EstadoConvocatoria | null
   }>(
     `select
        p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
@@ -128,7 +130,8 @@ async function consultarPartidosCalendario(
        c.grupo as competicion_grupo, c.tipo_competicion,
        pc.code as proveedor_code,
        ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
-       ae.estado as asistencia_estado, ae.motivo as asistencia_motivo
+       ae.estado as asistencia_estado, ae.motivo as asistencia_motivo,
+       ${sqlEstadoConvocatoria('coalesce($3::uuid, (select persona_id from usuarios where id = $2))')} as convocatoria
      from partidos p
      join eventos e on e.id = p.evento_id
      join equipos eq on eq.id = e.equipo_id
@@ -170,6 +173,7 @@ async function consultarPartidosCalendario(
       p.asistencia_estado && p.asistencia_estado !== 'pendiente'
         ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }
         : null,
+    convocatoria: p.convocatoria,
     setsFavor: p.sets_favor,
     setsContra: p.sets_contra,
     detalleSets: construirDetalleSets(p),

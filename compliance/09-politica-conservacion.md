@@ -35,7 +35,7 @@ Las actividades A1-A7 son las del
 | Actividad / datos | Uso activo | Bloqueo tras la baja | Fundamento del plazo de bloqueo |
 |-------------------|------------|----------------------|---------------------------------|
 | **A1 · Deportistas**: identificativos, contacto, equipo, posición | Mientras la persona pertenezca al club | **5 años**, después se suprime | Prescripción de las acciones personales (art. 1964.2 Código Civil) |
-| **A1 · Asistencia y convocatorias** (`asistencias_evento`), incluido `motivo` | La temporada en curso y la siguiente | **No se bloquea**: tras ese plazo se anonimiza y se borra `motivo` | Sin obligación legal de conservarla; es histórico deportivo |
+| **A1 · Asistencia y convocatorias** (`asistencias_evento`, `convocatorias_partido`), incluido `motivo` | La temporada en curso y la siguiente | **No se bloquea**: tras ese plazo se anonimiza y se borra `motivo` | Sin obligación legal de conservarla; es histórico deportivo |
 | **A2 · Tutores y familias** | Mientras algún hijo pertenezca al club | **5 años** | Ídem A1 |
 | **A3 · Datos federativos** (DNI, fecha de nacimiento) | Mientras la licencia esté vigente | **5 años** (validar con la normativa federativa) | Ídem A1 y obligaciones federativas |
 | **A4 · Personal técnico**: identificativos, rol, equipos | Mientras colabore con el club | **5 años** | Ídem A1 |

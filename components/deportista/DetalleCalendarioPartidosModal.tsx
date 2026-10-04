@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Hash, MapPin, Shield } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
@@ -23,6 +23,8 @@ type DetalleCalendarioPartidosModalProps = {
   sinAsistencia?: boolean
   /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
   deportistaId?: string
+  /** Feature #546: propagado desde `CalendarioPartidosCard` como `pie` de `DetalleProximoPartidoModal`. */
+  pieDetalleProximo?: (partido: PartidoCalendarioDeportista) => ReactNode
 }
 
 /**
@@ -76,6 +78,7 @@ export default function DetalleCalendarioPartidosModal({
   soloResultados,
   sinAsistencia,
   deportistaId,
+  pieDetalleProximo,
 }: DetalleCalendarioPartidosModalProps) {
   const { fechaISO } = fechaHoyEnZonaClub()
   const [mesActivo, setMesActivo] = useState(fechaISO.slice(0, 7))
@@ -142,6 +145,7 @@ export default function DetalleCalendarioPartidosModal({
             onCerrar={() => setPartidoAbierto(null)}
             sinAsistencia={sinAsistencia}
             deportistaId={deportistaId}
+            pie={pieDetalleProximo?.(partidoAbierto)}
           />
         ) : (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />

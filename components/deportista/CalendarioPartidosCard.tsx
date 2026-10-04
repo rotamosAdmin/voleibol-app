@@ -57,6 +57,12 @@ type CalendarioPartidosCardProps = {
   textoVerTodos?: string
   /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
   deportistaId?: string
+  /**
+   * Feature #546 (`ProximosPartidosEntrenador`): contenido extra del detalle
+   * de un partido futuro abierto `sinAsistencia` — la convocatoria del
+   * entrenador. Se propaga también a "Ver todos".
+   */
+  pieDetalleProximo?: (partido: PartidoCalendarioDeportista) => ReactNode
 }
 
 // Altura aproximada de una fila de una sola línea de detalle (hora/lugar) y
@@ -127,6 +133,7 @@ export default function CalendarioPartidosCard({
   sinAsistencia,
   textoVerTodos = 'Ver todos',
   deportistaId,
+  pieDetalleProximo,
 }: CalendarioPartidosCardProps) {
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [calendarioAbierto, setCalendarioAbierto] = useState(false)
@@ -186,6 +193,7 @@ export default function CalendarioPartidosCard({
             onCerrar={() => setPartidoAbierto(null)}
             sinAsistencia={sinAsistencia}
             deportistaId={deportistaId}
+            pie={pieDetalleProximo?.(partidoAbierto)}
           />
         ) : (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
@@ -198,6 +206,7 @@ export default function CalendarioPartidosCard({
           soloResultados={soloResultados}
           sinAsistencia={sinAsistencia}
           deportistaId={deportistaId}
+          pieDetalleProximo={pieDetalleProximo}
         />
       )}
     </>

@@ -7,6 +7,7 @@ import {
 } from '@/lib/calendario/obtenerEventosSemanaEquipos'
 import type { ProximoEntrenamientoDeportista } from './obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
+import { sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
 export { lunesDeLaSemana }
 
@@ -64,11 +65,14 @@ export async function obtenerMiSemanaDeportista(
 
   const eventoIdsEntrenamiento = [...entrenamientosPorFecha.values()].flat().map((c) => c.eventoId).filter(Boolean) as string[]
   const eventoIdsPartido = [...partidosPorFecha.values()].flat().map((c) => c.eventoId)
-  const respuestasPorEvento = await obtenerRespuestasPorEvento(
-    [...eventoIdsEntrenamiento, ...eventoIdsPartido],
-    usuarioId,
-    personaDeportistaId
-  )
+  const [respuestasPorEvento, convocatoriaPorPartido] = await Promise.all([
+    obtenerRespuestasPorEvento([...eventoIdsEntrenamiento, ...eventoIdsPartido], usuarioId, personaDeportistaId),
+    obtenerConvocatoriaPorPartido(
+      [...partidosPorFecha.values()].flat().map((c) => c.id),
+      usuarioId,
+      personaDeportistaId
+    ),
+  ])
 
   const porHoraInicio = (a: { horaInicio: string }, b: { horaInicio: string }) => a.horaInicio.localeCompare(b.horaInicio)
 
@@ -93,7 +97,11 @@ export async function obtenerMiSemanaDeportista(
         ? { ...quitarCancelado(entrenamientoElegido), respuestaActual: respuestasPorEvento.get(entrenamientoElegido.eventoId ?? '') ?? null }
         : null,
       partidoDetalle: partidoElegido
-        ? { ...quitarCanceladoPartido(partidoElegido), respuestaActual: respuestasPorEvento.get(partidoElegido.eventoId) ?? null }
+        ? {
+            ...quitarCanceladoPartido(partidoElegido),
+            respuestaActual: respuestasPorEvento.get(partidoElegido.eventoId) ?? null,
+            convocatoria: convocatoriaPorPartido.get(partidoElegido.id) ?? null,
+          }
         : null,
     }
   })
@@ -132,5 +140,26 @@ async function obtenerRespuestasPorEvento(
       [idsUnicos, usuarioId, personaDeportistaId ?? null]
     )
     return new Map(rows.map((r: any) => [r.evento_id, { estado: r.estado, motivo: r.motivo }]))
+  }, usuarioId)
+}
+
+/** Feature #546: situación de convocatoria de quien mira en cada partido de la semana (ver `lib/deportista/convocatoria.ts`). */
+async function obtenerConvocatoriaPorPartido(
+  partidoIds: string[],
+  usuarioId: string,
+  personaDeportistaId?: string
+): Promise<Map<string, EstadoConvocatoria | null>> {
+  const idsUnicos = [...new Set(partidoIds)]
+  if (idsUnicos.length === 0 || !usuarioId) return new Map()
+
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ id: string; convocatoria: EstadoConvocatoria | null }>(
+      `select p.id, ${sqlEstadoConvocatoria('coalesce($3::uuid, (select persona_id from usuarios where id = $2))')} as convocatoria
+         from partidos p
+         join eventos e on e.id = p.evento_id
+        where p.id = any($1::uuid[])`,
+      [idsUnicos, usuarioId, personaDeportistaId ?? null]
+    )
+    return new Map(rows.map((r) => [r.id, r.convocatoria]))
   }, usuarioId)
 }

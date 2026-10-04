@@ -71,6 +71,7 @@ const ENTRENAMIENTO_DEMO_BASE = {
   eventoId: 'demo-evento',
   horarioPlanificadoId: 'demo-horario',
   respuestaActual: null,
+  convocatoria: null,
 }
 
 const PARTIDO_DEMO_BASE = {
@@ -99,6 +100,7 @@ const PARTIDO_DEMO_BASE = {
   rivalClubIdExterno: null,
   proveedorCode: null,
   respuestaActual: null,
+  convocatoria: null,
 }
 
 // Semana de ejemplo con los 6 estados posibles de un día (issue #439): solo
@@ -965,6 +967,7 @@ export default function PaginaDesignSystem() {
                 rivalClubIdExterno: null,
                 proveedorCode: null,
                 respuestaActual: { estado: 'rechazado', motivo: 'Lesión de rodilla' },
+                convocatoria: 'en_convocatoria',
               }}
             />
             <ProximoPartidoCard
@@ -995,6 +998,8 @@ export default function PaginaDesignSystem() {
                 rivalClubIdExterno: null,
                 proveedorCode: null,
                 respuestaActual: null,
+                // Feature #546: deportista fuera de la convocatoria del partido.
+                convocatoria: 'fuera_convocatoria',
               }}
             />
           </div>

@@ -26,6 +26,9 @@ export type AsistenciaJugadora = {
  * este evento cuenta como pendiente (no se siembra al crear el evento).
  * `asistencias_evento.deportista_id` referencia `personas(id)` desde la
  * feature #579, así que incluye a los deportistas sin cuenta.
+ *
+ * Feature #546: en un partido con convocatoria generada, solo se listan las
+ * convocadas — quien está fuera no puede responder.
  */
 export async function obtenerAsistenciaEventoEntrenador(usuarioId: string, eventoId: string): Promise<AsistenciaJugadora[] | null> {
   if (!UUID.test(eventoId)) return null
@@ -51,6 +54,10 @@ export async function obtenerAsistenciaEventoEntrenador(usuarioId: string, event
          join personas p on p.id = ej.persona_id
          left join asistencias_evento a on a.deportista_id = ej.persona_id and a.evento_id = $2
         where ej.equipo_id = $1 and ej.fecha_baja is null
+          and not exists (select 1 from partidos pa
+                           where pa.evento_id = $2 and pa.convocatoria_generada_en is not null
+                             and not exists (select 1 from convocatorias_partido cp
+                                              where cp.partido_id = pa.id and cp.deportista_id = ej.persona_id))
         order by p.nombre`,
       [evento[0].equipo_id, eventoId]
     )

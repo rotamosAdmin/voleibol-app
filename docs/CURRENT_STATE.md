@@ -1352,6 +1352,17 @@ por cada hijo cuando la familia tiene varios.
   entrenador y da fecha y hora de ambos partidos (feature #617), y que se
   resuelve sola al desaparecer el solape — ver docs/DATABASE.md "Partidos (feature #587)".
   Varios entrenadores por partido / "Me encargo yo": feature #597
+- Convocatoria (feature #546, opcional): en el dashboard, el detalle de un
+  partido de "Próximos partidos" (también desde "Ver todas") tiene
+  "Generar convocatoria"/"Editar convocatoria" para el entrenador principal
+  o segundo del equipo. Despliega el roster activo con una casilla por
+  deportista (la primera vez, marcadas las que ya confirmaron) y su
+  respuesta. Al guardar, quien queda fuera pierde su respuesta de
+  asistencia y ya no puede responder; no se puede anular, solo editar. La
+  deportista/familia ve "En convocatoria" (verde) o "Fuera de convocatoria"
+  (rojo) en la tarjeta "Próximo partido" y en el detalle, con la asistencia
+  deshabilitada si está fuera. La asistencia del entrenador (resumen de hoy
+  y detalle) cuenta solo a las convocadas. Sin notificaciones
 
 ---
 

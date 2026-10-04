@@ -82,31 +82,6 @@ Completa el único módulo funcional del MVP que todavía no tiene interfaz.
 
 ---
 
-### Convocatoria de partido (Entrenador/Deportista/Familia)
-
-**Prioridad:** Media
-
-**Objetivo**
-
-La issue #356 nombra "Convocatoria" como responsabilidad de pantalla para
-Entrenador (citar deportistas), Deportista y Familia (ver si han sido citados),
-pero no define qué es: no hay tabla, ni campo, ni criterio de quién cita a
-quién ni qué datos guarda. Decisión explícita del usuario al cerrar el
-análisis #356: no abordarla en esa tanda de issues — queda pendiente de su
-propio análisis `analysis/<id>` cuando se defina el alcance (mismo criterio
-que se usó para separar Partidos del resto en el análisis #291).
-
-**Archivos afectados**
-
-- Por determinar en su propio análisis.
-
-**Impacto**
-
-Sin esto, un partido no tiene lista de deportistas citados — ni el entrenador
-puede marcarla ni la familia/deportista puede consultarla.
-
----
-
 ### Desplegar la aplicación en producción
 
 **Prioridad:** Alta

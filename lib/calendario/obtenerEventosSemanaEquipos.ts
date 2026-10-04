@@ -192,6 +192,7 @@ export async function obtenerEventosSemanaEquipos(
       rivalClubIdExterno: p.rival_club_id_externo,
       proveedorCode: p.proveedor_code,
       respuestaActual: null,
+      convocatoria: null,
       cancelado: p.estado === 'cancelado',
     })
     partidosPorFecha.set(fecha, lista)
