@@ -1,8 +1,23 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { AgendaHoyEntrada } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+
+const refresh = vi.fn()
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh, push: vi.fn() }),
+}))
+
+vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+  actualizarResultadoPartidoAction: vi.fn(),
+}))
+
+beforeEach(() => {
+  vi.mocked(actualizarResultadoPartidoAction).mockReset()
+  refresh.mockReset()
+})
 
 function datosPartido(extra: Partial<PartidoCalendarioDeportista> = {}): PartidoCalendarioDeportista {
   return {
@@ -82,6 +97,14 @@ const PARTIDO_CANCELADO: AgendaHoyEntrada = {
   tipo: 'cancelado',
   detalle: 'Partido cancelado',
   partido: datosPartido({ estado: 'cancelado' }),
+}
+
+/** Issue #620: ya empezado (hace una hora), confirmado y de competición sincronizada. */
+const PARTIDO_EN_JUEGO: AgendaHoyEntrada = {
+  ...PARTIDO,
+  id: '6',
+  partido: datosPartido({ id: 'partido-en-juego', fechaHora: new Date(Date.now() - 60 * 60 * 1000).toISOString() }),
+  resultadoSincronizable: true,
 }
 
 const CANCELADO: AgendaHoyEntrada = {
@@ -191,5 +214,63 @@ describe('BloqueHoyEnElClub', () => {
 
     expect(screen.getByText('Sin actividad hoy')).toBeInTheDocument()
     expect(screen.getByText('0 sesiones')).toBeInTheDocument()
+  })
+
+  describe('actualizar resultado (issue #620)', () => {
+    function renderizar(entradas: AgendaHoyEntrada[]) {
+      render(<BloqueHoyEnElClub fechaLarga="Lunes, 22 de septiembre" hrefCuadrante="/admin/cuadrante" entradas={entradas} />)
+    }
+
+    it('un partido ya empezado y sincronizable muestra el icono de actualizar', () => {
+      renderizar([PARTIDO_EN_JUEGO])
+      expect(screen.getByRole('button', { name: 'Actualizar resultado' })).toBeInTheDocument()
+    })
+
+    it.each([
+      ['no sincronizable', { ...PARTIDO_EN_JUEGO, resultadoSincronizable: false }],
+      ['sin dato de sincronizable', { ...PARTIDO_EN_JUEGO, resultadoSincronizable: undefined }],
+      [
+        'aún no empezado',
+        { ...PARTIDO_EN_JUEGO, partido: datosPartido({ fechaHora: new Date(Date.now() + 60 * 60 * 1000).toISOString() }) },
+      ],
+      ['finalizado', { ...PARTIDO_EN_JUEGO, partido: datosPartido({ estado: 'finalizado', fechaHora: '2020-01-01T10:00:00Z' }) }],
+      [
+        'cancelado',
+        { ...PARTIDO_CANCELADO, resultadoSincronizable: true, partido: datosPartido({ estado: 'cancelado', fechaHora: '2020-01-01T10:00:00Z' }) },
+      ],
+    ])('un partido %s no muestra el icono', (_caso, entrada) => {
+      renderizar([entrada as AgendaHoyEntrada])
+      expect(screen.queryByRole('button', { name: 'Actualizar resultado' })).not.toBeInTheDocument()
+    })
+
+    it('al pulsar el icono actualiza ese partido y refresca, sin abrir el detalle', async () => {
+      vi.mocked(actualizarResultadoPartidoAction).mockResolvedValue({ ok: true })
+      renderizar([PARTIDO_EN_JUEGO])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+
+      expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('partido-en-juego')
+      await waitFor(() => expect(refresh).toHaveBeenCalled())
+      expect(screen.queryByText('Información del partido')).not.toBeInTheDocument()
+    })
+
+    it('si falla, muestra el error en el bloque', async () => {
+      vi.mocked(actualizarResultadoPartidoAction).mockResolvedValue({ ok: false, error: 'Espera unos minutos' })
+      renderizar([PARTIDO_EN_JUEGO])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
+      expect(refresh).not.toHaveBeenCalled()
+    })
+
+    it('el resto de la fila sigue abriendo el detalle del partido', () => {
+      renderizar([PARTIDO_EN_JUEGO])
+
+      fireEvent.click(screen.getByRole('button', { name: /Cadete Negro · Partido vs Leganés/ }))
+
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
+      expect(actualizarResultadoPartidoAction).not.toHaveBeenCalled()
+    })
   })
 })

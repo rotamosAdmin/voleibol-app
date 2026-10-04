@@ -1,0 +1,156 @@
+import { randomUUID } from 'node:crypto'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { accionComo } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+// Issue #620: icono "Actualizar resultado" de "Hoy en el club". La
+// sincronización en sí ya la cubre tests/lib/CompetitionService.test.ts;
+// aquí solo qué partidos la admiten y la espera contra abusos. Ningún test
+// debe llamar a la FMVB real: la URL base apunta a un host inexistente y
+// su fetch responde siempre 503 — la sincronización falla, pero deja su
+// fila en `historial_sincronizaciones_competicion`, que es lo que prueba
+// que la acción llegó a delegar en ella.
+const URL_BASE = 'https://fmvb.invalid/api/'
+
+beforeEach(() => {
+  process.env.FMVB_API_BASE_URL = URL_BASE
+  process.env.FMVB_CLUB_ID = '21'
+  const fetchOriginal = globalThis.fetch
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string | URL, init?: RequestInit) =>
+      url.toString().startsWith(URL_BASE) ? new Response('', { status: 503 }) : fetchOriginal(url, init)
+    )
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete process.env.FMVB_API_BASE_URL
+  delete process.env.FMVB_CLUB_ID
+})
+
+async function proveedorId(code: string): Promise<string> {
+  const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', code).single()
+  if (error || !data) throw new Error(`No se pudo obtener el proveedor '${code}' sembrado: ${error?.message}`)
+  return data.id as string
+}
+
+type OpcionesPartido = {
+  fechaHora?: string
+  estado?: string
+  origen?: 'manual' | 'sincronizado'
+  proveedor?: string
+}
+
+/** Por defecto, un partido actualizable: sincronizado de FMVB, de hoy, ya empezado (a medianoche) y confirmado. */
+async function crearPartido(opciones: OpcionesPartido = {}): Promise<{ partidoId: string; competicionId: string }> {
+  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const equipoId = limpieza.equipo(randomUUID())
+  await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
+
+  const { data: competicion, error: errorCompeticion } = await admin
+    .from('competiciones')
+    .insert({
+      equipo_id: equipoId,
+      proveedor_id: await proveedorId(opciones.proveedor ?? 'fmvb'),
+      external_id: randomUUID(),
+      temporada_externa: '2025-2026',
+    })
+    .select('id')
+    .single()
+  if (errorCompeticion || !competicion) throw new Error(`No se pudo crear la competición: ${errorCompeticion?.message}`)
+  const competicionId = limpieza.competicion(competicion.id as string)
+
+  const { data: evento } = await admin
+    .from('eventos')
+    .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: opciones.fechaHora ?? construirFechaHora(hoy, '00:00') })
+    .select('id')
+    .single()
+  const { data: partido, error } = await admin
+    .from('partidos')
+    .insert({
+      evento_id: evento!.id,
+      es_local: true,
+      rival: 'Rival de prueba',
+      estado: opciones.estado ?? 'confirmado',
+      origen: opciones.origen ?? 'sincronizado',
+      competicion_id: competicionId,
+      external_id: randomUUID(),
+    })
+    .select('id')
+    .single()
+  if (error || !partido) throw new Error(`No se pudo crear el partido: ${error?.message}`)
+  return { partidoId: partido.id as string, competicionId }
+}
+
+async function sincronizacionesDe(competicionId: string): Promise<number> {
+  const { count } = await admin
+    .from('historial_sincronizaciones_competicion')
+    .select('id', { count: 'exact', head: true })
+    .eq('competicion_id', competicionId)
+  return count ?? 0
+}
+
+describe('actualizarResultadoPartidoAction', () => {
+  it('un admin resincroniza la competición del partido, y una segunda vez seguida se rechaza por la espera de 5 minutos', async () => {
+    const { partidoId, competicionId } = await crearPartido()
+
+    const primera = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+    expect(primera.ok).toBe(false)
+    if (!primera.ok) expect(primera.error).toMatch(/no se ha podido sincronizar/i)
+    expect(await sincronizacionesDe(competicionId)).toBe(1)
+
+    const segunda = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+    expect(segunda.ok).toBe(false)
+    if (!segunda.ok) expect(segunda.error).toMatch(/menos de 5 minutos/i)
+    expect(await sincronizacionesDe(competicionId)).toBe(1)
+  })
+
+  it('rechaza si la competición se sincronizó hace poco por otra vía (p. ej. el cron)', async () => {
+    const { partidoId, competicionId } = await crearPartido()
+    await admin
+      .from('historial_sincronizaciones_competicion')
+      .insert({ competicion_id: competicionId, proveedor_id: await proveedorId('fmvb'), resultado: 'exito' })
+
+    const resultado = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/menos de 5 minutos/i)
+    expect(await sincronizacionesDe(competicionId)).toBe(1)
+  })
+
+  it('un entrenador (sin permiso de gestión deportiva) no puede', async () => {
+    const { partidoId, competicionId } = await crearPartido()
+
+    const resultado = await accionComo('entrenadorPrincipal', () => actualizarResultadoPartidoAction(partidoId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
+    expect(await sincronizacionesDe(competicionId)).toBe(0)
+  })
+
+  it.each([
+    ['un partido de alta manual', { origen: 'manual' as const }, /no se sincroniza/i],
+    ['un partido de competición manual', { proveedor: 'manual' }, /no se sincroniza/i],
+    ['un partido ya finalizado', { estado: 'finalizado' }, /finalizado o cancelado/i],
+    ['un partido cancelado', { estado: 'cancelado' }, /finalizado o cancelado/i],
+    ['un partido de hoy que aún no ha empezado', { fechaHora: new Date(Date.now() + 60 * 60 * 1000).toISOString() }, /ya ha empezado/i],
+    [
+      'un partido de ayer',
+      { fechaHora: construirFechaHora(sumarDias(fechaHoyEnZonaClub().fechaISO, -1), '12:00') },
+      /de hoy/i,
+    ],
+  ])('rechaza %s sin sincronizar nada', async (_caso, opciones, error) => {
+    const { partidoId, competicionId } = await crearPartido(opciones)
+
+    const resultado = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(error)
+    expect(await sincronizacionesDe(competicionId)).toBe(0)
+  })
+})
