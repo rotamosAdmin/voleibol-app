@@ -33,6 +33,9 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  *   exportar van con `gestionarPersonas`.
  * - `accederEntrenador`/`accederDeportista`/`accederFamilia`: las áreas
  *   propias de cada rol.
+ * - `verContactoDeportistas` (feature #605): la edad y el teléfono del
+ *   tutor de los deportistas de los equipos que entrena (detalle de "Mis
+ *   equipos"); nunca su DNI, fecha de nacimiento completa, dirección ni email.
  *
  * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
  * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
@@ -58,6 +61,7 @@ export type Permiso =
   | 'accederEntrenador'
   | 'accederDeportista'
   | 'accederFamilia'
+  | 'verContactoDeportistas'
 
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   admin: [
@@ -76,7 +80,7 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas'],
   tesorero: [],
   responsable_material: ['accederAdmin', 'verPabellones', 'gestionarBalones', 'accederOperaciones', 'verEstadisticas'],
-  entrenador: ['accederEntrenador'],
+  entrenador: ['accederEntrenador', 'verContactoDeportistas'],
   tutor: ['accederFamilia'],
   deportista: ['accederDeportista'],
 }

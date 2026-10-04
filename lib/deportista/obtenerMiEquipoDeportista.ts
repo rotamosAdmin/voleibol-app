@@ -8,6 +8,19 @@ export type JugadorDeMiEquipo = {
   posiciones: { posicion: string; esPrincipal: boolean }[]
   /** El propio deportista logueado — issue #441, decisión explícita del usuario: se destaca en la tarjeta resumen. Siempre `false` desde el detalle de equipo del entrenador (issue #529). */
   esYo: boolean
+  /**
+   * Solo desde el detalle de equipo del entrenador (feature #605,
+   * `obtenerDetalleEquipoEntrenador`); nunca lo rellena esta función, o una
+   * deportista vería el teléfono de las familias de sus compañeras.
+   */
+  contacto?: ContactoDeportista
+}
+
+export type ContactoDeportista = {
+  /** Años cumplidos; con solo el año de nacimiento, la edad mínima (31/12). `null` sin fecha. */
+  edad: number | null
+  /** Teléfono de cada tutor activo de sus familias, sin nombre ni ningún otro dato del tutor. */
+  telefonosTutores: string[]
 }
 
 export type MiembroCuerpoTecnico = {

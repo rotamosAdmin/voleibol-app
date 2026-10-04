@@ -378,13 +378,18 @@ por un permiso, nunca por un rol (`puede()`, `comprobarPermiso()`,
 | `gestionarAdministradores` | Dar de alta, editar o desactivar a un admin, una secretaria, un director técnico o un responsable de material | ✓ | | | | | | |
 | `suprimirPersonas` | Suprimir (anonimizar y bloquear) los datos de una persona, irreversible (feature #585). Dar de baja y exportar van con `gestionarPersonas` | ✓ | | | | | | |
 | `accederEntrenador` / `accederDeportista` / `accederFamilia` | Área propia del rol | | | | | ✓ | ✓ | ✓ |
+| `verContactoDeportistas` | Edad y teléfono de los tutores de los deportistas de sus equipos, en el detalle de "Mis equipos" (feature #605) | | | | | ✓ | | |
 
 `tesorero` no tiene ningún permiso todavía. El
 director técnico nunca entra en Personas: en las plantillas de equipo ve el
 nombre de los deportistas (dato deportivo, como un entrenador), no su
 contacto ni su DNI. El DNI se muestra enmascarado a todos (`lib/dni.ts`); el
-completo solo viaja al abrir el modal de edición. El entrenador no ve ningún
-dato personal de los deportistas.
+completo solo viaja al abrir el modal de edición. El entrenador (feature
+#605) solo ve, de los deportistas con alta activa en sus equipos, la edad
+(calculada en servidor; la fecha de nacimiento no sale de
+`lib/entrenador/obtenerMisEquiposEntrenador.ts`) y el teléfono de los
+tutores activos de familias activas. Es un filtro de código: el RLS de
+`personas`/`familia_tutores` deja leer el propio club a cualquier usuario.
 
 En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
 `puede_gestionar_personas()` (admin o secretaria) en las policies de

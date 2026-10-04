@@ -754,7 +754,12 @@ solo en `/design-system`), sobre `VentanaEntrenador_Desktop.png`:
   hoy solo abre para admin — decisión explícita del usuario, pendiente del
   rediseño de su visibilidad).
 - Mis equipos, Clasificación y Asistencia del equipo, con el filtro de
-  equipo compartido solo entre ellos.
+  equipo compartido solo entre ellos. En el detalle de cada equipo (`›`),
+  cada jugadora muestra su edad (la mínima si solo se conoce el año) y el
+  teléfono de sus tutores como enlace `tel:` (feature #605, permiso
+  `verContactoDeportistas`); ni DNI, ni fecha de nacimiento, ni dirección,
+  ni email, ni el nombre del tutor. La categoría es la del equipo. La vista
+  Deportista del mismo modal no recibe estos datos.
 - Próximos partidos y Últimos resultados de todos sus equipos.
 - Mi semana a todo el ancho, con cambio de semana sin recargar.
 

@@ -78,3 +78,32 @@ describe('DetalleMiEquipoModal', () => {
     expect(filaPropia).not.toHaveClass('last:pb-0')
   })
 })
+
+// Feature #605: edad y teléfono del tutor, solo cuando llega `contacto`
+// (detalle de equipo del entrenador).
+describe('DetalleMiEquipoModal — contacto (feature #605)', () => {
+  const CON_CONTACTO: MiEquipoDeportista = {
+    ...EQUIPO,
+    jugadores: [
+      { ...EQUIPO.jugadores[1], contacto: { edad: 13, telefonosTutores: ['600111222', '600333444'] } },
+      { ...EQUIPO.jugadores[2], contacto: { edad: null, telefonosTutores: [] } },
+    ],
+  }
+
+  it('muestra la edad y cada teléfono como enlace tel:', () => {
+    render(<DetalleMiEquipoModal equipo={CON_CONTACTO} onCerrar={() => {}} />)
+
+    expect(screen.getByText('13 años')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /600111222/ })).toHaveAttribute('href', 'tel:600111222')
+    expect(screen.getByRole('link', { name: /600333444/ })).toHaveAttribute('href', 'tel:600333444')
+    expect(screen.getByText('Sin teléfono de tutor')).toBeInTheDocument()
+  })
+
+  it('sin `contacto` (vista Deportista) no muestra edad ni teléfonos', () => {
+    render(<DetalleMiEquipoModal equipo={EQUIPO} onCerrar={() => {}} />)
+
+    expect(screen.queryByText(/años/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sin teléfono de tutor')).not.toBeInTheDocument()
+  })
+})

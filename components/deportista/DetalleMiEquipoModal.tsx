@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { Phone } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { POSICIONES } from '@/lib/posicionesDeportista'
-import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
+import type { ContactoDeportista, MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import { EscudoMiEquipo, iniciales } from './MiEquipoCard'
 
 type DetalleMiEquipoModalProps = {
@@ -66,6 +67,9 @@ function combinarPosiciones(posiciones: MiEquipoDeportista['jugadores'][number][
  * (topaba con el borde del círculo en vez de dejar el mismo margen que
  * arriba) — el padding uniforme en todas las filas es el precio a pagar por
  * mantener el resaltado simétrico en cualquier posición.
+ *
+ * Feature #605: abierto desde "Mis equipos" del entrenador, cada jugadora
+ * muestra además su edad y el teléfono de sus tutores (`jugador.contacto`).
  */
 export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEquipoModalProps) {
   const [pestana, setPestana] = useState<Pestana>('jugadores')
@@ -138,9 +142,34 @@ function ListaJugadores({ jugadores }: { jugadores: MiEquipoDeportista['jugadore
             {combinarPosiciones(jugador.posiciones) && (
               <p className="truncate font-body text-xs text-club">{combinarPosiciones(jugador.posiciones)}</p>
             )}
+            {jugador.contacto && <ContactoJugador contacto={jugador.contacto} />}
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * Feature #605: edad y teléfono de los tutores, solo en el detalle de equipo
+ * del entrenador (`contacto` nunca llega a la vista Deportista). Mismo
+ * enlace `tel:` con `Phone` que `DataCard`/`PersonHeader`.
+ */
+function ContactoJugador({ contacto }: { contacto: ContactoDeportista }) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-body text-xs text-text-secondary">
+      {contacto.edad !== null && <span>{contacto.edad} años</span>}
+      {contacto.telefonosTutores.length === 0 ? (
+        <span>Sin teléfono de tutor</span>
+      ) : (
+        contacto.telefonosTutores.map((telefono) => (
+          <a key={telefono} href={`tel:${telefono}`} className="flex items-center gap-1 hover:text-ink">
+            <Phone size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+            <span className="sr-only">Teléfono del tutor: </span>
+            {telefono}
+          </a>
+        ))
+      )}
     </div>
   )
 }
