@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './actions'
+import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './actions'
 import FormularioCierre from './FormularioCierre'
 
 type Cancha = {
@@ -18,7 +18,18 @@ type Cancha = {
   efectivamenteDisponible: boolean
 }
 
-export default function FilaCancha({ cancha, soloLectura = false }: { cancha: Cancha; soloLectura?: boolean }) {
+// `soloLectura` (feature #603): sin ninguna acción. `soloBalones` (feature
+// #604, junto a `soloLectura`): solo "Editar", con el nombre bloqueado —
+// el responsable de material cambia el inventario de balones y nada más.
+export default function FilaCancha({
+  cancha,
+  soloLectura = false,
+  soloBalones = false,
+}: {
+  cancha: Cancha
+  soloLectura?: boolean
+  soloBalones?: boolean
+}) {
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(cancha.nombre)
   const [v4000, setV4000] = useState(String(cancha.balones_v4000))
@@ -49,7 +60,9 @@ export default function FilaCancha({ cancha, soloLectura = false }: { cancha: Ca
     setGuardando(true)
     setError(null)
 
-    const resultado = await actualizarCancha(cancha.id, nombre, Number(v4000) || 0, Number(v5000) || 0)
+    const resultado = soloBalones
+      ? await actualizarBalonesCancha(cancha.id, Number(v4000) || 0, Number(v5000) || 0)
+      : await actualizarCancha(cancha.id, nombre, Number(v4000) || 0, Number(v5000) || 0)
 
     setGuardando(false)
 
@@ -90,8 +103,9 @@ export default function FilaCancha({ cancha, soloLectura = false }: { cancha: Ca
         <input
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
-          autoFocus
-          className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm mb-2 bg-white"
+          autoFocus={!soloBalones}
+          disabled={soloBalones}
+          className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm mb-2 bg-white disabled:opacity-50"
         />
 
         <div className="flex gap-2 mb-2">
@@ -170,6 +184,14 @@ export default function FilaCancha({ cancha, soloLectura = false }: { cancha: Ca
       )}
 
       {error && <p className="text-xs text-danger mt-1">{error}</p>}
+
+      {soloLectura && soloBalones && (
+        <div className="flex items-center gap-3 mt-2">
+          <button onClick={() => setEditando(true)} className="text-xs text-club font-medium hover:underline">
+            Editar balones
+          </button>
+        </div>
+      )}
 
       {!soloLectura && (
         <div className="flex items-center gap-3 mt-2">

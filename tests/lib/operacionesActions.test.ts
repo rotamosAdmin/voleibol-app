@@ -527,3 +527,80 @@ describe('director técnico (feature #603)', () => {
     expect(data).toHaveLength(1)
   })
 })
+
+// Feature #604: el responsable de material, mismo patrón que el director
+// técnico con el área "Material" — más las incidencias de subtipo
+// `material`, que el trigger mete en "Administración".
+describe('responsable de material (feature #604)', () => {
+  async function crearTareaEnArea(area: string): Promise<string> {
+    const { data } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'tarea', area_responsable: area, descripcion: `Tarea de prueba ${randomUUID()}` })
+      .select('id')
+      .single()
+    return limpieza.operacion(data!.id as string)
+  }
+
+  async function crearIncidenciaDeSubtipo(tipo: 'material' | 'red'): Promise<string> {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
+    const { data, error } = await admin
+      .from('incidencias')
+      .insert({ pabellon_id: pabellonId, tipo, descripcion: `Incidencia de ${tipo}` })
+      .select('id, operacion_id')
+      .single()
+    if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
+    limpieza.incidencia(data.id as string)
+    return data.operacion_id as string
+  }
+
+  it('resuelve una tarea del área Material', async () => {
+    const operacionId = await crearTareaEnArea('Material')
+    expect(await accionComo('responsableMaterial', () => actualizarEstadoOperacion(operacionId, 'resuelta'))).toEqual({ ok: true })
+  })
+
+  it('resuelve una incidencia de subtipo material aunque esté en el área Administración', async () => {
+    const operacionId = await crearIncidenciaDeSubtipo('material')
+    const { data } = await admin.from('operaciones').select('area_responsable').eq('id', operacionId).single()
+    expect(data!.area_responsable).toBe('Administración')
+
+    expect(await accionComo('responsableMaterial', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))).toEqual({ ok: true })
+  })
+
+  it('no toca otras incidencias ni las operaciones de Dirección Técnica', async () => {
+    const red = await crearIncidenciaDeSubtipo('red')
+    const tecnica = await crearTareaEnArea('Dirección Técnica')
+
+    expect(await accionComo('responsableMaterial', () => actualizarEstadoIncidencia(red, 'resuelta'))).toEqual({
+      ok: false,
+      error: 'No tienes permiso para hacer esto.',
+    })
+    expect(await accionComo('responsableMaterial', () => actualizarEstadoOperacion(tecnica, 'resuelta'))).toEqual({
+      ok: false,
+      error: 'No tienes permiso para hacer esto.',
+    })
+  })
+
+  it('el director técnico no ve las incidencias de material', async () => {
+    const operacionId = await crearIncidenciaDeSubtipo('material')
+    expect(await accionComo('directorTecnico', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))).toEqual({
+      ok: false,
+      error: 'No tienes permiso para hacer esto.',
+    })
+  })
+
+  it('ve una operación asignada a un responsable de material', async () => {
+    const operacionId = await crearTareaEnArea('Mantenimiento')
+    const responsableId = await idPerfilPorEmail('responsable-material@test.local')
+    await admin.from('operaciones').update({ responsable_id: responsableId }).eq('id', operacionId)
+
+    expect(await accionComo('responsableMaterial', () => actualizarEstadoOperacion(operacionId, 'resuelta'))).toEqual({ ok: true })
+  })
+
+  it('no elimina operaciones, ni siquiera las de su área', async () => {
+    const operacionId = await crearTareaEnArea('Material')
+    const resultado = await accionComo('responsableMaterial', () => eliminarOperacionesEnMasa([operacionId]))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+  })
+})

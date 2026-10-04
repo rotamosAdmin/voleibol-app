@@ -8,13 +8,14 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
-type RolAlta = 'entrenador' | 'admin' | 'secretaria' | 'director_tecnico'
+type RolAlta = 'entrenador' | 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material'
 
 const ETIQUETA_ROL: Record<RolAlta, string> = {
   entrenador: 'entrenador',
   admin: 'administrador',
   secretaria: 'secretario/a',
   director_tecnico: 'director/a técnico/a',
+  responsable_material: 'responsable de material',
 }
 
 /**
@@ -103,6 +104,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
               { id: 'admin', etiqueta: 'Administrador' },
               { id: 'secretaria', etiqueta: 'Secretaría' },
               { id: 'director_tecnico', etiqueta: 'Director técnico' },
+              { id: 'responsable_material', etiqueta: 'Material' },
             ]}
           />
         </div>

@@ -10,10 +10,11 @@ import {
 } from '@/lib/auth/altaUsuario'
 
 const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre, email o nombre de usuario. Usa otros distintos.'
-// `secretaria` desde la feature #581; `director_tecnico`, desde la #603. Dar
-// de alta un rol de Administración (admin, secretaria, director técnico)
+// `secretaria` desde la feature #581; `director_tecnico`, desde la #603;
+// `responsable_material`, desde la #604. Dar de alta un rol de
+// Administración (admin, secretaria, director técnico, responsable de material)
 // exige `gestionarAdministradores`; un entrenador, `gestionarPersonas`.
-const ROLES_VALIDOS = ['admin', 'secretaria', 'director_tecnico', 'entrenador'] as const
+const ROLES_VALIDOS = ['admin', 'secretaria', 'director_tecnico', 'responsable_material', 'entrenador'] as const
 type Rol = (typeof ROLES_VALIDOS)[number]
 
 export async function POST(peticion: Request) {

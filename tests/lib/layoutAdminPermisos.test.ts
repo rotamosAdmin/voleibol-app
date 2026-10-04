@@ -48,6 +48,22 @@ describe('LayoutAdmin', () => {
     expect(contieneTexto(elemento, '/admin/personas')).toBe(false)
   })
 
+  it('un responsable de material ve Pabellones, Operaciones, Estadísticas y Privacidad (feature #604)', async () => {
+    const elemento = await accionComo('responsableMaterial', () => LayoutAdmin({ children: null }))
+
+    for (const ruta of ['/admin/pabellones', '/admin/operaciones', '/admin/estadisticas', '/privacidad']) {
+      expect(contieneTexto(elemento, ruta)).toBe(true)
+    }
+    for (const ruta of ['Resumen', '/admin/temporadas', '/admin/cuadrante', '/admin/personas', '/admin/reasignaciones', '/admin/mas']) {
+      expect(contieneTexto(elemento, ruta)).toBe(false)
+    }
+  })
+
+  it('un director técnico no tiene tabs de móvil duplicadas con "Más" (feature #604)', async () => {
+    const elemento = (await accionComo('directorTecnico', () => LayoutAdmin({ children: null }))) as { props: { tabsMobile: { href: string }[] } }
+    expect(elemento.props.tabsMobile.map((tab) => tab.href)).toEqual(['/admin', '/admin/temporadas', '/admin/mas'])
+  })
+
   it('un entrenador no entra en Administración', async () => {
     expect(await capturarRedirect(() => accionComo('entrenadorPrincipal', () => LayoutAdmin({ children: null })))).toBe('/')
   })
@@ -58,6 +74,7 @@ describe('PaginaInicio (aterrizaje)', () => {
     ['admin', '/admin'],
     ['secretaria', '/admin/personas'],
     ['directorTecnico', '/admin'],
+    ['responsableMaterial', '/admin/operaciones'],
     ['entrenadorPrincipal', '/entrenador'],
   ] as const)('%s aterriza en %s', async (usuario, ruta) => {
     expect(await capturarRedirect(() => accionComo(usuario, () => PaginaInicio()))).toBe(ruta)

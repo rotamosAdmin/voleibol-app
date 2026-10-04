@@ -35,15 +35,18 @@ type Pabellon = {
 }
 
 // `soloLectura` (feature #603): el director técnico ve pabellones y canchas
-// sin ninguna acción de edición.
+// sin ninguna acción de edición. `soloBalones` (feature #604): el
+// responsable de material, igual, pero edita los balones de cada cancha.
 export default function FilaPabellon({
   pabellon,
   proveedores,
   soloLectura = false,
+  soloBalones = false,
 }: {
   pabellon: Pabellon
   proveedores: ProveedorFederacionOpcion[]
   soloLectura?: boolean
+  soloBalones?: boolean
 }) {
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(pabellon.nombre)
@@ -244,7 +247,7 @@ export default function FilaPabellon({
 
       <div className="flex flex-wrap gap-4 mt-2">
         {pabellon.canchas.map((cancha) => (
-          <FilaCancha key={cancha.id} cancha={cancha} soloLectura={soloLectura} />
+          <FilaCancha key={cancha.id} cancha={cancha} soloLectura={soloLectura} soloBalones={soloBalones} />
         ))}
       </div>
 

@@ -6,6 +6,7 @@ import {
   borrarPabellon,
   crearCancha,
   actualizarCancha,
+  actualizarBalonesCancha,
   borrarCancha,
   cerrarPabellon,
   reabrirPabellon,
@@ -237,6 +238,32 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
 
     const { data: sigueAhi } = await admin.from('canchas').select('nombre').eq('id', canchaId).single()
     expect(sigueAhi?.nombre).toBe(nombre)
+  })
+})
+
+// Feature #604: el responsable de material edita solo los balones de cada
+// cancha (`gestionarBalones`); nombre, cierres y borrado, solo el admin.
+describe('actualizarBalonesCancha', () => {
+  it('un responsable de material cambia los balones, pero no el nombre ni nada más', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId, nombre } = await crearCanchaDePrueba(pabellonId)
+
+    expect(await accionComo('responsableMaterial', () => actualizarBalonesCancha(canchaId, 7, 3))).toEqual({ ok: true })
+    const { data } = await admin.from('canchas').select('nombre, balones_v4000, balones_v5000').eq('id', canchaId).single()
+    expect(data).toEqual({ nombre, balones_v4000: 7, balones_v5000: 3 })
+
+    const renombrada = await accionComo('responsableMaterial', () => actualizarCancha(canchaId, 'Otro nombre', 1, 1))
+    expect(renombrada.ok).toBe(false)
+    expect((await accionComo('responsableMaterial', () => borrarCancha(canchaId, nombre))).ok).toBe(false)
+    expect((await accionComo('responsableMaterial', () => crearPabellon(`Intruso ${randomUUID()}`, '', []))).ok).toBe(false)
+  })
+
+  it.each(['directorTecnico', 'secretaria', 'entrenadorPrincipal'] as const)('%s no puede cambiar los balones', async (usuario) => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+
+    const resultado = await accionComo(usuario, () => actualizarBalonesCancha(canchaId, 99, 99))
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para editar los balones.' })
   })
 })
 

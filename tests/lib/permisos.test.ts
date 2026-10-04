@@ -32,6 +32,8 @@ describe('matriz de permisos (feature #581)', () => {
         'gestionarDeportivo',
         'verPabellones',
         'accederOperaciones',
+        'gestionarBalones',
+        'verEstadisticas',
         'gestionarClub',
         'gestionarPersonas',
         'gestionarAdministradores',
@@ -42,8 +44,8 @@ describe('matriz de permisos (feature #581)', () => {
     ['entrenador', ['accederEntrenador']],
     ['deportista', ['accederDeportista']],
     ['tutor', ['accederFamilia']],
-    ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones']],
-    ['responsable_material', []],
+    ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas']],
+    ['responsable_material', ['accederAdmin', 'verPabellones', 'gestionarBalones', 'accederOperaciones', 'verEstadisticas']],
     ['tesorero', []],
   ])('%s tiene exactamente %j', (rol, permisos) => {
     expect([...PERMISOS_POR_ROL[rol]].sort()).toEqual([...permisos].sort())
@@ -65,6 +67,16 @@ describe('matriz de permisos (feature #581)', () => {
     expect(puede(director, 'gestionarPersonas')).toBe(false)
   })
 
+  it('el responsable de material gestiona balones, pero nada deportivo, del club ni de personas (feature #604)', () => {
+    const material = identidadCon(['responsable_material'])
+    expect(puede(material, 'gestionarBalones')).toBe(true)
+    expect(puede(material, 'verEstadisticas')).toBe(true)
+    expect(puede(material, 'accederOperaciones')).toBe(true)
+    expect(puede(material, 'gestionarDeportivo')).toBe(false)
+    expect(puede(material, 'gestionarClub')).toBe(false)
+    expect(puede(material, 'gestionarPersonas')).toBe(false)
+  })
+
   it('con varios roles se suman los permisos', () => {
     expect(tienePermiso(['secretaria', 'tutor'], 'accederFamilia')).toBe(true)
     expect(tienePermiso(['secretaria', 'tutor'], 'gestionarPersonas')).toBe(true)
@@ -74,8 +86,8 @@ describe('matriz de permisos (feature #581)', () => {
     expect(puede(null, 'accederAdmin')).toBe(false)
   })
 
-  it('los roles de administración son admin, secretaria y director técnico', () => {
-    expect([...ROLES_DE_ADMINISTRACION].sort()).toEqual(['admin', 'director_tecnico', 'secretaria'])
+  it('los roles de administración son admin, secretaria, director técnico y responsable de material', () => {
+    expect([...ROLES_DE_ADMINISTRACION].sort()).toEqual(['admin', 'director_tecnico', 'responsable_material', 'secretaria'])
   })
 })
 
@@ -85,6 +97,9 @@ describe('rutaInicial', () => {
     [['secretaria'], '/admin/personas'],
     [['director_tecnico'], '/admin'],
     [['director_tecnico', 'entrenador'], '/admin'],
+    [['responsable_material'], '/admin/operaciones'],
+    [['responsable_material', 'entrenador'], '/admin/operaciones'],
+    [['responsable_material', 'director_tecnico'], '/admin'],
     [['entrenador'], '/entrenador'],
     [['deportista'], '/deportista'],
     [['tutor'], '/familia'],

@@ -36,8 +36,11 @@ type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devu
 export default async function PaginaPabellones() {
   // Feature #603: el director técnico (`verPabellones` sin `gestionarClub`)
   // los ve en solo lectura; las actions siguen pidiendo `gestionarClub`.
+  // Feature #604: el responsable de material (`gestionarBalones`) edita
+  // además el inventario de balones de cada cancha, y nada más.
   const identidad = await exigirPermiso('verPabellones')
   const soloLectura = !puede(identidad, 'gestionarClub')
+  const soloBalones = soloLectura && puede(identidad, 'gestionarBalones')
   const usuarioId = await obtenerUsuarioActual()
 
   const { pabellones, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
@@ -173,7 +176,7 @@ export default async function PaginaPabellones() {
         )}
 
         {pabellonesConDisponibles.map((pabellon) => (
-          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} soloLectura={soloLectura} />
+          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} soloLectura={soloLectura} soloBalones={soloBalones} />
         ))}
       </div>
     </div>

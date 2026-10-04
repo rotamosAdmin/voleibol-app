@@ -128,7 +128,7 @@ describe('POST /api/entrenadores', () => {
     expect(perfil).not.toBeNull()
   })
 
-  it.each(['admin', 'secretaria', 'director_tecnico'])('una secretaria NO puede dar de alta el rol "%s"', async (rol) => {
+  it.each(['admin', 'secretaria', 'director_tecnico', 'responsable_material'])('una secretaria NO puede dar de alta el rol "%s"', async (rol) => {
     const email = `otro-${randomUUID()}@test.local`
     const response = await peticionComo('secretaria', POST, {
       method: 'POST',
@@ -154,6 +154,22 @@ describe('POST /api/entrenadores', () => {
     const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', perfil!.persona_id)
     expect(roles?.map((r) => r.rol)).toEqual(['secretaria'])
     expect(sendMail.mock.calls[0][0].text).toMatch(/secretario\/a/)
+  })
+
+  // Feature #604.
+  it('un admin puede dar de alta a un responsable de material', async () => {
+    const email = `nuevo-material-${randomUUID()}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Responsable de material de prueba ${randomUUID()}`, email, rol: 'responsable_material' },
+    })
+
+    const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    expect(response.status).toBe(200)
+    const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', perfil!.persona_id)
+    expect(roles?.map((r) => r.rol)).toEqual(['responsable_material'])
+    expect(sendMail.mock.calls[0][0].text).toMatch(/responsable de material/)
   })
 
   // Feature #603.

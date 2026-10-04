@@ -171,6 +171,30 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
   }
 }
 
+/**
+ * Solo el inventario de balones de una cancha (feature #604): lo que el
+ * responsable de material puede editar en Pabellones (`gestionarBalones`).
+ * Nombre, cierres y borrado siguen con `gestionarClub` (`actualizarCancha`).
+ */
+export async function actualizarBalonesCancha(id: string, balonesV4000: number, balonesV5000: number): Promise<ResultadoPabellones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const puedeEditar = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarBalones'))) return false
+
+      await client.query('update canchas set balones_v4000 = $1, balones_v5000 = $2 where id = $3', [balonesV4000, balonesV5000, id])
+      return true
+    }, usuarioId)
+
+    if (!puedeEditar) return { ok: false, error: 'No tienes permiso para editar los balones.' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
+  }
+}
+
 export async function actualizarCancha(
   id: string,
   nombre: string,

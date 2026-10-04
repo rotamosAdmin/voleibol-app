@@ -354,10 +354,10 @@ vez) sin duplicarse — desde la issue #304, `/admin/personas` permite añadir
 un rol adicional a una persona ya existente (p. ej. fichar como deportista a un
 tutor, o vincular como tutor a un deportista) en vez de crear siempre una
 persona/usuario nueva. Hoy `admin`, `secretaria` (feature #581),
-`director_tecnico` (feature #603), `entrenador`, `deportista` (issue #250) y
-`tutor` (issue #251) tienen usuario/login y pantallas propias; `tesorero` y
-`responsable_material` siguen catalogados como roles asignables pero sin
-ninguna pantalla ni permiso todavía.
+`director_tecnico` (feature #603), `responsable_material` (feature #604),
+`entrenador`, `deportista` (issue #250) y `tutor` (issue #251) tienen
+usuario/login y pantallas propias; `tesorero` sigue catalogado como rol
+asignable pero sin ninguna pantalla ni permiso todavía.
 
 ### Matriz de permisos (feature #581)
 
@@ -365,19 +365,21 @@ Fuente única: `PERMISOS_POR_ROL` en `lib/auth/permisos.ts`. El código pregunta
 por un permiso, nunca por un rol (`puede()`, `comprobarPermiso()`,
 `exigirPermiso()`).
 
-| Permiso | Qué cubre | admin | secretaria | director_tecnico | entrenador | deportista | tutor |
-|---|---|---|---|---|---|---|---|
-| `accederAdmin` | Entrar en `/admin` (menú filtrado por permiso) | ✓ | ✓ | ✓ | | | |
-| `gestionarDeportivo` | Lo deportivo de `/admin` (feature #603): resumen, temporadas (equipos, plantillas, horarios, partidos, competiciones), cuadrante e importar/exportar horarios, reasignaciones, estadísticas | ✓ | | ✓ | | | |
-| `verPabellones` | Admin › Pabellones y canchas en solo lectura (feature #603) | ✓ | | ✓ | | | |
-| `accederOperaciones` | Admin › Operaciones: resolver, reabrir, reasignar y crear tareas (feature #603). Sin `gestionarClub`, solo las que le afectan: área "Dirección Técnica", asignadas a un director técnico o abiertas por uno (`lib/operaciones/visibilidad.ts`) | ✓ | | ✓ | | | |
-| `gestionarClub` | Lo que queda solo para el admin fuera de Personas: editar pabellones, canchas y cierres; ver todas las operaciones, eliminarlas y configurar las alertas | ✓ | | | | | |
-| `gestionarPersonas` | Admin › Personas: contacto, DNI, altas, edición, invitaciones, familias | ✓ | ✓ | | | | |
-| `gestionarAdministradores` | Dar de alta, editar o desactivar a un admin, una secretaria o un director técnico | ✓ | | | | | |
-| `suprimirPersonas` | Suprimir (anonimizar y bloquear) los datos de una persona, irreversible (feature #585). Dar de baja y exportar van con `gestionarPersonas` | ✓ | | | | | |
-| `accederEntrenador` / `accederDeportista` / `accederFamilia` | Área propia del rol | | | | ✓ | ✓ | ✓ |
+| Permiso | Qué cubre | admin | secretaria | director_tecnico | responsable_material | entrenador | deportista | tutor |
+|---|---|---|---|---|---|---|---|---|
+| `accederAdmin` | Entrar en `/admin` (menú filtrado por permiso) | ✓ | ✓ | ✓ | ✓ | | | |
+| `gestionarDeportivo` | Lo deportivo de `/admin` (feature #603): resumen, temporadas (equipos, plantillas, horarios, partidos, competiciones), cuadrante e importar/exportar horarios, reasignaciones | ✓ | | ✓ | | | | |
+| `verPabellones` | Admin › Pabellones y canchas en solo lectura (feature #603) | ✓ | | ✓ | ✓ | | | |
+| `gestionarBalones` | Editar el inventario de balones V4000/V5000 de cada cancha en Pabellones (feature #604) | ✓ | | | ✓ | | | |
+| `verEstadisticas` | Admin › Estadísticas, en solo lectura (feature #604; antes iba con `gestionarDeportivo`) | ✓ | | ✓ | ✓ | | | |
+| `accederOperaciones` | Admin › Operaciones: resolver, reabrir, reasignar y crear tareas (feature #603). Sin `gestionarClub`, solo las del ámbito de sus roles (`lib/operaciones/visibilidad.ts`): director técnico, área "Dirección Técnica"; responsable de material (feature #604), área "Material" e incidencias de subtipo `material`; en ambos, también las asignadas a alguien de ese rol o abiertas por alguien de ese rol | ✓ | | ✓ | ✓ | | | |
+| `gestionarClub` | Lo que queda solo para el admin fuera de Personas: editar pabellones, canchas y cierres; ver todas las operaciones, eliminarlas y configurar las alertas | ✓ | | | | | | |
+| `gestionarPersonas` | Admin › Personas: contacto, DNI, altas, edición, invitaciones, familias | ✓ | ✓ | | | | | |
+| `gestionarAdministradores` | Dar de alta, editar o desactivar a un admin, una secretaria, un director técnico o un responsable de material | ✓ | | | | | | |
+| `suprimirPersonas` | Suprimir (anonimizar y bloquear) los datos de una persona, irreversible (feature #585). Dar de baja y exportar van con `gestionarPersonas` | ✓ | | | | | | |
+| `accederEntrenador` / `accederDeportista` / `accederFamilia` | Área propia del rol | | | | | ✓ | ✓ | ✓ |
 
-`responsable_material` y `tesorero` no tienen ningún permiso todavía. El
+`tesorero` no tiene ningún permiso todavía. El
 director técnico nunca entra en Personas: en las plantillas de equipo ve el
 nombre de los deportistas (dato deportivo, como un entrenador), no su
 contacto ni su DNI. El DNI se muestra enmascarado a todos (`lib/dni.ts`); el
@@ -388,10 +390,13 @@ En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
 `puede_gestionar_personas()` (admin o secretaria) en las policies de
 `personas`, `datos_federativos_persona` (#582), `usuarios`, `persona_roles`,
 `familias`, `familia_tutores` y `familiares_deportista`; en `persona_roles`, la secretaria no puede escribir
-filas `admin`/`secretaria`/`director_tecnico` (este último, feature #603).
+filas `admin`/`secretaria`/`director_tecnico`/`responsable_material`
+(features #603 y #604).
 `puede_gestionar_deportivo()` (admin o director técnico, feature #603,
 `gestionarDeportivo`) es la comprobación de las funciones `SECURITY DEFINER`
-de las pantallas deportivas (ver "Funciones"). Desde la feature #583 se aplican de verdad, y
+de las pantallas deportivas (ver "Funciones"); `puede_ver_estadisticas()`
+(admin, director técnico o responsable de material, feature #604,
+`verEstadisticas`), la de `estadisticas_entrenadores()`. Desde la feature #583 se aplican de verdad, y
 además por club (ver "Row Level Security"); el código sigue comprobando
 los permisos por su cuenta.
 
@@ -413,6 +418,18 @@ tareas, solo sobre las que le afectan (área "Dirección Técnica", asignadas
 a un director técnico o abiertas por uno). No entra en Personas, no elimina
 operaciones ni configura alertas. Lo da de alta un admin
 (`FormularioEntrenador`, rol "Director técnico").
+
+### Responsable de material
+
+Puede (feature #604): consultar pabellones y canchas y editar solo el
+inventario de balones V4000/V5000 de cada cancha; consultar Estadísticas;
+y, en Operaciones, resolver, reabrir, reasignar y crear tareas, solo sobre
+las de su ámbito (área "Material", incidencias de subtipo `material` —que
+el trigger crea en "Administración"—, asignadas a un responsable de
+material o abiertas por uno). No entra en Personas, Temporadas, Cuadrante,
+Reasignaciones ni Resumen; no elimina operaciones ni configura alertas.
+Aterriza en `/admin/operaciones`. Lo da de alta un admin
+(`FormularioEntrenador`, rol "Material").
 
 ### Admin
 
@@ -755,13 +772,25 @@ Sustituye a `es_admin()` en la comprobación de permisos de
 `borrar_horario_planificado`, `cancelar_entrenamiento`,
 `cancelar_ocurrencia_horario`, `comprobar_reasignacion_sesion_planificada_hoy`,
 `deshacer_cancelacion_entrenamiento`, `deshacer_cancelacion_ocurrencia`,
-`estadisticas_entrenadores`, `reasignar_partido`, `reasignar_sesion` y
+`estadisticas_entrenadores` (desde la feature #604,
+`puede_ver_estadisticas()`), `reasignar_partido`, `reasignar_sesion` y
 `sincronizar_entrenador_sesion_planificada_hoy` (migración
 `1791101383764_603-director-tecnico`); el resto de cada cuerpo, y sus
 mensajes de error, no cambian. Siguen con `es_admin()`:
 `equipos_sesiones_afectados_por_cierre()` (cierre de pabellones, que el
 director técnico solo consulta), `suprimir_persona()` y
 `puede_reportar_incidencia()`. Sin `EXECUTE` para `anon`/`authenticated`.
+
+## Permiso de estadísticas (feature #604)
+
+| Función | Responsabilidad |
+|---|---|
+| puede_ver_estadisticas | `true` si el usuario actual es admin, director técnico o responsable de material (`verEstadisticas`) |
+
+Sustituye a `puede_gestionar_deportivo()` en la comprobación de
+`estadisticas_entrenadores()` (migración
+`1791107072170_604-responsable-material`); el resto del cuerpo y su mensaje
+de error no cambian. Sin `EXECUTE` para `anon`/`authenticated`.
 
 ---
 

@@ -22,8 +22,9 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * viable hoy para recalcularla.
  */
 export default async function PaginaOperaciones({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
-  // Feature #603: el director técnico entra con `accederOperaciones` y solo
-  // ve las operaciones que le afectan (lib/operaciones/visibilidad.ts).
+  // Feature #603/#604: el director técnico y el responsable de material
+  // entran con `accederOperaciones` y solo ven las operaciones que les
+  // afectan (lib/operaciones/visibilidad.ts).
   const identidad = await exigirPermiso('accederOperaciones')
   const puedeAdministrar = puede(identidad, 'gestionarClub')
   const { tipo } = await searchParams
@@ -122,13 +123,14 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
         })
 
         // El selector de responsable ofrece las personas con acceso real a
-        // la bandeja: admins y, desde la feature #603, directores técnicos
-        // (una operación asignada a uno pasa a ser visible para todos ellos).
+        // la bandeja: admins y, desde la feature #603, directores técnicos y,
+        // desde la #604, responsables de material (una operación asignada a
+        // uno pasa a ser visible para todos los de su rol).
         const { rows: responsablesRows } = await client.query<ResponsableDisponible>(
           `select distinct u.id, p.nombre
              from usuarios u
              join personas p on p.id = u.persona_id
-             join persona_roles pr on pr.persona_id = p.id and pr.rol in ('admin', 'director_tecnico')
+             join persona_roles pr on pr.persona_id = p.id and pr.rol in ('admin', 'director_tecnico', 'responsable_material')
             order by p.nombre`
         )
 

@@ -15,6 +15,8 @@ export const USUARIOS_PRUEBA = {
   secretaria: { email: 'secretaria@test.local', password: 'Test1234!' },
   // Feature #603: lo deportivo de Admin, sin Personas (lib/auth/permisos.ts).
   directorTecnico: { email: 'director-tecnico@test.local', password: 'Test1234!' },
+  // Feature #604: balones, estadísticas e incidencias de material.
+  responsableMaterial: { email: 'responsable-material@test.local', password: 'Test1234!' },
   entrenadorPrincipal: { email: 'principal@test.local', password: 'Test1234!' },
   entrenadorSecundario: { email: 'secundario@test.local', password: 'Test1234!' },
   entrenadorAjeno: { email: 'ajeno@test.local', password: 'Test1234!' },
@@ -91,7 +93,7 @@ export async function borrarUsuarioDePrueba(id: string): Promise<void> {
  */
 export async function crearPerfilDePrueba(
   email: string,
-  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'secretaria' | 'director_tecnico' | 'entrenador' | 'deportista' | 'tutor' } = {}
+  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador' | 'deportista' | 'tutor' } = {}
 ): Promise<string> {
   const nombre = opciones.nombre ?? email
   const activo = opciones.activo ?? true
@@ -128,7 +130,13 @@ export async function crearUsuariosDePrueba() {
   await conTransaccionPropietario(async (client) => {
     for (const [clave, datos] of Object.entries(USUARIOS_PRUEBA)) {
       const rol =
-        clave === 'admin' || clave === 'secretaria' ? clave : clave === 'directorTecnico' ? 'director_tecnico' : 'entrenador'
+        clave === 'admin' || clave === 'secretaria'
+          ? clave
+          : clave === 'directorTecnico'
+            ? 'director_tecnico'
+            : clave === 'responsableMaterial'
+              ? 'responsable_material'
+              : 'entrenador'
       const passwordHash = hashContrasena(datos.password)
 
       const { rows } = await client.query<{ id: string; persona_id: string }>(

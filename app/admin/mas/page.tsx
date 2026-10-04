@@ -45,6 +45,7 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     titulo: 'Estadísticas',
     descripcion: 'Datos de actividad del club',
     icon: <BarChart3 size={20} strokeWidth={1.75} />,
+    permiso: 'verEstadisticas',
   },
   {
     href: '/privacidad',

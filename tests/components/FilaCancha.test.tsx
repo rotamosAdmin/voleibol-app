@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaCancha from '@/app/admin/pabellones/FilaCancha'
-import { actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from '@/app/admin/pabellones/actions'
+import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from '@/app/admin/pabellones/actions'
 import { inputJuntoAEtiqueta, textareaJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/app/admin/pabellones/actions', () => ({
+  actualizarBalonesCancha: vi.fn(),
   actualizarCancha: vi.fn(),
   borrarCancha: vi.fn(),
   cerrarCancha: vi.fn(),
@@ -161,5 +162,25 @@ describe('FilaCancha en solo lectura (feature #603)', () => {
     expect(screen.getByText('Pista 1')).toBeInTheDocument()
     expect(screen.getByText(/V4000: 8 disponibles/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})
+
+describe('FilaCancha solo balones (feature #604)', () => {
+  it('solo ofrece "Editar balones", con el nombre bloqueado, y guarda con actualizarBalonesCancha', async () => {
+    vi.mocked(actualizarBalonesCancha).mockReset().mockResolvedValue({ ok: true })
+    vi.mocked(actualizarCancha).mockReset()
+    const usuario = userEvent.setup()
+    render(<FilaCancha cancha={crearCancha()} soloLectura soloBalones />)
+
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    await usuario.click(screen.getByRole('button', { name: 'Editar balones' }))
+
+    expect(inputJuntoAEtiqueta('Nombre de la cancha')).toBeDisabled()
+    await usuario.clear(inputJuntoAEtiqueta('Balones V4000'))
+    await usuario.type(inputJuntoAEtiqueta('Balones V4000'), '12')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarBalonesCancha).toHaveBeenCalledWith('cancha-1', 12, 0)
+    expect(actualizarCancha).not.toHaveBeenCalled()
   })
 })

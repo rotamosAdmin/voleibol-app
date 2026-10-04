@@ -413,13 +413,13 @@ Que la política de conservación describa exactamente lo que hace la app
 
 ## Prioridad baja
 
-### Avisar por email al director técnico de las operaciones de su área
+### Avisar por email al director técnico y al responsable de material de las operaciones de su área
 
 **Prioridad:** Baja
 
 **Objetivo**
 
-Desde la feature #603 el director técnico gestiona en la bandeja las operaciones de "Dirección Técnica", las asignadas a un director técnico y las que abrió uno, pero los avisos por email de incidencias (`notificarIncidencia`) solo llegan a los admins. Decidir si deben llegarle también los de esas operaciones.
+Desde la feature #603 el director técnico gestiona en la bandeja las operaciones de "Dirección Técnica", las asignadas a un director técnico y las que abrió uno; desde la #604, el responsable de material, las de "Material" y las incidencias de subtipo material. Pero los avisos por email de incidencias (`notificarIncidencia`) solo llegan a los admins. Decidir si deben llegarles también los de su ámbito (sobre todo las incidencias de material).
 
 **Archivos afectados**
 
@@ -428,7 +428,7 @@ Desde la feature #603 el director técnico gestiona en la bandeja las operacione
 
 **Impacto**
 
-El director técnico se entera de lo suyo sin tener que abrir la bandeja.
+El director técnico y el responsable de material se enteran de lo suyo sin tener que abrir la bandeja.
 
 ---
 
