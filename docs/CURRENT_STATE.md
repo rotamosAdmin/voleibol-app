@@ -942,6 +942,17 @@ duración usada para posicionar la tarjeta es una estimación fija
   "Finalizado"; pulsar un partido no cancelado abre su detalle, el mismo de
   Deportista (partido jugado si está finalizado; próximo partido sin
   "¿Asistirás?" en otro caso). Entrenamientos y cancelados no navegan.
+  Issue #620: un partido de hoy ya empezado, ni finalizado ni cancelado,
+  sincronizado y de competición con proveedor activo no manual lleva un
+  icono "Actualizar resultado" que resincroniza con la federación solo la
+  competición de ese partido (`actualizarResultadoPartidoAction(partidoId)`
+  en `app/admin/temporadas/competicionesActions.ts`, misma sincronización
+  que "Sincronizar ahora") y refresca el bloque. Contra abusos, no hay
+  actualización masiva y la acción —que vuelve a comprobar en servidor
+  permiso `gestionarDeportivo`, temporada abierta y todas las condiciones
+  anteriores— rechaza si esa competición se sincronizó (por cualquier vía,
+  con éxito o error, según `historial_sincronizaciones_competicion`) hace
+  menos de 5 minutos.
 - "Operaciones pendientes" (issue #381): conteo por tipo (incidencia,
   alerta, solicitud, tarea) de lo abierto, cada fila enlaza a
   `/admin/operaciones?tipo=<tipo>`.

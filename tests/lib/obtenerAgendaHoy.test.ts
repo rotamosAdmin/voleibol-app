@@ -200,6 +200,44 @@ describe('obtenerAgendaHoy', () => {
     })
   })
 
+  it('marca como sincronizable solo un partido sincronizado de proveedor activo no manual (issue #620)', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+
+    async function crearPartidoDeHoy(origen: 'manual' | 'sincronizado', proveedorCode: string | null): Promise<string> {
+      const { id: equipoId, nombre } = await crearEquipoDePrueba()
+      let competicionId: string | null = null
+      if (proveedorCode) {
+        const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', proveedorCode).single()
+        const { data: competicion } = await admin
+          .from('competiciones')
+          .insert({ equipo_id: equipoId, proveedor_id: proveedor!.id, external_id: randomUUID(), temporada_externa: '2025-2026' })
+          .select('id')
+          .single()
+        competicionId = limpieza.competicion(competicion!.id as string)
+      }
+      const { data: evento } = await admin
+        .from('eventos')
+        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '07:10') })
+        .select('id')
+        .single()
+      await admin
+        .from('partidos')
+        .insert({ evento_id: evento!.id, es_local: true, rival: 'Rival', origen, competicion_id: competicionId, external_id: randomUUID() })
+      return nombre
+    }
+
+    const sincronizado = await crearPartidoDeHoy('sincronizado', 'fmvb')
+    const deCompeticionManual = await crearPartidoDeHoy('sincronizado', 'manual')
+    const altaManual = await crearPartidoDeHoy('manual', null)
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    expect(entradas.find((e) => e.equipoNombre === sincronizado)?.resultadoSincronizable).toBe(true)
+    expect(entradas.find((e) => e.equipoNombre === deCompeticionManual)?.resultadoSincronizable).toBe(false)
+    expect(entradas.find((e) => e.equipoNombre === altaManual)?.resultadoSincronizable).toBe(false)
+  })
+
   it('las entradas que no son partido no llevan datos de detalle de partido', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()

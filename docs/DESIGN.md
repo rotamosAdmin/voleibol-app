@@ -1172,7 +1172,17 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   desglose por set, mismo criterio que la fila de resultados de
   `CalendarioPartidosCard`, y su badge pasa a "Finalizado"
   (`ETIQUETA_ESTADO_PARTIDO`/`TONO_ESTADO_PARTIDO`). Entrenamientos y
-  cancelados siguen sin navegación. Sin límite de
+  cancelados siguen sin navegación. Issue #620: un partido ya empezado, ni
+  finalizado ni cancelado y de competición sincronizada con una federación
+  lleva, a la izquierda del badge, un botón de icono `RefreshCw` (16px,
+  `text-text-secondary`, hover `text-club`, área táctil 44px con `-my-1.5`
+  para no alterar la altura de la fila; gira con `animate-spin` mientras
+  actualiza) — mismo icono que "Sincronizar ahora" en Competiciones. Para
+  poder anidarlo, la fila de partido es un `div` `relative` y el botón de
+  detalle se estira sobre toda ella (`after:absolute after:inset-0`), con el
+  de actualizar encima (`relative z-10`). Un error se muestra bajo la lista
+  (`text-danger`, `role="alert"`). Nunca un "actualizar todo": la
+  actualización es partido a partido a propósito. Sin límite de
   filas — se muestran todas las sesiones de hoy dentro de un contenedor con
   scroll interno (`max-h` + `overflow-y-auto`) para no descontrolar la
   altura del Resumen en días muy cargados. CTA final "Ver todo el cuadrante

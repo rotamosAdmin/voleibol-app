@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, ChevronRight, MapPin } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { CalendarDays, ChevronRight, MapPin, RefreshCw } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
@@ -10,6 +11,7 @@ import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 
 type BloqueHoyEnElClubProps = {
   fechaLarga: string
@@ -55,9 +57,34 @@ const BARRA_TIPO: Record<AgendaHoyTipo, string> = {
  * por el marcador en sets (y su desglose), mismo criterio visual que la
  * fila de resultados de `CalendarioPartidosCard`, y su badge pasa a
  * "Finalizado". Entrenamientos y cancelados siguen sin navegación.
+ *
+ * Issue #620: un partido ya empezado, ni finalizado ni cancelado y de
+ * competición sincronizada con una federación lleva un icono `RefreshCw`
+ * (a la izquierda del badge) que resincroniza solo la competición de ese
+ * partido — nunca en bloque, para evitar abusos; la espera mínima entre
+ * dos actualizaciones la impone `actualizarResultadoPartidoAction`. Para
+ * poder anidar ese botón, la fila de partido deja de ser un único `button`:
+ * el botón de detalle se estira sobre toda la fila (`after:absolute
+ * after:inset-0`) y el de actualizar queda por encima (`relative z-10`).
  */
 export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante, alturaMaxima }: BloqueHoyEnElClubProps) {
+  const router = useRouter()
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
+  const [actualizandoId, setActualizandoId] = useState<string | null>(null)
+  const [errorActualizar, setErrorActualizar] = useState<string | null>(null)
+
+  async function actualizarResultado(partidoId: string) {
+    setActualizandoId(partidoId)
+    setErrorActualizar(null)
+    const resultado = await actualizarResultadoPartidoAction(partidoId)
+    setActualizandoId(null)
+
+    if (!resultado.ok) {
+      setErrorActualizar(resultado.error)
+      return
+    }
+    router.refresh()
+  }
 
   return (
     <>
@@ -92,10 +119,22 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
             />
           ) : (
             entradas.map((entrada) => (
-              <FilaEntrada key={entrada.id} entrada={entrada} onAbrirPartido={setPartidoAbierto} />
+              <FilaEntrada
+                key={entrada.id}
+                entrada={entrada}
+                onAbrirPartido={setPartidoAbierto}
+                onActualizarResultado={actualizarResultado}
+                actualizando={entrada.partido !== undefined && actualizandoId === entrada.partido.id}
+              />
             ))
           )}
         </div>
+
+        {errorActualizar && (
+          <p role="alert" className="pt-3 font-body text-sm text-danger">
+            {errorActualizar}
+          </p>
+        )}
 
         {/* mt-1/-mb-3/min-h-11: área táctil ≥44px (issue #399) sin mover el
             texto — el padding vertical que crea la altura se compensa con
@@ -120,17 +159,28 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
   )
 }
 
+/** Issue #620: solo un partido ya empezado, ni finalizado ni cancelado, y de competición sincronizada — misma condición que vuelve a comprobar `actualizarResultadoPartidoAction`. */
+function puedeActualizarResultado(entrada: AgendaHoyEntrada, partido: PartidoCalendarioDeportista | undefined): boolean {
+  if (!partido || !entrada.resultadoSincronizable) return false
+  if (partido.estado === 'finalizado' || partido.estado === 'cancelado') return false
+  return new Date(partido.fechaHora).getTime() <= Date.now()
+}
+
 function FilaEntrada({
   entrada,
   onAbrirPartido,
+  onActualizarResultado,
+  actualizando,
 }: {
   entrada: AgendaHoyEntrada
   onAbrirPartido: (partido: PartidoCalendarioDeportista) => void
+  onActualizarResultado: (partidoId: string) => void
+  actualizando: boolean
 }) {
   const partido = entrada.tipo === 'partido' ? entrada.partido : undefined
   const finalizado = partido?.estado === 'finalizado'
 
-  const contenido = (
+  const hora = (
     <>
       <div className="flex w-12 shrink-0 flex-col font-body text-xs leading-tight">
         <span className="font-semibold text-ink">{entrada.horaInicio}</span>
@@ -138,23 +188,29 @@ function FilaEntrada({
       </div>
 
       <span className={`h-8 w-1.5 shrink-0 rounded-full ${BARRA_TIPO[entrada.tipo]}`} aria-hidden="true" />
+    </>
+  )
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-body text-sm font-semibold text-ink">
-          {entrada.equipoNombre} · {entrada.detalle}
-        </p>
-        {finalizado ? (
-          <Marcador partido={partido!} />
-        ) : (
-          entrada.lugar && (
-            <p className="mt-0.5 flex items-center gap-1 truncate font-body text-xs text-text-secondary">
-              <MapPin size={14} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
-              {entrada.lugar}
-            </p>
-          )
-        )}
-      </div>
+  const texto = (
+    <>
+      <p className="truncate font-body text-sm font-semibold text-ink">
+        {entrada.equipoNombre} · {entrada.detalle}
+      </p>
+      {finalizado ? (
+        <Marcador partido={partido!} />
+      ) : (
+        entrada.lugar && (
+          <p className="mt-0.5 flex items-center gap-1 truncate font-body text-xs text-text-secondary">
+            <MapPin size={14} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
+            {entrada.lugar}
+          </p>
+        )
+      )}
+    </>
+  )
 
+  const estado = (
+    <>
       {finalizado ? (
         <StatusBadge label={ETIQUETA_ESTADO_PARTIDO.finalizado} tono={TONO_ESTADO_PARTIDO.finalizado} />
       ) : (
@@ -167,17 +223,39 @@ function FilaEntrada({
 
   if (partido) {
     return (
-      <button
-        type="button"
-        onClick={() => onAbrirPartido(partido)}
-        className="flex w-full items-center gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil"
-      >
-        {contenido}
-      </button>
+      <div className="relative flex items-center gap-3 border-b border-line py-3 last:border-b-0 hover:bg-marfil">
+        {hora}
+        <button
+          type="button"
+          onClick={() => onAbrirPartido(partido)}
+          className="min-w-0 flex-1 text-left after:absolute after:inset-0"
+        >
+          {texto}
+        </button>
+        {puedeActualizarResultado(entrada, partido) && (
+          <button
+            type="button"
+            onClick={() => onActualizarResultado(partido.id)}
+            disabled={actualizando}
+            className="relative z-10 -my-1.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-surface hover:text-club disabled:opacity-50"
+            aria-label="Actualizar resultado"
+            title="Actualizar resultado"
+          >
+            <RefreshCw size={16} strokeWidth={1.75} className={actualizando ? 'animate-spin' : ''} aria-hidden="true" />
+          </button>
+        )}
+        {estado}
+      </div>
     )
   }
 
-  return <div className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">{contenido}</div>
+  return (
+    <div className="flex items-center gap-3 border-b border-line py-3 last:border-b-0">
+      {hora}
+      <div className="min-w-0 flex-1">{texto}</div>
+      {estado}
+    </div>
+  )
 }
 
 /** Resultado de un partido finalizado (issue #615) — mismo criterio que la fila de resultados de `CalendarioPartidosCard`: verde si se ganó, rojo si no, "—" sin marcador (partido manual: los sets solo llegan por sincronización). */

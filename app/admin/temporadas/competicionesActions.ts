@@ -8,6 +8,7 @@ import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comp
 import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { construirFechaHora, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
@@ -418,6 +419,100 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
     return await servicio.sincronizarCompeticion(competicionId)
   } catch (error) {
     return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
+  }
+}
+
+/** Espera mínima entre dos sincronizaciones de una misma competición lanzadas desde "Hoy en el club" (issue #620). */
+const MINUTOS_ESPERA_ACTUALIZAR_RESULTADO = 5
+
+type FilaPartidoActualizable = {
+  estado: string
+  origen: string
+  de_hoy: boolean
+  empezado: boolean
+  competicion_id: string | null
+  equipo_id: string | null
+  adaptador: string | null
+  proveedor_activo: boolean | null
+  sincronizada_hace_poco: boolean
+}
+
+/**
+ * Icono "Actualizar resultado" de cada partido en "Hoy en el club" (issue
+ * #620) — resincroniza con la federación la competición de UN partido, la
+ * misma sincronización que `sincronizarCompeticionAction`. Recibe el id del
+ * partido, nunca el de la competición, y vuelve a comprobar aquí todo lo
+ * que decide si el bloque muestra el icono (partido de hoy, ya empezado, ni
+ * finalizado ni cancelado, sincronizado y de proveedor activo no manual)
+ * para que no sirva como atajo para sincronizar cualquier cosa. Contra
+ * abusos (decisión del usuario): nada de actualización masiva, y se rechaza
+ * si la competición ya se sincronizó — por cualquier vía, con éxito o con
+ * error, según `historial_sincronizaciones_competicion` — hace menos de
+ * `MINUTOS_ESPERA_ACTUALIZAR_RESULTADO` minutos.
+ */
+export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const previo = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
+
+      const { fechaISO: hoy } = fechaHoyEnZonaClub()
+      const { rows } = await client.query<FilaPartidoActualizable>(
+        `select
+           p.estado, p.origen,
+           e.fecha_hora >= $2 as de_hoy,
+           e.fecha_hora <= now() as empezado,
+           c.id as competicion_id, c.equipo_id,
+           pc.adaptador, pc.activo as proveedor_activo,
+           exists (
+             select 1 from historial_sincronizaciones_competicion h
+              where h.competicion_id = c.id
+                and h.creado_en > now() - make_interval(mins => $3)
+           ) as sincronizada_hace_poco
+         from partidos p
+         join eventos e on e.id = p.evento_id
+         left join competiciones c on c.id = p.competicion_id
+         left join proveedores_competicion pc on pc.id = c.proveedor_id
+        where p.id = $1`,
+        [partidoId, construirFechaHora(hoy, '00:00'), MINUTOS_ESPERA_ACTUALIZAR_RESULTADO]
+      )
+      const partido = rows[0]
+      if (!partido) throw new Error('El partido no existe.')
+
+      if (
+        partido.origen !== 'sincronizado' ||
+        !partido.competicion_id ||
+        !partido.proveedor_activo ||
+        partido.adaptador === 'manual'
+      ) {
+        throw new Error('El resultado de este partido no se sincroniza con ninguna federación.')
+      }
+      if (partido.estado === 'finalizado' || partido.estado === 'cancelado') {
+        throw new Error('Este partido ya está finalizado o cancelado.')
+      }
+      if (!partido.de_hoy || !partido.empezado) {
+        throw new Error('Solo se puede actualizar el resultado de un partido de hoy que ya ha empezado.')
+      }
+      if (partido.sincronizada_hace_poco) {
+        throw new Error(
+          `El resultado se ha actualizado hace menos de ${MINUTOS_ESPERA_ACTUALIZAR_RESULTADO} minutos. Inténtalo de nuevo más tarde.`
+        )
+      }
+
+      const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id!)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      return { esAdmin: true as const, competicionId: partido.competicion_id, adaptador: partido.adaptador! }
+    }, usuarioId)
+
+    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+
+    const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
+    return await servicio.sincronizarCompeticion(previo.competicionId)
+  } catch (error) {
+    return { ok: false, error: (error as Error).message }
   }
 }
 

@@ -23,6 +23,15 @@ export type AgendaHoyEntrada = {
    * tal cual.
    */
   partido?: PartidoCalendarioDeportista
+  /**
+   * Solo en las entradas de partido (issue #620): el partido es de origen
+   * sincronizado y su competición es de un proveedor activo con
+   * sincronización real (no `manual`) — condición necesaria para que
+   * `BloqueHoyEnElClub` ofrezca actualizar su resultado. Que además no esté
+   * finalizado/cancelado y ya haya empezado lo decide el propio bloque (y lo
+   * vuelve a comprobar `actualizarResultadoPartidoAction`).
+   */
+  resultadoSincronizable?: boolean
 }
 
 function aMinutos(horaHHMM: string): number {
@@ -53,6 +62,8 @@ function minutosAHora(totalMinutos: number): string {
  * Issue #615: cada entrada de partido lleva además `partido` (datos de
  * `obtenerPartidosCalendarioPorIds`, la misma consulta que el calendario de
  * Deportista) para el resultado y el detalle del partido en el bloque.
+ * Issue #620: y `resultadoSincronizable`, para ofrecer actualizar su
+ * resultado desde el bloque.
  */
 export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: AgendaHoyEntrada[]; error: string | null }> {
   if (!usuarioId) {
@@ -118,10 +129,13 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       `select
          p.id, p.rival, p.estado, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre,
+         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
+       left join competiciones c on c.id = p.competicion_id
+       left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        where e.fecha_hora >= $1 and e.fecha_hora < $2`,
@@ -209,6 +223,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
       detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
       partido: detallePorPartido.get(p.id),
+      resultadoSincronizable: p.resultado_sincronizable,
     }
   })
 
