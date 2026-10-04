@@ -53,6 +53,12 @@ type OperacionesExplorerProps = {
   tipoInicial?: string
   /** Estado activa/inactiva de cada alerta automática (feature #570, modal "Configurar alertas"). */
   configuracionAlertas?: ConfiguracionAlerta[]
+  /**
+   * Eliminar y "Configurar alertas" (feature #603): solo para quien tiene
+   * `gestionarClub` (el admin); el director técnico resuelve y reasigna,
+   * pero no ve esas dos acciones.
+   */
+  puedeAdministrar?: boolean
 }
 
 const TODOS = 'todos'
@@ -126,7 +132,14 @@ function celdaTipo(op: OperacionRow) {
   )
 }
 
-export default function OperacionesExplorer({ operacionesIniciales, responsablesDisponibles, error, tipoInicial, configuracionAlertas = [] }: OperacionesExplorerProps) {
+export default function OperacionesExplorer({
+  operacionesIniciales,
+  responsablesDisponibles,
+  error,
+  tipoInicial,
+  configuracionAlertas = [],
+  puedeAdministrar = true,
+}: OperacionesExplorerProps) {
   const router = useRouter()
   const [tipo, setTipo] = useState<string>(tipoInicial && tipoInicial in TIPO_INFO ? tipoInicial : TODOS)
   // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
@@ -329,14 +342,16 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
             <Info size={14} aria-hidden="true" />
             Criterios de alerta
           </button>
-          <button
-            type="button"
-            onClick={() => setModalConfigurarAlertasAbierto(true)}
-            className="flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
-          >
-            <Settings size={14} aria-hidden="true" />
-            Configurar alertas
-          </button>
+          {puedeAdministrar && (
+            <button
+              type="button"
+              onClick={() => setModalConfigurarAlertasAbierto(true)}
+              className="flex w-fit items-center gap-1.5 text-xs font-medium font-body text-club hover:underline"
+            >
+              <Settings size={14} aria-hidden="true" />
+              Configurar alertas
+            </button>
+          )}
         </div>
       )}
 
@@ -362,10 +377,12 @@ export default function OperacionesExplorer({ operacionesIniciales, responsables
               <CheckCheck size={16} className="text-club" aria-hidden="true" />
               Marcar resueltas
             </SecondaryButton>
-            <SecondaryButton type="button" onClick={() => setConfirmandoEliminar(true)} disabled={procesandoMasivo} className="flex items-center gap-2">
-              <Trash2 size={16} className="text-danger" aria-hidden="true" />
-              <span className="text-danger">Eliminar</span>
-            </SecondaryButton>
+            {puedeAdministrar && (
+              <SecondaryButton type="button" onClick={() => setConfirmandoEliminar(true)} disabled={procesandoMasivo} className="flex items-center gap-2">
+                <Trash2 size={16} className="text-danger" aria-hidden="true" />
+                <span className="text-danger">Eliminar</span>
+              </SecondaryButton>
+            )}
           </div>
           {errorMasivo && <p className="text-sm font-body text-danger md:basis-full">{errorMasivo}</p>}
         </div>

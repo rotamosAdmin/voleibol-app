@@ -109,7 +109,7 @@ export async function POST(peticion: Request) {
   }
 
   const datosIniciales = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const }
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
     // Un mismo client de `pg` solo puede tener una consulta en vuelo a la
     // vez (a diferencia de supabase-js, donde cada llamada usaba su propia

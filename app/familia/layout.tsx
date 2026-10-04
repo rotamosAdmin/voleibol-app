@@ -34,7 +34,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
 
   const identidad = await obtenerIdentidad(usuarioId)
 
-  if (puede(identidad, 'gestionarClub')) redirect('/admin')
+  if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
   if (puede(identidad, 'accederEntrenador')) redirect('/entrenador')
   if (!puede(identidad, 'accederFamilia')) redirect('/')
 

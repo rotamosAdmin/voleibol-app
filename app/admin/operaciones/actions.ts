@@ -6,8 +6,16 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoIncidencia'
 import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
+import { comprobarOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
+
+// Feature #603: resolver, reabrir, reasignar, crear tareas y consultar el
+// detalle piden `accederOperaciones` y que la operación sea visible para
+// quien llama (`comprobarOperacionesVisibles`: el director técnico solo
+// toca las suyas). Eliminar y configurar alertas siguen siendo solo del
+// admin (`gestionarClub`).
+const ERROR_SIN_PERMISO = 'No tienes permiso para hacer esto.'
 
 export type HistorialResponsableOperacion = {
   id: string
@@ -38,13 +46,13 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarOperacionesVisibles(client, [id]))) return false
 
       await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
       return true
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
@@ -69,7 +77,7 @@ export async function reasignarOperacion(
 
   try {
     return await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return { ok: false, error: ERROR_SIN_PERMISO }
 
       const { rows: actuales } = await client.query<{ area_responsable: string; responsable_id: string | null }>(
         'select area_responsable, responsable_id from operaciones where id = $1',
@@ -119,7 +127,7 @@ export async function crearTarea(datos: {
 
   try {
     return await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+      if (!(await comprobarPermiso(client, 'accederOperaciones'))) return { ok: false, error: ERROR_SIN_PERMISO }
 
       const { rows } = await client.query<{ id: string }>(
         `insert into operaciones (tipo, area_responsable, prioridad, descripcion, creador_id)
@@ -149,7 +157,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarOperacionesVisibles(client, [id]))) return false
 
       await client.query(
         `update operaciones
@@ -162,7 +170,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
       return true
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
@@ -185,7 +193,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarOperacionesVisibles(client, ids))) return false
 
       await client.query(`update incidencias set estado = 'resuelta' where id = any($1::uuid[]) and estado = 'abierta'`, [ids])
       await client.query(
@@ -197,7 +205,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
       return true
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se han podido resolver: ' + (error as Error).message }
@@ -299,7 +307,7 @@ export async function obtenerUrlFotoIncidencia(incidenciaId: string): Promise<st
   if (!usuarioId) return null
 
   const ruta = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
+    if (!(await comprobarOperacionesVisibles(client, [incidenciaId]))) return null
     const { rows } = await client.query<{ foto_ruta: string | null }>(
       'select foto_ruta from incidencias where id = $1',
       [incidenciaId]
@@ -315,7 +323,7 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
   if (!usuarioId) return []
 
   return conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return []
+    if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return []
 
     const { rows } = await client.query(
       `select

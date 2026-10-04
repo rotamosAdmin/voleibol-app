@@ -8,19 +8,21 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
-type RolAlta = 'entrenador' | 'admin' | 'secretaria'
+type RolAlta = 'entrenador' | 'admin' | 'secretaria' | 'director_tecnico'
 
 const ETIQUETA_ROL: Record<RolAlta, string> = {
   entrenador: 'entrenador',
   admin: 'administrador',
   secretaria: 'secretario/a',
+  director_tecnico: 'director/a técnico/a',
 }
 
 /**
  * Alta de una persona con cuenta de staff. Desde la feature #581 el rol se
  * elige con un selector (antes, un check "Dar de alta como administrador"):
- * Administrador y Secretaría solo aparecen si quien da de alta tiene
- * `gestionarAdministradores` — una secretaria solo da de alta entrenadores.
+ * Administrador, Secretaría y Director técnico (feature #603) solo aparecen
+ * si quien da de alta tiene `gestionarAdministradores` — una secretaria solo
+ * da de alta entrenadores.
  */
 export default function FormularioEntrenador({ puedeAltaAdministracion = false }: { puedeAltaAdministracion?: boolean }) {
   const [nombre, setNombre] = useState('')
@@ -100,6 +102,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
               { id: 'entrenador', etiqueta: 'Entrenador' },
               { id: 'admin', etiqueta: 'Administrador' },
               { id: 'secretaria', etiqueta: 'Secretaría' },
+              { id: 'director_tecnico', etiqueta: 'Director técnico' },
             ]}
           />
         </div>

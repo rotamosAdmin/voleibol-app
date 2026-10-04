@@ -265,6 +265,14 @@ describe('RLS real: permisos por rol', () => {
     await expect(comoUsuarioSinConfirmar(usuarios.admin, insertarAdmin)).resolves.toBeTruthy()
   })
 
+  it('secretaría tampoco puede dar el rol de director técnico (feature #603), el admin sí', async () => {
+    const insertarDirector = (client: PoolClient) =>
+      client.query("insert into persona_roles (persona_id, rol, club_id) values ($1, 'director_tecnico', $2)", [otraPersonaA, clubA])
+
+    await expect(comoUsuarioSinConfirmar(usuarios.secretaria, insertarDirector)).rejects.toThrow(/row-level security/)
+    await expect(comoUsuarioSinConfirmar(usuarios.admin, insertarDirector)).resolves.toBeTruthy()
+  })
+
   it('el DNI solo lo ven la propia persona y admin/secretaría de su club', async () => {
     const dnis = [personaDeportista, otraPersonaA, personaB]
     const col = 'persona_id'

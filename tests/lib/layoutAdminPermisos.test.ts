@@ -39,6 +39,15 @@ describe('LayoutAdmin', () => {
     }
   })
 
+  it('un director técnico ve todo salvo Personas (feature #603)', async () => {
+    const elemento = await accionComo('directorTecnico', () => LayoutAdmin({ children: null }))
+
+    for (const ruta of ['Resumen', '/admin/temporadas', '/admin/pabellones', '/admin/cuadrante', '/admin/operaciones', '/admin/reasignaciones', '/admin/estadisticas', '/admin/mas', '/privacidad']) {
+      expect(contieneTexto(elemento, ruta)).toBe(true)
+    }
+    expect(contieneTexto(elemento, '/admin/personas')).toBe(false)
+  })
+
   it('un entrenador no entra en Administración', async () => {
     expect(await capturarRedirect(() => accionComo('entrenadorPrincipal', () => LayoutAdmin({ children: null })))).toBe('/')
   })
@@ -48,6 +57,7 @@ describe('PaginaInicio (aterrizaje)', () => {
   it.each([
     ['admin', '/admin'],
     ['secretaria', '/admin/personas'],
+    ['directorTecnico', '/admin'],
     ['entrenadorPrincipal', '/entrenador'],
   ] as const)('%s aterriza en %s', async (usuario, ruta) => {
     expect(await capturarRedirect(() => accionComo(usuario, () => PaginaInicio()))).toBe(ruta)

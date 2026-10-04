@@ -10,7 +10,7 @@ export default async function PaginaEstadisticas({
 }: {
   searchParams: Promise<{ desde?: string; hasta?: string; tipo_liga?: string }>
 }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const desde = sp.desde || primerDiaDelMes(hoy)
@@ -21,7 +21,7 @@ export default async function PaginaEstadisticas({
 
   const { datos, error, incidenciasAbiertas, sesionesConTipo, partidosConTipo } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
           return {
             datos: [] as FilaEstadistica[],
             error: 'Solo un administrador puede consultar estas estadísticas',

@@ -89,7 +89,7 @@ function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): str
 
 /**
  * `enlazarEquipos` (feature #581): los equipos enlazan a su ficha de
- * Temporadas solo si quien mira puede entrar ahí (`gestionarClub`); a una
+ * Temporadas solo si quien mira puede entrar ahí (`gestionarDeportivo`); a una
  * secretaria esa ficha la devolvería a Personas. `puedeSuprimir` (feature
  * #585): permiso `suprimirPersonas`.
  */

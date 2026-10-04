@@ -30,13 +30,13 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
 }
 
 export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string; equipoId: string }> }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const { id: temporadaId, equipoId: id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles } = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return {
         equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[],
         deportistas: [] as any[], deportistasDisponibles: [] as any[],

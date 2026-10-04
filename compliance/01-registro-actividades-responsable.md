@@ -57,7 +57,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos (nombre); fecha de nacimiento, de la que se derivan la categoría y la edad; contacto (teléfono, email, dirección); equipo y posición; asistencia a entrenamientos y partidos, con el motivo de la ausencia si se indica; lecturas de los mensajes del entrenador. |
 | Tablas | `personas`, `persona_roles`, `usuarios`, `equipo_deportistas`, `equipo_deportista_posiciones`, `asistencias_evento`, `mensajes_equipo_lecturas`. |
 | Base legal | Art. 6.1.b RGPD: relación del deportista con el club. |
-| Quién accede | Administración y secretaría del club (matriz de permisos, #581); el propio deportista con cuenta; su tutor. Los entrenadores no ven datos personales de los deportistas; ver la categoría, la edad y el teléfono del tutor de sus equipos está **previsto** en #605. |
+| Quién accede | Administración y secretaría del club (matriz de permisos, #581); el propio deportista con cuenta; su tutor. El director técnico (#603) ve el nombre de los deportistas en las plantillas de equipo, como dato deportivo, pero no su contacto, fecha de nacimiento ni DNI (no entra en Personas). Los entrenadores no ven datos personales de los deportistas; ver la categoría, la edad y el teléfono del tutor de sus equipos está **previsto** en #605. |
 | Datos especiales | Ninguno. El campo libre `asistencias_evento.motivo` podría recibir datos de salud ("lesión", "enfermo"): ver el riesgo R4 en [06](06-analisis-riesgos-eipd.md). |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A1. |
 
@@ -95,7 +95,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos y de contacto; rol; equipos asignados; historial de reasignaciones y cancelaciones; operaciones creadas, asignadas o resueltas por cada persona; fotos de incidencias de material. |
 | Tablas | `personas`, `persona_roles`, `usuarios`, `equipos`, `sesiones`, `historial_reasignaciones`, `historial_cancelaciones`, `operaciones`, `historial_operaciones_responsable`, `incidencias` (y el bucket `incidencias` de Supabase Storage). |
 | Base legal | Art. 6.1.b RGPD: relación de voluntariado o colaboración con el club. |
-| Quién accede | Administración del club; cada persona, a lo suyo. |
+| Quién accede | Administración del club; el director técnico (#603), lo deportivo (equipos, cuadrante, reasignaciones, estadísticas por entrenador) y las operaciones de su área, las asignadas a un director técnico o abiertas por uno; cada persona, a lo suyo. |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A4. |
 
 ## A5 · Comunicaciones

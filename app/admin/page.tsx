@@ -15,7 +15,7 @@ import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesP
 import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
-import { exigirPermiso } from '@/lib/auth/permisos'
+import { exigirPermiso, puede } from '@/lib/auth/permisos'
 
 // Icono ya renderizado por franja (mismo criterio que AdminSidebar/BottomNav:
 // evita pasar la referencia al componente Lucide de un lado a otro).
@@ -70,7 +70,7 @@ function fechaHoyCorta(): string {
  * docs/DESIGN.md §"Resumen (épica #377)" para el detalle de cada bloque.
  */
 export default async function PaginaResumen() {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const usuarioId = await obtenerUsuarioActual()
   const identidad = usuarioId ? await obtenerIdentidad(usuarioId) : null
 
@@ -182,7 +182,7 @@ export default async function PaginaResumen() {
         accesosRapidos={
           <BloqueAccesosRapidos
             hrefTemporadas="/admin/temporadas"
-            hrefPersonas="/admin/personas"
+            hrefPersonas={puede(identidad, 'gestionarPersonas') ? '/admin/personas' : undefined}
             hrefCuadrante="/admin/cuadrante"
             hrefEstadisticas="/admin/estadisticas"
           />

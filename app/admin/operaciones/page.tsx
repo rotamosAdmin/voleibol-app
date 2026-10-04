@@ -1,9 +1,10 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
+import { exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import { detectarAlertasInvitacionNoAceptada } from '@/lib/operaciones/detectarAlertasInvitacionNoAceptada'
 import { obtenerConfiguracionAlertas, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
+import { filtroOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 /**
@@ -21,14 +22,18 @@ import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } fr
  * viable hoy para recalcularla.
  */
 export default async function PaginaOperaciones({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
-  await exigirPermiso('gestionarClub')
+  // Feature #603: el director técnico entra con `accederOperaciones` y solo
+  // ve las operaciones que le afectan (lib/operaciones/visibilidad.ts).
+  const identidad = await exigirPermiso('accederOperaciones')
+  const puedeAdministrar = puede(identidad, 'gestionarClub')
   const { tipo } = await searchParams
   const usuarioId = await obtenerUsuarioActual()
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
-          return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'Solo un administrador puede ver esto' }
+        const filtro = await filtroOperacionesVisibles(client)
+        if (filtro === null) {
+          return { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'No tienes permiso para ver esto' }
         }
 
         await detectarAlertasEntrenamientoInsuficiente(client)
@@ -72,6 +77,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
            -- fila) — foto_ruta/foto_error y el subtipo fino (red/poste/...)
            -- no tienen equivalente en "operaciones" (docs/DATABASE.md).
            left join incidencias i on i.id = o.id
+           where ${filtro}
            order by o.fecha_hora desc`
         )
 
@@ -115,14 +121,14 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
           }
         })
 
-        // "Hoy todo cae en Admin" (decisión del análisis #290): el
-        // selector de responsable ofrece las personas con rol admin, único
-        // rol con acceso operativo real por ahora.
+        // El selector de responsable ofrece las personas con acceso real a
+        // la bandeja: admins y, desde la feature #603, directores técnicos
+        // (una operación asignada a uno pasa a ser visible para todos ellos).
         const { rows: responsablesRows } = await client.query<ResponsableDisponible>(
-          `select u.id, p.nombre
+          `select distinct u.id, p.nombre
              from usuarios u
              join personas p on p.id = u.persona_id
-             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'admin'
+             join persona_roles pr on pr.persona_id = p.id and pr.rol in ('admin', 'director_tecnico')
             order by p.nombre`
         )
 
@@ -130,5 +136,5 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
       }, usuarioId)
     : { operaciones: [] as OperacionRow[], responsables: [] as ResponsableDisponible[], configuracionAlertas: [] as ConfiguracionAlerta[], error: 'No autenticado' }
 
-  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} tipoInicial={tipo} configuracionAlertas={datos.configuracionAlertas} />
+  return <OperacionesExplorer operacionesIniciales={datos.operaciones} responsablesDisponibles={datos.responsables} error={datos.error} tipoInicial={tipo} configuracionAlertas={datos.configuracionAlertas} puedeAdministrar={puedeAdministrar} />
 }

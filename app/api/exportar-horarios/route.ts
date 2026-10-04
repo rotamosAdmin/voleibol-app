@@ -41,7 +41,7 @@ export async function GET() {
   }
 
   const resultado = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const }
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
     const { rows: horarios } = await client.query<FilaExportacion>(
       `select hr.dia_semana, hr.hora_inicio, hr.duracion_minutos,

@@ -22,7 +22,7 @@ export async function obtenerEquiposActivos(
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return { total: 0, temporadaActivaId: null, error: 'Solo un administrador puede ver esto' }
     }
 

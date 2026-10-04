@@ -1,6 +1,6 @@
 import { MapPin } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
+import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
@@ -34,12 +34,15 @@ type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
 
 export default async function PaginaPabellones() {
-  await exigirPermiso('gestionarClub')
+  // Feature #603: el director técnico (`verPabellones` sin `gestionarClub`)
+  // los ve en solo lectura; las actions siguen pidiendo `gestionarClub`.
+  const identidad = await exigirPermiso('verPabellones')
+  const soloLectura = !puede(identidad, 'gestionarClub')
   const usuarioId = await obtenerUsuarioActual()
 
   const { pabellones, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+        if (!(await comprobarPermiso(client, 'verPabellones'))) {
           return {
             pabellones: [] as PabellonConCanchas[],
             perdidosEntrenos: [] as FilaSesionBalon[],
@@ -147,9 +150,11 @@ export default async function PaginaPabellones() {
     <div>
       <PageHeader titulo="Pabellones y canchas" icono={<MapPin size={28} className="text-club" aria-hidden="true" />} />
 
-      <div className="mt-6">
-        <FormularioPabellon proveedores={proveedores ?? []} />
-      </div>
+      {!soloLectura && (
+        <div className="mt-6">
+          <FormularioPabellon proveedores={proveedores ?? []} />
+        </div>
+      )}
 
       <div className="mt-6 space-y-4">
         {error && (
@@ -163,12 +168,12 @@ export default async function PaginaPabellones() {
             compacta
             icono={<MapPin size={32} className="text-club" aria-hidden="true" />}
             titulo="Sin pabellones"
-            descripcion="Todavía no hay pabellones creados. Añade el primero arriba."
+            descripcion={`Todavía no hay pabellones creados.${soloLectura ? '' : ' Añade el primero arriba.'}`}
           />
         )}
 
         {pabellonesConDisponibles.map((pabellon) => (
-          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} />
+          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} soloLectura={soloLectura} />
         ))}
       </div>
     </div>

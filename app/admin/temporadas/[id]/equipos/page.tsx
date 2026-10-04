@@ -14,7 +14,7 @@ export default async function PaginaEquipos({
   params: Promise<{ id: string }>
   searchParams: Promise<{ tipo_liga?: string; categoria?: string; genero?: string }>
 }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const { id: temporadaId } = await params
   const sp = await searchParams
   const tipoLigaFiltro = sp.tipo_liga || ''
@@ -25,7 +25,7 @@ export default async function PaginaEquipos({
   if (!usuarioId) notFound()
 
   const { temporada, equipos, error } = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return { temporada: null, equipos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 

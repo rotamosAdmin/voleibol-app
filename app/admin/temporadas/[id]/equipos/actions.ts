@@ -22,7 +22,7 @@ export async function crearEquipo(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       // Issue #362: el alta ahora vive dentro de la ficha de una temporada
       // concreta — temporadaId explícito, ya no el DEFAULT de la columna
@@ -64,7 +64,7 @@ export async function actualizarEquipo(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -96,7 +96,7 @@ export async function borrarEquipo(id: string, nombre: string): Promise<Resultad
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
       if (errorTemporada) throw new Error(errorTemporada)

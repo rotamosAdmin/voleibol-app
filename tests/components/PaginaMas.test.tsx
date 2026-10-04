@@ -22,9 +22,18 @@ vi.mock('@/lib/actions/auth', () => ({
 }))
 
 // La guardia de permiso (feature #581) se prueba en
-// tests/lib/paginasAdminLecturas.test.ts; aquí solo el contenido.
-vi.mock('@/lib/auth/permisos', () => ({
-  exigirPermiso: vi.fn().mockResolvedValue(undefined),
+// tests/lib/paginasAdminLecturas.test.ts; aquí solo el contenido, con la
+// identidad de un director técnico (feature #603: ve lo mismo que el admin).
+vi.mock('@/lib/auth/permisos', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/permisos')>()),
+  exigirPermiso: vi.fn().mockResolvedValue({
+    usuarioId: 'u',
+    personaId: 'p',
+    nombre: 'Prueba',
+    email: null,
+    username: null,
+    roles: ['director_tecnico'],
+  }),
 }))
 
 describe('PaginaMas (admin)', () => {

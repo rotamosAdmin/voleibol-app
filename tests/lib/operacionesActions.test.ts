@@ -116,7 +116,7 @@ describe('reasignarOperacion', () => {
     const operacionId = await crearOperacionDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () => reasignarOperacion(operacionId, 'Material', null))
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
 
     const { data } = await admin.from('operaciones').select('area_responsable').eq('id', operacionId).single()
     expect(data?.area_responsable).toBe('Administración')
@@ -171,7 +171,7 @@ describe('actualizarEstadoIncidencia', () => {
     const operacionId = await crearOperacionDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
 
     const { data } = await admin.from('incidencias').select('estado').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
@@ -231,7 +231,7 @@ describe('crearTarea', () => {
     const resultado = await accionComo('entrenadorPrincipal', () =>
       crearTarea({ descripcion: 'Comprar una red nueva', areaResponsable: 'Material', prioridad: null })
     )
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
@@ -280,7 +280,7 @@ describe('actualizarEstadoOperacion', () => {
     const operacionId = await crearTareaDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
 
     const { data } = await admin.from('operaciones').select('estado').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
@@ -341,7 +341,7 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
     const tareaId = await crearTareaDePrueba()
 
     const resultado = await accionComo('entrenadorPrincipal', () => resolverOperacionesEnMasa([tareaId]))
-    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
 
     const { data } = await admin.from('operaciones').select('estado').eq('id', tareaId).single()
     expect(data?.estado).toBe('abierta')
@@ -452,5 +452,78 @@ describe('obtenerUrlFotoIncidencia (techdebt #590)', () => {
 
     expect(url).toBeNull()
     expect(storageCreateSignedUrl).not.toHaveBeenCalled()
+  })
+})
+
+// Feature #603: el director técnico gestiona (resolver, reabrir, reasignar,
+// crear tareas) solo las operaciones que le afectan — área "Dirección
+// Técnica", asignadas a un director técnico o abiertas por uno —; eliminar
+// sigue siendo solo del admin.
+describe('director técnico (feature #603)', () => {
+  async function crearTareaEnArea(area: string): Promise<string> {
+    const { data } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'tarea', area_responsable: area, descripcion: `Tarea de prueba ${randomUUID()}` })
+      .select('id')
+      .single()
+    return limpieza.operacion(data!.id as string)
+  }
+
+  it('resuelve y reasigna una operación de Dirección Técnica', async () => {
+    const operacionId = await crearTareaEnArea('Dirección Técnica')
+
+    expect(await accionComo('directorTecnico', () => actualizarEstadoOperacion(operacionId, 'resuelta'))).toEqual({ ok: true })
+    expect(await accionComo('directorTecnico', () => obtenerHistorialOperacion(operacionId))).toEqual([])
+    expect(await accionComo('directorTecnico', () => reasignarOperacion(operacionId, 'Material', null))).toEqual({ ok: true })
+
+    const { data } = await admin.from('operaciones').select('estado, area_responsable').eq('id', operacionId).single()
+    expect(data).toEqual({ estado: 'resuelta', area_responsable: 'Material' })
+  })
+
+  it('no toca una operación que no le afecta', async () => {
+    const operacionId = await crearTareaEnArea('Mantenimiento')
+
+    expect(await accionComo('directorTecnico', () => actualizarEstadoOperacion(operacionId, 'resuelta'))).toEqual({
+      ok: false,
+      error: 'No tienes permiso para hacer esto.',
+    })
+    expect(await accionComo('directorTecnico', () => reasignarOperacion(operacionId, 'Dirección Técnica', null))).toEqual({
+      ok: false,
+      error: 'No tienes permiso para hacer esto.',
+    })
+
+    const { data } = await admin.from('operaciones').select('estado, area_responsable').eq('id', operacionId).single()
+    expect(data).toEqual({ estado: 'abierta', area_responsable: 'Mantenimiento' })
+  })
+
+  it('no resuelve en masa si alguna de las operaciones no le afecta', async () => {
+    const suya = await crearTareaEnArea('Dirección Técnica')
+    const ajena = await crearTareaEnArea('Mantenimiento')
+
+    const resultado = await accionComo('directorTecnico', () => resolverOperacionesEnMasa([suya, ajena]))
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+
+    const { data } = await admin.from('operaciones').select('estado').in('id', [suya, ajena])
+    expect(data!.every((fila) => fila.estado === 'abierta')).toBe(true)
+  })
+
+  it('crea una tarea, que queda visible para él aunque sea de otra área', async () => {
+    const resultado = await accionComo('directorTecnico', () =>
+      crearTarea({ descripcion: 'Tarea del director técnico', areaResponsable: 'Material', prioridad: null })
+    )
+    if (!resultado.ok) throw new Error(resultado.error)
+    limpieza.operacion(resultado.id)
+
+    expect(await accionComo('directorTecnico', () => actualizarEstadoOperacion(resultado.id, 'resuelta'))).toEqual({ ok: true })
+  })
+
+  it('no elimina operaciones, ni siquiera las de su área', async () => {
+    const operacionId = await crearTareaEnArea('Dirección Técnica')
+
+    const resultado = await accionComo('directorTecnico', () => eliminarOperacionesEnMasa([operacionId]))
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+
+    const { data } = await admin.from('operaciones').select('id').eq('id', operacionId)
+    expect(data).toHaveLength(1)
   })
 })

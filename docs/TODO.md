@@ -413,6 +413,25 @@ Que la política de conservación describa exactamente lo que hace la app
 
 ## Prioridad baja
 
+### Avisar por email al director técnico de las operaciones de su área
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Desde la feature #603 el director técnico gestiona en la bandeja las operaciones de "Dirección Técnica", las asignadas a un director técnico y las que abrió uno, pero los avisos por email de incidencias (`notificarIncidencia`) solo llegan a los admins. Decidir si deben llegarle también los de esas operaciones.
+
+**Archivos afectados**
+
+- lib/notificarIncidencia.ts
+- lib/operaciones/visibilidad.ts
+
+**Impacto**
+
+El director técnico se entera de lo suyo sin tener que abrir la bandeja.
+
+---
+
 ### Mostrar las cancelaciones solo al entrenador que las realizó
 
 **Prioridad:** Baja

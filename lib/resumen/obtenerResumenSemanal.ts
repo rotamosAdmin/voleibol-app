@@ -53,7 +53,7 @@ export async function obtenerResumenSemanal(
   const finRango = construirFechaHora(sumarDias(fin, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return { error: { message: 'Solo un administrador puede ver esto' } }
     }
 

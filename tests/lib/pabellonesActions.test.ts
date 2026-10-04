@@ -113,6 +113,12 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     expect(creado.ok).toBe(false)
   })
 
+  // Feature #603: el director técnico ve Pabellones, pero en solo lectura.
+  it('un director técnico no puede crear un pabellón (gestionarClub)', async () => {
+    const creado = await accionComo('directorTecnico', () => crearPabellon(`Intruso ${randomUUID()}`, '', []))
+    expect(creado.ok).toBe(false)
+  })
+
   it('borrar un pabellón con una cancha que tiene horarios asociados falla con un mensaje legible', async () => {
     const { id: pabellonId, nombre } = await crearPabellonDePrueba()
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
