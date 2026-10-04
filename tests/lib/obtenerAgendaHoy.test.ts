@@ -153,6 +153,74 @@ describe('obtenerAgendaHoy', () => {
     expect(entrada).toMatchObject({ tipo: 'partido', detalle: `Partido vs ${rival}` })
   })
 
+  it('un partido de hoy lleva los datos de su detalle, con el resultado si está finalizado (issue #615)', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'partido',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(hoy, '07:05'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    const { data: partido } = await admin
+      .from('partidos')
+      .insert({
+        evento_id: evento!.id,
+        es_local: true,
+        rival: 'Rival finalizado',
+        estado: 'finalizado',
+        sets_favor: 3,
+        sets_contra: 1,
+        set1_favor: 25,
+        set1_contra: 20,
+      })
+      .select('id')
+      .single()
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada?.tipo).toBe('partido')
+    expect(entrada?.partido).toMatchObject({
+      id: partido!.id,
+      equipoId,
+      equipoNombre: nombreEquipo,
+      rival: 'Rival finalizado',
+      estado: 'finalizado',
+      setsFavor: 3,
+      setsContra: 1,
+      detalleSets: [{ favor: 25, contra: 20 }],
+    })
+  })
+
+  it('las entradas que no son partido no llevan datos de detalle de partido', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { diaSemana } = fechaHoyEnZonaClub()
+    await admin.from('horarios_planificados').insert({
+      equipo_id: equipoId,
+      cancha_id: canchaId,
+      dia_semana: diaSemana,
+      hora_inicio: '06:20',
+      duracion_minutos: 60,
+      vigente_desde: '2020-01-01',
+    })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
+    expect(entrada?.tipo).toBe('entrenamiento')
+    expect(entrada?.partido).toBeUndefined()
+  })
+
   it('un partido de hoy cancelado aparece como tipo "cancelado"', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()

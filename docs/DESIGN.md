@@ -1155,7 +1155,17 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   barra de color por tipo (`bg-success`/`bg-competicion`/`bg-danger`),
   equipo + detalle, instalación (`MapPin`), `StatusBadge` de tipo
   (Entrenamiento/Partido/Cancelado) y `ChevronRight` decorativo (sin
-  navegación por fila, issue #380 solo pide el CTA final). Sin límite de
+  navegación por fila, issue #380 solo pide el CTA final). Issue #615: las
+  filas de partido no cancelado sí navegan (fila entera como `button`) y
+  abren el detalle de partido de Deportista tal cual —
+  `DetallePartidoJugadoModal` si `estado = 'finalizado'`,
+  `DetalleProximoPartidoModal` con `sinAsistencia` en otro caso—. Un
+  partido finalizado sustituye la línea de instalación por el marcador en
+  sets (`text-club` si se ganó, `text-danger` si no, "—" sin marcador) y su
+  desglose por set, mismo criterio que la fila de resultados de
+  `CalendarioPartidosCard`, y su badge pasa a "Finalizado"
+  (`ETIQUETA_ESTADO_PARTIDO`/`TONO_ESTADO_PARTIDO`). Entrenamientos y
+  cancelados siguen sin navegación. Sin límite de
   filas — se muestran todas las sesiones de hoy dentro de un contenedor con
   scroll interno (`max-h` + `overflow-y-auto`) para no descontrolar la
   altura del Resumen en días muy cargados. CTA final "Ver todo el cuadrante

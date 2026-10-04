@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
 
@@ -46,104 +47,133 @@ export async function obtenerCalendarioPartidosDeportista(
 ): Promise<PartidoCalendarioDeportista[]> {
   if (equipoIds.length === 0) return []
 
-  return conTransaccion(async (client) => {
-    const { rows } = await client.query<{
-      id: string
-      evento_id: string
-      rival: string
-      es_local: boolean
-      lugar: string | null
-      direccion: string | null
-      estado: string
-      jornada: string | null
-      origen: string
-      club_id_externo: string | null
-      rival_club_id_externo: string | null
-      sets_favor: number | null
-      sets_contra: number | null
-      set1_favor: number | null
-      set1_contra: number | null
-      set2_favor: number | null
-      set2_contra: number | null
-      set3_favor: number | null
-      set3_contra: number | null
-      set4_favor: number | null
-      set4_contra: number | null
-      set5_favor: number | null
-      set5_contra: number | null
-      fecha_hora: string
-      duracion_minutos: number | null
-      equipo_id: string
-      equipo_nombre: string
-      tipo_liga: string | null
-      categoria: string | null
-      competicion_grupo: string | null
-      tipo_competicion: string | null
-      proveedor_code: string | null
-      cancha_nombre: string | null
-      pabellon_nombre: string | null
-      pabellon_direccion: string | null
-      asistencia_estado: 'confirmado' | 'rechazado' | 'pendiente' | null
-      asistencia_motivo: string | null
-    }>(
-      `select
-         p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
-         p.origen, p.club_id_externo, p.rival_club_id_externo,
-         p.sets_favor, p.sets_contra,
-         p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
-         p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
-         e.fecha_hora, e.duracion_minutos,
-         eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
-         c.grupo as competicion_grupo, c.tipo_competicion,
-         pc.code as proveedor_code,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
-         ae.estado as asistencia_estado, ae.motivo as asistencia_motivo
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join competiciones c on c.id = p.competicion_id
-       left join proveedores_competicion pc on pc.id = c.proveedor_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
-       left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
-       where e.equipo_id = any($1::uuid[])
-       order by e.fecha_hora asc`,
-      [equipoIds, usuarioId ?? null, personaDeportistaId ?? null]
-    )
+  return conTransaccion((client) => consultarPartidosCalendario(client, 'equipo', equipoIds, usuarioId, personaDeportistaId), usuarioId)
+}
 
-    return rows.map((p) => ({
-      id: p.id,
-      eventoId: p.evento_id,
-      rival: p.rival,
-      esLocal: p.es_local,
-      fechaHora: p.fecha_hora,
-      duracionMinutos: p.duracion_minutos,
-      estado: p.estado,
-      equipoId: p.equipo_id,
-      equipoNombre: p.equipo_nombre,
-      tipoLiga: p.tipo_liga,
-      categoria: p.categoria,
-      competicionGrupo: p.competicion_grupo,
-      tipoCompeticion: p.tipo_competicion,
-      jornada: p.jornada,
-      lugar: p.lugar,
-      direccion: p.direccion,
-      pabellonNombre: p.es_local ? p.pabellon_nombre : null,
-      pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
-      canchaNombre: p.es_local ? p.cancha_nombre : null,
-      origen: p.origen,
-      clubIdExterno: p.club_id_externo,
-      rivalClubIdExterno: p.rival_club_id_externo,
-      proveedorCode: p.proveedor_code,
-      respuestaActual:
-        p.asistencia_estado && p.asistencia_estado !== 'pendiente'
-          ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }
-          : null,
-      setsFavor: p.sets_favor,
-      setsContra: p.sets_contra,
-      detalleSets: construirDetalleSets(p),
-    }))
-  }, usuarioId)
+/**
+ * Issue #615: mismos datos que `obtenerCalendarioPartidosDeportista`, pero
+ * de unos partidos concretos y dentro de una transacción ya abierta — el
+ * bloque "Hoy en el club" del Resumen (`lib/resumen/obtenerAgendaHoy.ts`)
+ * los necesita para abrir `DetalleProximoPartidoModal`/
+ * `DetallePartidoJugadoModal` tal cual, sin duplicar esta consulta.
+ */
+export async function obtenerPartidosCalendarioPorIds(
+  client: PoolClient,
+  partidoIds: string[],
+  usuarioId: string
+): Promise<PartidoCalendarioDeportista[]> {
+  if (partidoIds.length === 0) return []
+  return consultarPartidosCalendario(client, 'partido', partidoIds, usuarioId)
+}
+
+const CONDICION_FILTRO = {
+  equipo: 'e.equipo_id = any($1::uuid[])',
+  partido: 'p.id = any($1::uuid[])',
+} as const
+
+async function consultarPartidosCalendario(
+  client: PoolClient,
+  filtro: keyof typeof CONDICION_FILTRO,
+  ids: string[],
+  usuarioId: string,
+  personaDeportistaId?: string
+): Promise<PartidoCalendarioDeportista[]> {
+  const { rows } = await client.query<{
+    id: string
+    evento_id: string
+    rival: string
+    es_local: boolean
+    lugar: string | null
+    direccion: string | null
+    estado: string
+    jornada: string | null
+    origen: string
+    club_id_externo: string | null
+    rival_club_id_externo: string | null
+    sets_favor: number | null
+    sets_contra: number | null
+    set1_favor: number | null
+    set1_contra: number | null
+    set2_favor: number | null
+    set2_contra: number | null
+    set3_favor: number | null
+    set3_contra: number | null
+    set4_favor: number | null
+    set4_contra: number | null
+    set5_favor: number | null
+    set5_contra: number | null
+    fecha_hora: string
+    duracion_minutos: number | null
+    equipo_id: string
+    equipo_nombre: string
+    tipo_liga: string | null
+    categoria: string | null
+    competicion_grupo: string | null
+    tipo_competicion: string | null
+    proveedor_code: string | null
+    cancha_nombre: string | null
+    pabellon_nombre: string | null
+    pabellon_direccion: string | null
+    asistencia_estado: 'confirmado' | 'rechazado' | 'pendiente' | null
+    asistencia_motivo: string | null
+  }>(
+    `select
+       p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
+       p.origen, p.club_id_externo, p.rival_club_id_externo,
+       p.sets_favor, p.sets_contra,
+       p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
+       p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
+       e.fecha_hora, e.duracion_minutos,
+       eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
+       c.grupo as competicion_grupo, c.tipo_competicion,
+       pc.code as proveedor_code,
+       ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
+       ae.estado as asistencia_estado, ae.motivo as asistencia_motivo
+     from partidos p
+     join eventos e on e.id = p.evento_id
+     join equipos eq on eq.id = e.equipo_id
+     left join competiciones c on c.id = p.competicion_id
+     left join proveedores_competicion pc on pc.id = c.proveedor_id
+     left join canchas ca on ca.id = e.cancha_id
+     left join pabellones pa on pa.id = ca.pabellon_id
+     left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
+     where ${CONDICION_FILTRO[filtro]}
+     order by e.fecha_hora asc`,
+    [ids, usuarioId ?? null, personaDeportistaId ?? null]
+  )
+
+  return rows.map((p) => ({
+    id: p.id,
+    eventoId: p.evento_id,
+    rival: p.rival,
+    esLocal: p.es_local,
+    fechaHora: p.fecha_hora,
+    duracionMinutos: p.duracion_minutos,
+    estado: p.estado,
+    equipoId: p.equipo_id,
+    equipoNombre: p.equipo_nombre,
+    tipoLiga: p.tipo_liga,
+    categoria: p.categoria,
+    competicionGrupo: p.competicion_grupo,
+    tipoCompeticion: p.tipo_competicion,
+    jornada: p.jornada,
+    lugar: p.lugar,
+    direccion: p.direccion,
+    pabellonNombre: p.es_local ? p.pabellon_nombre : null,
+    pabellonDireccion: p.es_local ? p.pabellon_direccion : null,
+    canchaNombre: p.es_local ? p.cancha_nombre : null,
+    origen: p.origen,
+    clubIdExterno: p.club_id_externo,
+    rivalClubIdExterno: p.rival_club_id_externo,
+    proveedorCode: p.proveedor_code,
+    respuestaActual:
+      p.asistencia_estado && p.asistencia_estado !== 'pendiente'
+        ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }
+        : null,
+    setsFavor: p.sets_favor,
+    setsContra: p.sets_contra,
+    detalleSets: construirDetalleSets(p),
+  }))
 }
 
 /** Arma el desglose por set (issue #488) a partir de las 5 parejas de columnas fijas de `partidos` — `null` en cuanto falta un set (sin agujeros: un proveedor los da en orden desde el primero). */
