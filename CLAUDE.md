@@ -197,6 +197,11 @@ Y, desde la feature #546 (convocatoria de partido):
 `pie` de `DetalleProximoPartidoModal` (llega por `pieDetalleProximo` de
 `CalendarioPartidosCard`).
 
+Y, desde el bugfix #618 ("Esta semana" del Resumen sin partidos por día):
+`DetalleDiaSemanaModal` (`components/ui/`) — detalle de un día de semana
+(entrenamientos y partidos), extraído de `MiSemanaEntrenador` y
+reutilizado tal cual por `BloqueResumenSemanal`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

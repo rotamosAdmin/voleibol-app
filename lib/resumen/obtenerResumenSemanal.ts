@@ -1,7 +1,8 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { obtenerMiSemanaEntrenador, type EventoMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
 
 const LETRA_DIA = ['D', 'L', 'M', 'X', 'J', 'V', 'S'] // índice = Date#getDay()
 
@@ -10,7 +11,12 @@ export type ResumenSemanalDia = {
   letra: string
   diaNumero: string
   esHoy: boolean
+  /** Entrenamientos no cancelados del día. */
   entrenamientos: number
+  /** Partidos no cancelados del día (bugfix #618). */
+  partidos: number
+  /** Entrenamientos y partidos del día por hora, cancelados incluidos — para el detalle del día (bugfix #618). */
+  eventos: EventoMiSemanaEntrenador[]
 }
 
 export type ResumenSemanal = {
@@ -23,19 +29,23 @@ export type ResumenSemanal = {
 
 /**
  * Carga semanal del club (issue #383, épica #377) para el bloque "Esta
- * semana" del Resumen de Administración — mismo criterio admin-only
- * (`es_admin()`) y misma construcción de entrenamientos (recurrentes de
- * `horarios_planificados` + puntuales) que `obtenerAgendaHoy`, extendida de
- * "hoy" a la semana natural actual (lunes-domingo, `lunesDeLaSemana`/
- * `sumarDias` de `lib/calendario/obtenerSemanaEntrenamientos`). No es
+ * semana" del Resumen de Administración — solo con permiso
+ * `gestionarDeportivo`, semana natural actual (lunes-domingo). No es
  * navegable (issue #383): siempre la semana que contiene "hoy" — el
  * parámetro `inicioSemana` existe solo para poder testear semanas
  * deterministas sin pisar datos reales de "esta semana".
  *
- * Un entrenamiento cancelado (motivo indiferente) no cuenta como
- * "programado" — mismo criterio que `obtenerProximosPartidos` con los
- * partidos cancelados. Los partidos cancelados tampoco entran en el total
- * semanal, por el mismo motivo.
+ * Bugfix #618: los eventos de la semana salen de `obtenerMiSemanaEntrenador`
+ * (núcleo `obtenerEventosSemanaEquipos`, el mismo de "Mi semana" de
+ * Entrenador/Deportista) con todos los equipos del club, en vez de
+ * consultas propias que solo repartían por día los entrenamientos (los
+ * partidos iban únicamente al total) y calculaban el día de un
+ * `timestamptz` con `slice(0, 10)` en UTC. Cada día cuenta entrenamientos
+ * y partidos por separado y lleva la lista de eventos para su detalle.
+ *
+ * Un entrenamiento o partido cancelado (motivo indiferente) no cuenta como
+ * "programado" — ni en el día ni en los totales — mismo criterio que
+ * `obtenerProximosPartidos`; sí aparece, marcado, en el detalle del día.
  */
 export async function obtenerResumenSemanal(
   usuarioId?: string,
@@ -48,102 +58,31 @@ export async function obtenerResumenSemanal(
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicio = inicioSemana ?? lunesDeLaSemana(hoy)
   const fin = sumarDias(inicio, 6)
-  const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicio, i))
-  const inicioRango = construirFechaHora(inicio, '00:00')
-  const finRango = construirFechaHora(sumarDias(fin, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { error: { message: 'Solo un administrador puede ver esto' } }
+      return { equipoIds: [] as string[], error: { message: 'Solo un administrador puede ver esto' } }
     }
-
-    const { rows: horarios } = await client.query(
-      `select id, dia_semana, vigente_desde, vigente_hasta, fusionado_con_id from horarios_planificados`
-    )
-    const horarioIds = horarios.map((h: any) => h.id)
-
-    const { rows: ocurrenciasCanceladas } = horarioIds.length > 0
-      ? await client.query(
-          'select horario_planificado_id, fecha from horarios_ocurrencias_canceladas where horario_planificado_id = any($1::uuid[]) and fecha >= $2 and fecha <= $3',
-          [horarioIds, inicio, fin]
-        )
-      : { rows: [] as any[] }
-
-    const { rows: sesionesRecurrentes } = horarioIds.length > 0
-      ? await client.query(
-          `select e.horario_planificado_id, e.fecha_hora, s.estado
-           from sesiones s
-           join eventos e on e.id = s.evento_id
-           where e.horario_planificado_id = any($1::uuid[]) and e.fecha_hora >= $2 and e.fecha_hora < $3`,
-          [horarioIds, inicioRango, finRango]
-        )
-      : { rows: [] as any[] }
-
-    const { rows: sesionesPuntuales } = await client.query(
-      `select e.fecha_hora, s.estado
-       from sesiones s
-       join eventos e on e.id = s.evento_id
-       where e.horario_planificado_id is null and e.fecha_hora >= $1 and e.fecha_hora < $2`,
-      [inicioRango, finRango]
-    )
-
-    const { rows: partidosSemana } = await client.query(
-      `select count(*)::int as total
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       where e.fecha_hora >= $1 and e.fecha_hora < $2 and p.estado <> 'cancelado'`,
-      [inicioRango, finRango]
-    )
-
-    return {
-      horarios,
-      ocurrenciasCanceladas,
-      sesionesRecurrentes,
-      sesionesPuntuales,
-      totalPartidos: partidosSemana[0]?.total ?? 0,
-      error: null as { message: string } | null,
-    }
+    const { rows } = await client.query<{ id: string }>('select id from equipos')
+    return { equipoIds: rows.map((r) => r.id), error: null as { message: string } | null }
   }, usuarioId)
 
   if (datos.error) {
     return { resumen: null, error: datos.error.message }
   }
 
-  const canceladaPorOcurrencia = new Set(
-    (datos.ocurrenciasCanceladas ?? []).map((o: any) => `${o.horario_planificado_id}_${o.fecha}`)
-  )
-  const estadoSesionPorOcurrencia = new Map(
-    (datos.sesionesRecurrentes ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s.estado])
-  )
-  const puntualesNoCanceladasPorFecha = new Map<string, number>()
-  for (const s of datos.sesionesPuntuales ?? []) {
-    if (s.estado === 'cancelada') continue
-    const fecha = s.fecha_hora.slice(0, 10)
-    puntualesNoCanceladasPorFecha.set(fecha, (puntualesNoCanceladasPorFecha.get(fecha) ?? 0) + 1)
-  }
+  const semana = await obtenerMiSemanaEntrenador(datos.equipoIds, inicio, usuarioId)
 
-  const horariosVigentes = (datos.horarios ?? []).filter(
-    (h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id
-  )
-
-  const dias: ResumenSemanalDia[] = diasDeLaSemana.map((fecha) => {
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
-
-    const recurrentesNoCancelados = horariosVigentes.filter((h: any) => {
-      if (h.dia_semana !== diaSemanaNum) return false
-      if (h.vigente_desde > fecha || (h.vigente_hasta && h.vigente_hasta < fecha)) return false
-      const clave = `${h.id}_${fecha}`
-      const estadoSesion = estadoSesionPorOcurrencia.get(clave)
-      const cancelada = estadoSesion ? estadoSesion === 'cancelada' : canceladaPorOcurrencia.has(clave)
-      return !cancelada
-    })
-
+  const dias: ResumenSemanalDia[] = semana.dias.map((dia) => {
+    const activos = dia.eventos.filter((e) => !e.cancelado)
     return {
-      fecha,
-      letra: LETRA_DIA[diaSemanaNum],
-      diaNumero: String(Number(fecha.slice(8, 10))),
-      esHoy: fecha === hoy,
-      entrenamientos: recurrentesNoCancelados.length + (puntualesNoCanceladasPorFecha.get(fecha) ?? 0),
+      fecha: dia.fecha,
+      letra: LETRA_DIA[new Date(`${dia.fecha}T12:00:00`).getDay()],
+      diaNumero: String(Number(dia.fecha.slice(8, 10))),
+      esHoy: dia.esHoy,
+      entrenamientos: activos.filter((e) => e.tipo === 'entrenamiento').length,
+      partidos: activos.filter((e) => e.tipo === 'partido').length,
+      eventos: dia.eventos,
     }
   })
 
@@ -153,7 +92,7 @@ export async function obtenerResumenSemanal(
       finSemana: fin,
       dias,
       totalEntrenamientos: dias.reduce((suma, d) => suma + d.entrenamientos, 0),
-      totalPartidos: datos.totalPartidos,
+      totalPartidos: dias.reduce((suma, d) => suma + d.partidos, 0),
     },
     error: null,
   }
