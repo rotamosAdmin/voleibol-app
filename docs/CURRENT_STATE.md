@@ -127,10 +127,22 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   responsable de Operaciones ofrece admins y directores técnicos. Como el
   admin, si además es entrenador/deportista/tutor, esas áreas lo devuelven
   a `/admin` (navegación multirol pendiente: issue #613).
+- Rol `responsable_material` (feature #604): entra en Administración y
+  aterriza en Operaciones. Menú: Pabellones y canchas, Operaciones,
+  Estadísticas y Privacidad (en móvil, BottomNav con Operaciones,
+  Pabellones y Estadísticas, sin "Más"; Privacidad en el pie). En
+  Pabellones solo edita el inventario de balones de cada cancha ("Editar
+  balones", nombre bloqueado); el resto, en solo lectura. Estadísticas en
+  solo lectura. En Operaciones solo ve las de su ámbito (área "Material",
+  incidencias de subtipo material, asignadas a un responsable de material
+  o abiertas por uno): las resuelve, reabre y reasigna, y crea tareas; no
+  elimina ni configura alertas. Nunca entra en Personas, Temporadas,
+  Cuadrante, Reasignaciones ni Resumen. El selector de responsable de
+  Operaciones lo ofrece también.
 - Alta de staff (`+ Nuevo entrenador`): un admin elige rol Entrenador /
-  Administrador / Secretaría / Director técnico; una secretaria solo da de
-  alta entrenadores (y no puede editar ni desactivar a un director
-  técnico).
+  Administrador / Secretaría / Director técnico / Material; una secretaria
+  solo da de alta entrenadores (y no puede editar ni desactivar a un
+  director técnico ni a un responsable de material).
 - DNI enmascarado para todos los roles (`•••••678A`, `lib/dni.ts`): las
   fichas lo reciben ya enmascarado del servidor y el listado no lo lee; el
   completo solo se pide al abrir "Editar datos personales"
@@ -138,8 +150,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   `datos_federativos_persona` (datos federativos, 1:1 con `personas`).
   Cada vez que alguien lo ve completo queda registrado en la auditoría
   (feature #584).
-- `responsable_material` sigue sin permisos ni pantallas (issue propia);
-  `tesorero`, con el módulo de cuotas. El
+- `tesorero` sigue sin permisos ni pantallas: llegará con el módulo de
+  cuotas. El
   entrenador no ve ningún dato personal de los deportistas.
 
 ### Archivos principales

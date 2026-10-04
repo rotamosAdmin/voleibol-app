@@ -23,9 +23,11 @@ import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
 // Administración — se retira también del BottomNav más abajo.
 // Cada entrada lleva el permiso que hace falta para verla (feature #581): la
 // secretaria solo tiene Personas y Privacidad; el director técnico (feature
-// #603), todo salvo Personas. Sin permiso = visible para todo el que entra
-// en /admin.
-type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Permiso }
+// #603), todo salvo Personas; el responsable de material (feature #604),
+// Pabellones, Operaciones, Estadísticas y Privacidad. Sin permiso = visible
+// para todo el que entra en /admin. `ocultarCon`: se oculta a quien tiene
+// ese otro permiso (ver TABS_MOBILE).
+type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Permiso; ocultarCon?: Permiso }
 
 const ENLACES: Enlace[] = [
   { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
@@ -35,7 +37,7 @@ const ENLACES: Enlace[] = [
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} />, permiso: 'gestionarPersonas' },
   { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} />, permiso: 'accederOperaciones' },
   { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
-  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
+  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={1.75} />, permiso: 'verEstadisticas' },
   // Política de privacidad (feature #577): página pública fuera de este
   // layout (/privacidad). `FileText` y no `ShieldCheck`, que ya identifica
   // el bloque "Administración" de las fichas de persona.
@@ -52,6 +54,12 @@ const TABS_MOBILE: Enlace[] = [
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={2.25} />, permiso: 'gestionarPersonas' },
   { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
+  // Sin "Más" (responsable de material, feature #604), sus módulos van
+  // directos al BottomNav; con "Más" (admin, director técnico) ya están
+  // dentro de ella y no se repiten.
+  { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={2.25} />, permiso: 'accederOperaciones', ocultarCon: 'gestionarDeportivo' },
+  { href: '/admin/pabellones', label: 'Pabellones', icon: <MapPin size={20} strokeWidth={2.25} />, permiso: 'verPabellones', ocultarCon: 'gestionarDeportivo' },
+  { href: '/admin/estadisticas', label: 'Estadísticas', icon: <BarChart3 size={20} strokeWidth={2.25} />, permiso: 'verEstadisticas', ocultarCon: 'gestionarDeportivo' },
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
@@ -64,7 +72,10 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   if (!puede(identidad, 'accederAdmin')) redirect('/')
 
   const visibles = (enlaces: Enlace[]) =>
-    enlaces.filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso)).map(({ href, label, icon }) => ({ href, label, icon }))
+    enlaces
+      .filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso))
+      .filter((enlace) => !enlace.ocultarCon || !puede(identidad, enlace.ocultarCon))
+      .map(({ href, label, icon }) => ({ href, label, icon }))
 
   return (
     <AppLayout
@@ -72,7 +83,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       acciones={<BotonCerrarSesionAdmin />}
       sidebar={<AdminSidebar items={visibles(ENLACES)} />}
       tabsMobile={visibles(TABS_MOBILE)}
-      // Sin "Más" (secretaria), Privacidad no tiene sitio en el BottomNav:
+      // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:
       // mismo pie que Deportista/Familia (feature #577).
       pie={puede(identidad, 'gestionarDeportivo') ? undefined : <EnlacePrivacidad />}
     >

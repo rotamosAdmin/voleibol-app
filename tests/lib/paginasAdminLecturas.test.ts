@@ -10,6 +10,7 @@ import PaginaDetalleEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/
 import PaginaTemporadas from '@/app/admin/temporadas/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
+import PaginaEstadisticas from '@/app/admin/estadisticas/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
@@ -570,24 +571,24 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
 // Feature #603: el director técnico entra en lo deportivo de /admin, ve
 // Pabellones en solo lectura y Operaciones filtradas a las que le afectan;
 // nunca Personas.
+/** Elementos del árbol (sin renderizar), con su tipo y sus props. */
+function elementos(nodo: unknown, vistos = new Set<unknown>()): { type: unknown; props: Record<string, unknown> }[] {
+  if (!nodo || typeof nodo !== 'object' || vistos.has(nodo)) return []
+  vistos.add(nodo)
+  if (Array.isArray(nodo)) return nodo.flatMap((n) => elementos(n, vistos))
+  const elemento = nodo as { type?: unknown; props?: Record<string, unknown> }
+  if (!elemento.props) return []
+  return [{ type: elemento.type, props: elemento.props }, ...Object.values(elemento.props).flatMap((v) => elementos(v, vistos))]
+}
+
+/** Valores de la prop `clave` en los elementos del árbol que la tienen. */
+function valoresDeProp(nodo: unknown, clave: string): unknown[] {
+  return elementos(nodo)
+    .filter((e) => clave in e.props)
+    .map((e) => e.props[clave])
+}
+
 describe('director técnico (feature #603)', () => {
-  /** Elementos del árbol (sin renderizar), con su tipo y sus props. */
-  function elementos(nodo: unknown, vistos = new Set<unknown>()): { type: unknown; props: Record<string, unknown> }[] {
-    if (!nodo || typeof nodo !== 'object' || vistos.has(nodo)) return []
-    vistos.add(nodo)
-    if (Array.isArray(nodo)) return nodo.flatMap((n) => elementos(n, vistos))
-    const elemento = nodo as { type?: unknown; props?: Record<string, unknown> }
-    if (!elemento.props) return []
-    return [{ type: elemento.type, props: elemento.props }, ...Object.values(elemento.props).flatMap((v) => elementos(v, vistos))]
-  }
-
-  /** Valores de la prop `clave` en los elementos del árbol que la tienen. */
-  function valoresDeProp(nodo: unknown, clave: string): unknown[] {
-    return elementos(nodo)
-      .filter((e) => clave in e.props)
-      .map((e) => e.props[clave])
-  }
-
   async function idDirectorTecnico(): Promise<string> {
     const { data } = await admin.from('usuarios').select('id').eq('email', 'director-tecnico@test.local').single()
     return data!.id as string
@@ -671,5 +672,91 @@ describe('director técnico (feature #603)', () => {
   it('el selector de responsable de Operaciones ofrece también a los directores técnicos', async () => {
     const elemento = await accionComo('admin', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(valoresDeProp(elemento, 'responsablesDisponibles'), 'director-tecnico@test.local')).toBe(true)
+  })
+})
+
+// Feature #604: el responsable de material ve Pabellones editando solo los
+// balones, Estadísticas y las operaciones de material; nada deportivo ni
+// Personas.
+describe('responsable de material (feature #604)', () => {
+  async function idResponsableMaterial(): Promise<string> {
+    const { data } = await admin.from('usuarios').select('id').eq('email', 'responsable-material@test.local').single()
+    return data!.id as string
+  }
+
+  async function crearTarea(datos: { area: string; creadorId?: string }): Promise<string> {
+    const descripcion = `Tarea de prueba ${randomUUID()}`
+    const { data } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'tarea', area_responsable: datos.area, descripcion, creador_id: datos.creadorId ?? null })
+      .select('id')
+      .single()
+    limpieza.operacion(data!.id as string)
+    return descripcion
+  }
+
+  it.each([
+    ['Resumen', () => PaginaResumen()],
+    ['Personas', () => PaginaPersonas()],
+    ['Temporadas', () => PaginaTemporadas()],
+  ] as const)('no entra en %s: vuelve a Operaciones', async (_nombre, pagina) => {
+    expect(await capturarRedirect(() => accionComo('responsableMaterial', pagina))).toBe('/admin/operaciones')
+  })
+
+  it('ve los pabellones en solo lectura, con los balones editables', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const { data: cancha } = await admin.from('canchas').select('pabellon_id').eq('id', canchaId).single()
+    const { data: pabellon } = await admin.from('pabellones').select('nombre').eq('id', cancha!.pabellon_id).single()
+
+    const elemento = await accionComo('responsableMaterial', () => PaginaPabellones())
+    expect(contieneTexto(elemento, pabellon!.nombre)).toBe(true)
+    expect(valoresDeProp(elemento, 'soloLectura').every((valor) => valor === true)).toBe(true)
+    expect(valoresDeProp(elemento, 'soloBalones').length).toBeGreaterThan(0)
+    expect(valoresDeProp(elemento, 'soloBalones').every((valor) => valor === true)).toBe(true)
+    expect(elementos(elemento).some((e) => e.type === FormularioPabellon)).toBe(false)
+
+    const comoDirector = await accionComo('directorTecnico', () => PaginaPabellones())
+    expect(valoresDeProp(comoDirector, 'soloBalones').every((valor) => valor === false)).toBe(true)
+  })
+
+  it('ve las estadísticas', async () => {
+    const elemento = await accionComo('responsableMaterial', () =>
+      PaginaEstadisticas({ searchParams: Promise.resolve({ desde: '2030-01-01', hasta: '2030-01-07' }) })
+    )
+    expect(valoresDeProp(elemento, 'error').every((valor) => valor === null)).toBe(true)
+  })
+
+  it('en Operaciones solo ve las de Material, las de subtipo material y las suyas', async () => {
+    const materialId = await idResponsableMaterial()
+    const deSuArea = await crearTarea({ area: 'Material' })
+    const abiertaPorEl = await crearTarea({ area: 'Mantenimiento', creadorId: materialId })
+    const ajena = await crearTarea({ area: 'Dirección Técnica' })
+
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    limpieza.pabellon(pabellonId)
+    const incidenciaMaterial = `Incidencia de material ${randomUUID()}`
+    const incidenciaRed = `Incidencia de red ${randomUUID()}`
+    const { data: incidencias } = await admin
+      .from('incidencias')
+      .insert([
+        { pabellon_id: pabellonId, tipo: 'material', descripcion: incidenciaMaterial },
+        { pabellon_id: pabellonId, tipo: 'red', descripcion: incidenciaRed },
+      ])
+      .select('id')
+    for (const fila of incidencias!) limpieza.incidencia(fila.id as string)
+
+    const elemento = await accionComo('responsableMaterial', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
+    expect(contieneTexto(elemento, deSuArea)).toBe(true)
+    expect(contieneTexto(elemento, abiertaPorEl)).toBe(true)
+    expect(contieneTexto(elemento, incidenciaMaterial)).toBe(true)
+    expect(contieneTexto(elemento, ajena)).toBe(false)
+    expect(contieneTexto(elemento, incidenciaRed)).toBe(false)
+    expect(valoresDeProp(elemento, 'puedeAdministrar')).toEqual([false])
+  })
+
+  it('el selector de responsable de Operaciones ofrece también a los responsables de material', async () => {
+    const elemento = await accionComo('admin', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
+    expect(contieneTexto(valoresDeProp(elemento, 'responsablesDisponibles'), 'responsable-material@test.local')).toBe(true)
   })
 })

@@ -1266,7 +1266,7 @@ CREATE OR REPLACE FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date"
     SET "search_path" TO 'public'
     AS $$
 begin
-  if not puede_gestionar_deportivo() then
+  if not puede_ver_estadisticas() then
     raise exception 'Solo un administrador puede consultar estas estadísticas';
   end if;
 
@@ -1629,6 +1629,22 @@ $$;
 
 
 ALTER FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."puede_ver_estadisticas"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+    from usuarios u
+    join persona_roles pr on pr.persona_id = u.persona_id
+    where u.id = app_current_user_id() and pr.rol in ('admin', 'director_tecnico', 'responsable_material')
+  );
+$$;
+
+
+ALTER FUNCTION "public"."puede_ver_estadisticas"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."purgar_datos_vencidos"() RETURNS "jsonb"
@@ -4321,7 +4337,7 @@ CREATE POLICY "Admin o secretaria gestiona los hijos de las familias del club" O
 
 
 
-CREATE POLICY "Admin o secretaria gestiona los roles de su club" ON "public"."persona_roles" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text"]))))))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text"])))))));
+CREATE POLICY "Admin o secretaria gestiona los roles de su club" ON "public"."persona_roles" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text", 'responsable_material'::"text"]))))))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text", 'responsable_material'::"text"])))))));
 
 
 
@@ -5012,6 +5028,12 @@ GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid",
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."puede_reportar_incidencia"("p_sesion_id" "uuid", "p_partido_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."puede_ver_estadisticas"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."puede_ver_estadisticas"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."puede_ver_estadisticas"() TO "app_voleibol";
 
 
 

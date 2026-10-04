@@ -95,7 +95,7 @@ Versión del registro: `{{fecha}}`.
 | Categorías de datos | Identificativos y de contacto; rol; equipos asignados; historial de reasignaciones y cancelaciones; operaciones creadas, asignadas o resueltas por cada persona; fotos de incidencias de material. |
 | Tablas | `personas`, `persona_roles`, `usuarios`, `equipos`, `sesiones`, `historial_reasignaciones`, `historial_cancelaciones`, `operaciones`, `historial_operaciones_responsable`, `incidencias` (y el bucket `incidencias` de Supabase Storage). |
 | Base legal | Art. 6.1.b RGPD: relación de voluntariado o colaboración con el club. |
-| Quién accede | Administración del club; el director técnico (#603), lo deportivo (equipos, cuadrante, reasignaciones, estadísticas por entrenador) y las operaciones de su área, las asignadas a un director técnico o abiertas por uno; cada persona, a lo suyo. |
+| Quién accede | Administración del club; el director técnico (#603), lo deportivo (equipos, cuadrante, reasignaciones, estadísticas por entrenador) y las operaciones de su área, las asignadas a un director técnico o abiertas por uno; el responsable de material (#604), las estadísticas por entrenador (balones perdidos) y las operaciones de material (área "Material", incidencias de material, asignadas a un responsable de material o abiertas por uno), sin datos personales de los deportistas; cada persona, a lo suyo. |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A4. |
 
 ## A5 · Comunicaciones

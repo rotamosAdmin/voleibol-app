@@ -1,8 +1,9 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 
-// Catálogo de roles asignables a una persona (issue #247). `director_tecnico`,
-// `tesorero` y `responsable_material` están catalogados pero sin login ni
-// pantalla propia todavía (decisión de la Fase 0, issue #242, extendida aquí).
+// Catálogo de roles asignables a una persona (issue #247). `tesorero` está
+// catalogado pero sin login ni pantalla propia todavía (decisión de la Fase
+// 0, issue #242); `director_tecnico` (feature #603) y `responsable_material`
+// (feature #604) entran en /admin con sus permisos.
 // `secretaria` (feature #581): gestiona Admin › Personas. Qué puede hacer
 // cada rol se decide en lib/auth/permisos.ts, no aquí.
 export type Rol =

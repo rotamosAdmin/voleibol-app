@@ -18,6 +18,10 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * - `accederOperaciones` (feature #603): Admin › Operaciones — resolver,
  *   reabrir, reasignar y crear tareas. Sin `gestionarClub`, solo las que le
  *   afectan (`lib/operaciones/visibilidad.ts`).
+ * - `gestionarBalones` (feature #604): el inventario de balones V4000/V5000
+ *   de cada cancha en Admin › Pabellones — el resto del pabellón, con
+ *   `gestionarClub`.
+ * - `verEstadisticas` (feature #604): Admin › Estadísticas, en solo lectura.
  * - `gestionarClub`: lo que queda solo para el admin fuera de Personas —
  *   editar pabellones, canchas y cierres, ver todas las operaciones,
  *   eliminarlas y configurar las alertas.
@@ -33,17 +37,20 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
  * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
  *
- * `responsable_material` no tiene todavía ningún permiso: su acceso
- * (balones e incidencias de material) llega con su propia issue.
- * `tesorero`, con el módulo de cuotas. Las mismas reglas, para RLS, en las
- * funciones SQL `es_admin()`, `puede_gestionar_personas()` y
- * `puede_gestionar_deportivo()`.
+ * `responsable_material` (feature #604): balones, estadísticas y las
+ * operaciones de material (`lib/operaciones/visibilidad.ts`). `tesorero`
+ * no tiene todavía ningún permiso: llega con el módulo de cuotas. Las mismas
+ * reglas, para RLS, en las funciones SQL `es_admin()`,
+ * `puede_gestionar_personas()`, `puede_gestionar_deportivo()` y
+ * `puede_ver_estadisticas()`.
  */
 export type Permiso =
   | 'accederAdmin'
   | 'gestionarDeportivo'
   | 'verPabellones'
   | 'accederOperaciones'
+  | 'gestionarBalones'
+  | 'verEstadisticas'
   | 'gestionarClub'
   | 'gestionarPersonas'
   | 'gestionarAdministradores'
@@ -58,15 +65,17 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'gestionarDeportivo',
     'verPabellones',
     'accederOperaciones',
+    'gestionarBalones',
+    'verEstadisticas',
     'gestionarClub',
     'gestionarPersonas',
     'gestionarAdministradores',
     'suprimirPersonas',
   ],
   secretaria: ['accederAdmin', 'gestionarPersonas'],
-  director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones'],
+  director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas'],
   tesorero: [],
-  responsable_material: [],
+  responsable_material: ['accederAdmin', 'verPabellones', 'gestionarBalones', 'accederOperaciones', 'verEstadisticas'],
   entrenador: ['accederEntrenador'],
   tutor: ['accederFamilia'],
   deportista: ['accederDeportista'],
@@ -92,6 +101,9 @@ export function puede(identidad: IdentidadUsuario | null, permiso: Permiso): boo
 export function rutaInicial(identidad: IdentidadUsuario | null): string {
   if (puede(identidad, 'gestionarDeportivo')) return '/admin'
   if (puede(identidad, 'gestionarPersonas')) return '/admin/personas'
+  // Responsable de material (feature #604): su trabajo diario son las
+  // incidencias de material.
+  if (puede(identidad, 'accederOperaciones')) return '/admin/operaciones'
   if (puede(identidad, 'accederEntrenador')) return '/entrenador'
   // deportista/tutor no son excluyentes entre sí (issue #305): con ambos
   // roles se aterriza en deportista, con la tab de Familia para cambiar.
@@ -123,16 +135,16 @@ export async function comprobarPermiso(client: PoolClient, permiso: Permiso): Pr
 }
 
 /**
- * Roles que entran en Administración (admin, secretaria y, desde la feature
- * #603, director técnico): solo los da de alta o edita quien tiene
+ * Roles que entran en Administración (admin, secretaria, director técnico
+ * desde la feature #603 y responsable de material desde la #604): solo los da de alta o edita quien tiene
  * `gestionarAdministradores`.
  */
 export const ROLES_DE_ADMINISTRACION: readonly Rol[] = rolesConPermiso('accederAdmin')
 
 /**
  * `gestionarPersonas` sobre unas personas concretas: una secretaria no puede
- * editar ni desactivar a un admin, a otra secretaria ni a un director
- * técnico — si pudiera cambiar
+ * editar ni desactivar a un admin, a otra secretaria, a un director
+ * técnico ni a un responsable de material — si pudiera cambiar
  * su email de login, le bastaría "recuperar contraseña" para quedarse con la
  * cuenta. `personaIds` vacío equivale a `comprobarPermiso(client, 'gestionarPersonas')`.
  */

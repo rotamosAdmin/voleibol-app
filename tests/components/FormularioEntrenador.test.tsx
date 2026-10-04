@@ -56,6 +56,7 @@ describe('FormularioEntrenador', () => {
     ['Administrador', 'admin', /Invitar administrador/],
     ['Secretaría', 'secretaria', /Invitar secretario\/a/],
     ['Director técnico', 'director_tecnico', /Invitar director\/a técnico\/a/],
+    ['Material', 'responsable_material', /Invitar responsable de material/],
   ])('con permiso, al elegir el rol "%s" invita con rol "%s"', async (etiqueta, rol, boton) => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
@@ -89,6 +90,7 @@ describe('FormularioEntrenador', () => {
     expect(screen.queryByRole('button', { name: 'Administrador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Secretaría' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Director técnico' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Material' })).not.toBeInTheDocument()
   })
 
   it('si la API devuelve error, lo muestra y no refresca', async () => {
