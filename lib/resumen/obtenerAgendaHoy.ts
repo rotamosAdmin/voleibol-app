@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -14,6 +15,14 @@ export type AgendaHoyEntrada = {
   pabellonId: string | null
   tipo: AgendaHoyTipo
   detalle: string
+  /**
+   * Solo en las entradas de partido (issue #615): los mismos datos que
+   * `obtenerCalendarioPartidosDeportista`, para que `BloqueHoyEnElClub`
+   * muestre el resultado si está finalizado y abra el detalle de partido de
+   * Deportista (`DetallePartidoJugadoModal`/`DetalleProximoPartidoModal`)
+   * tal cual.
+   */
+  partido?: PartidoCalendarioDeportista
 }
 
 function aMinutos(horaHHMM: string): number {
@@ -40,6 +49,10 @@ function minutosAHora(totalMinutos: number): string {
  * `pabellonId` (issue #385) se añadió para que el Resumen derive el KPI
  * "Pabellones utilizados hoy" contando distintos a partir de esta misma
  * agenda ya construida, en vez de duplicar esta consulta.
+ *
+ * Issue #615: cada entrada de partido lleva además `partido` (datos de
+ * `obtenerPartidosCalendarioPorIds`, la misma consulta que el calendario de
+ * Deportista) para el resultado y el detalle del partido en el bloque.
  */
 export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: AgendaHoyEntrada[]; error: string | null }> {
   if (!usuarioId) {
@@ -52,7 +65,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
+      return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], detallesPartidos: [] as PartidoCalendarioDeportista[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 
     const { rows: horarios } = await client.query(
@@ -115,7 +128,13 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       [inicioDia, finDia]
     )
 
-    return { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales, partidos, error: null as { message: string } | null }
+    const detallesPartidos = await obtenerPartidosCalendarioPorIds(
+      client,
+      partidos.map((p: { id: string }) => p.id),
+      usuarioId
+    )
+
+    return { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales, partidos, detallesPartidos, error: null as { message: string } | null }
   }, usuarioId)
 
   if (datos.error) {
@@ -171,6 +190,8 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
     }
   })
 
+  const detallePorPartido = new Map(datos.detallesPartidos.map((d) => [d.id, d]))
+
   const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p: any) => {
     const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const duracionMin = p.duracion_minutos ?? 90
@@ -187,6 +208,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       pabellonId: p.pabellon_id ?? null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
       detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
+      partido: detallePorPartido.get(p.id),
     }
   })
 

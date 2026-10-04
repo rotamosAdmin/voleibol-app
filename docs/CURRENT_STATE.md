@@ -920,8 +920,11 @@ duración usada para posicionar la tarjeta es una estimación fija
   de la misma agenda del día que pinta "Hoy en el club" — no son consultas
   aparte.
 - "Hoy en el club" (issue #380): agenda del día (entrenamientos, partidos y
-  cancelaciones), sin navegación por fila — solo el CTA final a
-  `/admin/cuadrante`.
+  cancelaciones) con CTA final a `/admin/cuadrante`. Issue #615: un partido
+  finalizado muestra su resultado en sets (o "—" si no lo hay) y el badge
+  "Finalizado"; pulsar un partido no cancelado abre su detalle, el mismo de
+  Deportista (partido jugado si está finalizado; próximo partido sin
+  "¿Asistirás?" en otro caso). Entrenamientos y cancelados no navegan.
 - "Operaciones pendientes" (issue #381): conteo por tipo (incidencia,
   alerta, solicitud, tarea) de lo abierto, cada fila enlaza a
   `/admin/operaciones?tipo=<tipo>`.
