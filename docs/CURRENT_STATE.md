@@ -115,8 +115,22 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   admin u otra secretaria. Los equipos de las fichas no enlazan a
   Temporadas para ella. En móvil, su BottomNav solo tiene Personas y
   Privacidad va en el pie.
+- Rol `director_tecnico` (feature #603): entra en Administración y aterriza
+  en el Resumen. Gestiona lo deportivo igual que el admin (Temporadas con
+  equipos, plantillas, horarios, partidos y competiciones; Cuadrante;
+  Reasignaciones; Estadísticas). Ve Pabellones y canchas en solo lectura.
+  En Operaciones solo ve las que le afectan (área "Dirección Técnica",
+  asignadas a un director técnico o abiertas por uno): las resuelve,
+  reabre y reasigna, y crea tareas; no elimina ni configura alertas. El
+  conteo de operaciones del Resumen sigue el mismo filtro. Nunca entra en
+  Personas (ni en el menú ni en Accesos rápidos). El selector de
+  responsable de Operaciones ofrece admins y directores técnicos. Como el
+  admin, si además es entrenador/deportista/tutor, esas áreas lo devuelven
+  a `/admin` (navegación multirol pendiente: issue #613).
 - Alta de staff (`+ Nuevo entrenador`): un admin elige rol Entrenador /
-  Administrador / Secretaría; una secretaria solo da de alta entrenadores.
+  Administrador / Secretaría / Director técnico; una secretaria solo da de
+  alta entrenadores (y no puede editar ni desactivar a un director
+  técnico).
 - DNI enmascarado para todos los roles (`•••••678A`, `lib/dni.ts`): las
   fichas lo reciben ya enmascarado del servidor y el listado no lo lee; el
   completo solo se pide al abrir "Editar datos personales"
@@ -124,8 +138,8 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   `datos_federativos_persona` (datos federativos, 1:1 con `personas`).
   Cada vez que alguien lo ve completo queda registrado en la auditoría
   (feature #584).
-- `director_tecnico` y `responsable_material` siguen sin permisos ni
-  pantallas (issues propias); `tesorero`, con el módulo de cuotas. El
+- `responsable_material` sigue sin permisos ni pantallas (issue propia);
+  `tesorero`, con el módulo de cuotas. El
   entrenador no ve ningún dato personal de los deportistas.
 
 ### Archivos principales

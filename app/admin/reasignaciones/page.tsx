@@ -10,7 +10,7 @@ export default async function PaginaReasignaciones({
 }: {
   searchParams: Promise<{ desde?: string; hasta?: string; entrenador?: string }>
 }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const desde = sp.desde || primerDiaDelMes(hoy)
@@ -21,7 +21,7 @@ export default async function PaginaReasignaciones({
 
   const { entrenadores, historial, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
           return { entrenadores: [] as Entrenador[], historial: [] as FilaHistorial[], error: 'Solo un administrador puede ver el historial de reasignaciones' }
         }
 

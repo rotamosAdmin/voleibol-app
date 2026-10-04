@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
-import { exigirPermiso } from '@/lib/auth/permisos'
+import { exigirPermiso, puede, type Permiso } from '@/lib/auth/permisos'
 
 // Solo los módulos reales de la app (mockup F056_Admin_Mobile_More.png
 // incluye además Configuración/Documentación/Comunicaciones/Material/
@@ -10,19 +10,23 @@ import { exigirPermiso } from '@/lib/auth/permisos'
 // fuera de alcance en el análisis #320). Inicio/Personas/Temporadas ya
 // viven en el propio BottomNav (issue #362: Temporadas sustituye a
 // Equipos, que deja de ser una sección propia de Administración), así que
-// no se repiten aquí.
-const ENLACES = [
+// no se repiten aquí. Cada entrada lleva el permiso que hace falta para
+// verla, igual que en app/admin/layout.tsx (feature #603: el director
+// técnico ve Pabellones y Operaciones con su propio permiso).
+const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.ReactNode; permiso?: Permiso }[] = [
   {
     href: '/admin/operaciones',
     titulo: 'Operaciones',
     descripcion: 'Bandeja central de incidencias, tareas, alertas y solicitudes',
     icon: <Inbox size={20} strokeWidth={1.75} />,
+    permiso: 'accederOperaciones',
   },
   {
     href: '/admin/pabellones',
     titulo: 'Pabellones y canchas',
     descripcion: 'Espacios donde se entrena y se juega',
     icon: <MapPin size={20} strokeWidth={1.75} />,
+    permiso: 'verPabellones',
   },
   {
     href: '/admin/cuadrante',
@@ -59,13 +63,14 @@ const ENLACES = [
  * reproduce la anatomía exacta del mockup.
  */
 export default async function PaginaMas() {
-  await exigirPermiso('gestionarClub')
+  const identidad = await exigirPermiso('gestionarDeportivo')
+  const visibles = ENLACES.filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso))
   return (
     <div className="space-y-6">
       <PageHeader titulo="Más" subtitulo="Accede a las herramientas y opciones de la aplicación" />
 
       <div className="flex flex-col gap-2">
-        {ENLACES.map((enlace) => (
+        {visibles.map((enlace) => (
           <Link
             key={enlace.href}
             href={enlace.href}

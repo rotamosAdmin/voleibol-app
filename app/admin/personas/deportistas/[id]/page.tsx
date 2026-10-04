@@ -152,7 +152,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
   return (
     <FichaDeportista
       datos={datos}
-      enlazarEquipos={puede(identidad, 'gestionarClub')}
+      enlazarEquipos={puede(identidad, 'gestionarDeportivo')}
       puedeSuprimir={puede(identidad, 'suprimirPersonas')}
     />
   )

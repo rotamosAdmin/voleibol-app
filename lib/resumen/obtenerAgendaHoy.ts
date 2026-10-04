@@ -51,7 +51,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   const finDia = construirFechaHora(sumarDias(hoy, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return { horarios: [] as any[], ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[], puntuales: [] as any[], partidos: [] as any[], error: { message: 'Solo un administrador puede ver esto' } }
     }
 

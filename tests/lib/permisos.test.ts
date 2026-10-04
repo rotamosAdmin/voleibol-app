@@ -25,12 +25,24 @@ function identidadCon(roles: Rol[]): IdentidadUsuario {
 
 describe('matriz de permisos (feature #581)', () => {
   it.each<[Rol, Permiso[]]>([
-    ['admin', ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores', 'suprimirPersonas']],
+    [
+      'admin',
+      [
+        'accederAdmin',
+        'gestionarDeportivo',
+        'verPabellones',
+        'accederOperaciones',
+        'gestionarClub',
+        'gestionarPersonas',
+        'gestionarAdministradores',
+        'suprimirPersonas',
+      ],
+    ],
     ['secretaria', ['accederAdmin', 'gestionarPersonas']],
     ['entrenador', ['accederEntrenador']],
     ['deportista', ['accederDeportista']],
     ['tutor', ['accederFamilia']],
-    ['director_tecnico', []],
+    ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones']],
     ['responsable_material', []],
     ['tesorero', []],
   ])('%s tiene exactamente %j', (rol, permisos) => {
@@ -44,6 +56,15 @@ describe('matriz de permisos (feature #581)', () => {
     expect(puede(secretaria, 'gestionarAdministradores')).toBe(false)
   })
 
+  it('el director técnico gestiona lo deportivo, pero no el club ni las personas (feature #603)', () => {
+    const director = identidadCon(['director_tecnico'])
+    expect(puede(director, 'gestionarDeportivo')).toBe(true)
+    expect(puede(director, 'verPabellones')).toBe(true)
+    expect(puede(director, 'accederOperaciones')).toBe(true)
+    expect(puede(director, 'gestionarClub')).toBe(false)
+    expect(puede(director, 'gestionarPersonas')).toBe(false)
+  })
+
   it('con varios roles se suman los permisos', () => {
     expect(tienePermiso(['secretaria', 'tutor'], 'accederFamilia')).toBe(true)
     expect(tienePermiso(['secretaria', 'tutor'], 'gestionarPersonas')).toBe(true)
@@ -53,8 +74,8 @@ describe('matriz de permisos (feature #581)', () => {
     expect(puede(null, 'accederAdmin')).toBe(false)
   })
 
-  it('los roles de administración son admin y secretaria', () => {
-    expect([...ROLES_DE_ADMINISTRACION].sort()).toEqual(['admin', 'secretaria'])
+  it('los roles de administración son admin, secretaria y director técnico', () => {
+    expect([...ROLES_DE_ADMINISTRACION].sort()).toEqual(['admin', 'director_tecnico', 'secretaria'])
   })
 })
 
@@ -62,6 +83,8 @@ describe('rutaInicial', () => {
   it.each<[Rol[], string]>([
     [['admin'], '/admin'],
     [['secretaria'], '/admin/personas'],
+    [['director_tecnico'], '/admin'],
+    [['director_tecnico', 'entrenador'], '/admin'],
     [['entrenador'], '/entrenador'],
     [['deportista'], '/deportista'],
     [['tutor'], '/familia'],

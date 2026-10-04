@@ -53,7 +53,7 @@ begin
     raise exception 'Sesión no encontrada';
   end if;
 
-  if not (es_admin() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false)) then
+  if not (puede_gestionar_deportivo() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false)) then
     raise exception 'No tienes permiso sobre esta sesión';
   end if;
 
@@ -387,7 +387,7 @@ declare
   v_contexto_origen text;
   v_otra record;
 begin
-  if not es_admin() then
+  if not puede_gestionar_deportivo() then
     raise exception 'Solo un administrador puede borrar entrenamientos puntuales';
   end if;
 
@@ -487,7 +487,7 @@ declare
   v_cancha_id uuid;
   v_otra record;
 begin
-  if not es_admin() then
+  if not puede_gestionar_deportivo() then
     raise exception 'Solo un administrador puede borrar horarios planificados';
   end if;
 
@@ -587,7 +587,7 @@ begin
       and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
+  if not (puede_gestionar_deportivo() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para cancelar esta sesión';
   end if;
 
@@ -688,7 +688,7 @@ begin
       and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
+  if not (puede_gestionar_deportivo() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
     raise exception 'No tienes permiso para cancelar este entrenamiento';
   end if;
 
@@ -873,7 +873,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_reasignacion_sesion_planificada_h
     SET "search_path" TO 'public'
     AS $$
 begin
-  if not es_admin() then
+  if not puede_gestionar_deportivo() then
     raise exception 'Solo un administrador puede consultar esto';
   end if;
 
@@ -1073,7 +1073,7 @@ begin
       and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_puede_cancelar;
 
-  if not (es_admin() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
+  if not (puede_gestionar_deportivo() or coalesce(v_entrenador_real = app_current_user_id(), false) or coalesce(v_entrenador_asignado = app_current_user_id(), false) or v_puede_cancelar) then
     raise exception 'No tienes permiso para deshacer la cancelación de esta sesión';
   end if;
 
@@ -1137,7 +1137,7 @@ begin
   ) into v_puede_cancelar;
 
   -- Mismo criterio ampliado que cancelar_ocurrencia_horario() (bug #80).
-  if not (es_admin() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
+  if not (puede_gestionar_deportivo() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
     raise exception 'No tienes permiso para deshacer la cancelación de este entrenamiento';
   end if;
 
@@ -1266,7 +1266,7 @@ CREATE OR REPLACE FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date"
     SET "search_path" TO 'public'
     AS $$
 begin
-  if not es_admin() then
+  if not puede_gestionar_deportivo() then
     raise exception 'Solo un administrador puede consultar estas estadísticas';
   end if;
 
@@ -1537,6 +1537,22 @@ $$;
 ALTER FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."puede_gestionar_deportivo"() RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+    from usuarios u
+    join persona_roles pr on pr.persona_id = u.persona_id
+    where u.id = app_current_user_id() and pr.rol in ('admin', 'director_tecnico')
+  );
+$$;
+
+
+ALTER FUNCTION "public"."puede_gestionar_deportivo"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."puede_gestionar_personas"() RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1776,7 +1792,7 @@ begin
        and (entrenador_principal_id = app_current_user_id() or entrenador_secundario_id = app_current_user_id())
   ) into v_es_del_equipo;
 
-  if not (es_admin() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_del_equipo) then
+  if not (puede_gestionar_deportivo() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_del_equipo) then
     raise exception 'No tienes permiso para reasignar este partido';
   end if;
 
@@ -1827,7 +1843,7 @@ begin
     select 1 from equipos where id = v_equipo_id and entrenador_secundario_id = app_current_user_id()
   ) into v_es_segundo;
 
-  if not (es_admin() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_segundo) then
+  if not (puede_gestionar_deportivo() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_segundo) then
     raise exception 'No tienes permiso para reasignar esta sesión';
   end if;
 
@@ -2122,7 +2138,7 @@ declare
   v_entrenador_habitual uuid;
   v_sesion record;
 begin
-  if not es_admin() then
+  if not puede_gestionar_deportivo() then
     raise exception 'Solo un administrador puede sincronizar el entrenador de una sesión planificada';
   end if;
 
@@ -4305,7 +4321,7 @@ CREATE POLICY "Admin o secretaria gestiona los hijos de las familias del club" O
 
 
 
-CREATE POLICY "Admin o secretaria gestiona los roles de su club" ON "public"."persona_roles" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"]))))))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text"])))))));
+CREATE POLICY "Admin o secretaria gestiona los roles de su club" ON "public"."persona_roles" TO "app_voleibol" USING (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text"]))))))) WITH CHECK (("public"."app_es_sistema"() OR (("club_id" = "public"."app_club_id"()) AND ("public"."es_admin"() OR ("public"."puede_gestionar_personas"() AND ("rol" <> ALL (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text"])))))));
 
 
 
@@ -4974,6 +4990,12 @@ GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" 
 REVOKE ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."puede_gestionar_deportivo"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."puede_gestionar_deportivo"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."puede_gestionar_deportivo"() TO "app_voleibol";
 
 
 

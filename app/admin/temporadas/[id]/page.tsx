@@ -27,7 +27,7 @@ function formatoFechaSolo(fechaISO: string): string {
 }
 
 export default async function PaginaDetalleTemporada({ params }: { params: Promise<{ id: string }> }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
@@ -61,7 +61,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       catalogo: [] as CatalogoOpcion[],
     }
 
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return vacio
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return vacio
 
     const { rows: temporadaRows } = await client.query(
       'select id, nombre, fecha_inicio, fecha_fin, activa, cerrada from temporadas where id = $1',

@@ -4,12 +4,12 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import TemporadasExplorer, { type Temporada } from './TemporadasExplorer'
 
 export default async function PaginaTemporadas() {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const usuarioId = await obtenerUsuarioActual()
 
   const { temporadas, error } = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
           return { temporadas: [] as Temporada[], error: { message: 'Solo un administrador puede ver esto' } }
         }
 

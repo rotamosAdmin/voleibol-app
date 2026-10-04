@@ -75,3 +75,28 @@ describe('obtenerOperacionesPendientes', () => {
     expect(conteo.tarea).toBeGreaterThanOrEqual(2)
   })
 })
+
+// Feature #603: el director técnico solo cuenta las operaciones que ve en la
+// bandeja (lib/operaciones/visibilidad.ts).
+describe('obtenerOperacionesPendientes (director técnico)', () => {
+  async function crearTareaAbierta(area: string): Promise<void> {
+    const { data } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'tarea', area_responsable: area, descripcion: 'tarea de prueba' })
+      .select('id')
+      .single()
+    limpieza.operacion(data!.id as string)
+  }
+
+  it('cuenta las de Dirección Técnica, no las de otras áreas', async () => {
+    const idDirector = await idPerfilPorEmail('director-tecnico@test.local')
+    const { conteo: antes } = await obtenerOperacionesPendientes(idDirector)
+
+    await crearTareaAbierta('Administración')
+    await crearTareaAbierta('Dirección Técnica')
+
+    const { conteo, error } = await obtenerOperacionesPendientes(idDirector)
+    expect(error).toBeNull()
+    expect(conteo.tarea).toBe(antes.tarea + 1)
+  })
+})

@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { filtroOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 
 export type OperacionesPendientesTipo = 'incidencia' | 'alerta' | 'solicitud' | 'tarea'
 
@@ -13,8 +13,9 @@ const TIPOS: OperacionesPendientesTipo[] = ['incidencia', 'alerta', 'solicitud',
  * El mockup `public/components/operacionesPendientes.png` mostraba
  * "cancelaciones/reasignaciones/incidencias", categorías que no existen en
  * `operaciones` — el usuario decidió sustituirlas por los 4 tipos reales
- * (incidencia/alerta/solicitud/tarea, ver docs/DESIGN.md). Mismo criterio
- * admin-only que `obtenerAgendaHoy`.
+ * (incidencia/alerta/solicitud/tarea, ver docs/DESIGN.md). Cuenta solo las
+ * que quien mira ve en la bandeja (feature #603: el director técnico, las
+ * suyas — lib/operaciones/visibilidad.ts).
  */
 export async function obtenerOperacionesPendientes(
   usuarioId?: string
@@ -26,15 +27,16 @@ export async function obtenerOperacionesPendientes(
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
-      return { filas: [] as { tipo: OperacionesPendientesTipo; total: string }[], error: 'Solo un administrador puede ver esto' }
+    const filtro = await filtroOperacionesVisibles(client)
+    if (filtro === null) {
+      return { filas: [] as { tipo: OperacionesPendientesTipo; total: string }[], error: 'No tienes permiso para ver esto' }
     }
 
     const { rows: filas } = await client.query<{ tipo: OperacionesPendientesTipo; total: string }>(
-      `select tipo, count(*) as total
-         from operaciones
-        where estado = 'abierta'
-        group by tipo`
+      `select o.tipo, count(*) as total
+         from operaciones o
+        where o.estado = 'abierta' and ${filtro}
+        group by o.tipo`
     )
 
     return { filas, error: null as string | null }

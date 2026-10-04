@@ -10,8 +10,17 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * preguntan por un permiso, nunca por un rol concreto.
  *
  * - `accederAdmin`: entrar en /admin (el menú se filtra con el resto).
- * - `gestionarClub`: todo /admin salvo Personas (temporadas, pabellones,
- *   cuadrante, operaciones, reasignaciones, estadísticas, resumen).
+ * - `gestionarDeportivo` (feature #603): lo deportivo de /admin — resumen,
+ *   temporadas (equipos, plantillas, horarios, partidos, competiciones),
+ *   cuadrante e importar/exportar horarios, reasignaciones y estadísticas.
+ * - `verPabellones` (feature #603): Admin › Pabellones y canchas en solo
+ *   lectura; editarlos pide `gestionarClub`.
+ * - `accederOperaciones` (feature #603): Admin › Operaciones — resolver,
+ *   reabrir, reasignar y crear tareas. Sin `gestionarClub`, solo las que le
+ *   afectan (`lib/operaciones/visibilidad.ts`).
+ * - `gestionarClub`: lo que queda solo para el admin fuera de Personas —
+ *   editar pabellones, canchas y cierres, ver todas las operaciones,
+ *   eliminarlas y configurar las alertas.
  * - `gestionarPersonas`: Admin › Personas — contacto, DNI, altas,
  *   edición e invitaciones de deportistas, familias y entrenadores.
  * - `gestionarAdministradores`: dar de alta a un admin o a una secretaria.
@@ -24,14 +33,17 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
  * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
  *
- * `director_tecnico` y `responsable_material` no tienen todavía ningún
- * permiso: su acceso (temporada y aspectos deportivos; balones e
- * incidencias de material) llega con sus propias issues. `tesorero`, con
- * el módulo de cuotas. Las mismas reglas, para RLS, en las funciones SQL
- * `es_admin()` y `puede_gestionar_personas()`.
+ * `responsable_material` no tiene todavía ningún permiso: su acceso
+ * (balones e incidencias de material) llega con su propia issue.
+ * `tesorero`, con el módulo de cuotas. Las mismas reglas, para RLS, en las
+ * funciones SQL `es_admin()`, `puede_gestionar_personas()` y
+ * `puede_gestionar_deportivo()`.
  */
 export type Permiso =
   | 'accederAdmin'
+  | 'gestionarDeportivo'
+  | 'verPabellones'
+  | 'accederOperaciones'
   | 'gestionarClub'
   | 'gestionarPersonas'
   | 'gestionarAdministradores'
@@ -41,9 +53,18 @@ export type Permiso =
   | 'accederFamilia'
 
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
-  admin: ['accederAdmin', 'gestionarClub', 'gestionarPersonas', 'gestionarAdministradores', 'suprimirPersonas'],
+  admin: [
+    'accederAdmin',
+    'gestionarDeportivo',
+    'verPabellones',
+    'accederOperaciones',
+    'gestionarClub',
+    'gestionarPersonas',
+    'gestionarAdministradores',
+    'suprimirPersonas',
+  ],
   secretaria: ['accederAdmin', 'gestionarPersonas'],
-  director_tecnico: [],
+  director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones'],
   tesorero: [],
   responsable_material: [],
   entrenador: ['accederEntrenador'],
@@ -69,7 +90,7 @@ export function puede(identidad: IdentidadUsuario | null, permiso: Permiso): boo
  * al resto (cada layout solo expulsa a quien no tiene su permiso).
  */
 export function rutaInicial(identidad: IdentidadUsuario | null): string {
-  if (puede(identidad, 'gestionarClub')) return '/admin'
+  if (puede(identidad, 'gestionarDeportivo')) return '/admin'
   if (puede(identidad, 'gestionarPersonas')) return '/admin/personas'
   if (puede(identidad, 'accederEntrenador')) return '/entrenador'
   // deportista/tutor no son excluyentes entre sí (issue #305): con ambos
@@ -101,12 +122,17 @@ export async function comprobarPermiso(client: PoolClient, permiso: Permiso): Pr
   )
 }
 
-/** Roles que entran en Administración: solo los da de alta o edita quien tiene `gestionarAdministradores`. */
+/**
+ * Roles que entran en Administración (admin, secretaria y, desde la feature
+ * #603, director técnico): solo los da de alta o edita quien tiene
+ * `gestionarAdministradores`.
+ */
 export const ROLES_DE_ADMINISTRACION: readonly Rol[] = rolesConPermiso('accederAdmin')
 
 /**
  * `gestionarPersonas` sobre unas personas concretas: una secretaria no puede
- * editar ni desactivar a un admin ni a otra secretaria — si pudiera cambiar
+ * editar ni desactivar a un admin, a otra secretaria ni a un director
+ * técnico — si pudiera cambiar
  * su email de login, le bastaría "recuperar contraseña" para quedarse con la
  * cuenta. `personaIds` vacío equivale a `comprobarPermiso(client, 'gestionarPersonas')`.
  */

@@ -97,7 +97,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
   return (
     <FichaEntrenador
       datos={datos}
-      enlazarEquipos={puede(identidad, 'gestionarClub')}
+      enlazarEquipos={puede(identidad, 'gestionarDeportivo')}
       puedeSuprimir={puede(identidad, 'suprimirPersonas')}
     />
   )

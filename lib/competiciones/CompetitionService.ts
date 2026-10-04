@@ -49,7 +49,7 @@ export class CompetitionService {
       const competiciones = await this.provider.listCompetitions(temporadaExterna)
 
       const esAdmin = await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
         for (const c of competiciones) {
           await this.upsertCatalogo(client, proveedorId, c)
@@ -91,7 +91,7 @@ export class CompetitionService {
       if (!competicion) return { ok: false, error: 'No se ha encontrado ninguna competición con ese id.' }
 
       const esAdmin = await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
         await this.upsertCatalogo(client, proveedorId, competicion)
         return true
       }, usuarioId)
@@ -137,7 +137,7 @@ export class CompetitionService {
     if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
     const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const, competicion: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, competicion: null }
 
       const { rows } = await client.query<FilaCompeticion>(
         'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',

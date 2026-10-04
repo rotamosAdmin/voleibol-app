@@ -31,7 +31,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
   }
 
   const datos = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return { filas: [] as any[], error: 'Solo un administrador puede ver esto' }
     }
 

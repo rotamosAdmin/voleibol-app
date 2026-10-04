@@ -48,7 +48,7 @@ export async function actualizarEntrenadoresEquipo(
 
   try {
     const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -206,7 +206,7 @@ export async function crearHorarioEquipo(datos: {
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -253,7 +253,7 @@ export async function guardarHorarioEquipo(
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -289,7 +289,7 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -312,7 +312,7 @@ export async function añadirDeportistaAEquipo(equipoId: string, personaId: stri
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -348,7 +348,7 @@ export async function guardarDorsalYPosicionesDeportista(
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
@@ -392,7 +392,7 @@ export async function darDeBajaDeportista(equipoDeportistaId: string): Promise<R
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null

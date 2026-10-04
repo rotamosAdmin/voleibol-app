@@ -153,3 +153,13 @@ describe('FilaCancha', () => {
     expect(screen.getByRole('button', { name: 'Marcar no disponible' })).toBeInTheDocument()
   })
 })
+
+describe('FilaCancha en solo lectura (feature #603)', () => {
+  it('muestra los balones sin botones de editar, cerrar ni borrar', () => {
+    render(<FilaCancha cancha={crearCancha()} soloLectura />)
+
+    expect(screen.getByText('Pista 1')).toBeInTheDocument()
+    expect(screen.getByText(/V4000: 8 disponibles/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

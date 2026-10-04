@@ -31,7 +31,7 @@ export default async function PaginaCuadrante({
 }: {
   searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
-  await exigirPermiso('gestionarClub')
+  await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
@@ -63,7 +63,7 @@ export default async function PaginaCuadrante({
 
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
-        if (!(await comprobarPermiso(client, 'gestionarClub'))) {
+        if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
           return {
             pabellonesFiltroSinOrdenar: [] as any[], horarios: [] as any[], puntuales: [] as any[], partidos: [] as any[],
             ocurrenciasCanceladas: [] as any[], sesionesMaterializadas: [] as any[],

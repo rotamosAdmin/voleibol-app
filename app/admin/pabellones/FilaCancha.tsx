@@ -18,7 +18,7 @@ type Cancha = {
   efectivamenteDisponible: boolean
 }
 
-export default function FilaCancha({ cancha }: { cancha: Cancha }) {
+export default function FilaCancha({ cancha, soloLectura = false }: { cancha: Cancha; soloLectura?: boolean }) {
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(cancha.nombre)
   const [v4000, setV4000] = useState(String(cancha.balones_v4000))
@@ -139,14 +139,16 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
     <div className="border border-gray-200 rounded-lg p-3 w-56">
       <div className="flex justify-between items-start mb-1.5">
         <p className="text-sm font-medium">{cancha.nombre}</p>
-        <button
-          onClick={borrar}
-          className="text-gray-400 hover:text-danger text-xs shrink-0"
-          aria-label={`Borrar ${cancha.nombre}`}
-          title="Borrar cancha"
-        >
-          ✕
-        </button>
+        {!soloLectura && (
+          <button
+            onClick={borrar}
+            className="text-gray-400 hover:text-danger text-xs shrink-0"
+            aria-label={`Borrar ${cancha.nombre}`}
+            title="Borrar cancha"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
       {!cancha.efectivamenteDisponible && (
@@ -169,23 +171,25 @@ export default function FilaCancha({ cancha }: { cancha: Cancha }) {
 
       {error && <p className="text-xs text-danger mt-1">{error}</p>}
 
-      <div className="flex items-center gap-3 mt-2">
-        <button
-          onClick={() => setEditando(true)}
-          className="text-xs text-club font-medium hover:underline"
-        >
-          Editar
-        </button>
-        {cancha.disponible ? (
-          <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
-            Marcar no disponible
+      {!soloLectura && (
+        <div className="flex items-center gap-3 mt-2">
+          <button
+            onClick={() => setEditando(true)}
+            className="text-xs text-club font-medium hover:underline"
+          >
+            Editar
           </button>
-        ) : (
-          <button onClick={reabrir} disabled={procesandoCierre} className="text-xs text-club hover:underline disabled:opacity-50">
-            Reabrir
-          </button>
-        )}
-      </div>
+          {cancha.disponible ? (
+            <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
+              Marcar no disponible
+            </button>
+          ) : (
+            <button onClick={reabrir} disabled={procesandoCierre} className="text-xs text-club hover:underline disabled:opacity-50">
+              Reabrir
+            </button>
+          )}
+        </div>
+      )}
 
       {mostrandoCierre && (
         <FormularioCierre

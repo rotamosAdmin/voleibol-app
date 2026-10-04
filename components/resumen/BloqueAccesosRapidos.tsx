@@ -3,7 +3,8 @@ import { LayoutGrid, CalendarDays, Users, BarChart3 } from 'lucide-react'
 
 type BloqueAccesosRapidosProps = {
   hrefTemporadas: string
-  hrefPersonas: string
+  /** Sin él no se muestra la tarjeta de Personas (feature #603: el director técnico no entra ahí). */
+  hrefPersonas?: string
   hrefCuadrante: string
   hrefEstadisticas: string
 }
@@ -42,12 +43,14 @@ export default function BloqueAccesosRapidos({
   hrefCuadrante,
   hrefEstadisticas,
 }: BloqueAccesosRapidosProps) {
-  const hrefPorClave: Record<AccesoRapidoClave, string> = {
+  const hrefPorClave: Record<AccesoRapidoClave, string | undefined> = {
     temporadas: hrefTemporadas,
     personas: hrefPersonas,
     cuadrante: hrefCuadrante,
     estadisticas: hrefEstadisticas,
   }
+
+  const filas = FILAS.filter((fila) => hrefPorClave[fila.clave])
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4 md:p-6">
@@ -56,8 +59,8 @@ export default function BloqueAccesosRapidos({
         <h3 className="font-body text-base font-bold text-ink">Accesos rápidos</h3>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {FILAS.map((fila) => (
+      <div className={`grid grid-cols-2 gap-3 ${filas.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+        {filas.map((fila) => (
           <a
             key={fila.clave}
             href={hrefPorClave[fila.clave]}

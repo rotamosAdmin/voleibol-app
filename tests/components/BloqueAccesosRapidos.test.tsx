@@ -33,3 +33,21 @@ describe('BloqueAccesosRapidos', () => {
     expect(screen.getByRole('link', { name: /Estadísticas/ })).toHaveAttribute('href', HREFS.hrefEstadisticas)
   })
 })
+
+describe('BloqueAccesosRapidos sin Personas (feature #603)', () => {
+  it('sin hrefPersonas (director técnico) omite esa tarjeta', () => {
+    render(
+      <BloqueAccesosRapidos
+        hrefTemporadas={HREFS.hrefTemporadas}
+        hrefCuadrante={HREFS.hrefCuadrante}
+        hrefEstadisticas={HREFS.hrefEstadisticas}
+      />
+    )
+
+    expect(screen.getAllByRole('link').map((el) => el.getAttribute('href'))).toEqual([
+      '/admin/temporadas',
+      '/admin/cuadrante',
+      '/admin/estadisticas',
+    ])
+  })
+})

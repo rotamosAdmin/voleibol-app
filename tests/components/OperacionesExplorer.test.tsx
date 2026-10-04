@@ -215,3 +215,25 @@ describe('OperacionesExplorer — acciones masivas (issue #567)', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 })
+
+describe('OperacionesExplorer sin permisos de administración (feature #603, director técnico)', () => {
+  it('no ofrece "Configurar alertas" ni "Eliminar", pero sí "Marcar resueltas"', async () => {
+    const usuario = userEvent.setup()
+    render(
+      <OperacionesExplorer
+        operacionesIniciales={[OPERACION_ALERTA]}
+        responsablesDisponibles={[]}
+        error={null}
+        tipoInicial="alerta"
+        puedeAdministrar={false}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /Criterios de alerta/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Configurar alertas/i })).not.toBeInTheDocument()
+
+    await usuario.click(screen.getAllByRole('checkbox', { name: 'Seleccionar todas' })[0])
+    expect(screen.getByRole('button', { name: /Marcar resueltas/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument()
+  })
+})

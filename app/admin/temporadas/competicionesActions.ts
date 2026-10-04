@@ -50,7 +50,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
@@ -115,7 +115,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const, adaptador: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null }
 
       const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string }>(
         'select equipo_id, proveedor_id, external_id from competiciones where id = $1',
@@ -209,7 +209,7 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
       const { rows } = await client.query<{ equipo_id: string }>(
         'select equipo_id from competiciones where id = $1',
@@ -256,7 +256,7 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string): Promis
 
   try {
     const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const, proveedor: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, proveedor: null }
 
       const { rows } = await client.query<{ adaptador: string; nombre: string }>(
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
@@ -286,7 +286,7 @@ async function resolverProveedorActivoComoAdmin(
   proveedorId: string
 ): Promise<{ esAdmin: boolean; adaptador: string | null }> {
   return conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false, adaptador: null }
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false, adaptador: null }
 
     const { rows } = await client.query<{ adaptador: string }>(
       'select adaptador from proveedores_competicion where id = $1 and activo = true',
@@ -394,7 +394,7 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
 
   try {
     const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { esAdmin: false as const, adaptador: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null }
 
       const { rows } = await client.query<{ adaptador: string; equipo_id: string }>(
         `select pc.adaptador, c.equipo_id
@@ -440,7 +440,7 @@ export async function sincronizarTemporadaAction(temporadaId: string): Promise<R
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
       if (errorTemporada) throw new Error(errorTemporada)

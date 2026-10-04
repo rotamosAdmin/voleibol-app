@@ -64,7 +64,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   if (usuarioId) {
     const identidad = await obtenerIdentidad(usuarioId)
 
-    if (puede(identidad, 'gestionarClub')) redirect('/admin')
+    if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
     if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) redirect('/deportista')
 
     nombre = identidad?.nombre ?? identidad?.email ?? null

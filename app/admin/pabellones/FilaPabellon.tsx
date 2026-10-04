@@ -34,7 +34,17 @@ type Pabellon = {
   canchas: Cancha[]
 }
 
-export default function FilaPabellon({ pabellon, proveedores }: { pabellon: Pabellon; proveedores: ProveedorFederacionOpcion[] }) {
+// `soloLectura` (feature #603): el director técnico ve pabellones y canchas
+// sin ninguna acción de edición.
+export default function FilaPabellon({
+  pabellon,
+  proveedores,
+  soloLectura = false,
+}: {
+  pabellon: Pabellon
+  proveedores: ProveedorFederacionOpcion[]
+  soloLectura?: boolean
+}) {
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(pabellon.nombre)
   const [direccion, setDireccion] = useState(pabellon.direccion ?? '')
@@ -196,23 +206,25 @@ export default function FilaPabellon({ pabellon, proveedores }: { pabellon: Pabe
               <p className="text-xs text-gray-500">Dirección importada de {pabellon.proveedor_direccion_nombre}</p>
             )}
           </div>
-          <div className="flex gap-2 shrink-0">
-            <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">
-              Editar
-            </button>
-            {pabellon.disponible ? (
-              <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
-                Marcar no disponible
+          {!soloLectura && (
+            <div className="flex gap-2 shrink-0">
+              <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">
+                Editar
               </button>
-            ) : (
-              <button onClick={reabrir} disabled={procesando} className="text-xs text-club hover:underline disabled:opacity-50">
-                Reabrir
+              {pabellon.disponible ? (
+                <button onClick={() => setMostrandoCierre(true)} className="text-xs text-danger hover:underline">
+                  Marcar no disponible
+                </button>
+              ) : (
+                <button onClick={reabrir} disabled={procesando} className="text-xs text-club hover:underline disabled:opacity-50">
+                  Reabrir
+                </button>
+              )}
+              <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">
+                Borrar
               </button>
-            )}
-            <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">
-              Borrar
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -232,13 +244,15 @@ export default function FilaPabellon({ pabellon, proveedores }: { pabellon: Pabe
 
       <div className="flex flex-wrap gap-4 mt-2">
         {pabellon.canchas.map((cancha) => (
-          <FilaCancha key={cancha.id} cancha={cancha} />
+          <FilaCancha key={cancha.id} cancha={cancha} soloLectura={soloLectura} />
         ))}
       </div>
 
-      <div className="mt-3">
-        <FormularioCancha pabellonId={pabellon.id} />
-      </div>
+      {!soloLectura && (
+        <div className="mt-3">
+          <FormularioCancha pabellonId={pabellon.id} />
+        </div>
+      )}
     </div>
   )
 }

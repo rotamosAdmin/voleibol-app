@@ -223,3 +223,14 @@ describe('FilaPabellon', () => {
     expect(reabrirPabellon).toHaveBeenCalledWith('pabellon-1')
   })
 })
+
+describe('FilaPabellon en solo lectura (feature #603)', () => {
+  it('muestra el pabellón y sus canchas sin ninguna acción de edición', () => {
+    render(<FilaPabellon pabellon={crearPabellon({ canchas: [CANCHA] })} proveedores={[]} soloLectura />)
+
+    expect(screen.getByText('Pabellón Norte')).toBeInTheDocument()
+    expect(screen.getByText(CANCHA.nombre)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+})
