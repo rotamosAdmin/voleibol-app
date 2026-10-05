@@ -20,7 +20,7 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data.id as string
 }
 
-async function crearPartidoDeHoy(datos: { principal: string; secundario: string; real?: string | null }) {
+async function crearPartidoDeHoy(datos: { principal: string; secundario: string; real?: string | null; esLocal?: boolean }) {
   const equipoId = randomUUID()
   await admin.from('equipos').insert({
     id: equipoId,
@@ -42,7 +42,13 @@ async function crearPartidoDeHoy(datos: { principal: string; secundario: string;
 
   const { data: partido, error: errorPartido } = await admin
     .from('partidos')
-    .insert({ evento_id: evento.id, rival: `Rival ${randomUUID()}`, es_local: true, entrenador_real_id: datos.real ?? null })
+    .insert({
+      evento_id: evento.id,
+      rival: `Rival ${randomUUID()}`,
+      es_local: datos.esLocal ?? true,
+      lugar: datos.esLocal === false ? 'Pabellón Europa' : null,
+      entrenador_real_id: datos.real ?? null,
+    })
     .select('id')
     .single()
   if (errorPartido || !partido) throw new Error(`No se pudo crear el partido: ${errorPartido?.message}`)
@@ -77,5 +83,38 @@ describe('obtenerEventosHoyEntrenador — partidos (feature #587)', () => {
     const delAjeno = await obtenerEventosHoyEntrenador(ajeno)
     expect(delAjeno.partidosHoy.some((p) => p.id === partidoId)).toBe(false)
     expect(delAjeno.partidosComoSegundo.some((p) => p.id === partidoId)).toBe(false)
+  })
+})
+
+describe('obtenerEventosHoyEntrenador — partidos visitantes (feature #599)', () => {
+  it('un partido visitante trae el detalle de Deportista; uno local, no', async () => {
+    const principal = await idPerfilPorEmail('principal@test.local')
+    const secundario = await idPerfilPorEmail('secundario@test.local')
+    const visitanteId = await crearPartidoDeHoy({ principal, secundario, esLocal: false })
+    const localId = await crearPartidoDeHoy({ principal, secundario })
+
+    const { partidosHoy } = await obtenerEventosHoyEntrenador(principal)
+    const visitante = partidosHoy.find((p) => p.id === visitanteId)
+    const local = partidosHoy.find((p) => p.id === localId)
+
+    expect(visitante?.detalle).toMatchObject({ id: visitanteId, esLocal: false, lugar: 'Pabellón Europa' })
+    expect(visitante?.entrena_equipo).toBe(true)
+    expect(local?.detalle).toBeUndefined()
+
+    const { partidosComoSegundo } = await obtenerEventosHoyEntrenador(secundario)
+    expect(partidosComoSegundo.find((p) => p.id === visitanteId)?.detalle?.id).toBe(visitanteId)
+  })
+
+  it('quien lo lleva por reasignación sin entrenar al equipo no tiene convocatoria (entrena_equipo = false)', async () => {
+    const principal = await idPerfilPorEmail('principal@test.local')
+    const secundario = await idPerfilPorEmail('secundario@test.local')
+    const ajeno = await idPerfilPorEmail('ajeno@test.local')
+    const partidoId = await crearPartidoDeHoy({ principal, secundario, real: ajeno, esLocal: false })
+
+    const { partidosHoy } = await obtenerEventosHoyEntrenador(ajeno)
+    const fila = partidosHoy.find((p) => p.id === partidoId)
+
+    expect(fila?.entrena_equipo).toBe(false)
+    expect(fila?.detalle?.id).toBe(partidoId)
   })
 })

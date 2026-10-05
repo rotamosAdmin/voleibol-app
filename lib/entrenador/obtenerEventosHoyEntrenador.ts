@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 export type PartidoHoyEntrenador = {
   id: string
@@ -21,6 +22,15 @@ export type PartidoHoyEntrenador = {
   entrenador_real_id: string | null
   entrenador_asignado_nombre: string | null
   entrenador_real_nombre: string | null
+  /** Feature #599: es principal o segundo del equipo del partido — solo entonces puede ver/editar su convocatoria. */
+  entrena_equipo: boolean
+  /**
+   * Feature #599: solo en partidos visitantes, los mismos datos que
+   * `obtenerCalendarioPartidosDeportista` — para mostrar el resultado en la
+   * fila y abrir el detalle de partido de Deportista tal cual, en vez de
+   * `/entrenador/partido/[id]` (balones, que fuera de casa no aplican).
+   */
+  detalle?: PartidoCalendarioDeportista
 }
 
 export type SesionComoSegundoEntrenador = {
@@ -68,7 +78,8 @@ const COLUMNAS_PARTIDO_HOY = `
   e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
   ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
   p.entrenador_id, p.entrenador_real_id,
-  asp.nombre as entrenador_asignado_nombre, rlp.nombre as entrenador_real_nombre`
+  asp.nombre as entrenador_asignado_nombre, rlp.nombre as entrenador_real_nombre,
+  coalesce(eq.entrenador_principal_id = $1 or eq.entrenador_secundario_id = $1, false) as entrena_equipo`
 
 const JOINS_PARTIDO_HOY = `
   from partidos p
@@ -194,6 +205,17 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
     }
 
     sesionesComoSegundo = candidatas.filter((s) => s.estado !== 'cancelada' || huecoLibrePorSesion.get(s.id))
+  }
+
+  // Feature #599: detalle de los partidos visitantes (propios y como segundo).
+  const idsVisitantes = [...partidosHoy, ...partidosComoSegundo].filter((p) => !p.es_local).map((p) => p.id)
+  if (idsVisitantes.length > 0) {
+    const detalles = await conTransaccion((client) => obtenerPartidosCalendarioPorIds(client, idsVisitantes, usuarioId), usuarioId)
+    const detallePorId = new Map(detalles.map((d) => [d.id, d]))
+    for (const p of [...partidosHoy, ...partidosComoSegundo]) {
+      const detalle = detallePorId.get(p.id)
+      if (detalle) p.detalle = detalle
+    }
   }
 
   return { sesiones, partidosHoy, sesionesComoSegundo, partidosComoSegundo }

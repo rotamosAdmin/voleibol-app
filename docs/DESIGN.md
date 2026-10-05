@@ -289,6 +289,23 @@ variante nueva):
 * Botón "Abrir sesión" + flecha — visual únicamente, la fila entera es el
   enlace (igual que en `disposicion="lista"`).
 
+Feature #599 — partido visitante (`es_local = false`) no cancelado: el
+botón dice "Ver" (prop `textoAccion` de `TrainingCard`, misma flecha y
+composición) y la fila, en vez de enlazar a `/entrenador/partido/[id]`
+(balones, que fuera de casa no aplican), es un `button` que abre el detalle
+de partido de Deportista tal cual, mismo criterio de estado que "Hoy en el
+club" (issue #615): `DetallePartidoJugadoModal` si está finalizado (como
+"Últimos resultados") y `DetalleProximoPartidoModal` con `sinAsistencia` y
+la convocatoria (`ConvocatoriaPartidoEntrenador`, solo si entrena a su
+equipo) en otro caso (como "Próximos partidos"). Finalizado, la línea del
+lugar se sustituye por el marcador (`MarcadorPartido`, prop
+`sustitutoLugar` de `TrainingCard`), igual que en "Hoy en el club". Sin
+finalizar, bajo la convocatoria, el detalle lleva las mismas acciones que
+`/entrenador/partido/[id]` — Reasignar (con "Deshacer reasignación"),
+Aplazamiento e Incidencia — con el mismo `ActionRow` y diálogos
+(`AccionesPartidoEntrenador`, extraído de `PantallaPartido`); finalizado,
+no lleva acciones. Los partidos como local no cambian.
+
 El mockup tiene una pastilla de color bajo la ubicación con el texto de un
 equipo distinto al de la fila (p. ej. fila "Infantil A" con pastilla
 "Cadete Negro") — confirmado como un error del propio mockup: ese hueco es

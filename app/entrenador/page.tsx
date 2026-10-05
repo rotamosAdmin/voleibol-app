@@ -5,6 +5,7 @@ import { type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEnt
 import { obtenerDashboardEntrenador } from '@/lib/entrenador/obtenerDashboardEntrenador'
 import { obtenerComunicadosVigentesEntrenador, obtenerEquiposEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerNombreTemporadaActiva } from '@/lib/temporadaActiva'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -253,7 +254,9 @@ export default async function PaginaEntrenador({
   // y fin coinciden, igual que antes del rediseño. Feature #587: mismas
   // pastillas de reasignación que las sesiones, y también "como segundo
   // entrenador" (con "Lleva: X"), que en un partido sí se puede abrir — el
-  // segundo puede reasignarlo o pedir el aplazamiento.
+  // segundo puede reasignarlo o pedir el aplazamiento. Feature #599: un
+  // partido visitante no lleva ahí sino al detalle de partido de Deportista
+  // ("Ver", `partidoVisitante`); reasignar/aplazar siguen en Partidos.
   function entradaPartido(partido: PartidoHoyEntrenador, esComoSegundo = false): EntradaHoyEntrenador {
     const cancelado = partido.estado === 'cancelado'
     const hora = horaMadrid(new Date(partido.fecha_hora))
@@ -303,6 +306,12 @@ export default async function PaginaEntrenador({
       ),
       colorBorde: coloresTipoLiga(partido.equipo_tipo_liga).borde,
       cancelada: cancelado,
+      partidoVisitante: partido.es_local ? undefined : partido.detalle,
+      conConvocatoria: partido.entrena_equipo,
+      reasignacion:
+        partido.es_local || partido.estado === 'finalizado'
+          ? undefined
+          : { entrenadorAsignadoId: partido.entrenador_id, entrenadorRealId: partido.entrenador_real_id },
     }
   }
 
@@ -323,6 +332,18 @@ export default async function PaginaEntrenador({
   ]
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
     .map((item) => item.entrada)
+
+  // Feature #599: el selector de reasignar del detalle de un visitante solo
+  // hace falta si hay alguno que todavía se pueda reasignar.
+  const hayVisitanteReasignable = entradasHoy.some((e) => e.reasignacion && !e.cancelada)
+  const entrenadores = hayVisitanteReasignable
+    ? (
+        await conTransaccion(
+          (client) => client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()'),
+          usuarioId
+        )
+      ).rows
+    : []
 
   const hrefHoy = (todas: boolean, segundo: boolean) => {
     const params = [todas && 'todas=1', segundo && 'segundo=1'].filter(Boolean).join('&')
@@ -380,7 +401,13 @@ export default async function PaginaEntrenador({
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-          <BloqueHoyEntrenador entradas={entradasHoy} pie={pieHoy} />
+          <BloqueHoyEntrenador
+            entradas={entradasHoy}
+            pie={pieHoy}
+            onCargarConvocatoria={cargarConvocatoriaPartido}
+            onGuardarConvocatoria={guardarConvocatoriaPartidoEntrenador}
+            entrenadores={entrenadores}
+          />
           <BloqueEquiposEntrenador
             equipos={dashboard.equipos}
             resumenAsistencia={dashboard.resumenAsistencia}

@@ -7,7 +7,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
-import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
+import MarcadorPartido from '@/components/deportista/MarcadorPartido'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
@@ -197,7 +197,7 @@ function FilaEntrada({
         {entrada.equipoNombre} · {entrada.detalle}
       </p>
       {finalizado ? (
-        <Marcador partido={partido!} />
+        <MarcadorPartido partido={partido!} />
       ) : (
         entrada.lugar && (
           <p className="mt-0.5 flex items-center gap-1 truncate font-body text-xs text-text-secondary">
@@ -255,24 +255,5 @@ function FilaEntrada({
       <div className="min-w-0 flex-1">{texto}</div>
       {estado}
     </div>
-  )
-}
-
-/** Resultado de un partido finalizado (issue #615) — mismo criterio que la fila de resultados de `CalendarioPartidosCard`: verde si se ganó, rojo si no, "—" sin marcador (partido manual: los sets solo llegan por sincronización). */
-function Marcador({ partido }: { partido: PartidoCalendarioDeportista }) {
-  if (partido.setsFavor === null || partido.setsContra === null) {
-    return <p className="mt-0.5 font-body text-xs font-bold text-text-secondary">—</p>
-  }
-
-  const gano = partido.setsFavor > partido.setsContra
-  const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
-
-  return (
-    <>
-      <p className={`mt-0.5 font-body text-xs font-bold ${gano ? 'text-club' : 'text-danger'}`}>
-        {partido.setsFavor} - {partido.setsContra}
-      </p>
-      {detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
-    </>
   )
 }

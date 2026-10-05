@@ -753,6 +753,13 @@ solo en `/design-system`), sobre `VentanaEntrenador_Desktop.png`:
   X" si lo ha cedido) y quien lo lleva ("Sustituyes a X"), y el segundo
   entrenador tras `?segundo=1` ("Lleva: X"; el enlace pasa a decir
   "entrenamientos y partidos" si hay alguno).
+  Feature #599: un partido visitante no abre `/entrenador/partido/[id]`
+  sino "Ver" → detalle de partido de Deportista (próximo, sin
+  "¿Asistirás?" y con convocatoria si entrena al equipo; o jugado, con el
+  marcador también en la fila si está finalizado). Sin finalizar, ese
+  detalle permite además reasignar (y deshacer), pedir el aplazamiento o
+  reportar una incidencia, como `/entrenador/partido/[id]`; tras hacerlo,
+  Hoy se refresca.
 - Mensaje del entrenador (editable en Modal; al guardar se revalida
   `/entrenador`) y Operaciones / Avisos (enlaza a `/admin/operaciones`, que
   hoy solo abre para admin — decisión explícita del usuario, pendiente del
