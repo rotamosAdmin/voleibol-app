@@ -4,6 +4,8 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react'
 
+export type DataTableOrden = { columnaId: string; direccion: 'asc' | 'desc' }
+
 export type DataTableColumna<T> = {
   id: string
   etiqueta: string
@@ -44,6 +46,18 @@ type DataTableProps<T> = {
     onCambiar: (ids: string[]) => void
     /** Nombre accesible de cada fila para su casilla, p. ej. su descripción. */
     etiquetaFila: (fila: T) => string
+  }
+  /**
+   * Ordenación controlada desde fuera (feature #632, pantalla de Partidos):
+   * quien monta la tabla guarda el orden y entrega `filas` ya ordenadas; la
+   * tabla solo pinta el indicador de las cabeceras `ordenable` y avisa con
+   * `onCambiar` al pulsarlas (mismo ciclo asc → desc → sin orden). Para
+   * cuando el orden debe vivir fuera de la tabla, p. ej. en la URL junto a
+   * los filtros. Sin esta prop, la ordenación sigue siendo interna.
+   */
+  ordenExterno?: {
+    orden: DataTableOrden | null
+    onCambiar: (orden: DataTableOrden | null) => void
   }
 }
 
@@ -90,13 +104,15 @@ export default function DataTable<T>({
   estadoVacio,
   pageSize = 10,
   seleccion,
+  ordenExterno,
 }: DataTableProps<T>) {
   const router = useRouter()
-  const [orden, setOrden] = useState<{ columnaId: string; direccion: 'asc' | 'desc' } | null>(null)
+  const [ordenInterno, setOrdenInterno] = useState<DataTableOrden | null>(null)
+  const orden = ordenExterno ? ordenExterno.orden : ordenInterno
   const [pagina, setPagina] = useState(0)
 
   const filasOrdenadas = useMemo(() => {
-    if (!orden) return filas
+    if (ordenExterno || !orden) return filas
     const columna = columnas.find((c) => c.id === orden.columnaId)
     if (!columna?.valorOrden) return filas
     const factor = orden.direccion === 'asc' ? 1 : -1
@@ -107,7 +123,7 @@ export default function DataTable<T>({
       if (va > vb) return 1 * factor
       return 0
     })
-  }, [filas, orden, columnas])
+  }, [filas, orden, columnas, ordenExterno])
 
   const totalPaginas = Math.max(1, Math.ceil(filasOrdenadas.length / pageSize))
   const paginaActual = Math.min(pagina, totalPaginas - 1)
@@ -140,13 +156,19 @@ export default function DataTable<T>({
     )
   }
 
+  function siguienteOrden(actual: DataTableOrden | null, columnaId: string): DataTableOrden | null {
+    if (actual?.columnaId !== columnaId) return { columnaId, direccion: 'asc' }
+    if (actual.direccion === 'asc') return { columnaId, direccion: 'desc' }
+    return null
+  }
+
   function alternarOrden(columnaId: string) {
     setPagina(0)
-    setOrden((actual) => {
-      if (actual?.columnaId !== columnaId) return { columnaId, direccion: 'asc' }
-      if (actual.direccion === 'asc') return { columnaId, direccion: 'desc' }
-      return null
-    })
+    if (ordenExterno) {
+      ordenExterno.onCambiar(siguienteOrden(ordenExterno.orden, columnaId))
+      return
+    }
+    setOrdenInterno((actual) => siguienteOrden(actual, columnaId))
   }
 
   if (filas.length === 0) {

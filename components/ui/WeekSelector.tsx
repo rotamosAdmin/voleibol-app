@@ -15,13 +15,19 @@ type WeekSelectorProps = {
    * del comportamiento de los usos existentes.
    */
   variante?: 'completa' | 'compacta'
+  /**
+   * Feature #632: unidad que avanzan las flechas, para su nombre accesible
+   * ("Semana anterior"/"Mes anterior") — la pantalla de Partidos navega
+   * también por meses. Por defecto `'Semana'`, como hasta ahora.
+   */
+  unidad?: 'Semana' | 'Mes'
 }
 
 /**
  * Flechas + rango de fechas (+ botón "Hoy" en la variante `completa`) — ver
  * docs/DESIGN.md.
  */
-export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa' }: WeekSelectorProps) {
+export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa', unidad = 'Semana' }: WeekSelectorProps) {
   if (variante === 'compacta') {
     return (
       <div className="flex items-center gap-2">
@@ -29,7 +35,7 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
         <button
           type="button"
           onClick={onAnterior}
-          aria-label="Semana anterior"
+          aria-label={`${unidad} anterior`}
           className="flex h-6 w-6 items-center justify-center text-ink hover:text-club"
         >
           <ChevronLeft size={18} strokeWidth={1.75} />
@@ -37,7 +43,7 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
         <button
           type="button"
           onClick={onSiguiente}
-          aria-label="Semana siguiente"
+          aria-label={`${unidad} siguiente`}
           className="flex h-6 w-6 items-center justify-center text-ink hover:text-club"
         >
           <ChevronRight size={18} strokeWidth={1.75} />
@@ -51,7 +57,7 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
       <button
         type="button"
         onClick={onAnterior}
-        aria-label="Semana anterior"
+        aria-label={`${unidad} anterior`}
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink hover:bg-marfil"
       >
         <ChevronLeft size={18} />
@@ -60,7 +66,7 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
       <button
         type="button"
         onClick={onSiguiente}
-        aria-label="Semana siguiente"
+        aria-label={`${unidad} siguiente`}
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink hover:bg-marfil"
       >
         <ChevronRight size={18} />

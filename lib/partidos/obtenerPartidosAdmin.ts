@@ -1,0 +1,131 @@
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarPermiso } from '@/lib/auth/permisos'
+import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
+import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+
+export type PartidoAdmin = PartidoCalendarioDeportista & {
+  /**
+   * Grupo de competición, p. ej. "Federadas · infantil · femenino · 1ª
+   * DIVISIÓN AUT. ZONAL · A" (`etiquetaCompeticion`). Sin competición
+   * enlazada (partido manual), el texto libre `partidos.competicion`, o
+   * `null` si tampoco hay.
+   */
+  competicionEtiqueta: string | null
+  /** Mismo flag que `AgendaHoyEntrada.resultadoSincronizable` (issue #620), ver `puedeActualizarResultadoPartido`. */
+  resultadoSincronizable: boolean
+}
+
+export type EquipoFiltroPartidos = { id: string; nombre: string }
+
+/** `{ desde, hasta }`: días YYYY-MM-DD, ambos incluidos. `'temporada'`: todos los partidos de los equipos de la temporada activa. */
+export type RangoPartidosAdmin = { desde: string; hasta: string } | 'temporada'
+
+type ResultadoPartidosAdmin = {
+  partidos: PartidoAdmin[]
+  /** Equipos de la temporada activa más los de cualquier partido devuelto, por nombre — opciones del filtro "Equipo". */
+  equipos: EquipoFiltroPartidos[]
+  temporada: { id: string; nombre: string } | null
+  error: string | null
+}
+
+type FilaPartido = {
+  id: string
+  competicion_libre: string | null
+  competicion_nombre: string | null
+  competicion_categoria: string | null
+  competicion_genero: string | null
+  competicion_division: string | null
+  competicion_grupo: string | null
+  competicion_tipo: string | null
+  tiene_competicion: boolean
+  resultado_sincronizable: boolean
+}
+
+/**
+ * Partidos de todos los equipos del club en un intervalo, para la pantalla
+ * de Partidos de Administración (feature #632). Solo quien tiene
+ * `gestionarDeportivo` (admin, director técnico).
+ *
+ * Elige los partidos del intervalo y les añade el grupo de competición y si
+ * su resultado es sincronizable. El resto de datos de cada partido llegan de
+ * `obtenerPartidosCalendarioPorIds`, la misma consulta que el calendario de
+ * Deportista y "Hoy en el club" (#615), para poder abrir
+ * `DetalleProximoPartidoModal`/`DetallePartidoJugadoModal` tal cual.
+ * Ordenados por fecha ascendente.
+ */
+export async function obtenerPartidosAdmin(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
+  if (!usuarioId) return { partidos: [], equipos: [], temporada: null, error: null }
+
+  return conTransaccion(async (client) => {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
+      return { partidos: [], equipos: [], temporada: null, error: 'Solo un administrador puede ver esto' }
+    }
+
+    const { rows: temporadas } = await client.query<{ id: string; nombre: string }>(
+      'select id, nombre from temporadas where id = temporada_activa_id()'
+    )
+    const temporada = temporadas[0] ?? null
+
+    if (rango === 'temporada' && !temporada) {
+      return { partidos: [], equipos: [], temporada: null, error: null }
+    }
+
+    const [condicion, parametros]: [string, string[]] =
+      rango === 'temporada'
+        ? ['eq.temporada_id = $1', [temporada!.id]]
+        : ['e.fecha_hora >= $1 and e.fecha_hora < $2', [construirFechaHora(rango.desde, '00:00'), construirFechaHora(sumarDias(rango.hasta, 1), '00:00')]]
+
+    const { rows } = await client.query<FilaPartido>(
+      `select
+         p.id,
+         p.competicion as competicion_libre,
+         c.nombre as competicion_nombre, c.categoria as competicion_categoria, c.genero as competicion_genero,
+         c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
+         c.id is not null as tiene_competicion,
+         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join competiciones c on c.id = p.competicion_id
+       left join proveedores_competicion pc on pc.id = c.proveedor_id
+       where ${condicion}`,
+      parametros
+    )
+
+    const detalles = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
+    const filaPorId = new Map(rows.map((r) => [r.id, r]))
+
+    const partidos: PartidoAdmin[] = detalles.map((detalle) => {
+      const fila = filaPorId.get(detalle.id)!
+      return {
+        ...detalle,
+        competicionEtiqueta: fila.tiene_competicion
+          ? etiquetaCompeticion({
+              nombre: fila.competicion_nombre,
+              categoria: fila.competicion_categoria,
+              genero: fila.competicion_genero,
+              division: fila.competicion_division,
+              grupo: fila.competicion_grupo,
+              tipoCompeticion: fila.competicion_tipo,
+            })
+          : fila.competicion_libre || null,
+        resultadoSincronizable: fila.resultado_sincronizable,
+      }
+    })
+
+    const { rows: equiposTemporada } = temporada
+      ? await client.query<EquipoFiltroPartidos>('select id, nombre from equipos where temporada_id = $1', [temporada.id])
+      : { rows: [] as EquipoFiltroPartidos[] }
+
+    const equipos = new Map(equiposTemporada.map((e) => [e.id, e.nombre]))
+    for (const p of partidos) equipos.set(p.equipoId, p.equipoNombre)
+
+    return {
+      partidos,
+      equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+      temporada,
+      error: null,
+    }
+  }, usuarioId)
+}

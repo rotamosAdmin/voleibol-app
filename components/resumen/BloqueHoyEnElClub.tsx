@@ -12,6 +12,7 @@ import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosParti
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 
 type BloqueHoyEnElClubProps = {
   fechaLarga: string
@@ -159,13 +160,6 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
   )
 }
 
-/** Issue #620: solo un partido ya empezado, ni finalizado ni cancelado, y de competición sincronizada — misma condición que vuelve a comprobar `actualizarResultadoPartidoAction`. */
-function puedeActualizarResultado(entrada: AgendaHoyEntrada, partido: PartidoCalendarioDeportista | undefined): boolean {
-  if (!partido || !entrada.resultadoSincronizable) return false
-  if (partido.estado === 'finalizado' || partido.estado === 'cancelado') return false
-  return new Date(partido.fechaHora).getTime() <= Date.now()
-}
-
 function FilaEntrada({
   entrada,
   onAbrirPartido,
@@ -232,7 +226,7 @@ function FilaEntrada({
         >
           {texto}
         </button>
-        {puedeActualizarResultado(entrada, partido) && (
+        {puedeActualizarResultadoPartido(partido, entrada.resultadoSincronizable) && (
           <button
             type="button"
             onClick={() => onActualizarResultado(partido.id)}

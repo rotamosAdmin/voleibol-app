@@ -927,8 +927,9 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Móvil (`<768px`): sin sidebar — `BottomNav` (Inicio/Personas/Temporadas/Más,
   issue #362 — Temporadas sustituye a Equipos, que dejó de ser una sección
   propia de Administración) igual que Entrenador. `/admin/mas` reúne el
-  resto de enlaces (Pabellones y canchas, Cuadrante, Reasignaciones,
-  Estadísticas, Incidencias, Privacidad — feature #577) + Cerrar sesión.
+  resto de enlaces (Pabellones y canchas, Cuadrante, Partidos — feature
+  #632, Reasignaciones, Estadísticas, Incidencias, Privacidad — feature
+  #577) + Cerrar sesión.
 - `/admin/cuadrante` pasó de `WeekGridDesktop` a `WeekGrid` (el mismo
   contenedor responsive que ya usaba Entrenador desde la #219): antes no
   tenía tratamiento móvil porque Admin no tenía navegación pensada para
@@ -961,7 +962,8 @@ duración usada para posicionar la tarjeta es una estimación fija
   que "Sincronizar ahora") y refresca el bloque. Contra abusos, no hay
   actualización masiva y la acción —que vuelve a comprobar en servidor
   permiso `gestionarDeportivo`, temporada abierta y todas las condiciones
-  anteriores— rechaza si esa competición se sincronizó (por cualquier vía,
+  anteriores salvo "de hoy", que la feature #632 retiró para la pantalla de
+  Partidos— rechaza si esa competición se sincronizó (por cualquier vía,
   con éxito o error, según `historial_sincronizaciones_competicion`) hace
   menos de 5 minutos.
 - "Operaciones pendientes" (issue #381): conteo por tipo (incidencia,
@@ -970,8 +972,8 @@ duración usada para posicionar la tarjeta es una estimación fija
 - "Próximos partidos" (issue #382): los dos siguientes partidos del club,
   cada fila enlaza a `/admin/temporadas/{temporadaId}` del equipo del
   partido — ahí vive "Gestión del partido" (`ModalPartido`), sin
-  auto-abrirlo. "Ver todos" enlaza a la ficha de la temporada activa
-  (`/admin/temporadas/{temporadaActivaId}`), no al listado general.
+  auto-abrirlo. "Ver todos" enlaza a la pantalla de Partidos
+  (`/admin/partidos`, feature #632).
 - "Esta semana" (issue #383): carga semanal (lunes-domingo actual, no
   navegable) de entrenamientos y partidos. Desde el bugfix #618 cada día
   cuenta entrenamientos y partidos por separado (antes los partidos solo
@@ -1115,6 +1117,41 @@ así que se gestiona ahí, no en una sección global:
   `todos_devueltos`/`tipo_balon` de `partidos`): son operativos del día del
   partido, para la interfaz de Entrenador (#347), no para esta alta
   administrativa
+
+### Pantalla de Partidos (feature #632)
+
+`/admin/partidos`, para admin y director técnico (`gestionarDeportivo`),
+con entrada propia en el sidebar y en "Más". Es el destino del "Ver todos"
+de "Próximos partidos" del Resumen. Solo se consulta: crear o editar un
+partido sigue en la ficha de la temporada.
+
+- Todos los partidos del club, en cualquier estado:
+  - de la semana (lunes-domingo, por defecto);
+  - del mes;
+  - o de los equipos de la temporada activa.
+- Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
+  intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
+- Filtros de equipo y jornada, y orden por fecha, equipo o competición
+  (ascendente/descendente), pulsando la cabecera de la columna. En móvil,
+  sin cabeceras, se mantiene el orden elegido (por defecto, fecha
+  ascendente). Se aplican en el navegador y se guardan en la URL,
+  así se conservan al cambiar de semana o de intervalo.
+- Cada partido muestra fecha, equipo vs rival, jornada, grupo de
+  competición (`etiquetaCompeticion`, o el texto libre `partidos.competicion`
+  si no tiene competición enlazada), lugar, resultado en sets y estado.
+- Detalle del partido igual que en "Hoy en el club" (#615). "Actualizar
+  resultado" (`RefreshCw`) con la misma Server Action que allí (#620):
+  partido ya empezado (de hoy o de un día anterior, p. ej. jugado el fin de
+  semana y aún sin resultado), ni finalizado ni cancelado, y de competición
+  sincronizada con una federación. Siguen la espera de 5 minutos por
+  competición y el bloqueo de temporada cerrada. El criterio vive en
+  `lib/partidos/puedeActualizarResultadoPartido.ts`, compartido con
+  `BloqueHoyEnElClub`.
+- Datos: `lib/partidos/obtenerPartidosAdmin.ts` (sobre
+  `obtenerPartidosCalendarioPorIds`, la misma consulta del calendario de
+  Deportista). El intervalo lo calcula `lib/partidos/intervaloPartidos.ts`.
+  La pantalla está en `app/admin/partidos/` (`page.tsx` +
+  `PartidosExplorer.tsx`).
 
 ---
 

@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
+import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
@@ -34,6 +35,8 @@ const ENLACES: Enlace[] = [
   { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} />, permiso: 'verPabellones' },
   { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
+  // Feature #632: mismo balón que "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
+  { href: '/admin/partidos', label: 'Partidos', icon: <VolleyballIcon size={20} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} />, permiso: 'gestionarPersonas' },
   { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} />, permiso: 'accederOperaciones' },
   { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },

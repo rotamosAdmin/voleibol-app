@@ -8,6 +8,8 @@ type SelectorSemanaCuadranteProps = {
   hrefAnterior: string
   hrefSiguiente: string
   hrefHoy: string
+  /** Feature #632 (pantalla de Partidos, navegación por meses): ver `WeekSelector#unidad`. */
+  unidad?: 'Semana' | 'Mes'
 }
 
 /**
@@ -15,13 +17,14 @@ type SelectorSemanaCuadranteProps = {
  * `?inicio=` de las páginas de cuadrante (Server Components) — toda la
  * aritmética de fechas se calcula en el servidor, este componente solo
  * navega a la URL ya resuelta. Compartido por app/entrenador/cuadrante y
- * app/admin/cuadrante (issue #203).
+ * app/admin/cuadrante (issue #203), y por app/admin/partidos (feature #632).
  */
 export default function SelectorSemanaCuadrante({
   rangoTexto,
   hrefAnterior,
   hrefSiguiente,
   hrefHoy,
+  unidad,
 }: SelectorSemanaCuadranteProps) {
   const router = useRouter()
 
@@ -31,6 +34,7 @@ export default function SelectorSemanaCuadrante({
       onAnterior={() => router.push(hrefAnterior)}
       onSiguiente={() => router.push(hrefSiguiente)}
       onHoy={() => router.push(hrefHoy)}
+      unidad={unidad}
     />
   )
 }

@@ -185,4 +185,28 @@ describe('DataTable — selección múltiple (issue #567)', () => {
     expect(screen.getByRole('checkbox', { name: 'Seleccionar Ana' })).toBeChecked()
     expect(routerPush).not.toHaveBeenCalled()
   })
+
+  it('con ordenExterno no reordena por su cuenta: avisa al pulsar la cabecera y pinta el orden recibido (feature #632)', async () => {
+    const usuario = userEvent.setup()
+    const onCambiar = vi.fn()
+    render(
+      <DataTable
+        columnas={COLUMNAS}
+        filas={FILAS}
+        claveFila={(f) => f.id}
+        estadoVacio={<p>Vacío</p>}
+        ordenExterno={{ orden: { columnaId: 'nombre', direccion: 'asc' }, onCambiar }}
+      />
+    )
+
+    const filas = () => within(screen.getByRole('table')).getAllByRole('row').slice(1).map((f) => f.textContent)
+    // Las filas se pintan tal cual llegan, aunque el orden diga "nombre asc".
+    expect(filas()[0]).toContain('Carla')
+
+    await usuario.click(screen.getByRole('button', { name: /Nombre/ }))
+    expect(onCambiar).toHaveBeenLastCalledWith({ columnaId: 'nombre', direccion: 'desc' })
+    await usuario.click(screen.getByRole('button', { name: /Edad/ }))
+    expect(onCambiar).toHaveBeenLastCalledWith({ columnaId: 'edad', direccion: 'asc' })
+    expect(filas()[0]).toContain('Carla')
+  })
 })
