@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { AgendaHoyEntrada } from '@/lib/resumen/obtenerAgendaHoy'
+import { construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 const refresh = vi.fn()
@@ -100,11 +101,11 @@ const PARTIDO_CANCELADO: AgendaHoyEntrada = {
   partido: datosPartido({ estado: 'cancelado' }),
 }
 
-/** Issue #620: ya empezado (hace una hora), confirmado y de competición sincronizada. */
+/** Issue #620: ya empezado (a las 00:00 de hoy, para que siga siendo de hoy a cualquier hora que corra el test), confirmado y de competición sincronizada. */
 const PARTIDO_EN_JUEGO: AgendaHoyEntrada = {
   ...PARTIDO,
   id: '6',
-  partido: datosPartido({ id: 'partido-en-juego', fechaHora: new Date(Date.now() - 60 * 60 * 1000).toISOString() }),
+  partido: datosPartido({ id: 'partido-en-juego', fechaHora: construirFechaHoraDeHoy('00:00') }),
   resultadoSincronizable: true,
 }
 

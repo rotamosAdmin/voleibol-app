@@ -9,35 +9,30 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
  * existe tal columna, ver docs/DATABASE.md). Mismo criterio admin-only que
  * el resto de `lib/resumen/*`.
  *
- * También devuelve `temporadaActivaId`: el "Ver todos" de "Próximos
- * partidos" enlaza a la ficha de esa temporada (`/admin/temporadas/{id}`),
- * no al listado general — se resuelve aquí en vez de en un fichero propio
- * porque ya hacía falta `temporada_activa_id()` para el KPI.
+ * Hasta la feature #632 devolvía también `temporadaActivaId` para el "Ver
+ * todos" de "Próximos partidos"; ahora ese enlace va a `/admin/partidos`.
  */
 export async function obtenerEquiposActivos(
   usuarioId?: string
-): Promise<{ total: number; temporadaActivaId: string | null; error: string | null }> {
+): Promise<{ total: number; error: string | null }> {
   if (!usuarioId) {
-    return { total: 0, temporadaActivaId: null, error: null }
+    return { total: 0, error: null }
   }
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { total: 0, temporadaActivaId: null, error: 'Solo un administrador puede ver esto' }
+      return { total: 0, error: 'Solo un administrador puede ver esto' }
     }
 
-    const { rows } = await client.query<{ id: string | null; total: string }>(
-      `select
-         temporada_activa_id() as id,
-         (select count(*) from equipos where temporada_id = temporada_activa_id()) as total`
+    const { rows } = await client.query<{ total: string }>(
+      'select count(*) as total from equipos where temporada_id = temporada_activa_id()'
     )
 
     return {
       total: Number(rows[0]?.total ?? 0),
-      temporadaActivaId: rows[0]?.id ?? null,
       error: null as string | null,
     }
   }, usuarioId)
 
-  return { total: datos.total, temporadaActivaId: datos.temporadaActivaId, error: datos.error }
+  return { total: datos.total, error: datos.error }
 }

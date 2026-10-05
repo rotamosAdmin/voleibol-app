@@ -8,7 +8,6 @@ import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comp
 import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
-import { construirFechaHora, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
@@ -422,13 +421,12 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
   }
 }
 
-/** Espera mínima entre dos sincronizaciones de una misma competición lanzadas desde "Hoy en el club" (issue #620). */
+/** Espera mínima entre dos sincronizaciones de una misma competición lanzadas desde "Hoy en el club" (issue #620) o la pantalla de Partidos (feature #632). */
 const MINUTOS_ESPERA_ACTUALIZAR_RESULTADO = 5
 
 type FilaPartidoActualizable = {
   estado: string
   origen: string
-  de_hoy: boolean
   empezado: boolean
   competicion_id: string | null
   equipo_id: string | null
@@ -442,13 +440,19 @@ type FilaPartidoActualizable = {
  * #620) — resincroniza con la federación la competición de UN partido, la
  * misma sincronización que `sincronizarCompeticionAction`. Recibe el id del
  * partido, nunca el de la competición, y vuelve a comprobar aquí todo lo
- * que decide si el bloque muestra el icono (partido de hoy, ya empezado, ni
- * finalizado ni cancelado, sincronizado y de proveedor activo no manual)
+ * que decide si se muestra el icono (partido ya empezado, ni finalizado ni
+ * cancelado, sincronizado y de proveedor activo no manual)
  * para que no sirva como atajo para sincronizar cualquier cosa. Contra
  * abusos (decisión del usuario): nada de actualización masiva, y se rechaza
  * si la competición ya se sincronizó — por cualquier vía, con éxito o con
  * error, según `historial_sincronizaciones_competicion` — hace menos de
  * `MINUTOS_ESPERA_ACTUALIZAR_RESULTADO` minutos.
+ *
+ * Feature #632: la pantalla de Partidos la usa también para partidos de días
+ * anteriores que siguen sin resultado (p. ej. jugados el fin de semana y aún
+ * "Confirmado"), así que ya no exige que el partido sea de hoy — basta con
+ * que haya empezado. La temporada cerrada y la espera mínima siguen
+ * acotando su uso.
  */
 export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
@@ -458,25 +462,23 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
     const previo = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
-      const { fechaISO: hoy } = fechaHoyEnZonaClub()
       const { rows } = await client.query<FilaPartidoActualizable>(
         `select
            p.estado, p.origen,
-           e.fecha_hora >= $2 as de_hoy,
            e.fecha_hora <= now() as empezado,
            c.id as competicion_id, c.equipo_id,
            pc.adaptador, pc.activo as proveedor_activo,
            exists (
              select 1 from historial_sincronizaciones_competicion h
               where h.competicion_id = c.id
-                and h.creado_en > now() - make_interval(mins => $3)
+                and h.creado_en > now() - make_interval(mins => $2)
            ) as sincronizada_hace_poco
          from partidos p
          join eventos e on e.id = p.evento_id
          left join competiciones c on c.id = p.competicion_id
          left join proveedores_competicion pc on pc.id = c.proveedor_id
         where p.id = $1`,
-        [partidoId, construirFechaHora(hoy, '00:00'), MINUTOS_ESPERA_ACTUALIZAR_RESULTADO]
+        [partidoId, MINUTOS_ESPERA_ACTUALIZAR_RESULTADO]
       )
       const partido = rows[0]
       if (!partido) throw new Error('El partido no existe.')
@@ -492,8 +494,8 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
       if (partido.estado === 'finalizado' || partido.estado === 'cancelado') {
         throw new Error('Este partido ya está finalizado o cancelado.')
       }
-      if (!partido.de_hoy || !partido.empezado) {
-        throw new Error('Solo se puede actualizar el resultado de un partido de hoy que ya ha empezado.')
+      if (!partido.empezado) {
+        throw new Error('Solo se puede actualizar el resultado de un partido que ya ha empezado.')
       }
       if (partido.sincronizada_hace_poco) {
         throw new Error(

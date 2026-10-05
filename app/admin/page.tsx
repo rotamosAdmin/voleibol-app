@@ -76,7 +76,7 @@ export default async function PaginaResumen() {
 
   const { texto: saludo, franja } = saludoPorHora(horaAhoraEnZonaClub())
 
-  const [{ entradas }, { conteo }, { partidos }, { resumen }, { total: equiposActivos, temporadaActivaId }] = await Promise.all([
+  const [{ entradas }, { conteo }, { partidos }, { resumen }, { total: equiposActivos }] = await Promise.all([
     obtenerAgendaHoy(usuarioId ?? undefined),
     obtenerOperacionesPendientes(usuarioId ?? undefined),
     obtenerProximosPartidos(usuarioId ?? undefined),
@@ -95,10 +95,6 @@ export default async function PaginaResumen() {
     entradas.filter((e) => e.tipo !== 'cancelado' && e.pabellonId).map((e) => e.pabellonId)
   ).size
   const operacionesAbiertas = Object.values(conteo).reduce((suma, n) => suma + n, 0)
-  // "Ver todos" de Próximos partidos enlaza a la ficha de la temporada
-  // activa (issue #385, corrección de UX) — con fallback al listado
-  // general por si no hay ninguna temporada activa (caso borde).
-  const hrefTodosPartidos = temporadaActivaId ? `/admin/temporadas/${temporadaActivaId}` : '/admin/temporadas'
 
   return (
     <div className="flex flex-col gap-6">
@@ -167,7 +163,7 @@ export default async function PaginaResumen() {
         hrefCuadrante="/admin/cuadrante"
         entradas={entradas}
         operacionesPendientes={<BloqueOperacionesPendientes hrefOperaciones="/admin/operaciones" conteo={conteo} />}
-        proximosPartidos={<BloqueProximosPartidos hrefVerTodos={hrefTodosPartidos} partidos={partidos} />}
+        proximosPartidos={<BloqueProximosPartidos hrefVerTodos="/admin/partidos" partidos={partidos} />}
         resumenSemanal={
           resumen ? (
             <BloqueResumenSemanal

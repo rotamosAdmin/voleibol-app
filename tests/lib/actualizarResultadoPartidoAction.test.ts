@@ -49,7 +49,7 @@ type OpcionesPartido = {
   proveedor?: string
 }
 
-/** Por defecto, un partido actualizable: sincronizado de FMVB, de hoy, ya empezado (a medianoche) y confirmado. */
+/** Por defecto, un partido actualizable: sincronizado de FMVB, ya empezado (hoy a medianoche) y confirmado. */
 async function crearPartido(opciones: OpcionesPartido = {}): Promise<{ partidoId: string; competicionId: string }> {
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const equipoId = limpieza.equipo(randomUUID())
@@ -125,6 +125,18 @@ describe('actualizarResultadoPartidoAction', () => {
     expect(await sincronizacionesDe(competicionId)).toBe(1)
   })
 
+  it('un partido de un día anterior sin resultado también se puede actualizar (feature #632)', async () => {
+    const { partidoId, competicionId } = await crearPartido({
+      fechaHora: construirFechaHora(sumarDias(fechaHoyEnZonaClub().fechaISO, -1), '20:00'),
+    })
+
+    const resultado = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+    // Pasa todas las comprobaciones y llega a sincronizar (sin red real en los tests, el proveedor falla).
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/no se ha podido sincronizar/i)
+    expect(await sincronizacionesDe(competicionId)).toBe(1)
+  })
+
   it('un entrenador (sin permiso de gestión deportiva) no puede', async () => {
     const { partidoId, competicionId } = await crearPartido()
 
@@ -140,11 +152,6 @@ describe('actualizarResultadoPartidoAction', () => {
     ['un partido ya finalizado', { estado: 'finalizado' }, /finalizado o cancelado/i],
     ['un partido cancelado', { estado: 'cancelado' }, /finalizado o cancelado/i],
     ['un partido de hoy que aún no ha empezado', { fechaHora: new Date(Date.now() + 60 * 60 * 1000).toISOString() }, /ya ha empezado/i],
-    [
-      'un partido de ayer',
-      { fechaHora: construirFechaHora(sumarDias(fechaHoyEnZonaClub().fechaISO, -1), '12:00') },
-      /de hoy/i,
-    ],
   ])('rechaza %s sin sincronizar nada', async (_caso, opciones, error) => {
     const { partidoId, competicionId } = await crearPartido(opciones)
 

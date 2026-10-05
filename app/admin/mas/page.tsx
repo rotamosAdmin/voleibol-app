@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
+import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
 import { exigirPermiso, puede, type Permiso } from '@/lib/auth/permisos'
 
@@ -33,6 +34,12 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     titulo: 'Cuadrante',
     descripcion: 'Consulta el cuadrante semanal de entrenamientos',
     icon: <CalendarDays size={20} strokeWidth={1.75} />,
+  },
+  {
+    href: '/admin/partidos',
+    titulo: 'Partidos',
+    descripcion: 'Todos los partidos del club, por semana, mes o temporada',
+    icon: <VolleyballIcon size={20} />,
   },
   {
     href: '/admin/reasignaciones',

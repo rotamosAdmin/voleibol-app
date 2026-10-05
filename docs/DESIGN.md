@@ -737,6 +737,41 @@ fuera hasta que exista el módulo real que representen. "Cerrar sesión"
 cierra la lista, misma fila sin `ChevronRight` (ejecuta la acción, no
 entra en una pantalla).
 
+## Partidos (feature #632)
+
+Sin mockup: `/admin/partidos` lista todos los partidos del club. Usa los
+componentes canónicos de Administración con el mismo patrón que
+`PartidosDeTemporada`/`OperacionesExplorer`. De arriba abajo:
+
+* `PageHeader` "Partidos".
+* Fila con `SegmentTabs` (Semana/Mes/Temporada, píldora) a la izquierda y,
+  a la derecha, el selector `‹ Hoy ›` del Cuadrante
+  (`SelectorSemanaCuadrante`/`WeekSelector`). En "Mes" las flechas avanzan
+  un mes (prop `unidad="Mes"` de `WeekSelector`, solo cambia su nombre
+  accesible). En "Temporada" no hay flechas: se muestra
+  "Temporada {nombre}" en Inter.
+* `FilterBar` con Equipo y Jornada. Se ordena pulsando las cabeceras Fecha,
+  Partido (por equipo) y Competición de la tabla (`DataTable#ordenExterno`:
+  el orden va en la URL junto a los filtros). Sin selector de orden aparte,
+  por decisión de la usuaria: en móvil (`DataCard`, sin cabeceras) se
+  mantiene el orden elegido, por defecto fecha ascendente.
+* `DataTable` en escritorio:
+  * columnas Fecha (día + hora debajo), Partido (equipo vs rival + jornada),
+    Competición (`etiquetaCompeticion`), Lugar, Resultado
+    (`MarcadorPartido`) y Estado (`StatusBadge`);
+  * acciones: `RefreshCw` "Actualizar resultado" (mismas condiciones que
+    "Hoy en el club", #620, pero también en partidos de días anteriores
+    que siguen sin resultado) y `Eye` "Ver detalle", que abre el detalle de
+    partido de Deportista como en "Hoy en el club" (#615);
+  * en móvil, `DataCard` compacta con iniciales del rival, fecha · hora ·
+    jornada, y resultado (`Trophy`), lugar (`MapPin`) y competición
+    (`Layers`, mismo icono que "Categoría" en el detalle de partido).
+* Sin partidos, o sin temporada activa en "Temporada": `EmptyState` con
+  `VolleyballIcon`.
+
+En el sidebar y en "Más" se identifica con `VolleyballIcon`, el mismo
+balón de "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
+
 ## Política de privacidad (feature #577)
 
 Sin mockup: página editorial. `/privacidad` es una única ruta pública,
@@ -875,6 +910,10 @@ Características:
   `border-line` con "N seleccionadas" y botones `SecondaryButton`; la acción
   destructiva lleva `Trash2` y texto `text-danger`, y se confirma en un
   `Modal` con `PrimaryButton tono="peligro"`).
+* Ordenación controlada opcional (feature #632, prop `ordenExterno`): quien
+  monta la tabla guarda el orden y entrega las filas ya ordenadas; las
+  cabeceras `ordenable` pintan el indicador y avisan al pulsarse. Primer
+  uso: Partidos, que lleva el orden en la URL junto a los filtros.
 
 ---
 
@@ -1249,13 +1288,10 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   `VolleyballIcon` suelto, sin caja, + título en Inter sin mayúsculas, mismo
   criterio ligero que el resto de bloques de Resumen) con "Ver todos" +
   `ChevronRight` (entra en una pantalla, no una acción — criterio de
-  iconografía de CLAUDE.md). Esa pantalla de listado de partidos aún no
-  existe (issue #396 en el backlog, pendiente de refinar) — mientras tanto
-  el `hrefVerTodos` apunta a la ficha de la temporada activa
-  (`/admin/temporadas/{temporadaActivaId}`, resuelto por
-  `obtenerEquiposActivos`, con fallback a `/admin/temporadas` si no hay
-  ninguna temporada activa), no al listado general de temporadas — así
-  llega directo a la sección "Partidos" de esa ficha. Cada fila: chip de fecha (día de la semana corto +
+  iconografía de CLAUDE.md). Desde la feature #632, `hrefVerTodos` lleva a
+  la pantalla de Partidos de Administración (`/admin/partidos`, ver §8
+  "Partidos"); antes apuntaba de forma provisional a la ficha de la
+  temporada activa. Cada fila: chip de fecha (día de la semana corto +
   día + mes corto, sin icono, tal como el mockup), equipo vs rival, hora
   (`Clock`) e instalación (`MapPin`, pabellón+cancha si es local, `lugar`
   libre si es visitante) y el badge de tipo al final. Solo los dos próximos
