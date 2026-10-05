@@ -202,6 +202,14 @@ Y, desde el bugfix #618 ("Esta semana" del Resumen sin partidos por día):
 (entrenamientos y partidos), extraído de `MiSemanaEntrenador` y
 reutilizado tal cual por `BloqueResumenSemanal`.
 
+Y, desde la feature #599 (detalle de partidos visitantes en Hoy del
+Entrenador): `MarcadorPartido` (`components/deportista/`) — marcador en sets
+de un partido finalizado en una fila de agenda, extraído de
+`BloqueHoyEnElClub` y reutilizado tal cual en `BloqueHoyEntrenador`; y
+`AccionesPartidoEntrenador` (`components/entrenador/`) — Reasignar /
+Aplazamiento / Incidencia de un partido, extraído de `PantallaPartido` y
+reutilizado tal cual en el detalle de un visitante de `BloqueHoyEntrenador`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

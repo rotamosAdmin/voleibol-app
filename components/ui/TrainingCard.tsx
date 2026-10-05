@@ -65,6 +65,10 @@ type TrainingCardProps = {
   disposicion?: 'cuadrante' | 'lista' | 'agenda'
   /** Solo `disposicion="agenda"`: "Entrenamiento" o "Partido", junto al nombre del equipo. */
   tipoEtiqueta?: string
+  /** Solo `disposicion="agenda"`: texto del botón de la derecha — "Abrir sesión" por defecto; "Ver" en un partido visitante (feature #599). */
+  textoAccion?: string
+  /** Solo `disposicion="agenda"`: sustituye la línea del lugar (feature #599: marcador de un partido visitante finalizado, `MarcadorPartido`). */
+  sustitutoLugar?: ReactNode
 }
 
 /**
@@ -142,6 +146,8 @@ export default function TrainingCard({
   estadoBadge,
   disposicion = 'cuadrante',
   tipoEtiqueta,
+  textoAccion = 'Abrir sesión',
+  sustitutoLugar,
 }: TrainingCardProps) {
   const [abierta, setAbierta] = useState(false)
   const lugar = [pabellonNombre, canchaNombre].filter(Boolean).join(' · ')
@@ -249,12 +255,13 @@ export default function TrainingCard({
             {tipoEtiqueta && <span className="font-normal text-text-secondary"> · {tipoEtiqueta}</span>}
           </p>
 
-          {lugar && (
-            <p className="mt-0.5 flex items-center gap-1.5 truncate font-body text-xs text-text-secondary">
-              <MapPin size={14} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
-              {lugar}
-            </p>
-          )}
+          {sustitutoLugar ??
+            (lugar && (
+              <p className="mt-0.5 flex items-center gap-1.5 truncate font-body text-xs text-text-secondary">
+                <MapPin size={14} strokeWidth={2.5} className="shrink-0 text-ink" aria-hidden="true" />
+                {lugar}
+              </p>
+            ))}
 
           {cancelada && (
             <p className="mt-0.5 truncate font-body text-xs text-danger">
@@ -281,7 +288,7 @@ export default function TrainingCard({
             )}
             {!cancelada && (
               <span className="flex items-center gap-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-body text-xs font-medium text-ink">
-                Abrir sesión
+                {textoAccion}
                 <ChevronRight size={16} className="shrink-0 text-club" aria-hidden="true" />
               </span>
             )}

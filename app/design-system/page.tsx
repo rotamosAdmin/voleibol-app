@@ -714,6 +714,7 @@ export default function PaginaDesignSystem() {
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">Entrenamientos y partidos de hoy (Entrenador)</h2>
           <div className="max-w-2xl">
             <BloqueHoyEntrenador
+              entrenadores={[{ id: 'demo-1', nombre: 'Roberto Martín' }, { id: 'demo-2', nombre: 'Laura Sánchez' }]}
               entradas={[
                 {
                   id: '1',
@@ -745,6 +746,34 @@ export default function PaginaDesignSystem() {
                   ),
                   estadoBadge: <StatusBadge label="En curso" tono="exito" solido />,
                   colorBorde: 'border-l-info',
+                },
+                // Feature #599: partidos visitantes — "Ver" abre el detalle de Deportista; finalizado, con el marcador en la fila.
+                {
+                  id: 'v1',
+                  tipoEtiqueta: 'Partido',
+                  horaInicio: '18:00',
+                  horaFin: '18:00',
+                  equipoNombre: `${CALENDARIO_PARTIDOS_DEMO[0].equipoNombre} vs ${CALENDARIO_PARTIDOS_DEMO[0].rival}`,
+                  pabellonNombre: null,
+                  canchaNombre: 'Pabellón Valdelasfuentes',
+                  entrenadorEtiqueta: 'Jornada 3 · Liga',
+                  estadoBadge: <StatusBadge label="Confirmado" tono="exito" solido />,
+                  colorBorde: 'border-l-competicion',
+                  partidoVisitante: { ...CALENDARIO_PARTIDOS_DEMO[0], esLocal: false, lugar: 'Pabellón Valdelasfuentes' },
+                  reasignacion: { entrenadorAsignadoId: 'demo-1', entrenadorRealId: null },
+                },
+                {
+                  id: 'v2',
+                  tipoEtiqueta: 'Partido',
+                  horaInicio: '10:00',
+                  horaFin: '10:00',
+                  equipoNombre: `${CALENDARIO_PARTIDOS_HISTORICO_DEMO[0].equipoNombre} vs ${CALENDARIO_PARTIDOS_HISTORICO_DEMO[0].rival}`,
+                  pabellonNombre: null,
+                  canchaNombre: 'Pabellón Cerro del Telégrafo',
+                  entrenadorEtiqueta: 'Jornada 2 · Liga',
+                  estadoBadge: <StatusBadge label="Finalizado" tono="neutral" solido />,
+                  colorBorde: 'border-l-competicion',
+                  partidoVisitante: { ...CALENDARIO_PARTIDOS_HISTORICO_DEMO[0], esLocal: false, lugar: 'Pabellón Cerro del Telégrafo' },
                 },
                 {
                   id: '3',
