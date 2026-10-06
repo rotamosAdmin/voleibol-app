@@ -45,6 +45,7 @@ async function crearHijoDePrueba(): Promise<string> {
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+  limpieza.persona(persona.id)
   await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
   return persona.id as string
 }
@@ -118,6 +119,7 @@ describe('PaginaCalendarioFamilia', () => {
     await admin.from('equipo_deportistas').insert({ persona_id: hijoPersonaId, equipo_id: equipoId })
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    limpieza.familia(familia!.id)
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutorPersonaId, es_contacto_principal: true })
     await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijoPersonaId })
 

@@ -5,7 +5,7 @@ import { crearSesion } from '@/lib/auth/sesion'
 import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, borrarFamiliaDePrueba } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -93,7 +93,7 @@ describe('POST /api/deportistas/asistencia', () => {
 describe('POST /api/deportistas/asistencia — el tutor responde por un hijo (feature #580)', () => {
   const familias: string[] = []
   afterAll(async () => {
-    if (familias.length > 0) await admin.from('familias').delete().in('id', familias)
+    for (const id of familias) await borrarFamiliaDePrueba(id)
   })
 
   // Tutor con familia y, si `vincularHijo`, un hijo sin cuenta en `equipoId`.

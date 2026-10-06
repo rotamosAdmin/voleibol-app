@@ -7,6 +7,7 @@ import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { borrarFamiliaDePrueba as borrarFamiliaYAuditoria } from '../setup/limpiezaDatosPrueba'
 
 // Añadir un segundo tutor a una familia ya existente (issue #303) — mismo
 // mecanismo de invitación que tests/api/familias.test.ts (issue #302), pero
@@ -53,9 +54,7 @@ async function crearFamiliaDePrueba() {
 
 async function borrarFamiliaDePrueba(familiaId: string, ...usuarioIds: string[]) {
   for (const id of usuarioIds) await borrarUsuarioDePrueba(id)
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from familias where id = $1', [familiaId])
-  })
+  await borrarFamiliaYAuditoria(familiaId)
 }
 
 function construirPeticionTutor(body: unknown): Request {

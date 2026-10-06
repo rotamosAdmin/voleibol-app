@@ -539,6 +539,7 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
       .insert({ nombre: `Deportista de prueba ${randomUUID()}` })
       .select('id')
       .single()
+    limpieza.persona(persona!.id)
     await admin.from('persona_roles').insert({ persona_id: persona!.id, rol: 'deportista' })
     await admin.from('equipo_deportistas').insert({ equipo_id: equipoId, persona_id: persona!.id })
 

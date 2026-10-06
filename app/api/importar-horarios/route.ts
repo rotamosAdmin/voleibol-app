@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { leerCSV } from '@/lib/csv'
 
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
@@ -47,45 +48,6 @@ function seSolapanHorarios(
 
 function horaValida(hora: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(hora)
-}
-
-// Parser de CSV sencillo, admite campos entre comillas con el separador
-// dentro. El separador se recibe como parámetro (";" para el formato
-// español de Excel, "," para el formato internacional).
-function parsearCSV(texto: string, separador: string): string[][] {
-  const filas: string[][] = []
-  let fila: string[] = []
-  let campo = ''
-  let dentroComillas = false
-
-  for (let i = 0; i < texto.length; i++) {
-    const c = texto[i]
-    if (dentroComillas) {
-      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++ }
-      else if (c === '"') { dentroComillas = false }
-      else { campo += c }
-    } else {
-      if (c === '"') dentroComillas = true
-      else if (c === separador) { fila.push(campo); campo = '' }
-      else if (c === '\n' || c === '\r') {
-        if (c === '\r' && texto[i + 1] === '\n') i++
-        fila.push(campo); campo = ''
-        if (fila.some((v) => v !== '')) filas.push(fila)
-        fila = []
-      } else { campo += c }
-    }
-  }
-  if (campo !== '' || fila.length > 0) { fila.push(campo); filas.push(fila) }
-  return filas
-}
-
-// Detecta si el archivo usa ";" (formato español/Excel) o "," (formato
-// internacional), mirando solo la primera línea (la cabecera).
-function detectarSeparador(texto: string): string {
-  const primeraLinea = texto.split(/\r?\n/)[0] ?? ''
-  const puntosYComa = (primeraLinea.match(/;/g) ?? []).length
-  const comas = (primeraLinea.match(/,/g) ?? []).length
-  return puntosYComa >= comas ? ';' : ','
 }
 
 type EquipoFila = { id: string; nombre: string; temporada_cerrada: boolean; temporada_nombre: string }
@@ -146,10 +108,7 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No se ha recibido ningún archivo' }, { status: 400 })
   }
 
-  // Quitamos el BOM (marcador de codificación) si el archivo lo trae
-  const textoLimpio = contenidoCSV.replace(/^\uFEFF/, '')
-  const separador = detectarSeparador(textoLimpio)
-  const filas = parsearCSV(textoLimpio, separador)
+  const filas = leerCSV(contenidoCSV)
   if (filas.length < 2) {
     return NextResponse.json({ error: 'El archivo está vacío o no tiene filas de datos' }, { status: 400 })
   }

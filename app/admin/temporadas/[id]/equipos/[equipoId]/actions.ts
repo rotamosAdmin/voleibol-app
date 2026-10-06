@@ -12,6 +12,7 @@ import {
 } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -359,16 +360,7 @@ export async function guardarDorsalYPosicionesDeportista(
         [dorsalCamiseta, equipoDeportistaId]
       )
 
-      // Reemplazo completo en vez de diff: la lista es corta (como mucho
-      // las 5 posiciones del catálogo) y así no hace falta distinguir altas
-      // de bajas de posiciones fila a fila.
-      await client.query('delete from equipo_deportista_posiciones where equipo_deportista_id = $1', [equipoDeportistaId])
-      for (const p of posiciones) {
-        await client.query(
-          'insert into equipo_deportista_posiciones (equipo_deportista_id, posicion, es_principal) values ($1, $2, $3)',
-          [equipoDeportistaId, p.posicion, p.esPrincipal]
-        )
-      }
+      await reemplazarPosicionesDeportista(client, equipoDeportistaId, posiciones)
       return true
     }, usuarioId)
 

@@ -1,0 +1,282 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import nodemailer from 'nodemailer'
+import { POST } from '@/app/api/importar-deportistas/route'
+import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { COLUMNAS_IMPORTAR_DEPORTISTAS } from '@/lib/deportista/importarDeportistas'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+// Mismo mecanismo que tests/api/deportistas.test.ts: la invitación por
+// email de una fila con `email` reutiliza enviarInvitacion().
+vi.mock('nodemailer', () => ({
+  default: { createTransport: vi.fn() },
+}))
+vi.mock('@/lib/origenPeticion', () => ({
+  origenActual: async () => 'https://club.test',
+}))
+
+// Fallo forzado del alta en equipo, después de insertar la persona en la
+// misma transacción — para comprobar que la fila no queda a medias.
+let fallarAltaEnEquipo = false
+vi.mock('@/lib/db/equipoDeportistas', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/db/equipoDeportistas')>()
+  return {
+    ...original,
+    darDeAltaEnEquipo: async (...args: Parameters<typeof original.darDeAltaEnEquipo>) => {
+      if (fallarAltaEnEquipo) throw new Error('fallo forzado')
+      return original.darDeAltaEnEquipo(...args)
+    },
+  }
+})
+
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+
+beforeEach(() => {
+  sendMail.mockClear()
+})
+
+const CABECERA = COLUMNAS_IMPORTAR_DEPORTISTAS.join(';')
+
+type Fila = Partial<Record<(typeof COLUMNAS_IMPORTAR_DEPORTISTAS)[number], string>>
+
+function csv(...filas: Fila[]): string {
+  return [CABECERA, ...filas.map((f) => COLUMNAS_IMPORTAR_DEPORTISTAS.map((c) => f[c] ?? '').join(';'))].join('\n')
+}
+
+function nombreUnico(prefijo = 'Deportista CSV') {
+  return `${prefijo} ${randomUUID()}`
+}
+
+async function importarComo(usuario: Parameters<typeof peticionComo>[0], contenidoCSV: string) {
+  const response = await peticionComo(usuario, POST, { method: 'POST', body: { contenidoCSV } })
+  return { status: response.status, datos: await response.json() }
+}
+
+/** Persona (y su cuenta, si la tiene) creada por la importación, registrada para limpiarla. */
+async function personaCreada(nombre: string) {
+  const { data } = await admin
+    .from('personas')
+    .select('id, fecha_nacimiento, fecha_nacimiento_solo_anio, mayor_de_14_sin_fecha, persona_roles(rol), usuarios(id, email, username)')
+    .eq('nombre', nombre)
+    .maybeSingle()
+  if (!data) return null
+  for (const u of (data as any).usuarios ?? []) limpieza.usuario(u.id)
+  limpieza.persona(data.id)
+  return data as any
+}
+
+async function crearEquipo(opciones: { temporadaCerrada?: boolean } = {}) {
+  const nombre = `Equipo CSV deportistas ${randomUUID()}`
+  let temporadaId: string | undefined
+  if (opciones.temporadaCerrada) {
+    temporadaId = randomUUID()
+    const { error } = await admin.from('temporadas').insert({
+      id: temporadaId,
+      nombre: `Temporada cerrada ${temporadaId}`,
+      fecha_inicio: '2020-09-01',
+      fecha_fin: '2021-06-30',
+      activa: false,
+    })
+    if (error) throw new Error(`No se pudo crear la temporada de prueba: ${error.message}`)
+    limpieza.temporada(temporadaId)
+  }
+  const { data, error } = await admin
+    .from('equipos')
+    .insert({ nombre, ...(temporadaId ? { temporada_id: temporadaId } : {}) })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(`No se pudo crear el equipo de prueba: ${error?.message}`)
+  limpieza.equipo(data.id)
+  if (temporadaId) {
+    const { error: errorCierre } = await admin
+      .from('temporadas')
+      .update({ cerrada: true, cerrada_en: new Date().toISOString() })
+      .eq('id', temporadaId)
+    if (errorCierre) throw new Error(`No se pudo cerrar la temporada de prueba: ${errorCierre.message}`)
+  }
+  return { id: data.id as string, nombre }
+}
+
+describe('POST /api/importar-deportistas', () => {
+  it('rechaza sin sesión', async () => {
+    const response = await peticionSinSesion(POST, { method: 'POST', body: { contenidoCSV: csv({ nombre: 'X' }) } })
+    expect(response.status).toBe(401)
+  })
+
+  it('rechaza a la secretaria (sin gestionarDeportivo) y al director técnico (sin gestionarPersonas)', async () => {
+    const nombre = nombreUnico()
+    for (const usuario of ['secretaria', 'directorTecnico'] as const) {
+      const { status } = await importarComo(usuario, csv({ nombre }))
+      expect(status).toBe(403)
+    }
+    expect(await personaCreada(nombre)).toBeNull()
+  })
+
+  it('rechaza un CSV sin las columnas esperadas', async () => {
+    const { status, datos } = await importarComo('admin', 'nombre;equipo\nAna;Infantil')
+    expect(status).toBe(400)
+    expect(datos.error).toMatch(/cabecera/)
+  })
+
+  it('una fila con solo el nombre crea un deportista sin cuenta ni equipo', async () => {
+    const nombre = nombreUnico()
+    const { status, datos } = await importarComo('admin', csv({ nombre }))
+
+    expect(status).toBe(200)
+    expect(datos).toMatchObject({ total: 1, ok: 1, errores: 0 })
+    const persona = await personaCreada(nombre)
+    expect(persona.persona_roles.map((r: any) => r.rol)).toEqual(['deportista'])
+    expect(persona.usuarios).toEqual([])
+    const { data: altas } = await admin.from('equipo_deportistas').select('id').eq('persona_id', persona.id)
+    expect(altas).toEqual([])
+  })
+
+  it('guarda la fecha de nacimiento (año) y "mayor de 14" sin fecha', async () => {
+    const conAnio = nombreUnico()
+    const sinFecha = nombreUnico()
+    const { datos } = await importarComo('admin', csv({ nombre: conAnio, fecha_nacimiento: '2012' }, { nombre: sinFecha, mayor_de_14: 'Sí' }))
+
+    expect(datos).toMatchObject({ total: 2, ok: 2 })
+    expect(await personaCreada(conAnio)).toMatchObject({ fecha_nacimiento: '2012-12-31', fecha_nacimiento_solo_anio: true, mayor_de_14_sin_fecha: false })
+    expect(await personaCreada(sinFecha)).toMatchObject({ fecha_nacimiento: null, mayor_de_14_sin_fecha: true })
+  })
+
+  it('con email crea la cuenta y envía la invitación; con usuario, la cuenta sin invitación', async () => {
+    const conEmail = nombreUnico()
+    const conUsuario = nombreUnico()
+    const email = `csv-${randomUUID()}@test.local`
+    const username = `csv${randomUUID().slice(0, 8)}`
+
+    const { datos } = await importarComo(
+      'admin',
+      csv(
+        { nombre: conEmail, fecha_nacimiento: '2000', email },
+        { nombre: conUsuario, mayor_de_14: 'x', usuario: username }
+      )
+    )
+
+    expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
+    expect((await personaCreada(conEmail)).usuarios).toEqual([expect.objectContaining({ email, username: null })])
+    expect((await personaCreada(conUsuario)).usuarios).toEqual([expect.objectContaining({ email: null, username })])
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(email)
+  })
+
+  it('un menor de 14 (o sin constancia de que los tenga) con cuenta da error y no crea nada', async () => {
+    const menor = nombreUnico()
+    const sinConstancia = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv(
+        { nombre: menor, fecha_nacimiento: String(new Date().getFullYear() - 5), email: `menor-${randomUUID()}@test.local` },
+        { nombre: sinConstancia, usuario: `sin${randomUUID().slice(0, 8)}` }
+      )
+    )
+
+    expect(datos).toMatchObject({ total: 2, ok: 0, errores: 2 })
+    expect(datos.resultados[0].mensaje).toMatch(/menor de 14/)
+    expect(await personaCreada(menor)).toBeNull()
+    expect(await personaCreada(sinConstancia)).toBeNull()
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('con equipo, da de alta en él con dorsal y posiciones (principal + otras, en femenino o con tildes)', async () => {
+    const equipo = await crearEquipo()
+    const nombre = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv({ nombre, equipo: equipo.nombre.toUpperCase(), dorsal: '7', posicion_principal: 'Colocadora', otras_posiciones: 'Líbero, receptora-atacante' })
+    )
+
+    expect(datos).toMatchObject({ total: 1, ok: 1 })
+    const persona = await personaCreada(nombre)
+    const { data: altas } = await admin
+      .from('equipo_deportistas')
+      .select('equipo_id, dorsal_camiseta, fecha_baja, equipo_deportista_posiciones(posicion, es_principal)')
+      .eq('persona_id', persona.id)
+    expect(altas).toHaveLength(1)
+    expect(altas![0]).toMatchObject({ equipo_id: equipo.id, dorsal_camiseta: 7, fecha_baja: null })
+    expect((altas![0] as any).equipo_deportista_posiciones).toEqual(
+      expect.arrayContaining([
+        { posicion: 'colocador', es_principal: true },
+        { posicion: 'libero', es_principal: false },
+        { posicion: 'receptor_atacante', es_principal: false },
+      ])
+    )
+  })
+
+  it('cada tipo de error explica qué corregir y no deja datos', async () => {
+    const equipo = await crearEquipo()
+    const equipoCerrado = await crearEquipo({ temporadaCerrada: true })
+    const nombres = Array.from({ length: 8 }, () => nombreUnico())
+
+    const { datos } = await importarComo(
+      'admin',
+      csv(
+        { nombre: nombres[0], equipo: 'Equipo que no existe' },
+        { nombre: nombres[1], equipo: equipo.nombre, posicion_principal: 'Portera' },
+        { nombre: nombres[2], dorsal: '4' },
+        { nombre: nombres[3], equipo: equipo.nombre, dorsal: 'siete' },
+        { nombre: nombres[4], equipo: equipo.nombre, otras_posiciones: 'Central' },
+        { nombre: nombres[5], equipo: equipoCerrado.nombre },
+        { nombre: nombres[6], fecha_nacimiento: '31/02/2010' },
+        { nombre: nombres[7], mayor_de_14: 'quizá' },
+        { fecha_nacimiento: '2010' }
+      )
+    )
+
+    expect(datos).toMatchObject({ total: 9, ok: 0, errores: 9 })
+    const mensajes = datos.resultados.map((r: any) => r.mensaje)
+    expect(mensajes[0]).toMatch(/No existe ningún equipo/)
+    expect(mensajes[1]).toMatch(/no es una posición válida/)
+    expect(mensajes[2]).toMatch(/solo se pueden indicar junto con un equipo/)
+    expect(mensajes[3]).toMatch(/no es un dorsal válido/)
+    expect(mensajes[4]).toMatch(/posición principal/)
+    expect(mensajes[5]).toMatch(/está cerrada/)
+    expect(mensajes[6]).toMatch(/no existe/)
+    expect(mensajes[7]).toMatch(/mayor_de_14/)
+    expect(mensajes[8]).toMatch(/nombre es obligatorio/)
+    for (const nombre of nombres) expect(await personaCreada(nombre)).toBeNull()
+  })
+
+  it('un nombre o email ya existente da error, también si se repite dentro del mismo archivo, sin bloquear el resto', async () => {
+    const repetido = nombreUnico()
+    const otro = nombreUnico()
+    const { datos } = await importarComo('admin', csv({ nombre: repetido }, { nombre: repetido }, { nombre: otro }))
+
+    expect(datos).toMatchObject({ total: 3, ok: 2, errores: 1 })
+    expect(datos.resultados[1]).toMatchObject({ fila: 3, estado: 'error', mensaje: expect.stringMatching(/Ya existe una persona/) })
+    expect(await personaCreada(repetido)).not.toBeNull()
+    expect(await personaCreada(otro)).not.toBeNull()
+  })
+
+  it('si falla el alta en el equipo, la fila no deja la persona creada a medias', async () => {
+    const equipo = await crearEquipo()
+    const nombre = nombreUnico()
+    fallarAltaEnEquipo = true
+    try {
+      const { datos } = await importarComo('admin', csv({ nombre, equipo: equipo.nombre, dorsal: '5' }))
+      expect(datos.resultados[0]).toMatchObject({ estado: 'error', mensaje: expect.stringMatching(/No se ha podido guardar/) })
+    } finally {
+      fallarAltaEnEquipo = false
+    }
+    expect(await personaCreada(nombre)).toBeNull()
+  })
+
+  it('una posición repetida (aunque se escriba distinto) da error', async () => {
+    const equipo = await crearEquipo()
+    const nombre = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv({ nombre, equipo: equipo.nombre, posicion_principal: 'Colocador', otras_posiciones: 'colocadora' })
+    )
+
+    expect(datos.resultados[0]).toMatchObject({ estado: 'error', mensaje: expect.stringMatching(/repetida/) })
+    expect(await personaCreada(nombre)).toBeNull()
+  })
+})

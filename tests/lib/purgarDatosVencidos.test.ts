@@ -12,7 +12,14 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // vez y cada `it` comprueba una regla.
 
 const limpieza = registroDeLimpieza()
-afterAll(() => limpieza.limpiar())
+afterAll(async () => {
+  await limpieza.limpiar()
+  // Feature #637: los intentos de acceso sembrados van por un email suelto
+  // (sin usuario), así que ningún helper de limpieza los alcanza.
+  await consultar('delete from historial_intentos_acceso_bloqueado where id = any($1::uuid[])', [
+    [s.intentoViejo, s.intentoNuevo].filter(Boolean),
+  ])
+})
 
 async function consultar<T extends Record<string, unknown>>(sql: string, parametros: unknown[] = []): Promise<T[]> {
   const { rows } = await conTransaccionPropietario((client) => client.query<T>(sql, parametros))

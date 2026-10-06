@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_SERVICE_ROLE_KEY } from './config'
-import { hashContrasena } from '@/lib/auth/contrasena'
+import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Se conserva para Storage (subida de fotos de incidencias, issue #70) y
@@ -64,6 +64,13 @@ export async function borrarAuditoriaDePrueba(personaId: string): Promise<void> 
 
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
   await conTransaccionPropietario(async (client) => {
+    // Feature #637: usuario_id es ON DELETE SET NULL — sin esto, los intentos
+    // de acceso bloqueado del usuario de prueba sobreviven con su email.
+    await client.query(
+      `delete from historial_intentos_acceso_bloqueado
+        where usuario_id = $1 or email = (select email from usuarios where id = $1)`,
+      [id]
+    )
     const { rows } = await client.query<{ persona_id: string }>(
       'delete from usuarios where id = $1 returning persona_id',
       [id]
@@ -139,15 +146,22 @@ export async function crearUsuariosDePrueba() {
               : 'entrenador'
       const passwordHash = hashContrasena(datos.password)
 
-      const { rows } = await client.query<{ id: string; persona_id: string }>(
-        'select id, persona_id from usuarios where email = $1',
+      const { rows } = await client.query<{ id: string; persona_id: string; password_hash: string | null; activo: boolean }>(
+        'select id, persona_id, password_hash, activo from usuarios where email = $1',
         [datos.email]
       )
       if (rows[0]) {
-        await client.query('update usuarios set password_hash = $1, activo = true where id = $2', [
-          passwordHash,
-          rows[0].id,
-        ])
+        // Solo si de verdad cambia algo (feature #637): el hash lleva sal
+        // aleatoria, así que reescribirlo siempre era un UPDATE real en cada
+        // fichero de test — y cada uno dejaba una fila por usuario base en
+        // `auditoria_datos_personales` (trigger de la feature #584).
+        const hashVigente = rows[0].password_hash !== null && verificarContrasena(datos.password, rows[0].password_hash)
+        if (!hashVigente || !rows[0].activo) {
+          await client.query('update usuarios set password_hash = $1, activo = true where id = $2', [
+            hashVigente ? rows[0].password_hash : passwordHash,
+            rows[0].id,
+          ])
+        }
         await client.query(
           `insert into persona_roles (persona_id, rol, club_id)
            values ($1, $2, club_unico_id())

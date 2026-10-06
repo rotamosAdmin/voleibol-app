@@ -175,6 +175,7 @@ export default async function PaginaPersonas() {
       deportistasDisponibles={datos.deportistasDisponibles ?? []}
       personasVinculables={datos.personasVinculables ?? []}
       puedeAltaAdministracion={puede(identidad, 'gestionarAdministradores')}
+      puedeImportarDeportistas={puede(identidad, 'gestionarDeportivo')}
       error={datos.error?.message ?? null}
     />
   )

@@ -10,16 +10,11 @@ import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
+// Las familias que crea la API y las personas sin usuario se registran justo
+// tras crearlas/detectarlas, antes de cualquier `expect()` que pueda
+// interrumpir el test.
 const limpieza = registroDeLimpieza()
-// `familias`/`personas sin usuario` no tienen un `crearXDePrueba()` en
-// tests/setup/limpiezaDatosPrueba.ts (son casos sueltos de este fichero) —
-// se registran aquí con el mismo criterio: justo tras crearlos/detectarlos,
-// antes de cualquier `expect()` que pueda interrumpir el test.
-const limpiezaExtra: Array<() => Promise<unknown>> = []
-afterAll(async () => {
-  for (const limpiar of limpiezaExtra.splice(0)) await limpiar()
-  await limpieza.limpiar()
-})
+afterAll(() => limpieza.limpiar())
 
 // Mismo mecanismo que tests/api/deportistas.test.ts (issue #250) — la
 // invitación de familia (issue #251) reutiliza enviarInvitacion(), en ruta
@@ -81,6 +76,7 @@ describe('POST /api/familias', () => {
       .select('familia_id, es_contacto_principal')
       .eq('persona_id', perfil!.persona_id)
       .single()
+    if (tutorLink?.familia_id) limpieza.familia(tutorLink.familia_id)
     expect(tutorLink?.es_contacto_principal).toBe(true)
 
     const { data: vinculos } = await admin
@@ -154,9 +150,11 @@ describe('POST /api/familias', () => {
     expect(response.status).toBe(200)
 
     const token = tokenDelUltimoEmail()
-    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil?.id).toBeTruthy()
+    const { data: tutorLink } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', perfil!.persona_id).maybeSingle()
+    if (tutorLink?.familia_id) limpieza.familia(tutorLink.familia_id)
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
     expect(resultado).toEqual({ ok: true })
@@ -195,9 +193,7 @@ describe('POST /api/familias', () => {
       .select('familia_id, es_contacto_principal')
       .eq('persona_id', deportistaPersona!.persona_id)
       .single()
-    limpiezaExtra.push(() =>
-      conTransaccionPropietario((client) => client.query('delete from familias where id = $1', [tutorLink!.familia_id]))
-    )
+    if (tutorLink?.familia_id) limpieza.familia(tutorLink.familia_id)
     expect(tutorLink?.es_contacto_principal).toBe(true)
   })
 
@@ -212,9 +208,7 @@ describe('POST /api/familias', () => {
       )
       return rows[0].id
     })
-    limpiezaExtra.push(() =>
-      conTransaccionPropietario((client) => client.query('delete from personas where id = $1', [personaSinUsuarioId]))
-    )
+    limpieza.persona(personaSinUsuarioId)
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',

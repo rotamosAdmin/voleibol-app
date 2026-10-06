@@ -1,11 +1,24 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/actualizar-competiciones/route'
 import { admin } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, marcaDeTiempoBD, borrarSincronizacionesDesde, guardarEstadoCompeticiones } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
-afterAll(() => limpieza.limpiar())
+// Feature #637: la sincronización recorre todas las competiciones activas,
+// también las que no son de prueba — su historial no cae con las de prueba,
+// y su estado de sincronización hay que devolverlo como estaba.
+let inicioFichero: string
+let restaurarCompeticiones: () => Promise<void>
+beforeAll(async () => {
+  inicioFichero = await marcaDeTiempoBD()
+  restaurarCompeticiones = await guardarEstadoCompeticiones()
+})
+afterAll(async () => {
+  await limpieza.limpiar()
+  await borrarSincronizacionesDesde(inicioFichero)
+  await restaurarCompeticiones()
+})
 
 const SECRETO = 'secreto-de-prueba'
 const URL_BASE = 'https://intranet.fmvoley.com/api/'

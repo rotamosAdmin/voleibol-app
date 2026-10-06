@@ -40,6 +40,7 @@ async function crearMensajeDePrueba(opciones: {
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear el mensaje de prueba: ${error?.message}`)
+  limpieza.mensaje(data.id as string)
 
   // `activo: false` simula un mensaje sin destinatario (issue #507: la
   // "actividad" ya no es una columna de mensajes_equipo, es la propia

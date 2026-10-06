@@ -210,6 +210,12 @@ de un partido finalizado en una fila de agenda, extraído de
 Aplazamiento / Incidencia de un partido, extraído de `PantallaPartido` y
 reutilizado tal cual en el detalle de un visitante de `BloqueHoyEntrenador`.
 
+Y, desde la feature #637 (alta masiva de deportistas por CSV):
+`ResultadoImportacionCSV` (`components/ui/`) — recuento y detalle fila a
+fila de una importación CSV, extraído de `/admin/cuadrante/importar` y
+reutilizado tal cual en `/admin/personas/importar`; y la prop
+`accionSecundaria` de `AdminPageHeader` ("Importar CSV" junto al alta).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
@@ -376,3 +382,16 @@ este mismo patrón.)
 - Ejecuta la suite completa durante el desarrollo solo cuando sea necesaria para validar interacciones entre módulos o detectar regresiones que la suite específica no pueda cubrir.
 - Evita ejecutar repetidamente la suite completa cuando una suite específica sea suficiente.
 - Consulta `docs/TESTING.md` para conocer la estrategia, comandos y convenciones de testing del proyecto.
+- Regla dura: **todo test que genere datos en base de datos debe borrarlos
+  al finalizar** — los que crea directamente y los que crea la acción/ruta
+  probada o sus triggers (familias que da de alta una API, filas de
+  `auditoria_datos_personales`, cambios sobre los usuarios base de
+  `USUARIOS_PRUEBA`) — y dejar como estaban los datos que no son de prueba
+  que la acción probada modifique (p. ej. la sincronización de todas las
+  competiciones activas). Registrar cada fila para su borrado nada más crearla
+  (`registroDeLimpieza()`), nunca como última línea del `it`. Al escribir o
+  revisar un test que escriba en la base, comprobar que no deja filas:
+  contar las tablas afectadas antes y después de ejecutar ese fichero. Ver
+  `docs/TESTING.md` §"Limpieza de datos de prueba".
+  (Incidente: feature #637 — miles de `personas`, `familias` y filas de
+  auditoría acumuladas en local por tests que no las borraban.)

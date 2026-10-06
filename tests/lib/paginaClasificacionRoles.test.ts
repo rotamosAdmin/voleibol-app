@@ -144,12 +144,14 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+    limpieza.persona(hijo.id)
     await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'deportista' })
 
     const equipoId = await crearEquipoDePrueba(`Equipo hijo ${randomUUID()}`)
     await admin.from('equipo_deportistas').insert({ persona_id: hijo.id, equipo_id: equipoId })
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    limpieza.familia(familia!.id)
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
     await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
 
@@ -170,6 +172,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+    limpieza.persona(hijo.id)
     await admin.from('persona_roles').insert({ persona_id: hijo.id, rol: 'deportista' })
 
     const nombreEquipo = `Equipo hijo ${randomUUID()}`
@@ -180,6 +183,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
     ])
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    limpieza.familia(familia!.id)
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
     await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
 
@@ -207,6 +211,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
     await admin.from('equipo_deportistas').insert({ persona_id: hijo.id, equipo_id: equipoId })
 
     const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    limpieza.familia(familia!.id)
     await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: tutor!.persona_id, es_contacto_principal: true })
     await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: hijo.id })
 
