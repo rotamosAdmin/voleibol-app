@@ -216,6 +216,12 @@ fila de una importación CSV, extraído de `/admin/cuadrante/importar` y
 reutilizado tal cual en `/admin/personas/importar`; y la prop
 `accionSecundaria` de `AdminPageHeader` ("Importar CSV" junto al alta).
 
+Y, desde la feature #638 (equipo desde la ficha del deportista):
+`CamposDorsalPosiciones` + `useDorsalPosiciones`
+(`app/admin/temporadas/[id]/equipos/[equipoId]/`) — campos de dorsal y
+posiciones de un alta en equipo, extraídos de `ModalDorsalPosiciones` y
+reutilizados tal cual en `ModalEquipoDeportista` (asignar/cambiar equipo).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -169,19 +169,20 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal })),
     }))
 
-    // Personas con rol deportista que hoy no tienen alta activa en este equipo
-    // (pueden estar de alta en otros, o dadas de baja de este mismo — ver
-    // issue #249: la unicidad de alta activa es por persona+equipo).
+    // Personas con rol deportista sin alta activa en ningún equipo de la
+    // temporada de este (feature #638: un solo equipo por temporada) — sí
+    // pueden tenerla en otra temporada, o haber causado baja de este mismo.
     const { rows: deportistasDisponibles } = await client.query(
       `select p.id, p.nombre
          from personas p
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
         where not exists (
           select 1 from equipo_deportistas ej
-           where ej.persona_id = p.id and ej.equipo_id = $1 and ej.fecha_baja is null
+            join equipos e on e.id = ej.equipo_id
+           where ej.persona_id = p.id and e.temporada_id = $1 and ej.fecha_baja is null
         )
         order by p.nombre`,
-      [id]
+      [temporadaId]
     )
 
     return { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles }

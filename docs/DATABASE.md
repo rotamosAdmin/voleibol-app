@@ -140,11 +140,16 @@ principales") actúa como `DEFAULT` de esa columna, mismo patrón que
 `equipo_deportistas` (issue #249) modela la pertenencia de un deportista
 (persona con rol `deportista`) a un equipo, con histórico: `fecha_alta` /
 `fecha_baja` (`NULL` = pertenencia activa). Un deportista puede acumular varias
-filas — distintos equipos y/o temporadas — sin perder el histórico, y puede
-tener altas activas en más de un equipo a la vez (convocatorias puntuales de
-categoría superior); por eso la unicidad de "alta activa" (índice único
-parcial `equipo_deportistas_una_alta_activa`) es por (`persona_id`,
-`equipo_id`), no por persona sola. Los entrenadores no pasan por esta tabla:
+filas — distintos equipos y/o temporadas — sin perder el histórico, pero
+**solo un alta activa por temporada** (feature #638: un deportista tiene una
+única ficha de equipo por temporada). Esa regla se impone en código, no en
+SQL: `errorYaTieneEquipoEnTemporada()`/`darDeAltaEnEquipo()`
+(`lib/db/equipoDeportistas.ts`), por donde pasan todas las vías de alta
+(ficha del deportista, ficha del equipo, fichar desde la familia, importación
+CSV). En la base solo existe el índice único parcial
+`equipo_deportistas_una_alta_activa` por (`persona_id`, `equipo_id`). Que otro
+equipo convoque puntualmente a un deportista a un partido no es una segunda
+alta: va por `convocatorias_partido` (feature #630, pendiente). Los entrenadores no pasan por esta tabla:
 siguen en `equipos.entrenador_principal_id`/`entrenador_secundario_id`. La
 creación de personas con rol `deportista` (alta con cuenta propia por
 invitación, `POST /api/deportistas`) es el alcance de la issue #250 — desde

@@ -3,10 +3,22 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaDeportista, { type DatosFichaDeportista } from '@/app/admin/personas/deportistas/[id]/FichaDeportista'
 import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
+import { asignarEquipoDeportista, cambiarEquipoDeportista } from '@/app/admin/personas/deportistas/[id]/actions'
+import { darDeBajaDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
+}))
+
+vi.mock('@/app/admin/personas/deportistas/[id]/actions', () => ({
+  asignarEquipoDeportista: vi.fn(),
+  cambiarEquipoDeportista: vi.fn(),
+}))
+
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+  darDeBajaDeportista: vi.fn(),
+  guardarDorsalYPosicionesDeportista: vi.fn(),
 }))
 
 vi.mock('@/app/admin/personas/actions', () => ({
@@ -42,6 +54,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     fecha_baja: null,
   },
   equipoActual: {
+    equipoDeportistaId: 'ej1',
     id: 'eq1',
     nombre: 'Cadete A',
     categoria: 'cadete',
@@ -53,6 +66,10 @@ const DATOS_BASE: DatosFichaDeportista = {
       { posicion: 'opuesto', esPrincipal: false },
     ],
   },
+  equiposTemporadaActiva: [
+    { id: 'eq1', nombre: 'Cadete A', categoria: 'cadete' },
+    { id: 'eq2', nombre: 'Juvenil B', categoria: 'juvenil' },
+  ],
   equiposActivos: [{ id: 'eq1', nombre: 'Cadete A', temporadaId: 't1' }],
   historial: [
     { id: 'ej1', equipoNombre: 'Cadete A', categoria: 'cadete', temporadaNombre: '2025/2026', dorsal: 12 },
@@ -67,6 +84,9 @@ beforeEach(() => {
   routerRefresh.mockReset()
   vi.mocked(actualizarDatosPersona).mockReset()
   vi.mocked(obtenerDniPersona).mockResolvedValue({ ok: true, dni: '12345678A' })
+  vi.mocked(asignarEquipoDeportista).mockReset()
+  vi.mocked(cambiarEquipoDeportista).mockReset()
+  vi.mocked(darDeBajaDeportista).mockReset()
 })
 
 describe('FichaDeportista', () => {
@@ -250,5 +270,108 @@ describe('FichaDeportista', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
     expect(screen.getByText('Editar datos personales')).toBeInTheDocument()
+  })
+})
+
+describe('FichaDeportista · gestión del equipo (feature #638)', () => {
+  it('sin permiso deportivo no muestra ninguna acción sobre el equipo', () => {
+    render(<FichaDeportista datos={DATOS_BASE} />)
+
+    expect(screen.queryByRole('button', { name: 'Cambiar equipo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Quitar equipo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Editar dorsal y posiciones' })).not.toBeInTheDocument()
+  })
+
+  it('sin equipo, "Asignar equipo" abre el modal y asigna con dorsal y posiciones', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(asignarEquipoDeportista).mockResolvedValue({ ok: true })
+    render(<FichaDeportista datos={{ ...DATOS_BASE, equipoActual: null, equiposActivos: [] }} gestionarEquipo />)
+
+    await usuario.click(screen.getAllByRole('button', { name: 'Asignar equipo' })[0])
+    await usuario.selectOptions(screen.getByLabelText('Equipo'), 'eq2')
+    await usuario.type(screen.getByLabelText('Dorsal de camiseta'), '9')
+    await usuario.click(screen.getByLabelText('Central'))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(asignarEquipoDeportista).toHaveBeenCalledWith('d1', 'eq2', 9, [{ posicion: 'central', esPrincipal: true }])
+    )
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('sin equipos en la temporada activa no ofrece asignar', () => {
+    render(<FichaDeportista datos={{ ...DATOS_BASE, equipoActual: null, equiposTemporadaActiva: [] }} gestionarEquipo />)
+
+    expect(screen.getByText('Sin equipo asignado')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Asignar equipo' })).not.toBeInTheDocument()
+  })
+
+  it('un deportista de baja en el club no se puede gestionar', () => {
+    render(
+      <FichaDeportista
+        datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, fecha_baja: '2026-09-01' } }}
+        gestionarEquipo
+      />
+    )
+
+    expect(screen.queryByRole('button', { name: 'Quitar equipo' })).not.toBeInTheDocument()
+  })
+
+  it('"Cambiar equipo" precarga dorsal y posiciones del alta actual y no ofrece el mismo equipo', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(cambiarEquipoDeportista).mockResolvedValue({ ok: true })
+    render(<FichaDeportista datos={DATOS_BASE} gestionarEquipo />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar equipo' }))
+    expect(screen.getByLabelText('Dorsal de camiseta')).toHaveValue(12)
+    expect(screen.getByRole('option', { name: 'Juvenil B · Juvenil' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Cadete A · Cadete' })).not.toBeInTheDocument()
+
+    await usuario.selectOptions(screen.getByLabelText('Nuevo equipo'), 'eq2')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() =>
+      expect(cambiarEquipoDeportista).toHaveBeenCalledWith('ej1', 'eq2', 12, [
+        { posicion: 'receptor_atacante', esPrincipal: true },
+        { posicion: 'opuesto', esPrincipal: false },
+      ])
+    )
+  })
+
+  it('muestra el error del servidor sin cerrar el modal', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(cambiarEquipoDeportista).mockResolvedValue({ ok: false, error: 'Ya tiene equipo en la temporada' })
+    render(<FichaDeportista datos={DATOS_BASE} gestionarEquipo />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Cambiar equipo' }))
+    await usuario.selectOptions(screen.getByLabelText('Nuevo equipo'), 'eq2')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Ya tiene equipo en la temporada')).toBeInTheDocument()
+    expect(routerRefresh).not.toHaveBeenCalled()
+  })
+
+  it('"Quitar equipo" pide confirmación y da de baja el alta actual', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(darDeBajaDeportista).mockResolvedValue({ ok: true })
+    render(<FichaDeportista datos={DATOS_BASE} gestionarEquipo />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Quitar equipo' }))
+    expect(screen.getByText(/se cerrará hoy y quedará en el historial/)).toBeInTheDocument()
+    expect(darDeBajaDeportista).not.toHaveBeenCalled()
+
+    const botones = screen.getAllByRole('button', { name: 'Quitar equipo' })
+    await usuario.click(botones[botones.length - 1])
+
+    await waitFor(() => expect(darDeBajaDeportista).toHaveBeenCalledWith('ej1'))
+    expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  it('"Editar dorsal y posiciones" abre el modal de la ficha del equipo', async () => {
+    const usuario = userEvent.setup()
+    render(<FichaDeportista datos={DATOS_BASE} gestionarEquipo />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar dorsal y posiciones' }))
+    expect(screen.getByText('Dorsal y posiciones — Carla Blanco')).toBeInTheDocument()
   })
 })

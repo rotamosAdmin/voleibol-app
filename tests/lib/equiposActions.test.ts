@@ -842,22 +842,30 @@ describe('añadirDeportistaAEquipo / darDeBajaDeportista', () => {
     const equipoB = await crearEquipoDePrueba()
     const personaId = await crearPersonaDeportistaDePrueba()
 
-    // Convocatoria puntual de categoría superior (issue #249, nota de
-    // contexto): alta activa en dos equipos a la vez.
+    async function altaActivaEn(equipoId: string): Promise<string> {
+      const { data } = await admin
+        .from('equipo_deportistas')
+        .select('id')
+        .eq('equipo_id', equipoId)
+        .eq('persona_id', personaId)
+        .is('fecha_baja', null)
+        .single()
+      return data!.id as string
+    }
+
+    // Feature #638: un solo equipo por temporada — para pasar de A a B hay
+    // que causar baja en A primero.
     const altaA = await accionComo('admin', () => añadirDeportistaAEquipo(equipoA, personaId))
     expect(altaA).toEqual({ ok: true })
+    const idAltaA = await altaActivaEn(equipoA)
+    const bajaA = await accionComo('admin', () => darDeBajaDeportista(idAltaA))
+    expect(bajaA).toEqual({ ok: true })
+
     const altaB = await accionComo('admin', () => añadirDeportistaAEquipo(equipoB, personaId))
     expect(altaB).toEqual({ ok: true })
-
-    const { data: filaA } = await admin
-      .from('equipo_deportistas')
-      .select('id')
-      .eq('equipo_id', equipoA)
-      .eq('persona_id', personaId)
-      .single()
-
-    const bajaA = await accionComo('admin', () => darDeBajaDeportista(filaA!.id))
-    expect(bajaA).toEqual({ ok: true })
+    const idAltaB = await altaActivaEn(equipoB)
+    const bajaB = await accionComo('admin', () => darDeBajaDeportista(idAltaB))
+    expect(bajaB).toEqual({ ok: true })
 
     // Vuelve a fichar por el equipo A del que ya había causado baja.
     const nuevaAltaA = await accionComo('admin', () => añadirDeportistaAEquipo(equipoA, personaId))

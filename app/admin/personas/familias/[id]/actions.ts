@@ -3,6 +3,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoFamilia = { ok: true } | { ok: false; error: string }
@@ -42,9 +43,9 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
  * Ficha como deportista de un equipo a una persona que hoy es tutora pero no
  * deportista (issue #304, sentido inverso de vincular una persona existente) —
  * añade el rol `deportista` (si no lo tenía ya) y da de alta en `equipo_deportistas`
- * en la misma transacción, mismo insert que `añadirDeportistaAEquipo` de la
- * ficha de equipo. A partir de aquí ya aparece en el selector "Añadir
- * deportista" de cualquier otro equipo, sin duplicar ese mecanismo.
+ * en la misma transacción, con el mismo `darDeAltaEnEquipo()` que
+ * `añadirDeportistaAEquipo` de la ficha de equipo (un solo equipo por
+ * temporada, feature #638).
  */
 export async function ficharComoDeportista(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
@@ -62,7 +63,8 @@ export async function ficharComoDeportista(personaId: string, equipoId: string):
          on conflict (persona_id, rol, club_id) do nothing`,
         [personaId]
       )
-      await client.query('insert into equipo_deportistas (persona_id, equipo_id) values ($1, $2)', [personaId, equipoId])
+      // Feature #638: rechaza un segundo equipo en la misma temporada.
+      await darDeAltaEnEquipo(client, personaId, equipoId, null, [])
       return true
     }, usuarioId)
 
