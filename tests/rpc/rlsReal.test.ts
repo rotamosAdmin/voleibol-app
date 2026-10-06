@@ -148,10 +148,16 @@ afterAll(async () => {
       'delete from usuarios where persona_id in (select id from personas where club_id = $1)',
       [clubB]
     )
+    const { rows: personasB } = await client.query<{ id: string }>('select id from personas where club_id = $1', [clubB])
     await client.query('delete from personas where club_id = $1', [clubB])
+    // Feature #637: el DNI de la persona B cae en cascada y su fila de
+    // auditoría no lleva el club_id del club B — se borra por persona.
+    await client.query('delete from auditoria_datos_personales where persona_id = any($1::uuid[])', [personasB.map((p) => p.id)])
     await client.query('delete from clubes where id = $1', [clubB])
     // Feature #584: filas de auditoría que dejan las altas y bajas del club B.
     await client.query('delete from auditoria_datos_personales where club_id = $1', [clubB])
+    // Feature #637: y las de las dos familias (la A es del club propio).
+    await client.query("delete from auditoria_datos_personales where tabla = 'familias' and registro_id = any($1::uuid[])", [[familiaA, familiaB]])
   })
   await limpieza.limpiar()
 })

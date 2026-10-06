@@ -52,6 +52,15 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
       await conTransaccionPropietario(async (client) => {
+        // Feature #637: la cancelación de una ocurrencia de horario no tiene
+        // sesion_id (lo único en CASCADE) — equipo/horario/cancha son SET
+        // NULL, así que sin esto la fila sobrevive al equipo.
+        await client.query(
+          `delete from historial_cancelaciones
+            where equipo_id = $1
+               or horario_planificado_id in (select id from horarios_planificados where equipo_id = $1)`,
+          [equipoId]
+        )
         await client.query('delete from horarios_planificados where equipo_id = $1', [equipoId])
         // Issue #325 (Fase 3, contract): eventos.equipo_id es ON DELETE
         // RESTRICT; sesiones ya no tiene equipo_id propio (vive en eventos)
@@ -104,6 +113,8 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
           pabellonId,
           canchaIds,
         ])
+        // Feature #637: mismo motivo que en borrarEquipoDePrueba.
+        await client.query('delete from historial_cancelaciones where cancha_id = any($1::uuid[])', [canchaIds])
         await client.query('delete from horarios_planificados where cancha_id = any($1::uuid[])', [canchaIds])
         // Issue #325 (Fase 3, contract) / #345: mismo motivo que en
         // borrarEquipoDePrueba — sesiones y partidos caen en cascada al
@@ -200,6 +211,23 @@ async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
  * `asistencias_evento` caen en cascada. Las personas con cuenta se limpian
  * con `usuario()`.
  */
+/**
+ * Feature #637: borra una familia de prueba. `familia_tutores` y
+ * `familiares_deportista` caen en cascada; las personas (tutores e hijos)
+ * no — se registran aparte con `persona()`/`usuario()`. Las filas de
+ * auditoría de la propia familia (alta, cambios y borrado) no llevan
+ * `persona_id`, así que `borrarAuditoriaDePrueba` no las alcanza: se
+ * borran aquí por `registro_id`, en su propia transacción como allí.
+ */
+export async function borrarFamiliaDePrueba(familiaId: string): Promise<void> {
+  await conTransaccionPropietario(async (client) => {
+    await client.query('delete from familias where id = $1', [familiaId])
+  })
+  await conTransaccionPropietario((client) =>
+    client.query("delete from auditoria_datos_personales where tabla = 'familias' and registro_id = $1", [familiaId])
+  )
+}
+
 async function borrarPersonaDePrueba(personaId: string): Promise<void> {
   await conTransaccionPropietario(async (client) => {
     await client.query('delete from personas where id = $1', [personaId])
@@ -222,6 +250,54 @@ async function borrarPersonaDePrueba(personaId: string): Promise<void> {
  *     return limpieza.equipo(id)
  *   }
  */
+/**
+ * Feature #637: hora actual de la base de datos (no del proceso de Node,
+ * para no depender de que ambos relojes coincidan). Sirve para borrar al
+ * final de un fichero las filas que la acción probada escribe sobre datos
+ * que no son de prueba (p. ej. el historial de sincronización de TODAS las
+ * competiciones activas): los ficheros de integración corren en serie
+ * (`maxWorkers: 1`), así que "creado desde el inicio del fichero" solo
+ * captura lo de ese fichero.
+ */
+export async function marcaDeTiempoBD(): Promise<string> {
+  const { rows } = await conTransaccionPropietario((client) => client.query<{ ahora: string }>('select now()::text as ahora'))
+  return rows[0].ahora
+}
+
+/** Borra el historial de sincronización de competiciones escrito desde `desde` (ver `marcaDeTiempoBD`). */
+export async function borrarSincronizacionesDesde(desde: string): Promise<void> {
+  await conTransaccionPropietario((client) =>
+    client.query('delete from historial_sincronizaciones_competicion where creado_en >= $1', [desde])
+  )
+}
+
+/**
+ * Feature #637: `sincronizarCompeticionesActivas()` y la ruta del cron
+ * recorren TODAS las competiciones activas, no solo las de prueba — con la
+ * federación simulada, una competición real de la base local acaba en
+ * `estado_sync = 'error'`. Guarda el estado de sincronización de las
+ * competiciones que ya existen y devuelve la función que lo restaura.
+ */
+export async function guardarEstadoCompeticiones(): Promise<() => Promise<void>> {
+  const { rows } = await conTransaccionPropietario((client) =>
+    client.query<{ id: string; estado_sync: string; ultimo_error: string | null; ultima_sincronizacion_en: string | null; updated_at: string }>(
+      'select id, estado_sync, ultimo_error, ultima_sincronizacion_en, updated_at from competiciones'
+    )
+  )
+  return async () => {
+    await conTransaccionPropietario(async (client) => {
+      for (const c of rows) {
+        await client.query(
+          `update competiciones
+              set estado_sync = $2, ultimo_error = $3, ultima_sincronizacion_en = $4, updated_at = $5
+            where id = $1`,
+          [c.id, c.estado_sync, c.ultimo_error, c.ultima_sincronizacion_en, c.updated_at]
+        )
+      }
+    })
+  }
+}
+
 export function registroDeLimpieza() {
   const equipos: string[] = []
   const pabellones: string[] = []
@@ -231,6 +307,8 @@ export function registroDeLimpieza() {
   const competiciones: string[] = []
   const usuarios: string[] = []
   const personas: string[] = []
+  const familias: string[] = []
+  const mensajes: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -242,6 +320,15 @@ export function registroDeLimpieza() {
     },
     persona(id: string): string {
       personas.push(id)
+      return id
+    },
+    familia(id: string): string {
+      familias.push(id)
+      return id
+    },
+    /** Feature #637: un mensaje sin destinatario no lo alcanza `borrarEquipoDePrueba`. */
+    mensaje(id: string): string {
+      mensajes.push(id)
       return id
     },
     competicion(id: string): string {
@@ -271,6 +358,13 @@ export function registroDeLimpieza() {
       for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
       for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
       for (const id of operaciones.splice(0)) await borrarOperacionDePrueba(id)
+      for (const id of familias.splice(0)) await borrarFamiliaDePrueba(id)
+      const mensajesPendientes = mensajes.splice(0)
+      if (mensajesPendientes.length > 0) {
+        await conTransaccionPropietario((client) =>
+          client.query('delete from mensajes_equipo where id = any($1::uuid[])', [mensajesPendientes])
+        )
+      }
       for (const id of usuarios.splice(0)) await borrarUsuarioDePrueba(id)
       for (const id of personas.splice(0)) await borrarPersonaDePrueba(id)
     },

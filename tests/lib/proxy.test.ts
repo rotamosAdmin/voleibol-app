@@ -36,6 +36,7 @@ describe('proxy — perfil desactivado a mitad de sesión', () => {
       await admin.from('usuarios').select('id').eq('email', USUARIOS_PRUEBA.entrenadorAjeno.email).single()
     ).data!.id as string
 
+    const desde = new Date().toISOString()
     await admin.from('usuarios').update({ activo: false }).eq('id', idAjeno)
     try {
       const request = await construirPeticion('entrenadorAjeno')
@@ -43,6 +44,15 @@ describe('proxy — perfil desactivado a mitad de sesión', () => {
       expect(response.headers.get('location')).toMatch(/\/login$/)
     } finally {
       await admin.from('usuarios').update({ activo: true }).eq('id', idAjeno)
+      // Feature #637: el usuario base no se borra, así que su auditoría
+      // (desactivar y reactivar) tampoco caería con él.
+      await conTransaccionPropietario((client) =>
+        client.query(
+          `delete from auditoria_datos_personales
+            where tabla = 'usuarios' and registro_id = $1 and creado_en >= $2`,
+          [idAjeno, desde]
+        )
+      )
     }
   })
 })

@@ -179,6 +179,52 @@ completa) pasan igual en cualquier orden.
 
 ## Limpieza de datos de prueba y una carrera nueva (techdebt #296)
 
+### Regla obligatoria: todo test que escriba en la base de datos deja la base como la encontró
+
+Sin excepciones: **cualquier fila que un test cree en la base de datos —
+directamente o a través de la acción/ruta que prueba— debe borrarse al
+terminar**, también las que se crean de forma indirecta: familias que da de
+alta una API, filas que escriben triggers (`auditoria_datos_personales`) o
+cambios sobre los usuarios base de `USUARIOS_PRUEBA`, que no se borran
+nunca. La base local es la misma que se usa para probar la app a mano (y no
+se resetea entre ejecuciones), así que cualquier fuga se acumula en cada
+pasada de la suite.
+
+- Registrar cada fila para su borrado nada más crearla (ver la regla de la
+  #368 más abajo): `limpieza.persona()`/`usuario()`/`familia()`/`equipo()`…
+- Si la aplicación crea la fila (p. ej. una API que da de alta una
+  familia), buscar su id justo tras la llamada y registrarlo igual.
+- Si el test modifica un usuario base, deshacerlo en un `finally` y borrar
+  la auditoría que deje (ver `tests/lib/proxy.test.ts`).
+- Si la acción probada escribe sobre datos que **no** son de prueba (p. ej.
+  `sincronizarCompeticionesActivas()` recorre todas las competiciones
+  activas de la base, también las reales), dejar esos datos como estaban:
+  `guardarEstadoCompeticiones()` para restaurar su estado, y
+  `marcaDeTiempoBD()` + `borrarSincronizacionesDesde()` para el historial
+  que escribe (ver `tests/lib/sincronizarCompeticionesActivas.test.ts`).
+  Acotar por hora es seguro porque los ficheros de integración corren en
+  serie (`maxWorkers: 1`).
+- Las sesiones que abren `clienteComo()`/`peticionComo()`/`accionComo()`
+  y `crearSesion()` se borran solas al final de la pasada (teardown de
+  `tests/setup/globalSetup.ts`); los intentos de acceso bloqueado de un
+  usuario de prueba, al borrarlo con `borrarUsuarioDePrueba`; las
+  cancelaciones de ocurrencias, con `borrarEquipoDePrueba`/
+  `borrarPabellonDePrueba`.
+- Al escribir o revisar un test que escriba en la base de datos, comprobar
+  que no deja nada: contar las filas de las tablas afectadas antes y
+  después de ejecutar ese fichero (feature #637 — así se encontraron miles
+  de `personas`, `familias` y filas de auditoría acumuladas por 13
+  ficheros que no las borraban, y 7 filas de auditoría por fichero que
+  dejaba `crearUsuariosDePrueba()` al reescribir sin necesidad el hash de
+  las contraseñas de los usuarios base).
+
+Para limpiar lo que ya se acumuló en local antes de la feature #637:
+`scripts/limpieza-datos-prueba-637.sql` (personas, familias, auditoría) y
+`scripts/limpieza-datos-prueba-637-b.sql` (sesiones, intentos de acceso,
+cancelaciones, equipos/temporadas/proveedores de prueba, historial de
+sincronización, mensajes y alertas). Los ejecuta la persona usuaria a mano,
+nunca Claude Code — ver `CLAUDE.md`.
+
 Desde la #296, los tests de `tests/lib`, `tests/rpc` y `tests/api` borran al
 terminar (`afterAll`) los `equipos`/`pabellones`/`incidencias` que crean —
 antes se acumulaban para siempre en la base local, hasta hacerla ilegible
@@ -214,7 +260,11 @@ falle a mitad de test:
   `const id = limpieza.usuario(await crearPerfilDePrueba(...))` — y dejar un
   único `afterAll(() => limpieza.limpiar())` al principio del fichero.
   `registroDeLimpieza()` admite `equipo()`, `pabellon()`, `incidencia()`,
-  `temporada()`, `operacion()`, `competicion()` y `usuario()`.
+  `temporada()`, `operacion()`, `competicion()`, `usuario()`, `persona()`,
+  `familia()` (feature #637: borra la familia y su auditoría, que no
+  lleva `persona_id`; sus vínculos caen en cascada) y `mensaje()`
+  (feature #637: un mensaje sin destinatario no lo alcanza
+  `borrarEquipoDePrueba`).
   Si varios tests del mismo fichero reutilizan un valor no aleatorio (un
   nombre o email fijo, no generado con `randomUUID()`) que la propia
   aplicación valida como único, usar `afterEach(() => limpieza.limpiar())`

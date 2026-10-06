@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { registrarRespuestaAsistenciaDeportista } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
 import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, borrarFamiliaDePrueba } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -241,7 +241,7 @@ describe('registrarRespuestaAsistenciaDeportista — fallback horarioPlanificado
 describe('registrarRespuestaAsistenciaDeportista — el tutor responde por un hijo (feature #580)', () => {
   const familias: string[] = []
   afterAll(async () => {
-    if (familias.length > 0) await admin.from('familias').delete().in('id', familias)
+    for (const id of familias) await borrarFamiliaDePrueba(id)
   })
 
   async function crearTutorConFamilia(): Promise<{ usuarioId: string; familiaId: string }> {

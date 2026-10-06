@@ -1,11 +1,24 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sincronizarCompeticionesActivas, sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 import { admin } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, marcaDeTiempoBD, borrarSincronizacionesDesde, guardarEstadoCompeticiones } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
-afterAll(() => limpieza.limpiar())
+// Feature #637: la sincronización recorre todas las competiciones activas,
+// también las que no son de prueba — su historial no cae con las de prueba,
+// y su estado de sincronización hay que devolverlo como estaba.
+let inicioFichero: string
+let restaurarCompeticiones: () => Promise<void>
+beforeAll(async () => {
+  inicioFichero = await marcaDeTiempoBD()
+  restaurarCompeticiones = await guardarEstadoCompeticiones()
+})
+afterAll(async () => {
+  await limpieza.limpiar()
+  await borrarSincronizacionesDesde(inicioFichero)
+  await restaurarCompeticiones()
+})
 
 // Mismo mock que tests/lib/FMVBAdapter.test.ts: la única forma de que una
 // competición del proveedor 'fmvb' sincronice de verdad en un test sin
@@ -152,7 +165,12 @@ describe('sincronizarCompeticionesActivas', () => {
       const { data: filaTrasSync } = await admin.from('competiciones').select('estado_sync').eq('id', competicionIncluida).single()
       expect(filaTrasSync?.estado_sync).toBe('sincronizado')
     } finally {
-      await admin.from('proveedores_competicion').delete().eq('id', idProveedorInactivo)
+      // Feature #637: competiciones.proveedor_id es ON DELETE RESTRICT — sin
+      // borrar antes la competición del proveedor, este DELETE fallaba (y
+      // supabase-js no lanza) y el proveedor de prueba se quedaba para siempre.
+      await admin.from('competiciones').delete().eq('proveedor_id', idProveedorInactivo)
+      const { error } = await admin.from('proveedores_competicion').delete().eq('id', idProveedorInactivo)
+      if (error) throw new Error(`No se pudo borrar el proveedor de prueba: ${error.message}`)
     }
   })
 })

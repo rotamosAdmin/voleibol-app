@@ -21,6 +21,7 @@ async function crearPersonaDePrueba(rol: 'tutor' | 'deportista', fechaNacimiento
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+  limpieza.persona(persona.id as string)
 
   const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: persona.id, rol })
   if (errorRol) throw new Error(`No se pudo asignar el rol ${rol}: ${errorRol.message}`)
@@ -33,6 +34,7 @@ async function crearPersonaDePrueba(rol: 'tutor' | 'deportista', fechaNacimiento
 async function crearFamiliaDePrueba(personaTutorId: string): Promise<string> {
   const { data: familia, error } = await admin.from('familias').insert({}).select('id').single()
   if (error || !familia) throw new Error(`No se pudo crear la familia de prueba: ${error?.message}`)
+  limpieza.familia(familia.id as string)
 
   const { error: errorTutor } = await admin
     .from('familia_tutores')

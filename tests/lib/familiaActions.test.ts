@@ -4,7 +4,7 @@ import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoDepo
 import { alternarActivoFamilia } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, borrarFamiliaDePrueba as borrarFamiliaYAuditoria } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
@@ -47,9 +47,7 @@ async function crearFamiliaConDosTutores() {
 
 async function borrarFamiliaDePrueba(familiaId: string, ...usuarioIds: string[]) {
   for (const id of usuarioIds) await borrarUsuarioDePrueba(id)
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from familias where id = $1', [familiaId])
-  })
+  await borrarFamiliaYAuditoria(familiaId)
 }
 
 describe('marcarContactoPrincipal', () => {

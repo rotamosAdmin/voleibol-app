@@ -21,6 +21,7 @@ async function crearPersonaDeportistaDePrueba(fechaNacimiento: string | null = n
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+  limpieza.persona(persona.id as string)
 
   const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: persona.id, rol: 'deportista' })
   if (errorRol) throw new Error(`No se pudo asignar el rol deportista: ${errorRol.message}`)

@@ -2,20 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerMisEquiposEntrenador, obtenerDetalleEquipoEntrenador } from '@/lib/entrenador/obtenerMisEquiposEntrenador'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { registroDeLimpieza, borrarFamiliaDePrueba } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { obtenerMiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import { calcularEdad } from '@/lib/fechaNacimiento'
 
 const limpieza = registroDeLimpieza()
-// Las familias no tienen helper en el registro: borrar sus personas solo
-// arrastra familia_tutores/familiares_deportista (cascada), no la familia.
+// Borrar sus personas solo arrastra familia_tutores/familiares_deportista
+// (cascada), no la familia — se borra aparte, con su auditoría.
 const familias: string[] = []
 afterAll(async () => {
   await limpieza.limpiar()
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from familias where id = any($1::uuid[])', [familias])
-  })
+  for (const id of familias) await borrarFamiliaDePrueba(id)
 })
 
 async function crearEntrenadorDePrueba(): Promise<string> {
