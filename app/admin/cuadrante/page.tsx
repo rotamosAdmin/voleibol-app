@@ -25,6 +25,7 @@ import FiltrosCuadrante from '@/components/cuadrante/FiltrosCuadrante'
 import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 export default async function PaginaCuadrante({
   searchParams,
@@ -310,8 +311,12 @@ export default async function PaginaCuadrante({
               horaRango={e.hora}
               equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
               equipoHref={!esPartido && e.equipo?.id && e.equipo?.temporada_id ? `/admin/temporadas/${e.equipo.temporada_id}/equipos/${e.equipo.id}` : undefined}
-              pabellonNombre={esPartido ? (e.esLocal ? e.cancha?.pabellones?.nombre ?? null : e.lugar) : e.cancha?.pabellones?.nombre ?? null}
-              canchaNombre={esPartido ? (e.esLocal ? e.cancha?.nombre ?? null : null) : e.canchaNombre ?? e.cancha?.nombre ?? null}
+              pabellonNombre={
+                esPartido
+                  ? textoLugarPartido({ esLocal: e.esLocal, pabellonNombre: e.cancha?.pabellones?.nombre, canchaNombre: e.cancha?.nombre, lugar: e.lugar })
+                  : e.cancha?.pabellones?.nombre ?? null
+              }
+              canchaNombre={esPartido ? null : e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={

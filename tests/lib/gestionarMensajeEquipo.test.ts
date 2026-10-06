@@ -8,7 +8,7 @@ import {
   obtenerComunicadosVigentesEntrenador,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { LIMITE_CONTENIDO_MENSAJE } from '@/lib/entrenador/limiteMensaje'
-import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -133,17 +133,21 @@ describe('guardarMensajeEquipo / obtenerMensajeVigenteEquipo', () => {
   it('acepta una fecha límite y la convierte al inicio del día siguiente', async () => {
     const entrenadorId = await crearEntrenadorDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    // Siempre en el futuro respecto al reloj real: el CHECK
+    // mensajes_equipo_vigencia_check exige expira_en > publicado_en (now()),
+    // y una fecha fija acaba quedando en el pasado y rompe el test.
+    const expiraFecha = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
 
     await guardarMensajeEquipo(entrenadorId, {
       equipoId,
       titulo: 'Convocatoria',
       contenido: 'Trae la equipación completa',
-      expiraFecha: '2026-10-05',
+      expiraFecha,
     })
 
     const vigente = await obtenerMensajeVigenteEquipo(entrenadorId, equipoId)
     expect(new Date(vigente!.expiraEn!).toISOString()).toBe(
-      new Date(construirFechaHora(sumarDias('2026-10-05', 1), '00:00')).toISOString()
+      new Date(construirFechaHora(sumarDias(expiraFecha, 1), '00:00')).toISOString()
     )
   })
 

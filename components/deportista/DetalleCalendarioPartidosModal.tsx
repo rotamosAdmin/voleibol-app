@@ -11,6 +11,7 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -186,7 +187,7 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3)
   const diaNumero = fecha.toLocaleDateString('es-ES', { day: 'numeric', timeZone: 'Europe/Madrid' })
   const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-  const instalacion = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
+  const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)

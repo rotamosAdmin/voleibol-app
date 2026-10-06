@@ -262,6 +262,19 @@ describe('FMVBAdapter.getFixtures', () => {
           finalizado: false,
         },
         {
+          // Feature #634: de local el pabellón del feed también se guarda.
+          id: 57010,
+          fecha: '10/10/2026',
+          hora: '18:00',
+          pabellon: 'PABELLON KIKE BLANCO',
+          direccion: 'C/ RIO GUADARRAMA 2',
+          equipo_local: 'CV COLLADO VILLALBA  A',
+          equipo_visitante: 'CUV ALCORCÓN AZUL',
+          clubLocalId: '21',
+          clubVisitanteId: '22',
+          finalizado: false,
+        },
+        {
           // Partido ajeno al club (ni local ni visitante): debe filtrarse.
           id: 57004,
           fecha: '03/10/2026',
@@ -303,6 +316,16 @@ describe('FMVBAdapter.getFixtures', () => {
         lugar: 'JOSE HIERRO, POLIDEPORTIVO, AV JOSE HIERRO 86',
         clubIdExterno: '21',
         rivalClubIdExterno: '30',
+      },
+      {
+        externalId: '57010',
+        rival: 'CUV ALCORCÓN AZUL',
+        fechaHoraISO: expect.stringContaining('2026-10-10T18:00:00'),
+        esLocal: true,
+        jornada: '1',
+        lugar: 'PABELLON KIKE BLANCO, C/ RIO GUADARRAMA 2',
+        clubIdExterno: '21',
+        rivalClubIdExterno: '22',
       },
     ])
   })

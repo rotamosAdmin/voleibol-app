@@ -30,6 +30,7 @@ import {
   guardarConvocatoriaPartidoEntrenador,
 } from './actions'
 import { guardarMensajeMultiequipo } from './mensaje/actions'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -293,8 +294,10 @@ export default async function PaginaEntrenador({
       horaInicio: hora,
       horaFin: hora,
       equipoNombre: `${partido.equipo_nombre} vs ${partido.rival}`,
-      pabellonNombre: partido.es_local ? partido.pabellon_nombre : null,
-      canchaNombre: partido.es_local ? partido.cancha_nombre : partido.lugar ?? 'Visitante',
+      pabellonNombre: null,
+      canchaNombre:
+        textoLugarPartido({ esLocal: partido.es_local, pabellonNombre: partido.pabellon_nombre, canchaNombre: partido.cancha_nombre, lugar: partido.lugar }) ??
+        'Visitante',
       entrenadorEtiqueta: etiquetaPartido,
       contenidoExtra: notaExtra,
       estadoBadge: (

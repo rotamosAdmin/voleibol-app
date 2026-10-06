@@ -9,6 +9,7 @@ import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalend
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -223,7 +224,7 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
   const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
   const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-  const instalacion = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
+  const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)

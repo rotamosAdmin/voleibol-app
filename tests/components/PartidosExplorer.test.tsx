@@ -121,7 +121,7 @@ describe('PartidosExplorer (feature #632)', () => {
     expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
     const tabla = screen.getByRole('table')
     expect(within(tabla).getByText('Federadas · cadete · femenino · 1ª DIVISIÓN · A')).toBeInTheDocument()
-    expect(within(tabla).getAllByText('Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(3)
+    expect(within(tabla).getAllByText('Local · Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(3)
     expect(within(tabla).getAllByText('Jornada 3')).toHaveLength(2)
     expect(within(tabla).getByText('Finalizado')).toBeInTheDocument()
     expect(within(tabla).getByText('3 - 1')).toBeInTheDocument()

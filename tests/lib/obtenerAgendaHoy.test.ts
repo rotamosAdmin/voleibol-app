@@ -151,6 +151,30 @@ describe('obtenerAgendaHoy', () => {
 
     const entrada = entradas.find((e) => e.equipoNombre === nombreEquipo)
     expect(entrada).toMatchObject({ tipo: 'partido', detalle: `Partido vs ${rival}` })
+    expect(entrada?.lugar).toMatch(/^Local · /)
+  })
+
+  it('un partido de hoy sin cancha muestra "Local · <lugar>" de local y el lugar de visitante (feature #634)', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoLocal, nombre: nombreLocal } = await crearEquipoDePrueba()
+    const { id: equipoVisitante, nombre: nombreVisitante } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    for (const [equipoId, esLocal, lugar] of [
+      [equipoLocal, true, 'PABELLON KIKE BLANCO, C/ RIO 2'],
+      [equipoVisitante, false, 'Pabellón rival'],
+    ] as const) {
+      const { data: evento } = await admin
+        .from('eventos')
+        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '07:05') })
+        .select('id')
+        .single()
+      await admin.from('partidos').insert({ evento_id: evento!.id, es_local: esLocal, lugar, rival: 'Rival' })
+    }
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    expect(entradas.find((e) => e.equipoNombre === nombreLocal)?.lugar).toBe('Local · PABELLON KIKE BLANCO, C/ RIO 2')
+    expect(entradas.find((e) => e.equipoNombre === nombreVisitante)?.lugar).toBe('Pabellón rival')
   })
 
   it('un partido de hoy lleva los datos de su detalle, con el resultado si está finalizado (issue #615)', async () => {

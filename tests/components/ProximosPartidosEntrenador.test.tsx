@@ -54,7 +54,7 @@ describe('ProximosPartidosEntrenador', () => {
     expect(screen.getByText('Cadete Negro vs Leganés')).toBeInTheDocument()
     expect(screen.getByText('Juvenil Verde vs Torrejón')).toBeInTheDocument()
     expect(screen.queryByText('Cadete Negro vs Getafe')).not.toBeInTheDocument()
-    expect(screen.getByText('Príncipe de Asturias')).toBeInTheDocument()
+    expect(screen.getByText('Local · Príncipe de Asturias')).toBeInTheDocument()
     expect(screen.getByText('Kike Blas')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })

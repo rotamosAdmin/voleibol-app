@@ -284,7 +284,8 @@ describe('RFEVBAdapter.getFixtures', () => {
         fechaHoraISO: expect.stringContaining('2026-10-03T19:45:00'),
         esLocal: true,
         jornada: '1',
-        lugar: null,
+        // Feature #634: de local también se guarda el pabellón del feed.
+        lugar: 'POL. MAJALASTABLAS, PASAJE DE SAN PASCUAL 4',
         clubIdExterno: '9371',
         rivalClubIdExterno: '9875',
       },

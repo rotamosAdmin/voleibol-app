@@ -26,6 +26,7 @@ import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 export default async function PaginaCuadranteEntrenador({
   searchParams,
@@ -335,8 +336,12 @@ export default async function PaginaCuadranteEntrenador({
               horaInicio={e.hora.split('–')[0]}
               horaRango={e.hora}
               equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
-              pabellonNombre={esPartido ? (e.esLocal ? e.cancha?.pabellones?.nombre ?? null : e.lugar) : e.cancha?.pabellones?.nombre ?? null}
-              canchaNombre={esPartido ? (e.esLocal ? e.cancha?.nombre ?? null : null) : e.canchaNombre ?? e.cancha?.nombre ?? null}
+              pabellonNombre={
+                esPartido
+                  ? textoLugarPartido({ esLocal: e.esLocal, pabellonNombre: e.cancha?.pabellones?.nombre, canchaNombre: e.cancha?.nombre, lugar: e.lugar })
+                  : e.cancha?.pabellones?.nombre ?? null
+              }
+              canchaNombre={esPartido ? null : e.canchaNombre ?? e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={

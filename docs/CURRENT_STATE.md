@@ -1155,6 +1155,22 @@ partido sigue en la ficha de la temporada.
 
 ---
 
+### Lugar de los partidos de local (feature #634)
+
+En todas las ventanas que muestran el lugar de un partido (Próximo partido,
+calendario y detalles de Deportista/Entrenador, Hoy y Próximos partidos del
+Entrenador, `/entrenador/partido`, cuadrantes, Resumen, Partidos de
+Administración y de la temporada), un partido de local se ve como
+"Local · <pabellón> · <cancha>". Si no tiene cancha asignada (partido
+sincronizado), "Local · <pabellón y dirección del proveedor>": FMVB, RFEVB y
+CSV guardan ya el pabellón del feed en `partidos.lugar` también de local, y
+"Ver en Google Maps" usa ese texto. Sin ningún dato, "Local". Los
+visitantes muestran su lugar como antes, y ahora también en "Hoy en el
+club". El texto y el enlace salen de `lib/partidos/lugarPartido.ts`. Los
+partidos ya sincronizados se corrigen en la siguiente sincronización.
+
+---
+
 ## Competiciones (administración)
 
 **Estado:** Implementado (issue #359, Fase A del análisis #356) — modelo de
