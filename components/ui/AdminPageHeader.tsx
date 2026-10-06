@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import PageHeader from './PageHeader'
 import PrimaryButton from './PrimaryButton'
+import SecondaryButton from './SecondaryButton'
 
 type AdminPageHeaderProps = {
   titulo: string
@@ -16,6 +17,12 @@ type AdminPageHeaderProps = {
    */
   botonLabel?: string
   onBotonClick?: () => void
+  /**
+   * Acción secundaria junto al botón de alta (feature #637, "Importar CSV"
+   * en Personas → Deportistas) — opcional, con `SecondaryButton` para no
+   * competir con el alta contextual.
+   */
+  accionSecundaria?: { label: string; onClick: () => void }
 }
 
 /**
@@ -37,6 +44,7 @@ export default function AdminPageHeader({
   onBuscarChange,
   botonLabel,
   onBotonClick,
+  accionSecundaria,
 }: AdminPageHeaderProps) {
   return (
     <PageHeader
@@ -53,6 +61,11 @@ export default function AdminPageHeader({
               className="h-11 w-full min-w-[220px] rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club focus:outline-none"
             />
           </div>
+          {accionSecundaria && (
+            <SecondaryButton type="button" onClick={accionSecundaria.onClick}>
+              {accionSecundaria.label}
+            </SecondaryButton>
+          )}
           {botonLabel && onBotonClick && (
             <PrimaryButton tono="accion" onClick={onBotonClick}>
               + {botonLabel}

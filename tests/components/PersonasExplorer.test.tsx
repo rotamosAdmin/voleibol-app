@@ -122,7 +122,7 @@ const FAMILIAS: Familia[] = [
   },
 ]
 
-function renderExplorer(overrides: { familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[] } = {}) {
+function renderExplorer(overrides: { familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[]; puedeImportarDeportistas?: boolean } = {}) {
   return render(
     <PersonasExplorer
       entrenadoresIniciales={ENTRENADORES}
@@ -130,6 +130,7 @@ function renderExplorer(overrides: { familiasIniciales?: Familia[]; deportistasI
       familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
       deportistasDisponibles={[]}
       personasVinculables={[]}
+      puedeImportarDeportistas={overrides.puedeImportarDeportistas}
       error={null}
     />
   )
@@ -161,6 +162,26 @@ describe('PersonasExplorer — pestañas', () => {
     expect(tabla().getByText('Lucía García')).toBeInTheDocument()
     expect(tabla().getByText('Infantil')).toBeInTheDocument()
     expect(tabla().queryByText('Roberto García')).not.toBeInTheDocument()
+  })
+
+  it('con permiso, "Importar CSV" aparece solo en Deportistas y lleva a la importación (feature #637)', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer({ puedeImportarDeportistas: true })
+
+    expect(screen.queryByRole('button', { name: 'Importar CSV' })).not.toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: 'Importar CSV' }))
+
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/importar')
+  })
+
+  it('sin permiso, Deportistas no ofrece "Importar CSV"', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+
+    expect(screen.queryByRole('button', { name: 'Importar CSV' })).not.toBeInTheDocument()
   })
 
   it('cambia a Familias y muestra los hijos vinculados', async () => {

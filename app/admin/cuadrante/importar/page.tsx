@@ -5,27 +5,14 @@ import Link from 'next/link'
 import PageHeader from '@/components/ui/PageHeader'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import StatusBadge from '@/components/ui/StatusBadge'
-
-type Resultado = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }
-
-const TONO_ESTADO = {
-  ok: 'exito',
-  aviso: 'advertencia',
-  error: 'error',
-} as const
-
-const ETIQUETA_ESTADO = {
-  ok: 'OK',
-  aviso: 'Aviso',
-  error: 'Error',
-} as const
+import ResultadoImportacionCSV, { type ResultadoImportacion } from '@/components/ui/ResultadoImportacionCSV'
+import { descargarCSV } from '@/lib/csv'
 
 export default function PaginaImportarHorarios() {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [resultado, setResultado] = useState<{ total: number; ok: number; avisos: number; errores: number; resultados: Resultado[] } | null>(null)
+  const [resultado, setResultado] = useState<ResultadoImportacion | null>(null)
 
   async function importar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -61,15 +48,7 @@ export default function PaginaImportarHorarios() {
     const cabecera = 'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador'
     const ejemplo1 = 'Infantil A ADS;Martes;17:00;18:30;Pabellón Norte;Pista 1;Ana Ruiz'
     const ejemplo2 = 'Cadete Masculino;Jueves;18:00;19:30;Pabellón Sur;Pista única;Marcos Díaz'
-    const contenido = '﻿' + [cabecera, ejemplo1, ejemplo2].join('\r\n')
-
-    const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const enlace = document.createElement('a')
-    enlace.href = url
-    enlace.download = 'plantilla_horarios_ejemplo.csv'
-    enlace.click()
-    URL.revokeObjectURL(url)
+    descargarCSV('plantilla_horarios_ejemplo.csv', [cabecera, ejemplo1, ejemplo2])
   }
 
   return (
@@ -124,42 +103,7 @@ export default function PaginaImportarHorarios() {
         </PrimaryButton>
       </form>
 
-      {resultado && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap gap-3">
-            <div className="rounded-lg border border-line bg-surface px-4 py-3">
-              <p className="text-xs font-body text-text-secondary">Total de filas</p>
-              <p className="font-display text-2xl font-bold text-ink">{resultado.total}</p>
-            </div>
-            <div className="rounded-lg border border-line bg-surface px-4 py-3">
-              <p className="text-xs font-body text-text-secondary">Creadas correctamente</p>
-              <p className="font-display text-2xl font-bold text-club">{resultado.ok}</p>
-            </div>
-            <div className="rounded-lg border border-line bg-surface px-4 py-3">
-              <p className="text-xs font-body text-text-secondary">Creadas con aviso</p>
-              <p className="font-display text-2xl font-bold text-ink">{resultado.avisos}</p>
-            </div>
-            <div className="rounded-lg border border-line bg-surface px-4 py-3">
-              <p className="text-xs font-body text-text-secondary">Con errores</p>
-              <p className={`font-display text-2xl font-bold ${resultado.errores > 0 ? 'text-danger' : 'text-ink'}`}>
-                {resultado.errores}
-              </p>
-            </div>
-          </div>
-
-          <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-            {resultado.resultados.map((r) => (
-              <div key={r.fila} className="flex items-center gap-3 p-3 text-sm font-body">
-                <span className="w-16 shrink-0 text-text-secondary">Fila {r.fila}</span>
-                <span className="w-16 shrink-0">
-                  <StatusBadge label={ETIQUETA_ESTADO[r.estado]} tono={TONO_ESTADO[r.estado]} />
-                </span>
-                <span className="text-ink">{r.mensaje}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {resultado && <ResultadoImportacionCSV resultado={resultado} />}
     </div>
   )
 }

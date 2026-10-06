@@ -68,4 +68,22 @@ describe('AdminPageHeader', () => {
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
+
+  it('muestra la acción secundaria opcional y la ejecuta al pulsarla (feature #637)', async () => {
+    const usuario = userEvent.setup()
+    const onClick = vi.fn()
+    render(
+      <AdminPageHeader
+        titulo="Personas"
+        buscarValor=""
+        buscarPlaceholder="Buscar…"
+        onBuscarChange={() => {}}
+        botonLabel="Nuevo deportista"
+        onBotonClick={() => {}}
+        accionSecundaria={{ label: 'Importar CSV', onClick }}
+      />
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Importar CSV' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
 })

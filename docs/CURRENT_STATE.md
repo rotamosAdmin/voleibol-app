@@ -1454,6 +1454,20 @@ Familias:
   (`SelectorMetodoAutenticacion`) — email (invitación por email, como
   antes), usuario/contraseña (sin email, contraseña inicial fija forzada a
   cambiar en el primer login) o ambos
+- Alta masiva de deportistas por CSV (feature #637, épica #498): botón
+  "Importar CSV" en la pestaña Deportistas → `/admin/personas/importar`,
+  mismo patrón que la importación de horarios (columnas, plantilla de
+  ejemplo descargable sin validaciones, resultado fila a fila con
+  `ResultadoImportacionCSV`). Columnas `nombre;fecha_nacimiento;mayor_de_14;
+  email;usuario;equipo;dorsal;posicion_principal;otras_posiciones` — solo
+  el nombre es obligatorio; email y/o usuario crean la cuenta (con email,
+  invitación); el equipo se busca por nombre (único) y no puede ser de una
+  temporada cerrada; dorsal y posiciones solo con equipo; las posiciones
+  admiten código, etiqueta o forma femenina. Mismas reglas que el alta
+  individual (lógica compartida en `lib/deportista/altaDeportista.ts`),
+  una transacción por fila (persona + cuenta + alta en equipo enteras o
+  nada). Exige `gestionarPersonas` **y** `gestionarDeportivo` (decisión de
+  alcance: en la práctica solo admin; la secretaria no la ve)
 - Deportistas sin cuenta (feature #579): la pestaña Deportistas y su ficha
   (`/admin/personas/deportistas/[personaId]`, antes por id de usuario)
   parten de `personas`, así que listan también a los menores de 14 sin

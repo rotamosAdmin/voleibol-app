@@ -1,0 +1,102 @@
+import { describe, it, expect } from 'vitest'
+import { leerCSV } from '@/lib/csv'
+import {
+  COLUMNAS_IMPORTAR_DEPORTISTAS,
+  PLANTILLA_IMPORTAR_DEPORTISTAS,
+  interpretarFilaDeportista,
+  interpretarPosicion,
+  type ColumnaImportarDeportistas,
+} from '@/lib/deportista/importarDeportistas'
+
+function fila(valores: Partial<Record<ColumnaImportarDeportistas, string>>) {
+  return interpretarFilaDeportista((c) => valores[c] ?? '')
+}
+
+describe('leerCSV', () => {
+  it('quita el BOM, detecta ";" y respeta comillas con el separador dentro', () => {
+    expect(leerCSV('﻿a;b\r\n"x;y";"con ""comillas"""\r\n')).toEqual([['a', 'b'], ['x;y', 'con "comillas"']])
+  })
+
+  it('detecta "," cuando la cabecera la usa más que ";"', () => {
+    expect(leerCSV('a,b\n1,"2,3"')).toEqual([['a', 'b'], ['1', '2,3']])
+  })
+})
+
+describe('interpretarPosicion', () => {
+  it.each([
+    ['colocador', 'colocador'],
+    ['Colocadora', 'colocador'],
+    ['Colocador/a', 'colocador'],
+    ['LÍBERO', 'libero'],
+    ['líbera', 'libero'],
+    ['receptor_atacante', 'receptor_atacante'],
+    ['Receptora atacante', 'receptor_atacante'],
+    ['Receptor/a-atacante', 'receptor_atacante'],
+    ['Opuesta', 'opuesto'],
+    ['central', 'central'],
+  ])('"%s" → %s', (texto, esperado) => {
+    expect(interpretarPosicion(texto)).toBe(esperado)
+  })
+
+  it('devuelve null para una posición que no existe', () => {
+    expect(interpretarPosicion('portera')).toBeNull()
+  })
+})
+
+describe('interpretarFilaDeportista', () => {
+  it('sin email ni usuario no crea cuenta; el método sale de las columnas que vienen', () => {
+    expect(fila({ nombre: 'Ana' }).fila).toMatchObject({ crearCuenta: false, equipo: null, dorsal: null, posiciones: [] })
+    expect(fila({ nombre: 'Ana', email: 'a@b.c' }).fila).toMatchObject({ crearCuenta: true, metodo: 'email' })
+    expect(fila({ nombre: 'Ana', usuario: 'ana' }).fila).toMatchObject({ crearCuenta: true, metodo: 'usuario' })
+    expect(fila({ nombre: 'Ana', email: 'a@b.c', usuario: 'ana' }).fila).toMatchObject({ crearCuenta: true, metodo: 'ambos' })
+  })
+
+  it.each(['sí', 'Si', 'x', '1', 'TRUE'])('mayor_de_14 = "%s" cuenta como sí', (valor) => {
+    expect(fila({ nombre: 'Ana', mayor_de_14: valor }).fila?.mayorDe14SinFecha).toBe(true)
+  })
+
+  it.each(['', 'no', '0'])('mayor_de_14 = "%s" cuenta como no', (valor) => {
+    expect(fila({ nombre: 'Ana', mayor_de_14: valor }).fila?.mayorDe14SinFecha).toBe(false)
+  })
+
+  it('posición principal + otras separadas por comas', () => {
+    expect(fila({ nombre: 'Ana', equipo: 'Infantil', dorsal: '10', posicion_principal: 'Central', otras_posiciones: 'Opuesta, líbero' }).fila).toMatchObject({
+      dorsal: 10,
+      posiciones: [
+        { posicion: 'central', esPrincipal: true },
+        { posicion: 'opuesto', esPrincipal: false },
+        { posicion: 'libero', esPrincipal: false },
+      ],
+    })
+  })
+
+  it.each([
+    [{ mayor_de_14: 'quizá' }, /mayor_de_14/],
+    [{ dorsal: '3' }, /junto con un equipo/],
+    [{ posicion_principal: 'Central' }, /junto con un equipo/],
+    [{ equipo: 'Infantil', dorsal: '-1' }, /dorsal válido/],
+    [{ equipo: 'Infantil', dorsal: '1234' }, /dorsal válido/],
+    [{ equipo: 'Infantil', otras_posiciones: 'Central' }, /posición principal/],
+    [{ equipo: 'Infantil', posicion_principal: 'Portera' }, /no es una posición válida/],
+    [{ equipo: 'Infantil', posicion_principal: 'Central', otras_posiciones: 'central' }, /repetida/],
+  ] as const)('%o da error', (valores, mensaje) => {
+    expect(fila({ nombre: 'Ana', ...valores }).error).toMatch(mensaje)
+  })
+})
+
+describe('PLANTILLA_IMPORTAR_DEPORTISTAS', () => {
+  it('tiene la cabecera exacta y filas con el mismo número de columnas', () => {
+    const filas = leerCSV(PLANTILLA_IMPORTAR_DEPORTISTAS.join('\r\n'))
+    expect(filas[0]).toEqual([...COLUMNAS_IMPORTAR_DEPORTISTAS])
+    expect(filas.length).toBeGreaterThan(1)
+    for (const f of filas.slice(1)) expect(f).toHaveLength(COLUMNAS_IMPORTAR_DEPORTISTAS.length)
+  })
+
+  it('sus filas de ejemplo no tienen errores de formato', () => {
+    const [cabecera, ...filas] = leerCSV(PLANTILLA_IMPORTAR_DEPORTISTAS.join('\r\n'))
+    for (const f of filas) {
+      const resultado = interpretarFilaDeportista((c) => f[cabecera.indexOf(c)] ?? '')
+      expect(resultado.error).toBeNull()
+    }
+  })
+})

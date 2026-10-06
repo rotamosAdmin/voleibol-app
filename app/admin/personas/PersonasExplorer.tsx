@@ -108,6 +108,8 @@ type PersonasExplorerProps = {
   personasVinculables: PersonaVinculable[]
   /** Permiso `gestionarAdministradores` (feature #581): ofrecer el alta de admins y secretarias. */
   puedeAltaAdministracion?: boolean
+  /** `gestionarPersonas` + `gestionarDeportivo` (feature #637): ofrecer "Importar CSV" en Deportistas. */
+  puedeImportarDeportistas?: boolean
   error: string | null
 }
 
@@ -149,6 +151,7 @@ export default function PersonasExplorer({
   deportistasDisponibles,
   personasVinculables,
   puedeAltaAdministracion = false,
+  puedeImportarDeportistas = false,
   error,
 }: PersonasExplorerProps) {
   const router = useRouter()
@@ -482,6 +485,11 @@ export default function PersonasExplorer({
         onBuscarChange={setBusqueda}
         botonLabel={actual.botonLabel}
         onBotonClick={() => setModalAltaAbierto(true)}
+        accionSecundaria={
+          pestana === 'deportistas' && puedeImportarDeportistas
+            ? { label: 'Importar CSV', onClick: () => router.push('/admin/personas/importar') }
+            : undefined
+        }
       />
 
       <SegmentTabs
