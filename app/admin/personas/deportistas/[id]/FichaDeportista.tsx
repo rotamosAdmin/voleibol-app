@@ -7,6 +7,9 @@ import { ArrowLeft, User, ShieldCheck, ChevronRight, Home, BarChart3 } from 'luc
 import PersonHeader from '@/components/ui/PersonHeader'
 import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
+import Modal from '@/components/ui/Modal'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
@@ -14,6 +17,9 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import ModalCrearCuentaDeportista from './ModalCrearCuentaDeportista'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
+import ModalEquipoDeportista, { type EquipoSeleccionable } from './ModalEquipoDeportista'
+import ModalDorsalPosiciones from '@/app/admin/temporadas/[id]/equipos/[equipoId]/ModalDorsalPosiciones'
+import { darDeBajaDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { EDAD_MINIMA_CUENTA_PROPIA, calcularEdad, formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
@@ -40,7 +46,10 @@ export type DatosFichaDeportista = {
     /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
     fecha_baja: string | null
   }
+  /** Alta activa en la temporada activa (feature #638: un solo equipo por temporada). */
   equipoActual: {
+    /** `equipo_deportistas.id`, para cambiar/quitar el equipo o editar dorsal y posiciones. */
+    equipoDeportistaId: string
     id: string
     nombre: string
     categoria: string | null
@@ -49,6 +58,8 @@ export type DatosFichaDeportista = {
     dorsal: number | null
     posiciones: { posicion: string; esPrincipal: boolean }[]
   } | null
+  /** Equipos elegibles al asignar o cambiar de equipo (feature #638). */
+  equiposTemporadaActiva: EquipoSeleccionable[]
   equiposActivos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
     id: string
@@ -93,21 +104,55 @@ function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): str
  * `enlazarEquipos` (feature #581): los equipos enlazan a su ficha de
  * Temporadas solo si quien mira puede entrar ahí (`gestionarDeportivo`); a una
  * secretaria esa ficha la devolvería a Personas. `puedeSuprimir` (feature
- * #585): permiso `suprimirPersonas`.
+ * #585): permiso `suprimirPersonas`. `gestionarEquipo` (feature #638):
+ * asignar, cambiar o quitar el equipo y editar dorsal/posiciones — permiso
+ * `gestionarDeportivo`, además del `gestionarPersonas` que ya exige la ficha.
  */
 export default function FichaDeportista({
   datos,
   enlazarEquipos = true,
   puedeSuprimir = false,
+  gestionarEquipo = false,
 }: {
   datos: DatosFichaDeportista
   enlazarEquipos?: boolean
   puedeSuprimir?: boolean
+  gestionarEquipo?: boolean
 }) {
   const router = useRouter()
-  const { deportista, equipoActual, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
+  const { deportista, equipoActual, equiposTemporadaActiva, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
   const [creandoCuenta, setCreandoCuenta] = useState(false)
+  const [modalEquipo, setModalEquipo] = useState<'asignar' | 'cambiar' | 'dorsal' | 'quitar' | null>(null)
+  const [quitando, setQuitando] = useState(false)
+  const [errorQuitar, setErrorQuitar] = useState<string | null>(null)
+  // Un deportista dado de baja en el club (feature #585) no se gestiona.
+  const puedeGestionarEquipo = gestionarEquipo && !deportista.fecha_baja
+  const puedeAsignar = puedeGestionarEquipo && !equipoActual && equiposTemporadaActiva.length > 0
+  const botonAsignar = puedeAsignar ? { label: 'Asignar equipo', onClick: () => setModalEquipo('asignar') } : undefined
+
+  function cerrarModalEquipo() {
+    setModalEquipo(null)
+    setErrorQuitar(null)
+  }
+
+  function trasGuardarEquipo() {
+    cerrarModalEquipo()
+    router.refresh()
+  }
+
+  async function quitarEquipo() {
+    if (!equipoActual) return
+    setQuitando(true)
+    setErrorQuitar(null)
+    const resultado = await darDeBajaDeportista(equipoActual.equipoDeportistaId)
+    setQuitando(false)
+    if (!resultado.ok) {
+      setErrorQuitar(resultado.error)
+      return
+    }
+    trasGuardarEquipo()
+  }
   const tieneCuenta = deportista.usuarioId !== null
   const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento, deportista.mayor_de_14_sin_fecha)
   const estado = deportista.fecha_baja
@@ -221,6 +266,21 @@ export default function FichaDeportista({
                 <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Dorsal">
                   {equipoActual.dorsal ?? '—'}
                 </InfoBlockCampo>
+                {puedeGestionarEquipo && (
+                  <div className="flex flex-wrap gap-2 md:col-span-2">
+                    <SecondaryButton type="button" onClick={() => setModalEquipo('dorsal')} className="h-auto px-3 py-1.5 text-xs">
+                      Editar dorsal y posiciones
+                    </SecondaryButton>
+                    {equiposTemporadaActiva.some((e) => e.id !== equipoActual.id) && (
+                      <SecondaryButton type="button" onClick={() => setModalEquipo('cambiar')} className="h-auto px-3 py-1.5 text-xs">
+                        Cambiar equipo
+                      </SecondaryButton>
+                    )}
+                    <SecondaryButton type="button" onClick={() => setModalEquipo('quitar')} className="h-auto px-3 py-1.5 text-xs">
+                      Quitar equipo
+                    </SecondaryButton>
+                  </div>
+                )}
               </>
             ) : (
               <div className="md:col-span-2">
@@ -228,7 +288,8 @@ export default function FichaDeportista({
                   compacta
                   icono={<VolleyballIcon size={32} className="text-club" />}
                   titulo="Sin equipo asignado"
-                  descripcion="Este deportista no tiene alta activa en ningún equipo."
+                  descripcion="Este deportista no tiene equipo en la temporada activa."
+                  primario={botonAsignar}
                 />
               </div>
             )}
@@ -308,6 +369,7 @@ export default function FichaDeportista({
               icono={<VolleyballIcon size={32} className="text-club" />}
               titulo="Sin equipos asignados"
               descripcion="Este deportista no tiene alta activa en ningún equipo."
+              primario={botonAsignar}
             />
           ) : (
             <div className="flex flex-col gap-2">
@@ -368,6 +430,58 @@ export default function FichaDeportista({
             router.refresh()
           }}
         />
+      )}
+
+      {(modalEquipo === 'asignar' || modalEquipo === 'cambiar') && (
+        <ModalEquipoDeportista
+          personaId={deportista.id}
+          nombre={deportista.nombre}
+          equipos={equiposTemporadaActiva}
+          altaActual={
+            modalEquipo === 'cambiar' && equipoActual
+              ? {
+                  equipoDeportistaId: equipoActual.equipoDeportistaId,
+                  equipoId: equipoActual.id,
+                  equipoNombre: equipoActual.nombre,
+                  dorsal: equipoActual.dorsal,
+                  posiciones: equipoActual.posiciones,
+                }
+              : null
+          }
+          onCerrar={cerrarModalEquipo}
+          onGuardado={trasGuardarEquipo}
+        />
+      )}
+
+      {modalEquipo === 'dorsal' && equipoActual && (
+        <ModalDorsalPosiciones
+          equipoDeportistaId={equipoActual.equipoDeportistaId}
+          nombre={deportista.nombre}
+          dorsalCamiseta={equipoActual.dorsal}
+          posiciones={equipoActual.posiciones}
+          onCerrar={cerrarModalEquipo}
+          onGuardado={trasGuardarEquipo}
+        />
+      )}
+
+      {modalEquipo === 'quitar' && equipoActual && (
+        <Modal titulo={`Quitar equipo — ${deportista.nombre}`} onCerrar={cerrarModalEquipo}>
+          <div className="flex flex-col gap-4">
+            <p className="font-body text-sm text-ink">
+              El alta en {equipoActual.nombre} se cerrará hoy y quedará en el historial. El deportista se quedará sin equipo en esta
+              temporada.
+            </p>
+            {errorQuitar && <p className="text-sm font-body text-danger">{errorQuitar}</p>}
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" onClick={cerrarModalEquipo} disabled={quitando}>
+                Cancelar
+              </SecondaryButton>
+              <PrimaryButton type="button" tono="peligro" onClick={quitarEquipo} disabled={quitando}>
+                {quitando ? 'Quitando…' : 'Quitar equipo'}
+              </PrimaryButton>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {creandoCuenta && (

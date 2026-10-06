@@ -12,7 +12,7 @@ import {
 } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
-import { reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
+import { darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -318,10 +318,8 @@ export async function añadirDeportistaAEquipo(equipoId: string, personaId: stri
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
 
-      await client.query(
-        'insert into equipo_deportistas (persona_id, equipo_id) values ($1, $2)',
-        [personaId, equipoId]
-      )
+      // Feature #638: darDeAltaEnEquipo rechaza un segundo equipo en la misma temporada.
+      await darDeAltaEnEquipo(client, personaId, equipoId, null, [])
       return true
     }, usuarioId)
 

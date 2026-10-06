@@ -35,12 +35,12 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     const { rows: activosRows } = await client.query(
       `select ej.id as equipo_deportista_id, ej.dorsal_camiseta, ej.fecha_alta,
               e.id as equipo_id, e.nombre as equipo_nombre, e.categoria, e.temporada_id,
-              t.nombre as temporada_nombre
+              t.nombre as temporada_nombre, e.temporada_id = temporada_activa_id() as de_temporada_activa
          from equipo_deportistas ej
          join equipos e on e.id = ej.equipo_id
          join temporadas t on t.id = e.temporada_id
         where ej.persona_id = $1 and ej.fecha_baja is null
-        order by ej.fecha_alta desc`,
+        order by ej.fecha_alta desc, ej.created_at desc`,
       [personaId]
     )
 
@@ -51,7 +51,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
          join equipos e on e.id = ej.equipo_id
          join temporadas t on t.id = e.temporada_id
         where ej.persona_id = $1
-        order by ej.fecha_alta desc`,
+        order by ej.fecha_alta desc, ej.created_at desc`,
       [personaId]
     )
 
@@ -98,7 +98,17 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       [deportista.usuario_id]
     )
 
-    const equipoActual = activosRows[0]
+    // Feature #638: un solo equipo por temporada — el "equipo actual" es el
+    // de la temporada activa, que es la que se gestiona desde la ficha.
+    const equipoActual = activosRows.find((r) => r.de_temporada_activa === true)
+
+    const { rows: equiposTemporadaRows } = await client.query<{ id: string; nombre: string; categoria: string | null }>(
+      `select e.id, e.nombre, e.categoria
+         from equipos e
+         join temporadas t on t.id = e.temporada_id
+        where e.temporada_id = temporada_activa_id() and not t.cerrada
+        order by e.nombre`
+    )
 
     return {
       deportista: {
@@ -121,6 +131,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       },
       equipoActual: equipoActual
         ? {
+            equipoDeportistaId: equipoActual.equipo_deportista_id as string,
             id: equipoActual.equipo_id as string,
             nombre: equipoActual.equipo_nombre as string,
             categoria: equipoActual.categoria as string | null,
@@ -130,6 +141,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
             posiciones: posicionesDe(equipoActual.equipo_deportista_id as string),
           }
         : null,
+      equiposTemporadaActiva: equiposTemporadaRows,
       equiposActivos: activosRows.map((r: any) => ({
         id: r.equipo_id as string,
         nombre: r.equipo_nombre as string,
@@ -154,6 +166,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     <FichaDeportista
       datos={datos}
       enlazarEquipos={puede(identidad, 'gestionarDeportivo')}
+      gestionarEquipo={puede(identidad, 'gestionarDeportivo')}
       puedeSuprimir={puede(identidad, 'suprimirPersonas')}
     />
   )

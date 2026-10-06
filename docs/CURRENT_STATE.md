@@ -1562,7 +1562,7 @@ bloque "Administración" muestra "Sin cuenta" y, si ya tiene 14 años,
   `InfoBlock` apilado de Entrenador — análisis #286): **Información**
   (Datos personales con un único campo "Email" —el de login, sin desdoblar
   login/contacto como sí hace Entrenador—, Información deportiva del
-  equipo con alta más reciente si hay varias, preview de Historial
+  equipo de la temporada activa, preview de Historial
   deportivo con "Ver todo", Relación familiar, Administración) /
   **Equipos** (todos los equipos con alta activa) / **Historial** (tabla
   completa temporada/equipo/categoría/dorsal vía `equipo_deportistas` +
@@ -1574,6 +1574,27 @@ bloque "Administración" muestra "Sin cuenta" y, si ya tiene 14 años,
   (sin sistema de estadísticas individuales) y la nota "Observaciones" del
   mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco
   hay columna de parentesco (Madre/Padre) en `familiares_deportista`
+
+**Equipo desde la ficha (feature #638).** Con `gestionarDeportivo` además
+de `gestionarPersonas` (en la práctica, admin) y si el deportista no está de
+baja en el club, "Información deportiva" permite gestionar su equipo de la
+temporada activa sin pasar por Temporadas:
+
+- Sin equipo: "Asignar equipo" en el `EmptyState` (también en la pestaña
+  Equipos) abre `ModalEquipoDeportista` — equipo de la temporada activa,
+  dorsal y posiciones (`asignarEquipoDeportista`).
+- Con equipo: "Editar dorsal y posiciones" (`ModalDorsalPosiciones` de la
+  ficha del equipo, tal cual), "Cambiar equipo" (`ModalEquipoDeportista` con
+  el dorsal y las posiciones del alta anterior precargados;
+  `cambiarEquipoDeportista` cierra el alta anterior —queda en Historial— y
+  crea la nueva en la misma transacción) y "Quitar equipo" (confirmación en
+  `Modal`, `darDeBajaDeportista` de la ficha del equipo).
+- **Un solo equipo por temporada**: todas las vías de alta (esta ficha,
+  "Añadir deportista" de la ficha del equipo —que ya solo ofrece a quien no
+  tiene equipo en esa temporada—, "Fichar como deportista" de la ficha de
+  familia y la importación CSV) pasan por `darDeAltaEnEquipo()`, que rechaza
+  un segundo equipo en la misma temporada. La convocatoria puntual a un
+  partido de otro equipo no es una segunda alta (feature #630, pendiente).
 
 ### Ficha de familia
 
@@ -1619,8 +1640,9 @@ vínculo `familia_tutores`. En sentido inverso, cada tutor sin rol `deportista`
 en el bloque "Tutores" de la ficha de familia tiene la acción "Fichar como
 deportista": `FormularioFicharDeportista` pide un equipo y `ficharComoDeportista()`
 añade el rol `deportista` y la alta en `equipo_deportistas` en la misma
-transacción — a partir de ahí ya aparece en el selector "Añadir deportista" de
-cualquier ficha de equipo
+transacción (vía `darDeAltaEnEquipo()`: un solo equipo por temporada, feature
+#638) — a partir de ahí aparece en el selector "Añadir deportista" de las
+fichas de equipo de otras temporadas
 (`app/admin/temporadas/[id]/equipos/[equipoId]/DeportistasEquipo.tsx`), sin
 duplicar ese mecanismo.
 
