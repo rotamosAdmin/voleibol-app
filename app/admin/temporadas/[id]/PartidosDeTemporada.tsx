@@ -14,6 +14,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import FormularioPartido from './FormularioPartido'
 import ModalPartido from './ModalPartido'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 export type PartidoRow = {
   id: string
@@ -48,10 +49,7 @@ function tonoDataCard(estado: string): 'exito' | 'advertencia' | 'error' | 'neut
 }
 
 function sedeTexto(partido: PartidoRow): string {
-  if (partido.esLocal) {
-    return [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') || 'Local'
-  }
-  return partido.lugar || 'Visitante'
+  return textoLugarPartido(partido) ?? 'Visitante'
 }
 
 type PartidosDeTemporadaProps = {

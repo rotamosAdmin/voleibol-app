@@ -4,7 +4,7 @@ import { ReactNode, useState } from 'react'
 import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
+import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
@@ -61,14 +61,8 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
   const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
 
-  const lugar = partido.esLocal
-    ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
-    : partido.lugar
-  const enlaceMaps = sinComoLlegar
-    ? null
-    : partido.esLocal
-      ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
-      : enlaceComoLlegar(partido.direccion, partido.lugar)
+  const lugar = textoLugarPartido(partido)
+  const enlaceMaps = sinComoLlegar ? null : enlaceMapsPartido(partido)
   const etiquetaTipo = etiquetaTipoPartido(partido)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
 

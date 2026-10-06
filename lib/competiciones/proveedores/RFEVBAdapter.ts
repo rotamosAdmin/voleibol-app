@@ -352,7 +352,10 @@ export class RFEVBAdapter implements CompetitionProvider {
       .filter((p) => p.pabellon)
       .map((p): FixtureDTO => {
         const esLocal = p.clubLocalId === miClubId
-        const lugar = esLocal ? null : [p.pabellon, p.direccion].filter(Boolean).join(', ')
+        // Feature #634: el pabellón del feed se guarda también de local —
+        // un partido sincronizado no tiene cancha propia (`eventos.cancha_id`
+        // nulo) y sin esto se quedaba sin lugar en todas las ventanas.
+        const lugar = [p.pabellon, p.direccion].filter(Boolean).join(', ')
         return {
           externalId: String(p.id),
           rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),

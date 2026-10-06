@@ -19,6 +19,7 @@ import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarR
 import type { IntervaloPartidos, OrdenPartidos } from '@/lib/partidos/intervaloPartidos'
 import type { EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const TODOS = 'todos'
 
@@ -82,8 +83,7 @@ function horaTexto(fechaHora: string): string {
 }
 
 function sedeTexto(partido: PartidoAdmin): string {
-  if (partido.esLocal) return [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') || 'Local'
-  return partido.lugar || 'Visitante'
+  return textoLugarPartido(partido) ?? 'Visitante'
 }
 
 // DataCard no admite el tono "info" (solo StatusBadge) — mismo criterio que `PartidosDeTemporada`.

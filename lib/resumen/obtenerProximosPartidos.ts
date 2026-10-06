@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 export type ProximoPartido = {
   id: string
@@ -65,9 +66,12 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
     const mesCorto = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
     const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
-    const instalacion = p.es_local
-      ? [p.pabellon_nombre, p.cancha_nombre].filter(Boolean).join(' · ') || null
-      : p.lugar ?? null
+    const instalacion = textoLugarPartido({
+      esLocal: p.es_local,
+      pabellonNombre: p.pabellon_nombre,
+      canchaNombre: p.cancha_nombre,
+      lugar: p.lugar,
+    })
 
     return {
       id: p.id,

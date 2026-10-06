@@ -129,7 +129,8 @@ export class CSVAdapter implements CompetitionProvider {
         fechaHoraISO: construirFechaHora(fecha, hora),
         esLocal,
         jornada: valor('jornada') || null,
-        lugar: esLocal ? null : lugar,
+        // Feature #634: opcional de local, pero si viene se conserva.
+        lugar: lugar || null,
         jugado: jugadoTexto === 'si',
       }
     })

@@ -12,6 +12,7 @@ import TrainingCard from '@/components/ui/TrainingCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const ESTADOS_OCULTOS_POR_DEFECTO = ['finalizado', 'cancelado']
 
@@ -108,8 +109,11 @@ export default async function PaginaPartidosEntrenador({
           equipoNombre={`${partido.equipo_nombre} vs ${partido.rival}`}
           colorFondo={colorLiga.fondo}
           colorBorde={colorLiga.borde}
-          pabellonNombre={partido.es_local ? partido.pabellon_nombre : partido.lugar ?? 'Visitante'}
-          canchaNombre={partido.es_local ? partido.cancha_nombre : null}
+          pabellonNombre={
+            textoLugarPartido({ esLocal: partido.es_local, pabellonNombre: partido.pabellon_nombre, canchaNombre: partido.cancha_nombre, lugar: partido.lugar }) ??
+            'Visitante'
+          }
+          canchaNombre={null}
           entrenadorEtiqueta={`Entrenador: ${partido.responsable_nombre ?? '—'}`}
           estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
         />

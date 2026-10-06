@@ -3,9 +3,9 @@
 import { useState } from 'react'
 import { CalendarDays, ChevronRight, Hash, MapPin, TriangleAlert, Trophy } from 'lucide-react'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
+import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
@@ -51,12 +51,8 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
     setDetalleAbierto(true)
   }
 
-  const enlaceMaps = partido.esLocal
-    ? enlaceComoLlegar(partido.pabellonDireccion, partido.pabellonNombre)
-    : enlaceComoLlegar(partido.direccion, partido.lugar)
-  const lugar = partido.esLocal
-    ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ')
-    : partido.lugar
+  const enlaceMaps = enlaceMapsPartido(partido)
+  const lugar = textoLugarPartido(partido)
 
   return (
     <>

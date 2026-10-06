@@ -2,6 +2,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -66,6 +67,8 @@ type FilaPartido = {
   id: string
   rival: string
   estado: string
+  es_local: boolean
+  lugar: string | null
   fecha_hora: string
   duracion_minutos: number | null
   equipo_nombre: string
@@ -168,7 +171,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
     const { rows: partidos } = await client.query<FilaPartido>(
       `select
-         p.id, p.rival, p.estado, e.fecha_hora, e.duracion_minutos,
+         p.id, p.rival, p.estado, p.es_local, p.lugar, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre,
          coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable
@@ -259,7 +262,8 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       horaInicio: inicio,
       horaFin: fin,
       equipoNombre: p.equipo_nombre,
-      lugar: lugar(p.pabellon_nombre, p.cancha_nombre),
+      // Feature #634: "Local · …" y también el lugar de un visitante.
+      lugar: textoLugarPartido({ esLocal: p.es_local, pabellonNombre: p.pabellon_nombre, canchaNombre: p.cancha_nombre, lugar: p.lugar }),
       pabellonId: p.pabellon_id ?? null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
       detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,

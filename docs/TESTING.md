@@ -45,6 +45,21 @@ Ejecutar:
 
 npm run test
 
+### Fechas relativas al reloj real
+
+Un test que guarde en BD o compare contra `now()`/`new Date()` una fecha
+que deba ser futura (o pasada) no puede llevarla escrita a mano: se calcula
+a partir de hoy, con `sumarDias(fechaHoyEnZonaClub().fechaISO, n)`
+(`lib/zonaHoraria.ts`), o se usa un año muy lejano (`2099-12-31`) si el
+valor exacto no importa. Las fechas fijas cercanas solo valen en funciones
+puras que reciben el "ahora" como parámetro (p. ej. `AHORA` en
+`puedeActualizarResultadoPartido.test.ts`).
+
+(Incidente: `gestionarMensajeEquipo.test.ts`, escrito el 2026-09-25 con
+`expiraFecha: '2026-10-05'`, empezó a fallar el 2026-10-06 por el CHECK
+`mensajes_equipo_vigencia_check` — `expira_en > publicado_en` — al quedar
+esa fecha en el pasado.)
+
 ---
 
 ## Antes de hacer commit

@@ -6,6 +6,7 @@ import Modal from '@/components/ui/Modal'
 import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
@@ -41,7 +42,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
   const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
 
-  const lugar = partido.esLocal ? [partido.pabellonNombre, partido.canchaNombre].filter(Boolean).join(' · ') : partido.lugar
+  const lugar = textoLugarPartido(partido)
   const etiquetaTipo = etiquetaTipoPartido(partido)
   const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
