@@ -428,6 +428,14 @@ en filas horizontales (composición de la pantalla "Mis equipos" del mockup
 móvil) y el mismo reparto de gestos; "Ver equipo" abre directamente el
 detalle del único equipo.
 
+Capitanía y orden (feature #640): en la pestaña Jugadores de
+`DetalleMiEquipoModal` (también desde la vista Deportista), el nombre lleva
+`DistintivoCapitania` a la derecha si tiene cargo, y encima de la lista hay
+una fila fija (`sticky`) con los criterios Dorsal · Nombre · Alta, con el
+mismo aspecto y ciclo que las cabeceras ordenables de `DataTable`
+(xs/semibold/mayúsculas `text-text-secondary`, `ChevronUp`/`ChevronDown`/
+`ChevronsUpDown`). Por defecto, dorsal; nunca un desplegable "Ordenar por".
+
 Contacto (feature #605): abierto desde aquí, cada fila de la pestaña
 Jugadores de `DetalleMiEquipoModal` añade, bajo la posición, una línea
 `text-xs text-text-secondary` con "N años" y cada teléfono de tutor como
@@ -672,6 +680,26 @@ Contador de balones.
 Botones circulares +/−.
 
 Valor centrado.
+
+---
+
+## DistintivoCapitania
+
+Feature #640, sin mockup. Círculo de 20px junto al nombre de un deportista:
+"C" en `bg-club text-white` (capitán/a) o "SC" con borde `border-club` y
+texto `text-club` (subcapitán/a) — el verde identifica. Inter 10px negrita.
+`title` y nombre accesible con la etiqueta completa según el género del
+equipo (Capitana/Capitán/Capitán/a). Solo en altas activas.
+
+Ficha del equipo de Administración (`DeportistasEquipo`, feature #640): la
+plantilla es un `DataTable` (columnas Dorsal, Deportista — nombre +
+distintivo + posiciones —, Alta con `StatusBadge`, y acciones Editar / Dar
+de baja), ordenable pulsando cualquiera de las tres cabeceras
+(`ordenExterno`: las bajas siempre al final), sin paginación ni
+`renderMobile` (en móvil, scroll horizontal, para conservar las cabeceras
+ordenables). El modal "Editar" añade un selector Capitanía (Ninguna /
+Capitán / Subcapitán) con `FormField`; si el cargo lo tiene otra persona, el
+`helper` dice a quién sustituye.
 
 ---
 

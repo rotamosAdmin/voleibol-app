@@ -74,7 +74,13 @@ async function crearEntrenadorDePrueba(nombre: string): Promise<{ usuarioId: str
 
 async function crearJugadorDePrueba(
   equipoId: string,
-  opciones: { nombre: string; dorsal?: number | null; posiciones?: { posicion: string; esPrincipal: boolean }[] }
+  opciones: {
+    nombre: string
+    dorsal?: number | null
+    posiciones?: { posicion: string; esPrincipal: boolean }[]
+    capitania?: 'capitan' | 'subcapitan'
+    fechaAlta?: string
+  }
 ): Promise<{ usuarioId: string; personaId: string; nombre: string }> {
   const nombreCompleto = nombreDePrueba(opciones.nombre)
   const usuarioId = await crearPerfilDePrueba(`deportista-${randomUUID()}@test.local`, {
@@ -87,7 +93,13 @@ async function crearJugadorDePrueba(
 
   const { data: equipoDeportista } = await admin
     .from('equipo_deportistas')
-    .insert({ persona_id: personaId, equipo_id: equipoId, dorsal_camiseta: opciones.dorsal ?? null })
+    .insert({
+      persona_id: personaId,
+      equipo_id: equipoId,
+      dorsal_camiseta: opciones.dorsal ?? null,
+      capitania: opciones.capitania ?? null,
+      ...(opciones.fechaAlta ? { fecha_alta: opciones.fechaAlta } : {}),
+    })
     .select('id')
     .single()
 
@@ -232,6 +244,20 @@ describe('obtenerMiEquipoDeportista', () => {
     const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
 
     expect(miEquipo!.jugadores[0].posiciones).toEqual([{ posicion: 'libero', esPrincipal: true }])
+  })
+
+  it('feature #640: devuelve la capitanía y la fecha de alta de cada jugador', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const capitana = await crearJugadorDePrueba(equipoId, { nombre: 'Capitana', dorsal: 4, capitania: 'capitan', fechaAlta: '2025-09-01' })
+    const sinCargo = await crearJugadorDePrueba(equipoId, { nombre: 'Sin cargo', dorsal: 6, fechaAlta: '2025-10-15' })
+
+    const miEquipo = await obtenerMiEquipoDeportista([equipoId], randomUUID(), usuarioPruebaId)
+
+    const porNombre = Object.fromEntries(miEquipo!.jugadores.map((j) => [j.nombre, { capitania: j.capitania, fechaAlta: j.fechaAlta }]))
+    expect(porNombre).toEqual({
+      [capitana.nombre]: { capitania: 'capitan', fechaAlta: '2025-09-01' },
+      [sinCargo.nombre]: { capitania: null, fechaAlta: '2025-10-15' },
+    })
   })
 
   it('issue #441: marca esYo solo en el jugador cuya personaId coincide con la del deportista logueado', async () => {

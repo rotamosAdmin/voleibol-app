@@ -22,6 +22,8 @@ function jugador(overrides: Partial<MiEquipoDeportista['jugadores'][number]>): M
     nombre: overrides.nombre ?? 'Jugadora',
     dorsal: overrides.dorsal ?? null,
     posiciones: overrides.posiciones ?? [],
+    capitania: overrides.capitania ?? null,
+    fechaAlta: overrides.fechaAlta ?? '2025-09-01',
     esYo: overrides.esYo ?? false,
   }
 }

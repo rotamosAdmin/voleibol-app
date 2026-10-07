@@ -12,7 +12,8 @@ import {
 } from '@/lib/db/fusionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
-import { darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
+import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
+import { esCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -340,10 +341,15 @@ export async function añadirDeportistaAEquipo(equipoId: string, personaId: stri
 export async function guardarDorsalYPosicionesDeportista(
   equipoDeportistaId: string,
   dorsalCamiseta: number | null,
-  posiciones: { posicion: string; esPrincipal: boolean }[]
+  posiciones: { posicion: string; esPrincipal: boolean }[],
+  // Feature #640: si otra alta activa del equipo tenía el cargo, se le quita
+  // (se transfiere). Sin indicar (`undefined`, p. ej. desde la ficha del
+  // deportista) no se toca.
+  capitania?: Capitania | null
 ): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (capitania !== undefined && capitania !== null && !esCapitania(capitania)) return { ok: false, error: 'Capitanía no válida.' }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -359,6 +365,7 @@ export async function guardarDorsalYPosicionesDeportista(
       )
 
       await reemplazarPosicionesDeportista(client, equipoDeportistaId, posiciones)
+      if (capitania !== undefined) await asignarCapitania(client, equipoDeportistaId, capitania)
       return true
     }, usuarioId)
 

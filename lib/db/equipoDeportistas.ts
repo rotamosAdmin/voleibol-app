@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 
 export type PosicionAsignada = { posicion: string; esPrincipal: boolean }
 
@@ -57,25 +58,77 @@ export async function errorYaTieneEquipoEnTemporada(
 }
 
 /**
- * Alta de un deportista en un equipo con su dorsal y posiciones, en la
- * transacción de quien llama (que ya ha comprobado permiso y temporada
- * abierta). Lanza un error si ya tiene equipo en esa temporada
- * (`errorYaTieneEquipoEnTemporada`). Devuelve el id de la fila de
- * `equipo_deportistas`.
+ * Mensaje de error si el cargo de capitanía ya lo tiene otra alta activa del
+ * equipo (feature #640), o null si está libre. La base de datos lo garantiza
+ * igualmente (`equipo_deportistas_una_capitania_activa`); esto solo da un
+ * mensaje legible.
+ */
+export async function errorCapitaniaOcupada(
+  client: PoolClient,
+  equipoId: string,
+  capitania: Capitania
+): Promise<string | null> {
+  const { rows } = await client.query<{ nombre: string; genero: string | null; equipo_nombre: string }>(
+    `select p.nombre, e.genero, e.nombre as equipo_nombre
+       from equipo_deportistas ed
+       join personas p on p.id = ed.persona_id
+       join equipos e on e.id = ed.equipo_id
+      where ed.equipo_id = $1 and ed.capitania = $2 and ed.fecha_baja is null`,
+    [equipoId, capitania]
+  )
+  const fila = rows[0]
+  if (!fila) return null
+  return `"${fila.equipo_nombre}" ya tiene ${etiquetaCapitania(capitania, fila.genero).toLowerCase()}: ${fila.nombre}.`
+}
+
+/**
+ * Asigna (o quita, con `null`) la capitanía de un alta en equipo (feature
+ * #640). Si otra alta activa del mismo equipo ya tenía ese cargo, se le
+ * quita antes — el cargo se transfiere, no da error. En la transacción de
+ * quien llama, que ya ha comprobado permiso y temporada abierta.
+ */
+export async function asignarCapitania(client: PoolClient, equipoDeportistaId: string, capitania: Capitania | null) {
+  if (capitania) {
+    await client.query(
+      `update equipo_deportistas
+          set capitania = null
+        where equipo_id = (select equipo_id from equipo_deportistas where id = $1)
+          and capitania = $2
+          and fecha_baja is null
+          and id <> $1`,
+      [equipoDeportistaId, capitania]
+    )
+  }
+  await client.query('update equipo_deportistas set capitania = $1 where id = $2', [capitania, equipoDeportistaId])
+}
+
+/**
+ * Alta de un deportista en un equipo con su dorsal, posiciones y, si se
+ * indica, capitanía, en la transacción de quien llama (que ya ha comprobado
+ * permiso y temporada abierta). Lanza un error si ya tiene equipo en esa
+ * temporada (`errorYaTieneEquipoEnTemporada`) o si el cargo de capitanía ya
+ * está ocupado (`errorCapitaniaOcupada` — en un alta no se transfiere).
+ * Devuelve el id de la fila de `equipo_deportistas`.
  */
 export async function darDeAltaEnEquipo(
   client: PoolClient,
   personaId: string,
   equipoId: string,
   dorsalCamiseta: number | null,
-  posiciones: PosicionAsignada[]
+  posiciones: PosicionAsignada[],
+  capitania: Capitania | null = null
 ): Promise<string> {
   const errorEquipo = await errorYaTieneEquipoEnTemporada(client, personaId, equipoId)
   if (errorEquipo) throw new Error(errorEquipo)
 
+  if (capitania) {
+    const errorCapitania = await errorCapitaniaOcupada(client, equipoId, capitania)
+    if (errorCapitania) throw new Error(errorCapitania)
+  }
+
   const { rows } = await client.query<{ id: string }>(
-    'insert into equipo_deportistas (persona_id, equipo_id, dorsal_camiseta) values ($1, $2, $3) returning id',
-    [personaId, equipoId, dorsalCamiseta]
+    'insert into equipo_deportistas (persona_id, equipo_id, dorsal_camiseta, capitania) values ($1, $2, $3, $4) returning id',
+    [personaId, equipoId, dorsalCamiseta, capitania]
   )
   await reemplazarPosicionesDeportista(client, rows[0].id, posiciones)
   return rows[0].id

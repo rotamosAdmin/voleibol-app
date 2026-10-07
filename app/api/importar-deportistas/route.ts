@@ -4,10 +4,12 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { leerCSV } from '@/lib/csv'
+import { CAPITANIAS } from '@/lib/capitaniaEquipo'
 import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
 import { ERROR_DUPLICADO, insertarDeportista, validarAltaDeportista } from '@/lib/deportista/altaDeportista'
 import {
   COLUMNAS_IMPORTAR_DEPORTISTAS,
+  COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS,
   interpretarFilaDeportista,
   type ColumnaImportarDeportistas,
 } from '@/lib/deportista/importarDeportistas'
@@ -60,7 +62,7 @@ export async function POST(peticion: Request) {
 
   const cabecera = filas[0].map((c) => c.trim().toLowerCase())
   const indices = COLUMNAS_IMPORTAR_DEPORTISTAS.map((c) => cabecera.indexOf(c))
-  if (indices.some((i) => i === -1)) {
+  if (COLUMNAS_IMPORTAR_DEPORTISTAS.some((c, i) => indices[i] === -1 && !COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS.includes(c))) {
     return NextResponse.json({
       error: `La cabecera del CSV debe tener exactamente estas columnas: ${COLUMNAS_IMPORTAR_DEPORTISTAS.join(', ')}`,
     }, { status: 400 })
@@ -76,6 +78,7 @@ export async function POST(peticion: Request) {
     const numeroFila = idx + 2 // +2: la fila 1 es la cabecera, y es 1-indexado para el usuario
     const cols = filasDatos[idx]
     const valor = (columna: ColumnaImportarDeportistas) =>
+      // Una columna opcional que no viene en la cabecera (índice -1) se lee vacía.
       (cols[indices[COLUMNAS_IMPORTAR_DEPORTISTAS.indexOf(columna)]] ?? '').trim()
     const error = (mensaje: string) => resultados.push({ fila: numeroFila, estado: 'error', mensaje })
 
@@ -109,7 +112,10 @@ export async function POST(peticion: Request) {
       insertado = await conTransaccion(async (client) => {
         const resultado = await insertarDeportista(client, alta)
         if (resultado.error === null && equipo) {
-          await darDeAltaEnEquipo(client, resultado.personaId, equipo.id, fila.dorsal, fila.posiciones)
+          // Feature #640: con el cargo ya ocupado (antes o por una fila
+          // anterior de este mismo CSV), la fila da error — en el CSV no se
+          // transfiere — y la transacción deshace también el alta de la persona.
+          await darDeAltaEnEquipo(client, resultado.personaId, equipo.id, fila.dorsal, fila.posiciones, fila.capitania)
         }
         return resultado
       }, usuarioId)
@@ -126,7 +132,11 @@ export async function POST(peticion: Request) {
 
     const descripcion = [
       alta.nombre,
-      equipo ? `${equipo.nombre}${fila.dorsal !== null ? ` · dorsal ${fila.dorsal}` : ''}` : 'sin equipo',
+      equipo
+        ? `${equipo.nombre}${fila.dorsal !== null ? ` · dorsal ${fila.dorsal}` : ''}${
+            fila.capitania ? ` · ${CAPITANIAS.find((c) => c.valor === fila.capitania)!.etiqueta.toLowerCase()}` : ''
+          }`
+        : 'sin equipo',
       alta.conCuenta ? 'con cuenta' : 'sin cuenta',
     ].join(' — ')
 

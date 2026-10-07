@@ -87,6 +87,11 @@ export default function ImportarDeportistas() {
             <code>dorsal</code>, <code>posicion_principal</code> y <code>otras_posiciones</code> (separadas por comas)
             solo con <code>equipo</code>. Posiciones: {POSICIONES.map((p) => p.etiqueta).join(', ')}.
           </li>
+          <li>
+            <code>capitania</code> (opcional, también solo con <code>equipo</code>): <code>capitán</code>/<code>capitana</code>{' '}
+            (o <code>C</code>) o <code>subcapitán</code>/<code>subcapitana</code> (o <code>SC</code>). Un equipo tiene como mucho
+            un capitán y un subcapitán: si el cargo ya está ocupado, la fila da error.
+          </li>
         </ul>
         <p className="mt-2 text-xs font-body text-text-secondary">
           Usa punto y coma (;) como separador — es el formato que reconoce Excel en español.

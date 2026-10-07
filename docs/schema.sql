@@ -2600,6 +2600,8 @@ CREATE TABLE IF NOT EXISTS "public"."equipo_deportistas" (
     "fecha_baja" "date",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "dorsal_camiseta" integer,
+    "capitania" "text",
+    CONSTRAINT "equipo_deportistas_capitania_check" CHECK (("capitania" = ANY (ARRAY['capitan'::"text", 'subcapitan'::"text"]))),
     CONSTRAINT "equipo_deportistas_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
 );
 
@@ -3489,6 +3491,10 @@ CREATE UNIQUE INDEX "equipo_deportista_posiciones_una_principal" ON "public"."eq
 
 
 CREATE UNIQUE INDEX "equipo_deportistas_una_alta_activa" ON "public"."equipo_deportistas" USING "btree" ("persona_id", "equipo_id") WHERE ("fecha_baja" IS NULL);
+
+
+
+CREATE UNIQUE INDEX "equipo_deportistas_una_capitania_activa" ON "public"."equipo_deportistas" USING "btree" ("equipo_id", "capitania") WHERE (("fecha_baja" IS NULL) AND ("capitania" IS NOT NULL));
 
 
 

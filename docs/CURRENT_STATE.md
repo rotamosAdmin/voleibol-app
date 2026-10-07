@@ -448,7 +448,8 @@ La issue #441 añadió `MiEquipoCard`/`DetalleMiEquipoModal` (mismo directorio,
 mismo criterio de visibilidad en `/design-system`), sobre
 `obtenerMiEquipoDeportista` — escudo (del club, no hay escudo por equipo),
 categoría/género/grupo/tipo de liga, jugadores con alta activa (ordenados
-por dorsal, posición combinada, destacando al propio deportista logueado) y
+por dorsal — reordenables por nombre o fecha de alta desde la feature #640 —,
+posición combinada, distintivo de capitanía, destacando al propio deportista logueado) y
 cuerpo técnico (entrenador principal/secundario). Mismo patrón tarjeta+modal
 que "Próximo partido"; añade pestañas propias en estado local (Jugadores/
 Cuerpo técnico/Información) que no abren el modal al cambiarlas. Sin mockup
@@ -1035,6 +1036,20 @@ duración usada para posicionar la tarjeta es una estimación fija
 - Alta/baja de deportistas por equipo, con dorsal de camiseta y posiciones de
   juego editables por deportista (issue #281, épica #24 F-005.5) — un
   deportista puede tener varias posiciones, una marcada como principal
+- Capitanía (feature #640): capitán/a y subcapitán/a opcionales por equipo,
+  como mucho uno de cada en altas activas, y nunca los dos cargos a la vez.
+  Se asigna en el modal "Editar" de la ficha del equipo
+  (`ModalDorsalPosiciones` con la prop `capitania`); asignar un cargo ya
+  ocupado lo transfiere (el anterior titular queda sin capitanía, el modal
+  avisa de a quién sustituye). Desde la ficha del deportista ese mismo modal
+  no muestra ni toca la capitanía. Se ve con `DistintivoCapitania` (C/SC,
+  rotulado según el género del equipo) en la ficha del equipo y en
+  "Mi equipo" de Deportista y Entrenador
+- La plantilla de la ficha del equipo es un `DataTable` ordenable pulsando
+  las cabeceras Dorsal, Deportista (nombre) y Alta (feature #640), con las
+  bajas siempre al final; "Mi equipo" (`DetalleMiEquipoModal`) se ordena
+  igual pulsando Dorsal/Nombre/Alta encima de la lista (por defecto, dorsal).
+  Lógica común en `lib/ordenPlantilla.ts`; sin desplegable "Ordenar por"
 
 ---
 
@@ -1475,7 +1490,11 @@ Familias:
   mismo patrón que la importación de horarios (columnas, plantilla de
   ejemplo descargable sin validaciones, resultado fila a fila con
   `ResultadoImportacionCSV`). Columnas `nombre;fecha_nacimiento;mayor_de_14;
-  email;usuario;equipo;dorsal;posicion_principal;otras_posiciones` — solo
+  email;usuario;equipo;dorsal;posicion_principal;otras_posiciones;capitania`
+  (`capitania` opcional desde la feature #640: un CSV sin ella sigue siendo
+  válido; capitán/capitana/C o subcapitán/subcapitana/SC, solo con equipo;
+  si el cargo ya está ocupado — también por una fila anterior del mismo
+  archivo — la fila da error, no se transfiere) — solo
   el nombre es obligatorio; email y/o usuario crean la cuenta (con email,
   invitación); el equipo se busca por nombre (único) y no puede ser de una
   temporada cerrada; dorsal y posiciones solo con equipo; las posiciones

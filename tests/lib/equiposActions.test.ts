@@ -982,6 +982,95 @@ describe('guardarDorsalYPosicionesDeportista (issue #281)', () => {
   })
 })
 
+describe('guardarDorsalYPosicionesDeportista — capitanía (feature #640)', () => {
+  async function crearAlta(equipoId: string): Promise<string> {
+    const personaId = await crearPersonaDeportistaDePrueba()
+    const { data: alta, error } = await admin
+      .from('equipo_deportistas')
+      .insert({ equipo_id: equipoId, persona_id: personaId })
+      .select('id')
+      .single()
+    if (error || !alta) throw new Error(`No se pudo sembrar el alta de prueba: ${error?.message}`)
+    return alta.id as string
+  }
+
+  async function capitaniaDe(equipoDeportistaId: string): Promise<string | null> {
+    const { data } = await admin.from('equipo_deportistas').select('capitania').eq('id', equipoDeportistaId).single()
+    return (data?.capitania as string | null) ?? null
+  }
+
+  it('asignar un cargo ya ocupado lo transfiere: el anterior queda sin capitanía', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+    const bea = await crearAlta(equipoId)
+
+    expect(await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, null, [], 'capitan'))).toEqual({ ok: true })
+    expect(await accionComo('admin', () => guardarDorsalYPosicionesDeportista(bea, null, [], 'capitan'))).toEqual({ ok: true })
+
+    expect(await capitaniaDe(ana)).toBeNull()
+    expect(await capitaniaDe(bea)).toBe('capitan')
+  })
+
+  it('capitán y subcapitán conviven; pasar de capitán a subcapitán quita el otro cargo a la misma persona', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+    const bea = await crearAlta(equipoId)
+
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, null, [], 'capitan'))
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(bea, null, [], 'subcapitan'))
+    expect(await capitaniaDe(ana)).toBe('capitan')
+    expect(await capitaniaDe(bea)).toBe('subcapitan')
+
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, null, [], 'subcapitan'))
+    expect(await capitaniaDe(ana)).toBe('subcapitan')
+    expect(await capitaniaDe(bea)).toBeNull()
+  })
+
+  it('sin indicar capitanía (ficha del deportista) no la cambia; con null la quita', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, null, [], 'capitan'))
+
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, 5, []))
+    expect(await capitaniaDe(ana)).toBe('capitan')
+
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, 5, [], null))
+    expect(await capitaniaDe(ana)).toBeNull()
+  })
+
+  it('un alta dada de baja conserva su capitanía pero no ocupa el cargo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+    const bea = await crearAlta(equipoId)
+    await accionComo('admin', () => guardarDorsalYPosicionesDeportista(ana, null, [], 'capitan'))
+    await accionComo('admin', () => darDeBajaDeportista(ana))
+
+    expect(await accionComo('admin', () => guardarDorsalYPosicionesDeportista(bea, null, [], 'capitan'))).toEqual({ ok: true })
+    expect(await capitaniaDe(ana)).toBe('capitan')
+    expect(await capitaniaDe(bea)).toBe('capitan')
+  })
+
+  it('la base de datos impide dos capitanes activos en el mismo equipo', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+    const bea = await crearAlta(equipoId)
+
+    await admin.from('equipo_deportistas').update({ capitania: 'capitan' }).eq('id', ana)
+    const { error } = await admin.from('equipo_deportistas').update({ capitania: 'capitan' }).eq('id', bea)
+    expect(error?.code).toBe('23505')
+  })
+
+  it('rechaza un valor de capitanía que no existe', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const ana = await crearAlta(equipoId)
+
+    const resultado = await accionComo('admin', () =>
+      guardarDorsalYPosicionesDeportista(ana, null, [], 'entrenadora' as unknown as 'capitan')
+    )
+    expect(resultado.ok).toBe(false)
+  })
+})
+
 describe('borrarEntrenamientoPuntual', () => {
   it('un entrenador (no admin) NO puede borrar un entrenamiento puntual', async () => {
     const canchaId = await crearCanchaDePrueba()

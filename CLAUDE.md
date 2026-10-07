@@ -222,6 +222,12 @@ Y, desde la feature #638 (equipo desde la ficha del deportista):
 posiciones de un alta en equipo, extraídos de `ModalDorsalPosiciones` y
 reutilizados tal cual en `ModalEquipoDeportista` (asignar/cambiar equipo).
 
+Y, desde la feature #640 (capitanía de equipo): `DistintivoCapitania`
+(`components/ui/`) — "C"/"SC" junto al nombre de un deportista, en la ficha
+del equipo y en `DetalleMiEquipoModal`; y `lib/ordenPlantilla.ts`, orden de
+la plantilla por dorsal/nombre/alta compartido por ambos (la ficha del
+equipo pasa a `DataTable` con `ordenExterno`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
