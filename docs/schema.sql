@@ -2618,7 +2618,7 @@ CREATE TABLE IF NOT EXISTS "public"."equipos" (
     "entrenador_secundario_id" "uuid",
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "temporada_id" "uuid" DEFAULT "public"."temporada_activa_id"() NOT NULL,
-    CONSTRAINT "equipos_categoria_check" CHECK (("categoria" = ANY (ARRAY['alevin'::"text", 'infantil'::"text", 'cadete'::"text", 'juvenil'::"text", 'junior'::"text", 'senior'::"text", 'superliga2'::"text"]))),
+    CONSTRAINT "equipos_categoria_check" CHECK (("categoria" = ANY (ARRAY['benjamin'::"text", 'alevin'::"text", 'infantil'::"text", 'cadete'::"text", 'juvenil'::"text", 'junior'::"text", 'senior'::"text", 'primera_nacional'::"text", 'superliga2'::"text", 'superliga1'::"text"]))),
     CONSTRAINT "equipos_genero_check" CHECK (("genero" = ANY (ARRAY['masculino'::"text", 'femenino'::"text", 'mixto'::"text"]))),
     CONSTRAINT "equipos_tipo_liga_check" CHECK (("tipo_liga" = ANY (ARRAY['federado'::"text", 'ads'::"text", 'nacional'::"text", 'adultos'::"text"])))
 );

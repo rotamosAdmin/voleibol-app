@@ -152,7 +152,7 @@ describe('BloqueHoyEntrenador', () => {
       }
     }
 
-    const cargarConvocatoria = vi.fn(async () => ({ generada: false, deportistas: [] }))
+    const cargarConvocatoria = vi.fn(async () => ({ generada: false, deportistas: [], otrosEquipos: [] }))
     const guardarConvocatoria = vi.fn(async () => ({ ok: true as const }))
 
     it('ofrece "Ver" en vez de "Abrir sesión" y no navega a la pantalla del partido', () => {

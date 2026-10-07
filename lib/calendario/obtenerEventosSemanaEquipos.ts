@@ -3,6 +3,7 @@ import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHor
 import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia } from './construirSemanaCuadrante'
 import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
+import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
 
 export type EntrenamientoSemana = ProximoEntrenamientoDeportista & { cancelado: boolean }
 export type PartidoSemana = ProximoPartidoDeportista & { cancelado: boolean }
@@ -35,11 +36,17 @@ export type EventosSemanaEquipos = {
  * puntuales con la RPC `cuadrante_entrenamientos_puntuales()`, que no
  * expone `evento_id` (solo `sesiones.id`) y no permite abrir el modal de
  * detalle de asistencia al pulsar un día.
+ *
+ * Feature #630: con `convocatoriasPuntuales` ("Mi semana" de Deportista y
+ * Familia) se suman los partidos de otros equipos en cuya convocatoria está
+ * esa persona — la del usuario, o `personaDeportistaId` si responde un tutor.
+ * Los entrenamientos no cambian: la convocatoria puntual es solo de partido.
  */
 export async function obtenerEventosSemanaEquipos(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId: string
+  usuarioId: string,
+  convocatoriasPuntuales?: { personaDeportistaId?: string }
 ): Promise<EventosSemanaEquipos> {
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
@@ -91,9 +98,17 @@ export async function obtenerEventosSemanaEquipos(
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where e.equipo_id = any($1::uuid[])
+       where (e.equipo_id = any($1::uuid[])
+              or ($4 and ${sqlConvocadaEnPartido('coalesce($5::uuid, (select persona_id from usuarios where id = $6))')}))
          and e.fecha_hora >= $2 and e.fecha_hora < $3`,
-      [equipoIds, inicioVentanaHora, finVentanaHora]
+      [
+        equipoIds,
+        inicioVentanaHora,
+        finVentanaHora,
+        Boolean(convocatoriasPuntuales),
+        convocatoriasPuntuales?.personaDeportistaId ?? null,
+        usuarioId || null,
+      ]
     )
 
     return { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales, partidosFilas }

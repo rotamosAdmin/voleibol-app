@@ -1,5 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
+import { sqlConvocadaEnPartido, sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
 export type ProximoPartidoDeportista = {
   id: string
@@ -70,6 +70,9 @@ const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
  *
  * Feature #580: `personaDeportistaId`, mismo criterio que en
  * `obtenerProximoEntrenamientoDeportista`.
+ *
+ * Feature #630: también cuenta un partido de otro equipo si la deportista
+ * está en su convocatoria (convocatoria puntual entre equipos).
  */
 export async function obtenerProximoPartidoDeportista(
   equipoIds: string[],
@@ -96,7 +99,8 @@ export async function obtenerProximoPartidoDeportista(
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where e.equipo_id = any($1::uuid[])
+       where (e.equipo_id = any($1::uuid[])
+              or ${sqlConvocadaEnPartido('coalesce($3::uuid, (select persona_id from usuarios where id = $4))')})
          and e.fecha_hora >= now()
          and p.estado <> all($2::text[])
        order by e.fecha_hora asc

@@ -5,15 +5,39 @@ export const TIPOS_LIGA = [
   { valor: 'adultos', etiqueta: 'Adultos' },
 ] as const
 
+// En orden de jerarquía, de menor a mayor (feature #630): la vía
+// autonómica y, por encima, la nacional — `lib/entrenador/convocablesOtrosEquipos.ts`
+// usa este orden para decidir qué categorías son inferiores a otras.
 export const CATEGORIAS = [
+  { valor: 'benjamin', etiqueta: 'Benjamín' },
   { valor: 'alevin', etiqueta: 'Alevín' },
   { valor: 'infantil', etiqueta: 'Infantil' },
   { valor: 'cadete', etiqueta: 'Cadete' },
   { valor: 'juvenil', etiqueta: 'Juvenil' },
   { valor: 'junior', etiqueta: 'Junior' },
   { valor: 'senior', etiqueta: 'Senior' },
+  { valor: 'primera_nacional', etiqueta: 'Primera Nacional' },
   { valor: 'superliga2', etiqueta: 'Super Liga 2' },
+  { valor: 'superliga1', etiqueta: 'Super Liga 1' },
 ] as const
+
+// Nombres de competición de los proveedores que no coinciden con el `valor`
+// de ninguna categoría una vez quitados espacios y género (feature #630): la
+// máxima categoría nacional es "SUPERLIGA FEMENINA" a secas, sin número.
+const ALIAS_CATEGORIA: Record<string, string> = {
+  superliga: 'superliga1',
+  primeradivisionnacional: 'primera_nacional',
+}
+
+/**
+ * Categoría del catálogo a partir del nombre de competición de un proveedor
+ * ya normalizado (sin acentos, en minúsculas, sin género ni espacios — ver
+ * `normalizarCategoria` de FMVBAdapter/RFEVBAdapter). Los `valor` con guion
+ * bajo (`primera_nacional`) se comparan sin él. `null` si no hay ninguna.
+ */
+export function categoriaDeClave(clave: string): string | null {
+  return ALIAS_CATEGORIA[clave] ?? CATEGORIAS.find((c) => c.valor.replace(/_/g, '') === clave)?.valor ?? null
+}
 
 export const GENEROS = [
   { valor: 'masculino', etiqueta: 'Masculino' },

@@ -3,7 +3,7 @@
 import { CalendarDays } from 'lucide-react'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import type { ConvocatoriaPartido, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
+import type { ConvocatoriaPartido, DeportistaOtroEquipo, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
 import ConvocatoriaPartidoEntrenador from './ConvocatoriaPartidoEntrenador'
 
 type ProximosPartidosEntrenadorProps = {
@@ -12,6 +12,8 @@ type ProximosPartidosEntrenadorProps = {
   /** Feature #546: Server Actions de la convocatoria (app/entrenador/actions.ts). Sin ellas, el detalle no la muestra. */
   onCargarConvocatoria?: (partidoId: string) => Promise<ConvocatoriaPartido | null>
   onGuardarConvocatoria?: (partidoId: string, personaIds: string[]) => Promise<ResultadoGuardarConvocatoria>
+  /** Feature #630: `onBuscarOtrosEquipos` de `ConvocatoriaPartidoEntrenador`. */
+  onBuscarOtrosEquiposConvocatoria?: (partidoId: string) => Promise<DeportistaOtroEquipo[] | null>
 }
 
 /** Filas visibles en la tarjeta (mockup); "Ver todas" muestra el calendario completo. */
@@ -34,7 +36,12 @@ const FILAS_VISIBLES = 2
  * Feature #546: en su lugar, el detalle de un partido futuro lleva la
  * convocatoria (`ConvocatoriaPartidoEntrenador`), también desde "Ver todas".
  */
-export default function ProximosPartidosEntrenador({ partidos, onCargarConvocatoria, onGuardarConvocatoria }: ProximosPartidosEntrenadorProps) {
+export default function ProximosPartidosEntrenador({
+  partidos,
+  onCargarConvocatoria,
+  onGuardarConvocatoria,
+  onBuscarOtrosEquiposConvocatoria,
+}: ProximosPartidosEntrenadorProps) {
   return (
     <CalendarioPartidosCard
       partidos={partidos}
@@ -51,6 +58,7 @@ export default function ProximosPartidosEntrenador({ partidos, onCargarConvocato
                 partidoId={partido.id}
                 onCargar={onCargarConvocatoria}
                 onGuardar={onGuardarConvocatoria}
+                onBuscarOtrosEquipos={onBuscarOtrosEquiposConvocatoria}
               />
             )
           : undefined

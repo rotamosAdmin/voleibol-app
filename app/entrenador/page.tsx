@@ -25,6 +25,7 @@ import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
 import {
   cargarAsistenciaEventoEntrenador,
   cargarConvocatoriaPartido,
+  cargarConvocablesOtrosEquipos,
   cargarDetalleEquipoEntrenador,
   cargarMiSemanaEntrenador,
   guardarConvocatoriaPartidoEntrenador,
@@ -409,6 +410,7 @@ export default async function PaginaEntrenador({
             pie={pieHoy}
             onCargarConvocatoria={cargarConvocatoriaPartido}
             onGuardarConvocatoria={guardarConvocatoriaPartidoEntrenador}
+            onBuscarOtrosEquiposConvocatoria={cargarConvocablesOtrosEquipos}
             entrenadores={entrenadores}
           />
           <BloqueEquiposEntrenador
@@ -430,6 +432,7 @@ export default async function PaginaEntrenador({
             partidos={dashboard.proximosPartidos}
             onCargarConvocatoria={cargarConvocatoriaPartido}
             onGuardarConvocatoria={guardarConvocatoriaPartidoEntrenador}
+            onBuscarOtrosEquiposConvocatoria={cargarConvocablesOtrosEquipos}
           />
           <div className="flex flex-1 flex-col [&>*]:flex-1">
             <UltimosResultadosEntrenador partidos={dashboard.proximosPartidos} />
