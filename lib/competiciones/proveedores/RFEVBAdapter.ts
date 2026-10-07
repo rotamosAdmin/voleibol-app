@@ -1,4 +1,4 @@
-import { CATEGORIAS } from '@/lib/clasificacionEquipos'
+import { categoriaDeClave } from '@/lib/clasificacionEquipos'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import type {
@@ -107,7 +107,7 @@ function normalizarCategoria(nombreCompeticion: string): string | null {
     .toLowerCase()
     .replace(/femenin[oa]|masculin[oa]/g, '')
     .replace(/\s+/g, '')
-  return CATEGORIAS.find((c) => c.valor === sinGenero)?.valor ?? null
+  return categoriaDeClave(sinGenero)
 }
 
 function normalizarGenero(nombreCompeticion: string): string | null {

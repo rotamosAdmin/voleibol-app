@@ -37,7 +37,7 @@ async function bloqueAsistenciaHijo(hijo: HijoFamilia, usuarioId: string, semana
     obtenerProximoEntrenamientoDeportista(equipoIds, usuarioId, hijo.id),
     obtenerProximoPartidoDeportista(equipoIds, usuarioId, hijo.id),
     obtenerMiSemanaDeportista(equipoIds, semana.inicio, usuarioId, hijo.id),
-    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, hijo.id),
+    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, hijo.id, { conConvocatoriasPuntuales: true }),
   ])
 
   return (

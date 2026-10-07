@@ -104,12 +104,17 @@ export async function registrarRespuestaAsistenciaDeportista(
       }
     }
 
+    // Feature #630: también responde quien está convocada puntualmente a
+    // un partido de otro equipo (fila en `convocatorias_partido`).
     const { rows: autorizacion } = await client.query(
       `select 1
          from eventos e
-         join equipo_deportistas ej on ej.equipo_id = e.equipo_id
-        where e.id = $1 and ej.persona_id = $2 and ej.fecha_baja is null
-        limit 1`,
+        where e.id = $1
+          and (exists (select 1 from equipo_deportistas ej
+                        where ej.equipo_id = e.equipo_id and ej.persona_id = $2 and ej.fecha_baja is null)
+               or exists (select 1 from partidos p
+                            join convocatorias_partido cp on cp.partido_id = p.id
+                           where p.evento_id = e.id and cp.deportista_id = $2))`,
       [eventoId, personaId]
     )
     if (autorizacion.length === 0) {

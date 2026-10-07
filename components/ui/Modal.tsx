@@ -43,7 +43,11 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm' }: Moda
         aria-modal="true"
         aria-label={titulo}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${ANCHO_CLASE[ancho]} rounded-lg border border-line bg-surface p-4 shadow-md`}
+        // Feature #630: con contenido más alto que la pantalla (p. ej. la
+        // convocatoria con deportistas de otros equipos) el panel se recortaba
+        // por arriba y por abajo sin forma de llegar al resto — ahora hace
+        // scroll dentro del hueco que deja el `p-4` del fondo.
+        className={`max-h-full w-full overflow-y-auto ${ANCHO_CLASE[ancho]} rounded-lg border border-line bg-surface p-4 shadow-md`}
       >
         {titulo && (
           <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink">{titulo}</h2>

@@ -1429,6 +1429,22 @@ por cada hijo cuando la familia tiene varios.
   (rojo) en la tarjeta "Próximo partido" y en el detalle, con la asistencia
   deshabilitada si está fuera. La asistencia del entrenador (resumen de hoy
   y detalle) cuenta solo a las convocadas. Sin notificaciones
+- Convocatoria puntual de otros equipos (feature #630): en la lista de la
+  convocatoria, "Buscar deportistas de otros equipos" muestra las
+  convocables — alta activa en otro equipo de la misma temporada, mismo
+  organizador (federado+nacional son una vía; ADS y adultos aparte),
+  categoría estrictamente inferior (Benjamín < Alevín < Infantil < Cadete <
+  Juvenil < Junior < Senior < Primera Nacional < Superliga 2 < Superliga 1),
+  y mismo género (un partido mixto admite cualquiera; una deportista de
+  equipo mixto solo va a partidos mixtos) — con su equipo y categoría y un
+  aviso si su equipo tiene partido o entrenamiento a esa hora (no impide
+  convocarla). El servidor rechaza a quien no cumple las reglas. No es una
+  segunda alta: la convocada ve el partido en Inicio, Próximos partidos,
+  Últimos resultados y Mi semana (Deportista y Familia; el Calendario solo
+  muestra entrenamientos) y responde "¿Asistirás?", pero no entra en la
+  plantilla, "Mi equipo", asistencia ni clasificación de ningún equipo. Sin
+  aviso al entrenador habitual. Al desconvocarla desaparece el partido y su
+  respuesta
 
 ---
 
@@ -1594,7 +1610,7 @@ temporada activa sin pasar por Temporadas:
   tiene equipo en esa temporada—, "Fichar como deportista" de la ficha de
   familia y la importación CSV) pasan por `darDeAltaEnEquipo()`, que rechaza
   un segundo equipo en la misma temporada. La convocatoria puntual a un
-  partido de otro equipo no es una segunda alta (feature #630, pendiente).
+  partido de otro equipo no es una segunda alta (feature #630).
 
 ### Ficha de familia
 

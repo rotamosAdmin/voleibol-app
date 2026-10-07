@@ -94,7 +94,7 @@ export default async function PaginaDeportista({
   const [dashboard, { dias: diasMiSemana }, partidosCalendario, temporadaNombre] = await Promise.all([
     obtenerDashboardDeportista(usuarioId, identidad.personaId),
     obtenerMiSemanaDeportista(equipoIds, inicioSemana, usuarioId),
-    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId),
+    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, undefined, { conConvocatoriasPuntuales: true }),
     obtenerNombreTemporadaActiva(usuarioId),
   ])
 

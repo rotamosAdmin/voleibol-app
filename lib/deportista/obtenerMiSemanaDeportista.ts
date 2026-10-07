@@ -60,7 +60,8 @@ export async function obtenerMiSemanaDeportista(
   const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha } = await obtenerEventosSemanaEquipos(
     equipoIds,
     inicioSemana,
-    usuarioId
+    usuarioId,
+    { personaDeportistaId }
   )
 
   const eventoIdsEntrenamiento = [...entrenamientosPorFecha.values()].flat().map((c) => c.eventoId).filter(Boolean) as string[]

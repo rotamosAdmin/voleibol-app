@@ -87,11 +87,16 @@ export async function obtenerResumenAsistenciaEntrenador(
     )
     const convocadasPorEvento = new Map(convocadas.map((c) => [c.evento_id, Number(c.total)]))
 
+    // Solo las respuestas de la plantilla del equipo, igual que el total:
+    // una convocada puntual de otro equipo (feature #630) también responde,
+    // pero no cuenta en la asistencia del equipo que la convoca.
     const { rows: respuestas } = await client.query<{ evento_id: string; estado: string; total: string }>(
-      `select evento_id, estado, count(*) as total
-         from asistencias_evento
-        where evento_id = any($1::uuid[])
-        group by evento_id, estado`,
+      `select a.evento_id, a.estado, count(*) as total
+         from asistencias_evento a
+         join eventos e on e.id = a.evento_id
+         join equipo_deportistas ed on ed.equipo_id = e.equipo_id and ed.persona_id = a.deportista_id and ed.fecha_baja is null
+        where a.evento_id = any($1::uuid[])
+        group by a.evento_id, a.estado`,
       [idsEventos]
     )
 

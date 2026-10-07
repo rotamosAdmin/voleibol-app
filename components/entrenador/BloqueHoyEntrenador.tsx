@@ -10,7 +10,7 @@ import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPa
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import MarcadorPartido from '@/components/deportista/MarcadorPartido'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import type { ConvocatoriaPartido, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
+import type { ConvocatoriaPartido, DeportistaOtroEquipo, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
 import ConvocatoriaPartidoEntrenador from './ConvocatoriaPartidoEntrenador'
 import AccionesPartidoEntrenador from './AccionesPartidoEntrenador'
 
@@ -64,6 +64,8 @@ type BloqueHoyEntrenadorProps = {
   /** Feature #599: Server Actions de la convocatoria (app/entrenador/actions.ts), para el detalle de un partido visitante. */
   onCargarConvocatoria?: (partidoId: string) => Promise<ConvocatoriaPartido | null>
   onGuardarConvocatoria?: (partidoId: string, personaIds: string[]) => Promise<ResultadoGuardarConvocatoria>
+  /** Feature #630: `onBuscarOtrosEquipos` de `ConvocatoriaPartidoEntrenador`. */
+  onBuscarOtrosEquiposConvocatoria?: (partidoId: string) => Promise<DeportistaOtroEquipo[] | null>
   /** Feature #599: `entrenadores_activos()`, para reasignar un partido visitante desde su detalle. */
   entrenadores?: { id: string; nombre: string }[]
 }
@@ -94,6 +96,7 @@ export default function BloqueHoyEntrenador({
   pie,
   onCargarConvocatoria,
   onGuardarConvocatoria,
+  onBuscarOtrosEquiposConvocatoria,
   entrenadores = [],
 }: BloqueHoyEntrenadorProps) {
   const router = useRouter()
@@ -196,6 +199,7 @@ export default function BloqueHoyEntrenador({
                     partidoId={partidoAbierto.id}
                     onCargar={onCargarConvocatoria}
                     onGuardar={onGuardarConvocatoria}
+                    onBuscarOtrosEquipos={onBuscarOtrosEquiposConvocatoria}
                   />
                 )}
                 {abierta?.reasignacion && (

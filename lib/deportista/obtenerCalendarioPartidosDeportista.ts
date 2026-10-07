@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
-import { sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
+import { sqlConvocadaEnPartido, sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
 export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   equipoId: string
@@ -40,15 +40,22 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  *
  * Feature #580: `personaDeportistaId`, mismo criterio que en
  * `obtenerProximoEntrenamientoDeportista`.
+ *
+ * Feature #630: con `conConvocatoriasPuntuales` (vistas de Deportista y
+ * Familia) se suman los partidos de otros equipos en cuya convocatoria está
+ * la deportista. Opcional porque el dashboard de Entrenador reutiliza esta
+ * función para los partidos de sus equipos, y ahí no aplica.
  */
 export async function obtenerCalendarioPartidosDeportista(
   equipoIds: string[],
   usuarioId: string,
-  personaDeportistaId?: string
+  personaDeportistaId?: string,
+  { conConvocatoriasPuntuales = false }: { conConvocatoriasPuntuales?: boolean } = {}
 ): Promise<PartidoCalendarioDeportista[]> {
   if (equipoIds.length === 0) return []
 
-  return conTransaccion((client) => consultarPartidosCalendario(client, 'equipo', equipoIds, usuarioId, personaDeportistaId), usuarioId)
+  const filtro = conConvocatoriasPuntuales ? 'equipoOConvocada' : 'equipo'
+  return conTransaccion((client) => consultarPartidosCalendario(client, filtro, equipoIds, usuarioId, personaDeportistaId), usuarioId)
 }
 
 /**
@@ -69,6 +76,7 @@ export async function obtenerPartidosCalendarioPorIds(
 
 const CONDICION_FILTRO = {
   equipo: 'e.equipo_id = any($1::uuid[])',
+  equipoOConvocada: `(e.equipo_id = any($1::uuid[]) or ${sqlConvocadaEnPartido('coalesce($3::uuid, (select persona_id from usuarios where id = $2))')})`,
   partido: 'p.id = any($1::uuid[])',
 } as const
 

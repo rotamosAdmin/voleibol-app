@@ -8,8 +8,10 @@ import { obtenerAsistenciaEventoEntrenador, type AsistenciaJugadora } from '@/li
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import {
   guardarConvocatoriaPartido,
+  obtenerConvocablesOtrosEquipos,
   obtenerConvocatoriaPartidoEntrenador,
   type ConvocatoriaPartido,
+  type DeportistaOtroEquipo,
   type ResultadoGuardarConvocatoria,
 } from '@/lib/entrenador/convocatoriaPartido'
 
@@ -48,6 +50,13 @@ export async function cargarConvocatoriaPartido(partidoId: string): Promise<Conv
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return null
   return obtenerConvocatoriaPartidoEntrenador(usuarioId, partidoId)
+}
+
+/** Deportistas de otros equipos convocables al partido — `onBuscarOtrosEquipos` de `ConvocatoriaPartidoEntrenador` (feature #630). */
+export async function cargarConvocablesOtrosEquipos(partidoId: string): Promise<DeportistaOtroEquipo[] | null> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return null
+  return obtenerConvocablesOtrosEquipos(usuarioId, partidoId)
 }
 
 /** Genera o edita la convocatoria de un partido — `onGuardar` de `ConvocatoriaPartidoEntrenador` (feature #546). */

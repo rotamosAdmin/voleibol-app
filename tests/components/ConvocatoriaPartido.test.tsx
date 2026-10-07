@@ -4,7 +4,7 @@ import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidos
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import type { ConvocatoriaPartido } from '@/lib/entrenador/convocatoriaPartido'
+import type { ConvocatoriaPartido, DeportistaOtroEquipo } from '@/lib/entrenador/convocatoriaPartido'
 
 // Feature #546: convocatoria de partido (Entrenador y Deportista).
 
@@ -49,6 +49,7 @@ const SIN_CONVOCATORIA: ConvocatoriaPartido = {
     { personaId: 'bea', nombre: 'Bea', convocada: false, respuesta: 'rechazado' },
     { personaId: 'carla', nombre: 'Carla', convocada: false, respuesta: null },
   ],
+  otrosEquipos: [],
 }
 
 describe('ConvocatoriaPartidoEntrenador (desde Próximos partidos)', () => {
@@ -59,6 +60,7 @@ describe('ConvocatoriaPartidoEntrenador (desde Próximos partidos)', () => {
       .mockResolvedValueOnce({
         generada: true,
         deportistas: SIN_CONVOCATORIA.deportistas.map((d) => ({ ...d, convocada: d.personaId !== 'bea' })),
+        otrosEquipos: [],
       })
     const onGuardar = vi.fn().mockResolvedValue({ ok: true })
     render(<ProximosPartidosEntrenador partidos={[partido()]} onCargarConvocatoria={onCargar} onGuardarConvocatoria={onGuardar} />)
@@ -98,6 +100,80 @@ describe('ConvocatoriaPartidoEntrenador (desde Próximos partidos)', () => {
     fireEvent.click(screen.getByText('Cadete Negro vs Leganés'))
 
     expect(screen.queryByText('Convocatoria')).not.toBeInTheDocument()
+  })
+})
+
+describe('ConvocatoriaPartidoEntrenador · deportistas de otros equipos (feature #630)', () => {
+  const CONVOCABLES: DeportistaOtroEquipo[] = [
+    { personaId: 'irene', nombre: 'Irene', convocada: false, respuesta: null, equipoNombre: 'Infantil Verde', categoria: 'infantil', solape: 'partido' },
+    { personaId: 'lucia', nombre: 'Lucía', convocada: false, respuesta: null, equipoNombre: 'Infantil Blanco', categoria: 'infantil', solape: null },
+  ]
+
+  it('busca en otros equipos, muestra equipo, categoría y aviso de solape, y guarda a la marcada', async () => {
+    const onCargar = vi.fn().mockResolvedValue(SIN_CONVOCATORIA)
+    const onGuardar = vi.fn().mockResolvedValue({ ok: true })
+    const onBuscar = vi.fn().mockResolvedValue(CONVOCABLES)
+    render(
+      <ProximosPartidosEntrenador
+        partidos={[partido()]}
+        onCargarConvocatoria={onCargar}
+        onGuardarConvocatoria={onGuardar}
+        onBuscarOtrosEquiposConvocatoria={onBuscar}
+      />
+    )
+
+    fireEvent.click(screen.getByText('Cadete Negro vs Leganés'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Generar convocatoria' }))
+    expect(screen.queryByText('De otros equipos')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Buscar deportistas de otros equipos' }))
+
+    expect(await screen.findByText('De otros equipos')).toBeInTheDocument()
+    expect(onBuscar).toHaveBeenCalledWith('p1')
+    expect(screen.getByText('Infantil Verde · Infantil')).toBeInTheDocument()
+    expect(screen.getByText('Tiene partido con su equipo a esa hora')).toBeInTheDocument()
+
+    // El aviso no impide convocarla.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Irene/ }))
+    expect(screen.getByText('1 de 3 en convocatoria (+1 de otros equipos)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(onGuardar).toHaveBeenCalledWith('p1', ['ana', 'irene']))
+  })
+
+  it('las ya convocadas de otros equipos salen marcadas aunque no se busque', async () => {
+    const onCargar = vi.fn().mockResolvedValue({
+      generada: true,
+      deportistas: SIN_CONVOCATORIA.deportistas,
+      otrosEquipos: [{ ...CONVOCABLES[1], convocada: true, respuesta: 'confirmado', solape: null }],
+    } satisfies ConvocatoriaPartido)
+    render(<ProximosPartidosEntrenador partidos={[partido()]} onCargarConvocatoria={onCargar} onGuardarConvocatoria={vi.fn()} />)
+
+    fireEvent.click(screen.getByText('Cadete Negro vs Leganés'))
+    expect(await screen.findByText('1 de 3 deportistas en convocatoria (+1 de otros equipos).')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar convocatoria' }))
+
+    expect(screen.getByRole('checkbox', { name: /Lucía/ })).toBeChecked()
+    expect(screen.getByText('Infantil Blanco · Infantil')).toBeInTheDocument()
+    // Sin la Server Action no se ofrece buscar.
+    expect(screen.queryByRole('checkbox', { name: 'Buscar deportistas de otros equipos' })).not.toBeInTheDocument()
+  })
+
+  it('sin convocables muestra el estado vacío', async () => {
+    render(
+      <ProximosPartidosEntrenador
+        partidos={[partido()]}
+        onCargarConvocatoria={vi.fn().mockResolvedValue(SIN_CONVOCATORIA)}
+        onGuardarConvocatoria={vi.fn()}
+        onBuscarOtrosEquiposConvocatoria={vi.fn().mockResolvedValue([])}
+      />
+    )
+
+    fireEvent.click(screen.getByText('Cadete Negro vs Leganés'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Generar convocatoria' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Buscar deportistas de otros equipos' }))
+
+    expect(await screen.findByText('Sin deportistas convocables')).toBeInTheDocument()
   })
 })
 
