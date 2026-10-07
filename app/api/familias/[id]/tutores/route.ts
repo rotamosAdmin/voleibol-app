@@ -91,7 +91,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
           const { rows: emailAdmin } = await client.query(
             `select 1 from usuarios u
                join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'
-              where u.email ilike $1`,
+              where lower(u.email) = lower($1)`,
             [emailTrim]
           )
           if (emailAdmin.length > 0) {
@@ -100,11 +100,11 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         }
 
         const { rows: existentes } = await client.query(
-          `select 1 from personas where nombre ilike $1
+          `select 1 from personas where lower(nombre) = lower($1)
            union all
-           select 1 from usuarios where $2::text is not null and email ilike $2
+           select 1 from usuarios where $2::text is not null and lower(email) = lower($2)
            union all
-           select 1 from usuarios where $3::text is not null and username ilike $3
+           select 1 from usuarios where $3::text is not null and lower(username) = lower($3)
            limit 1`,
           [nombreTrim, emailTrim, usernameTrim]
         )

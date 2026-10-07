@@ -195,7 +195,7 @@ describe('POST /api/entrenadores', () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
       // mismo email con mayúsculas distintas: la comprobación es
-      // case-insensitive (`ilike`)
+      // case-insensitive (`lower() = lower()`)
       body: { nombre: `Entrenador de prueba ${randomUUID()}`, email: emailRepetido.toUpperCase() },
     })
 
@@ -234,12 +234,30 @@ describe('POST /api/entrenadores', () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
       // mismo nombre, con mayúsculas/espacios distintos: la comprobación es
-      // case-insensitive (`ilike`) y recorta espacios (`.trim()`)
+      // case-insensitive (`lower() = lower()`) y recorta espacios (`.trim()`)
       body: { nombre: `  ${nombreRepetido.toUpperCase()}  `, email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(400)
     const cuerpo = await response.json()
     expect(cuerpo.error).toMatch(/ya existe/i)
+  })
+
+  // Bugfix #651: `_` no es comodín — `a_b@…` no es un duplicado de `a.b@…`
+  // (con `ilike` la invitación se rechazaba), ni lo es un nombre con `_`.
+  it('un email o nombre con `_` no se toma por duplicado del que coincidiría con el patrón', async () => {
+    const sufijo = randomUUID()
+    limpieza.usuario(await crearPerfilDePrueba(`comodin.${sufijo}@test.local`, { nombre: `Comodin.${sufijo}` }))
+
+    const email = `comodin_${sufijo}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Comodin_${sufijo}`, email },
+    })
+
+    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    expect(response.status).toBe(200)
+    expect(perfil).not.toBeNull()
   })
 })

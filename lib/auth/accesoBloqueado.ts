@@ -55,7 +55,7 @@ export async function comprobarAccesoBloqueadoPorEmail(email: string): Promise<b
 
   return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; activo: boolean }>(
-      'select id, activo from usuarios where email ilike $1 limit 1',
+      'select id, activo from usuarios where lower(email) = lower($1) limit 1',
       [trimmed]
     )
     const perfil = rows[0]

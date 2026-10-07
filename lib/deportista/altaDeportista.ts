@@ -61,9 +61,9 @@ export function validarAltaDeportista(
 
 export async function existeCuentaConCredenciales(client: PoolClient, emailTrim: string | null, usernameTrim: string | null) {
   const { rows } = await client.query(
-    `select 1 from usuarios where $1::text is not null and email ilike $1
+    `select 1 from usuarios where $1::text is not null and lower(email) = lower($1)
      union all
-     select 1 from usuarios where $2::text is not null and username ilike $2
+     select 1 from usuarios where $2::text is not null and lower(username) = lower($2)
      limit 1`,
     [emailTrim, usernameTrim]
   )
@@ -82,7 +82,7 @@ export async function insertarDeportista(
   | { error: string; personaId: null; nuevoUsuarioId: null; requiereInvitacion: false }
   | { error: null; personaId: string; nuevoUsuarioId: string | null; requiereInvitacion: boolean }
 > {
-  const { rows: existentes } = await client.query('select 1 from personas where nombre ilike $1 limit 1', [alta.nombre])
+  const { rows: existentes } = await client.query('select 1 from personas where lower(nombre) = lower($1) limit 1', [alta.nombre])
   if (existentes.length > 0 || (await existeCuentaConCredenciales(client, alta.emailTrim, alta.usernameTrim))) {
     return { error: ERROR_DUPLICADO, personaId: null, nuevoUsuarioId: null, requiereInvitacion: false }
   }

@@ -714,8 +714,10 @@ contenido del `page.tsx`), lo que permitió quitar el `useEffect` con
 issue #180):** `POST /api/entrenadores` deja de llamar a
 `supabaseAdmin.auth.admin.inviteUserByEmail()`. En la misma transacción que
 comprueba `es_admin()` (techdebt #151), comprueba ahora también que ni el
-nombre ni el email estén ya en uso (`where nombre ilike $1 or email ilike
-$2`, mismo mensaje genérico para ambos casos) e inserta directamente el
+nombre ni el email estén ya en uso (`where lower(nombre) = lower($1) or
+lower(email) = lower($2)`, mismo mensaje genérico para ambos casos — antes
+`ilike`, sustituido en el bugfix #651 en todas las búsquedas por email,
+usuario o nombre porque `_`/`%` actuaban como comodines) e inserta directamente el
 perfil (`insert into perfiles (nombre, email) ...`, sin `password_hash` —
 `rol`/`activo` toman su valor por defecto); si la comprobación previa deja
 pasar una carrera, el índice único `perfiles_email_unico` (sobre

@@ -92,6 +92,23 @@ describe('POST /api/deportistas', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
+  // Bugfix #651: `_` no es comodín — `a_b@…` no es un duplicado de `a.b@…`.
+  it('un email con `_` no se toma por duplicado del que coincidiría con el patrón', async () => {
+    const sufijo = randomUUID()
+    limpieza.usuario(await crearPerfilDePrueba(`comodin.deportista.${sufijo}@test.local`, { rol: 'deportista' }))
+
+    const email = `comodin_deportista_${sufijo}@test.local`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${sufijo}`, email },
+    })
+
+    const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    expect(response.status).toBe(200)
+    expect(perfil).not.toBeNull()
+  })
+
   it('un entrenador (no admin) no puede invitar', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',

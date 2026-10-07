@@ -20,9 +20,12 @@ export async function enviarEnlaceRecuperacion(email: string): Promise<void> {
   const trimmed = email.trim()
   if (!trimmed) return
 
+  // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651): `_`/`%` del
+  // email escrito serían comodines y el token de otra cuenta se enviaría a
+  // la dirección escrita (`to: trimmed`), no a la del perfil encontrado.
   const perfilId = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string }>(
-      'select id from usuarios where email ilike $1 limit 1',
+      'select id from usuarios where lower(email) = lower($1) limit 1',
       [trimmed]
     )
     return rows[0]?.id ?? null

@@ -198,6 +198,39 @@ describe('iniciarSesion', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
   })
+
+  // Bugfix #651: el identificador se compara sin mayúsculas pero literal —
+  // `_`/`%` no son comodines (antes `ilike`).
+  it('el email con otras mayúsculas sigue entrando', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(email.toUpperCase(), PASSWORD_CORRECTA))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(1)
+  })
+
+  it('un email con `_` o `%` como comodín no entra en la cuenta que coincidiría con el patrón', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    for (const patron of [email.replace('-', '_'), `${email.slice(0, 20)}%`]) {
+      const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(patron, PASSWORD_CORRECTA))
+      expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+    }
+    expect(await contarSesiones(id)).toBe(0)
+  })
+
+  it('un nombre de usuario con `_` como comodín no entra en la cuenta que coincidiría con el patrón', async () => {
+    const username = `usuario-${randomUUID()}`
+    const { id } = await crearPerfilConUsername(username)
+
+    const resultado = await almacenCookiePeticion.run('', () =>
+      iniciarSesion(username.replace('-', '_'), CONTRASENA_INICIAL_POR_DEFECTO)
+    )
+
+    expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+    expect(await contarSesiones(id)).toBe(0)
+  })
 })
 
 // Issue #502: pantalla obligatoria tras el primer login de una cuenta
@@ -289,6 +322,26 @@ describe('solicitarRecuperacion', () => {
     await solicitarRecuperacion(`no-existe-${randomUUID()}@test.local`)
 
     expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  // Bugfix #651: con `ilike`, `iniciar_sesion-…` encontraba la cuenta
+  // `iniciar-sesion-…` y le enviaba el token de esa cuenta a la dirección
+  // escrita — toma de cuenta.
+  it('un email con `_` o `%` como comodín no envía el enlace de otra cuenta', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await solicitarRecuperacion(email.replace('-', '_'))
+    await solicitarRecuperacion(`${email.slice(0, 20)}%`)
+
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('el email con otras mayúsculas sigue recibiendo el enlace', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await solicitarRecuperacion(email.toUpperCase())
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
   })
 })
 

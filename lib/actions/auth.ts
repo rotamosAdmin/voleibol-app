@@ -36,7 +36,7 @@ export async function iniciarSesion(
   // public/Mocks/Login/Login.png) — se prueban ambas columnas a la vez.
   const perfil = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
-      'select id, password_hash from usuarios where email ilike $1 or username ilike $1 limit 1',
+      'select id, password_hash from usuarios where lower(email) = lower($1) or lower(username) = lower($1) limit 1',
       [identificador.trim()]
     )
     return rows[0] ?? null
