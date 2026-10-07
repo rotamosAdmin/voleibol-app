@@ -33,4 +33,12 @@ describe('FilterBar', () => {
     render(<FilterBar filtros={FILTROS} valores={{}} onCambiar={() => {}} resultados={7} />)
     expect(screen.getByText('7 resultados')).toBeInTheDocument()
   })
+
+  it('con `inicio` (feature #636), pinta esos controles en la misma barra, antes de los filtros', () => {
+    render(<FilterBar inicio={<button type="button">Semana</button>} filtros={FILTROS} valores={{}} onCambiar={() => {}} resultados={2} />)
+    const boton = screen.getByRole('button', { name: 'Semana' })
+    const select = screen.getByRole('combobox')
+    expect(boton.compareDocumentPosition(select) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('2 resultados')).toBeInTheDocument()
+  })
 })

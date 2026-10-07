@@ -772,27 +772,32 @@ componentes canónicos de Administración con el mismo patrón que
 `PartidosDeTemporada`/`OperacionesExplorer`. De arriba abajo:
 
 * `PageHeader` "Partidos".
-* Fila con `SegmentTabs` (Semana/Mes/Temporada, píldora) a la izquierda y,
-  a la derecha, el selector `‹ Hoy ›` del Cuadrante
-  (`SelectorSemanaCuadrante`/`WeekSelector`). En "Mes" las flechas avanzan
+* Una sola `FilterBar` (feature #636, prop `inicio`): a la izquierda,
+  `SegmentTabs` (Semana/Mes/Temporada, píldora) y a su lado el selector
+  `‹ Hoy ›` del Cuadrante (`SelectorSemanaCuadrante`/`WeekSelector`); a la
+  derecha, los filtros Equipo, Jornada, Sede (Todos/Local/Visitante) y
+  Entrenador (Todos/Sin asignar/cada responsable) y el contador. Si no cabe
+  en una línea, se reparte en varias (en móvil, apilado). En "Mes" las flechas avanzan
   un mes (prop `unidad="Mes"` de `WeekSelector`, solo cambia su nombre
   accesible). En "Temporada" no hay flechas: se muestra
   "Temporada {nombre}" en Inter.
-* `FilterBar` con Equipo y Jornada. Se ordena pulsando las cabeceras Fecha,
+* Se ordena pulsando las cabeceras Fecha,
   Partido (por equipo) y Competición de la tabla (`DataTable#ordenExterno`:
   el orden va en la URL junto a los filtros). Sin selector de orden aparte,
   por decisión de la usuaria: en móvil (`DataCard`, sin cabeceras) se
   mantiene el orden elegido, por defecto fecha ascendente.
 * `DataTable` en escritorio:
   * columnas Fecha (día + hora debajo), Partido (equipo vs rival + jornada),
-    Competición (`etiquetaCompeticion`), Lugar, Resultado
+    Competición (`etiquetaCompeticion`), Lugar, Entrenador (responsable
+    del partido, "Sin asignar" en `text-text-secondary`; feature #636), Resultado
     (`MarcadorPartido`) y Estado (`StatusBadge`);
   * acciones: `RefreshCw` "Actualizar resultado" (mismas condiciones que
     "Hoy en el club", #620, pero también en partidos de días anteriores
     que siguen sin resultado) y `Eye` "Ver detalle", que abre el detalle de
     partido de Deportista como en "Hoy en el club" (#615);
   * en móvil, `DataCard` compacta con iniciales del rival, fecha · hora ·
-    jornada, y resultado (`Trophy`), lugar (`MapPin`) y competición
+    jornada, y resultado (`Trophy`), lugar (`MapPin`), entrenador (`User`,
+    feature #636) y competición
     (`Layers`, mismo icono que "Categoría" en el detalle de partido).
 * Sin partidos, o sin temporada activa en "Temporada": `EmptyState` con
   `VolleyballIcon`.
@@ -912,6 +917,11 @@ Incluye:
 * Filtros
 * Ordenación
 * Contador de resultados
+
+Prop `inicio` (feature #636): controles que van en la misma barra, a la
+izquierda de los filtros; los filtros y el contador se agrupan entonces a
+la derecha. Primer uso: Partidos (intervalo + `‹ Hoy ›`), para no gastar
+una fila aparte. Sin ella, la barra queda como siempre.
 
 ---
 

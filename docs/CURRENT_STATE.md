@@ -1146,14 +1146,21 @@ partido sigue en la ficha de la temporada.
   - o de los equipos de la temporada activa.
 - Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
   intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
-- Filtros de equipo y jornada, y orden por fecha, equipo o competición
+- Filtros de equipo, jornada, sede (local/visitante) y entrenador
+  responsable ("Sin asignar" incluido; feature #636), y orden por fecha, equipo o competición
   (ascendente/descendente), pulsando la cabecera de la columna. En móvil,
   sin cabeceras, se mantiene el orden elegido (por defecto, fecha
   ascendente). Se aplican en el navegador y se guardan en la URL,
   así se conservan al cambiar de semana o de intervalo.
 - Cada partido muestra fecha, equipo vs rival, jornada, grupo de
   competición (`etiquetaCompeticion`, o el texto libre `partidos.competicion`
-  si no tiene competición enlazada), lugar, resultado en sets y estado.
+  si no tiene competición enlazada), lugar, entrenador responsable (el
+  reasignado si lo hay, si no el asignado; feature #636), resultado en
+  sets y estado.
+- Feature #636: el intervalo, el selector `‹ Hoy ›` y los filtros van en
+  una sola barra (`FilterBar` con `inicio`): en escritorio ancho, todo en
+  una línea; si no cabe, se reparte en varias. Reasignar el entrenador
+  sigue en la ficha de la temporada.
 - Detalle del partido igual que en "Hoy en el club" (#615). "Actualizar
   resultado" (`RefreshCw`) con la misma Server Action que allí (#620):
   partido ya empezado (de hoy o de un día anterior, p. ej. jugado el fin de

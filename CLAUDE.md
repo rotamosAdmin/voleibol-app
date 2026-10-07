@@ -228,6 +228,10 @@ del equipo y en `DetalleMiEquipoModal`; y `lib/ordenPlantilla.ts`, orden de
 la plantilla por dorsal/nombre/alta compartido por ambos (la ficha del
 equipo pasa a `DataTable` con `ordenExterno`).
 
+Y, desde la feature #636 (filtros de Partidos): la prop `inicio` de
+`FilterBar` (controles a la izquierda de los filtros en la misma barra —
+intervalo y `‹ Hoy ›` en `/admin/partidos`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

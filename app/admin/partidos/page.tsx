@@ -6,7 +6,7 @@ import { ORDENES_PARTIDOS, resolverIntervaloPartidos, textoIntervaloPartidos, ty
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import PartidosExplorer from './PartidosExplorer'
 
-type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; orden?: string }
+type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string; orden?: string }
 
 /**
  * Pantalla de Partidos de Administración (feature #632): todos los partidos
@@ -23,11 +23,13 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const intervalo = resolverIntervaloPartidos(sp.intervalo, sp.inicio, hoy)
 
-  const { partidos, equipos, temporada, error } = await obtenerPartidosAdmin(
+  const { partidos, equipos, entrenadores, temporada, error } = await obtenerPartidosAdmin(
     usuarioId,
     intervalo.intervalo === 'temporada' ? 'temporada' : { desde: intervalo.inicio, hasta: intervalo.fin }
   )
 
+  // Feature #636: solo "local"/"visitante"; cualquier otro valor, todos.
+  const sede = sp.sede === 'local' || sp.sede === 'visitante' ? sp.sede : 'todos'
   const orden: OrdenPartidos = ORDENES_PARTIDOS.includes(sp.orden as OrdenPartidos) ? (sp.orden as OrdenPartidos) : 'fecha-asc'
 
   return (
@@ -42,6 +44,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         key={intervalo.intervalo === 'temporada' ? 'temporada' : `${intervalo.intervalo}-${intervalo.inicio}`}
         partidos={partidos}
         equipos={equipos}
+        entrenadores={entrenadores}
         intervalo={intervalo.intervalo}
         navegacion={
           intervalo.intervalo === 'temporada'
@@ -49,7 +52,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
             : { rangoTexto: textoIntervaloPartidos(intervalo), inicioAnterior: intervalo.inicioAnterior, inicioSiguiente: intervalo.inicioSiguiente }
         }
         temporadaNombre={temporada?.nombre ?? null}
-        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', orden }}
+        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: sp.entrenador || 'todos', orden }}
       />
     </div>
   )
