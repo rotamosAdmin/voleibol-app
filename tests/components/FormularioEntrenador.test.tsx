@@ -52,6 +52,26 @@ describe('FormularioEntrenador', () => {
     expect(routerRefresh).toHaveBeenCalled()
   })
 
+  it('con método "Usuario", el mensaje de éxito es el de contraseña inicial, no el de email (bugfix #645)', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+    render(<FormularioEntrenador />)
+
+    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.click(screen.getByRole('button', { name: 'Usuario' }))
+    await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
+    await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
+
+    expect(await screen.findByText(/Cuenta creada con la contraseña inicial/)).toBeInTheDocument()
+    expect(screen.queryByText(/Recibirá un email/)).not.toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/entrenadores',
+      expect.objectContaining({
+        body: JSON.stringify({ nombre: 'Ana Ruiz', metodo: 'usuario', email: '', username: 'ana.ruiz', rol: 'entrenador' }),
+      })
+    )
+  })
+
   it.each([
     ['Administrador', 'admin', /Invitar administrador/],
     ['Secretaría', 'secretaria', /Invitar secretario\/a/],

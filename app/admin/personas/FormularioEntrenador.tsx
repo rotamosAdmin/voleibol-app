@@ -32,7 +32,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
   const [username, setUsername] = useState('')
   const [rol, setRol] = useState<RolAlta>('entrenador')
   const [error, setError] = useState<string | null>(null)
-  const [exito, setExito] = useState(false)
+  const [exito, setExito] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
@@ -45,7 +45,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
     }
 
     setError(null)
-    setExito(false)
+    setExito(null)
     setGuardando(true)
 
     const respuesta = await fetch('/api/entrenadores', {
@@ -62,12 +62,17 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
       return
     }
 
+    // El texto se fija aquí, antes de reiniciar `metodo` (bugfix #645).
+    setExito(
+      metodo === 'usuario'
+        ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+        : 'Invitación enviada. Recibirá un email para crear su contraseña.'
+    )
     setNombre('')
     setEmail('')
     setUsername('')
     setMetodo('email')
     setRol('entrenador')
-    setExito(true)
     router.refresh()
   }
 
@@ -111,13 +116,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
       )}
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
-      {exito && (
-        <p className="text-sm font-body text-success">
-          {metodo === 'usuario'
-            ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
-            : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
-        </p>
-      )}
+      {exito && <p className="text-sm font-body text-success">{exito}</p>}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
         {guardando ? 'Guardando…' : `Invitar ${ETIQUETA_ROL[rol]}`}
