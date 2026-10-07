@@ -37,8 +37,10 @@ export async function GET(request: NextRequest) {
     )
     if (porGoogleId[0]) return porGoogleId[0]
 
+    // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651): con
+    // comodines, una cuenta de Google `ana_perez@…` se vincularía a `ana.perez@…`.
     const { rows: vinculado } = await client.query<{ id: string; activo: boolean }>(
-      'update usuarios set google_id = $1 where google_id is null and email ilike $2 returning id, activo',
+      'update usuarios set google_id = $1 where google_id is null and lower(email) = lower($2) returning id, activo',
       [perfil.sub, emailGoogle]
     )
     return vinculado[0] ?? null

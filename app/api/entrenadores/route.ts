@@ -73,11 +73,11 @@ export async function POST(peticion: Request) {
       if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
 
       const { rows: existentes } = await client.query(
-        `select 1 from personas where nombre ilike $1
+        `select 1 from personas where lower(nombre) = lower($1)
          union all
-         select 1 from usuarios where $2::text is not null and email ilike $2
+         select 1 from usuarios where $2::text is not null and lower(email) = lower($2)
          union all
-         select 1 from usuarios where $3::text is not null and username ilike $3
+         select 1 from usuarios where $3::text is not null and lower(username) = lower($3)
          limit 1`,
         [nombreTrim, emailTrim, usernameTrim]
       )

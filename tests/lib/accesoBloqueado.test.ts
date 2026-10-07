@@ -104,4 +104,20 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
     const bloqueado = await comprobarAccesoBloqueadoPorEmail(`no-existe-${randomUUID()}@test.local`)
     expect(bloqueado).toBe(false)
   })
+
+  // Bugfix #651: `_` no es comodín — no encuentra el perfil inactivo
+  // `inactivo-comodin-…` ni audita un intento a su nombre.
+  it('un email con `_` como comodín no encuentra el perfil que coincidiría con el patrón', async () => {
+    const { userId, email } = await crearUsuarioInactivo('inactivo-comodin')
+
+    const bloqueado = await comprobarAccesoBloqueadoPorEmail(email.replace('-', '_'))
+
+    expect(bloqueado).toBe(false)
+    const { data: intento } = await admin
+      .from('historial_intentos_acceso_bloqueado')
+      .select('tipo')
+      .eq('usuario_id', userId)
+      .maybeSingle()
+    expect(intento).toBeNull()
+  })
 })
