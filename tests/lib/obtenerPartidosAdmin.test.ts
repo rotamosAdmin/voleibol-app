@@ -41,7 +41,7 @@ async function crearPartido(
 
 describe('obtenerPartidosAdmin (feature #632)', () => {
   it('sin usuarioId, no consulta nada', async () => {
-    expect(await obtenerPartidosAdmin(undefined, SEMANA)).toEqual({ partidos: [], equipos: [], temporada: null, error: null })
+    expect(await obtenerPartidosAdmin(undefined, SEMANA)).toEqual({ partidos: [], equipos: [], entrenadores: [], temporada: null, error: null })
   })
 
   it('un entrenador no puede consultarla', async () => {
@@ -152,5 +152,31 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const { equipos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
 
     expect(equipos).toContainEqual({ id, nombre })
+  })
+
+  it('entrenador responsable (feature #636): el reasignado si lo hay, si no el asignado; null sin ninguno; y opciones del filtro', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const { data: nombres } = await admin.rpc('nombres_usuarios', { p_ids: [idPrincipal, idSecundario] })
+    const nombre = new Map((nombres as { id: string; nombre: string }[]).map((n) => [n.id, n.nombre]))
+    const { id: equipoId } = await crearEquipoDePrueba()
+
+    const asignado = await crearPartido(equipoId, construirFechaHora('2031-10-07', '18:00'), { entrenador_id: idPrincipal })
+    const reasignado = await crearPartido(equipoId, construirFechaHora('2031-10-08', '18:00'), {
+      entrenador_id: idPrincipal,
+      entrenador_real_id: idSecundario,
+    })
+    const sinEntrenador = await crearPartido(equipoId, construirFechaHora('2031-10-09', '18:00'))
+
+    const { partidos, entrenadores } = await obtenerPartidosAdmin(idAdmin, SEMANA)
+    const porId = new Map(partidos.map((p) => [p.id, p]))
+
+    expect(porId.get(asignado)).toMatchObject({ entrenadorId: idPrincipal, entrenadorNombre: nombre.get(idPrincipal) })
+    expect(porId.get(reasignado)).toMatchObject({ entrenadorId: idSecundario, entrenadorNombre: nombre.get(idSecundario) })
+    expect(porId.get(sinEntrenador)).toMatchObject({ entrenadorId: null, entrenadorNombre: null })
+    expect(entrenadores).toContainEqual({ id: idPrincipal, nombre: nombre.get(idPrincipal) })
+    expect(entrenadores).toContainEqual({ id: idSecundario, nombre: nombre.get(idSecundario) })
+    expect(entrenadores.map((e) => e.nombre)).toEqual([...entrenadores.map((e) => e.nombre)].sort((a, b) => a.localeCompare(b, 'es')))
   })
 })

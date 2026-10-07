@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, Layers, MapPin, RefreshCw, Trophy } from 'lucide-react'
+import { Eye, Layers, MapPin, RefreshCw, Trophy, User } from 'lucide-react'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
 import DataTable, { type DataTableColumna, type DataTableOrden } from '@/components/ui/DataTable'
@@ -17,11 +17,17 @@ import MarcadorPartido from '@/components/deportista/MarcadorPartido'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 import type { IntervaloPartidos, OrdenPartidos } from '@/lib/partidos/intervaloPartidos'
-import type { EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 
 const TODOS = 'todos'
+
+/** Valor del filtro "Entrenador" para los partidos sin responsable (feature #636). */
+const SIN_ENTRENADOR = 'sin-asignar'
+
+/** Filtros de la `FilterBar` que viajan en la URL con su mismo nombre, en este orden (el orden, aparte). */
+const FILTROS_URL = ['equipo', 'jornada', 'sede', 'entrenador'] as const
 
 const ORDEN_POR_DEFECTO: OrdenPartidos = 'fecha-asc'
 
@@ -49,12 +55,14 @@ const OPCIONES_INTERVALO: { id: IntervaloPartidos; etiqueta: string }[] = [
 type PartidosExplorerProps = {
   partidos: PartidoAdmin[]
   equipos: EquipoFiltroPartidos[]
+  /** Opciones del filtro "Entrenador" (feature #636). */
+  entrenadores: EntrenadorFiltroPartidos[]
   intervalo: IntervaloPartidos
   /** Semana/mes: texto del selector `‹ Hoy ›` e inicio (YYYY-MM-DD) del intervalo anterior/siguiente. Temporada: `null`. */
   navegacion: { rangoTexto: string; inicioAnterior: string; inicioSiguiente: string } | null
   /** Nombre de la temporada activa (intervalo "Temporada"), `null` si no hay ninguna. */
   temporadaNombre: string | null
-  filtrosIniciales: { equipo: string; jornada: string; orden: OrdenPartidos }
+  filtrosIniciales: { equipo: string; jornada: string; sede: string; entrenador: string; orden: OrdenPartidos }
 }
 
 function compararTexto(a: string, b: string): number {
@@ -82,6 +90,19 @@ function horaTexto(fechaHora: string): string {
   return new Date(fechaHora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 }
 
+function entrenadorTexto(partido: PartidoAdmin): string {
+  return partido.entrenadorNombre ?? 'Sin asignar'
+}
+
+function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): boolean {
+  return (
+    (filtros.equipo === TODOS || p.equipoId === filtros.equipo) &&
+    (filtros.jornada === TODOS || p.jornada === filtros.jornada) &&
+    (filtros.sede === TODOS || p.esLocal === (filtros.sede === 'local')) &&
+    (filtros.entrenador === TODOS || (p.entrenadorId ?? SIN_ENTRENADOR) === filtros.entrenador)
+  )
+}
+
 function sedeTexto(partido: PartidoAdmin): string {
   return textoLugarPartido(partido) ?? 'Visitante'
 }
@@ -100,7 +121,8 @@ function tonoDataCard(estado: string): 'exito' | 'advertencia' | 'error' | 'neut
  *
  * El intervalo va en la URL y lo resuelve el servidor (`?intervalo=…&inicio=…`,
  * como el `?inicio=` del Cuadrante); cambiarlo vuelve a cargar los datos.
- * Equipo y jornada se filtran aquí. Ellos y el orden se guardan en la URL
+ * Equipo, jornada, sede (local/visitante) y entrenador responsable
+ * (feature #636) se filtran aquí. Ellos y el orden se guardan en la URL
  * (`history.replaceState`, sin recargar), así se conservan al cambiar de
  * semana, mes o intervalo.
  *
@@ -111,8 +133,12 @@ function tonoDataCard(estado: string): 'exito' | 'advertencia' | 'error' | 'neut
  * en escritorio, por defecto fecha ascendente. El detalle de cada partido es el de
  * Deportista, como en "Hoy en el club" (#615). "Actualizar resultado" usa la
  * misma condición y la misma Server Action que allí (#620).
+ *
+ * Feature #636: el intervalo y el selector `‹ Hoy ›` van dentro de la
+ * `FilterBar` (prop `inicio`), a la izquierda de los filtros, para no gastar
+ * una fila aparte en escritorio.
  */
-export default function PartidosExplorer({ partidos, equipos, intervalo, navegacion, temporadaNombre, filtrosIniciales }: PartidosExplorerProps) {
+export default function PartidosExplorer({ partidos, equipos, entrenadores, intervalo, navegacion, temporadaNombre, filtrosIniciales }: PartidosExplorerProps) {
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>(filtrosIniciales)
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
@@ -124,8 +150,7 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
     const nuevoIntervalo = cambios.intervalo ?? intervalo
     if (nuevoIntervalo !== 'semana') params.set('intervalo', nuevoIntervalo)
     if (cambios.inicio) params.set('inicio', cambios.inicio)
-    if (valores.equipo !== TODOS) params.set('equipo', valores.equipo)
-    if (valores.jornada !== TODOS) params.set('jornada', valores.jornada)
+    for (const id of FILTROS_URL) if (valores[id] !== TODOS) params.set(id, valores[id])
     if (valores.orden !== ORDEN_POR_DEFECTO) params.set('orden', valores.orden)
     const query = params.toString()
     return `/admin/partidos${query ? `?${query}` : ''}`
@@ -163,18 +188,40 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
     return lista
   }, [equipos, filtros.equipo])
 
+  const opcionesEntrenador = useMemo(() => {
+    const lista = [...entrenadores]
+    if (filtros.entrenador !== TODOS && filtros.entrenador !== SIN_ENTRENADOR && !lista.some((e) => e.id === filtros.entrenador)) {
+      lista.push({ id: filtros.entrenador, nombre: 'Entrenador seleccionado' })
+    }
+    return lista
+  }, [entrenadores, filtros.entrenador])
+
   const partidosVisibles = useMemo(
-    () =>
-      ordenarPartidos(
-        partidos.filter((p) => (filtros.equipo === TODOS || p.equipoId === filtros.equipo) && (filtros.jornada === TODOS || p.jornada === filtros.jornada)),
-        filtros.orden as OrdenPartidos
-      ),
+    () => ordenarPartidos(partidos.filter((p) => coincideFiltros(p, filtros)), filtros.orden as OrdenPartidos),
     [partidos, filtros]
   )
 
   const filtrosBarra = [
     { id: 'equipo', etiqueta: 'Equipo', opciones: [{ value: TODOS, label: 'Todos' }, ...opcionesEquipo.map((e) => ({ value: e.id, label: e.nombre }))] },
     { id: 'jornada', etiqueta: 'Jornada', opciones: [{ value: TODOS, label: 'Todas' }, ...jornadas.map((j) => ({ value: j, label: `Jornada ${j}` }))] },
+    {
+      id: 'sede',
+      etiqueta: 'Sede',
+      opciones: [
+        { value: TODOS, label: 'Todos' },
+        { value: 'local', label: 'Local' },
+        { value: 'visitante', label: 'Visitante' },
+      ],
+    },
+    {
+      id: 'entrenador',
+      etiqueta: 'Entrenador',
+      opciones: [
+        { value: TODOS, label: 'Todos' },
+        { value: SIN_ENTRENADOR, label: 'Sin asignar' },
+        ...opcionesEntrenador.map((e) => ({ value: e.id, label: e.nombre })),
+      ],
+    },
   ]
 
   const columnas: DataTableColumna<PartidoAdmin>[] = [
@@ -204,6 +251,11 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
     },
     { id: 'competicion', etiqueta: 'Competición', ordenable: true, render: (p) => <span className="text-text-secondary">{p.competicionEtiqueta ?? '—'}</span> },
     { id: 'sede', etiqueta: 'Lugar', render: (p) => <span className="text-text-secondary">{sedeTexto(p)}</span> },
+    {
+      id: 'entrenador',
+      etiqueta: 'Entrenador',
+      render: (p) => <span className={p.entrenadorNombre ? 'text-ink' : 'text-text-secondary'}>{entrenadorTexto(p)}</span>,
+    },
     {
       id: 'resultado',
       etiqueta: 'Resultado',
@@ -251,6 +303,7 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
       datos.push({ icono: <Trophy size={16} />, etiqueta: 'Resultado', valor: `${partido.setsFavor} - ${partido.setsContra}` })
     }
     datos.push({ icono: <MapPin size={16} />, etiqueta: 'Lugar', valor: sedeTexto(partido) })
+    datos.push({ icono: <User size={16} />, etiqueta: 'Entrenador', valor: entrenadorTexto(partido) })
     if (partido.competicionEtiqueta) datos.push({ icono: <Layers size={16} />, etiqueta: 'Competición', valor: partido.competicionEtiqueta })
 
     return (
@@ -269,23 +322,33 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
 
   const sinTemporada = intervalo === 'temporada' && !temporadaNombre
 
+  const controlesIntervalo = (
+    <>
+      <SegmentTabs opciones={OPCIONES_INTERVALO} activa={intervalo} onCambiar={(id) => router.push(href({ intervalo: id as IntervaloPartidos }))} />
+
+      {navegacion ? (
+        <SelectorSemanaCuadrante
+          rangoTexto={navegacion.rangoTexto}
+          hrefAnterior={href({ inicio: navegacion.inicioAnterior })}
+          hrefSiguiente={href({ inicio: navegacion.inicioSiguiente })}
+          hrefHoy={href({})}
+          unidad={intervalo === 'mes' ? 'Mes' : 'Semana'}
+        />
+      ) : (
+        temporadaNombre && <span className="font-body text-sm font-medium text-ink">Temporada {temporadaNombre}</span>
+      )}
+    </>
+  )
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <SegmentTabs opciones={OPCIONES_INTERVALO} activa={intervalo} onCambiar={(id) => router.push(href({ intervalo: id as IntervaloPartidos }))} />
-
-        {navegacion ? (
-          <SelectorSemanaCuadrante
-            rangoTexto={navegacion.rangoTexto}
-            hrefAnterior={href({ inicio: navegacion.inicioAnterior })}
-            hrefSiguiente={href({ inicio: navegacion.inicioSiguiente })}
-            hrefHoy={href({})}
-            unidad={intervalo === 'mes' ? 'Mes' : 'Semana'}
-          />
-        ) : (
-          temporadaNombre && <span className="font-body text-sm font-medium text-ink">Temporada {temporadaNombre}</span>
-        )}
-      </div>
+      <FilterBar
+        inicio={controlesIntervalo}
+        filtros={sinTemporada ? [] : filtrosBarra}
+        valores={filtros}
+        onCambiar={cambiarFiltro}
+        resultados={sinTemporada ? undefined : partidosVisibles.length}
+      />
 
       {sinTemporada ? (
         <div className="rounded-lg border border-line bg-surface p-8">
@@ -297,8 +360,6 @@ export default function PartidosExplorer({ partidos, equipos, intervalo, navegac
         </div>
       ) : (
         <>
-          <FilterBar filtros={filtrosBarra} valores={filtros} onCambiar={cambiarFiltro} resultados={partidosVisibles.length} />
-
           {errorActualizar && (
             <p role="alert" className="font-body text-sm text-danger">
               {errorActualizar}

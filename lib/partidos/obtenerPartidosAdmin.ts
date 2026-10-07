@@ -14,9 +14,18 @@ export type PartidoAdmin = PartidoCalendarioDeportista & {
   competicionEtiqueta: string | null
   /** Mismo flag que `AgendaHoyEntrada.resultadoSincronizable` (issue #620), ver `puedeActualizarResultadoPartido`. */
   resultadoSincronizable: boolean
+  /**
+   * Responsable del partido (feature #636): el reasignado si lo hay, si no
+   * el asignado — `coalesce(entrenador_real_id, entrenador_id)`, mismo
+   * criterio que `/entrenador/partido`. `null` si no tiene.
+   */
+  entrenadorId: string | null
+  entrenadorNombre: string | null
 }
 
 export type EquipoFiltroPartidos = { id: string; nombre: string }
+
+export type EntrenadorFiltroPartidos = { id: string; nombre: string }
 
 /** `{ desde, hasta }`: días YYYY-MM-DD, ambos incluidos. `'temporada'`: todos los partidos de los equipos de la temporada activa. */
 export type RangoPartidosAdmin = { desde: string; hasta: string } | 'temporada'
@@ -25,6 +34,8 @@ type ResultadoPartidosAdmin = {
   partidos: PartidoAdmin[]
   /** Equipos de la temporada activa más los de cualquier partido devuelto, por nombre — opciones del filtro "Equipo". */
   equipos: EquipoFiltroPartidos[]
+  /** Responsables de algún partido de la temporada activa o del intervalo, por nombre — opciones del filtro "Entrenador" (feature #636). */
+  entrenadores: EntrenadorFiltroPartidos[]
   temporada: { id: string; nombre: string } | null
   error: string | null
 }
@@ -40,6 +51,8 @@ type FilaPartido = {
   competicion_tipo: string | null
   tiene_competicion: boolean
   resultado_sincronizable: boolean
+  entrenador_id: string | null
+  entrenador_nombre: string | null
 }
 
 /**
@@ -52,14 +65,15 @@ type FilaPartido = {
  * `obtenerPartidosCalendarioPorIds`, la misma consulta que el calendario de
  * Deportista y "Hoy en el club" (#615), para poder abrir
  * `DetalleProximoPartidoModal`/`DetallePartidoJugadoModal` tal cual.
- * Ordenados por fecha ascendente.
+ * Ordenados por fecha ascendente. Feature #636: con el entrenador
+ * responsable de cada partido y las opciones del filtro de entrenador.
  */
 export async function obtenerPartidosAdmin(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
-  if (!usuarioId) return { partidos: [], equipos: [], temporada: null, error: null }
+  if (!usuarioId) return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
 
   return conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { partidos: [], equipos: [], temporada: null, error: 'Solo un administrador puede ver esto' }
+      return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: 'Solo un administrador puede ver esto' }
     }
 
     const { rows: temporadas } = await client.query<{ id: string; nombre: string }>(
@@ -68,7 +82,7 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
     const temporada = temporadas[0] ?? null
 
     if (rango === 'temporada' && !temporada) {
-      return { partidos: [], equipos: [], temporada: null, error: null }
+      return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
     }
 
     const [condicion, parametros]: [string, string[]] =
@@ -83,12 +97,16 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
          c.nombre as competicion_nombre, c.categoria as competicion_categoria, c.genero as competicion_genero,
          c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
          c.id is not null as tiene_competicion,
-         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable
+         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable,
+         coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
+         per.nombre as entrenador_nombre
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join competiciones c on c.id = p.competicion_id
        left join proveedores_competicion pc on pc.id = c.proveedor_id
+       left join usuarios u on u.id = coalesce(p.entrenador_real_id, p.entrenador_id)
+       left join personas per on per.id = u.persona_id
        where ${condicion}`,
       parametros
     )
@@ -111,6 +129,8 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
             })
           : fila.competicion_libre || null,
         resultadoSincronizable: fila.resultado_sincronizable,
+        entrenadorId: fila.entrenador_id,
+        entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
       }
     })
 
@@ -121,9 +141,30 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
     const equipos = new Map(equiposTemporada.map((e) => [e.id, e.nombre]))
     for (const p of partidos) equipos.set(p.equipoId, p.equipoNombre)
 
+    // Los responsables de toda la temporada, no solo del intervalo: así un
+    // entrenador elegido en el filtro sigue en la lista al cambiar de semana.
+    const { rows: entrenadoresTemporada } = temporada
+      ? await client.query<EntrenadorFiltroPartidos>(
+          `select distinct u.id, per.nombre
+             from partidos p
+             join eventos e on e.id = p.evento_id
+             join equipos eq on eq.id = e.equipo_id
+             join usuarios u on u.id = coalesce(p.entrenador_real_id, p.entrenador_id)
+             join personas per on per.id = u.persona_id
+            where eq.temporada_id = $1`,
+          [temporada.id]
+        )
+      : { rows: [] as EntrenadorFiltroPartidos[] }
+
+    const entrenadores = new Map(entrenadoresTemporada.map((e) => [e.id, e.nombre]))
+    for (const p of partidos) if (p.entrenadorId && p.entrenadorNombre) entrenadores.set(p.entrenadorId, p.entrenadorNombre)
+
+    const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, 'es')
+
     return {
       partidos,
-      equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+      equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
+      entrenadores: [...entrenadores].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
       temporada,
       error: null,
     }

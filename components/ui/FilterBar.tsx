@@ -12,6 +12,13 @@ type FilterBarProps = {
   valores: Record<string, string>
   onCambiar: (id: string, valor: string) => void
   resultados?: number
+  /**
+   * Feature #636: controles que van en la misma barra, a la izquierda de
+   * los filtros (Partidos: intervalo y selector `‹ Hoy ›`). Con él, los
+   * filtros y el contador se agrupan a la derecha; si no cabe todo en una
+   * línea, se reparte en varias. Sin él, la barra queda como siempre.
+   */
+  inicio?: ReactNode
 }
 
 /**
@@ -21,32 +28,48 @@ type FilterBarProps = {
  * mockup de componente (con "Ordenar por"/"Limpiar filtros") no la pide
  * ninguna pantalla todavía — no se añade sin un uso real.
  */
-export default function FilterBar({ filtros, valores, onCambiar, resultados }: FilterBarProps) {
+export default function FilterBar({ filtros, valores, onCambiar, resultados, inicio }: FilterBarProps) {
+  const selects = (
+    <div className="flex flex-wrap gap-4">
+      {filtros.map((filtro) => (
+        <div key={filtro.id} className="flex flex-col gap-1">
+          <span className="flex items-center gap-1.5 text-sm font-medium font-body text-ink">
+            {filtro.icono}
+            {filtro.etiqueta}
+          </span>
+          <select
+            value={valores[filtro.id] ?? ''}
+            onChange={(e) => onCambiar(filtro.id, e.target.value)}
+            className="h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+          >
+            {filtro.opciones.map((opcion) => (
+              <option key={opcion.value} value={opcion.value}>
+                {opcion.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </div>
+  )
+
+  const contador = resultados !== undefined && <p className="text-sm font-body text-text-secondary">{resultados} resultados</p>
+
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-line bg-surface p-4">
-      <div className="flex flex-wrap gap-4">
-        {filtros.map((filtro) => (
-          <div key={filtro.id} className="flex flex-col gap-1">
-            <span className="flex items-center gap-1.5 text-sm font-medium font-body text-ink">
-              {filtro.icono}
-              {filtro.etiqueta}
-            </span>
-            <select
-              value={valores[filtro.id] ?? ''}
-              onChange={(e) => onCambiar(filtro.id, e.target.value)}
-              className="h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
-            >
-              {filtro.opciones.map((opcion) => (
-                <option key={opcion.value} value={opcion.value}>
-                  {opcion.label}
-                </option>
-              ))}
-            </select>
+      {inicio ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4">{inicio}</div>
+          <div className="flex flex-wrap items-end gap-4">
+            {selects}
+            {contador && <div className="flex h-11 items-center">{contador}</div>}
           </div>
-        ))}
-      </div>
-      {resultados !== undefined && (
-        <p className="text-sm font-body text-text-secondary">{resultados} resultados</p>
+        </>
+      ) : (
+        <>
+          {selects}
+          {contador}
+        </>
       )}
     </div>
   )

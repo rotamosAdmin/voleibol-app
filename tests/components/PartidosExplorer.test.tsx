@@ -54,6 +54,8 @@ function partido(extra: Partial<PartidoAdmin> = {}): PartidoAdmin {
     detalleSets: null,
     competicionEtiqueta: 'Federadas · cadete · femenino · 1ª DIVISIÓN · A',
     resultadoSincronizable: false,
+    entrenadorId: 'ent-ana',
+    entrenadorNombre: 'Ana Pérez',
     ...extra,
   }
 }
@@ -66,7 +68,13 @@ const INFANTIL = partido({
   rival: 'Alcorcón',
   fechaHora: construirFechaHora('2031-10-06', '10:00'),
   jornada: '4',
+  esLocal: false,
+  lugar: 'Pabellón de Alcorcón',
+  pabellonNombre: null,
+  canchaNombre: null,
   competicionEtiqueta: 'Federadas · infantil · femenino · 2ª DIVISIÓN · B',
+  entrenadorId: 'ent-luis',
+  entrenadorNombre: 'Luis Gómez',
 })
 const ALEVIN_FINALIZADO = partido({
   id: 'p3',
@@ -79,6 +87,8 @@ const ALEVIN_FINALIZADO = partido({
   setsFavor: 3,
   setsContra: 1,
   competicionEtiqueta: null,
+  entrenadorId: null,
+  entrenadorNombre: null,
 })
 
 const EQUIPOS = [
@@ -87,15 +97,23 @@ const EQUIPOS = [
   { id: 'eq-infantil', nombre: 'Infantil Verde' },
 ]
 
+const ENTRENADORES = [
+  { id: 'ent-ana', nombre: 'Ana Pérez' },
+  { id: 'ent-luis', nombre: 'Luis Gómez' },
+]
+
+const SIN_FILTROS = { equipo: 'todos', jornada: 'todos', sede: 'todos', entrenador: 'todos', orden: 'fecha-asc' } as const
+
 function renderizar(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
   return render(
     <PartidosExplorer
       partidos={[CADETE, INFANTIL, ALEVIN_FINALIZADO]}
       equipos={EQUIPOS}
+      entrenadores={ENTRENADORES}
       intervalo="semana"
       navegacion={{ rangoTexto: '6 oct – 12 oct', inicioAnterior: '2031-09-29', inicioSiguiente: '2031-10-13' }}
       temporadaNombre="2031-2032"
-      filtrosIniciales={{ equipo: 'todos', jornada: 'todos', orden: 'fecha-asc' }}
+      filtrosIniciales={SIN_FILTROS}
       {...props}
     />
   )
@@ -121,7 +139,8 @@ describe('PartidosExplorer (feature #632)', () => {
     expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
     const tabla = screen.getByRole('table')
     expect(within(tabla).getByText('Federadas · cadete · femenino · 1ª DIVISIÓN · A')).toBeInTheDocument()
-    expect(within(tabla).getAllByText('Local · Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(3)
+    expect(within(tabla).getAllByText('Local · Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(2)
+    expect(within(tabla).getByText('Pabellón de Alcorcón', { selector: 'span' })).toBeInTheDocument()
     expect(within(tabla).getAllByText('Jornada 3')).toHaveLength(2)
     expect(within(tabla).getByText('Finalizado')).toBeInTheDocument()
     expect(within(tabla).getByText('3 - 1')).toBeInTheDocument()
@@ -167,8 +186,41 @@ describe('PartidosExplorer (feature #632)', () => {
     expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
   })
 
+  it('filtra por sede local o visitante, y lo guarda en la URL (feature #636)', () => {
+    renderizar()
+
+    cambiarFiltro('Sede', 'visitante')
+    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón'])
+    expect(window.location.search).toBe('?sede=visitante')
+
+    cambiarFiltro('Sede', 'local')
+    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
+  })
+
+  it('muestra el entrenador responsable de cada partido y filtra por él o por "Sin asignar" (feature #636)', () => {
+    renderizar()
+    const tabla = screen.getByRole('table')
+    expect(within(tabla).getByText('Luis Gómez')).toBeInTheDocument()
+    expect(within(tabla).getByText('Sin asignar')).toBeInTheDocument()
+
+    cambiarFiltro('Entrenador', 'ent-ana')
+    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés'])
+    expect(window.location.search).toBe('?entrenador=ent-ana')
+
+    cambiarFiltro('Entrenador', 'sin-asignar')
+    expect(ordenTabla()).toEqual(['Alevín Blanco vs Getafe'])
+  })
+
+  it('el intervalo y el selector de semana van en la misma barra que los filtros (feature #636)', () => {
+    renderizar()
+    const selectorEquipo = screen.getByText('Equipo', { selector: 'span' }).parentElement!.querySelector('select')!
+    const barra = selectorEquipo.closest('.p-4')!
+    expect(within(barra as HTMLElement).getByRole('button', { name: 'Semana siguiente' })).toBeInTheDocument()
+    expect(within(barra as HTMLElement).getByRole('button', { name: 'Mes' })).toBeInTheDocument()
+  })
+
   it('cambiar de semana o de intervalo conserva los filtros', () => {
-    renderizar({ filtrosIniciales: { equipo: 'eq-cadete', jornada: 'todos', orden: 'fecha-asc' } })
+    renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
     expect(push).toHaveBeenLastCalledWith('/admin/partidos?inicio=2031-10-13&equipo=eq-cadete')
