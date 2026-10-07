@@ -32,7 +32,7 @@ export default function FormularioFamilia({
   const [seleccionados, setSeleccionados] = useState<string[]>([])
   const [modalAbierto, setModalAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [exito, setExito] = useState(false)
+  const [exito, setExito] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
@@ -66,7 +66,7 @@ export default function FormularioFamilia({
     }
 
     setError(null)
-    setExito(false)
+    setExito(null)
     setGuardando(true)
 
     const cuerpo =
@@ -94,13 +94,20 @@ export default function FormularioFamilia({
       return
     }
 
+    // El texto se fija aquí, antes de reiniciar `metodo` (bugfix #645).
+    setExito(
+      modo === 'existente'
+        ? 'Familia creada. Ya puede acceder con su cuenta actual.'
+        : metodo === 'usuario'
+          ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+          : 'Invitación enviada. Recibirá un email para crear su contraseña.'
+    )
     setNombre('')
     setEmail('')
     setUsername('')
     setMetodo('email')
     setPersonaExistente(null)
     setSeleccionados([])
-    setExito(true)
     router.refresh()
   }
 
@@ -164,15 +171,7 @@ export default function FormularioFamilia({
       </div>
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
-      {exito && (
-        <p className="text-sm font-body text-success">
-          {modo === 'existente'
-            ? 'Familia creada. Ya puede acceder con su cuenta actual.'
-            : metodo === 'usuario'
-              ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
-              : 'Invitación enviada. Recibirá un email para crear su contraseña.'}
-        </p>
-      )}
+      {exito && <p className="text-sm font-body text-success">{exito}</p>}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
         {guardando ? 'Guardando…' : modo === 'existente' ? 'Vincular familia' : 'Invitar familia'}
