@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import type { Capitania } from '@/lib/capitaniaEquipo'
 import { escudoDelClubPropio } from '@/lib/competiciones/escudoDelClubPropio'
 
 export type JugadorDeMiEquipo = {
@@ -6,6 +7,10 @@ export type JugadorDeMiEquipo = {
   nombre: string
   dorsal: number | null
   posiciones: { posicion: string; esPrincipal: boolean }[]
+  /** Feature #640: capitán/a o subcapitán/a del equipo, `null` si no tiene cargo. */
+  capitania: Capitania | null
+  /** "YYYY-MM-DD" del alta en el equipo — feature #640, para ordenar la plantilla por fecha de alta. */
+  fechaAlta: string
   /** El propio deportista logueado — issue #441, decisión explícita del usuario: se destaca en la tarjeta resumen. Siempre `false` desde el detalle de equipo del entrenador (issue #529). */
   esYo: boolean
   /**
@@ -125,8 +130,10 @@ export async function obtenerMiEquipoDeportista(
       persona_id: string
       nombre: string
       dorsal_camiseta: number | null
+      capitania: Capitania | null
+      fecha_alta: string
     }>(
-      `select ej.id, ej.persona_id, p.nombre, ej.dorsal_camiseta
+      `select ej.id, ej.persona_id, p.nombre, ej.dorsal_camiseta, ej.capitania, ej.fecha_alta
          from equipo_deportistas ej
          join personas p on p.id = ej.persona_id
         where ej.equipo_id = $1 and ej.fecha_baja is null
@@ -145,6 +152,8 @@ export async function obtenerMiEquipoDeportista(
       personaId: j.persona_id,
       nombre: j.nombre,
       dorsal: j.dorsal_camiseta,
+      capitania: j.capitania,
+      fechaAlta: j.fecha_alta,
       posiciones: posicionesRows
         .filter((p) => p.equipo_deportista_id === j.id)
         .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal })),

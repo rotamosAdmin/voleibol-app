@@ -279,4 +279,47 @@ describe('POST /api/importar-deportistas', () => {
     expect(datos.resultados[0]).toMatchObject({ estado: 'error', mensaje: expect.stringMatching(/repetida/) })
     expect(await personaCreada(nombre)).toBeNull()
   })
+
+  describe('capitanía (feature #640)', () => {
+    async function capitaniaDe(nombre: string) {
+      const persona = await personaCreada(nombre)
+      if (!persona) return undefined
+      const { data } = await admin.from('equipo_deportistas').select('capitania').eq('persona_id', persona.id).single()
+      return data?.capitania ?? null
+    }
+
+    it('asigna capitán y subcapitán; un segundo capitán en el mismo equipo (aunque venga en el mismo CSV) da error y no deja datos', async () => {
+      const equipo = await crearEquipo()
+      const [capitana, subcapitana, otraCapitana] = [nombreUnico(), nombreUnico(), nombreUnico()]
+
+      const { datos } = await importarComo(
+        'admin',
+        csv(
+          { nombre: capitana, equipo: equipo.nombre, capitania: 'Capitana' },
+          { nombre: subcapitana, equipo: equipo.nombre, capitania: 'SC' },
+          { nombre: otraCapitana, equipo: equipo.nombre, capitania: 'capitán' }
+        )
+      )
+
+      expect(datos).toMatchObject({ ok: 2, errores: 1 })
+      expect(datos.resultados[0].mensaje).toMatch(/capitán\/a/)
+      expect(datos.resultados[2]).toMatchObject({ estado: 'error', mensaje: expect.stringContaining(capitana) })
+      expect(await capitaniaDe(capitana)).toBe('capitan')
+      expect(await capitaniaDe(subcapitana)).toBe('subcapitan')
+      expect(await personaCreada(otraCapitana)).toBeNull()
+    })
+
+    it('un CSV sin la columna capitania (plantilla anterior) sigue siendo válido', async () => {
+      const equipo = await crearEquipo()
+      const nombre = nombreUnico()
+      const columnas = COLUMNAS_IMPORTAR_DEPORTISTAS.filter((c) => c !== 'capitania')
+      const contenido = [columnas.join(';'), columnas.map((c) => (c === 'nombre' ? nombre : c === 'equipo' ? equipo.nombre : '')).join(';')].join('\n')
+
+      const { status, datos } = await importarComo('admin', contenido)
+
+      expect(status).toBe(200)
+      expect(datos).toMatchObject({ ok: 1, errores: 0 })
+      expect(await capitaniaDe(nombre)).toBeNull()
+    })
+  })
 })

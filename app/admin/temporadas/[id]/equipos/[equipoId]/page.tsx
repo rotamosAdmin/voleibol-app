@@ -143,7 +143,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     )
 
     const { rows: deportistasRows } = await client.query(
-      `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, ej.dorsal_camiseta, p.nombre
+      `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, ej.dorsal_camiseta, ej.capitania, p.nombre
          from equipo_deportistas ej
          join personas p on p.id = ej.persona_id
         where ej.equipo_id = $1
@@ -164,6 +164,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       fechaAlta: j.fecha_alta,
       fechaBaja: j.fecha_baja,
       dorsalCamiseta: j.dorsal_camiseta,
+      capitania: j.capitania,
       posiciones: posicionesRows
         .filter((p) => p.equipo_deportista_id === j.id)
         .map((p) => ({ posicion: p.posicion, esPrincipal: p.es_principal })),
@@ -224,7 +225,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
       <p className="text-sm font-medium mb-2">Deportistas</p>
       <div className="mb-8">
-        <DeportistasEquipo equipoId={equipo.id} deportistas={deportistas ?? []} disponibles={deportistasDisponibles ?? []} />
+        <DeportistasEquipo equipoId={equipo.id} generoEquipo={equipo.genero} deportistas={deportistas ?? []} disponibles={deportistasDisponibles ?? []} />
       </div>
 
       <p className="text-sm font-medium mb-2">Horario de entrenamiento planificado</p>

@@ -18,7 +18,7 @@ const DETALLE: MiEquipoDeportista = {
   tipoLiga: 'federado',
   grupo: 'Grupo A',
   escudoUrl: null,
-  jugadores: [{ personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], esYo: false }],
+  jugadores: [{ personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], capitania: null, fechaAlta: '2025-09-01', esYo: false }],
   cuerpoTecnico: [],
 }
 

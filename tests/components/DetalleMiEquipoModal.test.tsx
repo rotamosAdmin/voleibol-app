@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import DetalleMiEquipoModal from '@/components/deportista/DetalleMiEquipoModal'
 import type { MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 
@@ -12,9 +13,9 @@ const EQUIPO: MiEquipoDeportista = {
   grupo: 'Grupo A',
   escudoUrl: null,
   jugadores: [
-    { personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], esYo: true },
-    { personaId: 'p2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [], esYo: false },
-    { personaId: 'p3', nombre: 'Sin Dorsal', dorsal: null, posiciones: [], esYo: false },
+    { personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], capitania: null, fechaAlta: '2025-09-01', esYo: true },
+    { personaId: 'p2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [], capitania: null, fechaAlta: '2025-09-01', esYo: false },
+    { personaId: 'p3', nombre: 'Sin Dorsal', dorsal: null, posiciones: [], capitania: null, fechaAlta: '2025-09-01', esYo: false },
   ],
   cuerpoTecnico: [],
 }
@@ -66,8 +67,8 @@ describe('DetalleMiEquipoModal', () => {
     const equipo: MiEquipoDeportista = {
       ...EQUIPO,
       jugadores: [
-        { personaId: 'p2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [], esYo: false },
-        { personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], esYo: true },
+        { personaId: 'p2', nombre: 'Marta Pérez', dorsal: 6, posiciones: [], capitania: null, fechaAlta: '2025-09-01', esYo: false },
+        { personaId: 'p1', nombre: 'Lucía Ruiz', dorsal: 4, posiciones: [{ posicion: 'libero', esPrincipal: true }], capitania: null, fechaAlta: '2025-09-01', esYo: true },
       ],
     }
 
@@ -105,5 +106,42 @@ describe('DetalleMiEquipoModal — contacto (feature #605)', () => {
     expect(screen.queryByText(/años/)).not.toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
     expect(screen.queryByText('Sin teléfono de tutor')).not.toBeInTheDocument()
+  })
+
+  describe('feature #640', () => {
+    const PLANTILLA: MiEquipoDeportista = {
+      ...EQUIPO,
+      jugadores: [
+        { personaId: 'p1', nombre: 'Bea', dorsal: 9, posiciones: [], capitania: 'capitan', fechaAlta: '2026-09-03', esYo: false },
+        { personaId: 'p2', nombre: 'Ana', dorsal: null, posiciones: [], capitania: 'subcapitan', fechaAlta: '2026-09-01', esYo: false },
+        { personaId: 'p3', nombre: 'Cris', dorsal: 1, posiciones: [], capitania: null, fechaAlta: '2026-09-02', esYo: false },
+      ],
+    }
+
+    const nombresEnOrden = () => ['Ana', 'Bea', 'Cris'].sort(
+      (a, b) => (screen.getByText(a).compareDocumentPosition(screen.getByText(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+    )
+
+    it('muestra el distintivo de capitanía según el género del equipo', () => {
+      render(<DetalleMiEquipoModal equipo={PLANTILLA} onCerrar={() => {}} />)
+      expect(screen.getByRole('img', { name: 'Capitana' })).toHaveTextContent('C')
+      expect(screen.getByRole('img', { name: 'Subcapitana' })).toHaveTextContent('SC')
+    })
+
+    it('por defecto ordena por dorsal y se reordena pulsando nombre o alta, sin desplegable', async () => {
+      const usuario = userEvent.setup()
+      render(<DetalleMiEquipoModal equipo={PLANTILLA} onCerrar={() => {}} />)
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(nombresEnOrden()).toEqual(['Cris', 'Bea', 'Ana'])
+
+      await usuario.click(screen.getByRole('button', { name: 'Ordenar por nombre' }))
+      expect(nombresEnOrden()).toEqual(['Ana', 'Bea', 'Cris'])
+
+      await usuario.click(screen.getByRole('button', { name: 'Ordenar por nombre' }))
+      expect(nombresEnOrden()).toEqual(['Cris', 'Bea', 'Ana'])
+
+      await usuario.click(screen.getByRole('button', { name: 'Ordenar por alta' }))
+      expect(nombresEnOrden()).toEqual(['Ana', 'Cris', 'Bea'])
+    })
   })
 })

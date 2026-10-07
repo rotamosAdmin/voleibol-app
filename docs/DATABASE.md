@@ -46,7 +46,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | usuarios | Credenciales de acceso (email y/o nombre de usuario, contraseña) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable: una cuenta puede darse de alta solo con `username` (nullable también, único case-insensitive), pero no puede quedar sin los dos a la vez (`CHECK usuarios_email_o_username_chk`). `google_id` (nullable, único) vincula opcionalmente una cuenta de Google — se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva. `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con la contraseña inicial fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos |
 | equipos | Equipos del club. `categoria` (`equipos_categoria_check`, ampliado en la feature #630 con `benjamin`, `primera_nacional` y `superliga1`): `benjamin`, `alevin`, `infantil`, `cadete`, `juvenil`, `junior`, `senior`, `primera_nacional`, `superliga2`, `superliga1` — en ese orden de jerarquía, que es el de `CATEGORIAS` en `lib/clasificacionEquipos.ts` |
-| equipo_deportistas | Pertenencia de un deportista a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) |
+| equipo_deportistas | Pertenencia de un deportista a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) y `capitania` (feature #640) |
 | equipo_deportista_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, un deportista puede ser polivalente (issue #281) |
 | familias | Unidad familiar (issue #302), separada del rol de sus tutores |
 | familia_tutores | Vínculo entre una familia y sus tutores (personas con rol `tutor`), con contacto principal (issue #302) |
@@ -101,6 +101,18 @@ figurar en el acta de un partido concreto (p. ej. una cinta adhesiva que
 convierte visualmente el 7 en 17): ese dato es por partido, no por
 asignación a equipo, y queda sin modelar hasta que `partidos` tenga
 interfaz/acta propia (ver `docs/TODO.md`).
+
+`equipo_deportistas.capitania` (feature #640): `'capitan'`, `'subcapitan'` o
+`NULL` (sin cargo, lo habitual). Una sola columna, y no dos booleanos, para
+que un mismo deportista no pueda tener los dos cargos. El índice único
+parcial `equipo_deportistas_una_capitania_activa` (`equipo_id`, `capitania`)
+`WHERE fecha_baja IS NULL AND capitania IS NOT NULL` limita a un capitán y un
+subcapitán activos por equipo; un alta dada de baja conserva el dato
+(histórico) sin ocupar el cargo. La transferencia del cargo (ficha del
+equipo) y el error si está ocupado (importación CSV) se hacen en código:
+`asignarCapitania()`/`errorCapitaniaOcupada()` en `lib/db/equipoDeportistas.ts`.
+La etiqueta (Capitán/Capitana/Capitán/a) sale de `equipos.genero`
+(`lib/capitaniaEquipo.ts`).
 
 `equipo_deportista_posiciones.posicion` (issue #281) usa el mismo criterio que
 `persona_roles.rol`: la base guarda un código neutro en minúscula

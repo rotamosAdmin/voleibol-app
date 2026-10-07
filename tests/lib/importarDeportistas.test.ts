@@ -4,6 +4,7 @@ import {
   COLUMNAS_IMPORTAR_DEPORTISTAS,
   PLANTILLA_IMPORTAR_DEPORTISTAS,
   interpretarFilaDeportista,
+  interpretarCapitania,
   interpretarPosicion,
   type ColumnaImportarDeportistas,
 } from '@/lib/deportista/importarDeportistas'
@@ -79,8 +80,29 @@ describe('interpretarFilaDeportista', () => {
     [{ equipo: 'Infantil', otras_posiciones: 'Central' }, /posición principal/],
     [{ equipo: 'Infantil', posicion_principal: 'Portera' }, /no es una posición válida/],
     [{ equipo: 'Infantil', posicion_principal: 'Central', otras_posiciones: 'central' }, /repetida/],
+    [{ capitania: 'Capitana' }, /junto con un equipo/],
+    [{ equipo: 'Infantil', capitania: 'Presidenta' }, /no es un valor válido para capitania/],
   ] as const)('%o da error', (valores, mensaje) => {
     expect(fila({ nombre: 'Ana', ...valores }).error).toMatch(mensaje)
+  })
+})
+
+describe('capitanía (feature #640)', () => {
+  it.each([
+    ['Capitán', 'capitan'],
+    ['capitana', 'capitan'],
+    ['Capitán/a', 'capitan'],
+    ['C', 'capitan'],
+    ['Subcapitana', 'subcapitan'],
+    ['SUBCAPITÁN', 'subcapitan'],
+    ['sc', 'subcapitan'],
+  ])('"%s" es %s', (texto, esperado) => {
+    expect(interpretarCapitania(texto)).toBe(esperado)
+  })
+
+  it('vacía es sin capitanía', () => {
+    expect(fila({ nombre: 'Ana', equipo: 'Infantil' }).fila?.capitania).toBeNull()
+    expect(fila({ nombre: 'Ana', equipo: 'Infantil', capitania: 'Capitana' }).fila?.capitania).toBe('capitan')
   })
 })
 

@@ -1,11 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { Phone } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronsUpDown, Phone } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import DistintivoCapitania from '@/components/ui/DistintivoCapitania'
+import { CRITERIOS_PLANTILLA, ordenarPlantilla, siguienteOrdenPlantilla, type OrdenPlantilla } from '@/lib/ordenPlantilla'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { POSICIONES } from '@/lib/posicionesDeportista'
 import type { ContactoDeportista, MiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
@@ -91,7 +93,7 @@ export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEqui
       </div>
 
       <div className="mt-4 max-h-96 overflow-y-auto">
-        {pestana === 'jugadores' && <ListaJugadores jugadores={equipo.jugadores} />}
+        {pestana === 'jugadores' && <ListaJugadores jugadores={equipo.jugadores} generoEquipo={equipo.genero} />}
         {pestana === 'tecnico' && <ListaCuerpoTecnico cuerpoTecnico={equipo.cuerpoTecnico} />}
         {pestana === 'informacion' && (
           <div className="flex flex-col gap-3">
@@ -116,36 +118,68 @@ export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEqui
   )
 }
 
-function ListaJugadores({ jugadores }: { jugadores: MiEquipoDeportista['jugadores'] }) {
+/**
+ * Feature #640: la plantilla se ordena por dorsal (por defecto), nombre o
+ * fecha de alta pulsando el criterio — mismo aspecto y ciclo que las
+ * cabeceras ordenables de `DataTable`, sin desplegable "Ordenar por".
+ */
+function ListaJugadores({ jugadores, generoEquipo }: { jugadores: MiEquipoDeportista['jugadores']; generoEquipo: string | null }) {
+  const [orden, setOrden] = useState<OrdenPlantilla | null>(null)
+
   if (jugadores.length === 0) {
     return <p className="font-body text-sm text-text-secondary">Todavía no hay jugadores dados de alta.</p>
   }
 
+  const ordenados = ordenarPlantilla(jugadores, orden, (j) => ({ nombre: j.nombre, dorsal: j.dorsal, fechaAlta: j.fechaAlta }), 'dorsal')
+
   return (
-    <div className="divide-y divide-line">
-      {jugadores.map((jugador) => (
-        <div
-          key={jugador.personaId}
-          className={`flex items-center gap-3 rounded-lg px-2 py-3 ${jugador.esYo ? 'bg-club/10' : ''}`}
-        >
-          <span className="w-6 shrink-0 text-center font-body text-sm text-text-secondary">{jugador.dorsal ?? ''}</span>
-          <span
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-body text-sm font-bold ${
-              jugador.esYo ? 'bg-club text-white' : 'border border-line bg-line/40 text-text-secondary'
-            }`}
-            aria-hidden="true"
+    <div>
+      <div className="sticky top-0 z-10 flex items-center gap-4 border-b border-line bg-surface px-2 pb-2">
+        {CRITERIOS_PLANTILLA.map((criterio) => (
+          <button
+            key={criterio.id}
+            type="button"
+            onClick={() => setOrden((actual) => siguienteOrdenPlantilla(actual, criterio.id))}
+            aria-label={`Ordenar por ${criterio.etiqueta.toLowerCase()}`}
+            className="flex items-center gap-1 font-body text-xs font-semibold uppercase tracking-wide text-text-secondary hover:text-ink"
           >
-            {iniciales(jugador.nombre)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-body text-sm font-bold text-ink">{jugador.nombre}</p>
-            {combinarPosiciones(jugador.posiciones) && (
-              <p className="truncate font-body text-xs text-club">{combinarPosiciones(jugador.posiciones)}</p>
+            {criterio.etiqueta}
+            {orden?.criterio === criterio.id ? (
+              orden.direccion === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />
+            ) : (
+              <ChevronsUpDown size={14} className="text-line" />
             )}
-            {jugador.contacto && <ContactoJugador contacto={jugador.contacto} />}
+          </button>
+        ))}
+      </div>
+      <div className="divide-y divide-line">
+        {ordenados.map((jugador) => (
+          <div
+            key={jugador.personaId}
+            className={`flex items-center gap-3 rounded-lg px-2 py-3 ${jugador.esYo ? 'bg-club/10' : ''}`}
+          >
+            <span className="w-6 shrink-0 text-center font-body text-sm text-text-secondary">{jugador.dorsal ?? ''}</span>
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-body text-sm font-bold ${
+                jugador.esYo ? 'bg-club text-white' : 'border border-line bg-line/40 text-text-secondary'
+              }`}
+              aria-hidden="true"
+            >
+              {iniciales(jugador.nombre)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex min-w-0 items-center gap-2 font-body text-sm font-bold text-ink">
+                <span className="truncate">{jugador.nombre}</span>
+                {jugador.capitania && <DistintivoCapitania capitania={jugador.capitania} generoEquipo={generoEquipo} />}
+              </p>
+              {combinarPosiciones(jugador.posiciones) && (
+                <p className="truncate font-body text-xs text-club">{combinarPosiciones(jugador.posiciones)}</p>
+              )}
+              {jugador.contacto && <ContactoJugador contacto={jugador.contacto} />}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   )
 }
