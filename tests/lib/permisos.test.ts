@@ -106,7 +106,8 @@ describe('rutaInicial', () => {
     [['deportista', 'tutor'], '/deportista'],
     [['secretaria', 'tutor'], '/admin/personas'],
     [['admin', 'entrenador'], '/admin'],
-    [[], '/entrenador'],
+    [['tesorero'], '/sin-acceso'],
+    [[], '/sin-acceso'],
   ])('%j aterriza en %s', (roles, ruta) => {
     expect(rutaInicial(identidadCon(roles))).toBe(ruta)
   })
