@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada, crearPartido } from '@/app/admin/temporadas/actions'
+import {
+  crearTemporada,
+  actualizarTemporada,
+  activarTemporada,
+  cerrarTemporada,
+  crearPartido,
+  comprobarConflictoHorarioPartido,
+} from '@/app/admin/temporadas/actions'
 import { crearCompeticion, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
@@ -289,5 +296,26 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
     )
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
+  })
+})
+
+// Bugfix #652: expone equipos y horarios — solo para gestionarDeportivo.
+describe('comprobarConflictoHorarioPartido', () => {
+  const CANCHA_INEXISTENTE = '00000000-0000-0000-0000-00000000ffff'
+
+  it.each(['entrenadorPrincipal', 'secretaria'] as const)('%s no puede consultarlo', async (usuario) => {
+    const resultado = await accionComo(usuario, () =>
+      comprobarConflictoHorarioPartido(CANCHA_INEXISTENTE, '2026-06-20T10:00:00.000Z', 120, randomUUID())
+    )
+
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+  })
+
+  it('el director técnico sí puede consultarlo', async () => {
+    const resultado = await accionComo('directorTecnico', () =>
+      comprobarConflictoHorarioPartido(CANCHA_INEXISTENTE, '2026-06-20T10:00:00.000Z', 120, randomUUID())
+    )
+
+    expect(resultado).toEqual({ ok: true, conflictos: [] })
   })
 })

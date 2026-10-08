@@ -425,6 +425,16 @@ de las pantallas deportivas (ver "Funciones"); `puede_ver_estadisticas()`
 además por club (ver "Row Level Security"); el código sigue comprobando
 los permisos por su cuenta.
 
+Bugfix #652 (auditoría #650): toda Server Action comprueba el permiso por
+sí misma — `proxy.ts` solo exige sesión y una acción se puede invocar por su
+id desde cualquier ruta, así que el layout de su pantalla no la protege. En
+SQL, `crear_entrenamiento_puntual()` lanza una excepción (`42501`) si quien
+la llama no es admin ni tiene el rol `entrenador` (cualquier equipo), y
+`puede_reportar_incidencia(null, null)` —incidencia general— solo devuelve
+`true` al personal del club (`admin`, `secretaria`, `director_tecnico`,
+`responsable_material`, `entrenador`); deportistas y familias no pueden
+crearlas. Las ramas de sesión y de partido no cambian.
+
 ### Secretaria
 
 Puede (feature #581): gestionar Admin › Personas — consultar y editar
@@ -732,7 +742,7 @@ permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 
 | Función | Responsabilidad |
 |---|---|
-| crear_entrenamiento_puntual | Crear sesión puntual |
+| crear_entrenamiento_puntual | Crear sesión puntual (solo admin o entrenador — bugfix #652) |
 | cancelar_entrenamiento | Cancelar sesión |
 | deshacer_cancelacion_entrenamiento | Revertir cancelación |
 | reasignar_sesion | Cambiar entrenador |

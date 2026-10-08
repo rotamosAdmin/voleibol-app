@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import { cargarContextoIncidencia, crearIncidencia } from '@/app/entrenador/incidencia/nueva/actions'
-import { accionComo } from '../setup/peticionComo'
+import { crearSesion } from '@/lib/auth/sesion'
+import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
@@ -16,14 +17,16 @@ afterAll(() => limpieza.limpiar())
 // crearIncidencia() (qué guarda en foto_ruta/foto_error según lo que
 // devuelva Storage), no el comportamiento de Storage en sí.
 const storageUpload = vi.fn()
+const storageRemove = vi.fn()
 vi.mock('@/lib/supabaseAdmin', () => ({
   crearClienteSupabaseAdmin: () => ({
-    storage: { from: () => ({ upload: storageUpload }) },
+    storage: { from: () => ({ upload: storageUpload, remove: storageRemove }) },
   }),
 }))
 
 beforeEach(() => {
   storageUpload.mockReset().mockResolvedValue({ error: null })
+  storageRemove.mockReset().mockResolvedValue({ error: null })
 })
 
 // Regresión de la techdebt #156 (119.8, mismo patrón que #151-155): tras pasar
@@ -363,5 +366,122 @@ describe('cargarContextoIncidencia', () => {
     expect(contexto).toBeNull()
     const idsCanchas = pabellones.flatMap((p) => p.canchas.map((c) => c.id))
     expect(idsCanchas).toContain(canchaId)
+  })
+})
+
+// Bugfix #652 (auditoría #650): la foto se subía con la service role antes
+// de comprobar el permiso, sin validar tipo ni tamaño en el servidor, y
+// cualquier usuario con sesión —deportistas y familias incluidos— podía
+// crear incidencias generales.
+describe('bugfix #652 — autorización y validación de la foto', () => {
+  async function comoPerfilDePrueba<T>(rol: 'deportista' | 'tutor', accion: () => Promise<T>): Promise<T> {
+    const usuarioId = limpieza.usuario(await crearPerfilDePrueba(`${rol}-${randomUUID()}@test.local`, { rol }))
+    const token = await crearSesion(usuarioId)
+    return almacenCookiePeticion.run(construirCookieSesion(token), accion)
+  }
+
+  async function pabellonDePrueba(): Promise<string> {
+    const pabellonId = randomUUID()
+    await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
+    return limpieza.pabellon(pabellonId)
+  }
+
+  function datosGenerales(pabellonId: string, foto: File | null = null) {
+    return {
+      sesionId: null,
+      partidoId: null,
+      pabellonId,
+      canchaId: null,
+      tipo: 'otra',
+      descripcion: 'Incidencia de prueba #652',
+      foto,
+      fotoErrorPrevio: null,
+    }
+  }
+
+  async function incidenciasDelPabellon(pabellonId: string): Promise<number> {
+    const { count } = await admin.from('incidencias').select('id', { count: 'exact', head: true }).eq('pabellon_id', pabellonId)
+    return count ?? 0
+  }
+
+  it.each(['deportista', 'tutor'] as const)('un %s no puede crear una incidencia general ni subir su foto', async (rol) => {
+    const pabellonId = await pabellonDePrueba()
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await comoPerfilDePrueba(rol, () => crearIncidencia(datosGenerales(pabellonId, foto)))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para reportar esta incidencia.' })
+    expect(storageUpload).not.toHaveBeenCalled()
+    expect(await incidenciasDelPabellon(pabellonId)).toBe(0)
+  })
+
+  it('un deportista no recibe los pabellones del formulario de incidencia general', async () => {
+    await pabellonDePrueba()
+
+    const resultado = await comoPerfilDePrueba('deportista', () => cargarContextoIncidencia(null, null))
+
+    expect(resultado).toEqual({ contexto: null, pabellones: [] })
+  })
+
+  it('un entrenador sí recibe los pabellones del formulario de incidencia general', async () => {
+    const pabellonId = await pabellonDePrueba()
+
+    const resultado = await accionComo('entrenadorAjeno', () => cargarContextoIncidencia(null, null))
+
+    expect(resultado.pabellones.some((p) => p.id === pabellonId)).toBe(true)
+  })
+
+  it.each(['secretaria', 'responsableMaterial'] as const)('%s (personal del club) puede crear una incidencia general', async (usuario) => {
+    const pabellonId = await pabellonDePrueba()
+
+    const resultado = await accionComo(usuario, () => crearIncidencia(datosGenerales(pabellonId)))
+
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
+  })
+
+  it('rechaza en el servidor una foto de formato no admitido, sin subirla ni crear la incidencia', async () => {
+    const pabellonId = await pabellonDePrueba()
+    const foto = new File(['%PDF'], 'foto.jpg', { type: 'application/pdf' })
+
+    const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
+
+    expect(resultado).toEqual({ ok: false, error: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.' })
+    expect(storageUpload).not.toHaveBeenCalled()
+    expect(await incidenciasDelPabellon(pabellonId)).toBe(0)
+  })
+
+  it('rechaza en el servidor una foto de más de 1 MB, sin subirla ni crear la incidencia', async () => {
+    const pabellonId = await pabellonDePrueba()
+    const foto = new File([new Uint8Array(1024 * 1024 + 1)], 'foto.jpg', { type: 'image/jpeg' })
+
+    const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
+
+    expect(resultado.ok).toBe(false)
+    expect(storageUpload).not.toHaveBeenCalled()
+    expect(await incidenciasDelPabellon(pabellonId)).toBe(0)
+  })
+
+  it('la extensión del objeto sale del tipo de la foto, no del nombre que manda el cliente', async () => {
+    const pabellonId = await pabellonDePrueba()
+    const foto = new File(['contenido'], 'malicioso.html', { type: 'image/png' })
+
+    const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
+
+    expect(resultado.ok).toBe(true)
+    expect(storageUpload.mock.calls[0][0]).toMatch(/\.png$/)
+  })
+
+  it('si la incidencia no llega a crearse tras subir la foto, la borra de Storage', async () => {
+    const pabellonId = await pabellonDePrueba()
+    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+
+    // Cancha inexistente: el insert falla por la clave foránea.
+    const resultado = await accionComo('entrenadorAjeno', () =>
+      crearIncidencia({ ...datosGenerales(pabellonId, foto), canchaId: randomUUID() })
+    )
+
+    expect(resultado.ok).toBe(false)
+    const rutaSubida = storageUpload.mock.calls[0][0] as string
+    expect(storageRemove).toHaveBeenCalledWith([rutaSubida])
   })
 })

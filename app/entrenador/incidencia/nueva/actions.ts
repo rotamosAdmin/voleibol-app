@@ -7,6 +7,7 @@ import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
+import { extensionFotoIncidencia, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
 
 // Mismas formas que usa el componente presentacional — se reexportan aquí
@@ -103,6 +104,11 @@ export async function cargarContextoIncidencia(
       }
     }
 
+    // Incidencia general (bugfix #652): solo el personal del club — la misma
+    // función decide, con ambos ids a null.
+    const { rows: permiso } = await client.query<{ puede: boolean }>('select puede_reportar_incidencia(null, null) as puede')
+    if (!permiso[0]?.puede) return { contexto: null, pabellones: [] }
+
     const { rows: pabellones } = await client.query<{ id: string; nombre: string }>(
       'select id, nombre from pabellones order by nombre'
     )
@@ -131,8 +137,31 @@ export async function crearIncidencia(datos: {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
+  // Antes de subir nada (bugfix #652): la subida usa la service role, así
+  // que comprobar el permiso después dejaba a cualquier usuario con sesión
+  // subir ficheros al bucket, huérfanos aunque la incidencia se rechazara.
+  try {
+    const puede = await conTransaccion(async (client) => {
+      const { rows } = await client.query<{ puede: boolean }>('select puede_reportar_incidencia($1, $2) as puede', [
+        datos.sesionId,
+        datos.partidoId,
+      ])
+      return rows[0]?.puede ?? false
+    }, usuarioId)
+    if (!puede) return { ok: false, error: 'No tienes permiso para reportar esta incidencia.' }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
+  }
+
+  // El formulario ya valida la foto, pero la acción se puede llamar sin él.
+  if (datos.foto) {
+    const motivo = motivoFotoNoValida(datos.foto)
+    if (motivo) return { ok: false, error: motivo }
+  }
+
   let fotoRuta: string | null = null
   let fotoError: string | null = datos.fotoErrorPrevio
+  const supabaseAdmin = crearClienteSupabaseAdmin()
 
   if (datos.foto) {
     // Subida a Storage vía service role (sub-issue 120.5, issue #181): la
@@ -141,12 +170,12 @@ export async function crearIncidencia(datos: {
     // 120.2 retiró la sesión real de Supabase Auth — antes se subía desde el
     // cliente con supabase.auth.getUser() para nombrar la ruta, y esa llamada
     // ya devolvía siempre null, así que la subida llevaba fallando en
-    // silencio desde entonces. Se sube aquí, ya autorizado por
-    // puede_reportar_incidencia() más abajo.
-    const supabaseAdmin = crearClienteSupabaseAdmin()
-    const extension = datos.foto.name.split('.').pop()
-    const ruta = `${usuarioId}/${randomUUID()}.${extension}`
-    const { error: errorSubida } = await supabaseAdmin.storage.from(BUCKET_FOTOS_INCIDENCIAS).upload(ruta, datos.foto)
+    // silencio desde entonces. La extensión sale del tipo ya validado, nunca
+    // del nombre que manda el cliente.
+    const ruta = `${usuarioId}/${randomUUID()}.${extensionFotoIncidencia(datos.foto.type)}`
+    const { error: errorSubida } = await supabaseAdmin.storage
+      .from(BUCKET_FOTOS_INCIDENCIAS)
+      .upload(ruta, datos.foto, { contentType: datos.foto.type })
 
     if (errorSubida) {
       fotoError = 'No se ha podido subir: ' + errorSubida.message
@@ -159,6 +188,8 @@ export async function crearIncidencia(datos: {
 
   try {
     const nuevaIncidenciaId = await conTransaccion(async (client) => {
+      // Se repite dentro de la transacción del insert: la policy de INSERT
+      // de `incidencias` también la exige.
       const { rows: permiso } = await client.query<{ puede: boolean }>(
         'select puede_reportar_incidencia($1, $2) as puede',
         [datos.sesionId, datos.partidoId]
@@ -193,6 +224,8 @@ export async function crearIncidencia(datos: {
 
     return { ok: true, id: nuevaIncidenciaId, avisoFoto: fotoError }
   } catch (error) {
+    // Sin incidencia que la referencie, la foto quedaría huérfana en el bucket.
+    if (fotoRuta) await supabaseAdmin.storage.from(BUCKET_FOTOS_INCIDENCIAS).remove([fotoRuta]).catch(() => {})
     return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
   }
 }

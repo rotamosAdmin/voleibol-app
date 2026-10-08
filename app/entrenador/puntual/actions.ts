@@ -1,15 +1,26 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { comprobarPermiso } from '@/lib/auth/permisos'
 
 type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
 export type EquipoPuntual = { id: string; nombre: string; tipo_liga: string | null }
+
+const ERROR_SIN_PERMISO = 'No tienes permiso para crear entrenamientos puntuales.'
+
+// Bugfix #652: entrenadores (en cualquier equipo) y el admin
+// (`gestionarClub` es solo suyo) — lo mismo que exige la función SQL
+// crear_entrenamiento_puntual(), que lo comprueba también por su cuenta.
+async function puedeCrearEntrenamientoPuntual(client: PoolClient): Promise<boolean> {
+  return (await comprobarPermiso(client, 'accederEntrenador')) || (await comprobarPermiso(client, 'gestionarClub'))
+}
 
 export async function cargarDatosEntrenamientoPuntual(): Promise<{
   misEquipos: EquipoPuntual[]
@@ -20,6 +31,8 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
   if (!usuarioId) return { misEquipos: [], todosLosEquipos: [], pabellones: [] }
 
   return conTransaccion(async (client) => {
+    if (!(await puedeCrearEntrenamientoPuntual(client))) return { misEquipos: [], todosLosEquipos: [], pabellones: [] }
+
     // Un mismo cliente pg no puede ejecutar consultas en paralelo (una sola
     // conexión) — secuencial, a diferencia del Promise.all() original con
     // supabase.from(), que sí abría una petición HTTP por consulta.
@@ -78,6 +91,7 @@ export async function comprobarConflictoHorarioPuntual(
 
   try {
     const conflictos = await conTransaccion(async (client) => {
+      if (!(await puedeCrearEntrenamientoPuntual(client))) return null
       const { rows } = await client.query<ConflictoHorarioPuntual>(
         'select equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
         [canchaId, fechaHora, duracionMinutos, equipoId]
@@ -85,6 +99,7 @@ export async function comprobarConflictoHorarioPuntual(
       return rows
     }, usuarioId)
 
+    if (!conflictos) return { ok: false, error: ERROR_SIN_PERMISO }
     return { ok: true, conflictos }
   } catch (error) {
     return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
@@ -103,6 +118,10 @@ export async function crearEntrenamientoPuntual(datos: {
 
   try {
     const resultado = await conTransaccion(async (client) => {
+      if (!(await puedeCrearEntrenamientoPuntual(client))) {
+        return { errorDisponibilidad: ERROR_SIN_PERMISO, incidenciaConflictoId: null }
+      }
+
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) return { errorDisponibilidad: errorTemporada, incidenciaConflictoId: null }
 

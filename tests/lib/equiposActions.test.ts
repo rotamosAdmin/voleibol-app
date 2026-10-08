@@ -784,6 +784,23 @@ describe('comprobarSolapamientoHorarios', () => {
       expect(resultado.existentes[0].motivo).toBe('cancha')
     }
   })
+
+  // Bugfix #652: expone equipos y horarios — solo para gestionarDeportivo.
+  it.each(['entrenadorPrincipal', 'secretaria'] as const)('%s no puede consultarlo', async (usuario) => {
+    const canchaId = await crearCanchaDePrueba()
+
+    const resultado = await accionComo(usuario, () => comprobarSolapamientoHorarios(canchaId, 1))
+
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+  })
+
+  it('el director técnico sí puede consultarlo', async () => {
+    const canchaId = await crearCanchaDePrueba()
+
+    const resultado = await accionComo('directorTecnico', () => comprobarSolapamientoHorarios(canchaId, 1))
+
+    expect(resultado).toEqual({ ok: true, existentes: [] })
+  })
 })
 
 describe('añadirDeportistaAEquipo / darDeBajaDeportista', () => {
