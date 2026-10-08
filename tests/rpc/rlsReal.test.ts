@@ -181,11 +181,64 @@ describe('RLS real: catálogo', () => {
             and not exists (
               select 1 from pg_policies p
                where p.schemaname = 'public' and p.tablename = c.relname
-                 and ('app_voleibol' = any(p.roles) or 'public' = any(p.roles))
+                 and 'app_voleibol' = any(p.roles)
             )`
       )
     )
     expect(rows.map((r) => r.tabla)).toEqual([])
+  })
+
+  // Techdebt #656: sin `TO`, una política se aplica a PUBLIC (anon y
+  // authenticated incluidos).
+  it('toda política de public tiene destinatario', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ politica: string }>(
+        `select tablename || ': ' || policyname as politica from pg_policies
+          where schemaname = 'public' and 'public' = any(roles)`
+      )
+    )
+    expect(rows.map((r) => r.politica)).toEqual([])
+  })
+
+  // Techdebt #656: defensa en profundidad si se reactiva la Data API
+  // (PostgREST). Las funciones sin ACL propia tienen EXECUTE para PUBLIC.
+  it('ninguna tabla, secuencia ni función de public tiene privilegios para anon/authenticated/PUBLIC', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ objeto: string }>(
+        `with acl as (
+           select c.relname as objeto, (aclexplode(c.relacl)).grantee as grantee
+             from pg_class c join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
+           union all
+           select c.relname || '.' || a.attname, (aclexplode(a.attacl)).grantee
+             from pg_attribute a
+             join pg_class c on c.oid = a.attrelid
+             join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname = 'public' and a.attacl is not null
+           union all
+           select p.proname || '()', (aclexplode(coalesce(p.proacl, acldefault('f', p.proowner)))).grantee
+             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public'
+         )
+         select distinct objeto || ' → ' || case when grantee = 0 then 'PUBLIC' else grantee::regrole::text end as objeto
+           from acl
+          where grantee = 0 or grantee::regrole::text in ('anon', 'authenticated')
+          order by 1`
+      )
+    )
+    expect(rows.map((r) => r.objeto)).toEqual([])
+  })
+
+  it('las tablas, secuencias y funciones nuevas no nacen con privilegios para anon/authenticated', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ tipo: string }>(
+        `select distinct d.defaclobjtype::text || ' → ' || (aclexplode(d.defaclacl)).grantee::regrole::text as tipo
+           from pg_default_acl d
+           join pg_namespace n on n.oid = d.defaclnamespace
+          where n.nspname = 'public' and d.defaclrole = 'postgres'::regrole`
+      )
+    )
+    expect(rows.map((r) => r.tipo).filter((t) => / → (anon|authenticated)$/.test(t))).toEqual([])
   })
 
   it('las tablas sensibles no tienen la política permisiva genérica', async () => {

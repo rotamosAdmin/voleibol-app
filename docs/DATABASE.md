@@ -577,9 +577,23 @@ panel de Supabase; en local se mantiene activa solo porque los tests
 siembran datos con el cliente `service_role` (`admin.from(...)`). `anon` y
 `authenticated` no tienen ninguna política en las tablas sensibles.
 
-**Regresión:** `tests/rpc/rlsReal.test.ts` comprueba por rol y por club, y
+**Sin permisos públicos (techdebt #656):** defensa en profundidad para no
+depender de que la Data API siga desactivada. `anon` y `authenticated` no
+tienen ningún privilegio sobre tablas, secuencias ni funciones de `public`
+(solo `USAGE` del esquema), y los `ALTER DEFAULT PRIVILEGES FOR ROLE
+postgres` ya no se los dan a lo que creen las migraciones futuras (migración
+`1791480537348_656-retirar-permisos-publicos`). Toda política tiene
+destinatario (`TO app_voleibol`; las `"Sin acceso vía PostgREST"`, `TO anon,
+authenticated`): una política sin `TO` se aplica a `PUBLIC`. Vía PostgREST,
+`anon`/`authenticated` reciben un error de permisos, nunca filas.
+`service_role` y `app_voleibol` no cambian.
+
+**Regresión:** `tests/rpc/rlsReal.test.ts` comprueba por rol y por club,
 que toda tabla con RLS tenga alguna política para `app_voleibol` (una tabla
-nueva con RLS y sin política sería invisible para la app). Los tests siembran
+nueva con RLS y sin política sería invisible para la app) y, desde la
+techdebt #656, que toda política tenga destinatario y que ningún objeto de
+`public` (ni los privilegios por defecto) dé permisos a
+`anon`/`authenticated`/`PUBLIC`. Los tests siembran
 y limpian con la conexión de dueño (`tests/setup/conTransaccionPropietario.ts`),
 nunca ejercitan el código de la app con ella.
 
@@ -634,6 +648,8 @@ Principios:
 - Tabla nueva: `ENABLE ROW LEVEL SECURITY` y, en la misma migración, una
   política para `app_voleibol` (real si guarda datos personales; si no, la
   permisiva). Sin política, la app no la ve.
+- Toda política nueva lleva `TO app_voleibol` (o el rol que corresponda):
+  sin `TO` se aplica a `PUBLIC` (techdebt #656).
 - Nombres de política de 63 caracteres como máximo: Postgres trunca los
   identificadores más largos sin error (dos políticas de la #583 quedaron
   cortadas y se renombraron en `1791064015111_583-renombrar-politicas-largas`).
@@ -658,6 +674,10 @@ identidad propia de la app, así que conservarlo sería un grant muerto. Al
 crear una función `SECURITY DEFINER` nueva, revisar si de verdad necesita ser
 alcanzable vía `.rpc()` (hoy ninguna lo necesita) y, si no, revocarle
 `EXECUTE` de `anon`/`authenticated` en la misma migración que la crea.
+Desde la techdebt #656 los privilegios por defecto ya no conceden nada a
+`anon`/`authenticated`, pero el `EXECUTE` a `PUBLIC` lo pone Postgres
+igualmente (ver la trampa siguiente): sigue haciendo falta `REVOKE ALL ...
+FROM PUBLIC` y `GRANT EXECUTE ... TO app_voleibol, service_role`.
 
 **Trampa: revocar de `anon`/`authenticated` no basta — hay que revocar de
 `PUBLIC` (issue #308).** Postgres concede `EXECUTE` a `PUBLIC` por defecto
@@ -695,6 +715,17 @@ revocar `EXECUTE` de una función `SECURITY DEFINER`, comprobar también que
 no aparezca dentro de ninguna expresión `USING`/`WITH CHECK` de
 `docs/schema.sql` — no basta con buscar llamadas `.rpc()` en el código de
 la app.
+
+Desde la techdebt #656 esta trampa ya no aplica: todas las políticas que
+usan estas funciones son `TO app_voleibol`, y `anon`/`authenticated` no
+tienen privilegio sobre ninguna tabla, así que nunca llegan a evaluarlas. Se
+les retiró `EXECUTE` en las 6 que lo conservaban (`app_current_user_id`,
+`es_admin`, `puede_gestionar_personas`, `puede_reportar_incidencia`,
+`crear_operacion_para_incidencia`, `borrar_operacion_de_incidencia`), y el
+contrato de `tests/rpc/politicasLecturaAutenticados.test.ts` pasó de "0
+filas" a "error de permisos". La regla para el futuro es la de la trampa
+anterior: la función solo necesita `EXECUTE` para el rol que evalúa la
+política (`app_voleibol`).
 
 **`operaciones` (issue #331):** replica literalmente las tres policies de
 `incidencias` (insertar/actualizar/leer), con la comprobación de inserción

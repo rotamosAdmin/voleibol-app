@@ -21,6 +21,11 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // aserciones empezara a fallar (un autenticado volviendo a ver filas),
 // significaría que el fallback ha vuelto o que algo sigue leyendo estas
 // tablas vía PostgREST asumiendo que RLS todavía filtra por usuario.
+//
+// Techdebt #656: anon/authenticated ya no tienen ningún privilegio sobre las
+// tablas de `public` y las policies pasan a ser `TO app_voleibol`. El
+// contrato se endurece: PostgREST ya no devuelve 0 filas sino un error
+// (sin privilegio, la consulta ni llega al RLS), y nunca datos.
 
 const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
@@ -81,15 +86,15 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
       .from('canchas')
       .select('id')
       .eq('id', CANCHA_SEED_ID)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('canchas')
       .select('id')
       .eq('id', CANCHA_SEED_ID)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('pabellones: ni autenticado ni anónimo ven la fila', async () => {
@@ -98,15 +103,15 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
       .from('pabellones')
       .select('id')
       .eq('id', PABELLON_SEED_ID)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('pabellones')
       .select('id')
       .eq('id', PABELLON_SEED_ID)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('equipos: ni autenticado ni anónimo ven la fila', async () => {
@@ -117,12 +122,12 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
 
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado.from('equipos').select('id').eq('id', id)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('equipos').select('id').eq('id', id)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('horarios_planificados: ni autenticado ni anónimo ven la fila', async () => {
@@ -146,15 +151,15 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
       .from('horarios_planificados')
       .select('id')
       .eq('id', horarioId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('horarios_planificados')
       .select('id')
       .eq('id', horarioId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('horarios_ocurrencias_canceladas: ni autenticado ni anónimo ven la fila', async () => {
@@ -185,15 +190,15 @@ describe('policy "Lectura para autenticados" — vía PostgREST, sin fallback', 
       .from('horarios_ocurrencias_canceladas')
       .select('horario_planificado_id')
       .eq('horario_planificado_id', horarioId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('horarios_ocurrencias_canceladas')
       .select('horario_planificado_id')
       .eq('horario_planificado_id', horarioId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 })
 
@@ -201,12 +206,12 @@ describe('RLS en pgmigrations (issue #306) — sin policies, ni autenticado ni a
   it('pgmigrations: ni autenticado ni anónimo ven ninguna fila', async () => {
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado.from('pgmigrations').select('name')
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('pgmigrations').select('name')
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 })
 
@@ -216,14 +221,14 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
     const { data: dataAuth, error: errorAuth } = await autenticado
       .from('historial_cierres_automaticos')
       .select('id')
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('historial_cierres_automaticos')
       .select('id')
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('sesiones_autenticacion: ni autenticado ni anónimo ven ninguna fila', async () => {
@@ -231,25 +236,25 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
     const { data: dataAuth, error: errorAuth } = await autenticado
       .from('sesiones_autenticacion')
       .select('token_hash')
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('sesiones_autenticacion')
       .select('token_hash')
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('tokens_credencial: ni autenticado ni anónimo ven ninguna fila', async () => {
     const autenticado = await clienteAutenticadoAjeno()
     const { data: dataAuth, error: errorAuth } = await autenticado.from('tokens_credencial').select('id')
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo().from('tokens_credencial').select('id')
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   // Issue #357: las 5 tablas del modelo de datos de Competiciones nacen sin
@@ -263,15 +268,15 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
       .from('proveedores_competicion')
       .select('id')
       .eq('code', 'manual')
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('proveedores_competicion')
       .select('id')
       .eq('code', 'manual')
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('competiciones: ni autenticado ni anónimo ven ninguna fila', async () => {
@@ -299,15 +304,15 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
       .from('competiciones')
       .select('id')
       .eq('id', competicionId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('competiciones')
       .select('id')
       .eq('id', competicionId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('catalogo_competiciones_proveedor: ni autenticado ni anónimo ven ninguna fila', async () => {
@@ -331,15 +336,15 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
       .from('catalogo_competiciones_proveedor')
       .select('id')
       .eq('id', catalogoId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('catalogo_competiciones_proveedor')
       .select('id')
       .eq('id', catalogoId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
 
     // No cuelga de equipos/competiciones (nada la arrastraría en cascada al
     // limpiar), así que se borra explícitamente aquí.
@@ -378,15 +383,15 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
       .from('clasificaciones')
       .select('id')
       .eq('id', clasificacionId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('clasificaciones')
       .select('id')
       .eq('id', clasificacionId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 
   it('historial_sincronizaciones_competicion: ni autenticado ni anónimo ven ninguna fila', async () => {
@@ -422,15 +427,15 @@ describe('policy "Sin acceso vía PostgREST" (issue #309) — deny-all explícit
       .from('historial_sincronizaciones_competicion')
       .select('id')
       .eq('id', historialId)
-    expect(errorAuth).toBeNull()
-    expect(dataAuth).toHaveLength(0)
+    expect(errorAuth).not.toBeNull()
+    expect(dataAuth).toBeNull()
 
     const { data: dataAnon, error: errorAnon } = await clienteAnonimo()
       .from('historial_sincronizaciones_competicion')
       .select('id')
       .eq('id', historialId)
-    expect(errorAnon).toBeNull()
-    expect(dataAnon).toHaveLength(0)
+    expect(errorAnon).not.toBeNull()
+    expect(dataAnon).toBeNull()
   })
 })
 
@@ -527,22 +532,19 @@ describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)'
     expect(errorAuth).not.toBeNull()
   })
 
-  // es_admin no se llama vía `.rpc()`, pero SÍ dentro de expresiones
-  // USING/WITH CHECK de 16 policies de RLS (docs/schema.sql) — Postgres
-  // evalúa esas expresiones con el rol que hace la consulta, así que
-  // anon/authenticated necesitan EXECUTE para que la policy pueda
-  // evaluarse (aunque el resultado siempre sea "false" para ellos, sin
-  // identidad propia). Revocarla rompía el contrato de este fichero
-  // (0 filas, nunca un error 42501) — ver
-  // 1789578346840_restaurar-execute-funciones-usadas-en-rls. Queda como
-  // riesgo aceptado a propósito en el linter de Supabase, no un olvido.
-  it('es_admin: sigue siendo invocable por anónimo y autenticado (lo exige RLS)', async () => {
+  // es_admin se usa dentro de expresiones USING/WITH CHECK de policies, y
+  // por eso anon/authenticated conservaban EXECUTE (issue #308,
+  // 1789578346840_restaurar-execute-funciones-usadas-en-rls). Desde la
+  // techdebt #656 esas policies son `TO app_voleibol` y anon/authenticated
+  // no tienen privilegios sobre las tablas: ya no evalúan ninguna, así que
+  // la función deja de ser invocable como las demás.
+  it('es_admin: ni anónimo ni autenticado pueden invocarla ya (techdebt #656)', async () => {
     const { error: errorAnon } = await clienteAnonimo().rpc('es_admin')
-    expect(errorAnon).toBeNull()
+    expect(errorAnon).not.toBeNull()
 
     const autenticado = await clienteAutenticadoAjeno()
     const { error: errorAuth } = await autenticado.rpc('es_admin')
-    expect(errorAuth).toBeNull()
+    expect(errorAuth).not.toBeNull()
   })
 })
 
