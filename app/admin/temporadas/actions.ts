@@ -56,6 +56,8 @@ export async function comprobarConflictoHorarioPartido(
 
   try {
     const conflictos = await conTransaccion(async (client) => {
+      // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
       const { rows } = await client.query<ConflictoHorarioPartido>(
         'select sesion_id, equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
         [canchaId, fechaHoraISO, duracionMinutos, equipoId]
@@ -63,6 +65,7 @@ export async function comprobarConflictoHorarioPartido(
       return rows
     }, usuarioId)
 
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, conflictos }
   } catch (error) {
     return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }

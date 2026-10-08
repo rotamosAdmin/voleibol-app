@@ -8,6 +8,7 @@ import {
   obtenerDniPersona,
 } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -246,11 +247,33 @@ describe('enviarEnlaceRestablecerContrasenaPersona', () => {
     const email = `persona-prueba-${randomUUID()}@test.local`
     limpieza.usuario(await crearPerfilDePrueba(email))
 
-    const resultado = await enviarEnlaceRestablecerContrasenaPersona(email)
+    const resultado = await accionComo('secretaria', () => enviarEnlaceRestablecerContrasenaPersona(email))
 
     expect(resultado).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
+  })
+
+  // Bugfix #652: antes no comprobaba ni la sesión — cualquiera hacía que el
+  // club enviara emails de recuperación a cualquier dirección.
+  it('sin sesión no envía nada', async () => {
+    const email = `persona-prueba-${randomUUID()}@test.local`
+    limpieza.usuario(await crearPerfilDePrueba(email))
+
+    const resultado = await almacenCookiePeticion.run('', () => enviarEnlaceRestablecerContrasenaPersona(email))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it.each(['entrenadorPrincipal', 'directorTecnico'] as const)('sin gestionarPersonas (%s) no envía nada', async (usuario) => {
+    const email = `persona-prueba-${randomUUID()}@test.local`
+    limpieza.usuario(await crearPerfilDePrueba(email))
+
+    const resultado = await accionComo(usuario, () => enviarEnlaceRestablecerContrasenaPersona(email))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(sendMail).not.toHaveBeenCalled()
   })
 })
 

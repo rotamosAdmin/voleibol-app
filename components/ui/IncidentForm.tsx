@@ -6,6 +6,7 @@ import FormField from './FormField'
 import PageHeader from './PageHeader'
 import PrimaryButton from './PrimaryButton'
 import VolleyballIcon from './VolleyballIcon'
+import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
 
 const TIPOS = [
   { valor: 'red', etiqueta: 'Red' },
@@ -13,10 +14,6 @@ const TIPOS = [
   { valor: 'material', etiqueta: 'Material' },
   { valor: 'otra', etiqueta: 'Otra' },
 ]
-
-const TAMANO_MAXIMO_MB = 8
-const FORMATOS_ADMITIDOS = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-const FORMATOS_ETIQUETA = 'JPG, PNG, WEBP o HEIC'
 
 export type ContextoEntrenamientoIncidencia = { equipo: string; lugar: string; entrenador: string }
 export type PabellonIncidencia = { id: string; nombre: string; canchas: { id: string; nombre: string }[] }
@@ -75,12 +72,9 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
 
     if (!archivo) return
 
-    if (!FORMATOS_ADMITIDOS.includes(archivo.type)) {
-      setFotoInvalidaMotivo(`Formato no admitido (${archivo.type || 'desconocido'}). Usa ${FORMATOS_ETIQUETA}.`)
-      return
-    }
-    if (archivo.size > TAMANO_MAXIMO_MB * 1024 * 1024) {
-      setFotoInvalidaMotivo(`El archivo pesa ${(archivo.size / 1024 / 1024).toFixed(1)} MB, supera el máximo de ${TAMANO_MAXIMO_MB} MB.`)
+    const motivo = motivoFotoNoValida(archivo)
+    if (motivo) {
+      setFotoInvalidaMotivo(motivo)
       return
     }
 
@@ -206,7 +200,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
         <FormField
           label="Foto (opcional)"
           htmlFor="foto"
-          helper={fotoInvalidaMotivo ?? `Formatos admitidos: ${FORMATOS_ETIQUETA} · Tamaño máximo: ${TAMANO_MAXIMO_MB} MB`}
+          helper={fotoInvalidaMotivo ?? `Formatos admitidos: ${FORMATOS_FOTO_ETIQUETA} · Tamaño máximo: ${TAMANO_MAXIMO_FOTO_MB} MB`}
         >
           {previsualizacion ? (
             <div className="relative inline-block">
@@ -232,7 +226,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
               <input
                 id="foto"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                accept={FORMATOS_FOTO_ADMITIDOS.join(',')}
                 capture="environment"
                 onChange={(e) => elegirFoto(e.target.files?.[0] ?? null)}
                 className="hidden"

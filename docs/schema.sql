@@ -910,6 +910,22 @@ declare
   v_conflicto record;
   v_hay_conflicto boolean := false;
 begin
+  -- Bugfix #652: SECURITY DEFINER, así que sin esta comprobación cualquier
+  -- usuario con sesión (deportista, tutor) creaba sesiones en cualquier
+  -- equipo y cancha. Entrenadores (en cualquier equipo, decisión del
+  -- análisis #650) y el admin — igual que la Server Action
+  -- crearEntrenamientoPuntual().
+  if not (
+    es_admin() or exists (
+      select 1
+      from usuarios u
+      join persona_roles pr on pr.persona_id = u.persona_id
+      where u.id = app_current_user_id() and pr.rol = 'entrenador'
+    )
+  ) then
+    raise exception 'No tienes permiso para crear entrenamientos puntuales.' using errcode = '42501';
+  end if;
+
   insert into eventos (
     tipo, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado
   ) values (
@@ -1623,7 +1639,17 @@ begin
     return coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_pertenece_equipo;
   end if;
 
-  return true;
+  -- Incidencia general (bugfix #652): solo el personal del club — los roles
+  -- con acceso a Entrenador o a Administración (accederEntrenador /
+  -- accederAdmin en lib/auth/permisos.ts). Antes devolvía true a cualquiera,
+  -- deportistas y familias incluidos.
+  return exists (
+    select 1
+    from usuarios u
+    join persona_roles pr on pr.persona_id = u.persona_id
+    where u.id = app_current_user_id()
+      and pr.rol in ('admin', 'secretaria', 'director_tecnico', 'responsable_material', 'entrenador')
+  );
 end;
 $$;
 

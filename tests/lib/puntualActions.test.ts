@@ -5,9 +5,11 @@ import {
   comprobarConflictoHorarioPuntual,
   crearEntrenamientoPuntual,
 } from '@/app/entrenador/puntual/actions'
-import { accionComo } from '../setup/peticionComo'
+import { crearSesion } from '@/lib/auth/sesion'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
@@ -281,5 +283,100 @@ describe('crearEntrenamientoPuntual', () => {
 
     const { data: sinCrear } = await admin.from('sesiones').select('id').eq('cancha_id', canchaId).maybeSingle()
     expect(sinCrear).toBeNull()
+  })
+})
+
+// Bugfix #652 (auditoría #650): solo exigía sesión, y la función SQL
+// crear_entrenamiento_puntual() (SECURITY DEFINER) tampoco comprobaba el rol
+// — un deportista o un tutor creaba sesiones en cualquier equipo y cancha.
+// Entrenadores (en cualquier equipo) y el admin.
+describe('bugfix #652 — solo entrenadores y admin', () => {
+  async function perfilDePrueba(rol: 'deportista' | 'tutor'): Promise<string> {
+    return limpieza.usuario(await crearPerfilDePrueba(`${rol}-${randomUUID()}@test.local`, { rol }))
+  }
+
+  async function comoPerfil<T>(usuarioId: string, accion: () => Promise<T>): Promise<T> {
+    const token = await crearSesion(usuarioId)
+    return almacenCookiePeticion.run(construirCookieSesion(token), accion)
+  }
+
+  async function eventosDelEquipo(equipoId: string): Promise<number> {
+    const { count } = await admin.from('eventos').select('id', { count: 'exact', head: true }).eq('equipo_id', equipoId)
+    return count ?? 0
+  }
+
+  it.each(['deportista', 'tutor'] as const)('un %s no puede crear un entrenamiento puntual', async (rol) => {
+    const usuarioId = await perfilDePrueba(rol)
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const resultado = await comoPerfil(usuarioId, () =>
+      crearEntrenamientoPuntual({
+        equipoId,
+        canchaId,
+        fechaHora: new Date(Date.now() + 60 * 60_000).toISOString(),
+        duracionMinutos: 90,
+        tipoBalon: 'v4000',
+      })
+    )
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para crear entrenamientos puntuales.' })
+    expect(await eventosDelEquipo(equipoId)).toBe(0)
+  })
+
+  it('un deportista no recibe equipos ni pabellones, ni puede comprobar conflictos', async () => {
+    const usuarioId = await perfilDePrueba('deportista')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const datos = await comoPerfil(usuarioId, () => cargarDatosEntrenamientoPuntual())
+    const conflictos = await comoPerfil(usuarioId, () =>
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90, equipoId)
+    )
+
+    expect(datos).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [] })
+    expect(conflictos).toEqual({ ok: false, error: 'No tienes permiso para crear entrenamientos puntuales.' })
+  })
+
+  it('el director técnico (sin acceso a Entrenador) tampoco', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const conflictos = await accionComo('directorTecnico', () =>
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90, equipoId)
+    )
+
+    expect(conflictos).toEqual({ ok: false, error: 'No tienes permiso para crear entrenamientos puntuales.' })
+  })
+
+  it('el admin sí puede', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    const conflictos = await accionComo('admin', () =>
+      comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90, equipoId)
+    )
+
+    expect(conflictos).toEqual({ ok: true, conflictos: [] })
+  })
+
+  it('la función SQL rechaza por su cuenta a quien no es admin ni entrenador', async () => {
+    const usuarioId = await perfilDePrueba('deportista')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+
+    await expect(
+      conTransaccion(
+        (client) =>
+          client.query('select crear_entrenamiento_puntual($1, $2, $3, $4)', [
+            equipoId,
+            canchaId,
+            new Date(Date.now() + 60 * 60_000).toISOString(),
+            0,
+          ]),
+        usuarioId
+      )
+    ).rejects.toMatchObject({ code: '42501' })
+    expect(await eventosDelEquipo(equipoId)).toBe(0)
   })
 })

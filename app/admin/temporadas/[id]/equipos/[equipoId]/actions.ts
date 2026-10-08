@@ -143,6 +143,8 @@ export async function comprobarSolapamientoHorarios(
 
   try {
     const existentes = await conTransaccion(async (client) => {
+      // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
       const dias = [(diaSemana + 6) % 7, diaSemana, (diaSemana + 1) % 7]
       const parametros: unknown[] = [canchaId, dias, equipoId ?? null]
       let filtroExcluir = ''
@@ -186,6 +188,7 @@ export async function comprobarSolapamientoHorarios(
       }))
     }, usuarioId)
 
+    if (!existentes) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, existentes }
   } catch (error) {
     return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }

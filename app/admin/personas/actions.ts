@@ -342,7 +342,15 @@ async function esLaPersonaActual(client: PoolClient, personaId: string): Promise
 }
 
 export async function enviarEnlaceRestablecerContrasenaPersona(email: string): Promise<ResultadoPersonas> {
+  // Bugfix #652: sin esta comprobación cualquiera, incluso sin sesión, podía
+  // hacer que el club enviara emails de recuperación a cualquier dirección.
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: ERROR_NO_ADMIN }
+
   try {
+    const puede = await conTransaccion((client) => comprobarPermiso(client, 'gestionarPersonas'), usuarioId)
+    if (!puede) return { ok: false, error: ERROR_NO_ADMIN }
+
     await enviarEnlaceRecuperacion(email)
     return { ok: true }
   } catch (error) {
