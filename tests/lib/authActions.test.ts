@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import {
   iniciarSesion,
@@ -12,6 +12,7 @@ import {
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { hashContrasena } from '@/lib/auth/contrasena'
+import { hashToken } from '@/lib/auth/tokenHash'
 import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { obtenerClubActual } from '@/lib/club'
@@ -31,9 +32,15 @@ afterAll(() => limpieza.limpiar())
 vi.mock('nodemailer', () => ({
   default: { createTransport: vi.fn() },
 }))
+// Techdebt #654: una IP distinta en cada test, para que los fallos de login
+// y las solicitudes de recuperación de un test no cuenten en el límite de
+// intentos de otro (ni de una ejecución anterior). afterEach borra todas las
+// filas de `intentos_acceso` de esa IP — también los bloqueos, que guardan
+// la IP del fallo que los provoca.
+const peticion = vi.hoisted(() => ({ ip: '' }))
 vi.mock('@/lib/origenPeticion', () => ({
   origenActual: async () => 'https://club.test',
-  ipYUserAgentActuales: async () => ({ ip: '198.51.100.4', userAgent: 'Navegador de prueba' }),
+  ipYUserAgentActuales: async () => ({ ip: peticion.ip, userAgent: 'Navegador de prueba' }),
 }))
 
 // El factory de vi.mock() no puede cerrar sobre variables externas (se eleva
@@ -51,6 +58,13 @@ const PASSWORD_CORRECTA = 'Correcta1234!'
 
 beforeEach(() => {
   sendMail.mockClear()
+  peticion.ip = `ip-prueba-${randomUUID()}`
+})
+
+afterEach(async () => {
+  await conTransaccionPropietario((client) =>
+    client.query('delete from intentos_acceso where ip_hash = $1', [hashToken(`ip:${peticion.ip}`)])
+  )
 })
 
 async function crearPerfilDePrueba(
@@ -230,6 +244,238 @@ describe('iniciarSesion', () => {
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
     expect(await contarSesiones(id)).toBe(0)
+  })
+})
+
+// Techdebt #654: límite de intentos (lib/auth/limiteIntentos.ts). Cada test
+// tiene su propia IP (beforeEach), así que los recuentos por IP empiezan en
+// cero; el paso del tiempo se simula moviendo hacia atrás las filas de esa IP.
+describe('límite de intentos de login', () => {
+  // Alertas de operaciones generadas por estos tests: `persona_id` es ON
+  // DELETE SET NULL, así que no caen solas al borrar el usuario de prueba.
+  const personasConAlerta: string[] = []
+  afterEach(async () => {
+    await conTransaccionPropietario((client) =>
+      client.query("delete from operaciones where tipo = 'alerta' and persona_id = any($1::uuid[])", [personasConAlerta])
+    )
+  })
+
+  async function fallar(identificador: string, veces: number) {
+    for (let i = 0; i < veces; i++) {
+      const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(identificador, 'Incorrecta1234!'))
+      expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+    }
+  }
+
+  async function entrar(identificador: string, contrasena = PASSWORD_CORRECTA) {
+    return almacenCookiePeticion.run('', () => iniciarSesion(identificador, contrasena))
+  }
+
+  /** Simula el paso de `minutos` moviendo hacia atrás las filas de la IP del test. */
+  async function pasanMinutos(minutos: number) {
+    await conTransaccionPropietario((client) =>
+      client.query(
+        `update intentos_acceso
+            set creado_en = creado_en - make_interval(mins => $2),
+                bloqueado_hasta = bloqueado_hasta - make_interval(mins => $2)
+          where ip_hash = $1`,
+        [hashToken(`ip:${peticion.ip}`), minutos]
+      )
+    )
+  }
+
+  async function bloqueosDeLaIp(): Promise<number[]> {
+    return conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ minutos: number }>(
+        `select round(extract(epoch from bloqueado_hasta - creado_en) / 60)::int as minutos
+           from intentos_acceso where tipo = 'bloqueo_login' and ip_hash = $1 order by creado_en`,
+        [hashToken(`ip:${peticion.ip}`)]
+      )
+      return rows.map((r) => r.minutos)
+    })
+  }
+
+  async function alertasDe(usuarioId: string): Promise<string[]> {
+    return conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ descripcion: string }>(
+        `select o.descripcion from operaciones o join usuarios u on u.persona_id = o.persona_id
+          where u.id = $1 and o.tipo = 'alerta'`,
+        [usuarioId]
+      )
+      return rows.map((r) => r.descripcion)
+    })
+  }
+
+  async function personaDe(usuarioId: string): Promise<string> {
+    return conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ persona_id: string }>('select persona_id from usuarios where id = $1', [
+        usuarioId,
+      ])
+      return rows[0].persona_id
+    })
+  }
+
+  it('4 fallos no bloquean, y un login correcto pone el contador a cero', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await fallar(email, 4)
+    expect(await entrar(email)).toEqual({ ok: true })
+    await fallar(email, 4)
+    expect(await entrar(email)).toEqual({ ok: true })
+    expect(await contarSesiones(id)).toBe(2)
+  })
+
+  it('5 fallos bloquean la cuenta 15 minutos: ni la contraseña correcta entra', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await fallar(email, 5)
+    expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+    expect(await contarSesiones(id)).toBe(0)
+    expect(await bloqueosDeLaIp()).toEqual([15])
+
+    await pasanMinutos(14)
+    expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+    await pasanMinutos(2)
+    expect(await entrar(email)).toEqual({ ok: true })
+  })
+
+  it('los intentos durante el bloqueo no lo alargan', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    await fallar(email, 5)
+    await pasanMinutos(10)
+    await fallar(email, 10)
+    await pasanMinutos(6)
+
+    expect(await entrar(email)).toEqual({ ok: true })
+    expect(await bloqueosDeLaIp()).toEqual([15])
+  })
+
+  it('el email y el nombre de usuario de una cuenta comparten contador', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const username = `usuario-${randomUUID()}`
+    await conTransaccionPropietario((client) =>
+      client.query('update usuarios set username = $1 where id = $2', [username, id])
+    )
+
+    await fallar(email, 3)
+    await fallar(username.toUpperCase(), 2)
+
+    expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+  })
+
+  it('una cuenta que no existe se bloquea igual (el bloqueo no delata qué cuentas existen)', async () => {
+    await fallar(`no-existe-${randomUUID()}@test.local`, 5)
+
+    expect(await bloqueosDeLaIp()).toEqual([15])
+  })
+
+  it('bloqueo progresivo: 15 minutos, 1 hora y 24 horas, y el tercero genera una alerta', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    personasConAlerta.push(await personaDe(id))
+
+    await fallar(email, 5)
+    await pasanMinutos(16)
+    await fallar(email, 5)
+    expect(await alertasDe(id)).toEqual([])
+
+    await pasanMinutos(61)
+    await fallar(email, 5)
+    expect(await bloqueosDeLaIp()).toEqual([15, 60, 24 * 60])
+
+    const alertas = await alertasDe(id)
+    expect(alertas).toHaveLength(1)
+    expect(alertas[0]).toMatch(/^Intentos de acceso repetidos: la cuenta de .+ se ha bloqueado 3 veces en 24 horas/)
+
+    await pasanMinutos(23 * 60)
+    expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+  })
+
+  it('con la alerta desactivada, el tercer bloqueo no genera ninguna', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    personasConAlerta.push(await personaDe(id))
+    await conTransaccionPropietario((client) =>
+      client.query(
+        "update configuracion_alertas set activa = false where club_id = club_unico_id() and codigo = 'intentos_acceso_repetidos'"
+      )
+    )
+    try {
+      await fallar(email, 5)
+      await pasanMinutos(16)
+      await fallar(email, 5)
+      await pasanMinutos(61)
+      await fallar(email, 5)
+
+      expect(await bloqueosDeLaIp()).toEqual([15, 60, 24 * 60])
+      expect(await alertasDe(id)).toEqual([])
+    } finally {
+      await conTransaccionPropietario((client) =>
+        client.query(
+          "update configuracion_alertas set activa = true where club_id = club_unico_id() and codigo = 'intentos_acceso_repetidos'"
+        )
+      )
+    }
+  })
+
+  it('20 fallos desde una IP la bloquean para cualquier cuenta; desde otra IP se sigue entrando', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    for (let i = 0; i < 5; i++) await fallar(`no-existe-${randomUUID()}@test.local`, 4)
+    expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
+
+    const ipBloqueada = peticion.ip
+    peticion.ip = `ip-prueba-${randomUUID()}`
+    try {
+      expect(await entrar(email)).toEqual({ ok: true })
+    } finally {
+      peticion.ip = ipBloqueada
+    }
+  })
+
+  it('restablecer la contraseña con el enlace quita el bloqueo de la cuenta', async () => {
+    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    await fallar(email, 5)
+
+    await solicitarRecuperacion(email)
+    const resultado = await almacenCookiePeticion.run('', () =>
+      restablecerContrasena(tokenDelUltimoEmail(), 'NuevaClave1234!')
+    )
+    expect(resultado).toEqual({ ok: true })
+
+    expect(await entrar(email, 'NuevaClave1234!')).toEqual({ ok: true })
+    expect(await bloqueosDeLaIp()).toEqual([])
+    expect(await contarSesiones(id)).toBe(2)
+  })
+})
+
+describe('límite de solicitudes de recuperación', () => {
+  it('más de 3 solicitudes del mismo email en una hora no envían nada', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    for (let i = 0; i < 4; i++) await solicitarRecuperacion(i % 2 ? email.toUpperCase() : email)
+
+    expect(sendMail).toHaveBeenCalledTimes(3)
+  })
+
+  it('más de 10 solicitudes desde una IP en una hora no envían nada; desde otra IP sí', async () => {
+    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+
+    for (let i = 0; i < 10; i++) await solicitarRecuperacion(`no-existe-${randomUUID()}@test.local`)
+    await solicitarRecuperacion(email)
+    expect(sendMail).not.toHaveBeenCalled()
+
+    const ipLimitada = peticion.ip
+    peticion.ip = `ip-prueba-${randomUUID()}`
+    try {
+      await solicitarRecuperacion(email)
+      expect(sendMail).toHaveBeenCalledTimes(1)
+    } finally {
+      // afterEach solo borra las filas de la IP del test: estas, aquí.
+      await conTransaccionPropietario((client) =>
+        client.query('delete from intentos_acceso where ip_hash = $1', [hashToken(`ip:${peticion.ip}`)])
+      )
+      peticion.ip = ipLimitada
+    }
   })
 })
 
@@ -497,7 +743,7 @@ describe('registrarAcusePrivacidad', () => {
       return rows
     })
     expect(filas).toEqual([
-      { texto_legal_id: texto!.id, ip: '198.51.100.4', user_agent: 'Navegador de prueba', en_nombre_de_persona_id: null },
+      { texto_legal_id: texto!.id, ip: peticion.ip, user_agent: 'Navegador de prueba', en_nombre_de_persona_id: null },
     ])
   })
 })

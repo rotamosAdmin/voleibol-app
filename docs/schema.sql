@@ -2538,7 +2538,7 @@ CREATE TABLE IF NOT EXISTS "public"."configuracion_alertas" (
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "actualizado_por" "uuid",
-    CONSTRAINT "configuracion_alertas_codigo_check" CHECK (("codigo" = ANY (ARRAY['entrenamiento_insuficiente'::"text", 'pagina_no_encontrada'::"text", 'invitacion_no_aceptada'::"text"])))
+    CONSTRAINT "configuracion_alertas_codigo_check" CHECK (("codigo" = ANY (ARRAY['entrenamiento_insuficiente'::"text", 'pagina_no_encontrada'::"text", 'invitacion_no_aceptada'::"text", 'intentos_acceso_repetidos'::"text"])))
 );
 
 
@@ -2848,6 +2848,21 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
 
 
 ALTER TABLE "public"."incidencias" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "tipo" "text" NOT NULL,
+    "identificador_hash" "text" NOT NULL,
+    "ip_hash" "text",
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "bloqueado_hasta" timestamp with time zone,
+    CONSTRAINT "intentos_acceso_bloqueado_hasta_check" CHECK ((("tipo" = 'bloqueo_login'::"text") = ("bloqueado_hasta" IS NOT NULL))),
+    CONSTRAINT "intentos_acceso_tipo_check" CHECK (("tipo" = ANY (ARRAY['fallo_login'::"text", 'bloqueo_login'::"text", 'recuperacion'::"text"])))
+);
+
+
+ALTER TABLE "public"."intentos_acceso" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
@@ -3350,6 +3365,11 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."intentos_acceso"
+    ADD CONSTRAINT "intentos_acceso_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_pkey" PRIMARY KEY ("equipo_id");
 
@@ -3615,6 +3635,18 @@ CREATE INDEX "idx_temporadas_club_id" ON "public"."temporadas" USING "btree" ("c
 
 
 CREATE INDEX "idx_usuarios_persona_id" ON "public"."usuarios" USING "btree" ("persona_id");
+
+
+
+CREATE INDEX "intentos_acceso_creado_en_idx" ON "public"."intentos_acceso" USING "btree" ("creado_en");
+
+
+
+CREATE INDEX "intentos_acceso_identificador_idx" ON "public"."intentos_acceso" USING "btree" ("tipo", "identificador_hash", "creado_en");
+
+
+
+CREATE INDEX "intentos_acceso_ip_idx" ON "public"."intentos_acceso" USING "btree" ("tipo", "ip_hash", "creado_en") WHERE ("ip_hash" IS NOT NULL);
 
 
 
@@ -4332,6 +4364,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."incid
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."intentos_acceso" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -4535,6 +4571,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_cierres_automat
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizaciones_competicion" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."intentos_acceso" TO "authenticated", "anon" USING (false);
 
 
 
@@ -4775,6 +4815,9 @@ ALTER TABLE "public"."horarios_planificados" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."intentos_acceso" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
@@ -5392,6 +5435,13 @@ GRANT ALL ON TABLE "public"."incidencias" TO "anon";
 GRANT ALL ON TABLE "public"."incidencias" TO "authenticated";
 GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."intentos_acceso" TO "anon";
+GRANT ALL ON TABLE "public"."intentos_acceso" TO "authenticated";
+GRANT ALL ON TABLE "public"."intentos_acceso" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."intentos_acceso" TO "app_voleibol";
 
 
 

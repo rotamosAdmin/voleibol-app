@@ -24,6 +24,12 @@ export const CATALOGO_ALERTAS = [
     nombre: 'Invitación no aceptada',
     descripcion: 'Al abrir la bandeja, avisa de cada persona que tiene cuenta desde hace 30 días o más y nunca ha entrado, para decidir si reenviar la invitación, darla de baja o suprimir sus datos.',
   },
+  {
+    // Techdebt #654 (lib/auth/limiteIntentos.ts).
+    codigo: 'intentos_acceso_repetidos',
+    nombre: 'Intentos de acceso repetidos',
+    descripcion: 'Avisa cuando la cuenta de una persona se bloquea 3 veces en 24 horas por contraseñas incorrectas, señal de que alguien puede estar intentando adivinarla.',
+  },
 ] as const
 
 export type CodigoAlerta = (typeof CATALOGO_ALERTAS)[number]['codigo']

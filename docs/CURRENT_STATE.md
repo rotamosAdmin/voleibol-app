@@ -39,6 +39,16 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Restablecimiento mediante enlace
 - Bloqueo de perfiles inactivos
 - Auditoría de intentos de acceso bloqueados
+- Límite de intentos (techdebt #654, `lib/auth/limiteIntentos.ts`): 5
+  fallos de login en 15 minutos bloquean la cuenta (email y usuario
+  comparten contador; también las que no existen, para no delatarlas), con
+  bloqueo progresivo en 24 horas (15 min, 1 hora, 24 horas); 20 fallos en
+  15 minutos bloquean la IP. Recuperación: 3 solicitudes por email y 10 por
+  IP en una hora. Mismo mensaje que unas credenciales incorrectas (o el
+  éxito genérico de la recuperación), y la verificación de contraseña tarda
+  lo mismo exista o no la cuenta. Restablecer la contraseña o aceptar una
+  invitación quita el bloqueo; el tercer bloqueo en 24 horas de una cuenta
+  existente genera la alerta "Intentos de acceso repetidos" en Operaciones
 
 ### Archivos principales
 

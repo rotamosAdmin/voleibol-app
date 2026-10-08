@@ -36,4 +36,8 @@ vi.mock('next/headers', () => ({
       set: () => {},
     }
   },
+  // Sin cabeceras, como una petición local sin proxy: ipYUserAgentActuales()
+  // devuelve IP nula (techdebt #654 la usa en el login). Los tests que
+  // necesitan una IP mockean '@/lib/origenPeticion'.
+  headers: async () => new Headers(),
 }))
