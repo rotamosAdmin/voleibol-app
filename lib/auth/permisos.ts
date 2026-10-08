@@ -113,9 +113,9 @@ export function rutaInicial(identidad: IdentidadUsuario | null): string {
   // roles se aterriza en deportista, con la tab de Familia para cambiar.
   if (puede(identidad, 'accederDeportista')) return '/deportista'
   if (puede(identidad, 'accederFamilia')) return '/familia'
-  // De momento, cualquier otro rol (o ninguno) se manda a una ruta
-  // pendiente de construir.
-  return '/entrenador'
+  // Cualquier otro rol (tesorero) o ninguno: sin área propia (bugfix #653 —
+  // antes iba a /entrenador, que ya expulsa a quien no tiene su permiso).
+  return '/sin-acceso'
 }
 
 /**

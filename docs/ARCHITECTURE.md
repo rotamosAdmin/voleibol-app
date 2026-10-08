@@ -167,7 +167,8 @@ voleibol-app/
 │   ├── design-system/page.tsx  # Referencia visual interna de components/ui (docs/DESIGN.md) — solo development, 404 en producción. No enlazada desde ninguna pantalla.
 │   ├── layout.tsx             # Layout raíz: fuentes Oswald/Inter, <html lang="es">. generateMetadata() resuelve title/description con obtenerClubActual() (issue #241, antes hardcodeados).
 │   ├── entrenador/page.tsx     # Dashboard del Entrenador (issue #525, épica #506, mockup public/Mocks/Staff/VentanaEntrenador_Desktop.png): PageHeader "Hoy" + fecha/temporada; grid lg:3 columnas — izquierda (2/3) BloqueHoyEntrenador + BloqueEquiposEntrenador, derecha MensajeEntrenadorEditable, BloqueOperacionesAvisos, Próximos partidos y Últimos resultados — y MiSemanaEntrenador a todo el ancho. Datos de obtenerDashboardEntrenador + comunicados/equipos del mensaje + temporada activa. Las filas de Hoy se construyen aquí (fusionadas, reasignaciones, cancelar/deshacer, `?todas=1`, `?segundo=1`), como antes del rediseño.
-│   ├── page.tsx                # "/" — redirige según rol: admin → /admin, entrenador → /entrenador, deportista → /deportista (issue #250), resto → /entrenador
+│   ├── page.tsx                # "/" — redirige según permisos (rutaInicial(), lib/auth/permisos.ts): admin/DT → /admin, secretaria → /admin/personas, material → /admin/operaciones, entrenador → /entrenador, deportista → /deportista (issue #250), tutor → /familia, resto (tesorero, sin roles) → /sin-acceso (bugfix #653)
+│   ├── sin-acceso/page.tsx     # Bugfix #653: aterrizaje de quien tiene sesión pero ningún área (tesorero, sin roles) — AuthLayout + EmptyState con "Cerrar sesión" (EstadoSinAcceso.tsx). Antes iban a /entrenador; ahora ese layout los expulsa y sin esta pantalla `/` ↔ /entrenador sería un bucle. Con algún área, redirige a la suya.
 │   ├── privacidad/page.tsx      # Política de privacidad (feature #577, épica #572): versión vigente de `textos_legales` (obtenerTextoLegalVigente()), pintada por ContenidoTextoLegal.tsx (react-markdown + remark-gfm con los tokens del Design System). Ruta pública (RUTAS_PUBLICAS de proxy.ts), una sola para con y sin sesión: monta solo AppHeader (sin navegación de ningún rol) + PageHeader con "Última actualización · Versión N"; "Volver" va a `/`. Sin versión publicada → EmptyState. Enlazada desde AuthLayout, sidebar y "Más" de Admin/Entrenador y pie de Deportista/Familia.
 │   ├── login/page.tsx           # Server Component: resuelve el club (obtenerClubActual(), issue #241) y lo pasa a AuthLayout; el formulario interactivo vive en FormularioLogin.tsx (issue #202/#241). Desde la issue #502: campo único email/usuario, checkbox Recordarme y botón "Entrar con Google" (redirige a /api/auth/google).
 │   ├── cambiar-contrasena-inicial/page.tsx # Server Component, mismo patrón AuthLayout — pantalla obligatoria (bloqueada por proxy.ts) tras el primer login de una cuenta dada de alta solo con usuario; FormularioCambiarContrasenaInicial.tsx llama a cambiarContrasenaInicial() (issue #502).
@@ -190,7 +191,7 @@ voleibol-app/
 │   │   ├── reasignaciones/      # Historial y ranking de reasignaciones
 │   │   └── estadisticas/        # Balones perdidos, cumplimiento, comparativa por liga
 │   ├── entrenador/              # Sección de entrenador (protegida: rol 'entrenador' o, en su ausencia, cualquier rol sin pantalla propia — admin y deportista puro se redirigen a la suya, issue #250)
-│   │   ├── layout.tsx           # Comprueba rol (redirige a /admin si es admin, a /deportista si es deportista sin ser también entrenador — issue #250); AppLayout con AppHeader (saludo persistente "Hola, [nombre]") + `AdminSidebar` plegable en desktop/tablet (issue #565, antes TopTabs) / BottomNav + "Más" en móvil (issue #228/#335) — Design System V2 desde la issue #203
+│   │   ├── layout.tsx           # Comprueba rol (sin sesión → /login; redirige a /admin si es admin, a /deportista si es deportista sin ser también entrenador — issue #250 —, y a `/` a cualquier otro sin `accederEntrenador` — bugfix #653); AppLayout con AppHeader (saludo persistente "Hola, [nombre]") + `AdminSidebar` plegable en desktop/tablet (issue #565, antes TopTabs) / BottomNav + "Más" en móvil (issue #228/#335) — Design System V2 desde la issue #203
 │   │   ├── page.tsx              # Sesiones de hoy (propias y, opcionalmente, como segundo entrenador), con indicador de tipo (Planificado/Puntual) y rol (Principal/Segundo/Temporal, con color propio) por sesión; cada tarjeta no cancelada/finalizada tiene su propio botón "Cancelar" (sin necesidad de entrar en la sesión); las canceladas de hoy se siguen mostrando (con motivo y botón Deshacer) mientras el hueco no lo haya ocupado otro entrenamiento
 │   │   ├── actions.ts            # Server Actions del dashboard: cargarDetalleEquipoEntrenador(equipoId) (issue #529) — detalle de un equipo propio para MisEquiposEntrenador (lib/entrenador/obtenerMisEquiposEntrenador.ts::obtenerDetalleEquipoEntrenador); cargarAsistenciaEventoEntrenador(eventoId) (issue #530) — jugadoras y respuesta de asistencia de un evento para AsistenciaEquipoEntrenador (lib/entrenador/obtenerAsistenciaEventoEntrenador.ts).
 │   │   ├── BotonDeshacerCancelacion.tsx # Cliente: deshace la cancelación de una sesión ya materializada (RPC deshacer_cancelacion_entrenamiento, con motivo obligatorio), usado desde page.tsx; PantallaSesion.tsx tiene su propio flujo equivalente inline. Ambos disparan notificarHuecoOcupado() tras deshacer.
@@ -401,8 +402,8 @@ Ver `docs/TODO.md`, sección "Deuda técnica", para el detalle y las opciones.
                          ┌───────────────┐
                          │   "/" (app/page.tsx) │
                          └───────┬───────┘
-        rol='admin'              │     rol='entrenador' (o ningún rol con        rol='deportista' puro
-                                 │      pantalla propia todavía)                  (issue #250)
+        rol='admin'              │     rol='entrenador' (sin área propia →       rol='deportista' puro
+                                 │      /sin-acceso, bugfix #653)                 (issue #250)
               ┌──────────────────┼──────────────────────────────────────┬──────────────────┐
               ▼                                                          ▼                  ▼
      /admin (layout re-comprueba rol)                          /entrenador (layout re-comprueba rol)   /deportista (layout re-comprueba rol)
@@ -578,7 +579,8 @@ dos reglas:
 
 No comprueba **rol** — eso lo hace cada layout por su cuenta
 (`admin/layout.tsx` redirige a `/` si no es admin; `entrenador/layout.tsx`
-redirige a `/admin` si sí lo es).
+redirige a `/admin` si sí lo es, y a `/` a quien no tenga `accederEntrenador`
+— bugfix #653).
 
 Desde el issue #8, además comprueba `perfiles.activo` en cada petición a una
 ruta protegida (no en las públicas — cada una de `/login`,

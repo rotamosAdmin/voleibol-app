@@ -163,12 +163,19 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - `tesorero` sigue sin permisos ni pantallas: llegará con el módulo de
   cuotas. El
   entrenador no ve ningún dato personal de los deportistas.
+- Bugfix #653: `/entrenador` expulsa a `/` a cualquiera sin
+  `accederEntrenador` (tutor, secretaria, responsable de material…), igual
+  que los layouts de Deportista y Familia. Quien no tiene ningún área
+  (tesorero, sin roles) aterriza en `/sin-acceso`: estado vacío "Sin
+  acceso" con "Cerrar sesión" (antes iba a `/entrenador`).
 
 ### Archivos principales
 
 - `lib/auth/permisos.ts`
 - `lib/dni.ts`
 - `app/admin/layout.tsx`
+- `app/entrenador/layout.tsx`
+- `app/sin-acceso`
 - `app/admin/personas/*`
 - `migrations/1791056740783_581-rol-secretaria.sql`
 

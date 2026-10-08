@@ -60,15 +60,18 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   const club = await obtenerClubActual()
   const usuarioId = await obtenerUsuarioActual()
 
-  let nombre: string | null = null
-  if (usuarioId) {
-    const identidad = await obtenerIdentidad(usuarioId)
+  if (!usuarioId) redirect('/login')
 
-    if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
-    if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) redirect('/deportista')
+  const identidad = await obtenerIdentidad(usuarioId)
 
-    nombre = identidad?.nombre ?? identidad?.email ?? null
-  }
+  if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
+  if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) redirect('/deportista')
+  // Bugfix #653: tutor, secretaría, responsable de material… sin
+  // accederEntrenador ni accederDeportista entraban igualmente. `/` los lleva
+  // a su área (rutaInicial()), o a /sin-acceso si no tienen ninguna.
+  if (!puede(identidad, 'accederEntrenador')) redirect('/')
+
+  const nombre = identidad?.nombre ?? identidad?.email ?? null
 
   return (
     <AppLayout
