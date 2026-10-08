@@ -1,7 +1,15 @@
 'use server'
 
+import { randomBytes } from 'node:crypto'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import {
+  admitirSolicitudRecuperacion,
+  claveLogin,
+  loginBloqueado,
+  olvidarFallosLogin,
+  registrarFalloLogin,
+} from '@/lib/auth/limiteIntentos'
 import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
@@ -42,10 +50,22 @@ export async function iniciarSesion(
     return rows[0] ?? null
   })
 
+  // Límite de intentos (techdebt #654): bloqueada la cuenta o la IP, el
+  // mismo mensaje que unas credenciales incorrectas, sin mirar la contraseña.
+  const clave = claveLogin(perfil?.id ?? null, identificador)
+  const { ip } = await ipYUserAgentActuales()
+  if (await loginBloqueado(clave, ip)) {
+    return { ok: false, error: ERROR_CREDENCIALES }
+  }
+
   // Un password_hash NULL (perfil todavía no restablecido tras la migración
   // de identidad, issue #120) es siempre credenciales inválidas — mismo
-  // mensaje genérico que cualquier otro fallo de verificación.
-  if (!perfil || !perfil.password_hash || !verificarContrasena(contrasena, perfil.password_hash)) {
+  // mensaje genérico que cualquier otro fallo de verificación. Sin perfil o
+  // sin hash se verifica igualmente contra uno ficticio (techdebt #654): sin
+  // scrypt, responder antes delataría que la cuenta no existe.
+  const contrasenaValida = verificarContrasena(contrasena, perfil?.password_hash ?? hashFicticio())
+  if (!perfil || !perfil.password_hash || !contrasenaValida) {
+    await registrarFalloLogin(clave, ip, perfil?.id ?? null)
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
@@ -57,6 +77,7 @@ export async function iniciarSesion(
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
+  await olvidarFallosLogin(perfil.id, false)
   await crearSesion(perfil.id, recordarme)
 
   // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
@@ -68,9 +89,23 @@ export async function iniciarSesion(
   return { ok: true }
 }
 
+// Hash de una contraseña aleatoria que nadie conoce, calculado una vez por
+// proceso: solo sirve para que verificarContrasena() tarde lo mismo exista o
+// no la cuenta.
+let hashFicticioEnCache: string | null = null
+function hashFicticio(): string {
+  hashFicticioEnCache ??= hashContrasena(randomBytes(16).toString('hex'))
+  return hashFicticioEnCache
+}
+
 export async function solicitarRecuperacion(email: string): Promise<void> {
   const trimmed = email.trim()
   if (!trimmed) return
+
+  // Límite de intentos (techdebt #654): pasado el máximo de solicitudes por
+  // email o por IP, no se envía nada, con el mismo mensaje de éxito genérico.
+  const { ip } = await ipYUserAgentActuales()
+  if (!(await admitirSolicitudRecuperacion(trimmed, ip))) return
 
   // Un perfil desactivado no debe recibir el correo, pero la pantalla debe
   // mostrar el mismo mensaje de éxito genérico para cualquier email (issue
@@ -117,6 +152,9 @@ async function fijarContrasenaDesdeToken(
     ])
   }, perfilId)
 
+  // Quien fija la contraseña con un enlace enviado al email de la cuenta es
+  // su dueña: se le quitan los bloqueos del login (techdebt #654).
+  await olvidarFallosLogin(perfilId, true)
   await crearSesion(perfilId)
   return { ok: true }
 }

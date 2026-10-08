@@ -68,6 +68,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'entrenamiento_insuficiente', activa: true },
       { codigo: 'pagina_no_encontrada', activa: true },
       { codigo: 'invitacion_no_aceptada', activa: true },
+      { codigo: 'intentos_acceso_repetidos', activa: true },
     ])
   })
 
@@ -84,6 +85,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'entrenamiento_insuficiente', activa: false },
       { codigo: 'pagina_no_encontrada', activa: true },
       { codigo: 'invitacion_no_aceptada', activa: true },
+      { codigo: 'intentos_acceso_repetidos', activa: true },
     ])
   })
 
