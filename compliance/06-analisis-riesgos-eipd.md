@@ -93,6 +93,10 @@ residual es el que queda **cuando se cierre** la medida prevista.
   - caducidad de 30 días.
 - Tokens de invitación (7 días) y de recuperación (1 hora) guardados como
   hash y de un solo uso (`tokens_credencial`).
+- Una cuenta sin ningún email recupera el acceso con una contraseña
+  temporal aleatoria que genera el club (solo quien gestiona personas), se
+  muestra una sola vez y hay que cambiar en el primer acceso (#646) — nunca
+  una contraseña fija conocida.
 - Las cuentas desactivadas por el club no pueden entrar, y los intentos
   quedan registrados (`historial_intentos_acceso_bloqueado`).
 - Matriz de permisos por rol en el código (`lib/auth/permisos.ts`, #581) y DNI enmascarado salvo al editar.

@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
-import { actualizarDatosPersona, alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from '@/app/admin/personas/actions'
+import {
+  actualizarDatosPersona,
+  alternarActivoPersona,
+  alternarActivoFamilia,
+  enviarEnlaceRestablecerContrasenaPersona,
+  generarContrasenaTemporalPersona,
+} from '@/app/admin/personas/actions'
 // DataTable monta a la vez la tabla de escritorio y las tarjetas de móvil
 // (ocultas por CSS, no por JS — docs/DESIGN.md, mismo patrón que
 // WeekGridDesktop/WeekGridMobile), así que jsdom (que no aplica `hidden
@@ -37,6 +43,7 @@ vi.mock('@/app/admin/personas/actions', () => ({
   alternarActivoPersona: vi.fn(),
   alternarActivoFamilia: vi.fn(),
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
+  generarContrasenaTemporalPersona: vi.fn(),
 }))
 
 vi.mock('@/app/admin/personas/FormularioEntrenador', () => ({
@@ -52,6 +59,7 @@ vi.mock('@/app/admin/personas/FormularioFamilia', () => ({
 const ENTRENADORES: Entrenador[] = [
   {
     id: 'ent-1',
+    persona_id: 'per-1',
     nombre: 'Roberto García',
     telefono: '600123123',
     email_contacto: null,
@@ -61,12 +69,14 @@ const ENTRENADORES: Entrenador[] = [
     activo: true,
     ultimo_login_en: '2026-09-10T12:34:00+02:00',
     fecha_baja: null,
+    tiene_email_recuperacion: true,
     equipos: ['Infantil B', 'Cadete A'],
     temporadas: ['2025/2026'],
     incidencias: 1,
   },
   {
     id: 'ent-2',
+    persona_id: 'per-2',
     nombre: 'Laura Pérez',
     telefono: null,
     email_contacto: null,
@@ -122,10 +132,12 @@ const FAMILIAS: Familia[] = [
   },
 ]
 
-function renderExplorer(overrides: { familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[]; puedeImportarDeportistas?: boolean } = {}) {
+function renderExplorer(
+  overrides: { entrenadoresIniciales?: Entrenador[]; familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[]; puedeImportarDeportistas?: boolean } = {}
+) {
   return render(
     <PersonasExplorer
-      entrenadoresIniciales={ENTRENADORES}
+      entrenadoresIniciales={overrides.entrenadoresIniciales ?? ENTRENADORES}
       deportistasIniciales={overrides.deportistasIniciales ?? DEPORTISTAS}
       familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
       deportistasDisponibles={[]}
@@ -143,6 +155,7 @@ beforeEach(() => {
   vi.mocked(alternarActivoPersona).mockReset()
   vi.mocked(alternarActivoFamilia).mockReset()
   vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockReset()
+  vi.mocked(generarContrasenaTemporalPersona).mockReset()
 })
 
 describe('PersonasExplorer — pestañas', () => {
@@ -378,8 +391,31 @@ describe('PersonasExplorer — acciones de fila', () => {
     vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockResolvedValue({ ok: true })
     renderExplorer()
 
-    await usuario.click(tabla().getAllByRole('button', { name: 'Restablecer contraseña' })[0])
+    await usuario.click(tabla().getByRole('button', { name: 'Restablecer contraseña' }))
 
-    expect(enviarEnlaceRestablecerContrasenaPersona).toHaveBeenCalledWith('roberto@test.local')
+    expect(enviarEnlaceRestablecerContrasenaPersona).toHaveBeenCalledWith('per-1')
+    expect(await tabla().findByRole('button', { name: 'Enlace enviado' })).toBeInTheDocument()
+  })
+
+  // Feature #646: la llave aparece en toda cuenta activa; sin email de
+  // destino genera una contraseña temporal, previa confirmación.
+  it('sin email de destino, la llave genera una contraseña temporal tras confirmar y la muestra', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(generarContrasenaTemporalPersona).mockResolvedValue({ ok: true, contrasena: 'abcDEF234xyz' })
+    renderExplorer({ entrenadoresIniciales: [{ ...ENTRENADORES[0], email: null, username: 'roberto', tiene_email_recuperacion: false }] })
+
+    await usuario.click(tabla().getByRole('button', { name: 'Generar contraseña temporal' }))
+    expect(generarContrasenaTemporalPersona).not.toHaveBeenCalled()
+    await usuario.click(screen.getByRole('button', { name: 'Generar contraseña' }))
+
+    expect(generarContrasenaTemporalPersona).toHaveBeenCalledWith('per-1')
+    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    expect(enviarEnlaceRestablecerContrasenaPersona).not.toHaveBeenCalled()
+  })
+
+  it('una cuenta inactiva no tiene llave', () => {
+    renderExplorer({ entrenadoresIniciales: [ENTRENADORES[1]] })
+
+    expect(tabla().queryByRole('button', { name: /contraseña/ })).not.toBeInTheDocument()
   })
 })

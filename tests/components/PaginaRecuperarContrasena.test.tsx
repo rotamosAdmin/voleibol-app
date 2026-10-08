@@ -16,10 +16,10 @@ vi.mock('@/lib/actions/auth', () => ({
   solicitarRecuperacion: vi.fn(),
 }))
 
-const MENSAJE_EXITO = /te hemos enviado un enlace/
+const MENSAJE_EXITO = /hemos enviado un enlace/
 
-async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.type(screen.getByPlaceholderText('nombre@club.com'), 'entrenador@club.com')
+async function rellenarYEnviar(usuario: ReturnType<typeof userEvent.setup>, identificador = 'entrenador@club.com') {
+  await usuario.type(screen.getByLabelText('Correo electrónico o nombre de usuario'), identificador)
   await usuario.click(screen.getByRole('button', { name: 'Enviar enlace' }))
 }
 
@@ -37,6 +37,18 @@ describe('PaginaRecuperarContrasena', () => {
 
     expect(await screen.findByText(MENSAJE_EXITO)).toBeInTheDocument()
     expect(solicitarRecuperacion).toHaveBeenCalledWith('entrenador@club.com')
+  })
+
+  // Feature #646: un único campo para email o nombre de usuario, como el login.
+  it('acepta un nombre de usuario y avisa de que, sin email, el club se pondrá en contacto', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(solicitarRecuperacion).mockResolvedValue(undefined)
+    render(<FormularioRecuperarContrasena />)
+
+    await rellenarYEnviar(usuario, 'lucia.garcia')
+
+    expect(solicitarRecuperacion).toHaveBeenCalledWith('lucia.garcia')
+    expect(await screen.findByText(/el club se pondrá en\s+contacto contigo/)).toBeInTheDocument()
   })
 
   it('si la Server Action falla (p. ej. error de red), muestra igualmente el mismo mensaje de éxito', async () => {

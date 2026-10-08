@@ -5,6 +5,7 @@ import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/dete
 import { detectarAlertasInvitacionNoAceptada } from '@/lib/operaciones/detectarAlertasInvitacionNoAceptada'
 import { obtenerConfiguracionAlertas, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { filtroOperacionesVisibles } from '@/lib/operaciones/visibilidad'
+import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 /**
@@ -27,6 +28,9 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
   // afectan (lib/operaciones/visibilidad.ts).
   const identidad = await exigirPermiso('accederOperaciones')
   const puedeAdministrar = puede(identidad, 'gestionarClub')
+  // Feature #646: generar la contraseña temporal de una solicitud de
+  // restablecimiento es gestión de personas, no de operaciones.
+  const puedeGestionarPersonas = puede(identidad, 'gestionarPersonas')
   const { tipo } = await searchParams
   const usuarioId = await obtenerUsuarioActual()
 
@@ -53,7 +57,8 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
              seq.nombre as sesion_equipo_nombre, sca.nombre as sesion_cancha_nombre, spa.nombre as sesion_pabellon_nombre,
              pa.rival as partido_rival, peq.nombre as partido_equipo_nombre,
              gpa.nombre as general_pabellon_nombre, gca.nombre as general_cancha_nombre,
-             i.tipo as incidencia_subtipo, i.foto_ruta is not null as tiene_foto, i.foto_error
+             i.tipo as incidencia_subtipo, i.foto_ruta is not null as tiene_foto, i.foto_error,
+             (o.estado = 'abierta' and ${condicionSolicitudRestablecimiento('o')}) as es_solicitud_restablecimiento
            from operaciones o
            left join usuarios respu on respu.id = o.responsable_id
            left join personas respp on respp.id = respu.persona_id
@@ -119,6 +124,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
             incidenciaSubtipo: fila.incidencia_subtipo,
             tieneFoto: fila.tiene_foto === true,
             fotoError: fila.foto_error,
+            contrasenaTemporalDisponible: puedeGestionarPersonas && fila.es_solicitud_restablecimiento === true,
           }
         })
 

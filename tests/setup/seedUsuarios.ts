@@ -71,6 +71,10 @@ export async function borrarUsuarioDePrueba(id: string): Promise<void> {
         where usuario_id = $1 or email = (select email from usuarios where id = $1)`,
       [id]
     )
+    // Feature #646: `operaciones.persona_id` es ON DELETE SET NULL — sin
+    // esto, las solicitudes de restablecimiento (y las alertas de intentos
+    // de acceso) sobre la persona de prueba sobreviven huérfanas.
+    await client.query('delete from operaciones where persona_id = (select persona_id from usuarios where id = $1)', [id])
     const { rows } = await client.query<{ persona_id: string }>(
       'delete from usuarios where id = $1 returning persona_id',
       [id]

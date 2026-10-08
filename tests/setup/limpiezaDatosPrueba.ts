@@ -230,6 +230,8 @@ export async function borrarFamiliaDePrueba(familiaId: string): Promise<void> {
 
 async function borrarPersonaDePrueba(personaId: string): Promise<void> {
   await conTransaccionPropietario(async (client) => {
+    // Feature #646: `operaciones.persona_id` es ON DELETE SET NULL.
+    await client.query('delete from operaciones where persona_id = $1', [personaId])
     await client.query('delete from personas where id = $1', [personaId])
   })
   await borrarAuditoriaDePrueba(personaId)

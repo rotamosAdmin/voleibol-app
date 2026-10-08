@@ -11,6 +11,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
+import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
 import { formatoFecha } from '@/lib/formatoFecha'
 
 export type DatosFichaEntrenador = {
@@ -29,6 +30,8 @@ export type DatosFichaEntrenador = {
     incidencias: number
     /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
     fecha_baja: string | null
+    /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+    tieneEmailRecuperacion: boolean
   }
   equipos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
@@ -78,6 +81,16 @@ export default function FichaEntrenador({
         telefono={entrenador.telefono}
         email={entrenador.email}
         direccion={entrenador.direccion}
+        acciones={
+          entrenador.activo && !entrenador.fecha_baja ? (
+            <BotonRestablecerContrasena
+              personaId={entrenador.personaId}
+              nombre={entrenador.nombre}
+              tieneEmailRecuperacion={entrenador.tieneEmailRecuperacion}
+              enCabecera
+            />
+          ) : undefined
+        }
         onEditar={() => setEditando(true)}
       />
 

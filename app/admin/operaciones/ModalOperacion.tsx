@@ -14,8 +14,10 @@ import {
   obtenerUrlFotoIncidencia,
   actualizarEstadoIncidencia,
   actualizarEstadoOperacion,
+  generarContrasenaTemporalDesdeSolicitud,
   type HistorialResponsableOperacion,
 } from './actions'
+import ModalContrasenaTemporal from '@/app/admin/personas/ModalContrasenaTemporal'
 import { AREAS, SUBTIPOS_INCIDENCIA, type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
 const SIN_RESPONSABLE = ''
@@ -45,6 +47,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [fotoAmpliada, setFotoAmpliada] = useState(false)
+  const [generandoContrasena, setGenerandoContrasena] = useState(false)
   // undefined = cargando; null = Storage no la ha podido firmar.
   const [fotoUrl, setFotoUrl] = useState<string | null | undefined>(undefined)
 
@@ -98,6 +101,20 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
 
   const subtipo = operacion.tipo === 'incidencia' && operacion.incidenciaSubtipo ? SUBTIPOS_INCIDENCIA[operacion.incidenciaSubtipo] ?? operacion.incidenciaSubtipo : null
 
+  // Sustituye al detalle en vez de apilar un segundo modal encima: Cancelar
+  // vuelve al detalle; tras generarla, cerrar refresca la bandeja (la
+  // solicitud ya está resuelta).
+  if (generandoContrasena) {
+    return (
+      <ModalContrasenaTemporal
+        nombre={operacion.contexto}
+        generar={() => generarContrasenaTemporalDesdeSolicitud(operacion.id)}
+        onCerrar={() => setGenerandoContrasena(false)}
+        onGenerada={onGuardado}
+      />
+    )
+  }
+
   return (
     <Modal titulo="Gestionar operación" onCerrar={onCerrar}>
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
@@ -136,6 +153,17 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
           <p className="text-xs font-body text-text-secondary">
             Resuelta el {formatoFecha(operacion.resueltaEn)}{operacion.resueltaPorNombre ? ` por ${operacion.resueltaPorNombre}` : ''}
           </p>
+        )}
+
+        {/* Feature #646: cuenta sin email — el club genera una contraseña
+            temporal y se la hace llegar; al generarla, la solicitud queda
+            resuelta. */}
+        {operacion.contrasenaTemporalDisponible && (
+          <div className="border-t border-line pt-3">
+            <PrimaryButton type="button" onClick={() => setGenerandoContrasena(true)} className="w-full">
+              Generar contraseña temporal
+            </PrimaryButton>
+          </div>
         )}
 
         {/* Resolver: los cuatro tipos ya se resuelven — incidencia sobre

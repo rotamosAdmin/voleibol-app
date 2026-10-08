@@ -1,12 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { generarContrasenaTemporalPersona } from '@/app/admin/personas/actions'
 import FichaFamilia, { type DatosFichaFamilia } from '@/app/admin/personas/familias/[id]/FichaFamilia'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoDeportista } from '@/app/admin/personas/familias/[id]/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
+}))
+
+vi.mock('@/app/admin/personas/actions', () => ({
+  enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
+  generarContrasenaTemporalPersona: vi.fn(),
 }))
 
 vi.mock('@/app/admin/personas/familias/[id]/actions', () => ({
@@ -30,6 +36,7 @@ const DATOS_BASE: DatosFichaFamilia = {
       ultimoLoginEn: null,
       esDeportista: false,
       fechaBaja: null,
+      tieneEmailRecuperacion: true,
     },
     {
       personaId: 'p2',
@@ -43,6 +50,7 @@ const DATOS_BASE: DatosFichaFamilia = {
       ultimoLoginEn: null,
       esDeportista: true,
       fechaBaja: null,
+      tieneEmailRecuperacion: true,
     },
   ],
   hijos: [{ id: 'h1', nombre: 'Lucía García' }],
@@ -156,5 +164,24 @@ describe('FichaFamilia', () => {
 
     expect(ficharComoDeportista).toHaveBeenCalledWith('p1', 'e1')
     expect(routerRefresh).toHaveBeenCalled()
+  })
+
+  // Feature #646: llave por tutor con cuenta activa — con email envía el
+  // enlace, sin él genera una contraseña temporal.
+  it('cada tutor con cuenta activa tiene su llave; sin email, genera una contraseña temporal', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(generarContrasenaTemporalPersona).mockResolvedValue({ ok: true, contrasena: 'abcDEF234xyz' })
+    const datos = {
+      ...DATOS_BASE,
+      tutores: [DATOS_BASE.tutores[0], { ...DATOS_BASE.tutores[1], email: null, username: 'antonio', tieneEmailRecuperacion: false }],
+    }
+    render(<FichaFamilia datos={datos} />)
+
+    expect(screen.getAllByRole('button', { name: 'Restablecer contraseña' }).length).toBeGreaterThan(0)
+    await usuario.click(screen.getAllByRole('button', { name: 'Generar contraseña temporal' })[0])
+    await usuario.click(screen.getByRole('button', { name: 'Generar contraseña' }))
+
+    expect(generarContrasenaTemporalPersona).toHaveBeenCalledWith('p2')
+    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
   })
 })

@@ -9,6 +9,7 @@ import {
   obtenerUrlFotoIncidencia,
   actualizarEstadoIncidencia,
   actualizarEstadoOperacion,
+  generarContrasenaTemporalDesdeSolicitud,
 } from '@/app/admin/operaciones/actions'
 
 // Issue #333: ModalOperacion sustituye a FilaIncidencia (antigua
@@ -19,7 +20,11 @@ vi.mock('@/app/admin/operaciones/actions', () => ({
   obtenerUrlFotoIncidencia: vi.fn(),
   actualizarEstadoIncidencia: vi.fn(),
   actualizarEstadoOperacion: vi.fn(),
+  generarContrasenaTemporalDesdeSolicitud: vi.fn(),
 }))
+// ModalContrasenaTemporal importa sus tipos de Personas: sin este mock se
+// cargaría el módulo real de Server Actions.
+vi.mock('@/app/admin/personas/actions', () => ({}))
 
 type Operacion = ComponentProps<typeof ModalOperacion>['operacion']
 
@@ -295,5 +300,49 @@ describe('ModalOperacion — historial', () => {
     renderModal()
 
     expect(await screen.findByText('Sin reasignaciones previas.')).toBeInTheDocument()
+  })
+})
+
+// Feature #646: solicitud de restablecimiento de contraseña de una cuenta sin email.
+describe('ModalOperacion · solicitud de restablecimiento', () => {
+  const OPERACION_RESTABLECIMIENTO: Operacion = {
+    ...OPERACION_INCIDENCIA,
+    tipo: 'solicitud',
+    incidenciaSubtipo: null,
+    contexto: 'Lucía García',
+    contrasenaTemporalDisponible: true,
+  }
+
+  it('sin el permiso (contrasenaTemporalDisponible), no ofrece generar la contraseña', () => {
+    renderModal({ ...OPERACION_RESTABLECIMIENTO, contrasenaTemporalDisponible: false })
+
+    expect(screen.queryByRole('button', { name: 'Generar contraseña temporal' })).not.toBeInTheDocument()
+  })
+
+  it('genera la contraseña tras confirmar, la muestra y al cerrar refresca la bandeja', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(generarContrasenaTemporalDesdeSolicitud).mockResolvedValue({ ok: true, contrasena: 'abcDEF234xyz' })
+    const onGuardado = vi.fn()
+    renderModal(OPERACION_RESTABLECIMIENTO, vi.fn(), onGuardado)
+
+    await usuario.click(screen.getByRole('button', { name: 'Generar contraseña temporal' }))
+    expect(screen.getByText(/Lucía García/)).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Generar contraseña' }))
+
+    expect(generarContrasenaTemporalDesdeSolicitud).toHaveBeenCalledWith(OPERACION_RESTABLECIMIENTO.id)
+    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(onGuardado).toHaveBeenCalled()
+  })
+
+  it('Cancelar en la confirmación vuelve al detalle sin generar nada', async () => {
+    const usuario = userEvent.setup()
+    renderModal(OPERACION_RESTABLECIMIENTO)
+
+    await usuario.click(screen.getByRole('button', { name: 'Generar contraseña temporal' }))
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(generarContrasenaTemporalDesdeSolicitud).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Generar contraseña temporal' })).toBeInTheDocument()
   })
 })

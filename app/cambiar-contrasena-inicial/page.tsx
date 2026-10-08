@@ -9,7 +9,7 @@ export default async function PaginaCambiarContrasenaInicial() {
     <AuthLayout
       nombreClub={club.nombre}
       titulo="Cambia tu contraseña"
-      subtitulo="Tu cuenta se creó con una contraseña inicial. Elige una propia para poder continuar."
+      subtitulo="Has entrado con una contraseña que te ha dado el club. Elige una propia para poder continuar."
     >
       <FormularioCambiarContrasenaInicial />
     </AuthLayout>

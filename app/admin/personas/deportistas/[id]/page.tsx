@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
+import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import FichaDeportista, { type DatosFichaDeportista } from './FichaDeportista'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -128,6 +129,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         activo: deportista.activo as boolean,
         ultimo_login_en: deportista.ultimo_login_en as string | null,
         fecha_baja: deportista.fecha_baja as string | null,
+        tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [personaId])).has(personaId),
       },
       equipoActual: equipoActual
         ? {

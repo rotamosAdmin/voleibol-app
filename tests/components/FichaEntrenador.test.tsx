@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaEntrenador, { type DatosFichaEntrenador } from '@/app/admin/personas/entrenadores/[id]/FichaEntrenador'
-import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, obtenerDniPersona, enviarEnlaceRestablecerContrasenaPersona } from '@/app/admin/personas/actions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -12,6 +12,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn(),
+  enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
+  generarContrasenaTemporalPersona: vi.fn(),
 }))
 
 const DATOS_BASE: DatosFichaEntrenador = {
@@ -29,6 +31,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
     ultimo_login_en: '2026-09-10T12:34:00Z',
     incidencias: 1,
     fecha_baja: null,
+    tieneEmailRecuperacion: true,
   },
   equipos: [
     { id: 'eq1', nombre: 'Infantil B', temporadaId: 't1' },
@@ -144,5 +147,22 @@ describe('FichaEntrenador', () => {
 
     expect(screen.getByText('Infantil B')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Infantil B/ })).not.toBeInTheDocument()
+  })
+
+  // Feature #646: llave de restablecer contraseña en la cabecera.
+  it('la llave de la cabecera envía el enlace a la persona', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(enviarEnlaceRestablecerContrasenaPersona).mockResolvedValue({ ok: true })
+    render(<FichaEntrenador datos={DATOS_BASE} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Restablecer contraseña' }))
+
+    expect(enviarEnlaceRestablecerContrasenaPersona).toHaveBeenCalledWith('p-e1')
+  })
+
+  it('sin cuenta activa no hay llave', () => {
+    render(<FichaEntrenador datos={{ ...DATOS_BASE, entrenador: { ...DATOS_BASE.entrenador, activo: false } }} />)
+
+    expect(screen.queryByRole('button', { name: /contraseña/ })).not.toBeInTheDocument()
   })
 })

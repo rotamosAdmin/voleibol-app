@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
+import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import FichaEntrenador, { type DatosFichaEntrenador } from './FichaEntrenador'
 
 export default async function PaginaFichaEntrenador({ params }: { params: Promise<{ id: string }> }) {
@@ -78,6 +79,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         ultimo_login_en: entrenador.ultimo_login_en as string | null,
         incidencias: entrenador.incidencias as number,
         fecha_baja: entrenador.fecha_baja as string | null,
+        tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [entrenador.persona_id])).has(entrenador.persona_id),
       },
       equipos: equipos.map((e) => ({ id: e.id, nombre: e.nombre, temporadaId: e.temporada_id })),
       historial: historial.map((h: any) => ({

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import {
-  comprobarAccesoBloqueadoPorEmail,
+  buscarCuentaParaRecuperacion,
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
@@ -78,13 +78,13 @@ describe('perfilEstaBloqueado', () => {
   })
 })
 
-describe('comprobarAccesoBloqueadoPorEmail', () => {
+describe('buscarCuentaParaRecuperacion', () => {
   it('un email de un perfil inactivo se marca como bloqueado y queda auditado (tipo recuperacion_contrasena)', async () => {
     const { userId, email } = await crearUsuarioInactivo('inactivo-email')
 
-    const bloqueado = await comprobarAccesoBloqueadoPorEmail(email)
+    const cuenta = await buscarCuentaParaRecuperacion(email)
 
-    expect(bloqueado).toBe(true)
+    expect(cuenta?.bloqueado).toBe(true)
 
     const { data: intento } = await admin
       .from('historial_intentos_acceso_bloqueado')
@@ -95,14 +95,26 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
     expect(intento).not.toBeNull()
   })
 
-  it('un email de un perfil activo NO se marca como bloqueado', async () => {
-    const bloqueado = await comprobarAccesoBloqueadoPorEmail(USUARIOS_PRUEBA.admin.email)
-    expect(bloqueado).toBe(false)
+  it('un email de un perfil activo NO se marca como bloqueado y devuelve su persona', async () => {
+    const cuenta = await buscarCuentaParaRecuperacion(USUARIOS_PRUEBA.admin.email)
+    expect(cuenta).toEqual({ personaId: expect.any(String), bloqueado: false })
   })
 
-  it('un email que no existe NO se marca como bloqueado (indistinguible de uno inactivo)', async () => {
-    const bloqueado = await comprobarAccesoBloqueadoPorEmail(`no-existe-${randomUUID()}@test.local`)
-    expect(bloqueado).toBe(false)
+  // Feature #646: también por nombre de usuario, como el login.
+  it('encuentra la cuenta por nombre de usuario, sin distinguir mayúsculas', async () => {
+    const { userId } = await crearUsuarioInactivo('inactivo-usuario')
+    const username = `usuario-${randomUUID()}`
+    const { error } = await admin.from('usuarios').update({ email: null, username }).eq('id', userId)
+    expect(error).toBeNull()
+
+    const cuenta = await buscarCuentaParaRecuperacion(username.toUpperCase())
+
+    expect(cuenta?.bloqueado).toBe(true)
+  })
+
+  it('un email que no existe devuelve null', async () => {
+    const cuenta = await buscarCuentaParaRecuperacion(`no-existe-${randomUUID()}@test.local`)
+    expect(cuenta).toBeNull()
   })
 
   // Bugfix #651: `_` no es comodín — no encuentra el perfil inactivo
@@ -110,9 +122,9 @@ describe('comprobarAccesoBloqueadoPorEmail', () => {
   it('un email con `_` como comodín no encuentra el perfil que coincidiría con el patrón', async () => {
     const { userId, email } = await crearUsuarioInactivo('inactivo-comodin')
 
-    const bloqueado = await comprobarAccesoBloqueadoPorEmail(email.replace('-', '_'))
+    const cuenta = await buscarCuentaParaRecuperacion(email.replace('-', '_'))
 
-    expect(bloqueado).toBe(false)
+    expect(cuenta).toBeNull()
     const { data: intento } = await admin
       .from('historial_intentos_acceso_bloqueado')
       .select('tipo')
