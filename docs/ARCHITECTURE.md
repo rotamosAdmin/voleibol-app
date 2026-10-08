@@ -240,11 +240,11 @@ voleibol-app/
 
 | Paquete | Versión | Uso |
 |---|---|---|
-| `next` | 16.3.3 | Framework (App Router) |
+| `next` | 16.4.0 | Framework (App Router) |
 | `react` / `react-dom` | 19.2.8 | UI |
 | `@supabase/ssr` | ^0.12.5 | Cliente Supabase con cookies (servidor y navegador) |
 | `@supabase/supabase-js` | ^2.112.4 | Cliente Supabase base (usado también con service role) |
-| `nodemailer` | ^9.0.6 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
+| `nodemailer` | ^10.0.16 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
 | `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato (p. ej. `fecha_hora.slice(0, 10)`) |
 | `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` — flujo vigente para cambios de esquema desde la techdebt #157 (sustituye a `supabase/migrations/`, que queda solo como historial) |
 | `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
