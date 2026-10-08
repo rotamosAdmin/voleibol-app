@@ -129,36 +129,6 @@ Sin esto, cuando acuden varios entrenadores a un partido solo consta uno.
 
 ---
 
-### Restablecer contraseña de una cuenta solo-usuario (sin email)
-
-**Prioridad:** Media
-
-**Objetivo**
-
-Desde la issue #502, una cuenta dada de alta solo con usuario/contraseña
-(sin email) no tiene ninguna forma de recuperar el acceso si olvida su
-contraseña tras el primer cambio obligatorio — "¿Has olvidado tu
-contraseña?" depende de enviar un email, y no tiene. Añadir una acción de
-administrador que restablezca esa cuenta a la contraseña inicial fija
-(`CONTRASENA_INICIAL_POR_DEFECTO`, `lib/auth/altaUsuario.ts`) y vuelva a
-marcar `debe_cambiar_contrasena = true`, reutilizando el mismo mecanismo que
-el alta.
-
-**Archivos afectados**
-
-- app/admin/personas/entrenadores/[id]/FichaEntrenador.tsx
-- app/admin/personas/deportistas/[id]/FichaDeportista.tsx
-- app/admin/personas/familias/[id]/FichaFamilia.tsx
-- app/admin/personas/actions.ts (o lib/auth/altaUsuario.ts)
-
-**Impacto**
-
-Cierra un punto muerto de la issue #502: hoy un usuario solo-usuario que
-olvida su contraseña queda bloqueado sin ninguna vía de recuperación salvo
-pedir a otra persona con acceso a la base de datos que se la cambie a mano.
-
----
-
 ### Publicar la app de Google en modo Producción (Google Cloud)
 
 **Prioridad:** Media
@@ -181,24 +151,6 @@ verificación de Google según el scope usado.
 Sin esto, el botón "Entrar con Google" solo funciona para un puñado de
 cuentas de prueba predefinidas, no para el conjunto real de usuarios del
 club.
-
----
-
-### Restringir el restablecimiento de contraseña a administradores
-
-**Prioridad:** Media
-
-**Objetivo**
-
-Impedir que un entrenador autenticado pueda invocar la Server Action de envío de enlaces de restablecimiento para otros usuarios.
-
-**Archivos afectados**
-
-- app/admin/personas/actions.ts
-
-**Impacto**
-
-Refuerzo de seguridad. Evita el envío indebido de correos de restablecimiento.
 
 ---
 

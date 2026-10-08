@@ -24,6 +24,8 @@ vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn(),
+  enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
+  generarContrasenaTemporalPersona: vi.fn(),
 }))
 
 function edadEsperada(fechaNacimientoISO: string): number {
@@ -52,6 +54,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     activo: true,
     ultimo_login_en: null,
     fecha_baja: null,
+    tieneEmailRecuperacion: true,
   },
   equipoActual: {
     equipoDeportistaId: 'ej1',
@@ -373,5 +376,18 @@ describe('FichaDeportista · gestión del equipo (feature #638)', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Editar dorsal y posiciones' }))
     expect(screen.getByText('Dorsal y posiciones — Carla Blanco')).toBeInTheDocument()
+  })
+
+  // Feature #646: llave de restablecer contraseña en la cabecera.
+  it('cuenta activa sin email de destino: la llave ofrece generar una contraseña temporal', () => {
+    render(<FichaDeportista datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, tieneEmailRecuperacion: false } }} />)
+
+    expect(screen.getByRole('button', { name: 'Generar contraseña temporal' })).toBeInTheDocument()
+  })
+
+  it('sin cuenta no hay llave', () => {
+    render(<FichaDeportista datos={{ ...DATOS_BASE, deportista: { ...DATOS_BASE.deportista, usuarioId: null, email: null } }} />)
+
+    expect(screen.queryByRole('button', { name: /contraseña/ })).not.toBeInTheDocument()
   })
 })

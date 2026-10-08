@@ -527,6 +527,21 @@ describe('cambiarContrasenaInicial', () => {
     expect(await debeCambiarContrasenaDe(id)).toBe(true)
   })
 
+  // Feature #646: tras una contraseña temporal generada por el club, no vale
+  // quedarse con ella.
+  it('igual a la contraseña actual: la rechaza', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
+    await conTransaccionPropietario((client) =>
+      client.query('update usuarios set password_hash = $1 where id = $2', [hashContrasena('Temporal1234'), id])
+    )
+    const cookie = await sesionComo(id)
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial('Temporal1234'))
+
+    expect(resultado).toEqual({ ok: false, error: 'La nueva contraseña debe ser distinta de la que te han dado.' })
+    expect(await debeCambiarContrasenaDe(id)).toBe(true)
+  })
+
   it('contraseña válida y distinta: la fija y quita la marca de cambio obligatorio', async () => {
     const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
     const cookie = await sesionComo(id)
@@ -588,6 +603,138 @@ describe('solicitarRecuperacion', () => {
     await solicitarRecuperacion(email.toUpperCase())
 
     expect(sendMail).toHaveBeenCalledTimes(1)
+  })
+})
+
+// Feature #646: por usuario, y a quién va el enlace de una cuenta sin email
+// de login (contacto → tutores) o, sin ningún email, la solicitud en
+// Operaciones.
+describe('solicitarRecuperacion sin email de login', () => {
+  async function crearCuentaSoloUsuario(emailContacto: string | null = null) {
+    const username = `solo-usuario-${randomUUID()}`
+    const { usuarioId, personaId } = await conTransaccionPropietario(async (client) => {
+      const { rows: personaRows } = await client.query<{ id: string }>(
+        'insert into personas (nombre, email, club_id) values ($1, $2, club_unico_id()) returning id',
+        [`Deportista ${username}`, emailContacto]
+      )
+      const { rows } = await client.query<{ id: string }>(
+        'insert into usuarios (persona_id, username, password_hash) values ($1, $2, $3) returning id',
+        [personaRows[0].id, username, hashContrasena(PASSWORD_CORRECTA)]
+      )
+      return { usuarioId: rows[0].id, personaId: personaRows[0].id }
+    })
+    limpieza.usuario(usuarioId)
+    return { usuarioId, personaId, username }
+  }
+
+  /** Familia con `personaDeportistaId` de hijo y un tutor por cada entrada (email de login y/o de contacto). */
+  async function crearFamilia(
+    personaDeportistaId: string,
+    tutores: { emailLogin?: string; emailContacto?: string; activo?: boolean }[]
+  ) {
+    const familiaId = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ id: string }>('insert into familias default values returning id')
+      return rows[0].id
+    })
+    limpieza.familia(familiaId)
+    await conTransaccionPropietario((client) =>
+      client.query('insert into familiares_deportista (familia_id, persona_deportista_id) values ($1, $2)', [
+        familiaId,
+        personaDeportistaId,
+      ])
+    )
+    for (const tutor of tutores) {
+      const personaId = await conTransaccionPropietario(async (client) => {
+        const { rows } = await client.query<{ id: string }>(
+          'insert into personas (nombre, email, club_id) values ($1, $2, club_unico_id()) returning id',
+          [`Tutor ${randomUUID()}`, tutor.emailContacto ?? null]
+        )
+        return rows[0].id
+      })
+      if (tutor.emailLogin) {
+        const usuarioId = await conTransaccionPropietario(async (client) => {
+          const { rows } = await client.query<{ id: string }>(
+            'insert into usuarios (persona_id, email, activo) values ($1, $2, $3) returning id',
+            [personaId, tutor.emailLogin, tutor.activo ?? true]
+          )
+          return rows[0].id
+        })
+        limpieza.usuario(usuarioId)
+      } else {
+        limpieza.persona(personaId)
+      }
+      await conTransaccionPropietario((client) =>
+        client.query('insert into familia_tutores (familia_id, persona_id) values ($1, $2)', [familiaId, personaId])
+      )
+    }
+  }
+
+  async function solicitudesAbiertasDe(personaId: string): Promise<{ descripcion: string; area_responsable: string }[]> {
+    return conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query(
+        `select descripcion, area_responsable from operaciones
+          where persona_id = $1 and tipo = 'solicitud' and estado = 'abierta' and creador_id is null`,
+        [personaId]
+      )
+      return rows
+    })
+  }
+
+  it('por nombre de usuario (otras mayúsculas), con email de contacto: el enlace va al de contacto', async () => {
+    const contacto = `contacto-${randomUUID()}@test.local`
+    const { username } = await crearCuentaSoloUsuario(contacto)
+
+    await solicitarRecuperacion(username.toUpperCase())
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(contacto)
+    expect(sendMail.mock.calls[0][0].text).toContain(`usuario ${username}`)
+  })
+
+  it('sin email propio: un correo a cada tutor con email (de login o de contacto), con el mismo enlace', async () => {
+    const { personaId, username } = await crearCuentaSoloUsuario()
+    const tutorLogin = `tutor-login-${randomUUID()}@test.local`
+    const tutorContacto = `tutor-contacto-${randomUUID()}@test.local`
+    const tutorDesactivado = `tutor-desactivado-${randomUUID()}@test.local`
+    await crearFamilia(personaId, [
+      { emailLogin: tutorLogin, emailContacto: `ignorado-${randomUUID()}@test.local` },
+      { emailContacto: tutorContacto },
+      { emailLogin: tutorDesactivado, activo: false },
+      {},
+    ])
+
+    await solicitarRecuperacion(username)
+
+    const destinatarios = sendMail.mock.calls.map((llamada) => llamada[0].to).sort()
+    expect(destinatarios).toEqual([tutorContacto, tutorLogin].sort())
+    expect(sendMail.mock.calls[0][0].text).toContain(`de la cuenta de Deportista ${username}`)
+    const token = tokenDelUltimoEmail()
+    expect(sendMail.mock.calls[0][0].text).toContain(token)
+    expect(await solicitudesAbiertasDe(personaId)).toEqual([])
+  })
+
+  it('sin ningún email: crea una solicitud en Operaciones (Administración) y no la duplica', async () => {
+    const { personaId, username } = await crearCuentaSoloUsuario()
+
+    await solicitarRecuperacion(username)
+    await solicitarRecuperacion(username)
+
+    expect(sendMail).not.toHaveBeenCalled()
+    const solicitudes = await solicitudesAbiertasDe(personaId)
+    expect(solicitudes).toHaveLength(1)
+    expect(solicitudes[0].area_responsable).toBe('Administración')
+    expect(solicitudes[0].descripcion).toContain('Solicitud de restablecimiento de contraseña')
+    expect(solicitudes[0].descripcion).toContain(`usuario ${username}`)
+  })
+
+  it('cuenta desactivada sin ningún email: ni envía nada ni crea solicitud', async () => {
+    const { usuarioId, personaId, username } = await crearCuentaSoloUsuario()
+    await conTransaccionPropietario((client) => client.query('update usuarios set activo = false where id = $1', [usuarioId]))
+
+    await solicitarRecuperacion(username)
+
+    expect(sendMail).not.toHaveBeenCalled()
+    expect(await solicitudesAbiertasDe(personaId)).toEqual([])
   })
 })
 

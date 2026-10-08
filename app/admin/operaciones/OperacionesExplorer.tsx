@@ -41,6 +41,12 @@ export type OperacionRow = {
   // pide su URL firmada al abrirse (`obtenerUrlFotoIncidencia`).
   tieneFoto: boolean
   fotoError: string | null
+  /**
+   * Feature #646: solicitud de restablecimiento de contraseña abierta y
+   * quien mira tiene `gestionarPersonas` — el detalle ofrece "Generar
+   * contraseña temporal" (opcional: los datos de prueba antiguos no lo traen).
+   */
+  contrasenaTemporalDisponible?: boolean
 }
 
 export type ResponsableDisponible = { id: string; nombre: string }

@@ -7,6 +7,8 @@ import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoIncidencia'
 import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { comprobarOperacionesVisibles } from '@/lib/operaciones/visibilidad'
+import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
+import { generarContrasenaTemporalPersona, type ResultadoContrasenaTemporal } from '@/app/admin/personas/actions'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 
@@ -353,4 +355,33 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
       fechaHora: fila.fecha_hora,
     }))
   }, usuarioId)
+}
+
+/**
+ * "Generar contraseña temporal" desde una solicitud de restablecimiento
+ * (feature #646): la de una cuenta sin ningún email al que enviar el enlace.
+ * Reutiliza `generarContrasenaTemporalPersona()` de Personas tal cual — con
+ * su comprobación de `gestionarPersonas` sobre la persona —, que además deja
+ * resuelta la solicitud.
+ */
+export async function generarContrasenaTemporalDesdeSolicitud(operacionId: string): Promise<ResultadoContrasenaTemporal> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const personaId = await conTransaccion(async (client) => {
+      if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return null
+      const { rows } = await client.query<{ persona_id: string }>(
+        `select o.persona_id from operaciones o
+          where o.id = $1 and o.estado = 'abierta' and ${condicionSolicitudRestablecimiento('o')}`,
+        [operacionId]
+      )
+      return rows[0]?.persona_id ?? null
+    }, usuarioId)
+    if (!personaId) return { ok: false, error: 'Esta operación no es una solicitud de restablecimiento abierta.' }
+
+    return generarContrasenaTemporalPersona(personaId)
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido generar la contraseña: ' + (error as Error).message }
+  }
 }

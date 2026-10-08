@@ -2,6 +2,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
+import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from './PersonasExplorer'
 
 export default async function PaginaPersonas() {
@@ -15,7 +16,7 @@ export default async function PaginaPersonas() {
         }
 
         const { rows: entrenadores } = await client.query<Entrenador>(
-          `select u.id, p.nombre, p.telefono, p.email as email_contacto, p.direccion,
+          `select u.id, p.id as persona_id, p.nombre, p.telefono, p.email as email_contacto, p.direccion,
                   u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja,
                   coalesce(eq.equipos, '{}') as equipos,
                   coalesce(eq.temporadas, '{}') as temporadas,
@@ -56,6 +57,16 @@ export default async function PaginaPersonas() {
              ) eq on true
             order by p.nombre`
         )
+
+        // Feature #646: la llave envía el enlace si hay algún email de
+        // destino (propio, de contacto o de los tutores) y, si no, genera una
+        // contraseña temporal.
+        const conEmail = await personasConEmailDeRecuperacion(client, [
+          ...entrenadores.map((e) => e.persona_id),
+          ...deportistas.map((d) => d.id),
+        ])
+        for (const e of entrenadores) e.tiene_email_recuperacion = conEmail.has(e.persona_id)
+        for (const d of deportistas) d.tiene_email_recuperacion = conEmail.has(d.id)
 
         // Agrupado por unidad familiar, no una fila por tutor (issue #303) —
         // antes de la #303 esta consulta partía de `usuarios`/`persona_roles`

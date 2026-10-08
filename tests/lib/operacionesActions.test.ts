@@ -9,10 +9,12 @@ import {
   resolverOperacionesEnMasa,
   eliminarOperacionesEnMasa,
   obtenerUrlFotoIncidencia,
+  generarContrasenaTemporalDesdeSolicitud,
 } from '@/app/admin/operaciones/actions'
+import { MARCADOR_SOLICITUD_RESTABLECIMIENTO } from '@/lib/operaciones/solicitudRestablecimiento'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
@@ -602,5 +604,60 @@ describe('responsable de material (feature #604)', () => {
     const operacionId = await crearTareaEnArea('Material')
     const resultado = await accionComo('responsableMaterial', () => eliminarOperacionesEnMasa([operacionId]))
     expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+  })
+})
+
+// Feature #646: "Generar contraseña temporal" en el detalle de una solicitud
+// de restablecimiento — la persona y el permiso los resuelve el servidor.
+describe('generarContrasenaTemporalDesdeSolicitud', () => {
+  async function crearSolicitudRestablecimiento(descripcion = `${MARCADOR_SOLICITUD_RESTABLECIMIENTO} de prueba`) {
+    const usuarioId = limpieza.usuario(await crearPerfilDePrueba(`solicitud-${randomUUID()}@test.local`))
+    const personaId = await personaIdDe(usuarioId)
+    const { data, error } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'solicitud', area_responsable: 'Administración', persona_id: personaId, descripcion })
+      .select('id')
+      .single()
+    if (error || !data) throw new Error(error?.message)
+    return { operacionId: limpieza.operacion(data.id), usuarioId }
+  }
+
+  it('el admin la genera: devuelve la contraseña y la solicitud queda resuelta', async () => {
+    const { operacionId, usuarioId } = await crearSolicitudRestablecimiento()
+
+    const resultado = await accionComo('admin', () => generarContrasenaTemporalDesdeSolicitud(operacionId))
+
+    expect(resultado.ok).toBe(true)
+    const { data: cuenta } = await admin.from('usuarios').select('debe_cambiar_contrasena').eq('id', usuarioId).single()
+    expect(cuenta?.debe_cambiar_contrasena).toBe(true)
+    const { data: operacion } = await admin.from('operaciones').select('estado').eq('id', operacionId).single()
+    expect(operacion?.estado).toBe('resuelta')
+  })
+
+  it('una solicitud que no es de restablecimiento: no genera nada', async () => {
+    const { operacionId } = await crearSolicitudRestablecimiento('Otra solicitud cualquiera')
+
+    const resultado = await accionComo('admin', () => generarContrasenaTemporalDesdeSolicitud(operacionId))
+
+    expect(resultado).toEqual({ ok: false, error: 'Esta operación no es una solicitud de restablecimiento abierta.' })
+  })
+
+  it('sin gestionarPersonas (director técnico) no genera nada', async () => {
+    const { operacionId, usuarioId } = await crearSolicitudRestablecimiento()
+    await admin.from('operaciones').update({ area_responsable: 'Dirección Técnica' }).eq('id', operacionId)
+
+    const resultado = await accionComo('directorTecnico', () => generarContrasenaTemporalDesdeSolicitud(operacionId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    const { data: cuenta } = await admin.from('usuarios').select('debe_cambiar_contrasena').eq('id', usuarioId).single()
+    expect(cuenta?.debe_cambiar_contrasena).toBe(false)
+  })
+
+  it('sin sesión no genera nada', async () => {
+    const { operacionId } = await crearSolicitudRestablecimiento()
+
+    const resultado = await almacenCookiePeticion.run('', () => generarContrasenaTemporalDesdeSolicitud(operacionId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
   })
 })

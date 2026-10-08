@@ -17,6 +17,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import ModalCrearCuentaDeportista from './ModalCrearCuentaDeportista'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
+import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
 import ModalEquipoDeportista, { type EquipoSeleccionable } from './ModalEquipoDeportista'
 import ModalDorsalPosiciones from '@/app/admin/temporadas/[id]/equipos/[equipoId]/ModalDorsalPosiciones'
 import { darDeBajaDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
@@ -45,6 +46,8 @@ export type DatosFichaDeportista = {
     ultimo_login_en: string | null
     /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
     fecha_baja: string | null
+    /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+    tieneEmailRecuperacion: boolean
   }
   /** Alta activa en la temporada activa (feature #638: un solo equipo por temporada). */
   equipoActual: {
@@ -198,6 +201,16 @@ export default function FichaDeportista({
         dni={deportista.dni}
         dorsal={equipoActual?.dorsal ?? null}
         posicion={posicionActual}
+        acciones={
+          tieneCuenta && deportista.activo && !deportista.fecha_baja ? (
+            <BotonRestablecerContrasena
+              personaId={deportista.id}
+              nombre={deportista.nombre}
+              tieneEmailRecuperacion={deportista.tieneEmailRecuperacion}
+              enCabecera
+            />
+          ) : undefined
+        }
         onEditar={() => setEditando(true)}
       />
 

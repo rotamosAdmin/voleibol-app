@@ -5,8 +5,12 @@ import {
   actualizarDatosPersona,
   alternarActivoPersona,
   enviarEnlaceRestablecerContrasenaPersona,
+  generarContrasenaTemporalPersona,
   obtenerDniPersona,
 } from '@/app/admin/personas/actions'
+import { verificarContrasena } from '@/lib/auth/contrasena'
+import { claveLogin } from '@/lib/auth/limiteIntentos'
+import { MARCADOR_SOLICITUD_RESTABLECIMIENTO } from '@/lib/operaciones/solicitudRestablecimiento'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
@@ -244,36 +248,156 @@ describe('alternarActivoPersona', () => {
 
 describe('enviarEnlaceRestablecerContrasenaPersona', () => {
   it('envía un email con un enlace de recuperación a la persona', async () => {
-    const email = `persona-prueba-${randomUUID()}@test.local`
-    limpieza.usuario(await crearPerfilDePrueba(email))
+    const { email, personaId } = await crearPersonaDePrueba()
 
-    const resultado = await accionComo('secretaria', () => enviarEnlaceRestablecerContrasenaPersona(email))
+    const resultado = await accionComo('secretaria', () => enviarEnlaceRestablecerContrasenaPersona(personaId))
 
     expect(resultado).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })
 
+  // Feature #646: recibe la persona, no un email — el destino lo decide el
+  // servidor; sin ninguno, no envía nada y remite a la contraseña temporal.
+  it('una cuenta sin ningún email: no envía nada y lo indica', async () => {
+    const { id, personaId } = await crearPersonaDePrueba()
+    await conTransaccionPropietario((client) =>
+      client.query('update usuarios set email = null, username = $1 where id = $2', [`usuario-${randomUUID()}`, id])
+    )
+
+    const resultado = await accionComo('admin', () => enviarEnlaceRestablecerContrasenaPersona(personaId))
+
+    expect(resultado).toEqual({
+      ok: false,
+      error: 'Esta cuenta no tiene ningún email al que enviar el enlace. Genera una contraseña temporal.',
+    })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
   // Bugfix #652: antes no comprobaba ni la sesión — cualquiera hacía que el
   // club enviara emails de recuperación a cualquier dirección.
   it('sin sesión no envía nada', async () => {
-    const email = `persona-prueba-${randomUUID()}@test.local`
-    limpieza.usuario(await crearPerfilDePrueba(email))
+    const { personaId } = await crearPersonaDePrueba()
 
-    const resultado = await almacenCookiePeticion.run('', () => enviarEnlaceRestablecerContrasenaPersona(email))
+    const resultado = await almacenCookiePeticion.run('', () => enviarEnlaceRestablecerContrasenaPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
     expect(sendMail).not.toHaveBeenCalled()
   })
 
   it.each(['entrenadorPrincipal', 'directorTecnico'] as const)('sin gestionarPersonas (%s) no envía nada', async (usuario) => {
-    const email = `persona-prueba-${randomUUID()}@test.local`
-    limpieza.usuario(await crearPerfilDePrueba(email))
+    const { personaId } = await crearPersonaDePrueba()
 
-    const resultado = await accionComo(usuario, () => enviarEnlaceRestablecerContrasenaPersona(email))
+    const resultado = await accionComo(usuario, () => enviarEnlaceRestablecerContrasenaPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
     expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  // Issue #161: una secretaria no restablece el acceso de un admin.
+  it('una secretaria no puede enviarlo a la cuenta de un admin', async () => {
+    const { personaId } = await crearPersonaDePrueba('admin')
+
+    const resultado = await accionComo('secretaria', () => enviarEnlaceRestablecerContrasenaPersona(personaId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+})
+
+// Feature #646: contraseña temporal para una cuenta sin email.
+describe('generarContrasenaTemporalPersona', () => {
+  async function cuentaDe(id: string) {
+    return conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ password_hash: string; debe_cambiar_contrasena: boolean }>(
+        'select password_hash, debe_cambiar_contrasena from usuarios where id = $1',
+        [id]
+      )
+      return rows[0]
+    })
+  }
+
+  it('fija una contraseña aleatoria, obliga a cambiarla, resuelve la solicitud abierta y quita los bloqueos de login', async () => {
+    const { id, personaId } = await crearPersonaDePrueba()
+    const operacionId = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `insert into operaciones (tipo, area_responsable, persona_id, descripcion)
+         values ('solicitud', 'Administración', $1, $2) returning id`,
+        [personaId, `${MARCADOR_SOLICITUD_RESTABLECIMIENTO} de prueba`]
+      )
+      await client.query(
+        `insert into intentos_acceso (tipo, identificador_hash, bloqueado_hasta) values ('bloqueo_login', $1, now() + interval '1 hour')`,
+        [claveLogin(id, '')]
+      )
+      return rows[0].id
+    })
+
+    const resultado = await accionComo('secretaria', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    expect(resultado.contrasena).toMatch(/^[A-Za-z2-9]{12}$/)
+    const cuenta = await cuentaDe(id)
+    expect(verificarContrasena(resultado.contrasena, cuenta.password_hash)).toBe(true)
+    expect(cuenta.debe_cambiar_contrasena).toBe(true)
+
+    const { data: operacion } = await admin.from('operaciones').select('estado, resuelta_por').eq('id', operacionId).single()
+    expect(operacion?.estado).toBe('resuelta')
+    expect(operacion?.resuelta_por).toBe(await idDeUsuarioDePrueba('secretaria'))
+
+    const bloqueos = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query('select 1 from intentos_acceso where identificador_hash = $1', [claveLogin(id, '')])
+      return rows.length
+    })
+    expect(bloqueos).toBe(0)
+  })
+
+  it('dos generaciones dan contraseñas distintas', async () => {
+    const { personaId } = await crearPersonaDePrueba()
+
+    const primera = await accionComo('admin', () => generarContrasenaTemporalPersona(personaId))
+    const segunda = await accionComo('admin', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(primera.ok && segunda.ok && primera.contrasena !== segunda.contrasena).toBe(true)
+  })
+
+  it('una cuenta desactivada: no la toca', async () => {
+    const { id, personaId } = await crearPersonaDePrueba()
+    await conTransaccionPropietario((client) => client.query('update usuarios set activo = false where id = $1', [id]))
+    const antes = await cuentaDe(id)
+
+    const resultado = await accionComo('admin', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado).toEqual({ ok: false, error: 'Esta persona no tiene una cuenta activa.' })
+    expect(await cuentaDe(id)).toEqual(antes)
+  })
+
+  it.each(['entrenadorPrincipal', 'directorTecnico'] as const)('sin gestionarPersonas (%s) no la toca', async (usuario) => {
+    const { id, personaId } = await crearPersonaDePrueba()
+    const antes = await cuentaDe(id)
+
+    const resultado = await accionComo(usuario, () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(await cuentaDe(id)).toEqual(antes)
+  })
+
+  it('sin sesión no la toca', async () => {
+    const { personaId } = await crearPersonaDePrueba()
+
+    const resultado = await almacenCookiePeticion.run('', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+  })
+
+  it('una secretaria no puede generarla para un admin', async () => {
+    const { id, personaId } = await crearPersonaDePrueba('admin')
+    const antes = await cuentaDe(id)
+
+    const resultado = await accionComo('secretaria', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(await cuentaDe(id)).toEqual(antes)
   })
 })
 

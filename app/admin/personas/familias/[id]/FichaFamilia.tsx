@@ -18,6 +18,7 @@ import FormularioFicharDeportista, { type EquipoDisponible } from './FormularioF
 import { type PersonaVinculable } from '../../SelectorPersonaExistente'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia } from './actions'
+import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
 
 export type DatosFichaFamilia = {
   familia: {
@@ -39,6 +40,8 @@ export type DatosFichaFamilia = {
     esDeportista: boolean
     /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
     fechaBaja: string | null
+    /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+    tieneEmailRecuperacion: boolean
   }[]
   /** `id` es `personas.id`: la ficha de deportista se abre por persona (feature #579). */
   hijos: { id: string; nombre: string }[]
@@ -78,6 +81,12 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
       setEditandoObs(false)
       router.refresh()
     }
+  }
+
+  // Feature #646: restablecer la contraseña de cada tutor con cuenta activa.
+  function botonAcceso(t: DatosFichaFamilia['tutores'][number]) {
+    if (!t.activo || t.fechaBaja) return null
+    return <BotonRestablecerContrasena personaId={t.personaId} nombre={t.nombre} tieneEmailRecuperacion={t.tieneEmailRecuperacion} />
   }
 
   const columnasTutores: DataTableColumna<DatosFichaFamilia['tutores'][number]>[] = [
@@ -145,6 +154,7 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
           columnas={columnasTutores}
           filas={tutores}
           claveFila={(t) => t.personaId}
+          accionesPorFila={(t) => botonAcceso(t)}
           renderMobile={(t) => (
             <DataCard
               variante="compacta"
@@ -154,8 +164,9 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
               nombre={t.nombre}
               subtitulo={[t.telefono, t.email].filter(Boolean).join(' · ')}
               acciones={
-                (!t.esContactoPrincipal || !t.esDeportista) && (
+                (!t.esContactoPrincipal || !t.esDeportista || botonAcceso(t)) && (
                   <div className="flex flex-wrap items-center justify-end gap-3">
+                    {botonAcceso(t)}
                     {!t.esContactoPrincipal && (
                       <button
                         type="button"

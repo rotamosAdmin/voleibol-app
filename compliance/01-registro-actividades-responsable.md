@@ -104,7 +104,7 @@ Versión del registro: `{{fecha}}`.
 
 | Campo | Contenido |
 |-------|-----------|
-| Finalidad | Comunicaciones **esenciales** de la actividad: invitación a la app, recuperación de contraseña, avisos de incidencias y mensajes del entrenador a su equipo. No hay comunicaciones comerciales ni boletines. |
+| Finalidad | Comunicaciones **esenciales** de la actividad: invitación a la app, recuperación de contraseña, avisos de incidencias y mensajes del entrenador a su equipo. No hay comunicaciones comerciales ni boletines. La recuperación de contraseña de una cuenta sin email propio va al email de contacto de la persona o, si tampoco lo tiene, a los de sus tutores (#646): el correo dice de qué cuenta se trata (nombre y usuario). |
 | Interesados | Usuarios de la app (deportistas de 14 o más, tutores, personal técnico). |
 | Categorías de datos | Email, nombre, contenido del mensaje, fecha de lectura. |
 | Tablas | `mensajes_equipo`, `mensajes_equipo_destinatarios`, `mensajes_equipo_lecturas`; el email sale por `lib/email/transportador.ts`. |

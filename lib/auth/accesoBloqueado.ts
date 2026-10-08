@@ -42,29 +42,32 @@ export async function perfilEstaBloqueado(userId: string): Promise<boolean> {
 }
 
 /**
- * Comprueba, solo a partir de un email (sin sesión todavía — la llama
- * recuperar-contraseña antes de resetPasswordForEmail), si el perfil
- * correspondiente está desactivado, y audita el intento si lo está. Sin
- * `usuarioId` de sesión que fijar — antes de la #151 usaba la service role
- * key para saltarse el RLS de "ver el propio perfil"; ahora va por el camino
- * de sistema (`conTransaccionSistema`, feature #583).
+ * Busca, solo a partir de lo que se escribe en recuperar-contraseña (sin
+ * sesión todavía), la cuenta por email de login o nombre de usuario — igual
+ * que el login (feature #646) — y comprueba si está desactivada, auditando
+ * el intento si lo está. Igualdad exacta sin mayúsculas, nunca `ilike`
+ * (bugfix #651). Sin `usuarioId` de sesión que fijar va por el camino de
+ * sistema (`conTransaccionSistema`, feature #583). null = no existe.
  */
-export async function comprobarAccesoBloqueadoPorEmail(email: string): Promise<boolean> {
-  const trimmed = email.trim()
-  if (!trimmed) return false
+export async function buscarCuentaParaRecuperacion(
+  identificador: string
+): Promise<{ personaId: string; bloqueado: boolean } | null> {
+  const trimmed = identificador.trim()
+  if (!trimmed) return null
 
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ id: string; activo: boolean }>(
-      'select id, activo from usuarios where lower(email) = lower($1) limit 1',
+    const { rows } = await client.query<{ id: string; persona_id: string; activo: boolean }>(
+      'select id, persona_id, activo from usuarios where lower(email) = lower($1) or lower(username) = lower($1) limit 1',
       [trimmed]
     )
     const perfil = rows[0]
-    if (!perfil || perfil.activo) return false
+    if (!perfil) return null
+    if (perfil.activo) return { personaId: perfil.persona_id, bloqueado: false }
 
     await client.query(
       `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'recuperacion_contrasena')`,
       [trimmed, perfil.id]
     )
-    return true
+    return { personaId: perfil.persona_id, bloqueado: true }
   })
 }

@@ -35,7 +35,20 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   acceso (email, usuario, o ambos); sin email se crea con la contraseña
   inicial fija `PASSWORD` y cambio obligatorio en el primer login
   (`/cambiar-contrasena-inicial`, issue #502)
-- Recuperación de contraseña
+- Recuperación de contraseña (feature #646): `/recuperar-contrasena`
+  acepta email o nombre de usuario, como el login. El enlace va al email
+  de login; si no hay, al de contacto (`personas.email`); si tampoco, a
+  todos los tutores activos de sus familias con email (un correo por
+  tutor). Sin ningún email, se crea una solicitud en Operaciones
+  (Administración, "Solicitud de restablecimiento de contraseña…", sin
+  duplicar mientras haya una abierta). Mensaje siempre genérico; una
+  cuenta desactivada o de baja no recibe nada ni genera solicitud
+- Contraseña temporal (feature #646): desde la solicitud en Operaciones o
+  desde la llave de Admin › Personas (cuentas sin email de destino), quien
+  tiene `gestionarPersonas` genera una contraseña aleatoria que se muestra
+  una sola vez; obliga a cambiarla en el primer acceso (no admite repetir
+  la misma), resuelve las solicitudes abiertas de la persona y quita los
+  bloqueos de login
 - Restablecimiento mediante enlace
 - Bloqueo de perfiles inactivos
 - Auditoría de intentos de acceso bloqueados
@@ -1537,8 +1550,12 @@ Familias:
   fuera del modal de edición, feature #581)/email de
   contacto/dirección (la subida de foto de perfil de la issue #280 se
   retiró en la techdebt #574 por minimización de datos — los avatares de
-  `PersonHeader`/`DataCard` muestran solo iniciales), activar/desactivar perfiles y reenviar el enlace de restablecimiento de
-  contraseña (solo si tiene email — issue #502), para Entrenadores y
+  `PersonHeader`/`DataCard` muestran solo iniciales), activar/desactivar perfiles y restablecer la
+  contraseña (llave `KeyRound`, en toda cuenta activa desde la feature
+  #646 — en la fila, en la cabecera de las fichas de entrenador y
+  deportista y en cada tutor de la ficha de familia): con algún email de
+  destino (login, contacto o tutores) envía el enlace; sin él, genera una
+  contraseña temporal (`ModalContrasenaTemporal`), para Entrenadores y
   Deportistas. El email de login (`usuarios.email`) y el de contacto
   (`personas.email`) son campos distintos: el de login es único (valida
   duplicados) pero, desde la #502, ya no obligatorio por sí solo — la cuenta
@@ -1558,7 +1575,8 @@ Familias:
   (`alternarActivoFamilia`) alterna `familias.activo` **y en cascada**
   `usuarios.activo` de todos sus tutores en la misma transacción — no hay
   botón de restablecer contraseña en la fila (puede haber varios tutores,
-  cada uno con su propio login; eso se hace desde la ficha). Desde la issue
+  cada uno con su propio login; eso se hace desde la ficha, con la llave
+  de cada tutor, feature #646). Desde la issue
   #387, desactivar una familia pide confirmación (`confirm()`, mismo patrón
   que borrar equipo/pabellón) porque revoca el acceso de todos sus tutores
   de golpe

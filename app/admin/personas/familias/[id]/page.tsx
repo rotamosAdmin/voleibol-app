@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
+import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import FichaFamilia, { type DatosFichaFamilia } from './FichaFamilia'
 
 export default async function PaginaFichaFamilia({ params }: { params: Promise<{ id: string }> }) {
@@ -89,6 +90,10 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         order by t.nombre desc, e.nombre`
     )
 
+    // Feature #646: la llave de cada tutor envía el enlace o genera una
+    // contraseña temporal.
+    const conEmail = await personasConEmailDeRecuperacion(client, tutoresRows.map((t) => t.persona_id))
+
     return {
       familia: {
         id: familia.id,
@@ -108,6 +113,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         ultimoLoginEn: t.ultimo_login_en,
         esDeportista: t.es_deportista,
         fechaBaja: t.fecha_baja,
+        tieneEmailRecuperacion: conEmail.has(t.persona_id),
       })),
       hijos: hijosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
       personasVinculables,

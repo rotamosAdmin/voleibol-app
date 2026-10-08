@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { User, Users, Home, Pencil, KeyRound, Trash2, RotateCcw, Phone, TriangleAlert } from 'lucide-react'
+import { User, Users, Home, Pencil, Trash2, RotateCcw, Phone, TriangleAlert } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -16,10 +16,12 @@ import FormularioEntrenador from './FormularioEntrenador'
 import FormularioDeportista from './FormularioDeportista'
 import FormularioFamilia from './FormularioFamilia'
 import { type PersonaVinculable } from './SelectorPersonaExistente'
-import { alternarActivoPersona, alternarActivoFamilia, enviarEnlaceRestablecerContrasenaPersona } from './actions'
+import { alternarActivoPersona, alternarActivoFamilia } from './actions'
+import BotonRestablecerContrasena from './BotonRestablecerContrasena'
 
 export type Entrenador = {
   id: string
+  persona_id: string
   nombre: string
   telefono: string | null
   email_contacto: string | null
@@ -30,6 +32,8 @@ export type Entrenador = {
   ultimo_login_en: string | null
   /** Baja lógica (feature #585). */
   fecha_baja: string | null
+  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+  tiene_email_recuperacion?: boolean
   equipos: string[]
   temporadas: string[]
   incidencias: number
@@ -53,6 +57,8 @@ export type Deportista = {
   ultimo_login_en: string | null
   /** Baja lógica (feature #585). */
   fecha_baja: string | null
+  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+  tiene_email_recuperacion?: boolean
   equipos: string[]
   categorias: string[]
   temporadas: string[]
@@ -160,7 +166,6 @@ export default function PersonasExplorer({
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
   const [modalAltaAbierto, setModalAltaAbierto] = useState(false)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
-  const [enlaceEnviadoId, setEnlaceEnviadoId] = useState<string | null>(null)
 
   function cambiarPestana(id: string) {
     setPestana(id as Pestana)
@@ -233,25 +238,14 @@ export default function PersonasExplorer({
         >
           <Pencil size={16} />
         </button>
-        {persona.email && (
-          <button
-            type="button"
-            disabled={enviando}
-            onClick={async () => {
-              setProcesandoId(persona.id)
-              const resultado = await enviarEnlaceRestablecerContrasenaPersona(persona.email!)
-              setProcesandoId(null)
-              if (resultado.ok) {
-                setEnlaceEnviadoId(persona.id)
-                setTimeout(() => setEnlaceEnviadoId(null), 4000)
-              }
-            }}
-            className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink disabled:opacity-50"
-            aria-label="Restablecer contraseña"
-            title={enlaceEnviadoId === persona.id ? 'Enlace enviado' : 'Restablecer contraseña'}
-          >
-            <KeyRound size={16} />
-          </button>
+        {/* Feature #646: en toda cuenta activa — con email de destino envía el
+            enlace; sin él, genera una contraseña temporal. */}
+        {cuentaId && persona.activo && !persona.fecha_baja && (
+          <BotonRestablecerContrasena
+            personaId={'persona_id' in persona ? persona.persona_id : persona.id}
+            nombre={persona.nombre}
+            tieneEmailRecuperacion={persona.tiene_email_recuperacion === true}
+          />
         )}
         {/* De baja (feature #585), el acceso se recupera reactivando desde la ficha. */}
         {cuentaId && !persona.fecha_baja && (

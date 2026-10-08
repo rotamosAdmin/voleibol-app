@@ -232,6 +232,12 @@ Y, desde la feature #636 (filtros de Partidos): la prop `inicio` de
 `FilterBar` (controles a la izquierda de los filtros en la misma barra —
 intervalo y `‹ Hoy ›` en `/admin/partidos`).
 
+Y, desde la feature #646 (recuperación de contraseña sin email):
+`BotonRestablecerContrasena` (`app/admin/personas/`) — llave `KeyRound` de
+lista y fichas (prop `enCabecera` en `PersonHeader`); con email de destino
+envía el enlace, sin él abre `ModalContrasenaTemporal` (confirmar y mostrar
+la contraseña una vez), reutilizado tal cual por `ModalOperacion`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -12,12 +12,12 @@ import {
 } from '@/lib/auth/limiteIntentos'
 import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
-import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
+import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
 import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
 import { ipYUserAgentActuales } from '@/lib/origenPeticion'
 import {
-  comprobarAccesoBloqueadoPorEmail,
+  buscarCuentaParaRecuperacion,
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
@@ -98,30 +98,29 @@ function hashFicticio(): string {
   return hashFicticioEnCache
 }
 
-export async function solicitarRecuperacion(email: string): Promise<void> {
-  const trimmed = email.trim()
+export async function solicitarRecuperacion(identificador: string): Promise<void> {
+  const trimmed = identificador.trim()
   if (!trimmed) return
 
   // Límite de intentos (techdebt #654): pasado el máximo de solicitudes por
-  // email o por IP, no se envía nada, con el mismo mensaje de éxito genérico.
+  // email/usuario o por IP, no se envía nada, con el mismo mensaje de éxito
+  // genérico.
   const { ip } = await ipYUserAgentActuales()
   if (!(await admitirSolicitudRecuperacion(trimmed, ip))) return
 
-  // Un perfil desactivado no debe recibir el correo, pero la pantalla debe
-  // mostrar el mismo mensaje de éxito genérico para cualquier email (issue
-  // #8). Si la comprobación falla por cualquier motivo, se trata como "no
-  // bloqueado" y se sigue con el envío normal — restablecer-contraseña
-  // vuelve a comprobar `activo` antes de permitir fijar la contraseña, así
-  // que no depende solo de este paso.
-  let bloqueado = false
-  try {
-    bloqueado = await comprobarAccesoBloqueadoPorEmail(trimmed)
-  } catch {
-    bloqueado = false
-  }
+  // Un único campo acepta email o nombre de usuario, como el login (feature
+  // #646). Un perfil desactivado no debe recibir el correo, pero la pantalla
+  // debe mostrar el mismo mensaje de éxito genérico para cualquier
+  // identificador (issue #8). Si la comprobación falla por cualquier motivo,
+  // no se hace nada — la pantalla muestra igualmente el mensaje genérico.
+  const cuenta = await buscarCuentaParaRecuperacion(trimmed).catch(() => null)
+  if (!cuenta || cuenta.bloqueado) return
 
-  if (!bloqueado) {
-    await enviarEnlaceRecuperacion(trimmed)
+  // Sin ningún email al que enviar el enlace (ni propio, ni de contacto, ni
+  // de sus tutores), la petición queda como solicitud en Operaciones para
+  // que el club genere una contraseña temporal (feature #646).
+  if (!(await enviarEnlaceRecuperacion(cuenta.personaId))) {
+    await registrarSolicitudRestablecimiento(cuenta.personaId)
   }
 }
 
@@ -183,14 +182,24 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
     return { ok: false, error: `La nueva contraseña no puede ser "${CONTRASENA_INICIAL_POR_DEFECTO}".` }
   }
 
-  await conTransaccion(async (client) => {
+  // Feature #646: la cuenta puede venir de una contraseña temporal generada
+  // por el club — no vale quedarse con ella.
+  return conTransaccion(async (client) => {
+    const { rows } = await client.query<{ password_hash: string | null }>(
+      'select password_hash from usuarios where id = $1',
+      [usuarioId]
+    )
+    const actual = rows[0]?.password_hash
+    if (actual && verificarContrasena(nuevaContrasena, actual)) {
+      return { ok: false as const, error: 'La nueva contraseña debe ser distinta de la que te han dado.' }
+    }
+
     await client.query('update usuarios set password_hash = $1, debe_cambiar_contrasena = false where id = $2', [
       hashContrasena(nuevaContrasena),
       usuarioId,
     ])
+    return { ok: true as const }
   }, usuarioId)
-
-  return { ok: true }
 }
 
 // Pantalla obligatoria /acuse-privacidad (feature #578, épica #572): registra
