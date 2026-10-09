@@ -1,0 +1,5 @@
+# Techdebt #664: node-pg-migrate lee los .sql tal cual están en disco. Con
+# core.autocrlf=true (Windows) se escribirían con CRLF y cualquier literal
+# multilínea de una migración se sembraría con \r\n, distinto de Producción
+# (ver docs/CI.md, "Saltos de línea en las migraciones").
+*.sql text eol=lf

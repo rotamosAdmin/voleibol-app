@@ -97,6 +97,38 @@ de datos local reproduciendo solo `supabase/migrations/*` (congelado en la
 techdebt #157) — después de usarlo hay que ejecutar `npm run migrate` para
 volver a aplicar cualquier migración de `migrations/` posterior a esa fecha.
 
+### Saltos de línea en las migraciones (techdebt #664)
+
+`node-pg-migrate` lee cada `.sql` tal cual está en disco. Con
+`core.autocrlf=true` (Windows) una copia de trabajo los tendría con CRLF y
+los literales multilínea se sembrarían con `\r\n`: la versión 1 de
+`textos_legales` (migración `577-textos-legales`, el único literal multilínea
+sembrado como dato) acababa con `\r` y con la línea del DPD vacía, porque el
+`replace(..., E'...\n', '')` que la quita no coincidía. Producción y CI (Linux)
+se sembraron con LF y están bien.
+
+`.gitattributes` fija `*.sql text eol=lf`, así que ya no pasa en ninguna copia
+de trabajo. En una copia clonada antes de ese cambio, los `.sql` siguen con
+CRLF en disco hasta que se vuelvan a escribir: borrarlos y
+`git checkout -- .` (con el árbol limpio). Lo detecta `tests/lib/textosLegales.test.ts` ("sin
+retornos de carro").
+
+Una base **local** ya sembrada con CRLF se corrige así (lo ejecuta el usuario,
+nunca en Producción ni con `.env.local`):
+
+- **Resembrar la fila** (recomendado):
+  `docker exec -i supabase_db_voleibol-app psql -U postgres -v ON_ERROR_STOP=1 < scripts\corregir-crlf-textos-legales-664.sql`
+  — actualiza la versión 1 en sitio con el trigger de inmutabilidad
+  desactivado dentro de la transacción y recalcula `hash`; si no hay `\r`,
+  aborta sin tocar nada.
+- **O rehacer la base local desde cero** con los `.sql` ya en LF: los pasos de
+  "La migración baseline en una base nueva" (`up` de la baseline con
+  `--fake`, `up`) y después el `ALTER ROLE app_voleibol` de la sección
+  siguiente.
+
+No se publica una versión 2 del texto: obligaría a un acuse nuevo (#578) para
+corregir algo que en Producción ya está bien.
+
 ---
 
 ### Rol de la aplicación `app_voleibol` (feature #583)
