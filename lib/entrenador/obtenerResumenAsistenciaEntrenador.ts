@@ -58,6 +58,7 @@ export async function obtenerResumenAsistenciaEntrenador(
         where e.equipo_id = any($1::uuid[])
           and e.fecha_hora >= $2 and e.fecha_hora < $3
           and e.estado <> 'cancelado'
+          and not exists (select 1 from partidos p where p.evento_id = e.id and p.fecha_por_confirmar)
         order by e.fecha_hora`,
       [equipoIds, inicioHoy, inicioManana]
     )

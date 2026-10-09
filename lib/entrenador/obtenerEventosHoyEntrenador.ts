@@ -114,6 +114,7 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
        ${JOINS_PARTIDO_HOY}
        where (p.entrenador_id = $1 or p.entrenador_real_id = $1)
          and e.fecha_hora >= $2 and e.fecha_hora < $3
+         and not p.fecha_por_confirmar
        order by e.fecha_hora`,
       [usuarioId, inicioHoy, inicioManana]
     )
@@ -129,6 +130,7 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
        where eq.entrenador_secundario_id = $1
          and p.entrenador_id is distinct from $1 and p.entrenador_real_id is distinct from $1
          and e.fecha_hora >= $2 and e.fecha_hora < $3
+         and not p.fecha_por_confirmar
        order by e.fecha_hora`,
       [usuarioId, inicioHoy, inicioManana]
     )

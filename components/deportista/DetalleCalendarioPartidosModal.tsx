@@ -12,6 +12,7 @@ import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalend
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -186,7 +187,9 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   const fecha = new Date(partido.fechaHora)
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3)
   const diaNumero = fecha.toLocaleDateString('es-ES', { day: 'numeric', timeZone: 'Europe/Madrid' })
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  const hora = partido.fechaPorConfirmar
+    ? TEXTO_FECHA_POR_CONFIRMAR
+    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
   const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
@@ -195,8 +198,9 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   const contenido = (
     <>
       <div className="flex w-10 shrink-0 flex-col items-center pt-0.5 font-body text-xs leading-tight">
-        <span className="text-text-secondary">{diaSemana}</span>
-        <span className="text-base font-bold text-ink">{diaNumero}</span>
+        {/* Feature #689: sin fecha real, la columna de fecha queda en blanco ("—"). */}
+        <span className="text-text-secondary">{partido.fechaPorConfirmar ? <>&nbsp;</> : diaSemana}</span>
+        <span className="text-base font-bold text-ink">{partido.fechaPorConfirmar ? '—' : diaNumero}</span>
       </div>
 
       <span

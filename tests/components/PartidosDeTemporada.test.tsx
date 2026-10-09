@@ -32,6 +32,7 @@ const PARTIDO_PENDIENTE: PartidoRow = {
   equipoNombre: EQUIPO_A.nombre,
   rival: 'Club Rival',
   fechaHora: '2030-10-05T18:00:00+02:00',
+  fechaPorConfirmar: false,
   esLocal: false,
   canchaId: null,
   canchaNombre: null,

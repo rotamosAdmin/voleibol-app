@@ -10,11 +10,10 @@ import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
-import { formatoFecha } from '@/lib/formatoFecha'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido, type DatosPartido } from '../actions'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
-import type { PartidoRow, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
+import { fechaTexto, type PartidoRow, type EquipoOpcion, type EntrenadorOpcion, type PabellonOpcion } from './PartidosDeTemporada'
 
 const SIN_ENTRENADOR = ''
 
@@ -164,7 +163,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
-          <span className="font-body text-sm text-text-secondary">{formatoFecha(partido.fechaHora)}</span>
+          <span className="font-body text-sm text-text-secondary">{fechaTexto(partido)}</span>
         </div>
 
         <div className="flex flex-col gap-3 border-b border-line pb-4">

@@ -100,7 +100,8 @@ export async function obtenerEventosSemanaEquipos(
        left join pabellones pa on pa.id = ca.pabellon_id
        where (e.equipo_id = any($1::uuid[])
               or ($4 and ${sqlConvocadaEnPartido('coalesce($5::uuid, (select persona_id from usuarios where id = $6))')}))
-         and e.fecha_hora >= $2 and e.fecha_hora < $3`,
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+         and not p.fecha_por_confirmar`,
       [
         equipoIds,
         inicioVentanaHora,

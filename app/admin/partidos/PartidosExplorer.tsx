@@ -20,6 +20,7 @@ import type { IntervaloPartidos, OrdenPartidos } from '@/lib/partidos/intervaloP
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 const TODOS = 'todos'
 
@@ -229,12 +230,15 @@ export default function PartidosExplorer({ partidos, equipos, entrenadores, inte
       id: 'fecha',
       etiqueta: 'Fecha',
       ordenable: true,
-      render: (p) => (
-        <div className="whitespace-nowrap">
-          <p className="font-medium text-ink">{fechaTexto(p.fechaHora)}</p>
-          <p className="text-xs text-text-secondary">{horaTexto(p.fechaHora)}</p>
-        </div>
-      ),
+      render: (p) =>
+        p.fechaPorConfirmar ? (
+          <p className="text-text-secondary">{TEXTO_FECHA_POR_CONFIRMAR}</p>
+        ) : (
+          <div className="whitespace-nowrap">
+            <p className="font-medium text-ink">{fechaTexto(p.fechaHora)}</p>
+            <p className="text-xs text-text-secondary">{horaTexto(p.fechaHora)}</p>
+          </div>
+        ),
     },
     {
       id: 'partido',
@@ -313,7 +317,7 @@ export default function PartidosExplorer({ partidos, equipos, entrenadores, inte
         estadoLabel={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
         tono={tonoDataCard(partido.estado)}
         nombre={`${partido.equipoNombre} vs ${partido.rival}`}
-        subtitulo={[fechaTexto(partido.fechaHora), horaTexto(partido.fechaHora), partido.jornada ? `Jornada ${partido.jornada}` : null].filter(Boolean).join(' · ')}
+        subtitulo={[...(partido.fechaPorConfirmar ? [TEXTO_FECHA_POR_CONFIRMAR] : [fechaTexto(partido.fechaHora), horaTexto(partido.fechaHora)]), partido.jornada ? `Jornada ${partido.jornada}` : null].filter(Boolean).join(' · ')}
         datos={datos}
         acciones={accionesFila(partido)}
       />

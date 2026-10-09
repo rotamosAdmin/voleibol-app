@@ -89,6 +89,19 @@ describe('ProximosPartidosEntrenador', () => {
     expect(screen.queryByText('¿Asistirás?')).not.toBeInTheDocument()
   })
 
+  it('un partido sin programar se muestra como "Fecha y hora por confirmar" en la fila y en su detalle (feature #689)', () => {
+    const sinProgramar = partido('p4', 'Cadete Negro', 'Móstoles', 2, { fechaPorConfirmar: true, estado: 'pendiente_programacion' })
+    render(<ProximosPartidosEntrenador partidos={[sinProgramar]} />)
+
+    expect(screen.getByText('Fecha y hora por confirmar')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Cadete Negro vs Móstoles'))
+
+    expect(screen.getByText('Información del partido')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Fecha y hora por confirmar/)).toHaveLength(2)
+    expect(screen.queryByText(/00:00/)).not.toBeInTheDocument()
+  })
+
   it('sin partidos muestra EmptyState', () => {
     render(<ProximosPartidosEntrenador partidos={[]} />)
 

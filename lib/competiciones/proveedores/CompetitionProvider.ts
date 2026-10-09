@@ -43,6 +43,12 @@ export type CompeticionCatalogoDTO = {
 // partido"): igual que `rival`, ya normalizados a la perspectiva del equipo
 // propio. `null` en proveedores que no distinguen id de club (CSVAdapter,
 // ManualAdapter) — CompetitionService no escribe escudo alguno en ese caso.
+//
+// `fechaPorConfirmar` (feature #689, `partidos.fecha_por_confirmar`): el
+// proveedor ya publica el partido pero todavía no lo ha programado —
+// `fechaHoraISO` es solo la fecha de referencia de su jornada (a las 00:00).
+// `undefined` equivale a `false` (CSVAdapter/ManualAdapter siempre dan fecha
+// real).
 export type FixtureDTO = {
   externalId: string
   rival: string
@@ -52,6 +58,7 @@ export type FixtureDTO = {
   lugar: string | null
   clubIdExterno: string | null
   rivalClubIdExterno: string | null
+  fechaPorConfirmar?: boolean
 }
 
 // DTO de `getResults()`: issue #391, solo distingue el estado del partido —

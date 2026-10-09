@@ -19,7 +19,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
     const { rows } = await client.query(
       `select
          p.id, p.rival, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado, p.origen,
-         p.club_id_externo, p.rival_club_id_externo,
+         p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
          p.balones_entregados, p.todos_devueltos, p.balones_no_devueltos,
          p.entrenador_id, p.entrenador_real_id,
          e.fecha_hora,
@@ -74,6 +74,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
         entrenadorRealNombre: fila.entrenador_real_nombre,
         cabecera: {
           fechaHora: fila.fecha_hora,
+          fechaPorConfirmar: fila.fecha_por_confirmar,
           equipoNombre: fila.equipo_nombre,
           rival: fila.rival,
           esLocal: fila.es_local,

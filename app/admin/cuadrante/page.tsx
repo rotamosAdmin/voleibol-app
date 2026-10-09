@@ -125,7 +125,8 @@ export default async function PaginaCuadrante({
            join equipos eq on eq.id = e.equipo_id
            left join canchas ca on ca.id = e.cancha_id
            left join pabellones pab on pab.id = ca.pabellon_id
-           where e.fecha_hora >= $1 and e.fecha_hora < $2`,
+           where e.fecha_hora >= $1 and e.fecha_hora < $2
+             and not pa.fecha_por_confirmar`,
           [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
         )
         const partidos = partidosRows.map((p: any) => ({

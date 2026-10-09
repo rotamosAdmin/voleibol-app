@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 export type ProximoPartido = {
   id: string
@@ -38,7 +39,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
 
     const { rows: filas } = await client.query(
       `select
-         p.id, p.rival, p.es_local, p.lugar,
+         p.id, p.rival, p.es_local, p.lugar, p.fecha_por_confirmar,
          e.fecha_hora,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.temporada_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
@@ -61,10 +62,12 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
 
   const partidos: ProximoPartido[] = datos.filas.map((p: any) => {
     const fecha = new Date(p.fecha_hora)
-    const diaSemanaCorta = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-    const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-    const mesCorto = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-    const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    // Feature #689: sin fecha real, la caja de fecha queda en blanco ("—").
+    const porConfirmar: boolean = p.fecha_por_confirmar
+    const diaSemanaCorta = porConfirmar ? '\u00a0' : fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const diaNumero = porConfirmar ? '—' : fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
+    const mesCorto = porConfirmar ? '\u00a0' : fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
     const instalacion = textoLugarPartido({
       esLocal: p.es_local,

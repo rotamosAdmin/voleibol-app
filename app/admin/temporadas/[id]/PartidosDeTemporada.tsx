@@ -15,6 +15,7 @@ import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@
 import FormularioPartido from './FormularioPartido'
 import ModalPartido from './ModalPartido'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 export type PartidoRow = {
   id: string
@@ -22,6 +23,8 @@ export type PartidoRow = {
   equipoNombre: string
   rival: string
   fechaHora: string
+  /** Feature #689: la federación aún no lo ha programado (`partidos.fecha_por_confirmar`). */
+  fechaPorConfirmar: boolean
   esLocal: boolean
   canchaId: string | null
   canchaNombre: string | null
@@ -33,6 +36,11 @@ export type PartidoRow = {
   entrenadorId: string | null
   entrenadorNombre: string | null
   estado: string
+}
+
+/** Fecha y hora del partido, o "Fecha y hora por confirmar" si la federación aún no lo ha programado (feature #689). */
+export function fechaTexto(partido: Pick<PartidoRow, 'fechaHora' | 'fechaPorConfirmar'>): string {
+  return partido.fechaPorConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : formatoFecha(partido.fechaHora)
 }
 
 export type EquipoOpcion = { id: string; nombre: string; entrenadorPrincipalId: string | null }
@@ -87,7 +95,7 @@ export default function PartidosDeTemporada({ partidos, equipos, entrenadores, p
   const columnas: DataTableColumna<PartidoRow>[] = [
     { id: 'equipo', etiqueta: 'Equipo', ordenable: true, valorOrden: (p) => p.equipoNombre, render: (p) => p.equipoNombre },
     { id: 'rival', etiqueta: 'Rival', ordenable: true, valorOrden: (p) => p.rival, render: (p) => <span className="font-medium text-ink">{p.rival}</span> },
-    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (p) => p.fechaHora, render: (p) => formatoFecha(p.fechaHora) },
+    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (p) => p.fechaHora, render: fechaTexto },
     { id: 'sede', etiqueta: 'Sede', render: sedeTexto },
     {
       id: 'estado',
@@ -123,7 +131,7 @@ export default function PartidosDeTemporada({ partidos, equipos, entrenadores, p
         estadoLabel={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
         tono={tonoDataCard(partido.estado)}
         nombre={`${partido.equipoNombre} vs ${partido.rival}`}
-        subtitulo={formatoFecha(partido.fechaHora)}
+        subtitulo={fechaTexto(partido)}
         datos={datos}
         acciones={accionesFila(partido)}
       />

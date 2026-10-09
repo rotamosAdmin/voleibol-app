@@ -206,8 +206,12 @@ function setsDetalleRFEVB(p: PartidoRFEVB, esLocal: boolean): { favor: number; c
 // en la práctica "hora === '0:00'" casi nunca ocurrirá aquí, pero se
 // mantiene el mismo criterio defensivo por si una fase todavía no
 // confirmada (playoff de final de temporada) se comporta distinto.
+function sinProgramarRFEVB(p: PartidoRFEVB): boolean {
+  return p.hora === '0:00'
+}
+
 function estadoPartidoRFEVB(p: PartidoRFEVB): EstadoPartido {
-  if (p.hora === '0:00') return 'pendiente_programacion'
+  if (sinProgramarRFEVB(p)) return 'pendiente_programacion'
   if (p.finalizado) return 'finalizado'
   if (p.esAplazado) return 'aplazado'
   return 'confirmado'
@@ -347,15 +351,16 @@ export class RFEVBAdapter implements CompetitionProvider {
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
-      // Mismo filtro defensivo que FMVBAdapter — ver comentario de
-      // estadoPartidoRFEVB sobre por qué en RFEVB casi siempre se cumple.
-      .filter((p) => p.pabellon)
+      // Mismo criterio que FMVBAdapter (feature #689): un partido sin
+      // programar se carga marcado como fecha por confirmar — ver comentario
+      // de estadoPartidoRFEVB sobre por qué en RFEVB casi nunca ocurre.
       .map((p): FixtureDTO => {
         const esLocal = p.clubLocalId === miClubId
         // Feature #634: el pabellón del feed se guarda también de local —
         // un partido sincronizado no tiene cancha propia (`eventos.cancha_id`
         // nulo) y sin esto se quedaba sin lugar en todas las ventanas.
-        const lugar = [p.pabellon, p.direccion].filter(Boolean).join(', ')
+        // Feature #689: sin pabellón todavía (partido sin programar), `null`.
+        const lugar = [p.pabellon, p.direccion].filter(Boolean).join(', ') || null
         return {
           externalId: String(p.id),
           rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),
@@ -365,6 +370,7 @@ export class RFEVBAdapter implements CompetitionProvider {
           lugar,
           clubIdExterno: miClubId,
           rivalClubIdExterno: esLocal ? p.clubVisitanteId : p.clubLocalId,
+          fechaPorConfirmar: sinProgramarRFEVB(p),
         }
       })
   }

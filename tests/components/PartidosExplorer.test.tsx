@@ -146,6 +146,22 @@ describe('PartidosExplorer (feature #632)', () => {
     expect(within(tabla).getByText('3 - 1')).toBeInTheDocument()
   })
 
+  it('un partido que la federación aún no ha programado se muestra como "Fecha y hora por confirmar" (feature #689)', () => {
+    const sinProgramar = partido({
+      id: 'p4',
+      rival: 'Móstoles',
+      fechaHora: construirFechaHora('2031-10-12', '00:00'),
+      fechaPorConfirmar: true,
+      estado: 'pendiente_programacion',
+    })
+    renderizar({ partidos: [CADETE, sinProgramar] })
+
+    const tabla = screen.getByRole('table')
+    expect(within(tabla).getByText('Fecha y hora por confirmar')).toBeInTheDocument()
+    expect(within(tabla).queryByText('00:00')).not.toBeInTheDocument()
+    expect(within(tabla).getByText('18:00')).toBeInTheDocument()
+  })
+
   it('las cabeceras Fecha, Partido y Competición ordenan (sin competición al final) y guardan el orden en la URL', () => {
     renderizar()
     const tabla = screen.getByRole('table')

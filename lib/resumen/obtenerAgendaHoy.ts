@@ -182,7 +182,8 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
-       where e.fecha_hora >= $1 and e.fecha_hora < $2`,
+       where e.fecha_hora >= $1 and e.fecha_hora < $2
+         and not p.fecha_por_confirmar`,
       [inicioDia, finDia]
     )
 

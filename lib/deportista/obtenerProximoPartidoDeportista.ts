@@ -7,6 +7,13 @@ export type ProximoPartidoDeportista = {
   rival: string
   esLocal: boolean
   fechaHora: string
+  /**
+   * Feature #689 (`partidos.fecha_por_confirmar`): la federación aún no lo ha
+   * programado — `fechaHora` es solo la fecha de referencia de la jornada y
+   * se muestra `TEXTO_FECHA_POR_CONFIRMAR` en su lugar. Opcional: `undefined`
+   * equivale a `false`.
+   */
+  fechaPorConfirmar?: boolean
   duracionMinutos: number | null
   estado: string
   equipoNombre: string
@@ -85,7 +92,7 @@ export async function obtenerProximoPartidoDeportista(
     const { rows } = await client.query(
       `select
          p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
-         p.origen, p.club_id_externo, p.rival_club_id_externo,
+         p.origen, p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo, c.tipo_competicion,
@@ -130,6 +137,7 @@ export async function obtenerProximoPartidoDeportista(
       rival: p.rival,
       esLocal: p.es_local,
       fechaHora: p.fecha_hora,
+      fechaPorConfirmar: p.fecha_por_confirmar,
       duracionMinutos: p.duracion_minutos,
       estado: p.estado,
       equipoNombre: p.equipo_nombre,

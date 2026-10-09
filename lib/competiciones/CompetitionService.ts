@@ -203,8 +203,8 @@ export class CompetitionService {
               existente.evento_id,
             ])
             await client.query(
-              'update partidos set rival = $1, es_local = $2, jornada = $3, lugar = $4, club_id_externo = $5, rival_club_id_externo = $6 where id = $7',
-              [fixture.rival, fixture.esLocal, fixture.jornada, fixture.lugar, fixture.clubIdExterno, fixture.rivalClubIdExterno, existente.id]
+              'update partidos set rival = $1, es_local = $2, jornada = $3, lugar = $4, club_id_externo = $5, rival_club_id_externo = $6, fecha_por_confirmar = $7 where id = $8',
+              [fixture.rival, fixture.esLocal, fixture.jornada, fixture.lugar, fixture.clubIdExterno, fixture.rivalClubIdExterno, fixture.fechaPorConfirmar ?? false, existente.id]
             )
           } else {
             const { rows: eventoRows } = await client.query<{ id: string }>(
@@ -214,8 +214,8 @@ export class CompetitionService {
               [competicion.equipo_id, fixture.fechaHoraISO]
             )
             await client.query(
-              `insert into partidos (evento_id, rival, es_local, jornada, lugar, competicion_id, external_id, origen, club_id_externo, rival_club_id_externo)
-               values ($1, $2, $3, $4, $5, $6, $7, 'sincronizado', $8, $9)`,
+              `insert into partidos (evento_id, rival, es_local, jornada, lugar, competicion_id, external_id, origen, club_id_externo, rival_club_id_externo, fecha_por_confirmar)
+               values ($1, $2, $3, $4, $5, $6, $7, 'sincronizado', $8, $9, $10)`,
               [
                 eventoRows[0].id,
                 fixture.rival,
@@ -226,6 +226,7 @@ export class CompetitionService {
                 fixture.externalId,
                 fixture.clubIdExterno,
                 fixture.rivalClubIdExterno,
+                fixture.fechaPorConfirmar ?? false,
               ]
             )
           }

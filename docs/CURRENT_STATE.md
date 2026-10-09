@@ -1349,6 +1349,22 @@ temporada:
   `CSVAdapter`/`ManualAdapter` solo distinguen `finalizado`. No hay backfill
   de partidos ya cargados: su estado se corrige en la siguiente
   sincronización
+- Temporada completa desde el principio (feature #689): FMVB publica todas
+  las jornadas pero deja sin hora (`0:00`) ni pabellón las que faltan más de
+  ~2 semanas, con la fecha de referencia de la jornada. Antes
+  `FMVBAdapter.getFixtures` las descartaba y solo se veían 2-3 jornadas;
+  ahora se cargan con `partidos.fecha_por_confirmar = true`
+  (`FixtureDTO.fechaPorConfirmar`; mismo criterio en `RFEVBAdapter`, que en
+  la práctica programa toda la temporada) y la sincronización que las
+  programa les pone fecha, hora y lugar y quita la marca. En las listas de
+  partidos (Admin › Partidos y de la temporada, `/entrenador/partido` y su
+  detalle, Próximo partido, calendario y próximos partidos de Deportista y
+  Entrenador, Próximos partidos del Resumen) se muestran como "Fecha y hora
+  por confirmar" (`lib/partidos/fechaPorConfirmar.ts`), ordenados por la
+  fecha de la jornada; en las vistas por día u hora (cuadrantes, "Hoy en el
+  club", Hoy y Asistencia del Entrenador, Mi semana, Esta semana) no
+  aparecen hasta tener fecha real. No cuentan para los solapes de
+  entrenador (feature #587)
 - Cada sincronización también borra los partidos `origen = 'sincronizado'`
   de esa competición cuyo `external_id` ya no aparece en la respuesta del
   proveedor (issue #483): cuando FMVB reprograma o corrige un
