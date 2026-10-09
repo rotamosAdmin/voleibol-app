@@ -181,4 +181,47 @@ describe('cancelar_entrenamiento', () => {
     expect(operacion?.estado).toBe('resuelta')
     expect(operacion?.resuelta_en).not.toBeNull()
   })
+
+  // Regresión del bugfix #146: un entrenamiento terminado (inicio +
+  // duración ya pasados) se queda como esté, aunque siga 'pendiente'
+  // porque el cierre automático no lo ha finalizado.
+  it('bugfix #146: no se puede cancelar un entrenamiento que ya ha terminado', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      estado: 'pendiente',
+      fechaHora: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+      duracionMinutos: 90,
+    })
+
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
+    )
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/ya ha terminado/i)
+
+    const { data: sesion } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(sesion?.estado).toBe('pendiente')
+  })
+
+  it('bugfix #146: sí se puede cancelar un entrenamiento en curso (empezado y sin terminar)', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      estado: 'en_curso',
+      fechaHora: new Date(Date.now() - 60 * 60_000).toISOString(),
+      duracionMinutos: 90,
+    })
+
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'problema_pabellon'])
+    )
+    expect(error).toBeNull()
+
+    const { data: sesion } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(sesion?.estado).toBe('cancelada')
+  })
 })

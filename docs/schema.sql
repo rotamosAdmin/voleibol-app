@@ -617,6 +617,17 @@ begin
     return;
   end if;
 
+  -- Bugfix #146: un entrenamiento terminado (inicio + duración ya pasados)
+  -- se queda en el estado en que estuviera — no se puede cancelar. Mientras
+  -- está en curso, sí (p. ej. si se va la luz a mitad).
+  if exists (
+    select 1 from eventos
+     where id = v_evento_id
+       and fecha_hora + make_interval(mins => coalesce(duracion_minutos, 90)) <= now()
+  ) then
+    raise exception 'No se puede cancelar un entrenamiento que ya ha terminado';
+  end if;
+
   update sesiones
      set estado = 'cancelada'
    where id = p_sesion_id;
@@ -708,6 +719,18 @@ begin
 
   if not (puede_gestionar_deportivo() or v_puede_cancelar or coalesce(v_entrenador_habitual_id = app_current_user_id(), false)) then
     raise exception 'No tienes permiso para cancelar este entrenamiento';
+  end if;
+
+  -- Bugfix #146: un entrenamiento terminado (inicio + duración ya pasados)
+  -- se queda en el estado en que estuviera — no se puede cancelar. Mientras
+  -- está en curso, sí (p. ej. si se va la luz a mitad).
+  if exists (
+    select 1 from horarios_planificados
+     where id = p_horario_id
+       and ((p_fecha + hora_inicio) at time zone 'Europe/Madrid')
+           + make_interval(mins => coalesce(duracion_minutos, 90)) <= now()
+  ) then
+    raise exception 'No se puede cancelar un entrenamiento que ya ha terminado';
   end if;
 
   select exists (
@@ -1115,6 +1138,17 @@ begin
     raise exception 'Esta sesión no está cancelada';
   end if;
 
+  -- Bugfix #146: un entrenamiento terminado (inicio + duración ya pasados)
+  -- se queda en el estado en que estuviera — no se puede deshacer su cancelación. Mientras
+  -- está en curso, sí (p. ej. si se va la luz a mitad).
+  if exists (
+    select 1 from eventos
+     where id = v_evento_id
+       and fecha_hora + make_interval(mins => coalesce(duracion_minutos, 90)) <= now()
+  ) then
+    raise exception 'No se puede deshacer la cancelación de un entrenamiento que ya ha terminado';
+  end if;
+
   -- "Deshacer" solo es posible mientras nadie más haya ocupado el hueco: se
   -- reutiliza el mismo chequeo de solapamiento que usa cancelar_entrenamiento()
   -- para resolver conflictos huérfanos — ver issue #4.
@@ -1182,6 +1216,13 @@ begin
   -- ya lo excluye de sus propios resultados — no puede aparecer como
   -- conflicto contra sí misma.
   v_fecha_hora := (p_fecha + v_hora_inicio) at time zone 'Europe/Madrid';
+
+  -- Bugfix #146: un entrenamiento terminado (inicio + duración ya pasados)
+  -- se queda en el estado en que estuviera — no se puede deshacer su cancelación. Mientras
+  -- está en curso, sí (p. ej. si se va la luz a mitad).
+  if v_fecha_hora + make_interval(mins => coalesce(v_duracion, 90)) <= now() then
+    raise exception 'No se puede deshacer la cancelación de un entrenamiento que ya ha terminado';
+  end if;
 
   select exists (
     select 1 from comprobar_conflicto_horario(v_cancha_id, v_fecha_hora, coalesce(v_duracion, 90))

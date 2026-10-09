@@ -2,6 +2,7 @@ import { redirect, notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PantallaSesion from './PantallaSesion'
+import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -122,8 +123,11 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
 
   const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === usuarioId
   const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === usuarioId
-  const puedeCancelar = esPrincipalDelEquipo || esSegundoDelEquipo
-    || sesion.entrenador_asignado_id === usuarioId || sesion.entrenador_real_id === usuarioId
+  // Bugfix #146: un entrenamiento terminado se queda como esté — ni
+  // cancelar ni deshacer (PantallaSesion usa puedeCancelar para los dos).
+  const puedeCancelar = (esPrincipalDelEquipo || esSegundoDelEquipo
+    || sesion.entrenador_asignado_id === usuarioId || sesion.entrenador_real_id === usuarioId)
+    && !entrenamientoTerminado(sesion.fecha_hora, sesion.duracion_minutos)
   const esSuya = sesion.entrenador_asignado_id === usuarioId || sesion.entrenador_real_id === usuarioId || esSegundoDelEquipo || esPrincipalDelEquipo
   if (!esSuya) redirect('/entrenador')
 

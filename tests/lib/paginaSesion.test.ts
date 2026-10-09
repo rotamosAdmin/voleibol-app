@@ -42,7 +42,7 @@ async function idPerfilPorEmail(email: string): Promise<string> {
 
 // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
 // duracion_minutos viven ahora en eventos, no en sesiones.
-async function crearSesionDePrueba(datos: { equipoId: string; canchaId: string; entrenadorId: string }): Promise<string> {
+async function crearSesionDePrueba(datos: { equipoId: string; canchaId: string; entrenadorId: string; fechaHora?: string }): Promise<string> {
   const { data: evento, error: errorEvento } = await admin
     .from('eventos')
     .insert({
@@ -53,7 +53,7 @@ async function crearSesionDePrueba(datos: { equipoId: string; canchaId: string; 
       // acaba entrando, tarde o temprano, en la ventana de más de 60 min de
       // cerrarSesionesVencidas() (issue #32), que la cerraría en mitad de
       // este test si corre en paralelo con tests/lib/cerrarSesionesVencidas.test.ts.
-      fecha_hora: new Date(Date.now() + 60 * 60_000).toISOString(),
+      fecha_hora: datos.fechaHora ?? new Date(Date.now() + 60 * 60_000).toISOString(),
       duracion_minutos: 90,
     })
     .select('id')
@@ -171,5 +171,37 @@ describe('PaginaSesion — efectos automáticos al abrirla', () => {
 
     const { data } = await admin.from('sesiones').select('estado, balones_recibidos_confirmado').eq('id', sesionId).single()
     expect(data?.estado).toBe('en_curso')
+  })
+})
+
+// Regresión del bugfix #146: un entrenamiento terminado (inicio + duración
+// ya pasados) no ofrece "Cancelar entrenamiento" ni "Deshacer cancelación"
+// — PantallaSesion usa puedeCancelar para los dos botones.
+describe('PaginaSesion — cancelar un entrenamiento terminado (bugfix #146)', () => {
+  it('quien lleva un entrenamiento que aún no ha terminado puede cancelarlo', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({ equipoId, canchaId, entrenadorId: idPrincipal })
+
+    const pagina = await accionComo('entrenadorPrincipal', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) }))
+    expect((pagina as { props: { puedeCancelar: boolean } }).props.puedeCancelar).toBe(true)
+  })
+
+  it('en un entrenamiento ya terminado, ni siquiera quien lo lleva puede cancelarlo', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    // Empezó hace 2 h y duraba 90 min: terminado hace 30 min, todavía fuera
+    // de la ventana de más de 60 min de cerrarSesionesVencidas() (issue #32).
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorId: idPrincipal,
+      fechaHora: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
+    })
+
+    const pagina = await accionComo('entrenadorPrincipal', () => PaginaSesion({ params: Promise.resolve({ id: sesionId }) }))
+    expect((pagina as { props: { puedeCancelar: boolean } }).props.puedeCancelar).toBe(false)
   })
 })

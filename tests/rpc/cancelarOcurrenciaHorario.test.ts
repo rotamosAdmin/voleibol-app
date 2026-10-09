@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -80,9 +81,19 @@ async function crearHorarioDePrueba(datos: {
   return data.id as string
 }
 
-// 2026-06-15 es lunes — coincide con dia_semana=1 del horario de prueba,
-// aunque cancelar_ocurrencia_horario() no exige esa coincidencia.
-const FECHA_OCURRENCIA = '2026-06-15'
+/** Bugfix #146: un entrenamiento terminado ya no se puede cancelar ni
+ *  deshacer su cancelación, así que las fechas de prueba tienen que ser
+ *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
+ *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
+function fechaFutura(diaSemana: number): string {
+  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
+  return sumarDias(desde, (diaSemana - dia + 7) % 7)
+}
+
+// Lunes — coincide con dia_semana=1 del horario de prueba, aunque
+// cancelar_ocurrencia_horario() no exige esa coincidencia.
+const FECHA_OCURRENCIA = fechaFutura(1)
 
 // --- Tests -------------------------------------------------------------
 
@@ -170,7 +181,7 @@ describe('cancelar_ocurrencia_horario', () => {
         horario_planificado_id: horarioId,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: `${FECHA_OCURRENCIA}T08:00:00.000Z`,
+        fecha_hora: construirFechaHora(FECHA_OCURRENCIA, '10:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -186,5 +197,30 @@ describe('cancelar_ocurrencia_horario', () => {
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya existe una sesión generada/i)
+  })
+
+  // Regresión del bugfix #146: una ocurrencia ya pasada (sin materializar,
+  // así que sin estado) no se puede cancelar.
+  it('bugfix #146: no se puede cancelar una ocurrencia que ya ha terminado', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
+    const fechaPasada = sumarDias(fechaHoyEnZonaClub().fechaISO, -7)
+
+    const { error } = await ejecutarComo(principalId, (client) =>
+      client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, fechaPasada, 'faltan_jugadores'])
+    )
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/ya ha terminado/i)
+
+    const { data: override } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
+      .eq('fecha', fechaPasada)
+      .maybeSingle()
+    expect(override).toBeNull()
   })
 })

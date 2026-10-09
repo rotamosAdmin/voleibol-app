@@ -774,8 +774,8 @@ permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 | Función | Responsabilidad |
 |---|---|
 | crear_entrenamiento_puntual | Crear sesión puntual (solo admin o entrenador — bugfix #652) |
-| cancelar_entrenamiento | Cancelar sesión |
-| deshacer_cancelacion_entrenamiento | Revertir cancelación |
+| cancelar_entrenamiento | Cancelar sesión (no si ya ha terminado — bugfix #146) |
+| deshacer_cancelacion_entrenamiento | Revertir cancelación (no si ya ha terminado — bugfix #146) |
 | reasignar_sesion | Cambiar entrenador |
 | balones_disponibles_cancha | Inventario disponible |
 
@@ -866,8 +866,8 @@ de error no cambian. Sin `EXECUTE` para `anon`/`authenticated`.
 
 | Función | Responsabilidad |
 |---|---|
-| cancelar_ocurrencia_horario | Cancelar entrenamiento futuro |
-| deshacer_cancelacion_ocurrencia | Restaurar ocurrencia |
+| cancelar_ocurrencia_horario | Cancelar entrenamiento futuro (no si ya ha terminado — bugfix #146) |
+| deshacer_cancelacion_ocurrencia | Restaurar ocurrencia (no si ya ha terminado — bugfix #146) |
 
 `horarios_planificados.fusionado_con_id` (issue #259) enlaza, en ambos
 sentidos, dos horarios del mismo equipo que se solapan en otra cancha del
