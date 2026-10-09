@@ -30,7 +30,7 @@ export async function POST(peticion: Request) {
   //    a otro administrador desde el mismo formulario, sin duplicar la ruta.
   //    `metodo` (issue #502) decide si se crea con email (invitación,
   //    comportamiento existente), con usuario/contraseña (sin invitación,
-  //    contraseña inicial forzada) o ambos.
+  //    contraseña temporal aleatoria forzada a cambiar — feature #647) o ambos.
   const { nombre, email, username, rol, metodo } = await peticion.json()
 
   if (!nombre?.trim()) {
@@ -70,7 +70,8 @@ export async function POST(peticion: Request) {
         client,
         ROLES_DE_ADMINISTRACION.includes(rolTrim) ? 'gestionarAdministradores' : 'gestionarPersonas'
       )
-      if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
+      const sinCambios = { nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
+      if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
       const { rows: existentes } = await client.query(
         `select 1 from personas where lower(nombre) = lower($1)
@@ -82,7 +83,7 @@ export async function POST(peticion: Request) {
         [nombreTrim, emailTrim, usernameTrim]
       )
       if (existentes.length > 0) {
-        return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null, requiereInvitacion: false }
+        return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
       }
 
       const { rows: personaRows } = await client.query<{ id: string }>(
@@ -91,7 +92,7 @@ export async function POST(peticion: Request) {
       )
       const personaId = personaRows[0].id
 
-      const { id: nuevoUsuarioId, requiereInvitacion } = await crearUsuarioConMetodo(
+      const { id: nuevoUsuarioId, requiereInvitacion, contrasenaTemporal } = await crearUsuarioConMetodo(
         client,
         personaId,
         emailTrim,
@@ -103,7 +104,7 @@ export async function POST(peticion: Request) {
         [personaId, rolTrim]
       )
 
-      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion }
+      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion, contrasenaTemporal }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -118,7 +119,9 @@ export async function POST(peticion: Request) {
       await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, nombreTrim, rolTrim)
     }
 
-    return NextResponse.json({ ok: true })
+    // Sin email, la contraseña temporal (feature #647) solo viaja en esta
+    // respuesta: el formulario la muestra una vez y no se guarda en claro.
+    return NextResponse.json({ ok: true, contrasenaTemporal: resultado.contrasenaTemporal })
   } catch (error) {
     const pgError = error as { code?: string }
     if (pgError.code === '23505') {

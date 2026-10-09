@@ -49,12 +49,14 @@ describe('FormularioEntrenador', () => {
       )
     )
     expect(await screen.findByText(/Invitación enviada/)).toBeInTheDocument()
+    expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
     expect(routerRefresh).toHaveBeenCalled()
   })
 
-  it('con método "Usuario", el mensaje de éxito es el de contraseña inicial, no el de email (bugfix #645)', async () => {
+  // Bugfix #645 (mensaje) y feature #647 (contraseña temporal, ya no "PASSWORD").
+  it('con método "Usuario", muestra la contraseña temporal generada, no el mensaje de email', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }) } as Response)
     render(<FormularioEntrenador />)
 
     await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
@@ -62,7 +64,9 @@ describe('FormularioEntrenador', () => {
     await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
     await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
 
-    expect(await screen.findByText(/Cuenta creada con la contraseña inicial/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cuenta creada\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    expect(screen.getByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    expect(screen.getByRole('button', { name: /Copiar/ })).toBeInTheDocument()
     expect(screen.queryByText(/Recibirá un email/)).not.toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       '/api/entrenadores',

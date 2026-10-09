@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
 import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
@@ -28,6 +29,7 @@ export default function FormularioDeportista() {
   const [username, setUsername] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
+  const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
@@ -51,6 +53,7 @@ export default function FormularioDeportista() {
 
     setError(null)
     setExito(null)
+    setContrasenaTemporal(null)
     setGuardando(true)
 
     const respuesta = await fetch('/api/deportistas', {
@@ -79,9 +82,10 @@ export default function FormularioDeportista() {
       !conCuenta
         ? 'Deportista dado de alta sin cuenta.'
         : metodo === 'usuario'
-          ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+          ? 'Cuenta creada. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de sesión.'
           : 'Invitación enviada. Recibirá un email para crear su contraseña.'
     )
+    setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
     setNombre('')
     setFechaNacimiento('')
     setMayorDe14(false)
@@ -168,6 +172,7 @@ export default function FormularioDeportista() {
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && <p className="text-sm font-body text-success">{exito}</p>}
+      {contrasenaTemporal && <ContrasenaTemporalGenerada contrasena={contrasenaTemporal} />}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
         {guardando ? 'Guardando…' : conCuenta ? 'Invitar deportista' : 'Dar de alta'}

@@ -56,16 +56,18 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
   try {
     const resultado = await conTransaccion(async (client) => {
       const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
-      if (!esAdmin) return { esAdmin, error: null, nuevoUsuarioId: null, requiereInvitacion: false }
+      const sinCambios = { nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
+      if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
       const { rows: familiaRows } = await client.query('select 1 from familias where id = $1', [familiaId])
       if (familiaRows.length === 0) {
-        return { esAdmin, error: ERROR_FAMILIA_INEXISTENTE, nuevoUsuarioId: null, requiereInvitacion: false }
+        return { esAdmin, error: ERROR_FAMILIA_INEXISTENTE, ...sinCambios }
       }
 
       let tutorPersonaId: string
       let nuevoUsuarioId: string | null = null
       let requiereInvitacion = false
+      let contrasenaTemporal: string | null = null
 
       if (vinculaPersonaExistente) {
         const { rows: personaRows } = await client.query<{ id: string; usuario_id: string | null; es_admin_persona: boolean }>(
@@ -75,15 +77,15 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
           [personaId]
         )
         const fila = personaRows[0]
-        if (!fila) return { esAdmin, error: ERROR_PERSONA_INEXISTENTE, nuevoUsuarioId: null, requiereInvitacion: false }
-        if (!fila.usuario_id) return { esAdmin, error: ERROR_PERSONA_SIN_USUARIO, nuevoUsuarioId: null, requiereInvitacion: false }
-        if (fila.es_admin_persona) return { esAdmin, error: ERROR_EMAIL_ADMIN, nuevoUsuarioId: null, requiereInvitacion: false }
+        if (!fila) return { esAdmin, error: ERROR_PERSONA_INEXISTENTE, ...sinCambios }
+        if (!fila.usuario_id) return { esAdmin, error: ERROR_PERSONA_SIN_USUARIO, ...sinCambios }
+        if (fila.es_admin_persona) return { esAdmin, error: ERROR_EMAIL_ADMIN, ...sinCambios }
 
         const { rows: yaTutor } = await client.query(
           'select 1 from familia_tutores where familia_id = $1 and persona_id = $2',
           [familiaId, fila.id]
         )
-        if (yaTutor.length > 0) return { esAdmin, error: ERROR_YA_ES_TUTOR, nuevoUsuarioId: null, requiereInvitacion: false }
+        if (yaTutor.length > 0) return { esAdmin, error: ERROR_YA_ES_TUTOR, ...sinCambios }
 
         tutorPersonaId = fila.id
       } else {
@@ -95,7 +97,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
             [emailTrim]
           )
           if (emailAdmin.length > 0) {
-            return { esAdmin, error: ERROR_EMAIL_ADMIN, nuevoUsuarioId: null, requiereInvitacion: false }
+            return { esAdmin, error: ERROR_EMAIL_ADMIN, ...sinCambios }
           }
         }
 
@@ -109,7 +111,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
           [nombreTrim, emailTrim, usernameTrim]
         )
         if (existentes.length > 0) {
-          return { esAdmin, error: ERROR_DUPLICADO, nuevoUsuarioId: null, requiereInvitacion: false }
+          return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
         }
 
         const { rows: personaRows } = await client.query<{ id: string }>(
@@ -121,6 +123,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         const creado = await crearUsuarioConMetodo(client, tutorPersonaId, emailTrim, usernameTrim)
         nuevoUsuarioId = creado.id
         requiereInvitacion = creado.requiereInvitacion
+        contrasenaTemporal = creado.contrasenaTemporal
       }
 
       await client.query(
@@ -134,7 +137,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         [familiaId, tutorPersonaId]
       )
 
-      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion }
+      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion, contrasenaTemporal }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -150,7 +153,8 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
       await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, nombreTrim, 'tutor')
     }
 
-    return NextResponse.json({ ok: true })
+    // Sin email, la contraseña temporal (feature #647) solo viaja en esta respuesta.
+    return NextResponse.json({ ok: true, contrasenaTemporal: resultado.contrasenaTemporal })
   } catch (error) {
     const pgError = error as { code?: string }
     if (pgError.code === '23505') {

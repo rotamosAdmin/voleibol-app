@@ -15,7 +15,7 @@ import {
 } from '@/lib/deportista/importarDeportistas'
 
 type EquipoFila = { id: string; nombre: string; temporada_cerrada: boolean; temporada_nombre: string }
-type ResultadoFila = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }
+type ResultadoFila = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string; contrasena?: string }
 
 // Alta masiva de deportistas por CSV (feature #637), mismo patrón que
 // POST /api/importar-horarios: cabecera por nombre de columna, una
@@ -152,7 +152,14 @@ export async function POST(peticion: Request) {
       }
     }
 
-    resultados.push({ fila: numeroFila, estado: 'ok', mensaje: descripcion })
+    // Cuenta sin email (feature #647): su contraseña temporal solo aparece en
+    // este resultado — quien importa la ve una vez y la hace llegar por otro medio.
+    resultados.push({
+      fila: numeroFila,
+      estado: 'ok',
+      mensaje: descripcion,
+      ...(insertado.contrasenaTemporal ? { contrasena: insertado.contrasenaTemporal } : {}),
+    })
   }
 
   const okCount = resultados.filter((r) => r.estado === 'ok').length

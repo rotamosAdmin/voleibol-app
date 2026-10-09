@@ -8,6 +8,7 @@ import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { verificarContrasena } from '@/lib/auth/contrasena'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -243,6 +244,42 @@ describe('POST /api/deportistas', () => {
     expect((await response.json()).error).toMatch(/menor de 14/i)
     const { data } = await admin.from('usuarios').select('id').eq('persona_id', personaId)
     expect(data).toEqual([])
+  })
+
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
+  it('alta solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+    const username = `dep${randomUUID().slice(0, 8)}`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, metodo: 'usuario', username },
+    })
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, password_hash, debe_cambiar_contrasena')
+      .eq('username', username)
+      .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+
+    expect(response.status).toBe(200)
+    const { contrasenaTemporal } = await response.json()
+    expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
+    expect(perfil?.debe_cambiar_contrasena).toBe(true)
+    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('crear la cuenta de un deportista existente solo con usuario también devuelve su contraseña temporal', async () => {
+    const personaId = await altaSinCuenta('2000')
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { personaId, metodo: 'usuario', username: `dep${randomUUID().slice(0, 8)}` },
+    })
+    const { data: cuenta } = await admin.from('usuarios').select('id, password_hash').eq('persona_id', personaId).maybeSingle()
+    if (cuenta?.id) limpieza.usuario(cuenta.id)
+
+    expect(response.status).toBe(200)
+    const { contrasenaTemporal } = await response.json()
+    expect(verificarContrasena(contrasenaTemporal, cuenta!.password_hash!)).toBe(true)
   })
 
   it('no crea una segunda cuenta a un deportista que ya la tiene', async () => {

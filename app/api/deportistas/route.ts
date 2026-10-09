@@ -28,6 +28,7 @@ type Resultado = {
   nombrePersona: string | null
   nuevoUsuarioId: string | null
   requiereInvitacion: boolean
+  contrasenaTemporal: string | null
 }
 
 // Alta de deportista (issue #250, Fase 1 del análisis #239) — mismo patrón
@@ -84,7 +85,7 @@ export async function POST(peticion: Request) {
 
   try {
     const resultado = await conTransaccion<Resultado>(async (client) => {
-      const sinCambios = { personaId: null, nombrePersona: null, nuevoUsuarioId: null, requiereInvitacion: false }
+      const sinCambios = { personaId: null, nombrePersona: null, nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
       const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
       if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
@@ -98,6 +99,7 @@ export async function POST(peticion: Request) {
           nombrePersona: alta.nombre,
           nuevoUsuarioId: insertado.nuevoUsuarioId,
           requiereInvitacion: insertado.requiereInvitacion,
+          contrasenaTemporal: insertado.contrasenaTemporal,
         }
       }
 
@@ -122,9 +124,14 @@ export async function POST(peticion: Request) {
         return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
       }
 
-      const { id: nuevoUsuarioId, requiereInvitacion } = await crearUsuarioConMetodo(client, personaId, emailTrim, usernameTrim)
+      const { id: nuevoUsuarioId, requiereInvitacion, contrasenaTemporal } = await crearUsuarioConMetodo(
+        client,
+        personaId,
+        emailTrim,
+        usernameTrim
+      )
 
-      return { esAdmin, error: null, personaId, nombrePersona: persona.nombre, nuevoUsuarioId, requiereInvitacion }
+      return { esAdmin, error: null, personaId, nombrePersona: persona.nombre, nuevoUsuarioId, requiereInvitacion, contrasenaTemporal }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -139,7 +146,13 @@ export async function POST(peticion: Request) {
       await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, resultado.nombrePersona!, 'deportista')
     }
 
-    return NextResponse.json({ ok: true, personaId: resultado.personaId, conCuenta })
+    // Sin email, la contraseña temporal (feature #647) solo viaja en esta respuesta.
+    return NextResponse.json({
+      ok: true,
+      personaId: resultado.personaId,
+      conCuenta,
+      contrasenaTemporal: resultado.contrasenaTemporal,
+    })
   } catch (error) {
     const pgError = error as { code?: string }
     if (pgError.code === '23505') {

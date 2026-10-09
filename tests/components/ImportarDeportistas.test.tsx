@@ -50,6 +50,34 @@ describe('ImportarDeportistas', () => {
     expect(await screen.findByText('Ana Ruiz — Infantil A — sin cuenta')).toBeInTheDocument()
     expect(screen.getByText('No existe ningún equipo llamado "Z".')).toBeInTheDocument()
     expect(screen.getByText('Total de filas')).toBeInTheDocument()
+    expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
+  })
+
+  // Feature #647: la contraseña temporal de una cuenta sin email solo aparece aquí.
+  it('muestra la contraseña temporal de las filas con cuenta sin email y avisa de copiarla', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        total: 2,
+        ok: 2,
+        avisos: 0,
+        errores: 0,
+        resultados: [
+          { fila: 2, estado: 'ok', mensaje: 'Ana Ruiz — sin equipo — con cuenta', contrasena: 'abcDEF234xyz' },
+          { fila: 3, estado: 'ok', mensaje: 'Luis Gil — sin equipo — sin cuenta' },
+        ],
+      }),
+    } as Response)
+
+    render(<ImportarDeportistas />)
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    await usuario.upload(input, archivoCSV('cabecera\nfila1'))
+    await usuario.click(screen.getByRole('button', { name: 'Importar' }))
+
+    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    expect(screen.getAllByTestId('contrasena-temporal')).toHaveLength(1)
+    expect(screen.getByText(/contraseña temporal que no se volverá a mostrar/)).toBeInTheDocument()
   })
 
   it('si la API devuelve error, lo muestra sin resumen', async () => {

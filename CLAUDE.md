@@ -238,6 +238,13 @@ lista y fichas (prop `enCabecera` en `PersonHeader`); con email de destino
 envía el enlace, sin él abre `ModalContrasenaTemporal` (confirmar y mostrar
 la contraseña una vez), reutilizado tal cual por `ModalOperacion`.
 
+Y, desde la feature #647 (alta solo-usuario sin "PASSWORD"):
+`ContrasenaTemporalGenerada` (`app/admin/personas/`) — contraseña temporal
+mostrada una vez con "Copiar", extraída de `ModalContrasenaTemporal` y
+reutilizada tal cual en los formularios de alta, "Añadir tutor" y "Crear
+cuenta"; y el campo opcional `contrasena` de cada fila de
+`ResultadoImportacionCSV`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

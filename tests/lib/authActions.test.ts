@@ -14,7 +14,6 @@ import { verificarContrasena } from '@/lib/auth/contrasena'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
-import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -94,6 +93,10 @@ function tokenDelUltimoEmail(): string {
   return token
 }
 
+// Contraseña temporal de una cuenta solo-usuario (feature #647: aleatoria, ya
+// no la fija "PASSWORD"); aquí, una fija para poder entrar con ella.
+const CONTRASENA_TEMPORAL = 'Tmp4zKq8wRta'
+
 async function crearPerfilConUsername(username: string, debeCambiarContrasena = true): Promise<{ id: string }> {
   const id = await conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
@@ -103,7 +106,7 @@ async function crearPerfilConUsername(username: string, debeCambiarContrasena = 
     const { rows } = await client.query<{ id: string }>(
       `insert into usuarios (persona_id, username, password_hash, debe_cambiar_contrasena)
        values ($1, $2, $3, $4) returning id`,
-      [personaRows[0].id, username, hashContrasena(CONTRASENA_INICIAL_POR_DEFECTO), debeCambiarContrasena]
+      [personaRows[0].id, username, hashContrasena(CONTRASENA_TEMPORAL), debeCambiarContrasena]
     )
     return rows[0].id
   })
@@ -203,11 +206,11 @@ describe('iniciarSesion', () => {
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
   })
 
-  it('una cuenta solo-usuario puede entrar con la contraseña inicial por defecto', async () => {
+  it('una cuenta solo-usuario puede entrar con su contraseña temporal', async () => {
     const username = `usuario-${randomUUID()}`
     const { id } = await crearPerfilConUsername(username)
 
-    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, CONTRASENA_INICIAL_POR_DEFECTO))
+    const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, CONTRASENA_TEMPORAL))
 
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
@@ -239,7 +242,7 @@ describe('iniciarSesion', () => {
     const { id } = await crearPerfilConUsername(username)
 
     const resultado = await almacenCookiePeticion.run('', () =>
-      iniciarSesion(username.replace('-', '_'), CONTRASENA_INICIAL_POR_DEFECTO)
+      iniciarSesion(username.replace('-', '_'), CONTRASENA_TEMPORAL)
     )
 
     expect(resultado).toEqual({ ok: false, error: ERROR_CREDENCIALES })
@@ -514,21 +517,8 @@ describe('cambiarContrasenaInicial', () => {
     expect(await debeCambiarContrasenaDe(id)).toBe(true)
   })
 
-  it('igual a la contraseña inicial por defecto: la rechaza', async () => {
-    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
-    const cookie = await sesionComo(id)
-
-    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial(CONTRASENA_INICIAL_POR_DEFECTO))
-
-    expect(resultado).toEqual({
-      ok: false,
-      error: `La nueva contraseña no puede ser "${CONTRASENA_INICIAL_POR_DEFECTO}".`,
-    })
-    expect(await debeCambiarContrasenaDe(id)).toBe(true)
-  })
-
-  // Feature #646: tras una contraseña temporal generada por el club, no vale
-  // quedarse con ella.
+  // Features #646/#647: tras una contraseña temporal generada por el club, no
+  // vale quedarse con ella.
   it('igual a la contraseña actual: la rechaza', async () => {
     const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
     await conTransaccionPropietario((client) =>

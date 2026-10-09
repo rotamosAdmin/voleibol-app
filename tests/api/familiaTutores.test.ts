@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/familias/[id]/tutores/route'
 import { clienteComo } from '../setup/clienteComo'
@@ -7,7 +7,11 @@ import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
-import { borrarFamiliaDePrueba as borrarFamiliaYAuditoria } from '../setup/limpiezaDatosPrueba'
+import { borrarFamiliaDePrueba as borrarFamiliaYAuditoria, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { verificarContrasena } from '@/lib/auth/contrasena'
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
 
 // Añadir un segundo tutor a una familia ya existente (issue #303) — mismo
 // mecanismo de invitación que tests/api/familias.test.ts (issue #302), pero
@@ -100,6 +104,30 @@ describe('POST /api/familias/[id]/tutores', () => {
     expect(sendMail.mock.calls[0][0].to).toBe(email)
 
     await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId, perfil!.id)
+  })
+
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
+  it('tutor nuevo solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+    const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
+    limpieza.familia(familiaId)
+    limpieza.usuario(tutorUsuarioId)
+    limpieza.usuario(hijoUsuarioId)
+    const username = `tut${randomUUID().slice(0, 8)}`
+
+    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, metodo: 'usuario', username })
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, password_hash, debe_cambiar_contrasena')
+      .eq('username', username)
+      .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+
+    expect(response.status).toBe(200)
+    const { contrasenaTemporal } = await response.json()
+    expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
+    expect(perfil?.debe_cambiar_contrasena).toBe(true)
+    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   it('una familia inexistente devuelve 404', async () => {

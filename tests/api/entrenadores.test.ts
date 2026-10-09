@@ -5,6 +5,7 @@ import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { verificarContrasena } from '@/lib/auth/contrasena'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -47,9 +48,34 @@ describe('POST /api/entrenadores', () => {
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
     expect((perfil as any)?.personas?.club_id).toBeTruthy()
+    // Con email no hay contraseña temporal: la fija la persona con la invitación.
+    expect((await response.json()).contrasenaTemporal).toBeNull()
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
+  })
+
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
+  it('solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+    const username = `ent${randomUUID().slice(0, 8)}`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, metodo: 'usuario', username },
+    })
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, email, password_hash, debe_cambiar_contrasena')
+      .eq('username', username)
+      .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+
+    expect(response.status).toBe(200)
+    const { contrasenaTemporal } = await response.json()
+    expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
+    expect(perfil).toMatchObject({ email: null, debe_cambiar_contrasena: true })
+    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(verificarContrasena('PASSWORD', perfil!.password_hash!)).toBe(false)
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   // Feature #577 (art. 13 RGPD): la invitación lleva la primera capa de la

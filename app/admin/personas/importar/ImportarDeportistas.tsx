@@ -80,8 +80,9 @@ export default function ImportarDeportistas() {
             pon <code>sí</code> en <code>mayor_de_14</code> si ya ha cumplido {EDAD_MINIMA_CUENTA_PROPIA} años.
           </li>
           <li>
-            <code>email</code> y/o <code>usuario</code> crean la cuenta de acceso (con email se envía la invitación). Un
-            menor de {EDAD_MINIMA_CUENTA_PROPIA} años no puede tener cuenta.
+            <code>email</code> y/o <code>usuario</code> crean la cuenta de acceso (con email se envía la invitación;
+            solo con usuario, su contraseña temporal aparece una sola vez en el resultado). Un menor de{' '}
+            {EDAD_MINIMA_CUENTA_PROPIA} años no puede tener cuenta.
           </li>
           <li>
             <code>dorsal</code>, <code>posicion_principal</code> y <code>otras_posiciones</code> (separadas por comas)
