@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
 import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
 import CampoEmailCuenta, { mensajeCuentaCreada } from './CampoEmailCuenta'
 import CamposNombreApellidos, {
@@ -12,6 +13,7 @@ import CamposNombreApellidos, {
   faltaNombreApellidos,
 } from './CamposNombreApellidos'
 import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
+import { describirPersonaNombreParecido, type PersonaNombreParecido } from '@/lib/personas/posiblesDuplicados'
 
 /**
  * Alta de deportista. Feature #579 (art. 7 LOPDGDD): fecha de nacimiento
@@ -22,6 +24,11 @@ import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuenta
  * Feature #622: la fecha es opcional (no siempre se conoce: la categoría no
  * la delata). Sin ella aparece "Ha cumplido 14 años", lo único que hace
  * falta saber para la cuenta propia.
+ *
+ * Bugfix #668: si ya hay alguien con el nombre y apellidos iguales o casi
+ * iguales (erratas), el servidor no crea nada y el formulario pregunta si
+ * es la misma persona (se le añade el rol de deportista: una entrenadora
+ * que también juega) u otra (homónimo: se crea igualmente).
  */
 export default function FormularioDeportista() {
   const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
@@ -33,6 +40,7 @@ export default function FormularioDeportista() {
   const [exito, setExito] = useState<string | null>(null)
   const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [posiblesDuplicados, setPosiblesDuplicados] = useState<PersonaNombreParecido[]>([])
   const router = useRouter()
 
   const fecha = interpretarFechaNacimiento(fechaNacimiento)
@@ -41,8 +49,25 @@ export default function FormularioDeportista() {
   const admiteCuenta = !fecha.error && puedeTenerCuentaPropia(fecha.fecha?.fechaISO ?? null, mayorDe14SinFecha)
   const conCuenta = crearCuenta && admiteCuenta
 
-  async function guardar(evento: React.FormEvent) {
-    evento.preventDefault()
+  function cambiarNombre(valor: typeof nombre) {
+    setNombre(valor)
+    setPosiblesDuplicados([])
+  }
+
+  function reiniciar(mensajeExito: string, contrasena: string | null) {
+    setExito(mensajeExito)
+    setContrasenaTemporal(contrasena)
+    setPosiblesDuplicados([])
+    setNombre(NOMBRE_APELLIDOS_VACIO)
+    setFechaNacimiento('')
+    setMayorDe14(false)
+    setCrearCuenta(false)
+    setEmail('')
+    router.refresh()
+  }
+
+  async function guardar(evento: React.FormEvent | null, confirmarHomonimo = false) {
+    evento?.preventDefault()
 
     const falta = faltaNombreApellidos(nombre)
     if (falta) {
@@ -68,30 +93,49 @@ export default function FormularioDeportista() {
         mayorDe14SinFecha,
         crearCuenta: conCuenta,
         email: email.trim(),
+        confirmarHomonimo,
       }),
     })
 
     const resultado = await respuesta.json()
     setGuardando(false)
 
+    if (respuesta.status === 409 && resultado.posiblesDuplicados) {
+      setPosiblesDuplicados(resultado.posiblesDuplicados)
+      return
+    }
     if (!respuesta.ok) {
       setError(resultado.error ?? 'No se ha podido dar de alta al deportista.')
       return
     }
 
-    setExito(!conCuenta ? 'Deportista dado de alta sin cuenta.' : mensajeCuentaCreada(resultado.username, Boolean(email.trim())))
-    setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
-    setNombre(NOMBRE_APELLIDOS_VACIO)
-    setFechaNacimiento('')
-    setMayorDe14(false)
-    setCrearCuenta(false)
-    setEmail('')
-    router.refresh()
+    reiniciar(
+      !conCuenta ? 'Deportista dado de alta sin cuenta.' : mensajeCuentaCreada(resultado.username, Boolean(email.trim())),
+      resultado.contrasenaTemporal ?? null
+    )
+  }
+
+  async function añadirRol(persona: PersonaNombreParecido) {
+    setError(null)
+    setGuardando(true)
+    const respuesta = await fetch('/api/deportistas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ personaExistenteId: persona.id }),
+    })
+    const resultado = await respuesta.json()
+    setGuardando(false)
+
+    if (!respuesta.ok) {
+      setError(resultado.error ?? 'No se ha podido añadir el rol de deportista.')
+      return
+    }
+    reiniciar(`${persona.nombre} ya es también deportista.`, null)
   }
 
   return (
     <form onSubmit={guardar} className="flex flex-col gap-3">
-      <CamposNombreApellidos idPrefix="deportista" valor={nombre} onCambiar={setNombre} />
+      <CamposNombreApellidos idPrefix="deportista" valor={nombre} onCambiar={cambiarNombre} />
 
       <FormField
         label="Fecha de nacimiento"
@@ -151,9 +195,32 @@ export default function FormularioDeportista() {
       {exito && <p className="text-sm font-body text-success">{exito}</p>}
       {contrasenaTemporal && <ContrasenaTemporalGenerada contrasena={contrasenaTemporal} />}
 
-      <PrimaryButton type="submit" disabled={guardando} className="self-end">
-        {guardando ? 'Guardando…' : conCuenta ? 'Invitar deportista' : 'Dar de alta'}
-      </PrimaryButton>
+      {posiblesDuplicados.length > 0 ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-line bg-marfil p-3">
+          <p className="text-sm font-body text-ink">
+            Ya existe una persona con un nombre igual o muy parecido. ¿Es la misma?
+          </p>
+          {posiblesDuplicados.map((persona) => (
+            <div key={persona.id} className="flex flex-col gap-2">
+              <p className="text-sm font-body text-text-secondary">{describirPersonaNombreParecido(persona)}</p>
+              {persona.roles.includes('deportista') ? (
+                <p className="text-sm font-body text-text-secondary">Ya es deportista.</p>
+              ) : (
+                <SecondaryButton type="button" disabled={guardando} onClick={() => añadirRol(persona)} className="self-start">
+                  Es la misma persona: añadir rol de deportista
+                </SecondaryButton>
+              )}
+            </div>
+          ))}
+          <PrimaryButton type="button" disabled={guardando} onClick={() => guardar(null, true)} className="self-end">
+            {guardando ? 'Guardando…' : 'Es otra persona: crear igualmente'}
+          </PrimaryButton>
+        </div>
+      ) : (
+        <PrimaryButton type="submit" disabled={guardando} className="self-end">
+          {guardando ? 'Guardando…' : conCuenta ? 'Invitar deportista' : 'Dar de alta'}
+        </PrimaryButton>
+      )}
     </form>
   )
 }

@@ -6,6 +6,7 @@ import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { crearUsuario, existeCuentaConEmail, validarEmailCuenta } from '@/lib/auth/altaUsuario'
 import { nombreCompleto } from '@/lib/personas/nombrePersona'
 import { puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
+import { buscarPersonasNombreParecido, type PersonaNombreParecido } from '@/lib/personas/posiblesDuplicados'
 import {
   ERROR_DUPLICADO,
   ERROR_MENOR_DE_14,
@@ -16,6 +17,8 @@ import {
 
 const ERROR_PERSONA_INVALIDA = 'El deportista ya no existe.'
 const ERROR_YA_TIENE_CUENTA = 'Este deportista ya tiene cuenta.'
+const ERROR_PERSONA_EXISTENTE_INVALIDA = 'La persona ya no existe.'
+const ERROR_YA_ES_DEPORTISTA = 'Esta persona ya es deportista.'
 
 type Resultado = {
   esAdmin: boolean
@@ -26,6 +29,7 @@ type Resultado = {
   username: string | null
   requiereInvitacion: boolean
   contrasenaTemporal: string | null
+  posiblesDuplicados?: PersonaNombreParecido[]
 }
 
 // Alta de deportista (issue #250, Fase 1 del análisis #239) — mismo patrón
@@ -48,6 +52,12 @@ type Resultado = {
 // Feature #637: la validación y la inserción de un deportista nuevo viven en
 // lib/deportista/altaDeportista.ts, compartidas con la importación por CSV
 // (POST /api/importar-deportistas).
+//
+// Bugfix #668: si ya hay una persona con el nombre y apellidos iguales o
+// casi iguales (de cualquier rol; a 2 letras o menos, por las erratas), el
+// alta responde 409 con `posiblesDuplicados` en vez de crear otra; quien da de alta elige entre `personaExistenteId` (es la
+// misma: se le añade el rol `deportista`, sin segunda persona ni cuenta) y
+// `confirmarHomonimo` (es otra: se crea igualmente).
 export async function POST(peticion: Request) {
   const usuarioId = await obtenerUsuarioActual()
 
@@ -55,8 +65,19 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, primerApellido, segundoApellido, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email, personaId } =
-    await peticion.json()
+  const {
+    nombre,
+    primerApellido,
+    segundoApellido,
+    fechaNacimiento,
+    mayorDe14SinFecha,
+    crearCuenta,
+    email,
+    personaId,
+    personaExistenteId,
+    confirmarHomonimo,
+  } = await peticion.json()
+  if (personaExistenteId) return añadirRolDeportista(usuarioId, personaExistenteId)
   const creaPersona = !personaId
   const conCuenta = !creaPersona || crearCuenta === true
 
@@ -87,6 +108,10 @@ export async function POST(peticion: Request) {
       if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
       if (alta) {
+        if (confirmarHomonimo !== true) {
+          const posiblesDuplicados = await buscarPersonasNombreParecido(client, alta.nombre)
+          if (posiblesDuplicados.length > 0) return { esAdmin, error: null, ...sinCambios, posiblesDuplicados }
+        }
         const insertado = await insertarDeportista(client, alta)
         if (insertado.error !== null) return { esAdmin, error: insertado.error, ...sinCambios }
         return {
@@ -140,6 +165,13 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: 'No tienes permiso para dar de alta deportistas' }, { status: 403 })
     }
 
+    if (resultado.posiblesDuplicados) {
+      return NextResponse.json(
+        { error: 'Ya existe una persona con un nombre igual o muy parecido.', posiblesDuplicados: resultado.posiblesDuplicados },
+        { status: 409 }
+      )
+    }
+
     if (resultado.error || !resultado.personaId) {
       return NextResponse.json({ error: resultado.error ?? 'No se ha podido dar de alta' }, { status: 400 })
     }
@@ -168,4 +200,31 @@ export async function POST(peticion: Request) {
       { status: 500 }
     )
   }
+}
+
+/** Bugfix #668: hace deportista a una persona que ya existe con otro rol, sin crear otra. */
+async function añadirRolDeportista(usuarioId: string, personaId: string) {
+  const resultado = await conTransaccion(async (client) => {
+    if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return { esAdmin: false, error: null }
+
+    const { rows } = await client.query<{ es_deportista: boolean }>(
+      `select exists (select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista') as es_deportista
+         from personas p
+        where p.id = $1`,
+      [personaId]
+    )
+    if (!rows[0]) return { esAdmin: true, error: ERROR_PERSONA_EXISTENTE_INVALIDA }
+    if (rows[0].es_deportista) return { esAdmin: true, error: ERROR_YA_ES_DEPORTISTA }
+
+    await client.query("insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())", [personaId])
+    return { esAdmin: true, error: null }
+  }, usuarioId)
+
+  if (!resultado.esAdmin) {
+    return NextResponse.json({ error: 'No tienes permiso para dar de alta deportistas' }, { status: 403 })
+  }
+  if (resultado.error) {
+    return NextResponse.json({ error: resultado.error }, { status: 400 })
+  }
+  return NextResponse.json({ ok: true, personaId, rolAnadido: true })
 }

@@ -127,4 +127,83 @@ describe('FormularioDeportista', () => {
     expect(cuerpoEnviado()).toMatchObject({ crearCuenta: true, email: '' })
     expect(cuerpoEnviado()).not.toHaveProperty('username')
   })
+
+  // Bugfix #668: con el mismo nombre y apellidos que otra persona, el
+  // servidor no crea nada y el formulario pregunta si es la misma.
+  describe('persona con el mismo nombre y apellidos', () => {
+    const ENTRENADORA = { id: 'persona-1', nombre: 'Paula Carrillo Bernal', roles: ['entrenador'] }
+
+    async function altaConDuplicado() {
+      const usuario = userEvent.setup()
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: 'Ya existe una persona con un nombre igual o muy parecido.', posiblesDuplicados: [ENTRENADORA] }),
+      } as Response)
+      render(<FormularioDeportista />)
+      await usuario.type(screen.getByLabelText('Nombre'), 'Paula')
+      await usuario.type(screen.getByLabelText('Primer apellido'), 'Carrillo')
+      await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
+      await screen.findByText('Paula Carrillo Bernal (entrenador)')
+      return usuario
+    }
+
+    it('muestra la persona existente con sus roles y las dos opciones', async () => {
+      await altaConDuplicado()
+
+      expect(screen.getByText('Ya existe una persona con un nombre igual o muy parecido. ¿Es la misma?')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Es la misma persona: añadir rol de deportista' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Es otra persona: crear igualmente' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Dar de alta' })).not.toBeInTheDocument()
+    })
+
+    it('"Es la misma persona" le añade el rol sin crear otra', async () => {
+      const usuario = await altaConDuplicado()
+      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, rolAnadido: true }) } as Response)
+
+      await usuario.click(screen.getByRole('button', { name: 'Es la misma persona: añadir rol de deportista' }))
+
+      expect(await screen.findByText('Paula Carrillo Bernal ya es también deportista.')).toBeInTheDocument()
+      expect(JSON.parse((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body as string)).toEqual({ personaExistenteId: 'persona-1' })
+    })
+
+    it('"Es otra persona" repite el alta confirmando el homónimo', async () => {
+      const usuario = await altaConDuplicado()
+      vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
+
+      await usuario.click(screen.getByRole('button', { name: 'Es otra persona: crear igualmente' }))
+
+      expect(await screen.findByText('Deportista dado de alta sin cuenta.')).toBeInTheDocument()
+      expect(JSON.parse((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body as string)).toMatchObject({
+        nombre: 'Paula',
+        primerApellido: 'Carrillo',
+        confirmarHomonimo: true,
+      })
+    })
+
+    it('cambiar el nombre retira el aviso', async () => {
+      const usuario = await altaConDuplicado()
+
+      await usuario.type(screen.getByLabelText('Segundo apellido'), 'X')
+
+      expect(screen.queryByText('Paula Carrillo Bernal (entrenador)')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Dar de alta' })).toBeInTheDocument()
+    })
+
+    it('si ya es deportista no ofrece añadir el rol', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({ posiblesDuplicados: [{ ...ENTRENADORA, roles: ['deportista', 'entrenador'] }] }),
+      } as Response)
+      render(<FormularioDeportista />)
+      await usuario.type(screen.getByLabelText('Nombre'), 'Paula')
+      await usuario.type(screen.getByLabelText('Primer apellido'), 'Carrillo')
+      await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
+
+      expect(await screen.findByText('Ya es deportista.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Es la misma persona: añadir rol de deportista' })).not.toBeInTheDocument()
+    })
+  })
 })

@@ -330,4 +330,92 @@ describe('POST /api/deportistas', () => {
     expect(tieneRol(identidad, 'entrenador')).toBe(false)
     expect(tieneRol(identidad, 'deportista')).toBe(true)
   })
+
+  // Bugfix #668: una entrenadora que también juega se creaba dos veces.
+  describe('persona que ya existe con el mismo nombre y apellidos', () => {
+    async function crearEntrenadora(): Promise<{ id: string; nombrePila: string }> {
+      const nombrePila = `Paula ${randomUUID()}`
+      const { data, error } = await admin
+        .from('personas')
+        .insert({ nombre_pila: nombrePila, primer_apellido: 'Carrillo', segundo_apellido: 'Bernal' })
+        .select('id')
+        .single()
+      if (error || !data) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
+      limpieza.persona(data.id)
+      const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: data.id, rol: 'entrenador' })
+      if (errorRol) throw new Error(`No se pudo asignar el rol de prueba: ${errorRol.message}`)
+      return { id: data.id, nombrePila }
+    }
+
+    async function personasLlamadas(nombrePila: string) {
+      const { data } = await admin.from('personas').select('id, persona_roles(rol)').ilike('nombre_pila', nombrePila)
+      for (const p of data ?? []) limpieza.persona(p.id)
+      return data ?? []
+    }
+
+    it('no crea otra: responde 409 con la persona existente y sus roles (sin distinguir tildes ni mayúsculas)', async () => {
+      const entrenadora = await crearEntrenadora()
+      const response = await peticionComo('admin', POST, {
+        method: 'POST',
+        body: { nombre: entrenadora.nombrePila.toUpperCase(), primerApellido: 'Carrillo', segundoApellido: 'Bérnal' },
+      })
+
+      expect(response.status).toBe(409)
+      expect((await response.json()).posiblesDuplicados).toEqual([
+        { id: entrenadora.id, nombre: `${entrenadora.nombrePila} Carrillo Bernal`, roles: ['entrenador'] },
+      ])
+      expect(await personasLlamadas(entrenadora.nombrePila)).toHaveLength(1)
+    })
+
+    it('también con un nombre casi igual (una errata)', async () => {
+      const entrenadora = await crearEntrenadora()
+      const response = await peticionComo('admin', POST, {
+        method: 'POST',
+        body: { nombre: entrenadora.nombrePila, primerApellido: 'Carrilllo', segundoApellido: 'Bernal' },
+      })
+
+      expect(response.status).toBe(409)
+      expect((await response.json()).posiblesDuplicados).toEqual([
+        { id: entrenadora.id, nombre: `${entrenadora.nombrePila} Carrillo Bernal`, roles: ['entrenador'] },
+      ])
+      expect(await personasLlamadas(entrenadora.nombrePila)).toHaveLength(1)
+    })
+
+    it('con confirmarHomonimo crea otra persona (homónimo real)', async () => {
+      const entrenadora = await crearEntrenadora()
+      const response = await peticionComo('admin', POST, {
+        method: 'POST',
+        body: { nombre: entrenadora.nombrePila, primerApellido: 'Carrillo', segundoApellido: 'Bernal', confirmarHomonimo: true },
+      })
+
+      expect(response.status).toBe(200)
+      const personas = await personasLlamadas(entrenadora.nombrePila)
+      expect(personas).toHaveLength(2)
+      expect(personas.find((p) => p.id !== entrenadora.id)?.persona_roles).toEqual([{ rol: 'deportista' }])
+    })
+
+    it('con personaExistenteId le añade el rol de deportista sin crear otra persona; una segunda vez da error', async () => {
+      const entrenadora = await crearEntrenadora()
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { personaExistenteId: entrenadora.id } })
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ ok: true, personaId: entrenadora.id })
+      const personas = await personasLlamadas(entrenadora.nombrePila)
+      expect(personas).toHaveLength(1)
+      expect(personas[0].persona_roles.map((r: { rol: string }) => r.rol).sort()).toEqual(['deportista', 'entrenador'])
+
+      const segunda = await peticionComo('admin', POST, { method: 'POST', body: { personaExistenteId: entrenadora.id } })
+      expect(segunda.status).toBe(400)
+      expect((await segunda.json()).error).toMatch(/ya es deportista/i)
+    })
+
+    it('un entrenador (sin gestionarPersonas) no puede añadir el rol', async () => {
+      const entrenadora = await crearEntrenadora()
+      const response = await peticionComo('entrenadorPrincipal', POST, { method: 'POST', body: { personaExistenteId: entrenadora.id } })
+
+      expect(response.status).toBe(403)
+      const personas = await personasLlamadas(entrenadora.nombrePila)
+      expect(personas[0].persona_roles).toEqual([{ rol: 'entrenador' }])
+    })
+  })
 })
