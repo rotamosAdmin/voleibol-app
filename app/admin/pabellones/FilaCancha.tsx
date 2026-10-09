@@ -99,34 +99,34 @@ export default function FilaCancha({
   if (editando) {
     return (
       <div className="border border-club bg-club/10 rounded-lg p-3 w-56">
-        <label className="block text-[10px] font-medium text-gray-500 mb-1">Nombre de la cancha</label>
+        <label className="block text-[10px] font-medium text-text-secondary mb-1">Nombre de la cancha</label>
         <input
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           autoFocus={!soloBalones}
           disabled={soloBalones}
-          className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm mb-2 bg-white disabled:opacity-50"
+          className="w-full border border-line rounded-md px-2 py-1.5 text-sm mb-2 bg-surface disabled:opacity-50"
         />
 
         <div className="flex gap-2 mb-2">
           <div className="flex-1">
-            <label className="block text-[10px] font-medium text-gray-500 mb-1">Balones V4000</label>
+            <label className="block text-[10px] font-medium text-text-secondary mb-1">Balones V4000</label>
             <input
               type="number"
               min={0}
               value={v4000}
               onChange={(e) => setV4000(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white"
+              className="w-full border border-line rounded-md px-2 py-1.5 text-sm bg-surface"
             />
           </div>
           <div className="flex-1">
-            <label className="block text-[10px] font-medium text-gray-500 mb-1">Balones V5000</label>
+            <label className="block text-[10px] font-medium text-text-secondary mb-1">Balones V5000</label>
             <input
               type="number"
               min={0}
               value={v5000}
               onChange={(e) => setV5000(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm bg-white"
+              className="w-full border border-line rounded-md px-2 py-1.5 text-sm bg-surface"
             />
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function FilaCancha({
           >
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
-          <button onClick={cancelar} className="text-xs text-gray-500 px-2">
+          <button onClick={cancelar} className="text-xs text-text-secondary px-2">
             Cancelar
           </button>
         </div>
@@ -150,13 +150,13 @@ export default function FilaCancha({
   }
 
   return (
-    <div className="border border-gray-200 rounded-lg p-3 w-56">
+    <div className="border border-line rounded-lg p-3 w-56">
       <div className="flex justify-between items-start mb-1.5">
         <p className="text-sm font-medium">{cancha.nombre}</p>
         {!soloLectura && (
           <button
             onClick={borrar}
-            className="text-gray-400 hover:text-danger text-xs shrink-0"
+            className="text-text-secondary hover:text-danger text-xs shrink-0"
             aria-label={`Borrar ${cancha.nombre}`}
             title="Borrar cancha"
           >
@@ -174,12 +174,12 @@ export default function FilaCancha({
         </div>
       )}
 
-      <p className={`text-xs ${pocosV4000 ? 'text-danger' : 'text-gray-500'}`}>
-        V4000: {cancha.disponiblesV4000} disponibles <span className="text-gray-400">(de {cancha.balones_v4000})</span>
+      <p className={`text-xs ${pocosV4000 ? 'text-danger' : 'text-text-secondary'}`}>
+        V4000: {cancha.disponiblesV4000} disponibles <span className="text-text-secondary">(de {cancha.balones_v4000})</span>
       </p>
       {tieneV5000 && (
-        <p className={`text-xs ${pocosV5000 ? 'text-danger' : 'text-gray-500'}`}>
-          V5000: {cancha.disponiblesV5000} disponibles <span className="text-gray-400">(de {cancha.balones_v5000})</span>
+        <p className={`text-xs ${pocosV5000 ? 'text-danger' : 'text-text-secondary'}`}>
+          V5000: {cancha.disponiblesV5000} disponibles <span className="text-text-secondary">(de {cancha.balones_v5000})</span>
         </p>
       )}
 

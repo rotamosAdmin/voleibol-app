@@ -289,18 +289,18 @@ export default function FilaHorarioEquipo({
 
   if (editando) {
     return (
-      <div className="p-4 bg-gray-50">
+      <div className="p-4 bg-marfil">
         <div className="flex flex-wrap gap-2 items-end">
-          <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+          <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm">
             {DIAS_SEMANA.map((d) => <option key={d.valor} value={d.valor}>{d.etiqueta}</option>)}
           </select>
-          <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28" />
+          <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm w-28" />
           <input
             type="time"
             step={60}
             value={horaFin}
             onChange={(e) => setHoraFin(e.target.value)}
-            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28"
+            className="border border-line rounded-md px-2 py-1.5 text-sm w-28"
             title="Hora de fin"
           />
           <SelectorPabellonCancha
@@ -312,7 +312,7 @@ export default function FilaHorarioEquipo({
             variante="sin-etiqueta"
             ocultarCanchaSiUnica
           />
-          <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+          <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm">
             <option value="">Entrenador…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
@@ -353,7 +353,7 @@ export default function FilaHorarioEquipo({
     <div className="p-4 flex justify-between items-center text-sm gap-3">
       <div className="w-44 shrink-0">
         <span className="block">{nombreDia(horario.dia_semana)} {horaInicio}–{horaFinTexto}</span>
-        <span className="text-[10px] text-text-secondary bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+        <span className="text-[10px] text-text-secondary bg-line/40 rounded px-1.5 py-0.5 inline-block mt-1">
           {duracionMin} min
         </span>
       </div>

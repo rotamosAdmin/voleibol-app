@@ -60,7 +60,7 @@ export default function BotonDeshacerCancelacion({
         <select
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}
-          className="flex-1 min-w-0 border border-gray-300 rounded-lg px-2 py-1 text-xs bg-white"
+          className="flex-1 min-w-0 border border-line rounded-lg px-2 py-1 text-xs bg-surface"
         >
           <option value="">Motivo…</option>
           {MOTIVOS_DESHACER_CANCELACION.map((m) => (

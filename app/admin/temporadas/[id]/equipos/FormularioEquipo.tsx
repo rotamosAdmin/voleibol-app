@@ -41,7 +41,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
   return (
     <form
       onSubmit={crearEquipo}
-      className="bg-white border border-[#DCEAD1] rounded-xl p-4 flex flex-wrap gap-3 items-end"
+      className="bg-surface border border-line rounded-lg p-4 flex flex-wrap gap-3 items-end"
     >
       <div>
         <label className="block text-xs text-text-secondary mb-1">Nombre del equipo</label>
@@ -49,13 +49,13 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Infantil femenino A"
-          className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          className="border border-line rounded-lg px-3 py-2 text-sm"
         />
       </div>
 
       <div>
         <label className="block text-xs text-text-secondary mb-1">Tipo de liga</label>
-        <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
         </select>
@@ -63,7 +63,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
 
       <div>
         <label className="block text-xs text-text-secondary mb-1">Categoría</label>
-        <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
         </select>
@@ -71,7 +71,7 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
 
       <div>
         <label className="block text-xs text-text-secondary mb-1">Género</label>
-        <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-2 text-sm">
+        <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
           <option value="">Selecciona…</option>
           {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
         </select>
