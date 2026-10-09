@@ -13,6 +13,12 @@ type AdminSidebarItem = {
 
 type AdminSidebarProps = {
   items: AdminSidebarItem[]
+  /**
+   * Bloque final separado por una línea y con su propio rótulo en
+   * mayúsculas (feature #670, mockup `Identidad_Desktop.png`: "Administración"
+   * › Ajustes). Sin items, no se pinta nada (ni el separador).
+   */
+  seccion?: { titulo: string; items: AdminSidebarItem[] }
 }
 
 /**
@@ -34,30 +40,43 @@ type AdminSidebarProps = {
  * Etiquetas largas ("Entrenamiento puntual", Entrenador — issue #565)
  * pasan a dos líneas en vez de truncarse, decisión explícita del usuario.
  */
-export default function AdminSidebar({ items }: AdminSidebarProps) {
-  const hrefActivo = useHrefActivo(items.map((item) => item.href))
+export default function AdminSidebar({ items, seccion }: AdminSidebarProps) {
+  const itemsSeccion = seccion?.items ?? []
+  const hrefActivo = useHrefActivo([...items, ...itemsSeccion].map((item) => item.href))
+
+  const lista = (elementos: AdminSidebarItem[]) => (
+    <ul className="space-y-1">
+      {elementos.map((item) => {
+        const activo = item.href === hrefActivo
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              title={item.label}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-body ${
+                activo ? 'bg-club/10 text-club' : 'text-ink hover:bg-marfil'
+              }`}
+            >
+              <span className="shrink-0">{item.icon}</span>
+              <span className="min-w-0 leading-tight group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
+  )
 
   return (
     <nav>
-      <ul className="space-y-1">
-        {items.map((item) => {
-          const activo = item.href === hrefActivo
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                title={item.label}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-body ${
-                  activo ? 'bg-club/10 text-club' : 'text-ink hover:bg-marfil'
-                }`}
-              >
-                <span className="shrink-0">{item.icon}</span>
-                <span className="min-w-0 leading-tight group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      {lista(items)}
+      {seccion && itemsSeccion.length > 0 && (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-2 px-3 font-body text-xs font-medium uppercase tracking-wide text-text-secondary group-data-[colapsado=true]/sidebar:hidden">
+            {seccion.titulo}
+          </p>
+          {lista(itemsSeccion)}
+        </div>
+      )}
     </nav>
   )
 }

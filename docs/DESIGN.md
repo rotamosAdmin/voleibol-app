@@ -178,6 +178,14 @@ fijados en `/entrenador/mas`, no los del mockup. La caja "Cambiar equipo" y
 la ilustración inferior del mockup quedan fuera (decisión explícita del
 usuario). Etiquetas largas pasan a dos líneas en vez de truncarse.
 
+Bloque "Administración" (feature #670, mockup
+`public/Mocks/adjustments/Identidad_Desktop.png`): prop `seccion` — tras
+la lista, separador superior gris (`border-line`) y rótulo en mayúsculas
+(Inter `text-xs`, `text-text-secondary`, oculto al plegar), con sus
+propios enlaces y el mismo estado activo. Hoy solo "Ajustes" (`Settings`,
+solo admin). El resto del sidebar del mockup no es contractual (lista
+desactualizada): se mantienen los enlaces reales.
+
 Desde la feature #577, Admin y Entrenador cierran su lista con
 "Privacidad" (`FileText`) → `/privacidad`, también en su pantalla "Más".
 No se usa `ShieldCheck`, que ya identifica el bloque "Administración" de
@@ -765,6 +773,18 @@ fuera hasta que exista el módulo real que representen. "Cerrar sesión"
 cierra la lista, misma fila sin `ChevronRight` (ejecuta la acción, no
 entra en una pantalla).
 
+## Ajustes (feature #670)
+
+Mockups: `public/Mocks/adjustments/*_Desktop.png`.
+
+`PageHeader` con `Settings` (40px, `text-club`), título "Ajustes" y
+subtítulo "Personaliza la configuración de tu club", sin separador; bajo él,
+las cinco pestañas con `SegmentTabs` píldora + `href` (una ruta por
+pestaña): Identidad `Shield`, Apariencia `Palette`, General `Settings`,
+Administrador `User`, Información `Info`. El título sigue en Oswald
+mayúsculas (§3), aunque el mockup lo muestre en minúsculas. Contenido de
+cada pestaña: su sub-issue de la épica #669 (mientras tanto, `EmptyState`).
+
 ## Partidos (feature #632)
 
 Sin mockup: `/admin/partidos` lista todos los partidos del club. Usa los
@@ -902,6 +922,12 @@ Usos:
 * Entrenadores
 * Deportistas
 * Familias
+* Pestañas de Ajustes (feature #670)
+
+Opción con `href` (feature #670): la píldora es un enlace (`Link`,
+`aria-current="page"` en la activa) en vez de un botón de estado local —
+para pestañas que son rutas propias (enlaces directos, "atrás"). Misma
+apariencia; la activa la calcula quien llama a partir de la URL.
 
 ---
 
