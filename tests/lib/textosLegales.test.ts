@@ -55,6 +55,14 @@ describe('textos_legales — versión 1 sembrada', () => {
     expect(texto!.contenido).not.toContain('Delegado de protección de datos')
   })
 
+  it('sin retornos de carro: se sembró desde una migración con saltos LF, como Producción', async () => {
+    // Techdebt #664: una copia de trabajo de Windows con CRLF sembraba `\r\n`
+    // (docs/CI.md, "Saltos de línea en las migraciones").
+    const texto = await obtenerTextoLegalVigente('privacidad')
+
+    expect(texto!.contenido).not.toContain('\r')
+  })
+
   it('el hash es el sha256 del contenido', async () => {
     const texto = await obtenerTextoLegalVigente('privacidad')
 
