@@ -23,7 +23,8 @@ describe('FormularioDeportista', () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
     render(<FormularioDeportista />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
     expect(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' })).toBeDisabled()
     await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
 
@@ -36,10 +37,11 @@ describe('FormularioDeportista', () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
     render(<FormularioDeportista />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
     await usuario.click(screen.getByRole('checkbox', { name: 'Ha cumplido 14 años' }))
     await usuario.click(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' }))
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
     await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
@@ -70,56 +72,59 @@ describe('FormularioDeportista', () => {
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
     render(<FormularioDeportista />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
     await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2015')
     await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/deportistas', expect.objectContaining({ method: 'POST' })))
-    expect(cuerpoEnviado()).toMatchObject({ nombre: 'Ana Ruiz', fechaNacimiento: '2015', crearCuenta: false })
+    expect(cuerpoEnviado()).toMatchObject({ nombre: 'Ana', primerApellido: 'Ruiz', segundoApellido: '', fechaNacimiento: '2015', crearCuenta: false })
     expect(await screen.findByText('Deportista dado de alta sin cuenta.')).toBeInTheDocument()
     expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('con 14 años cumplidos puede crear cuenta e invitar por email', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.rui' }) } as Response)
     render(<FormularioDeportista />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
     await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '01/07/2010')
     await usuario.click(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' }))
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
     await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
 
     await waitFor(() => expect(fetch).toHaveBeenCalled())
     expect(cuerpoEnviado()).toMatchObject({
       fechaNacimiento: '01/07/2010',
       crearCuenta: true,
-      metodo: 'email',
       email: 'ana.ruiz@email.com',
     })
-    expect(await screen.findByText(/Invitación enviada/)).toBeInTheDocument()
+    expect(await screen.findByText(/Invitación enviada\..*Su usuario es ana\.rui\./)).toBeInTheDocument()
     expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
   })
 
-  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
-  it('con cuenta solo de usuario, muestra una vez la contraseña temporal generada', async () => {
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD". Feature
+  // #144: sin email, la cuenta solo lleva el usuario que genera la app.
+  it('con cuenta sin email, muestra una vez el usuario y la contraseña temporal generados', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }),
+      json: async () => ({ ok: true, username: 'ana.rui', contrasenaTemporal: 'abcDEF234xyz' }),
     } as Response)
     render(<FormularioDeportista />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
     await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2000')
     await usuario.click(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' }))
-    await usuario.click(screen.getByRole('button', { name: 'Usuario' }))
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
+    expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
 
     expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
-    expect(screen.getByText(/Cuenta creada\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
-    expect(cuerpoEnviado()).toMatchObject({ crearCuenta: true, metodo: 'usuario', username: 'ana.ruiz' })
+    expect(screen.getByText(/Cuenta creada con el usuario ana\.rui\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    expect(cuerpoEnviado()).toMatchObject({ crearCuenta: true, email: '' })
+    expect(cuerpoEnviado()).not.toHaveProperty('username')
   })
 })

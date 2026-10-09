@@ -18,7 +18,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
     if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
     const { rows: deportistaRows } = await client.query(
-      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, dfp.dni, p.email as email_contacto,
+      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido, p.telefono, dfp.dni, p.email as email_contacto,
               p.direccion, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio, p.mayor_de_14_sin_fecha, p.fecha_baja,
               u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en
          from personas p
@@ -116,6 +116,9 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         id: personaId,
         usuarioId: deportista.usuario_id as string | null,
         nombre: deportista.nombre as string,
+        nombrePila: deportista.nombre_pila as string,
+        primerApellido: deportista.primer_apellido as string,
+        segundoApellido: deportista.segundo_apellido as string | null,
         email: deportista.email as string | null,
         username: deportista.username as string | null,
         telefono: deportista.telefono as string | null,

@@ -74,15 +74,19 @@ export default function ImportarDeportistas() {
           {COLUMNAS_IMPORTAR_DEPORTISTAS.join(';')}
         </code>
         <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-xs font-body text-text-secondary">
-          <li>Solo el nombre es obligatorio; el resto de columnas se pueden dejar vacías.</li>
+          <li>
+            Solo <code>nombre</code> y <code>apellido1</code> son obligatorios; el resto de columnas se pueden dejar
+            vacías.
+          </li>
           <li>
             <code>fecha_nacimiento</code>: año (<code>2012</code>) o fecha completa (<code>01/07/2012</code>). Sin fecha,
             pon <code>sí</code> en <code>mayor_de_14</code> si ya ha cumplido {EDAD_MINIMA_CUENTA_PROPIA} años.
           </li>
           <li>
-            <code>email</code> y/o <code>usuario</code> crean la cuenta de acceso (con email se envía la invitación;
-            solo con usuario, su contraseña temporal aparece una sola vez en el resultado). Un menor de{' '}
-            {EDAD_MINIMA_CUENTA_PROPIA} años no puede tener cuenta.
+            <code>email</code> o <code>sí</code> en <code>crear_cuenta</code> crean la cuenta de acceso. El nombre de
+            usuario lo genera la app (nombre.apellidos, p. ej. <code>maria.pergom</code>) y aparece en el resultado. Con
+            email se envía la invitación; sin email, su contraseña temporal aparece una sola vez en el resultado. Un
+            menor de {EDAD_MINIMA_CUENTA_PROPIA} años no puede tener cuenta.
           </li>
           <li>
             <code>dorsal</code>, <code>posicion_principal</code> y <code>otras_posiciones</code> (separadas por comas)

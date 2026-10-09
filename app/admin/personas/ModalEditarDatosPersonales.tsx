@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import CamposNombreApellidos, { faltaNombreApellidos } from './CamposNombreApellidos'
 import { actualizarDatosPersona, obtenerDniPersona } from './actions'
 import { EDAD_MINIMA_CUENTA_PROPIA } from '@/lib/fechaNacimiento'
 
 type PersonaEditable = {
   personaId: string
-  /** Sin cuenta (deportista menor de 14, feature #579) no hay email/usuario de login que editar. */
+  /** Sin cuenta (deportista menor de 14, feature #579) no hay email de login que editar ni usuario que mostrar. */
   tieneCuenta: boolean
   /**
    * Texto inicial de la fecha de nacimiento ("2012" o "01/07/2012", vacío si
@@ -19,7 +20,9 @@ type PersonaEditable = {
   fechaNacimiento?: string
   /** Sin fecha, si ya consta que ha cumplido 14 (feature #622). Va con `fechaNacimiento`. */
   mayorDe14SinFecha?: boolean
-  nombre: string
+  nombrePila: string
+  primerApellido: string
+  segundoApellido: string | null
   email: string | null
   username?: string | null
   telefono: string | null
@@ -40,14 +43,21 @@ type ModalEditarDatosPersonalesProps = {
  * "toda la ficha". Incluye el email de login (`usuarios.email`, issue #297)
  * además del de contacto opcional (`personas.email`, issue #280).
  *
+ * Feature #144: nombre y apellidos por separado; el nombre de usuario se
+ * muestra pero no se edita — lo recalcula la base de datos al cambiar el
+ * nombre o los apellidos.
+ *
  * El DNI no llega por props: las fichas solo tienen el enmascarado (feature
  * #581), así que el completo se pide al abrir. Hasta tenerlo no se puede
  * guardar — se borraría el DNI guardado.
  */
 export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuardado }: ModalEditarDatosPersonalesProps) {
-  const [nombre, setNombre] = useState(persona.nombre)
+  const [nombre, setNombre] = useState({
+    nombre: persona.nombrePila,
+    primerApellido: persona.primerApellido,
+    segundoApellido: persona.segundoApellido ?? '',
+  })
   const [email, setEmail] = useState(persona.email ?? '')
-  const [username, setUsername] = useState(persona.username ?? '')
   const [telefono, setTelefono] = useState(persona.telefono ?? '')
   const [dni, setDni] = useState('')
   const [dniCargado, setDniCargado] = useState(false)
@@ -76,23 +86,22 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   }, [persona.personaId])
 
   async function guardar() {
-    if (!nombre.trim()) {
-      setError('El nombre no puede quedar vacío.')
-      return
-    }
-    if (persona.tieneCuenta && !email.trim() && !username.trim()) {
-      setError('Indica al menos un email o un nombre de usuario para poder entrar.')
+    const falta = faltaNombreApellidos(nombre)
+    if (falta) {
+      setError(falta)
       return
     }
     setGuardando(true)
 
     const resultado = await actualizarDatosPersona(persona.personaId, {
-      nombre,
+      nombre: nombre.nombre,
+      primerApellido: nombre.primerApellido,
+      segundoApellido: nombre.segundoApellido,
       telefono,
       dni,
       emailContacto,
       direccion,
-      ...(persona.tieneCuenta ? { email, username } : {}),
+      ...(persona.tieneCuenta ? { email } : {}),
       ...(editaFechaNacimiento ? { fechaNacimiento, mayorDe14SinFecha: !fechaNacimiento.trim() && mayorDe14 } : {}),
     })
     setGuardando(false)
@@ -106,14 +115,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   return (
     <Modal titulo="Editar datos personales" onCerrar={onCerrar}>
       <div className="flex flex-col gap-3">
-        <FormField label="Nombre" htmlFor="edicion-nombre">
-          <input
-            id="edicion-nombre"
-            value={nombre}
-            onChange={(e) => setNombre(e.target.value)}
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-          />
-        </FormField>
+        <CamposNombreApellidos idPrefix="edicion" valor={nombre} onCambiar={setNombre} />
         {editaFechaNacimiento && (
           <FormField
             label="Fecha de nacimiento"
@@ -153,13 +155,16 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
                 className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
               />
             </FormField>
-            <FormField label="Nombre de usuario" htmlFor="edicion-username" helper="Necesita al menos email o usuario para poder entrar.">
+            <FormField
+              label="Nombre de usuario"
+              htmlFor="edicion-username"
+              helper="Lo genera la app a partir del nombre y los apellidos; si los cambias, se recalcula."
+            >
               <input
                 id="edicion-username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="ana.ruiz"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                value={persona.username ?? ''}
+                readOnly
+                className="h-11 rounded-lg border border-line bg-marfil px-3 text-sm font-body text-text-secondary focus:outline-none"
               />
             </FormField>
           </>

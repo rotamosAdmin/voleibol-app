@@ -105,12 +105,13 @@ export default async function PaginaPersonas() {
         const { rows: tutoresRows } = await client.query<{
           familia_id: string
           nombre: string
+          primer_apellido: string
           telefono: string | null
           email: string | null
           username: string | null
           es_contacto_principal: boolean
         }>(
-          `select ft.familia_id, p.nombre, p.telefono, u.email, u.username, ft.es_contacto_principal
+          `select ft.familia_id, p.nombre, p.primer_apellido, p.telefono, u.email, u.username, ft.es_contacto_principal
              from familia_tutores ft
              join personas p on p.id = ft.persona_id
              join usuarios u on u.persona_id = p.id
@@ -131,7 +132,7 @@ export default async function PaginaPersonas() {
 
           return {
             id: f.id,
-            nombre: nombreAgregadoFamilia(tutores.map((t) => t.nombre)),
+            nombre: nombreAgregadoFamilia(tutoresRows.filter((t) => t.familia_id === f.id).map((t) => t.primer_apellido)),
             activo: f.activo,
             tutores,
             contactoPrincipal,

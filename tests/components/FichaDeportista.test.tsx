@@ -42,6 +42,9 @@ const DATOS_BASE: DatosFichaDeportista = {
     id: 'd1',
     usuarioId: 'u1',
     nombre: 'Carla Blanco',
+    nombrePila: 'Carla',
+    primerApellido: 'Blanco',
+    segundoApellido: null,
     email: 'carla.login@email.com',
     username: null,
     telefono: '622334455',
@@ -173,7 +176,7 @@ describe('FichaDeportista', () => {
 
     expect(screen.getAllByText('Sin cuenta').length).toBeGreaterThan(0)
     await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-    expect(screen.getByText('Método de acceso')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
   })
 
   it('sin cuenta y menor de 14, no ofrece "Crear cuenta" y explica por qué', () => {

@@ -260,7 +260,7 @@ describe('registrarRespuestaAsistenciaDeportista — el tutor responde por un hi
   async function crearHijoSinCuenta(equipoId: string, familiaId: string | null): Promise<string> {
     const { data: persona, error } = await admin
       .from('personas')
-      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
       .select('id')
       .single()
     if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)

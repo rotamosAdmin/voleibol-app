@@ -56,3 +56,7 @@ docs/historico/
 # documentos firmados (firmas y DNI) nunca entran en el repositorio
 /compliance/firmados/
 /compliance/**/*.pdf
+
+# Feature #144: el informe de nombres dudosos lleva datos personales reales —
+# se genera en local para revisarlo, nunca entra en el repositorio
+/informe-144-nombres-dudosos*.md

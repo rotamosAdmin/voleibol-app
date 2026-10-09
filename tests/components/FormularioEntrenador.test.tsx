@@ -13,6 +13,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
+async function rellenarNombre(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+  await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
+  await usuario.type(screen.getByLabelText('Segundo apellido'), 'López')
+}
+
 describe('FormularioEntrenador', () => {
   it('con nombre vacío, no envía nada y muestra el error', async () => {
     const usuario = userEvent.setup()
@@ -24,13 +30,34 @@ describe('FormularioEntrenador', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('invita con rol "entrenador" por defecto', async () => {
+  // Feature #144: el primer apellido es obligatorio.
+  it('sin primer apellido, no envía nada y muestra el error', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
     render(<FormularioEntrenador />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
+    await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
+
+    expect(await screen.findByText('Completa el primer apellido.')).toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  // Feature #144: ya no hay selector de método ni campo de usuario.
+  it('no pide el nombre de usuario: lo genera la app', () => {
+    render(<FormularioEntrenador />)
+
+    expect(screen.queryByText('Método de acceso')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument()
+    expect(screen.getByText(/Opcional\. Sin email/)).toBeInTheDocument()
+  })
+
+  it('invita con rol "entrenador" por defecto y muestra el usuario asignado', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.ruilop' }) } as Response)
+    render(<FormularioEntrenador />)
+
+    await rellenarNombre(usuario)
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
     await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
 
     await waitFor(() =>
@@ -39,39 +66,40 @@ describe('FormularioEntrenador', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            nombre: 'Ana Ruiz',
-            metodo: 'email',
+            nombre: 'Ana',
+            primerApellido: 'Ruiz',
+            segundoApellido: 'López',
             email: 'ana.ruiz@email.com',
-            username: '',
             rol: 'entrenador',
           }),
         })
       )
     )
-    expect(await screen.findByText(/Invitación enviada/)).toBeInTheDocument()
+    expect(await screen.findByText(/Invitación enviada\..*Su usuario es ana\.ruilop\./)).toBeInTheDocument()
     expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
     expect(routerRefresh).toHaveBeenCalled()
   })
 
   // Bugfix #645 (mensaje) y feature #647 (contraseña temporal, ya no "PASSWORD").
-  it('con método "Usuario", muestra la contraseña temporal generada, no el mensaje de email', async () => {
+  it('sin email, muestra el usuario y la contraseña temporal generada, no el mensaje de email', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ok: true, username: 'ana.ruilop', contrasenaTemporal: 'abcDEF234xyz' }),
+    } as Response)
     render(<FormularioEntrenador />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
-    await usuario.click(screen.getByRole('button', { name: 'Usuario' }))
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
+    await rellenarNombre(usuario)
     await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
 
-    expect(await screen.findByText(/Cuenta creada\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cuenta creada con el usuario ana\.ruilop\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
     expect(screen.getByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
     expect(screen.getByRole('button', { name: /Copiar/ })).toBeInTheDocument()
     expect(screen.queryByText(/Recibirá un email/)).not.toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       '/api/entrenadores',
       expect.objectContaining({
-        body: JSON.stringify({ nombre: 'Ana Ruiz', metodo: 'usuario', email: '', username: 'ana.ruiz', rol: 'entrenador' }),
+        body: JSON.stringify({ nombre: 'Ana', primerApellido: 'Ruiz', segundoApellido: 'López', email: '', rol: 'entrenador' }),
       })
     )
   })
@@ -83,11 +111,11 @@ describe('FormularioEntrenador', () => {
     ['Material', 'responsable_material', /Invitar responsable de material/],
   ])('con permiso, al elegir el rol "%s" invita con rol "%s"', async (etiqueta, rol, boton) => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.ruilop' }) } as Response)
     render(<FormularioEntrenador puedeAltaAdministracion />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await rellenarNombre(usuario)
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
     await usuario.click(screen.getByRole('button', { name: etiqueta }))
     await usuario.click(screen.getByRole('button', { name: boton }))
 
@@ -96,10 +124,10 @@ describe('FormularioEntrenador', () => {
         '/api/entrenadores',
         expect.objectContaining({
           body: JSON.stringify({
-            nombre: 'Ana Ruiz',
-            metodo: 'email',
+            nombre: 'Ana',
+            primerApellido: 'Ruiz',
+            segundoApellido: 'López',
             email: 'ana.ruiz@email.com',
-            username: '',
             rol,
           }),
         })
@@ -121,15 +149,15 @@ describe('FormularioEntrenador', () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: false,
-      json: async () => ({ error: 'Ya existe una persona con ese nombre.' }),
+      json: async () => ({ error: 'Ya existe una cuenta con ese email. Usa otro distinto.' }),
     } as Response)
     render(<FormularioEntrenador />)
 
-    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana.ruiz@email.com')
+    await rellenarNombre(usuario)
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
     await usuario.click(screen.getByRole('button', { name: /Invitar entrenador/ }))
 
-    expect(await screen.findByText('Ya existe una persona con ese nombre.')).toBeInTheDocument()
+    expect(await screen.findByText('Ya existe una cuenta con ese email. Usa otro distinto.')).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 })

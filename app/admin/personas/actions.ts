@@ -10,6 +10,7 @@ import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
+import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 
 export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
@@ -26,14 +27,13 @@ const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
  * (issue #297: antes de la #280 era el único email editable desde aquí; la
  * #280 añadió `personas.email` como contacto opcional pero dejó sin forma
  * de editar el de login, que es el que de verdad hace falta poder cambiar).
- * `emailContacto` puede quedar vacío. Desde la issue #502, `email`/
- * `username` (el de login) también pueden quedar vacíos por separado — una
- * cuenta dada de alta solo con usuario no tiene email, y viceversa — pero
- * no los dos a la vez: lo impone el CHECK `usuarios_email_o_username_chk`
- * de la base de datos (más simple que repetir aquí esa comprobación).
+ * `emailContacto` puede quedar vacío, y desde la issue #502 también el
+ * `email` de login. Feature #144: el nombre llega en tres partes y el
+ * nombre de usuario ya no se edita — al cambiar el nombre o los apellidos
+ * lo recalcula la base de datos (trigger `recalcular_username_nominal`).
  *
  * Feature #579: se identifica por `personas.id`, porque un deportista menor
- * de 14 no tiene cuenta. Sin `email`/`username` (persona sin cuenta) no se
+ * de 14 no tiene cuenta. Sin `email` (persona sin cuenta) no se
  * toca `usuarios`. `fechaNacimiento` ("2012" o "01/07/2012", vacío = sin
  * fecha) solo lo envía la ficha de deportista; sin él, la fecha no cambia.
  * Con él va `mayorDe14SinFecha` (feature #622): sin fecha, el admin declara
@@ -43,8 +43,9 @@ export async function actualizarDatosPersona(
   personaId: string,
   datos: {
     nombre: string
+    primerApellido: string
+    segundoApellido: string
     email?: string
-    username?: string
     telefono: string
     dni: string
     emailContacto: string
@@ -55,6 +56,10 @@ export async function actualizarDatosPersona(
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const validacionNombre = validarNombrePersona(datos)
+  if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
+  const nombre = validacionNombre.nombre
 
   let fecha: FechaNacimiento | null = null
   if (datos.fechaNacimiento !== undefined) {
@@ -68,10 +73,13 @@ export async function actualizarDatosPersona(
       if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return false
 
       await client.query(
-        `update personas set nombre = $1, telefono = $2, email = $3, direccion = $4
-          where id = $5`,
+        `update personas set nombre_pila = $1, primer_apellido = $2, segundo_apellido = $3,
+                telefono = $4, email = $5, direccion = $6
+          where id = $7`,
         [
-          datos.nombre.trim(),
+          nombre.nombrePila,
+          nombre.primerApellido,
+          nombre.segundoApellido,
           datos.telefono.trim() || null,
           datos.emailContacto.trim() || null,
           datos.direccion.trim() || null,
@@ -92,12 +100,8 @@ export async function actualizarDatosPersona(
           [fecha?.fechaISO ?? null, fecha?.soloAnio ?? false, !fecha && datos.mayorDe14SinFecha === true, personaId]
         )
       }
-      if (datos.email !== undefined || datos.username !== undefined) {
-        await client.query("update usuarios set email = nullif($1, ''), username = nullif($2, '') where persona_id = $3", [
-          datos.email?.trim() ?? '',
-          datos.username?.trim() ?? '',
-          personaId,
-        ])
+      if (datos.email !== undefined) {
+        await client.query("update usuarios set email = nullif($1, '') where persona_id = $2", [datos.email.trim(), personaId])
       }
       return true
     }, usuarioId)
@@ -111,12 +115,7 @@ export async function actualizarDatosPersona(
       mensaje =
         pgError.constraint === 'usuarios_email_unico'
           ? 'Ya existe otra cuenta con ese email. Elige uno distinto.'
-          : pgError.constraint === 'usuarios_username_unico'
-            ? 'Ya existe otra cuenta con ese nombre de usuario. Elige uno distinto.'
-            : 'Ya existe otra persona con ese nombre. Elige uno distinto.'
-    }
-    if (pgError.code === '23514' && pgError.constraint === 'usuarios_email_o_username_chk') {
-      mensaje = 'La cuenta necesita al menos un email o un nombre de usuario para poder entrar.'
+          : 'Ya existe otro registro con esos datos.'
     }
     return { ok: false, error: mensaje }
   }

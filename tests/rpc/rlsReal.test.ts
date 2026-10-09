@@ -85,7 +85,7 @@ beforeAll(async () => {
 
     otraPersonaA = limpieza.persona(
       (
-        await client.query<{ id: string }>('insert into personas (nombre, club_id) values ($1, $2) returning id', [
+        await client.query<{ id: string }>(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`, [
           `RLS otra persona ${randomUUID()}`,
           clubA,
         ])
@@ -113,14 +113,14 @@ beforeAll(async () => {
       ])
     ).rows[0].id
     personaB = (
-      await client.query<{ id: string }>('insert into personas (nombre, club_id) values ($1, $2) returning id', [
+      await client.query<{ id: string }>(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`, [
         `RLS persona club B ${randomUUID()}`,
         clubB,
       ])
     ).rows[0].id
     await client.query('insert into datos_federativos_persona (persona_id, dni) values ($1, $2)', [personaB, '33333333P'])
     const personaAdminB = (
-      await client.query<{ id: string }>('insert into personas (nombre, club_id) values ($1, $2) returning id', [
+      await client.query<{ id: string }>(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`, [
         `RLS admin club B ${randomUUID()}`,
         clubB,
       ])
@@ -274,7 +274,7 @@ describe('RLS real: aislamiento por club', () => {
 
   it('el admin de un club no puede modificar personas de otro', async () => {
     const filas = await comoUsuarioSinConfirmar(usuarios.admin, async (client) =>
-      (await client.query('update personas set nombre = nombre where id = $1', [personaB])).rowCount
+      (await client.query('update personas set nombre_pila = nombre_pila where id = $1', [personaB])).rowCount
     )
     expect(filas).toBe(0)
   })
@@ -303,7 +303,7 @@ describe('RLS real: permisos por rol', () => {
     ['tutor', 0],
   ] as [Rol, number][])('%s modifica personas de su club: %i fila(s)', async (rol, esperadas) => {
     const filas = await comoUsuarioSinConfirmar(usuarios[rol], async (client) =>
-      (await client.query('update personas set nombre = nombre where id = $1', [otraPersonaA])).rowCount
+      (await client.query('update personas set nombre_pila = nombre_pila where id = $1', [otraPersonaA])).rowCount
     )
     expect(filas).toBe(esperadas)
   })
@@ -311,7 +311,7 @@ describe('RLS real: permisos por rol', () => {
   it('un entrenador no puede crear personas', async () => {
     await expect(
       comoUsuarioSinConfirmar(usuarios.entrenador, (client) =>
-        client.query('insert into personas (nombre, club_id) values ($1, $2)', [`RLS intrusa ${randomUUID()}`, clubA])
+        client.query(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2)`, [`RLS intrusa ${randomUUID()}`, clubA])
       )
     ).rejects.toThrow(/row-level security/)
   })

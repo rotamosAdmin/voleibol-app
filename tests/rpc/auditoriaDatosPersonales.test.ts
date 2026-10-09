@@ -54,7 +54,7 @@ async function crearPersonaComoAdmin(): Promise<string> {
   return limpieza.persona(
     await conTransaccion(async (client) => {
       const { rows } = await client.query<{ id: string }>(
-        'insert into personas (nombre, club_id) values ($1, $2) returning id',
+        `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`,
         [`Auditoría ${randomUUID()}`, clubA]
       )
       return rows[0].id
@@ -80,7 +80,7 @@ beforeAll(async () => {
       ])
     ).rows[0].id
     personaAdminB = (
-      await client.query<{ id: string }>('insert into personas (nombre, club_id) values ($1, $2) returning id', [
+      await client.query<{ id: string }>(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`, [
         `Auditoría admin club B ${randomUUID()}`,
         clubB,
       ])
@@ -167,7 +167,7 @@ describe('auditoría de datos personales: triggers', () => {
         [personaId, `auditoria-login-${randomUUID()}@test.local`]
       )
       await client.query('update usuarios set ultimo_login_en = now() where id = $1', [rows[0].id])
-      await client.query('update personas set nombre = nombre where id = $1', [personaId])
+      await client.query('update personas set nombre_pila = nombre_pila where id = $1', [personaId])
       return rows[0].id
     })
 

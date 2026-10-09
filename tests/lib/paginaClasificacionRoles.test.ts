@@ -140,7 +140,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
 
     const { data: hijo, error } = await admin
       .from('personas')
-      .insert({ nombre: `Hijo de prueba ${randomUUID()}` })
+      .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}` })
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
@@ -168,7 +168,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
 
     const { data: hijo, error } = await admin
       .from('personas')
-      .insert({ nombre: `Hijo de prueba ${randomUUID()}` })
+      .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}` })
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
@@ -202,7 +202,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
 
     const { data: hijo, error } = await admin
       .from('personas')
-      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
       .select('id')
       .single()
     if (error || !hijo) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)

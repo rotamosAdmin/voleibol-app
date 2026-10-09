@@ -1,5 +1,4 @@
 import { POSICIONES, type Posicion } from '@/lib/posicionesDeportista'
-import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 import type { PosicionAsignada } from '@/lib/db/equipoDeportistas'
 import type { Capitania } from '@/lib/capitaniaEquipo'
 
@@ -9,12 +8,16 @@ import type { Capitania } from '@/lib/capitaniaEquipo'
 // aplica después las mismas reglas que el alta individual
 // (lib/deportista/altaDeportista.ts) y el alta en equipo.
 
+// Feature #144: nombre y apellidos por separado; sin columna de usuario —
+// lo calcula la base de datos al crear la cuenta.
 export const COLUMNAS_IMPORTAR_DEPORTISTAS = [
   'nombre',
+  'apellido1',
+  'apellido2',
   'fecha_nacimiento',
   'mayor_de_14',
   'email',
-  'usuario',
+  'crear_cuenta',
   'equipo',
   'dorsal',
   'posicion_principal',
@@ -25,11 +28,15 @@ export const COLUMNAS_IMPORTAR_DEPORTISTAS = [
 export type ColumnaImportarDeportistas = (typeof COLUMNAS_IMPORTAR_DEPORTISTAS)[number]
 
 /**
- * Columnas que un CSV puede no traer (se leen como vacías): las añadidas
- * después de la feature #637, para que un archivo preparado con la
- * plantilla anterior siga siendo válido.
+ * Columnas que un CSV puede no traer (se leen como vacías): el segundo
+ * apellido y la casilla de cuenta sin email (feature #144) y la capitanía
+ * (feature #640).
  */
-export const COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS: readonly ColumnaImportarDeportistas[] = ['capitania']
+export const COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS: readonly ColumnaImportarDeportistas[] = [
+  'apellido2',
+  'crear_cuenta',
+  'capitania',
+]
 
 /**
  * Plantilla de ejemplo con datos inventados y sin validaciones: si quien la
@@ -37,10 +44,10 @@ export const COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS: readonly ColumnaImportarD
  */
 export const PLANTILLA_IMPORTAR_DEPORTISTAS = [
   COLUMNAS_IMPORTAR_DEPORTISTAS.join(';'),
-  'Lucía Martín Pérez;14/03/2013;;;;Infantil Femenino A;7;Colocadora;;Capitana',
-  'Pablo Sanz Gil;2010;;pablo.sanz@ejemplo.com;;Cadete Masculino;12;Central;Opuesto;',
-  'Marta Ruiz Ortega;;sí;;marta.ruiz;Juvenil Femenino;3;Líbero;;Subcapitana',
-  'Hugo Díaz Navarro;2015;;;;;;;;',
+  'Lucía;Martín;Pérez;14/03/2013;;;;Infantil Femenino A;7;Colocadora;;Capitana',
+  'Pablo;Sanz;Gil;2010;;pablo.sanz@ejemplo.com;;Cadete Masculino;12;Central;Opuesto;',
+  'Marta;Ruiz;Ortega;;sí;;sí;Juvenil Femenino;3;Líbero;;Subcapitana',
+  'Hugo;Díaz;;2015;;;;;;;;',
 ]
 
 /** Minúsculas, sin tildes y con espacios/guiones bajos como guion — para comparar sin depender de cómo se escribió. */
@@ -89,12 +96,12 @@ const VALORES_NO = new Set(['', 'no', 'n', '0', 'false'])
 
 export type FilaDeportistaCSV = {
   nombre: string
+  primerApellido: string
+  segundoApellido: string
   fechaNacimiento: string
   mayorDe14SinFecha: boolean
   crearCuenta: boolean
   email: string
-  username: string
-  metodo: MetodoAutenticacion
   equipo: string | null
   dorsal: number | null
   posiciones: PosicionAsignada[]
@@ -104,7 +111,8 @@ export type FilaDeportistaCSV = {
 /**
  * Lee las celdas de una fila (ya mapeadas por nombre de columna) y comprueba
  * lo que se puede comprobar sin base de datos. La cuenta se crea si la fila
- * trae email, usuario o ambos — el método sale de cuáles vienen.
+ * trae email (con invitación) o "sí" en crear_cuenta (sin email, con
+ * contraseña temporal); su usuario lo calcula la base de datos (feature #144).
  */
 export function interpretarFilaDeportista(
   valor: (columna: ColumnaImportarDeportistas) => string
@@ -116,9 +124,12 @@ export function interpretarFilaDeportista(
     return fallo(`"${valor('mayor_de_14')}" no es un valor válido para mayor_de_14 (usa "sí" o déjalo vacío).`)
   }
 
+  const textoCrearCuenta = normalizar(valor('crear_cuenta'))
+  if (!VALORES_SI.has(textoCrearCuenta) && !VALORES_NO.has(textoCrearCuenta)) {
+    return fallo(`"${valor('crear_cuenta')}" no es un valor válido para crear_cuenta (usa "sí" o déjalo vacío).`)
+  }
+
   const email = valor('email')
-  const username = valor('usuario')
-  const metodo: MetodoAutenticacion = email && username ? 'ambos' : username ? 'usuario' : 'email'
 
   const equipo = valor('equipo') || null
   const textoDorsal = valor('dorsal')
@@ -164,12 +175,12 @@ export function interpretarFilaDeportista(
     error: null,
     fila: {
       nombre: valor('nombre'),
+      primerApellido: valor('apellido1'),
+      segundoApellido: valor('apellido2'),
       fechaNacimiento: valor('fecha_nacimiento'),
       mayorDe14SinFecha: VALORES_SI.has(textoMayorDe14),
-      crearCuenta: Boolean(email || username),
+      crearCuenta: Boolean(email) || VALORES_SI.has(textoCrearCuenta),
       email,
-      username,
-      metodo,
       equipo,
       dorsal,
       posiciones,

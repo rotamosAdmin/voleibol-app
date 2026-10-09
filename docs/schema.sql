@@ -207,6 +207,24 @@ $$;
 ALTER FUNCTION "public"."asignar_entrenador_principal_partido"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."asignar_username_nominal"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF NEW.username IS NULL THEN
+    SELECT generar_username_nominal(p.nombre_pila, p.primer_apellido, p.segundo_apellido)
+      INTO NEW.username
+      FROM personas p WHERE p.id = NEW.persona_id;
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+
+ALTER FUNCTION "public"."asignar_username_nominal"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."auditar_datos_personales"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1502,6 +1520,38 @@ $$;
 ALTER FUNCTION "public"."fecha_hoy_club"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid" DEFAULT NULL::"uuid") RETURNS "text"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $_$
+DECLARE
+  v_base text := username_nominal_base(p_nombre_pila, p_primer_apellido, p_segundo_apellido);
+  v_actual text;
+  v_candidato text := v_base;
+  v_n int := 0;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('username_nominal:' || v_base));
+
+  IF p_usuario_id IS NOT NULL THEN
+    SELECT lower(username) INTO v_actual FROM usuarios WHERE id = p_usuario_id;
+    IF v_actual = v_base
+       OR (left(v_actual, length(v_base)) = v_base AND substr(v_actual, length(v_base) + 1) ~ '^[0-9]+$') THEN
+      RETURN v_actual;
+    END IF;
+  END IF;
+
+  WHILE EXISTS (SELECT 1 FROM usuarios WHERE lower(username) = v_candidato AND id IS DISTINCT FROM p_usuario_id) LOOP
+    v_n := v_n + 1;
+    v_candidato := v_base || v_n;
+  END LOOP;
+  RETURN v_candidato;
+END
+$_$;
+
+
+ALTER FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1538,6 +1588,39 @@ $$;
 
 
 ALTER FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") RETURNS "record"
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_palabras text[] := regexp_split_to_array(btrim(p_nombre), '\s+');
+  v_fin int := array_length(v_palabras, 1);
+  v_inicio int;
+  v_apellidos text[] := ARRAY[]::text[];
+BEGIN
+  -- Hasta dos apellidos desde el final, dejando siempre al menos una
+  -- palabra para el nombre de pila.
+  WHILE array_length(v_apellidos, 1) IS DISTINCT FROM 2 AND v_fin > 1 LOOP
+    v_inicio := v_fin;
+    IF v_inicio > 3 AND lower(v_palabras[v_inicio - 1]) IN ('la', 'las', 'los') AND lower(v_palabras[v_inicio - 2]) = 'de' THEN
+      v_inicio := v_inicio - 2;
+    ELSIF v_inicio > 2 AND lower(v_palabras[v_inicio - 1]) IN ('de', 'del') THEN
+      v_inicio := v_inicio - 1;
+    END IF;
+    v_apellidos := array_to_string(v_palabras[v_inicio:v_fin], ' ') || v_apellidos;
+    v_fin := v_inicio - 1;
+  END LOOP;
+
+  nombre_pila := array_to_string(v_palabras[1:v_fin], ' ');
+  primer_apellido := coalesce(v_apellidos[1], '');
+  segundo_apellido := v_apellidos[2];
+END
+$$;
+
+
+ALTER FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") RETURNS boolean
@@ -2011,6 +2094,22 @@ $$;
 ALTER FUNCTION "public"."recalcular_conflictos_partidos_entrenador"("p_entrenador_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."recalcular_username_nominal"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  UPDATE usuarios u
+     SET username = generar_username_nominal(NEW.nombre_pila, NEW.primer_apellido, NEW.segundo_apellido, u.id)
+   WHERE u.persona_id = NEW.id;
+  RETURN NULL;
+END
+$$;
+
+
+ALTER FUNCTION "public"."recalcular_username_nominal"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."registrar_cambio_balones"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -2346,7 +2445,9 @@ BEGIN
   DELETE FROM usuarios WHERE persona_id = p_persona_id;
 
   UPDATE personas
-     SET nombre = 'Persona suprimida · ' || left(p_persona_id::text, 8),
+     SET nombre_pila = 'Persona suprimida',
+         primer_apellido = '·',
+         segundo_apellido = left(p_persona_id::text, 8),
          fecha_nacimiento = NULL,
          fecha_nacimiento_solo_anio = false,
          mayor_de_14_sin_fecha = false,
@@ -2405,6 +2506,58 @@ $$;
 
 
 ALTER FUNCTION "public"."textos_legales_inmutable"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") RETURNS "text"
+    LANGUAGE "plpgsql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_nombre text := username_nominal_normalizar(p_nombre_pila);
+  v_apellido text;
+  v_sin_particulas text;
+  v_apellidos text := '';
+BEGIN
+  FOREACH v_apellido IN ARRAY ARRAY[p_primer_apellido, p_segundo_apellido] LOOP
+    v_sin_particulas := array_to_string(ARRAY(
+      SELECT w FROM regexp_split_to_table(lower(btrim(coalesce(v_apellido, ''))), '\s+') w
+       WHERE w NOT IN ('de', 'del', 'la', 'las', 'los')
+    ), '');
+    v_apellidos := v_apellidos || left(username_nominal_normalizar(coalesce(nullif(v_sin_particulas, ''), v_apellido)), 3);
+  END LOOP;
+
+  IF v_nombre = '' THEN
+    v_nombre := 'usuario';
+  END IF;
+  IF v_apellidos = '' THEN
+    RETURN v_nombre;
+  END IF;
+  RETURN v_nombre || '.' || v_apellidos;
+END
+$$;
+
+
+ALTER FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  -- Primero fuera tildes (también en mayúscula: con un collation C,
+  -- lower() no toca las letras no ASCII) y después a minúsculas.
+  select regexp_replace(
+    lower(translate(
+      coalesce(p_texto, ''),
+      'ÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇÝáàäâãåéèëêíìïîóòöôõúùüûñçý',
+      'AAAAAAEEEEIIIIOOOOOUUUUNCYaaaaaaeeeeiiiiooooouuuuncy'
+    )),
+    '[^a-z]', '', 'g'
+  )
+$$;
+
+
+ALTER FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") OWNER TO "postgres";
 
 SET default_tablespace = '';
 
@@ -3038,7 +3191,6 @@ ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."personas" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "nombre" "text" NOT NULL,
     "fecha_nacimiento" "date",
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
@@ -3049,6 +3201,10 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
     "fecha_baja" "date",
     "suprimida_en" timestamp with time zone,
     "mayor_de_14_sin_fecha" boolean DEFAULT false NOT NULL,
+    "nombre_pila" "text" NOT NULL,
+    "primer_apellido" "text" NOT NULL,
+    "segundo_apellido" "text",
+    "nombre" "text" GENERATED ALWAYS AS ((("nombre_pila" || COALESCE((' '::"text" || NULLIF("primer_apellido", ''::"text")), ''::"text")) || COALESCE((' '::"text" || NULLIF("segundo_apellido", ''::"text")), ''::"text"))) STORED,
     CONSTRAINT "personas_mayor_de_14_sin_fecha_chk" CHECK (((NOT "mayor_de_14_sin_fecha") OR ("fecha_nacimiento" IS NULL))),
     CONSTRAINT "personas_suprimida_con_baja_chk" CHECK ((("suprimida_en" IS NULL) OR ("fecha_baja" IS NOT NULL)))
 );
@@ -3192,10 +3348,11 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
     "password_hash" "text",
     "persona_id" "uuid" NOT NULL,
     "ultimo_login_en" timestamp with time zone,
-    "username" "text",
+    "username" "text" NOT NULL,
     "google_id" "text",
     "debe_cambiar_contrasena" boolean DEFAULT false NOT NULL,
-    CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL)))
+    CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL))),
+    CONSTRAINT "usuarios_username_minusculas_chk" CHECK (("username" = "lower"("username")))
 );
 
 
@@ -3443,11 +3600,6 @@ ALTER TABLE ONLY "public"."persona_roles"
 
 ALTER TABLE ONLY "public"."persona_roles"
     ADD CONSTRAINT "persona_roles_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."personas"
-    ADD CONSTRAINT "personas_nombre_unico" UNIQUE ("nombre");
 
 
 
@@ -3736,6 +3888,10 @@ CREATE OR REPLACE TRIGGER "al_mover_evento_partido_recalcular_conflictos" AFTER 
 
 
 
+CREATE OR REPLACE TRIGGER "asignar_username_nominal" BEFORE INSERT ON "public"."usuarios" FOR EACH ROW EXECUTE FUNCTION "public"."asignar_username_nominal"();
+
+
+
 CREATE OR REPLACE TRIGGER "auditar_datos_federativos_persona" AFTER INSERT OR DELETE OR UPDATE ON "public"."datos_federativos_persona" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
 
 
@@ -3761,6 +3917,10 @@ CREATE OR REPLACE TRIGGER "auditar_personas" AFTER INSERT OR DELETE OR UPDATE ON
 
 
 CREATE OR REPLACE TRIGGER "auditar_usuarios" AFTER INSERT OR DELETE OR UPDATE ON "public"."usuarios" FOR EACH ROW EXECUTE FUNCTION "public"."auditar_datos_personales"();
+
+
+
+CREATE OR REPLACE TRIGGER "recalcular_username_nominal" AFTER UPDATE OF "nombre_pila", "primer_apellido", "segundo_apellido" ON "public"."personas" FOR EACH ROW WHEN (((("old"."nombre_pila" IS DISTINCT FROM "new"."nombre_pila") OR ("old"."primer_apellido" IS DISTINCT FROM "new"."primer_apellido")) OR ("old"."segundo_apellido" IS DISTINCT FROM "new"."segundo_apellido"))) EXECUTE FUNCTION "public"."recalcular_username_nominal"();
 
 
 
@@ -4962,6 +5122,12 @@ GRANT ALL ON FUNCTION "public"."asignar_entrenador_principal_partido"() TO "app_
 
 
 
+REVOKE ALL ON FUNCTION "public"."asignar_username_nominal"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."asignar_username_nominal"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."asignar_username_nominal"() TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."auditar_datos_personales"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."auditar_datos_personales"() TO "service_role";
 
@@ -5123,6 +5289,12 @@ GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "app_voleibol";
 
 
 
+REVOKE ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_role";
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "app_voleibol";
@@ -5132,6 +5304,12 @@ GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "app_vole
 REVOKE ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") TO "app_voleibol";
 
 
 
@@ -5195,6 +5373,12 @@ GRANT ALL ON FUNCTION "public"."recalcular_conflictos_partidos_entrenador"("p_en
 
 
 
+REVOKE ALL ON FUNCTION "public"."recalcular_username_nominal"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."recalcular_username_nominal"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."recalcular_username_nominal"() TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."registrar_cambio_balones"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."registrar_cambio_balones"() TO "app_voleibol";
@@ -5252,6 +5436,18 @@ GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."textos_legales_inmutable"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "app_voleibol";
 
 
 

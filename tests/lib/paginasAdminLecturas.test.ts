@@ -536,7 +536,7 @@ describe('PaginaDetalleTemporada (admin, issue #263)', () => {
 
     const { data: persona } = await admin
       .from('personas')
-      .insert({ nombre: `Deportista de prueba ${randomUUID()}` })
+      .insert({ primer_apellido: '', nombre_pila: `Deportista de prueba ${randomUUID()}` })
       .select('id')
       .single()
     limpieza.persona(persona!.id)

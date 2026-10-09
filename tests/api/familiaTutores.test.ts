@@ -81,7 +81,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
     const email = `segundo-tutor-${randomUUID()}@test.local`
 
-    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, email })
+    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, primerApellido: 'Prueba', email })
     expect(response.status).toBe(200)
 
     const { data: perfil } = await admin
@@ -107,14 +107,15 @@ describe('POST /api/familias/[id]/tutores', () => {
   })
 
   // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
-  it('tutor nuevo solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+  it('tutor nuevo sin email: crea la cuenta con usuario nominal (feature #144) con una contraseña temporal aleatoria y la devuelve una vez', async () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
     limpieza.familia(familiaId)
     limpieza.usuario(tutorUsuarioId)
     limpieza.usuario(hijoUsuarioId)
-    const username = `tut${randomUUID().slice(0, 8)}`
 
-    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, metodo: 'usuario', username })
+    const response = await invitarTutorComo('admin', familiaId, { nombre: `Tutor dos ${randomUUID()}`, primerApellido: 'Prueba' })
+    const { username } = await response.clone().json()
+    expect(username).toMatch(/\.pru\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
       .select('id, password_hash, debe_cambiar_contrasena')
@@ -132,7 +133,7 @@ describe('POST /api/familias/[id]/tutores', () => {
 
   it('una familia inexistente devuelve 404', async () => {
     const response = await invitarTutorComo('admin', randomUUID(), {
-      nombre: 'Tutor de prueba',
+      nombre: 'Tutor de prueba', primerApellido: 'Prueba',
       email: `otro-${randomUUID()}@test.local`,
     })
 
@@ -144,7 +145,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     const { familiaId, tutorUsuarioId, hijoUsuarioId } = await crearFamiliaDePrueba()
 
     const response = await invitarTutorComo('entrenadorPrincipal', familiaId, {
-      nombre: 'Tutor de prueba',
+      nombre: 'Tutor de prueba', primerApellido: 'Prueba',
       email: `otro-${randomUUID()}@test.local`,
     })
 
@@ -224,7 +225,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     const emailAdmin = `otro-admin-${randomUUID()}@test.local`
     const otroAdminUsuarioId = await crearPerfilDePrueba(emailAdmin, { rol: 'admin' })
 
-    const response = await invitarTutorComo('admin', familiaId, { nombre: 'Cualquiera', email: emailAdmin })
+    const response = await invitarTutorComo('admin', familiaId, { nombre: 'Cualquiera', primerApellido: 'Prueba', email: emailAdmin })
 
     expect(response.status).toBe(400)
     const cuerpo = await response.json()
@@ -239,7 +240,7 @@ describe('POST /api/familias/[id]/tutores', () => {
 
     const response = await peticionSinSesion(
       (request) => POST(request, { params: Promise.resolve({ id: familiaId }) }),
-      { method: 'POST', body: { nombre: 'Tutor de prueba', email: `otro-${randomUUID()}@test.local` } }
+      { method: 'POST', body: { nombre: 'Tutor de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local` } }
     )
 
     expect(response.status).toBe(401)

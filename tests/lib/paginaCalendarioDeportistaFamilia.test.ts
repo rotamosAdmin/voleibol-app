@@ -41,7 +41,7 @@ async function crearTutorDePrueba(): Promise<{ usuarioId: string; personaId: str
 async function crearHijoDePrueba(): Promise<string> {
   const { data: persona, error } = await admin
     .from('personas')
-    .insert({ nombre: `Hijo de prueba ${randomUUID()}` })
+    .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}` })
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)

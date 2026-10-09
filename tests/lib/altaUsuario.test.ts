@@ -1,53 +1,36 @@
 import { describe, it, expect } from 'vitest'
-import { validarMetodoAutenticacion } from '@/lib/auth/altaUsuario'
+import { validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { nombreCompleto, validarNombrePersona } from '@/lib/personas/nombrePersona'
 
-describe('validarMetodoAutenticacion', () => {
-  it('método "email" sin email: error', () => {
-    const resultado = validarMetodoAutenticacion('email', undefined, undefined)
-    expect(resultado.error).toBe('El email es obligatorio con el método de acceso elegido.')
+// Feature #144: ya no hay método de acceso — toda cuenta lleva usuario
+// nominal (lo calcula la base de datos) y el email es opcional.
+describe('validarEmailCuenta', () => {
+  it('recorta el email', () => {
+    expect(validarEmailCuenta(' ana@test.local ')).toBe('ana@test.local')
   })
 
-  it('método "email" con email: ignora un username sobrante', () => {
-    const resultado = validarMetodoAutenticacion('email', 'ana@test.local', 'ana')
-    expect(resultado).toEqual({ error: null, emailTrim: 'ana@test.local', usernameTrim: null })
+  it('vacío, ausente o no texto: null (cuenta sin email)', () => {
+    expect(validarEmailCuenta('  ')).toBeNull()
+    expect(validarEmailCuenta(undefined)).toBeNull()
+    expect(validarEmailCuenta(42)).toBeNull()
+  })
+})
+
+describe('validarNombrePersona', () => {
+  it('nombre y primer apellido obligatorios', () => {
+    expect(validarNombrePersona({ nombre: ' ', primerApellido: 'Pérez' }).error).toBe('El nombre es obligatorio')
+    expect(validarNombrePersona({ nombre: 'María', primerApellido: '' }).error).toBe('El primer apellido es obligatorio')
   })
 
-  it('método "usuario" sin username: error', () => {
-    const resultado = validarMetodoAutenticacion('usuario', undefined, undefined)
-    expect(resultado.error).toBe('El nombre de usuario es obligatorio con el método de acceso elegido.')
+  it('segundo apellido opcional; recorta y deja un solo espacio entre palabras', () => {
+    expect(validarNombrePersona({ nombre: ' José   Luis ', primerApellido: 'de la  Fuente', segundoApellido: ' ' })).toEqual({
+      error: null,
+      nombre: { nombrePila: 'José Luis', primerApellido: 'de la Fuente', segundoApellido: null },
+    })
   })
 
-  it('método "usuario" con username: ignora un email sobrante', () => {
-    const resultado = validarMetodoAutenticacion('usuario', 'ana@test.local', 'ana.ruiz')
-    expect(resultado).toEqual({ error: null, emailTrim: null, usernameTrim: 'ana.ruiz' })
-  })
-
-  it('método "ambos" exige los dos campos', () => {
-    expect(validarMetodoAutenticacion('ambos', undefined, 'ana').error).toBe(
-      'El email es obligatorio con el método de acceso elegido.'
-    )
-    expect(validarMetodoAutenticacion('ambos', 'ana@test.local', undefined).error).toBe(
-      'El nombre de usuario es obligatorio con el método de acceso elegido.'
-    )
-  })
-
-  it('método "ambos" con los dos campos: los conserva ambos', () => {
-    const resultado = validarMetodoAutenticacion('ambos', ' ana@test.local ', ' ana.ruiz ')
-    expect(resultado).toEqual({ error: null, emailTrim: 'ana@test.local', usernameTrim: 'ana.ruiz' })
-  })
-
-  it('nombre de usuario con espacios: error', () => {
-    const resultado = validarMetodoAutenticacion('usuario', undefined, 'ana ruiz')
-    expect(resultado.error).toMatch(/entre 3 y 30 caracteres/)
-  })
-
-  it('nombre de usuario demasiado corto: error', () => {
-    const resultado = validarMetodoAutenticacion('usuario', undefined, 'an')
-    expect(resultado.error).toMatch(/entre 3 y 30 caracteres/)
-  })
-
-  it('nombre de usuario válido con puntos, guiones y guion bajo', () => {
-    const resultado = validarMetodoAutenticacion('usuario', undefined, 'ana.ruiz-2_ok')
-    expect(resultado.error).toBeNull()
+  it('nombreCompleto coincide con la columna generada personas.nombre', () => {
+    expect(nombreCompleto({ nombrePila: 'María', primerApellido: 'Pérez', segundoApellido: 'Gómez' })).toBe('María Pérez Gómez')
+    expect(nombreCompleto({ nombrePila: 'María', primerApellido: 'Pérez', segundoApellido: null })).toBe('María Pérez')
   })
 })
