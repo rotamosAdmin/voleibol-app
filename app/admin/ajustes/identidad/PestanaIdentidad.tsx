@@ -37,6 +37,7 @@ import { guardarIdentidadClub } from './actions'
 import BloqueImagenClub from './BloqueImagenClub'
 import ModalDatosClub from './ModalDatosClub'
 import BloqueVersionAplicacion from './BloqueVersionAplicacion'
+import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Identidad. ¿Salir y descartarlos?'
 
@@ -116,32 +117,7 @@ export default function PestanaIdentidad({ identidad, version }: PestanaIdentida
     })
   }, [])
 
-  // Aviso al salir con cambios sin guardar: cerrar o recargar la pestaña del
-  // navegador (beforeunload) y cualquier enlace interno de la app (sidebar,
-  // pestañas de Ajustes). Capturado en `document` antes de que `next/link`
-  // navegue: si se cancela, `preventDefault` hace que Link no haga nada.
-  useEffect(() => {
-    if (!hayCambios) return
-    function alDescargar(evento: BeforeUnloadEvent) {
-      evento.preventDefault()
-    }
-    function alPulsar(evento: MouseEvent) {
-      const enlace = (evento.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-      if (!enlace || enlace.target === '_blank' || evento.defaultPrevented) return
-      const destino = new URL(enlace.href, window.location.href)
-      if (destino.origin !== window.location.origin || destino.pathname === window.location.pathname) return
-      if (!window.confirm(AVISO_SALIR)) {
-        evento.preventDefault()
-        evento.stopPropagation()
-      }
-    }
-    window.addEventListener('beforeunload', alDescargar)
-    document.addEventListener('click', alPulsar, true)
-    return () => {
-      window.removeEventListener('beforeunload', alDescargar)
-      document.removeEventListener('click', alPulsar, true)
-    }
-  }, [hayCambios])
+  useAvisoCambiosSinGuardar(hayCambios, AVISO_SALIR)
 
   const elegirImagen = useCallback(async (tipo: TipoImagenClub, archivo: File) => {
     setResultado(null)

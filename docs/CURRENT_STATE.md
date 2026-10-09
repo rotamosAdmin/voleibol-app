@@ -2010,8 +2010,8 @@ Incluye:
 ## Ajustes
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
-#669); Identidad implementada (feature #672); el resto de pestañas,
-pendiente de sus sub-issues.
+#669); Identidad (feature #672) y Apariencia (feature #673)
+implementadas; el resto de pestañas, pendiente de sus sub-issues.
 
 - `/admin/ajustes/{identidad,apariencia,general,administrador}` (sin
   Información, que el mockup no tiene — retirada en la feature #672),
@@ -2041,6 +2041,23 @@ pendiente de sus sub-issues.
   migración aplicada. "Información del sistema" del mockup no se
   implementa (#676 cerrada como no planificada); "Exportar
   configuración" queda para #677.
+- **Apariencia (feature #673):** siete colores editables — primario
+  (`club`), secundario (`competicion`), acento (`ink`, texto principal),
+  fondo (`marfil`), tarjetas (`surface`), texto secundario y bordes
+  (`line`) —, cada uno con muestra (selector nativo), campo hexadecimal y
+  cuentagotas (EyeDropper donde exista). `lima` no se ofrece (sin usos) y
+  los semánticos (éxito, error, advertencia, información) no son
+  editables. Vista previa con componentes reales (cabecera, sidebar, KPIs,
+  "Hoy en el club") y ejemplos de uso con los colores pendientes; "Paleta
+  actual" muestra la guardada. Contraste WCAG: un texto por debajo de
+  4,5:1 impide guardar; foco/controles y bordes por debajo de 3:1 solo
+  avisan (el gris de bordes por defecto ya avisa). "Restaurar paleta de
+  colores" carga la de por defecto como pendiente; "Descartar" y
+  "Guardar" como en Identidad (aviso al salir incluido). Se guarda en
+  `clubes.paleta` (NULL = por defecto) y `app/layout.tsx` la aplica a toda
+  la app (login incluido) redefiniendo las variables de `@theme`. No la
+  siguen las clases sueltas `gray-*`/`border-[#DCEAD1]` que aún quedan
+  (techdebt #716) ni los emails (feature #715).
 - Código en `app/admin/ajustes/`.
 
 ---
