@@ -5,8 +5,12 @@ import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
-import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
-import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
+import CampoEmailCuenta, { mensajeCuentaCreada } from './CampoEmailCuenta'
+import CamposNombreApellidos, {
+  NOMBRE_APELLIDOS_VACIO,
+  cuerpoNombreApellidos,
+  faltaNombreApellidos,
+} from './CamposNombreApellidos'
 import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 
 /**
@@ -20,13 +24,11 @@ import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuenta
  * falta saber para la cuenta propia.
  */
 export default function FormularioDeportista() {
-  const [nombre, setNombre] = useState('')
+  const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [fechaNacimiento, setFechaNacimiento] = useState('')
   const [mayorDe14, setMayorDe14] = useState(false)
   const [crearCuenta, setCrearCuenta] = useState(false)
-  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
   const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
   const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
@@ -42,8 +44,9 @@ export default function FormularioDeportista() {
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (!nombre.trim()) {
-      setError('Completa el nombre.')
+    const falta = faltaNombreApellidos(nombre)
+    if (falta) {
+      setError(falta)
       return
     }
     if (fecha.error) {
@@ -60,13 +63,11 @@ export default function FormularioDeportista() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        nombre: nombre.trim(),
+        ...cuerpoNombreApellidos(nombre),
         fechaNacimiento: fechaNacimiento.trim(),
         mayorDe14SinFecha,
         crearCuenta: conCuenta,
-        metodo,
         email: email.trim(),
-        username: username.trim(),
       }),
     })
 
@@ -78,35 +79,19 @@ export default function FormularioDeportista() {
       return
     }
 
-    setExito(
-      !conCuenta
-        ? 'Deportista dado de alta sin cuenta.'
-        : metodo === 'usuario'
-          ? 'Cuenta creada. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de sesión.'
-          : 'Invitación enviada. Recibirá un email para crear su contraseña.'
-    )
+    setExito(!conCuenta ? 'Deportista dado de alta sin cuenta.' : mensajeCuentaCreada(resultado.username, Boolean(email.trim())))
     setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
-    setNombre('')
+    setNombre(NOMBRE_APELLIDOS_VACIO)
     setFechaNacimiento('')
     setMayorDe14(false)
     setCrearCuenta(false)
     setEmail('')
-    setUsername('')
-    setMetodo('email')
     router.refresh()
   }
 
   return (
     <form onSubmit={guardar} className="flex flex-col gap-3">
-      <FormField label="Nombre" htmlFor="deportista-nombre">
-        <input
-          id="deportista-nombre"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          placeholder="Ana Ruiz"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
+      <CamposNombreApellidos idPrefix="deportista" valor={nombre} onCambiar={setNombre} />
 
       <FormField
         label="Fecha de nacimiento"
@@ -159,15 +144,7 @@ export default function FormularioDeportista() {
       </div>
 
       {conCuenta && (
-        <SelectorMetodoAutenticacion
-          idPrefix="deportista"
-          metodo={metodo}
-          onCambiarMetodo={setMetodo}
-          email={email}
-          onCambiarEmail={setEmail}
-          username={username}
-          onCambiarUsername={setUsername}
-        />
+        <CampoEmailCuenta idPrefix="deportista" email={email} onCambiarEmail={setEmail} />
       )}
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}

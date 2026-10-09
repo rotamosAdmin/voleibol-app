@@ -123,7 +123,7 @@ async function idPerfilPorEmail(email: string): Promise<string> {
 // alta por invitación sí lo tenga, ver tests/api/deportistas.test.ts).
 async function crearPersonaDeportistaDePrueba(): Promise<string> {
   const nombre = `Deportista de prueba ${randomUUID()}`
-  const { data: persona, error } = await admin.from('personas').insert({ nombre }).select('id').single()
+  const { data: persona, error } = await admin.from('personas').insert({ nombre_pila: nombre, primer_apellido: '' }).select('id').single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
   limpieza.persona(persona.id as string)
 

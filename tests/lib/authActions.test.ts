@@ -73,7 +73,7 @@ async function crearPerfilDePrueba(
   const email = `iniciar-sesion-${randomUUID()}@test.local`
   const id = await conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
-      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
       [email]
     )
     const { rows } = await client.query<{ id: string }>(
@@ -100,7 +100,7 @@ const CONTRASENA_TEMPORAL = 'Tmp4zKq8wRta'
 async function crearPerfilConUsername(username: string, debeCambiarContrasena = true): Promise<{ id: string }> {
   const id = await conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
-      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
       [username]
     )
     const { rows } = await client.query<{ id: string }>(
@@ -604,7 +604,7 @@ describe('solicitarRecuperacion sin email de login', () => {
     const username = `solo-usuario-${randomUUID()}`
     const { usuarioId, personaId } = await conTransaccionPropietario(async (client) => {
       const { rows: personaRows } = await client.query<{ id: string }>(
-        'insert into personas (nombre, email, club_id) values ($1, $2, club_unico_id()) returning id',
+        `insert into personas (nombre_pila, primer_apellido, email, club_id) values ($1, '', $2, club_unico_id()) returning id`,
         [`Deportista ${username}`, emailContacto]
       )
       const { rows } = await client.query<{ id: string }>(
@@ -636,7 +636,7 @@ describe('solicitarRecuperacion sin email de login', () => {
     for (const tutor of tutores) {
       const personaId = await conTransaccionPropietario(async (client) => {
         const { rows } = await client.query<{ id: string }>(
-          'insert into personas (nombre, email, club_id) values ($1, $2, club_unico_id()) returning id',
+          `insert into personas (nombre_pila, primer_apellido, email, club_id) values ($1, '', $2, club_unico_id()) returning id`,
           [`Tutor ${randomUUID()}`, tutor.emailContacto ?? null]
         )
         return rows[0].id

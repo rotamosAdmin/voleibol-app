@@ -3,13 +3,10 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
-import {
-  crearUsuarioConMetodo,
-  validarMetodoAutenticacion,
-  type MetodoAutenticacion,
-} from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { nombreCompleto, validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
 
-const ERROR_DUPLICADO = 'Ya existe una persona con ese nombre, email o nombre de usuario. Usa otros distintos.'
+const ERROR_DUPLICADO = 'Ya existe una cuenta con ese email. Usa otro distinto.'
 const ERROR_SIN_HIJOS = 'Selecciona al menos un deportista para vincular a la familia.'
 const ERROR_DEPORTISTA_INVALIDO = 'Uno de los deportistas seleccionados ya no es válido.'
 const ERROR_PERSONA_INEXISTENTE = 'Esa persona ya no existe.'
@@ -35,31 +32,31 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, email, username, metodo, personaId, deportistaIds } = await peticion.json()
+  const { nombre, primerApellido, segundoApellido, email, personaId, deportistaIds } = await peticion.json()
   const vinculaPersonaExistente = !!personaId
 
-  if (!vinculaPersonaExistente && !nombre?.trim()) {
-    return NextResponse.json({ error: 'El nombre es obligatorio' }, { status: 400 })
+  // Feature #144: nombre y apellidos por separado; el usuario lo calcula la
+  // base de datos y el email es opcional (sin él, contraseña temporal).
+  let nombreTutor: NombrePersona | null = null
+  if (!vinculaPersonaExistente) {
+    const validacionNombre = validarNombrePersona({ nombre, primerApellido, segundoApellido })
+    if (validacionNombre.error !== null) {
+      return NextResponse.json({ error: validacionNombre.error }, { status: 400 })
+    }
+    nombreTutor = validacionNombre.nombre
   }
 
   if (!Array.isArray(deportistaIds) || deportistaIds.length === 0) {
     return NextResponse.json({ error: ERROR_SIN_HIJOS }, { status: 400 })
   }
 
-  const metodoTrim: MetodoAutenticacion = metodo ?? 'email'
-  const { error: errorMetodo, emailTrim, usernameTrim } = vinculaPersonaExistente
-    ? { error: null, emailTrim: null, usernameTrim: null }
-    : validarMetodoAutenticacion(metodoTrim, email, username)
-  if (errorMetodo) {
-    return NextResponse.json({ error: errorMetodo }, { status: 400 })
-  }
-
-  const nombreTrim = nombre?.trim()
+  const emailTrim = vinculaPersonaExistente ? null : validarEmailCuenta(email)
+  const nombreTrim = nombreTutor ? nombreCompleto(nombreTutor) : ''
 
   try {
     const resultado = await conTransaccion(async (client) => {
       const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
-      const sinCambios = { nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
+      const sinCambios = { nuevoUsuarioId: null, username: null, requiereInvitacion: false, contrasenaTemporal: null }
       if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
       const { rows: deportistasValidos } = await client.query<{ id: string }>(
@@ -75,6 +72,7 @@ export async function POST(peticion: Request) {
 
       let tutorPersonaId: string
       let nuevoUsuarioId: string | null = null
+      let username: string | null = null
       let requiereInvitacion = false
       let contrasenaTemporal: string | null = null
 
@@ -103,27 +101,15 @@ export async function POST(peticion: Request) {
           }
         }
 
-        const { rows: existentes } = await client.query(
-          `select 1 from personas where lower(nombre) = lower($1)
-           union all
-           select 1 from usuarios where $2::text is not null and lower(email) = lower($2)
-           union all
-           select 1 from usuarios where $3::text is not null and lower(username) = lower($3)
-           limit 1`,
-          [nombreTrim, emailTrim, usernameTrim]
-        )
-        if (existentes.length > 0) {
+        if (await existeCuentaConEmail(client, emailTrim)) {
           return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
         }
 
-        const { rows: personaRows } = await client.query<{ id: string }>(
-          'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
-          [nombreTrim]
-        )
-        tutorPersonaId = personaRows[0].id
+        tutorPersonaId = await insertarPersona(client, nombreTutor!)
 
-        const creado = await crearUsuarioConMetodo(client, tutorPersonaId, emailTrim, usernameTrim)
+        const creado = await crearUsuario(client, tutorPersonaId, emailTrim)
         nuevoUsuarioId = creado.id
+        username = creado.username
         requiereInvitacion = creado.requiereInvitacion
         contrasenaTemporal = creado.contrasenaTemporal
       }
@@ -151,7 +137,7 @@ export async function POST(peticion: Request) {
         )
       }
 
-      return { esAdmin, error: null, nuevoUsuarioId, requiereInvitacion, contrasenaTemporal }
+      return { esAdmin, error: null, nuevoUsuarioId, username, requiereInvitacion, contrasenaTemporal }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -167,7 +153,7 @@ export async function POST(peticion: Request) {
     }
 
     // Sin email, la contraseña temporal (feature #647) solo viaja en esta respuesta.
-    return NextResponse.json({ ok: true, contrasenaTemporal: resultado.contrasenaTemporal })
+    return NextResponse.json({ ok: true, username: resultado.username, contrasenaTemporal: resultado.contrasenaTemporal })
   } catch (error) {
     const pgError = error as { code?: string }
     if (pgError.code === '23505') {

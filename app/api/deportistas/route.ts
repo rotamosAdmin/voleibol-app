@@ -3,16 +3,12 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
-import {
-  crearUsuarioConMetodo,
-  validarMetodoAutenticacion,
-  type MetodoAutenticacion,
-} from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { nombreCompleto } from '@/lib/personas/nombrePersona'
 import { puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import {
   ERROR_DUPLICADO,
   ERROR_MENOR_DE_14,
-  existeCuentaConCredenciales,
   insertarDeportista,
   validarAltaDeportista,
   type AltaDeportistaValidada,
@@ -27,6 +23,7 @@ type Resultado = {
   personaId: string | null
   nombrePersona: string | null
   nuevoUsuarioId: string | null
+  username: string | null
   requiereInvitacion: boolean
   contrasenaTemporal: string | null
 }
@@ -37,7 +34,7 @@ type Resultado = {
 // explícitamente admin/entrenador, no deportista/familia (ver su propio
 // comentario). Alimenta la lista de "deportistas disponibles" que
 // app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts ya usa desde la #249.
-// `metodo`/`username` (issue #502): igual que en /api/entrenadores.
+// Email opcional y usuario nominal (feature #144): igual que en /api/entrenadores.
 //
 // Feature #579 (art. 7 LOPDGDD): la fecha de nacimiento se escribe como
 // "2012" o "01/07/2012" y la cuenta es opcional (`crearCuenta`); un menor
@@ -58,34 +55,34 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email, username, metodo, personaId } = await peticion.json()
+  const { nombre, primerApellido, segundoApellido, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email, personaId } =
+    await peticion.json()
   const creaPersona = !personaId
   const conCuenta = !creaPersona || crearCuenta === true
 
   let alta: AltaDeportistaValidada | null = null
   let emailTrim: string | null
-  let usernameTrim: string | null
   if (creaPersona) {
-    const validacion = validarAltaDeportista({ nombre, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email, username, metodo })
+    const validacion = validarAltaDeportista({ nombre, primerApellido, segundoApellido, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email })
     if (validacion.error !== null) {
       return NextResponse.json({ error: validacion.error }, { status: 400 })
     }
     alta = validacion.datos
     emailTrim = alta.emailTrim
-    usernameTrim = alta.usernameTrim
   } else {
-    const metodoTrim: MetodoAutenticacion = metodo ?? 'email'
-    const validacion = validarMetodoAutenticacion(metodoTrim, email, username)
-    if (validacion.error) {
-      return NextResponse.json({ error: validacion.error }, { status: 400 })
-    }
-    emailTrim = validacion.emailTrim
-    usernameTrim = validacion.usernameTrim
+    emailTrim = validarEmailCuenta(email)
   }
 
   try {
     const resultado = await conTransaccion<Resultado>(async (client) => {
-      const sinCambios = { personaId: null, nombrePersona: null, nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
+      const sinCambios = {
+        personaId: null,
+        nombrePersona: null,
+        nuevoUsuarioId: null,
+        username: null,
+        requiereInvitacion: false,
+        contrasenaTemporal: null,
+      }
       const esAdmin = await comprobarPermiso(client, 'gestionarPersonas')
       if (!esAdmin) return { esAdmin, error: null, ...sinCambios }
 
@@ -96,8 +93,9 @@ export async function POST(peticion: Request) {
           esAdmin,
           error: null,
           personaId: insertado.personaId,
-          nombrePersona: alta.nombre,
+          nombrePersona: nombreCompleto(alta.nombre),
           nuevoUsuarioId: insertado.nuevoUsuarioId,
+          username: insertado.username,
           requiereInvitacion: insertado.requiereInvitacion,
           contrasenaTemporal: insertado.contrasenaTemporal,
         }
@@ -120,18 +118,22 @@ export async function POST(peticion: Request) {
       if (!persona) return { esAdmin, error: ERROR_PERSONA_INVALIDA, ...sinCambios }
       if (persona.tiene_cuenta) return { esAdmin, error: ERROR_YA_TIENE_CUENTA, ...sinCambios }
       if (!puedeTenerCuentaPropia(persona.fecha_nacimiento, persona.mayor_de_14_sin_fecha)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
-      if (await existeCuentaConCredenciales(client, emailTrim, usernameTrim)) {
+      if (await existeCuentaConEmail(client, emailTrim)) {
         return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
       }
 
-      const { id: nuevoUsuarioId, requiereInvitacion, contrasenaTemporal } = await crearUsuarioConMetodo(
-        client,
-        personaId,
-        emailTrim,
-        usernameTrim
-      )
+      const { id: nuevoUsuarioId, username, requiereInvitacion, contrasenaTemporal } = await crearUsuario(client, personaId, emailTrim)
 
-      return { esAdmin, error: null, personaId, nombrePersona: persona.nombre, nuevoUsuarioId, requiereInvitacion, contrasenaTemporal }
+      return {
+        esAdmin,
+        error: null,
+        personaId,
+        nombrePersona: persona.nombre,
+        nuevoUsuarioId,
+        username,
+        requiereInvitacion,
+        contrasenaTemporal,
+      }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -151,6 +153,7 @@ export async function POST(peticion: Request) {
       ok: true,
       personaId: resultado.personaId,
       conCuenta,
+      username: resultado.username,
       contrasenaTemporal: resultado.contrasenaTemporal,
     })
   } catch (error) {

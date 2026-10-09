@@ -112,7 +112,7 @@ export async function crearPerfilDePrueba(
 
   return conTransaccionPropietario(async (client) => {
     const { rows: personaRows } = await client.query<{ id: string }>(
-      'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+      `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
       [nombre]
     )
     const personaId = personaRows[0].id
@@ -174,7 +174,7 @@ export async function crearUsuariosDePrueba() {
         )
       } else {
         const { rows: personaRows } = await client.query<{ id: string }>(
-          'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+          `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
           [datos.email]
         )
         await client.query('insert into usuarios (persona_id, email, password_hash) values ($1, $2, $3)', [

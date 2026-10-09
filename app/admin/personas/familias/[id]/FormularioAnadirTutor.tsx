@@ -3,14 +3,17 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { User, Search } from 'lucide-react'
-import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from '../../SelectorPersonaExistente'
-import SelectorMetodoAutenticacion from '../../SelectorMetodoAutenticacion'
+import CampoEmailCuenta, { mensajeCuentaCreada } from '../../CampoEmailCuenta'
+import CamposNombreApellidos, {
+  NOMBRE_APELLIDOS_VACIO,
+  cuerpoNombreApellidos,
+  faltaNombreApellidos,
+} from '../../CamposNombreApellidos'
 import ContrasenaTemporalGenerada from '../../ContrasenaTemporalGenerada'
-import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 export default function FormularioAnadirTutor({
   familiaId,
@@ -22,15 +25,13 @@ export default function FormularioAnadirTutor({
   onCerrar: () => void
 }) {
   const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
-  const [nombre, setNombre] = useState('')
-  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
+  const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
   const [personaExistente, setPersonaExistente] = useState<PersonaVinculable | null>(null)
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
+  const [cuentaSinEmail, setCuentaSinEmail] = useState<{ username: string; contrasena: string } | null>(null)
   const router = useRouter()
 
   function cambiarModo(id: string) {
@@ -41,8 +42,9 @@ export default function FormularioAnadirTutor({
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (modo === 'nueva' && !nombre.trim()) {
-      setError('Completa el nombre.')
+    const falta = modo === 'nueva' ? faltaNombreApellidos(nombre) : null
+    if (falta) {
+      setError(falta)
       return
     }
 
@@ -57,7 +59,7 @@ export default function FormularioAnadirTutor({
     const cuerpo =
       modo === 'existente'
         ? { personaId: personaExistente!.id }
-        : { nombre: nombre.trim(), metodo, email: email.trim(), username: username.trim() }
+        : { ...cuerpoNombreApellidos(nombre), email: email.trim() }
 
     const respuesta = await fetch(`/api/familias/${familiaId}/tutores`, {
       method: 'POST',
@@ -75,22 +77,19 @@ export default function FormularioAnadirTutor({
 
     router.refresh()
     // Sin email (feature #647): antes de cerrar, se muestra una vez la
-    // contraseña temporal de la cuenta nueva.
+    // contraseña temporal de la cuenta nueva, con su usuario (feature #144).
     if (resultado.contrasenaTemporal) {
-      setContrasenaTemporal(resultado.contrasenaTemporal)
+      setCuentaSinEmail({ username: resultado.username, contrasena: resultado.contrasenaTemporal })
       return
     }
     onCerrar()
   }
 
-  if (contrasenaTemporal) {
+  if (cuentaSinEmail) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-sm font-body text-text-secondary">
-          Tutor añadido. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de
-          sesión.
-        </p>
-        <ContrasenaTemporalGenerada contrasena={contrasenaTemporal}>
+        <p className="text-sm font-body text-text-secondary">{mensajeCuentaCreada(cuentaSinEmail.username, false)}</p>
+        <ContrasenaTemporalGenerada contrasena={cuentaSinEmail.contrasena}>
           <PrimaryButton type="button" onClick={onCerrar}>
             Cerrar
           </PrimaryButton>
@@ -112,25 +111,9 @@ export default function FormularioAnadirTutor({
 
       {modo === 'nueva' ? (
         <>
-          <FormField label="Nombre" htmlFor="tutor-nombre">
-            <input
-              id="tutor-nombre"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Antonio López"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-            />
-          </FormField>
+          <CamposNombreApellidos idPrefix="tutor" valor={nombre} onCambiar={setNombre} />
 
-          <SelectorMetodoAutenticacion
-            idPrefix="tutor"
-            metodo={metodo}
-            onCambiarMetodo={setMetodo}
-            email={email}
-            onCambiarEmail={setEmail}
-            username={username}
-            onCambiarUsername={setUsername}
-          />
+          <CampoEmailCuenta idPrefix="tutor" email={email} onCambiarEmail={setEmail} />
         </>
       ) : (
         <div className="flex flex-col gap-2">

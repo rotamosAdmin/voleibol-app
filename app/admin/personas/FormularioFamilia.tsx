@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { User, Search } from 'lucide-react'
-import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -11,8 +10,12 @@ import Modal from '@/components/ui/Modal'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from './SelectorPersonaExistente'
 import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
-import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
-import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
+import CampoEmailCuenta, { mensajeCuentaCreada } from './CampoEmailCuenta'
+import CamposNombreApellidos, {
+  NOMBRE_APELLIDOS_VACIO,
+  cuerpoNombreApellidos,
+  faltaNombreApellidos,
+} from './CamposNombreApellidos'
 
 type Deportista = { id: string; nombre: string }
 
@@ -24,10 +27,8 @@ export default function FormularioFamilia({
   personasVinculables: PersonaVinculable[]
 }) {
   const [modo, setModo] = useState<'nueva' | 'existente'>('nueva')
-  const [nombre, setNombre] = useState('')
-  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
+  const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
   const [personaExistente, setPersonaExistente] = useState<PersonaVinculable | null>(null)
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [seleccionados, setSeleccionados] = useState<string[]>([])
@@ -52,8 +53,9 @@ export default function FormularioFamilia({
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (modo === 'nueva' && !nombre.trim()) {
-      setError('Completa el nombre.')
+    const falta = modo === 'nueva' ? faltaNombreApellidos(nombre) : null
+    if (falta) {
+      setError(falta)
       return
     }
 
@@ -76,10 +78,8 @@ export default function FormularioFamilia({
       modo === 'existente'
         ? { personaId: personaExistente!.id, deportistaIds: seleccionados }
         : {
-            nombre: nombre.trim(),
-            metodo,
+            ...cuerpoNombreApellidos(nombre),
             email: email.trim(),
-            username: username.trim(),
             deportistaIds: seleccionados,
           }
 
@@ -97,19 +97,15 @@ export default function FormularioFamilia({
       return
     }
 
-    // El texto se fija aquí, antes de reiniciar `metodo` (bugfix #645).
+    // El texto se fija aquí, antes de reiniciar `email` (bugfix #645).
     setExito(
       modo === 'existente'
         ? 'Familia creada. Ya puede acceder con su cuenta actual.'
-        : metodo === 'usuario'
-          ? 'Cuenta creada. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de sesión.'
-          : 'Invitación enviada. Recibirá un email para crear su contraseña.'
+        : mensajeCuentaCreada(resultado.username, Boolean(email.trim()))
     )
     setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
-    setNombre('')
+    setNombre(NOMBRE_APELLIDOS_VACIO)
     setEmail('')
-    setUsername('')
-    setMetodo('email')
     setPersonaExistente(null)
     setSeleccionados([])
     router.refresh()
@@ -128,25 +124,9 @@ export default function FormularioFamilia({
 
       {modo === 'nueva' ? (
         <>
-          <FormField label="Nombre" htmlFor="familia-nombre">
-            <input
-              id="familia-nombre"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-              placeholder="Marta García"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-            />
-          </FormField>
+          <CamposNombreApellidos idPrefix="familia" valor={nombre} onCambiar={setNombre} />
 
-          <SelectorMetodoAutenticacion
-            idPrefix="familia"
-            metodo={metodo}
-            onCambiarMetodo={setMetodo}
-            email={email}
-            onCambiarEmail={setEmail}
-            username={username}
-            onCambiarUsername={setUsername}
-          />
+          <CampoEmailCuenta idPrefix="familia" email={email} onCambiarEmail={setEmail} />
         </>
       ) : (
         <div className="flex flex-col gap-2">

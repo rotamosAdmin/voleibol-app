@@ -48,7 +48,7 @@ async function crearEquipo(opciones: { temporada?: 'otra-abierta' | 'cerrada' } 
 }
 
 async function crearDeportista(): Promise<string> {
-  const { data, error } = await admin.from('personas').insert({ nombre: `Deportista de prueba ${randomUUID()}` }).select('id').single()
+  const { data, error } = await admin.from('personas').insert({ primer_apellido: '', nombre_pila: `Deportista de prueba ${randomUUID()}` }).select('id').single()
   if (error || !data) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
   limpieza.persona(data.id as string)
   const { error: errorRol } = await admin.from('persona_roles').insert({ persona_id: data.id, rol: 'deportista' })

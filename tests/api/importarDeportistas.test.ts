@@ -45,8 +45,16 @@ const CABECERA = COLUMNAS_IMPORTAR_DEPORTISTAS.join(';')
 
 type Fila = Partial<Record<(typeof COLUMNAS_IMPORTAR_DEPORTISTAS)[number], string>>
 
+// Feature #144: con nombre y sin apellido1 explícito, uno fijo — el nombre
+// único de cada prueba va en `nombre` (nombre de pila).
 function csv(...filas: Fila[]): string {
-  return [CABECERA, ...filas.map((f) => COLUMNAS_IMPORTAR_DEPORTISTAS.map((c) => f[c] ?? '').join(';'))].join('\n')
+  return [
+    CABECERA,
+    ...filas.map((f) => {
+      const fila: Fila = f.nombre && f.apellido1 === undefined ? { ...f, apellido1: 'Prueba' } : f
+      return COLUMNAS_IMPORTAR_DEPORTISTAS.map((c) => fila[c] ?? '').join(';')
+    }),
+  ].join('\n')
 }
 
 function nombreUnico(prefijo = 'Deportista CSV') {
@@ -62,8 +70,10 @@ async function importarComo(usuario: Parameters<typeof peticionComo>[0], conteni
 async function personaCreada(nombre: string) {
   const { data } = await admin
     .from('personas')
-    .select('id, fecha_nacimiento, fecha_nacimiento_solo_anio, mayor_de_14_sin_fecha, persona_roles(rol), usuarios(id, email, username)')
-    .eq('nombre', nombre)
+    .select(
+      'id, nombre, primer_apellido, segundo_apellido, fecha_nacimiento, fecha_nacimiento_solo_anio, mayor_de_14_sin_fecha, persona_roles(rol), usuarios(id, email, username)'
+    )
+    .eq('nombre_pila', nombre)
     .maybeSingle()
   if (!data) return null
   for (const u of (data as any).usuarios ?? []) limpieza.usuario(u.id)
@@ -147,23 +157,44 @@ describe('POST /api/importar-deportistas', () => {
     expect(await personaCreada(sinFecha)).toMatchObject({ fecha_nacimiento: null, mayor_de_14_sin_fecha: true })
   })
 
-  it('con email crea la cuenta y envía la invitación; con usuario, la cuenta sin invitación', async () => {
+  it('guarda nombre y apellidos por separado (apellido2 opcional)', async () => {
+    const conDos = nombreUnico()
+    const conUno = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv({ nombre: conDos, apellido1: 'de la Fuente', apellido2: 'García' }, { nombre: conUno, apellido1: 'Ruiz' })
+    )
+
+    expect(datos).toMatchObject({ total: 2, ok: 2 })
+    expect(await personaCreada(conDos)).toMatchObject({
+      nombre: `${conDos} de la Fuente García`,
+      primer_apellido: 'de la Fuente',
+      segundo_apellido: 'García',
+    })
+    expect(await personaCreada(conUno)).toMatchObject({ nombre: `${conUno} Ruiz`, segundo_apellido: null })
+  })
+
+  it('con email crea la cuenta y envía la invitación; con crear_cuenta, la cuenta sin invitación — las dos con usuario nominal', async () => {
     const conEmail = nombreUnico()
     const conUsuario = nombreUnico()
     const email = `csv-${randomUUID()}@test.local`
-    const username = `csv${randomUUID().slice(0, 8)}`
 
     const { datos } = await importarComo(
       'admin',
       csv(
-        { nombre: conEmail, fecha_nacimiento: '2000', email },
-        { nombre: conUsuario, mayor_de_14: 'x', usuario: username }
+        { nombre: conEmail, apellido1: 'Pérez', apellido2: 'Gómez', fecha_nacimiento: '2000', email },
+        { nombre: conUsuario, apellido1: 'Pérez', apellido2: 'Gómez', mayor_de_14: 'x', crear_cuenta: 'sí' }
       )
     )
 
     expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
-    expect((await personaCreada(conEmail)).usuarios).toEqual([expect.objectContaining({ email, username: null })])
-    expect((await personaCreada(conUsuario)).usuarios).toEqual([expect.objectContaining({ email: null, username })])
+    const cuentaEmail = (await personaCreada(conEmail)).usuarios
+    const cuentaUsuario = (await personaCreada(conUsuario)).usuarios
+    expect(cuentaEmail).toEqual([expect.objectContaining({ email, username: expect.stringMatching(/\.pergom\d*$/) })])
+    expect(cuentaUsuario).toEqual([expect.objectContaining({ email: null, username: expect.stringMatching(/\.pergom\d*$/) })])
+    const username = cuentaUsuario[0].username
+    // El usuario asignado aparece en el resultado de su fila.
+    expect(datos.resultados[1].mensaje).toContain(`usuario ${username}`)
     // Feature #647: la cuenta sin email lleva su contraseña temporal en el
     // resultado de su fila (y la que tiene email, no).
     const [filaEmail, filaUsuario] = datos.resultados
@@ -182,7 +213,7 @@ describe('POST /api/importar-deportistas', () => {
       'admin',
       csv(
         { nombre: menor, fecha_nacimiento: String(new Date().getFullYear() - 5), email: `menor-${randomUUID()}@test.local` },
-        { nombre: sinConstancia, usuario: `sin${randomUUID().slice(0, 8)}` }
+        { nombre: sinConstancia, crear_cuenta: 'sí' }
       )
     )
 
@@ -221,7 +252,7 @@ describe('POST /api/importar-deportistas', () => {
   it('cada tipo de error explica qué corregir y no deja datos', async () => {
     const equipo = await crearEquipo()
     const equipoCerrado = await crearEquipo({ temporadaCerrada: true })
-    const nombres = Array.from({ length: 8 }, () => nombreUnico())
+    const nombres = Array.from({ length: 9 }, () => nombreUnico())
 
     const { datos } = await importarComo(
       'admin',
@@ -234,11 +265,12 @@ describe('POST /api/importar-deportistas', () => {
         { nombre: nombres[5], equipo: equipoCerrado.nombre },
         { nombre: nombres[6], fecha_nacimiento: '31/02/2010' },
         { nombre: nombres[7], mayor_de_14: 'quizá' },
-        { fecha_nacimiento: '2010' }
+        { fecha_nacimiento: '2010' },
+        { nombre: nombres[8], apellido1: '' }
       )
     )
 
-    expect(datos).toMatchObject({ total: 9, ok: 0, errores: 9 })
+    expect(datos).toMatchObject({ total: 10, ok: 0, errores: 10 })
     const mensajes = datos.resultados.map((r: any) => r.mensaje)
     expect(mensajes[0]).toMatch(/No existe ningún equipo/)
     expect(mensajes[1]).toMatch(/no es una posición válida/)
@@ -249,18 +281,47 @@ describe('POST /api/importar-deportistas', () => {
     expect(mensajes[6]).toMatch(/no existe/)
     expect(mensajes[7]).toMatch(/mayor_de_14/)
     expect(mensajes[8]).toMatch(/nombre es obligatorio/)
+    expect(mensajes[9]).toMatch(/primer apellido es obligatorio/)
     for (const nombre of nombres) expect(await personaCreada(nombre)).toBeNull()
   })
 
-  it('un nombre o email ya existente da error, también si se repite dentro del mismo archivo, sin bloquear el resto', async () => {
+  // Feature #144: el nombre ya puede repetirse; el email de login, no.
+  it('un email ya existente da error, también si se repite dentro del mismo archivo, sin bloquear el resto', async () => {
+    const primero = nombreUnico()
     const repetido = nombreUnico()
     const otro = nombreUnico()
-    const { datos } = await importarComo('admin', csv({ nombre: repetido }, { nombre: repetido }, { nombre: otro }))
+    const email = `csv-repetido-${randomUUID()}@test.local`
+    const { datos } = await importarComo(
+      'admin',
+      csv({ nombre: primero, email, mayor_de_14: 'sí' }, { nombre: repetido, email, mayor_de_14: 'sí' }, { nombre: otro })
+    )
 
     expect(datos).toMatchObject({ total: 3, ok: 2, errores: 1 })
-    expect(datos.resultados[1]).toMatchObject({ fila: 3, estado: 'error', mensaje: expect.stringMatching(/Ya existe una persona/) })
-    expect(await personaCreada(repetido)).not.toBeNull()
+    expect(datos.resultados[1]).toMatchObject({ fila: 3, estado: 'error', mensaje: expect.stringMatching(/Ya existe una cuenta con ese email/) })
+    expect(await personaCreada(primero)).not.toBeNull()
+    expect(await personaCreada(repetido)).toBeNull()
     expect(await personaCreada(otro)).not.toBeNull()
+  })
+
+  it('dos personas con el mismo nombre y apellidos se dan de alta las dos, con usuarios distintos', async () => {
+    const homonimo = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv(
+        { nombre: homonimo, apellido1: 'Pérez', apellido2: 'Gómez', mayor_de_14: 'sí', crear_cuenta: 'sí' },
+        { nombre: homonimo, apellido1: 'Pérez', apellido2: 'Gómez', mayor_de_14: 'sí', crear_cuenta: 'sí' }
+      )
+    )
+
+    const { data } = await admin.from('personas').select('id, usuarios(id, username)').eq('nombre_pila', homonimo)
+    for (const p of data ?? []) {
+      limpieza.persona(p.id)
+      for (const u of (p as any).usuarios) limpieza.usuario(u.id)
+    }
+    expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
+    expect(data).toHaveLength(2)
+    const usernames = data!.map((p: any) => p.usuarios[0].username).sort()
+    expect(usernames[1]).toBe(`${usernames[0]}1`)
   })
 
   it('si falla el alta en el equipo, la fila no deja la persona creada a medias', async () => {
@@ -317,11 +378,12 @@ describe('POST /api/importar-deportistas', () => {
       expect(await personaCreada(otraCapitana)).toBeNull()
     })
 
-    it('un CSV sin la columna capitania (plantilla anterior) sigue siendo válido', async () => {
+    it('un CSV sin las columnas opcionales (capitania, apellido2, crear_cuenta) sigue siendo válido', async () => {
       const equipo = await crearEquipo()
       const nombre = nombreUnico()
-      const columnas = COLUMNAS_IMPORTAR_DEPORTISTAS.filter((c) => c !== 'capitania')
-      const contenido = [columnas.join(';'), columnas.map((c) => (c === 'nombre' ? nombre : c === 'equipo' ? equipo.nombre : '')).join(';')].join('\n')
+      const columnas = COLUMNAS_IMPORTAR_DEPORTISTAS.filter((c) => !['capitania', 'apellido2', 'crear_cuenta'].includes(c))
+      const valor = (c: string) => (c === 'nombre' ? nombre : c === 'apellido1' ? 'Prueba' : c === 'equipo' ? equipo.nombre : '')
+      const contenido = [columnas.join(';'), columnas.map(valor).join(';')].join('\n')
 
       const { status, datos } = await importarComo('admin', contenido)
 

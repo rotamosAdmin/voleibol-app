@@ -32,6 +32,10 @@ export type DatosFichaDeportista = {
     id: string
     usuarioId: string | null
     nombre: string
+    /** Nombre en tres partes (feature #144), para editarlo. */
+    nombrePila: string
+    primerApellido: string
+    segundoApellido: string | null
     email: string | null
     username: string | null
     telefono: string | null

@@ -43,7 +43,9 @@ beforeEach(() => {
   sendMail.mockClear()
 })
 
-const SIN_DATOS_AMPLIADOS = { dni: '', emailContacto: '', direccion: '' }
+// Feature #144: el nombre llega en tres partes; los apellidos van aquí para
+// no repetirlos en cada llamada que no los prueba.
+const SIN_DATOS_AMPLIADOS = { primerApellido: 'Prueba', segundoApellido: '', dni: '', emailContacto: '', direccion: '' }
 
 // Regresión de la techdebt #151 (heredada por la issue #276, que consolida
 // las 3 pantallas de entrenadores/deportistas/familias en Personas):
@@ -81,8 +83,45 @@ describe('actualizarDatosPersona', () => {
 
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin.from('usuarios').select('personas(nombre, telefono)').eq('id', id).single()
-    expect((perfil as any)?.personas?.nombre).toBe(nuevoNombre)
+    expect((perfil as any)?.personas?.nombre).toBe(`${nuevoNombre} Prueba`)
     expect((perfil as any)?.personas?.telefono).toBe('600123123')
+  })
+
+  // Feature #144: el usuario no se edita — lo recalcula la base de datos al
+  // cambiar el nombre o los apellidos, y se conserva si no cambian.
+  it('cambiar el nombre o los apellidos recalcula el usuario nominal; si no cambian, se conserva', async () => {
+    const { id, email, personaId } = await crearPersonaDePrueba()
+    const nombre = `Nombre ${randomUUID()}`
+    const usuarioDe = async () => (await admin.from('usuarios').select('username').eq('id', id).single()).data!.username
+
+    await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { ...SIN_DATOS_AMPLIADOS, nombre, primerApellido: 'Pérez', segundoApellido: 'Gómez', email, telefono: '' })
+    )
+    const tras = await usuarioDe()
+    expect(tras).toMatch(/^nombre[a-z]*\.pergom\d*$/)
+
+    await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { ...SIN_DATOS_AMPLIADOS, nombre, primerApellido: 'Pérez', segundoApellido: 'Gómez', email, telefono: '600' })
+    )
+    expect(await usuarioDe()).toBe(tras)
+
+    await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { ...SIN_DATOS_AMPLIADOS, nombre, primerApellido: 'Ruiz', segundoApellido: 'de la Fuente', email, telefono: '600' })
+    )
+    expect(await usuarioDe()).toMatch(/^nombre[a-z]*\.ruifue\d*$/)
+  })
+
+  it('sin primer apellido no guarda', async () => {
+    const { id, email, personaId } = await crearPersonaDePrueba()
+    const { data: antes } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
+
+    const resultado = await accionComo('admin', () =>
+      actualizarDatosPersona(personaId, { ...SIN_DATOS_AMPLIADOS, nombre: 'Ana', primerApellido: ' ', email, telefono: '' })
+    )
+
+    expect(resultado).toEqual({ ok: false, error: 'El primer apellido es obligatorio' })
+    const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
+    expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
   })
 
   it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
@@ -91,6 +130,8 @@ describe('actualizarDatosPersona', () => {
     const resultado = await accionComo('admin', () =>
       actualizarDatosPersona(personaId, {
         nombre: 'Nombre sin cambios',
+        primerApellido: 'Prueba',
+        segundoApellido: '',
         email,
         telefono: '',
         dni: '12345678A',
@@ -123,21 +164,19 @@ describe('actualizarDatosPersona', () => {
     expect(perfil?.email).toBe(nuevoEmail)
   })
 
-  // Issue #502: email/username ya pueden quedar vacíos por separado (una
-  // cuenta puede darse de alta solo con uno de los dos) — lo que ya no se
-  // permite es quedarse sin los dos a la vez, forzado por el CHECK
-  // `usuarios_email_o_username_chk` de la base de datos.
-  it('no permite dejar vacíos a la vez el email y el nombre de usuario de login', async () => {
-    const { id, email, personaId } = await crearPersonaDePrueba()
+  // Feature #144: toda cuenta tiene usuario, así que el email de login puede
+  // quedar vacío (antes, issue #502, solo si había usuario).
+  it('permite dejar vacío el email de login: la cuenta conserva su usuario', async () => {
+    const { id, personaId } = await crearPersonaDePrueba()
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: '  ', username: '', telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: '  ', telefono: '', ...SIN_DATOS_AMPLIADOS })
     )
 
-    expect(resultado.ok).toBe(false)
-    if (!resultado.ok) expect(resultado.error).toMatch(/email.*usuario/i)
-    const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
-    expect(perfil?.email).toBe(email)
+    expect(resultado).toEqual({ ok: true })
+    const { data: perfil } = await admin.from('usuarios').select('email, username').eq('id', id).single()
+    expect(perfil?.email).toBeNull()
+    expect(perfil?.username).toMatch(/^nombresincambios\.pru\d*$/)
   })
 
   it('no permite cambiar el email de login a uno ya usado por otro usuario', async () => {
@@ -171,7 +210,7 @@ describe('actualizarDatosPersona', () => {
   // Feature #579: un deportista menor de 14 no tiene cuenta, así que la
   // edición se identifica por persona y no toca `usuarios`.
   async function crearPersonaSinCuentaDePrueba(): Promise<string> {
-    const { data, error } = await admin.from('personas').insert({ nombre: `Sin cuenta ${randomUUID()}` }).select('id').single()
+    const { data, error } = await admin.from('personas').insert({ primer_apellido: '', nombre_pila: `Sin cuenta ${randomUUID()}` }).select('id').single()
     if (error || !data) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)
     return limpieza.persona(data.id as string)
   }
@@ -455,7 +494,7 @@ describe('datos federativos (feature #582)', () => {
   it('se borran con la persona (ON DELETE CASCADE)', async () => {
     // Persona sin cuenta (feature #579): se puede borrar sin tocar `usuarios`.
     const personaId = randomUUID()
-    await admin.from('personas').insert({ id: personaId, nombre: `Persona de prueba ${personaId}` })
+    await admin.from('personas').insert({ id: personaId, primer_apellido: '', nombre_pila: `Persona de prueba ${personaId}` })
     limpieza.persona(personaId)
     await admin.from('datos_federativos_persona').insert({ persona_id: personaId, dni: '12345678A' })
     expect(await dniGuardado(personaId)).toBe('12345678A')

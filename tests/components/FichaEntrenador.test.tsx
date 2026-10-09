@@ -21,6 +21,9 @@ const DATOS_BASE: DatosFichaEntrenador = {
     id: 'e1',
     personaId: 'p-e1',
     nombre: 'Roberto García',
+    nombrePila: 'Roberto',
+    primerApellido: 'García',
+    segundoApellido: null,
     email: 'roberto.login@email.com',
     username: null,
     telefono: '600 123 123',
@@ -129,6 +132,29 @@ describe('FichaEntrenador', () => {
 
     expect(obtenerDniPersona).toHaveBeenCalledWith('p-e1')
     expect(await screen.findByDisplayValue('12345678A')).toBeInTheDocument()
+  })
+
+  // Feature #144: nombre y apellidos por separado; el usuario no se edita.
+  it('edita nombre y apellidos por separado y muestra el usuario sin dejar editarlo', async () => {
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true })
+    const usuario = userEvent.setup()
+    render(<FichaEntrenador datos={{ ...DATOS_BASE, entrenador: { ...DATOS_BASE.entrenador, username: 'roberto.gar' } }} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Roberto')
+    expect(screen.getByLabelText('Primer apellido')).toHaveValue('García')
+    expect(screen.getByLabelText('Nombre de usuario')).toHaveValue('roberto.gar')
+    expect(screen.getByLabelText('Nombre de usuario')).toHaveAttribute('readonly')
+
+    await usuario.type(screen.getByLabelText('Segundo apellido'), 'Sanz')
+    await screen.findByDisplayValue('12345678A')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(actualizarDatosPersona).toHaveBeenCalledWith(
+      'p-e1',
+      expect.objectContaining({ nombre: 'Roberto', primerApellido: 'García', segundoApellido: 'Sanz', email: 'roberto.login@email.com' })
+    )
+    expect(vi.mocked(actualizarDatosPersona).mock.calls[0][1]).not.toHaveProperty('username')
   })
 
   it('si no se puede leer el DNI completo, no deja guardar (se borraría el guardado)', async () => {

@@ -26,6 +26,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       persona_id: string
       usuario_id: string
       nombre: string
+      primer_apellido: string
       telefono: string | null
       email: string | null
       username: string | null
@@ -35,7 +36,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
       es_deportista: boolean
       fecha_baja: string | null
     }>(
-      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.telefono, u.email, u.username,
+      `select p.id as persona_id, u.id as usuario_id, p.nombre, p.primer_apellido, p.telefono, u.email, u.username,
               ft.es_contacto_principal, u.activo, u.ultimo_login_en, p.fecha_baja,
               exists (
                 select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista'
@@ -97,7 +98,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
     return {
       familia: {
         id: familia.id,
-        nombre: nombreAgregadoFamilia(tutoresRows.map((t) => t.nombre)),
+        nombre: nombreAgregadoFamilia(tutoresRows.map((t) => t.primer_apellido)),
         activo: familia.activo,
         observaciones: familia.observaciones,
       },

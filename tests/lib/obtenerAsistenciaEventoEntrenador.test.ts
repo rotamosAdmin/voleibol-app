@@ -70,7 +70,7 @@ async function responderAsistenciaDePrueba(
 async function darDeAltaDeportistaSinCuentaDePrueba(equipoId: string): Promise<string> {
   const { data: persona, error } = await admin
     .from('personas')
-    .insert({ nombre: `Deportista sin cuenta ${randomUUID()}`, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true })
+    .insert({ primer_apellido: '', nombre_pila: `Deportista sin cuenta ${randomUUID()}`, fecha_nacimiento: '2015-12-31', fecha_nacimiento_solo_anio: true })
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)

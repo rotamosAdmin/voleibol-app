@@ -35,7 +35,7 @@ async function sinConfirmar<T>(
 
 async function crearUsuario(client: PoolClient): Promise<{ usuarioId: string; personaId: string }> {
   const { rows: persona } = await client.query<{ id: string }>(
-    `insert into personas (nombre) values ($1) returning id`,
+    `insert into personas (nombre_pila, primer_apellido) values ($1, '') returning id`,
     [`Tutor ${randomUUID()}`],
   )
   const { rows: usuario } = await client.query<{ id: string }>(
@@ -54,8 +54,8 @@ async function crearFamilia(client: PoolClient, personaTutorId: string): Promise
 /** Hijo con `edad` años cumplidos hoy, o sin fecha de nacimiento si `null`. */
 async function crearHijo(client: PoolClient, familiaId: string, nombre: string, edad: number | null): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
-    `insert into personas (nombre, fecha_nacimiento)
-     values ($1, case when $2::int is null then null else (current_date - make_interval(years => $2::int))::date end)
+    `insert into personas (nombre_pila, primer_apellido, fecha_nacimiento)
+     values ($1, '', case when $2::int is null then null else (current_date - make_interval(years => $2::int))::date end)
      returning id`,
     [nombre, edad],
   )

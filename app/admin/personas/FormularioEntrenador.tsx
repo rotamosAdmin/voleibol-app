@@ -2,12 +2,15 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import FormField from '@/components/ui/FormField'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
-import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
-import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
+import CampoEmailCuenta, { mensajeCuentaCreada } from './CampoEmailCuenta'
+import CamposNombreApellidos, {
+  NOMBRE_APELLIDOS_VACIO,
+  cuerpoNombreApellidos,
+  faltaNombreApellidos,
+} from './CamposNombreApellidos'
 
 type RolAlta = 'entrenador' | 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material'
 
@@ -27,10 +30,8 @@ const ETIQUETA_ROL: Record<RolAlta, string> = {
  * da de alta entrenadores.
  */
 export default function FormularioEntrenador({ puedeAltaAdministracion = false }: { puedeAltaAdministracion?: boolean }) {
-  const [nombre, setNombre] = useState('')
-  const [metodo, setMetodo] = useState<MetodoAutenticacion>('email')
+  const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
   const [rol, setRol] = useState<RolAlta>('entrenador')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
@@ -41,8 +42,9 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
   async function invitar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (!nombre.trim()) {
-      setError('Completa el nombre.')
+    const falta = faltaNombreApellidos(nombre)
+    if (falta) {
+      setError(falta)
       return
     }
 
@@ -54,7 +56,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
     const respuesta = await fetch('/api/entrenadores', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre: nombre.trim(), metodo, email: email.trim(), username: username.trim(), rol }),
+      body: JSON.stringify({ ...cuerpoNombreApellidos(nombre), email: email.trim(), rol }),
     })
 
     const resultado = await respuesta.json()
@@ -65,42 +67,20 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
       return
     }
 
-    // El texto se fija aquí, antes de reiniciar `metodo` (bugfix #645).
-    setExito(
-      metodo === 'usuario'
-        ? 'Cuenta creada. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de sesión.'
-        : 'Invitación enviada. Recibirá un email para crear su contraseña.'
-    )
+    // El texto se fija aquí, antes de reiniciar `email` (bugfix #645).
+    setExito(mensajeCuentaCreada(resultado.username, Boolean(email.trim())))
     setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
-    setNombre('')
+    setNombre(NOMBRE_APELLIDOS_VACIO)
     setEmail('')
-    setUsername('')
-    setMetodo('email')
     setRol('entrenador')
     router.refresh()
   }
 
   return (
     <form onSubmit={invitar} className="flex flex-col gap-3">
-      <FormField label="Nombre" htmlFor="entrenador-nombre">
-        <input
-          id="entrenador-nombre"
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          placeholder="Ana Ruiz"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
+      <CamposNombreApellidos idPrefix="entrenador" valor={nombre} onCambiar={setNombre} />
 
-      <SelectorMetodoAutenticacion
-        idPrefix="entrenador"
-        metodo={metodo}
-        onCambiarMetodo={setMetodo}
-        email={email}
-        onCambiarEmail={setEmail}
-        username={username}
-        onCambiarUsername={setUsername}
-      />
+      <CampoEmailCuenta idPrefix="entrenador" email={email} onCambiarEmail={setEmail} />
 
       {puedeAltaAdministracion && (
         <div className="flex flex-col gap-2">

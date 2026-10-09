@@ -76,8 +76,8 @@ async function crearFamiliaDePrueba(
     ])
     for (const tutor of tutores) {
       const { rows: persona } = await client.query<{ id: string }>(
-        `insert into personas (nombre, telefono, email, direccion, fecha_baja)
-         values ($1, $2, 'tutor@test.local', 'Calle Falsa 1', $3) returning id`,
+        `insert into personas (nombre_pila, primer_apellido, telefono, email, direccion, fecha_baja)
+         values ($1, '', $2, 'tutor@test.local', 'Calle Falsa 1', $3) returning id`,
         [`Tutor ${randomUUID()}`, tutor.telefono, tutor.fechaBaja ?? null]
       )
       limpieza.persona(persona[0].id)

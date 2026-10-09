@@ -45,11 +45,23 @@ describe('interpretarPosicion', () => {
 })
 
 describe('interpretarFilaDeportista', () => {
-  it('sin email ni usuario no crea cuenta; el método sale de las columnas que vienen', () => {
-    expect(fila({ nombre: 'Ana' }).fila).toMatchObject({ crearCuenta: false, equipo: null, dorsal: null, posiciones: [] })
-    expect(fila({ nombre: 'Ana', email: 'a@b.c' }).fila).toMatchObject({ crearCuenta: true, metodo: 'email' })
-    expect(fila({ nombre: 'Ana', usuario: 'ana' }).fila).toMatchObject({ crearCuenta: true, metodo: 'usuario' })
-    expect(fila({ nombre: 'Ana', email: 'a@b.c', usuario: 'ana' }).fila).toMatchObject({ crearCuenta: true, metodo: 'ambos' })
+  // Feature #144: sin columna de usuario; la cuenta sale del email o de crear_cuenta.
+  it('sin email ni crear_cuenta no crea cuenta; con email o con "sí" en crear_cuenta, sí', () => {
+    expect(fila({ nombre: 'Ana', apellido1: 'Ruiz' }).fila).toMatchObject({ crearCuenta: false, equipo: null, dorsal: null, posiciones: [] })
+    expect(fila({ nombre: 'Ana', apellido1: 'Ruiz', email: 'a@b.c' }).fila).toMatchObject({ crearCuenta: true, email: 'a@b.c' })
+    expect(fila({ nombre: 'Ana', apellido1: 'Ruiz', crear_cuenta: 'Sí' }).fila).toMatchObject({ crearCuenta: true, email: '' })
+  })
+
+  it('lee nombre, apellido1 y apellido2 por separado', () => {
+    expect(fila({ nombre: 'José Luis', apellido1: 'García', apellido2: 'Rodríguez' }).fila).toMatchObject({
+      nombre: 'José Luis',
+      primerApellido: 'García',
+      segundoApellido: 'Rodríguez',
+    })
+  })
+
+  it('crear_cuenta con un valor no válido: error', () => {
+    expect(fila({ nombre: 'Ana', apellido1: 'Ruiz', crear_cuenta: 'quizá' }).error).toMatch(/crear_cuenta/)
   })
 
   it.each(['sí', 'Si', 'x', '1', 'TRUE'])('mayor_de_14 = "%s" cuenta como sí', (valor) => {
@@ -110,6 +122,9 @@ describe('PLANTILLA_IMPORTAR_DEPORTISTAS', () => {
   it('tiene la cabecera exacta y filas con el mismo número de columnas', () => {
     const filas = leerCSV(PLANTILLA_IMPORTAR_DEPORTISTAS.join('\r\n'))
     expect(filas[0]).toEqual([...COLUMNAS_IMPORTAR_DEPORTISTAS])
+    // Feature #144: nombre y apellidos por separado, sin el usuario de la cuenta.
+    expect(filas[0].slice(0, 3)).toEqual(['nombre', 'apellido1', 'apellido2'])
+    expect(filas[0]).not.toContain('usuario')
     expect(filas.length).toBeGreaterThan(1)
     for (const f of filas.slice(1)) expect(f).toHaveLength(COLUMNAS_IMPORTAR_DEPORTISTAS.length)
   })

@@ -44,7 +44,7 @@ const CON_CUENTA = { fechaNacimiento: '2000', crearCuenta: true }
 async function altaSinCuenta(fechaNacimiento: string): Promise<string> {
   const response = await peticionComo('admin', POST, {
     method: 'POST',
-    body: { nombre: `Deportista sin cuenta ${randomUUID()}`, fechaNacimiento },
+    body: { nombre: `Deportista sin cuenta ${randomUUID()}`, primerApellido: 'Prueba', fechaNacimiento },
   })
   expect(response.status).toBe(200)
   const { personaId } = await response.json()
@@ -56,7 +56,7 @@ describe('POST /api/deportistas', () => {
     const email = `nuevo-deportista-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, email },
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, primerApellido: 'Prueba', email },
     })
 
     expect(response.status).toBe(200)
@@ -84,7 +84,7 @@ describe('POST /api/deportistas', () => {
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, email: emailRepetido.toUpperCase() },
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, primerApellido: 'Prueba', email: emailRepetido.toUpperCase() },
     })
 
     expect(response.status).toBe(400)
@@ -101,7 +101,7 @@ describe('POST /api/deportistas', () => {
     const email = `comodin_deportista_${sufijo}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${sufijo}`, email },
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${sufijo}`, primerApellido: 'Prueba', email },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
@@ -113,7 +113,7 @@ describe('POST /api/deportistas', () => {
   it('un entrenador (no admin) no puede invitar', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: 'Deportista de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { ...CON_CUENTA, nombre: 'Deportista de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(403)
@@ -123,7 +123,7 @@ describe('POST /api/deportistas', () => {
   it('sin sesión no se puede invitar', async () => {
     const response = await peticionSinSesion(POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: 'Deportista de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { ...CON_CUENTA, nombre: 'Deportista de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(401)
@@ -159,12 +159,12 @@ describe('POST /api/deportistas', () => {
     const nombre = `Deportista sin fecha ${randomUUID()}`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre, crearCuenta: true, email: `sin-fecha-${randomUUID()}@test.local` },
+      body: { nombre, primerApellido: 'Prueba', crearCuenta: true, email: `sin-fecha-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(400)
     expect((await response.json()).error).toMatch(/menor de 14/i)
-    const { data } = await admin.from('personas').select('id').eq('nombre', nombre)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombre)
     expect(data).toEqual([])
   })
 
@@ -172,7 +172,7 @@ describe('POST /api/deportistas', () => {
     const email = `mayor-sin-fecha-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Deportista mayor sin fecha ${randomUUID()}`, mayorDe14SinFecha: true, crearCuenta: true, email },
+      body: { nombre: `Deportista mayor sin fecha ${randomUUID()}`, primerApellido: 'Prueba', mayorDe14SinFecha: true, crearCuenta: true, email },
     })
 
     expect(response.status).toBe(200)
@@ -193,7 +193,7 @@ describe('POST /api/deportistas', () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
       body: {
-        nombre: `Deportista menor declarado ${randomUUID()}`,
+        nombre: `Deportista menor declarado ${randomUUID()}`, primerApellido: 'Prueba',
         fechaNacimiento: '2015',
         mayorDe14SinFecha: true,
         crearCuenta: true,
@@ -209,12 +209,12 @@ describe('POST /api/deportistas', () => {
     const nombre = `Deportista menor ${randomUUID()}`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre, fechaNacimiento: '2015', crearCuenta: true, email: `menor-${randomUUID()}@test.local` },
+      body: { nombre, primerApellido: 'Prueba', fechaNacimiento: '2015', crearCuenta: true, email: `menor-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(400)
     expect((await response.json()).error).toMatch(/menor de 14/i)
-    const { data } = await admin.from('personas').select('id').eq('nombre', nombre)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombre)
     expect(data).toEqual([])
     expect(sendMail).not.toHaveBeenCalled()
   })
@@ -246,13 +246,15 @@ describe('POST /api/deportistas', () => {
     expect(data).toEqual([])
   })
 
-  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
-  it('alta solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
-    const username = `dep${randomUUID().slice(0, 8)}`
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD". Feature
+  // #144: sin email, solo el usuario nominal, que devuelve la respuesta.
+  it('alta sin email: crea la cuenta con usuario nominal y una contraseña temporal aleatoria, y las devuelve una vez', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, metodo: 'usuario', username },
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, primerApellido: 'Peña', segundoApellido: 'de la Fuente' },
     })
+    const { username } = await response.clone().json()
+    expect(username).toMatch(/^deportistadeprueba[a-z]*\.penfue\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
       .select('id, password_hash, debe_cambiar_contrasena')
@@ -268,17 +270,22 @@ describe('POST /api/deportistas', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it('crear la cuenta de un deportista existente solo con usuario también devuelve su contraseña temporal', async () => {
+  it('crear la cuenta de un deportista existente sin email también devuelve su usuario y su contraseña temporal', async () => {
     const personaId = await altaSinCuenta('2000')
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId, metodo: 'usuario', username: `dep${randomUUID().slice(0, 8)}` },
+      body: { personaId },
     })
-    const { data: cuenta } = await admin.from('usuarios').select('id, password_hash').eq('persona_id', personaId).maybeSingle()
+    const { data: cuenta } = await admin
+      .from('usuarios')
+      .select('id, username, password_hash')
+      .eq('persona_id', personaId)
+      .maybeSingle()
     if (cuenta?.id) limpieza.usuario(cuenta.id)
 
     expect(response.status).toBe(200)
-    const { contrasenaTemporal } = await response.json()
+    const { contrasenaTemporal, username } = await response.json()
+    expect(username).toBe(cuenta!.username)
     expect(verificarContrasena(contrasenaTemporal, cuenta!.password_hash!)).toBe(true)
   })
 
@@ -286,7 +293,7 @@ describe('POST /api/deportistas', () => {
     const personaId = await altaSinCuenta('2010')
     const primera = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId, metodo: 'usuario', username: `dep${randomUUID().slice(0, 8)}` },
+      body: { personaId },
     })
     expect(primera.status).toBe(200)
     const { data: cuenta } = await admin.from('usuarios').select('id').eq('persona_id', personaId).single()
@@ -294,7 +301,7 @@ describe('POST /api/deportistas', () => {
 
     const segunda = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { personaId, metodo: 'usuario', username: `dep${randomUUID().slice(0, 8)}` },
+      body: { personaId },
     })
 
     expect(segunda.status).toBe(400)
@@ -305,7 +312,7 @@ describe('POST /api/deportistas', () => {
     const email = `flujo-deportista-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, email },
+      body: { ...CON_CUENTA, nombre: `Deportista de prueba ${randomUUID()}`, primerApellido: 'Prueba', email },
     })
     expect(response.status).toBe(200)
 

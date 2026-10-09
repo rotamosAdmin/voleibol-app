@@ -17,7 +17,7 @@ async function crearPersonaDePrueba(rol: 'tutor' | 'deportista', fechaNacimiento
   const nombre = `Persona de prueba ${randomUUID()}`
   const { data: persona, error } = await admin
     .from('personas')
-    .insert({ nombre, fecha_nacimiento: fechaNacimiento })
+    .insert({ nombre_pila: nombre, primer_apellido: '', fecha_nacimiento: fechaNacimiento })
     .select('id')
     .single()
   if (error || !persona) throw new Error(`No se pudo crear la persona de prueba: ${error?.message}`)

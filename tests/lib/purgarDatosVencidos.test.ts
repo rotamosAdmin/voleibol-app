@@ -48,7 +48,7 @@ beforeAll(async () => {
     ['copiaVigente', '2999-01-01', '2999-01-01'],
   ] as const) {
     s[clave] = limpieza.persona(
-      await insertarUno("insert into personas (nombre, fecha_baja, suprimida_en) values ($1, '2000-01-01', now()) returning id", [
+      await insertarUno("insert into personas (nombre_pila, primer_apellido, fecha_baja, suprimida_en) values ($1, '', '2000-01-01', now()) returning id", [
         `Persona suprimida ${randomUUID()}`,
       ])
     )
@@ -61,12 +61,12 @@ beforeAll(async () => {
 
   // Baja de hace 6 años: se suprime sin copia. De hace 1 año: nada.
   s.bajaAntigua = limpieza.persona(
-    await insertarUno("insert into personas (nombre, fecha_baja) values ($1, current_date - interval '6 years') returning id", [
+    await insertarUno("insert into personas (nombre_pila, primer_apellido, fecha_baja) values ($1, '', current_date - interval '6 years') returning id", [
       `Baja antigua ${randomUUID()}`,
     ])
   )
   s.bajaReciente = limpieza.persona(
-    await insertarUno("insert into personas (nombre, fecha_baja) values ($1, current_date - interval '1 year') returning id", [
+    await insertarUno("insert into personas (nombre_pila, primer_apellido, fecha_baja) values ($1, '', current_date - interval '1 year') returning id", [
       `Baja reciente ${randomUUID()}`,
     ])
   )

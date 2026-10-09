@@ -7,6 +7,7 @@ import { leerCSV } from '@/lib/csv'
 import { CAPITANIAS } from '@/lib/capitaniaEquipo'
 import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
 import { ERROR_DUPLICADO, insertarDeportista, validarAltaDeportista } from '@/lib/deportista/altaDeportista'
+import { nombreCompleto } from '@/lib/personas/nombrePersona'
 import {
   COLUMNAS_IMPORTAR_DEPORTISTAS,
   COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS,
@@ -130,14 +131,15 @@ export async function POST(peticion: Request) {
       continue
     }
 
+    const nombre = nombreCompleto(alta.nombre)
     const descripcion = [
-      alta.nombre,
+      nombre,
       equipo
         ? `${equipo.nombre}${fila.dorsal !== null ? ` · dorsal ${fila.dorsal}` : ''}${
             fila.capitania ? ` · ${CAPITANIAS.find((c) => c.valor === fila.capitania)!.etiqueta.toLowerCase()}` : ''
           }`
         : 'sin equipo',
-      alta.conCuenta ? 'con cuenta' : 'sin cuenta',
+      insertado.username ? `usuario ${insertado.username}` : 'sin cuenta',
     ].join(' — ')
 
     // La invitación va fuera de la transacción, igual que en el alta
@@ -145,7 +147,7 @@ export async function POST(peticion: Request) {
     // la fila no es un error sino un aviso.
     if (insertado.requiereInvitacion && insertado.nuevoUsuarioId && alta.emailTrim) {
       try {
-        await enviarInvitacion(insertado.nuevoUsuarioId, alta.emailTrim, alta.nombre, 'deportista')
+        await enviarInvitacion(insertado.nuevoUsuarioId, alta.emailTrim, nombre, 'deportista')
       } catch {
         resultados.push({ fila: numeroFila, estado: 'aviso', mensaje: `${descripcion}. No se ha podido enviar la invitación por email.` })
         continue

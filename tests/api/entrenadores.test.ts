@@ -33,14 +33,14 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, primerApellido: 'Prueba', email },
     })
 
     expect(response.status).toBe(200)
 
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, activo, password_hash, personas(club_id)')
+      .select('id, activo, password_hash, username, personas(club_id)')
       .eq('email', email)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -48,6 +48,8 @@ describe('POST /api/entrenadores', () => {
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
     expect((perfil as any)?.personas?.club_id).toBeTruthy()
+    // Feature #144: también con email lleva usuario nominal.
+    expect((perfil as any)?.username).toMatch(/\.pru\d*$/)
     // Con email no hay contraseña temporal: la fija la persona con la invitación.
     expect((await response.json()).contrasenaTemporal).toBeNull()
 
@@ -55,13 +57,15 @@ describe('POST /api/entrenadores', () => {
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })
 
-  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
-  it('solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
-    const username = `ent${randomUUID().slice(0, 8)}`
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD". Feature
+  // #144: sin email, la cuenta lleva solo el usuario nominal que calcula la
+  // base de datos y la respuesta lo devuelve.
+  it('sin email: crea la cuenta con usuario nominal y una contraseña temporal aleatoria, y devuelve las dos una vez', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Entrenador de prueba ${randomUUID()}`, metodo: 'usuario', username },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, primerApellido: 'Pérez', segundoApellido: 'Gómez' },
     })
+    const { contrasenaTemporal, username } = await response.json()
     const { data: perfil } = await admin
       .from('usuarios')
       .select('id, email, password_hash, debe_cambiar_contrasena')
@@ -70,7 +74,7 @@ describe('POST /api/entrenadores', () => {
     if (perfil?.id) limpieza.usuario(perfil.id)
 
     expect(response.status).toBe(200)
-    const { contrasenaTemporal } = await response.json()
+    expect(username).toMatch(/^entrenadordeprueba[a-z]*\.pergom\d*$/)
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil).toMatchObject({ email: null, debe_cambiar_contrasena: true })
     expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
@@ -84,7 +88,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-privacidad-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, primerApellido: 'Prueba', email },
     })
     const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -102,7 +106,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-admin-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Admin de prueba ${randomUUID()}`, email, rol: 'admin' },
+      body: { nombre: `Admin de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, rol: 'admin' },
     })
 
     expect(response.status).toBe(200)
@@ -122,7 +126,7 @@ describe('POST /api/entrenadores', () => {
   it('rechaza un rol que no sea "admin" ni "entrenador"', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Alguien', email: `otro-${randomUUID()}@test.local`, rol: 'superadmin' },
+      body: { nombre: 'Alguien', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, rol: 'superadmin' },
     })
 
     expect(response.status).toBe(400)
@@ -132,7 +136,7 @@ describe('POST /api/entrenadores', () => {
   it('un entrenador (no admin) tampoco puede invitar a otro admin', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { nombre: 'Admin de prueba', email: `otro-${randomUUID()}@test.local`, rol: 'admin' },
+      body: { nombre: 'Admin de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, rol: 'admin' },
     })
 
     expect(response.status).toBe(403)
@@ -145,7 +149,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-secretaria-${randomUUID()}@test.local`
     const response = await peticionComo('secretaria', POST, {
       method: 'POST',
-      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, primerApellido: 'Prueba', email },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
@@ -158,7 +162,7 @@ describe('POST /api/entrenadores', () => {
     const email = `otro-${randomUUID()}@test.local`
     const response = await peticionComo('secretaria', POST, {
       method: 'POST',
-      body: { nombre: `Persona de prueba ${randomUUID()}`, email, rol },
+      body: { nombre: `Persona de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, rol },
     })
 
     expect(response.status).toBe(403)
@@ -171,7 +175,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nueva-secretaria-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Secretaria de prueba ${randomUUID()}`, email, rol: 'secretaria' },
+      body: { nombre: `Secretaria de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, rol: 'secretaria' },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
@@ -187,7 +191,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-material-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Responsable de material de prueba ${randomUUID()}`, email, rol: 'responsable_material' },
+      body: { nombre: `Responsable de material de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, rol: 'responsable_material' },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
@@ -203,7 +207,7 @@ describe('POST /api/entrenadores', () => {
     const email = `nuevo-director-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Director técnico de prueba ${randomUUID()}`, email, rol: 'director_tecnico' },
+      body: { nombre: `Director técnico de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, rol: 'director_tecnico' },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id, persona_id').eq('email', email).maybeSingle()
@@ -222,7 +226,7 @@ describe('POST /api/entrenadores', () => {
       method: 'POST',
       // mismo email con mayúsculas distintas: la comprobación es
       // case-insensitive (`lower() = lower()`)
-      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email: emailRepetido.toUpperCase() },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, primerApellido: 'Prueba', email: emailRepetido.toUpperCase() },
     })
 
     expect(response.status).toBe(400)
@@ -234,7 +238,7 @@ describe('POST /api/entrenadores', () => {
   it('un entrenador (no admin) NO puede invitar', async () => {
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { nombre: 'Entrenador de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { nombre: 'Entrenador de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(403)
@@ -243,30 +247,37 @@ describe('POST /api/entrenadores', () => {
   it('sin sesión no se puede invitar', async () => {
     const response = await peticionSinSesion(POST, {
       method: 'POST',
-      body: { nombre: 'Entrenador de prueba', email: `otro-${randomUUID()}@test.local` },
+      body: { nombre: 'Entrenador de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(401)
   })
 
-  it('no se puede invitar con un nombre ya existente', async () => {
+  // Feature #144: el nombre ya no es único — dos personas pueden llamarse igual.
+  it('se puede invitar a alguien con el mismo nombre y apellidos que otra persona', async () => {
     const nombreRepetido = `Nombre repetido ${randomUUID()}`
+    const emails = [`homonimo-1-${randomUUID()}@test.local`, `homonimo-2-${randomUUID()}@test.local`]
 
-    // Perfil ya existente con ese nombre, creado directamente (no importa
-    // cómo llegó a existir — la ruta comprueba el nombre en `personas`,
-    // no si vino de una invitación previa).
-    limpieza.usuario(await crearPerfilDePrueba(`ya-existe-${randomUUID()}@test.local`, { nombre: nombreRepetido }))
+    for (const email of emails) {
+      const response = await peticionComo('admin', POST, {
+        method: 'POST',
+        body: { nombre: nombreRepetido, primerApellido: 'Prueba', email },
+      })
+      const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()
+      if (perfil?.id) limpieza.usuario(perfil.id)
+      expect(response.status).toBe(200)
+    }
+  })
 
+  it('sin primer apellido no se puede invitar', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      // mismo nombre, con mayúsculas/espacios distintos: la comprobación es
-      // case-insensitive (`lower() = lower()`) y recorta espacios (`.trim()`)
-      body: { nombre: `  ${nombreRepetido.toUpperCase()}  `, email: `otro-${randomUUID()}@test.local` },
+      body: { nombre: `Entrenador de prueba ${randomUUID()}`, email: `otro-${randomUUID()}@test.local` },
     })
 
     expect(response.status).toBe(400)
-    const cuerpo = await response.json()
-    expect(cuerpo.error).toMatch(/ya existe/i)
+    expect((await response.json()).error).toBe('El primer apellido es obligatorio')
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   // Bugfix #651: `_` no es comodín — `a_b@…` no es un duplicado de `a.b@…`
@@ -278,7 +289,7 @@ describe('POST /api/entrenadores', () => {
     const email = `comodin_${sufijo}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Comodin_${sufijo}`, email },
+      body: { nombre: `Comodin_${sufijo}`, primerApellido: 'Prueba', email },
     })
 
     const { data: perfil } = await admin.from('usuarios').select('id').eq('email', email).maybeSingle()

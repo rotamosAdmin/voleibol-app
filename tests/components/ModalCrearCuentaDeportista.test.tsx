@@ -7,20 +7,21 @@ import ModalCrearCuentaDeportista from '@/app/admin/personas/deportistas/[id]/Mo
 // una sola vez antes de cerrar; con email, se cierra directamente.
 
 describe('ModalCrearCuentaDeportista', () => {
-  it('solo con usuario: muestra la contraseña temporal y no avisa de la creación hasta cerrar', async () => {
+  // Feature #144: sin campo de usuario — lo genera la app y se muestra aquí.
+  it('sin email: muestra el usuario y la contraseña temporal, y no avisa de la creación hasta cerrar', async () => {
     const usuario = userEvent.setup()
     const onCreada = vi.fn()
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }),
+      json: async () => ({ ok: true, username: 'ana.rui', contrasenaTemporal: 'abcDEF234xyz' }),
     } as Response)
     render(<ModalCrearCuentaDeportista personaId="per-1" onCerrar={vi.fn()} onCreada={onCreada} />)
 
-    await usuario.click(screen.getByRole('button', { name: 'Usuario' }))
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
+    expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    expect(screen.getByText(/Cuenta creada con el usuario ana\.rui\./)).toBeInTheDocument()
     expect(onCreada).not.toHaveBeenCalled()
 
     await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
@@ -36,7 +37,7 @@ describe('ModalCrearCuentaDeportista', () => {
     } as Response)
     render(<ModalCrearCuentaDeportista personaId="per-1" onCerrar={vi.fn()} onCreada={onCreada} />)
 
-    await usuario.type(screen.getByPlaceholderText('ana.ruiz@email.com'), 'ana@email.com')
+    await usuario.type(screen.getByLabelText('Email'), 'ana@email.com')
     await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
 
     await vi.waitFor(() => expect(onCreada).toHaveBeenCalledTimes(1))

@@ -1,30 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { apellidoDeTutor, nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
-
-describe('apellidoDeTutor', () => {
-  it('toma la última palabra del nombre completo', () => {
-    expect(apellidoDeTutor('Marta García López')).toBe('López')
-  })
-
-  it('devuelve el nombre completo si es una sola palabra', () => {
-    expect(apellidoDeTutor('Marta')).toBe('Marta')
-  })
-})
+import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 
 describe('nombreAgregadoFamilia', () => {
-  it('con un tutor, usa solo su apellido', () => {
-    expect(nombreAgregadoFamilia(['Marta García'])).toBe('Familia García')
+  it('un tutor: "Familia" + su primer apellido', () => {
+    expect(nombreAgregadoFamilia(['García'])).toBe('Familia García')
   })
 
-  it('con dos tutores, combina el apellido de cada uno', () => {
-    expect(nombreAgregadoFamilia(['Marta García', 'Antonio López'])).toBe('Familia García López')
+  it('dos tutores: los dos primeros apellidos', () => {
+    expect(nombreAgregadoFamilia(['García', 'López'])).toBe('Familia García López')
   })
 
-  it('con más de dos tutores, usa solo los dos primeros', () => {
-    expect(nombreAgregadoFamilia(['Marta García', 'Antonio López', 'Sonia Ruiz'])).toBe('Familia García López')
+  it('más de dos tutores: solo los dos primeros', () => {
+    expect(nombreAgregadoFamilia(['García', 'López', 'Ruiz'])).toBe('Familia García López')
   })
 
-  it('sin tutores, devuelve un texto de fallback', () => {
+  it('apellido compuesto con partícula: entero (feature #144)', () => {
+    expect(nombreAgregadoFamilia(['de la Fuente'])).toBe('Familia de la Fuente')
+  })
+
+  it('sin tutores', () => {
     expect(nombreAgregadoFamilia([])).toBe('Familia sin tutores')
   })
 })

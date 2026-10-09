@@ -31,8 +31,16 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
 - Login con Google (OAuth 2.0 propio, sin Supabase Auth): vinculación
   automática con una cuenta ya existente cuando coincide el email; no crea
   cuentas nuevas (issue #502)
-- Alta sin email: al invitar a una persona desde Admin se elige método de
-  acceso (email, usuario, o ambos); sin email se crea con una contraseña
+- Nombre de usuario nominal (feature #144): toda cuenta lleva un usuario
+  que calcula la base de datos a partir del nombre y los apellidos
+  (nombre.AAABBB — María Pérez Gómez → `maria.pergom`, José Luis García
+  Rodríguez → `joseluis.garrod`; con número si ya existe: `maria.pergom1`),
+  siempre en minúsculas; ya no se escribe ni se edita a mano, y se
+  recalcula al corregir el nombre o los apellidos. Las cuentas existentes
+  se regeneraron con la migración
+- Alta sin email: al invitar a una persona desde Admin el email es
+  opcional (antes de la feature #144 se elegía método de acceso: email,
+  usuario o ambos); sin email se crea con una contraseña
   temporal aleatoria (feature #647; antes, la fija `PASSWORD`) que quien da
   el alta ve una sola vez, con botón de copiar, y cambio obligatorio en el
   primer login (`/cambiar-contrasena-inicial`, issue #502), que no admite
@@ -1524,25 +1532,32 @@ Familias:
   "+ Nueva familia"), reutilizando los flujos de invitación ya existentes
   (`POST /api/entrenadores`, `/api/deportistas`, `/api/familias` —
   invitación de familia vincula en el mismo alta uno o varios deportistas ya
-  existentes). Desde la issue #502: cada alta elige método de acceso
-  (`SelectorMetodoAutenticacion`) — email (invitación por email, como
-  antes), usuario/contraseña (sin email, contraseña temporal aleatoria
+  existentes). Feature #144: nombre, primer apellido (obligatorio) y
+  segundo apellido (opcional) por separado (`CamposNombreApellidos`), sin
+  exigir que el nombre sea único; el email es opcional (`CampoEmailCuenta`,
+  sustituye al selector de método de acceso de la issue #502) y el nombre
+  de usuario no se pide: lo genera la app y se muestra al guardar. Con
+  email, invitación por email; sin email, contraseña temporal aleatoria
   forzada a cambiar en el primer login, mostrada una vez al guardar con
-  `ContrasenaTemporalGenerada` — en el propio formulario de alta, y en
-  "Añadir tutor" y "Crear cuenta" del deportista antes de cerrar, feature
-  #647) o ambos
+  `ContrasenaTemporalGenerada` junto con el usuario — en el propio
+  formulario de alta, y en "Añadir tutor" y "Crear cuenta" del deportista
+  antes de cerrar (feature #647)
 - Alta masiva de deportistas por CSV (feature #637, épica #498): botón
   "Importar CSV" en la pestaña Deportistas → `/admin/personas/importar`,
   mismo patrón que la importación de horarios (columnas, plantilla de
   ejemplo descargable sin validaciones, resultado fila a fila con
-  `ResultadoImportacionCSV`). Columnas `nombre;fecha_nacimiento;mayor_de_14;
-  email;usuario;equipo;dorsal;posicion_principal;otras_posiciones;capitania`
-  (`capitania` opcional desde la feature #640: un CSV sin ella sigue siendo
-  válido; capitán/capitana/C o subcapitán/subcapitana/SC, solo con equipo;
+  `ResultadoImportacionCSV`). Columnas `nombre;apellido1;apellido2;
+  fecha_nacimiento;mayor_de_14;email;crear_cuenta;equipo;dorsal;
+  posicion_principal;otras_posiciones;capitania` (feature #144: nombre y
+  apellidos por separado y sin la columna `usuario`; `apellido2` y
+  `crear_cuenta` opcionales; `capitania` opcional desde la feature #640:
+  un CSV sin ella sigue siendo válido; capitán/capitana/C o subcapitán/subcapitana/SC, solo con equipo;
   si el cargo ya está ocupado — también por una fila anterior del mismo
   archivo — la fila da error, no se transfiere) — solo
-  el nombre es obligatorio; email y/o usuario crean la cuenta (con email,
-  invitación; solo con usuario, la contraseña temporal de la cuenta aparece
+  el nombre y `apellido1` son obligatorios; el email o "sí" en
+  `crear_cuenta` crean la cuenta, con usuario nominal que aparece en el
+  resultado de la fila (con email, invitación; sin él, la contraseña
+  temporal de la cuenta aparece
   en su fila del resultado, una sola vez, con aviso de copiarla — feature
   #647); el equipo se busca por nombre (único) y no puede ser de una
   temporada cerrada; dorsal y posiciones solo con equipo; las posiciones
@@ -1557,7 +1572,9 @@ Familias:
   cuenta, con estado "Sin cuenta" y sin acciones de acceso. La ficha permite
   editar la fecha de nacimiento (opcional; sin ella, "Ha cumplido 14 años",
   feature #622) y, si ya tiene 14 años, "Crear cuenta"
-- Editar nombre/email de login/nombre de usuario/teléfono/DNI (enmascarado
+- Editar nombre y apellidos (feature #144; el nombre de usuario se ve
+  pero no se edita — se recalcula al cambiarlos)/email de login (opcional:
+  la cuenta siempre tiene usuario)/teléfono/DNI (enmascarado
   fuera del modal de edición, feature #581)/email de
   contacto/dirección (la subida de foto de perfil de la issue #280 se
   retiró en la techdebt #574 por minimización de datos — los avatares de
@@ -1569,8 +1586,8 @@ Familias:
   contraseña temporal (`ModalContrasenaTemporal`), para Entrenadores y
   Deportistas. El email de login (`usuarios.email`) y el de contacto
   (`personas.email`) son campos distintos: el de login es único (valida
-  duplicados) pero, desde la #502, ya no obligatorio por sí solo — la cuenta
-  necesita al menos email o nombre de usuario; el de contacto es opcional
+  duplicados) pero opcional — la cuenta siempre tiene usuario (feature
+  #144); el de contacto, también opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `incidencias.reportado_por`) — Deportistas muestra "—", sin relación
   incidencia↔deportista todavía
@@ -1581,7 +1598,9 @@ Familias:
   ficha dedicada — el lápiz ya no abre ningún modal en ninguna pestaña
 - Familias: fila agrupada por unidad familiar (issue #303, F-005.4), no una
   por tutor — columnas Familia (nombre agregado "Familia
-  &lt;apellidos de los tutores&gt;", ver `lib/familia/nombreFamilia.ts`),
+  &lt;primer apellido de los tutores&gt;", ver `lib/familia/nombreFamilia.ts`
+  — desde la feature #144, `personas.primer_apellido`; antes, la última
+  palabra del nombre),
   Hijos, Equipos, Contacto principal, Estado. Activar/desactivar
   (`alternarActivoFamilia`) alterna `familias.activo` **y en cascada**
   `usuarios.activo` de todos sus tutores en la misma transacción — no hay

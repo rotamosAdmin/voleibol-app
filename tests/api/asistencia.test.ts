@@ -107,7 +107,7 @@ describe('POST /api/deportistas/asistencia — el tutor responde por un hijo (fe
 
     const { data: hijo } = await admin
       .from('personas')
-      .insert({ nombre: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
+      .insert({ primer_apellido: '', nombre_pila: `Hijo de prueba ${randomUUID()}`, fecha_nacimiento: '2016-05-01' })
       .select('id')
       .single()
     limpieza.persona(hijo!.id)

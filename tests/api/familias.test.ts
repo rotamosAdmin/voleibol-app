@@ -53,7 +53,7 @@ describe('POST /api/familias', () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
       body: {
-        nombre: `Familia de prueba ${randomUUID()}`,
+        nombre: `Familia de prueba ${randomUUID()}`, primerApellido: 'Prueba',
         email,
         deportistaIds: [personaA!.persona_id, personaB!.persona_id],
       },
@@ -94,15 +94,16 @@ describe('POST /api/familias', () => {
   })
 
   // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
-  it('tutor solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+  it('tutor sin email: crea la cuenta con usuario nominal (feature #144) con una contraseña temporal aleatoria y la devuelve una vez', async () => {
     const hijoId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijo } = await admin.from('usuarios').select('persona_id').eq('id', hijoId).single()
-    const username = `fam${randomUUID().slice(0, 8)}`
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Familia de prueba ${randomUUID()}`, metodo: 'usuario', username, deportistaIds: [hijo!.persona_id] },
+      body: { nombre: `Familia de prueba ${randomUUID()}`, primerApellido: 'Prueba', deportistaIds: [hijo!.persona_id] },
     })
+    const { username } = await response.clone().json()
+    expect(username).toMatch(/\.pru\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
       .select('id, persona_id, password_hash, debe_cambiar_contrasena')
@@ -125,7 +126,7 @@ describe('POST /api/familias', () => {
   it('sin ningún deportista seleccionado no se puede invitar', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [] },
+      body: { nombre: 'Familia de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [] },
     })
 
     expect(response.status).toBe(400)
@@ -137,7 +138,7 @@ describe('POST /api/familias', () => {
   it('un deportistaId que no corresponde a un deportista real es rechazado', async () => {
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
+      body: { nombre: 'Familia de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
     })
 
     expect(response.status).toBe(400)
@@ -152,7 +153,7 @@ describe('POST /api/familias', () => {
 
     const response = await peticionComo('entrenadorPrincipal', POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [persona!.persona_id] },
+      body: { nombre: 'Familia de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [persona!.persona_id] },
     })
 
     expect(response.status).toBe(403)
@@ -162,7 +163,7 @@ describe('POST /api/familias', () => {
   it('sin sesión no se puede invitar', async () => {
     const response = await peticionSinSesion(POST, {
       method: 'POST',
-      body: { nombre: 'Familia de prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
+      body: { nombre: 'Familia de prueba', primerApellido: 'Prueba', email: `otro-${randomUUID()}@test.local`, deportistaIds: [randomUUID()] },
     })
 
     expect(response.status).toBe(401)
@@ -175,7 +176,7 @@ describe('POST /api/familias', () => {
     const email = `flujo-familia-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: `Familia de prueba ${randomUUID()}`, email, deportistaIds: [persona!.persona_id] },
+      body: { nombre: `Familia de prueba ${randomUUID()}`, primerApellido: 'Prueba', email, deportistaIds: [persona!.persona_id] },
     })
     expect(response.status).toBe(200)
 
@@ -233,7 +234,7 @@ describe('POST /api/familias', () => {
 
     const personaSinUsuarioId = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ id: string }>(
-        'insert into personas (nombre, club_id) values ($1, club_unico_id()) returning id',
+        `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
         [`Sin usuario ${randomUUID()}`]
       )
       return rows[0].id
@@ -282,7 +283,7 @@ describe('POST /api/familias', () => {
 
     const response = await peticionComo('admin', POST, {
       method: 'POST',
-      body: { nombre: 'Cualquiera', email: emailAdmin, deportistaIds: [hijoPersona!.persona_id] },
+      body: { nombre: 'Cualquiera', primerApellido: 'Prueba', email: emailAdmin, deportistaIds: [hijoPersona!.persona_id] },
     })
 
     expect(response.status).toBe(400)
