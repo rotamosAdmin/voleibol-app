@@ -16,6 +16,10 @@ import {
   obtenerPabellonesConCanchas,
   mapaNombresEntrenadores,
   entradasRecurrentesDelDia,
+  type CanchaCuadrante,
+  type EntradaRecurrenteConAcciones,
+  type FilaPartidoCuadrante,
+  type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
 import WeekGrid from '@/components/ui/WeekGrid'
@@ -26,8 +30,74 @@ import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
+import type { ObjetivoCancelacion } from './actions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
+
+/*
+ * Techdebt #697: tipos de los partidos y de las entradas que monta esta
+ * pantalla. `fecha_hora` llega como texto (`lib/db/pool.ts` no convierte
+ * timestamptz).
+ */
+
+type Partido = {
+  id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  jornada: string | null
+  competicion: string | null
+  estado: string
+  entrenador_id: string | null
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipos: { nombre: string; tipo_liga: string | null; categoria: string | null }
+  canchas: CanchaCuadrante
+}
+
+type EntradaPuntual = {
+  id: string
+  sesionId: string
+  estadoSesion: string
+  hora: string
+  inicioMinutos: number
+  finMinutos: number
+  duracionMin: number
+  duracionMinutosEmail: number
+  fechaHoraISO: string
+  tipo: 'puntual'
+  cancelada: boolean
+  motivoCancelacion: string | null
+  huecoLibre: boolean | undefined
+  equipo: {
+    nombre: string
+    tipo_liga: string | null
+    categoria: string | null
+    entrenador_principal_id: string | null
+    entrenador_secundario_id: string | null
+  }
+  entrenadorId: string | null
+  entrenadorNombre: string | null
+  entrenadorRol: ReturnType<typeof rolEntrenadorEquipo>
+  cancha: CanchaCuadrante
+}
+
+type EntradaPartido = {
+  id: string
+  hora: string
+  inicioMinutos: number
+  finMinutos: number
+  duracionMin: number
+  tipo: 'partido'
+  equipo: Partido['equipos']
+  rival: string
+  esLocal: boolean
+  lugar: string | null
+  estado: string
+  entrenadorId: string | null
+  entrenadorNombre: string | null
+  cancha: CanchaCuadrante
+}
 
 export default async function PaginaCuadranteEntrenador({
   searchParams,
@@ -70,7 +140,7 @@ export default async function PaginaCuadranteEntrenador({
     huecoLibrePorSesion,
     huecoLibrePorOcurrencia,
   } = await conTransaccion(async (client) => {
-    const { rows: puntuales } = await client.query(
+    const { rows: puntuales } = await client.query<FilaPuntualCuadrante>(
       'select * from cuadrante_entrenamientos_puntuales($1, $2)',
       [inicioSemana, finSemana]
     )
@@ -94,7 +164,7 @@ export default async function PaginaCuadranteEntrenador({
     // restricción no corresponde en esta pantalla — sigue viva para
     // "Tus partidos" (issue #347, app/entrenador/partido/page.tsx), donde sí
     // aplica. conTransaccion no hereda RLS (techdebt #171).
-    const { rows: partidosRows } = await client.query(
+    const { rows: partidosRows } = await client.query<FilaPartidoCuadrante>(
       `select
          pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, coalesce(pa.entrenador_real_id, pa.entrenador_id) as entrenador_id,
          e.fecha_hora, e.duracion_minutos,
@@ -109,7 +179,7 @@ export default async function PaginaCuadranteEntrenador({
          and not pa.fecha_por_confirmar`,
       [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
     )
-    const partidos = partidosRows.map((p: any) => ({
+    const partidos: Partido[] = partidosRows.map((p) => ({
       id: p.id,
       rival: p.rival,
       es_local: p.es_local,
@@ -141,18 +211,18 @@ export default async function PaginaCuadranteEntrenador({
     // concreto — dos conceptos distintos que pueden divergir, ver
     // "Entrenador temporal" en app/entrenador/page.tsx).
     const idsEntrenadores = [
-      ...(horarios ?? []).flatMap((h: any) => [
+      ...horarios.flatMap((h) => [
         h.equipos?.entrenador_principal_id,
         h.equipos?.entrenador_secundario_id,
         h.entrenador_habitual_id,
       ]),
-      ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-      ...puntuales.flatMap((p: any) => [
+      ...sesionesMaterializadas.map((s) => s.entrenador_real_id),
+      ...puntuales.flatMap((p) => [
         p.equipo_entrenador_principal_id,
         p.equipo_entrenador_secundario_id,
         p.entrenador_real_id,
       ]),
-      ...partidos.map((p: any) => p.entrenador_id),
+      ...partidos.map((p) => p.entrenador_id),
     ]
     const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
 
@@ -162,8 +232,8 @@ export default async function PaginaCuadranteEntrenador({
     // fila al renderizar. Secuencial (no Promise.all): una única conexión
     // `pg` no admite consultas concurrentes sobre el mismo `client`.
     const idsCanceladosMaterializados = [
-      ...(sesionesMaterializadas ?? []).filter((s: any) => s.estado === 'cancelada').map((s: any) => s.id),
-      ...puntuales.filter((p: any) => p.estado === 'cancelada').map((p: any) => p.id),
+      ...sesionesMaterializadas.filter((s) => s.estado === 'cancelada').map((s) => s.id),
+      ...puntuales.filter((p) => p.estado === 'cancelada').map((p) => p.id),
     ]
     const huecoLibrePorSesion = new Map<string, boolean>()
     for (const id of idsCanceladosMaterializados) {
@@ -175,13 +245,13 @@ export default async function PaginaCuadranteEntrenador({
     }
 
     const huecoLibrePorOcurrencia = new Map<string, boolean>()
-    for (const o of ocurrenciasCanceladas ?? []) {
-      const horario = (horarios ?? []).find((h: any) => h.id === o.horario_planificado_id)
+    for (const o of ocurrenciasCanceladas) {
+      const horario = horarios.find((h) => h.id === o.horario_planificado_id)
       if (!horario) continue
       const fechaHoraISO = construirFechaHora(o.fecha, horario.hora_inicio.slice(0, 5))
       const { rows: conflictos } = await client.query(
         'select * from comprobar_conflicto_horario($1, $2, $3)',
-        [(horario.canchas as any)?.id, fechaHoraISO, horario.duracion_minutos ?? 90]
+        [horario.canchas.id, fechaHoraISO, horario.duracion_minutos ?? 90]
       )
       huecoLibrePorOcurrencia.set(`${o.horario_planificado_id}_${o.fecha}`, conflictos.length === 0)
     }
@@ -195,62 +265,62 @@ export default async function PaginaCuadranteEntrenador({
   const pabellonesFiltro = ordenarPabellonesConCanchas(pabellonesFiltroSinOrdenar)
 
   const motivoOcurrenciaPorClave = new Map(
-    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
+    ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
   const sesionesPorOcurrencia = new Map(
-    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
   )
 
-  const puntualesPorFecha = new Map<string, any[]>()
-  for (const s of puntuales ?? []) {
-    const fecha = (s as any).fecha_hora.slice(0, 10)
+  const puntualesPorFecha = new Map<string, EntradaPuntual[]>()
+  for (const s of puntuales) {
+    const fecha = s.fecha_hora.slice(0, 10)
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
-    const cancelada = (s as any).estado === 'cancelada'
+    const cancelada = s.estado === 'cancelada'
     const equipoParaRol = {
-      entrenador_principal_id: (s as any).equipo_entrenador_principal_id ?? null,
-      entrenador_secundario_id: (s as any).equipo_entrenador_secundario_id ?? null,
+      entrenador_principal_id: s.equipo_entrenador_principal_id ?? null,
+      entrenador_secundario_id: s.equipo_entrenador_secundario_id ?? null,
     }
-    const entrenadorId = (s as any).entrenador_real_id ?? null
-    const inicio = new Date((s as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-    const duracionMin = (s as any).duracion_minutos ?? 90
+    const entrenadorId = s.entrenador_real_id ?? null
+    const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,
       sesionId: s.id,
-      estadoSesion: (s as any).estado,
+      estadoSesion: s.estado,
       hora: `${inicio}–${fin}`,
       inicioMinutos: aMinutos(inicio),
       finMinutos: aMinutos(inicio) + duracionMin,
       duracionMin,
       duracionMinutosEmail: duracionMin,
-      fechaHoraISO: (s as any).fecha_hora,
-      tipo: 'puntual' as const,
+      fechaHoraISO: s.fecha_hora,
+      tipo: 'puntual',
       cancelada,
-      motivoCancelacion: (s as any).motivo_cancelacion,
+      motivoCancelacion: s.motivo_cancelacion,
       huecoLibre: cancelada ? huecoLibrePorSesion.get(s.id) : undefined,
       equipo: {
-        nombre: (s as any).equipo_nombre,
-        tipo_liga: (s as any).equipo_tipo_liga,
-        categoria: (s as any).equipo_categoria,
+        nombre: s.equipo_nombre,
+        tipo_liga: s.equipo_tipo_liga,
+        categoria: s.equipo_categoria,
         ...equipoParaRol,
       },
       entrenadorId,
-      entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
+      entrenadorNombre: entrenadorId ? nombrePorEntrenadorId.get(entrenadorId) ?? null : null,
       entrenadorRol: rolEntrenadorEquipo(entrenadorId, equipoParaRol),
-      cancha: { id: (s as any).cancha_id, nombre: (s as any).cancha_nombre, pabellones: { id: (s as any).pabellon_id, nombre: (s as any).pabellon_nombre } },
+      cancha: { id: s.cancha_id, nombre: s.cancha_nombre, pabellones: { id: s.pabellon_id, nombre: s.pabellon_nombre } },
     })
   }
 
   // Partidos agrupados por fecha (YYYY-MM-DD) — issue #348. La duración es
   // siempre una estimación (ver lib/duracionPartido.ts): un partido no
   // guarda `eventos.duracion_minutos`.
-  const partidosPorFecha = new Map<string, any[]>()
-  for (const p of partidos ?? []) {
-    const fecha = (p as any).fecha_hora.slice(0, 10)
+  const partidosPorFecha = new Map<string, EntradaPartido[]>()
+  for (const p of partidos) {
+    const fecha = p.fecha_hora.slice(0, 10)
     if (!partidosPorFecha.has(fecha)) partidosPorFecha.set(fecha, [])
-    const entrenadorId = (p as any).entrenador_id ?? null
-    const inicio = new Date((p as any).fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-    const duracionMin = (p as any).duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
+    const entrenadorId = p.entrenador_id ?? null
+    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = p.duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     partidosPorFecha.get(fecha)!.push({
       id: p.id,
@@ -258,20 +328,20 @@ export default async function PaginaCuadranteEntrenador({
       inicioMinutos: aMinutos(inicio),
       finMinutos: aMinutos(inicio) + duracionMin,
       duracionMin,
-      tipo: 'partido' as const,
-      equipo: (p as any).equipos,
-      rival: (p as any).rival,
-      esLocal: (p as any).es_local,
-      lugar: (p as any).lugar,
-      estado: (p as any).estado,
+      tipo: 'partido',
+      equipo: p.equipos,
+      rival: p.rival,
+      esLocal: p.es_local,
+      lugar: p.lugar,
+      estado: p.estado,
       entrenadorId,
-      entrenadorNombre: nombrePorEntrenadorId.get(entrenadorId) ?? null,
-      cancha: (p as any).canchas,
+      entrenadorNombre: entrenadorId ? nombrePorEntrenadorId.get(entrenadorId) ?? null : null,
+      cancha: p.canchas,
     })
   }
 
   function entradasDelDia(fecha: string) {
-    const recurrentesDelDia = entradasRecurrentesDelDia(fecha, horarios ?? [], {
+    const recurrentesDelDia = entradasRecurrentesDelDia(fecha, horarios, {
       sesionesPorOcurrencia,
       motivoOcurrenciaPorClave,
       nombrePorEntrenadorId,
@@ -280,13 +350,13 @@ export default async function PaginaCuadranteEntrenador({
       paraAcciones: true,
     })
 
-    const todas = [
+    const todas: (EntradaRecurrenteConAcciones | EntradaPuntual | EntradaPartido)[] = [
       ...recurrentesDelDia,
       ...(puntualesPorFecha.get(fecha) ?? []),
       ...(mostrarPartidos ? partidosPorFecha.get(fecha) ?? [] : []),
     ]
 
-    return todas.filter((e: any) => {
+    return todas.filter((e) => {
       if (pabellonFiltro && e.cancha?.pabellones?.id !== pabellonFiltro) return false
       if (canchaFiltro && e.cancha?.id !== canchaFiltro) return false
       if (entrenadorFiltro && e.entrenadorId !== entrenadorFiltro) return false
@@ -298,6 +368,49 @@ export default async function PaginaCuadranteEntrenador({
   const rangoTexto =
     `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
     ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+
+  // Cancelar/deshacer de un entrenamiento (recurrente o puntual); un partido
+  // no tiene acciones aquí.
+  function accionesEntrenamiento(e: EntradaRecurrenteConAcciones | EntradaPuntual) {
+    // Bugfix #146: un entrenamiento terminado se queda como esté — ni
+    // cancelar ni deshacer.
+    const puedeActuar =
+      !entrenamientoTerminado(e.fechaHoraISO, e.duracionMinutosEmail) &&
+      (usuarioId === e.equipo?.entrenador_principal_id ||
+        usuarioId === e.equipo?.entrenador_secundario_id ||
+        usuarioId === e.entrenadorId)
+    if (!puedeActuar) return undefined
+
+    const contexto = {
+      equipoNombre: e.equipo?.nombre ?? '—',
+      pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
+      canchaNombre: e.cancha?.nombre ?? null,
+      fechaHora: e.fechaHoraISO,
+      duracionMinutos: e.duracionMinutosEmail ?? null,
+    }
+    // Un puntual siempre tiene sesión; un recurrente, solo si ya se materializó.
+    const objetivo: ObjetivoCancelacion =
+      e.tipo === 'puntual'
+        ? { modo: 'sesion', sesionId: e.sesionId }
+        : e.sesionId
+          ? { modo: 'sesion', sesionId: e.sesionId }
+          : { modo: 'ocurrencia', horarioId: e.horarioId, fecha: e.fecha }
+    const objetivoPareja = e.tipo === 'recurrente' ? e.objetivoPareja : null
+
+    return e.cancelada ? (
+      e.huecoLibre ? (
+        <BotonDeshacerCuadrante objetivo={objetivo} objetivoPareja={objetivoPareja} contexto={contexto} />
+      ) : (
+        <span title="Hueco ocupado" aria-label="Hueco ocupado" className="shrink-0 text-text-secondary">
+          <Lock size={14} aria-hidden="true" />
+        </span>
+      )
+    ) : (
+      e.estadoSesion !== 'finalizada' && (
+        <BotonCancelarCuadrante objetivo={objetivo} objetivoPareja={objetivoPareja} contexto={contexto} />
+      )
+    )
+  }
 
   const dias = diasDeLaSemana.map((fecha) => {
     const entradas = entradasDelDia(fecha)
@@ -311,25 +424,6 @@ export default async function PaginaCuadranteEntrenador({
       etiqueta: <EtiquetaDiaCuadrante fecha={fecha} esHoy={esHoy} />,
       eventos: entradas.map((e) => {
         const esPartido = e.tipo === 'partido'
-        // Bugfix #146: un entrenamiento terminado se queda como esté — ni
-        // cancelar ni deshacer.
-        const puedeActuar =
-          !esPartido &&
-          !entrenamientoTerminado(e.fechaHoraISO, e.duracionMinutosEmail) &&
-          (usuarioId === e.equipo?.entrenador_principal_id ||
-            usuarioId === e.equipo?.entrenador_secundario_id ||
-            usuarioId === e.entrenadorId)
-        const contexto = {
-          equipoNombre: e.equipo?.nombre ?? '—',
-          pabellonNombre: e.cancha?.pabellones?.nombre ?? null,
-          canchaNombre: e.cancha?.nombre ?? null,
-          fechaHora: e.fechaHoraISO,
-          duracionMinutos: e.duracionMinutosEmail ?? null,
-        }
-        const objetivo =
-          e.tipo === 'puntual' || e.sesionId
-            ? ({ modo: 'sesion' as const, sesionId: e.sesionId })
-            : ({ modo: 'ocurrencia' as const, horarioId: e.horarioId, fecha: e.fecha })
         const colorLiga = coloresTipoLiga(e.equipo?.tipo_liga ?? null)
 
         return {
@@ -346,7 +440,7 @@ export default async function PaginaCuadranteEntrenador({
                   ? textoLugarPartido({ esLocal: e.esLocal, pabellonNombre: e.cancha?.pabellones?.nombre, canchaNombre: e.cancha?.nombre, lugar: e.lugar })
                   : e.cancha?.pabellones?.nombre ?? null
               }
-              canchaNombre={esPartido ? null : e.canchaNombre ?? e.cancha?.nombre ?? null}
+              canchaNombre={e.tipo === 'recurrente' ? e.canchaNombre ?? e.cancha?.nombre ?? null : esPartido ? null : e.cancha?.nombre ?? null}
               colorFondo={colorLiga.fondo}
               colorBorde={colorLiga.borde}
               entrenadorEtiqueta={
@@ -359,23 +453,7 @@ export default async function PaginaCuadranteEntrenador({
               esPuntual={e.tipo === 'puntual'}
               cancelada={esPartido ? e.estado === 'cancelado' : e.cancelada}
               motivoCancelacion={!esPartido && e.cancelada ? etiquetaMotivoCancelacion(e.motivoCancelacion) : null}
-              acciones={
-                puedeActuar ? (
-                  e.cancelada ? (
-                    e.huecoLibre ? (
-                      <BotonDeshacerCuadrante objetivo={objetivo} objetivoPareja={e.objetivoPareja ?? null} contexto={contexto} />
-                    ) : (
-                      <span title="Hueco ocupado" aria-label="Hueco ocupado" className="shrink-0 text-text-secondary">
-                        <Lock size={14} aria-hidden="true" />
-                      </span>
-                    )
-                  ) : (
-                    e.estadoSesion !== 'finalizada' && (
-                      <BotonCancelarCuadrante objetivo={objetivo} objetivoPareja={e.objetivoPareja ?? null} contexto={contexto} />
-                    )
-                  )
-                ) : undefined
-              }
+              acciones={e.tipo === 'partido' ? undefined : accionesEntrenamiento(e)}
             />
           ),
         }
