@@ -42,6 +42,27 @@ export type ProximoEntrenamientoDeportista = {
   respuestaActual: { estado: 'confirmado' | 'rechazado'; motivo: string | null } | null
 }
 
+/**
+ * Fila de un entrenamiento puntual (sesión sin horario planificado) con su
+ * equipo y su cancha/pabellón — techdebt #697. También la usa
+ * `lib/calendario/obtenerEventosSemanaEquipos.ts`, que lanza la misma
+ * consulta. `fecha_hora` llega como texto (`lib/db/pool.ts`).
+ */
+export type FilaSesionPuntual = {
+  id: string
+  evento_id: string
+  estado: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_id: string
+  equipo_nombre: string
+  // left join: nulos si el evento no tuviera cancha.
+  cancha_nombre: string | null
+  pabellon_id: string | null
+  pabellon_nombre: string | null
+  pabellon_direccion: string | null
+}
+
 const SEMANAS_VENTANA = 6
 
 /**
@@ -82,7 +103,7 @@ export async function obtenerProximoEntrenamientoDeportista(
       finSemana: finVentana,
     })
 
-    const { rows: puntuales } = await client.query(
+    const { rows: puntuales } = await client.query<FilaSesionPuntual>(
       `select
          s.id, s.evento_id, s.estado, e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre,
@@ -102,10 +123,10 @@ export async function obtenerProximoEntrenamientoDeportista(
   }, usuarioId)
 
   const motivoOcurrenciaPorClave = new Map(
-    ocurrenciasCanceladas.map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
+    ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
   const sesionesPorOcurrencia = new Map(
-    sesionesMaterializadas.map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
   )
 
   const diasDeLaVentana = Array.from({ length: SEMANAS_VENTANA * 7 }, (_, i) => sumarDias(hoy, i))
@@ -116,8 +137,8 @@ export async function obtenerProximoEntrenamientoDeportista(
       motivoOcurrenciaPorClave,
       nombrePorEntrenadorId: new Map(),
     })
-      .filter((e: any) => !e.cancelada)
-      .map((e: any) => {
+      .filter((e) => !e.cancelada)
+      .map((e) => {
         const [horaInicio, horaFin] = e.hora.split('–')
         return {
           fechaHoraISO: construirFechaHora(fecha, horaInicio),
@@ -138,8 +159,8 @@ export async function obtenerProximoEntrenamientoDeportista(
   )
 
   const candidatosPuntuales = puntuales
-    .filter((s: any) => s.estado !== 'cancelada')
-    .map((s: any) => {
+    .filter((s) => s.estado !== 'cancelada')
+    .map((s) => {
       const horaInicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
       const duracionMin = s.duracion_minutos ?? 90
       const finMinutos = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
@@ -200,7 +221,7 @@ async function obtenerRespuestaActual(
   if (!eventoId || !usuarioId) return null
 
   return conTransaccion(async (client) => {
-    const { rows } = await client.query(
+    const { rows } = await client.query<{ estado: 'pendiente' | 'confirmado' | 'rechazado'; motivo: string | null }>(
       `select estado, motivo
          from asistencias_evento
         where evento_id = $1 and deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))`,

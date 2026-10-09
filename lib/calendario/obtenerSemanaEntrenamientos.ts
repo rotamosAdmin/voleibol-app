@@ -13,6 +13,7 @@ import {
   obtenerHorariosYEstadoReal,
   mapaNombresEntrenadores,
   entradasRecurrentesDelDia,
+  type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
 
 export { lunesDeLaSemana }
@@ -88,11 +89,11 @@ export async function obtenerSemanaEntrenamientos(
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
   const { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, nombrePorEntrenadorId } = await conTransaccion(async (client) => {
-    const { rows: puntualesSinFiltrar } = await client.query(
+    const { rows: puntualesSinFiltrar } = await client.query<FilaPuntualCuadrante>(
       'select * from cuadrante_entrenamientos_puntuales($1, $2)',
       [inicioSemana, finSemana]
     )
-    const puntuales = puntualesSinFiltrar.filter((p: any) => equipoIds.includes(p.equipo_id))
+    const puntuales = puntualesSinFiltrar.filter((p) => equipoIds.includes(p.equipo_id))
 
     const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
       equipoIds,
@@ -123,13 +124,13 @@ export async function obtenerSemanaEntrenamientos(
     )
 
     const idsEntrenadores = [
-      ...(horarios ?? []).flatMap((h: any) => [
+      ...horarios.flatMap((h) => [
         h.equipos?.entrenador_principal_id,
         h.equipos?.entrenador_secundario_id,
         h.entrenador_habitual_id,
       ]),
-      ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
-      ...puntuales.flatMap((p: any) => [p.equipo_entrenador_principal_id, p.equipo_entrenador_secundario_id, p.entrenador_real_id]),
+      ...sesionesMaterializadas.map((s) => s.entrenador_real_id),
+      ...puntuales.flatMap((p) => [p.equipo_entrenador_principal_id, p.equipo_entrenador_secundario_id, p.entrenador_real_id]),
       ...partidos.map((p) => p.entrenador_id),
     ]
     const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
@@ -138,13 +139,13 @@ export async function obtenerSemanaEntrenamientos(
   }, usuarioId)
 
   const motivoOcurrenciaPorClave = new Map(
-    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
+    ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
   const sesionesPorOcurrencia = new Map(
-    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
   )
 
-  const puntualesPorFecha = new Map<string, any[]>()
+  const puntualesPorFecha = new Map<string, EventoSemana[]>()
   for (const s of puntuales) {
     // fecha_hora llega como texto en UTC (lib/db/pool.ts no parsea
     // TIMESTAMPTZ) — slice(0, 10) daría el día de calendario en UTC, no en
@@ -161,7 +162,7 @@ export async function obtenerSemanaEntrenamientos(
     const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
-    const entrenadorNombre = nombrePorEntrenadorId.get(entrenadorId) ?? null
+    const entrenadorNombre = entrenadorId ? nombrePorEntrenadorId.get(entrenadorId) ?? null : null
     const entrenadorRol = rolEntrenadorEquipo(entrenadorId, equipoParaRol)
     const colorLiga = coloresTipoLiga(s.equipo_tipo_liga ?? null)
     puntualesPorFecha.get(fecha)!.push({
@@ -216,11 +217,11 @@ export async function obtenerSemanaEntrenamientos(
   }
 
   const dias: DiaSemana[] = diasDeLaSemana.map((fecha) => {
-    const recurrentes = entradasRecurrentesDelDia(fecha, horarios ?? [], {
+    const recurrentes = entradasRecurrentesDelDia(fecha, horarios, {
       sesionesPorOcurrencia,
       motivoOcurrenciaPorClave,
       nombrePorEntrenadorId,
-    }).map((e: any) => {
+    }).map((e): EventoSemana => {
       const colorLiga = coloresTipoLiga(e.equipo?.tipo_liga ?? null)
       return {
         id: `recurrente-${e.id}`,

@@ -1,7 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia } from './construirSemanaCuadrante'
-import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
+import type { FilaSesionPuntual, ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
 
@@ -16,6 +16,33 @@ export type EventosSemanaEquipos = {
   entrenamientosPorFecha: Map<string, EntrenamientoSemana[]>
   /** Mismo criterio que `entrenamientosPorFecha`, para los partidos. */
   partidosPorFecha: Map<string, PartidoSemana[]>
+}
+
+/** Fila de la consulta de partidos de la semana (techdebt #697). */
+type FilaPartidoSemanaEquipos = {
+  id: string
+  evento_id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  direccion: string | null
+  estado: string
+  jornada: string | null
+  origen: string
+  club_id_externo: string | null
+  rival_club_id_externo: string | null
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_nombre: string
+  tipo_liga: string | null
+  categoria: string | null
+  // left joins: nulos sin competición enlazada o sin cancha.
+  competicion_grupo: string | null
+  tipo_competicion: string | null
+  proveedor_code: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  pabellon_direccion: string | null
 }
 
 /**
@@ -66,7 +93,7 @@ export async function obtenerEventosSemanaEquipos(
       finSemana,
     })
 
-    const { rows: puntuales } = await client.query(
+    const { rows: puntuales } = await client.query<FilaSesionPuntual>(
       `select
          s.id, s.evento_id, s.estado, e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre,
@@ -82,7 +109,7 @@ export async function obtenerEventosSemanaEquipos(
       [equipoIds, inicioVentanaHora, finVentanaHora]
     )
 
-    const { rows: partidosFilas } = await client.query(
+    const { rows: partidosFilas } = await client.query<FilaPartidoSemanaEquipos>(
       `select
          p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
          p.origen, p.club_id_externo, p.rival_club_id_externo,
@@ -116,10 +143,10 @@ export async function obtenerEventosSemanaEquipos(
   }, usuarioId)
 
   const motivoOcurrenciaPorClave = new Map(
-    (ocurrenciasCanceladas ?? []).map((o: any) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo])
+    ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
   const sesionesPorOcurrencia = new Map(
-    (sesionesMaterializadas ?? []).map((s: any) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s])
+    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
   )
 
   const agregar = (fecha: string, c: EntrenamientoSemana) => {
@@ -127,11 +154,11 @@ export async function obtenerEventosSemanaEquipos(
   }
 
   for (const fecha of diasDeLaSemana) {
-    for (const e of entradasRecurrentesDelDia(fecha, horarios ?? [], {
+    for (const e of entradasRecurrentesDelDia(fecha, horarios, {
       sesionesPorOcurrencia,
       motivoOcurrenciaPorClave,
       nombrePorEntrenadorId: new Map(),
-    }) as any[]) {
+    })) {
       const [horaInicio, horaFin] = e.hora.split('–')
       agregar(fecha, {
         fecha,
