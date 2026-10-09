@@ -32,7 +32,7 @@ const PROPS_BASE: Props = {
   nombreUbicacion: 'Benlliure · Pista 1',
   nombreEntrenador: 'Marta Ruiz',
   etiquetaTexto: 'Pendiente',
-  etiquetaClase: 'bg-blue-50 text-blue-700',
+  etiquetaClase: 'bg-info/10 text-info',
   balonesPerdidos: 0,
   incidenciasAbiertas: 0,
 }

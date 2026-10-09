@@ -42,33 +42,33 @@ export default function FormularioCierre({ titulo, alConfirmar, onExito, onCerra
     <Modal titulo={titulo} onCerrar={onCerrar}>
       <div className="space-y-3">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Motivo del cierre</label>
+          <label className="block text-xs font-medium text-text-secondary mb-1">Motivo del cierre</label>
           <textarea
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             autoFocus
             rows={3}
             placeholder="Ej. obras planificadas, techo caído…"
-            className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+            className="w-full border border-line rounded-md px-2 py-1.5 text-sm"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">
+          <label className="block text-xs font-medium text-text-secondary mb-1">
             Fecha de fin (opcional — déjalo vacío si el cierre es indefinido)
           </label>
           <input
             type="date"
             value={fechaFin}
             onChange={(e) => setFechaFin(e.target.value)}
-            className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+            className="w-full border border-line rounded-md px-2 py-1.5 text-sm"
           />
         </div>
 
         {error && <p className="text-xs text-danger">{error}</p>}
 
         <div className="flex gap-2 justify-end pt-1">
-          <button onClick={onCerrar} className="text-xs text-gray-500 px-2">
+          <button onClick={onCerrar} className="text-xs text-text-secondary px-2">
             Cancelar
           </button>
           <button

@@ -82,21 +82,21 @@ export default async function PaginaEquipos({
       <form method="GET" className="flex flex-wrap items-end gap-2 mt-6 mb-4">
         <div>
           <label className="block text-xs text-text-secondary mb-1">Tipo de liga</label>
-          <select name="tipo_liga" defaultValue={tipoLigaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <select name="tipo_liga" defaultValue={tipoLigaFiltro} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todos</option>
             {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
           </select>
         </div>
         <div>
           <label className="block text-xs text-text-secondary mb-1">Categoría</label>
-          <select name="categoria" defaultValue={categoriaFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <select name="categoria" defaultValue={categoriaFiltro} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todas</option>
             {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
           </select>
         </div>
         <div>
           <label className="block text-xs text-text-secondary mb-1">Género</label>
-          <select name="genero" defaultValue={generoFiltro} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <select name="genero" defaultValue={generoFiltro} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Todos</option>
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
           </select>
@@ -111,7 +111,7 @@ export default async function PaginaEquipos({
         )}
       </form>
 
-      <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
+      <div className="bg-surface border border-line rounded-lg divide-y divide-line">
         {error && (
           <p className="p-4 text-sm text-danger">
             No se han podido cargar los equipos: {error.message}

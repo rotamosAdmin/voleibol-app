@@ -212,7 +212,7 @@ export default function FormularioHorarioEquipo({
     return (
       <button
         onClick={() => setMostrar(true)}
-        className="text-xs text-text-secondary border border-dashed border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50"
+        className="text-xs text-text-secondary border border-dashed border-line rounded-md px-3 py-1.5 hover:bg-marfil"
       >
         + Añadir horario planificado
       </button>
@@ -220,11 +220,11 @@ export default function FormularioHorarioEquipo({
   }
 
   return (
-    <form onSubmit={crear} className="bg-gray-50 border border-gray-200 rounded-md p-3">
+    <form onSubmit={crear} className="bg-marfil border border-line rounded-md p-3">
       <div className="flex flex-wrap gap-2 items-end">
         <div>
           <label className="block text-xs text-text-secondary mb-1">Día</label>
-          <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+          <select value={diaSemana} onChange={(e) => setDiaSemana(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm">
             <option value="">Selecciona…</option>
             {DIAS_SEMANA.map((d) => <option key={d.valor} value={d.valor}>{d.etiqueta}</option>)}
           </select>
@@ -232,7 +232,7 @@ export default function FormularioHorarioEquipo({
 
         <div>
           <label className="block text-xs text-text-secondary mb-1">Hora</label>
-          <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28" />
+          <input type="time" step={60} value={hora} onChange={(e) => cambiarHoraInicio(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm w-28" />
         </div>
 
         <div>
@@ -242,7 +242,7 @@ export default function FormularioHorarioEquipo({
             step={60}
             value={horaFin}
             onChange={(e) => setHoraFin(e.target.value)}
-            className="border border-gray-300 rounded-md px-2 py-1.5 text-sm w-28"
+            className="border border-line rounded-md px-2 py-1.5 text-sm w-28"
           />
         </div>
 
@@ -258,7 +258,7 @@ export default function FormularioHorarioEquipo({
 
         <div>
           <label className="block text-xs text-text-secondary mb-1">Entrenador</label>
-          <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-gray-300 rounded-md px-2 py-1.5 text-sm">
+          <select value={entrenadorId} onChange={(e) => setEntrenadorId(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm">
             <option value="">Selecciona…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>

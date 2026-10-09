@@ -42,7 +42,11 @@ Ajustes › Apariencia permite al club cambiar `club`, `competicion`, `ink`,
 semánticos `success`/`warning`/`danger`/`info`, tampoco). `app/layout.tsx`
 redefine sus variables CSS, así que cualquier utilidad de token (incluidas
 las de opacidad, `bg-club/5`) sigue la paleta del club; un hex suelto o una
-clase `gray-*`, no — otra razón para no usarlos. Los valores por defecto
+clase `gray-*`, no — otra razón para no usarlos (techdebt #716:
+`tests/lib/clasesColorTokens.test.ts` falla si `app/` o `components/`
+usan una clase de la paleta de Tailwind o un hex arbitrario `[#…]`; para
+el gris neutro, `border-line`, `text-text-secondary`, `bg-marfil` y, en
+etiquetas, `bg-line/40`). Los valores por defecto
 viven también en `lib/paletaClub.ts` (un test comprueba que coinciden con
 `@theme`).
 

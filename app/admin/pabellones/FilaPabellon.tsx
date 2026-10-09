@@ -132,19 +132,19 @@ export default function FilaPabellon({
   }
 
   return (
-    <div className="bg-white border border-[#DCEAD1] rounded-xl p-4">
+    <div className="bg-surface border border-line rounded-lg p-4">
       {editando ? (
         <div className="flex flex-wrap gap-2 items-end mb-2">
           <input
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+            className="border border-line rounded-lg px-3 py-1.5 text-sm"
           />
           <input
             value={direccion}
             onChange={(e) => cambiarDireccion(e.target.value)}
             placeholder="Dirección"
-            className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
+            className="border border-line rounded-lg px-3 py-1.5 text-sm"
           />
           {proveedores.length > 0 && (
             <SecondaryButton type="button" onClick={() => setMostrandoSelector(true)} className="h-9 px-3 text-xs">
@@ -173,7 +173,7 @@ export default function FilaPabellon({
               setProveedorDireccionId(pabellon.proveedor_direccion_id)
               setPabellonExternoId(pabellon.pabellon_externo_id)
             }}
-            className="text-xs text-gray-500 px-2"
+            className="text-xs text-text-secondary px-2"
           >
             Cancelar
           </button>
@@ -204,14 +204,14 @@ export default function FilaPabellon({
               )}
               {pabellon.sede_partidos && <StatusBadge label="Sede de partidos" tono="info" />}
             </div>
-            {pabellon.direccion && <p className="text-xs text-gray-500">{pabellon.direccion}</p>}
+            {pabellon.direccion && <p className="text-xs text-text-secondary">{pabellon.direccion}</p>}
             {pabellon.proveedor_direccion_nombre && (
-              <p className="text-xs text-gray-500">Dirección importada de {pabellon.proveedor_direccion_nombre}</p>
+              <p className="text-xs text-text-secondary">Dirección importada de {pabellon.proveedor_direccion_nombre}</p>
             )}
           </div>
           {!soloLectura && (
             <div className="flex gap-2 shrink-0">
-              <button onClick={() => setEditando(true)} className="text-xs text-gray-600 hover:underline">
+              <button onClick={() => setEditando(true)} className="text-xs text-text-secondary hover:underline">
                 Editar
               </button>
               {pabellon.disponible ? (

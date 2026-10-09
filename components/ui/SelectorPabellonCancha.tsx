@@ -2,7 +2,7 @@ import FormField from './FormField'
 import type { Pabellon } from '@/lib/pabellonCancha'
 
 const CLASES_CAMPO_FORMULARIO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
-const CLASES_CAMPO_COMPACTO = 'border border-gray-300 rounded-md px-2 py-1.5 text-sm'
+const CLASES_CAMPO_COMPACTO = 'border border-line rounded-md px-2 py-1.5 text-sm'
 
 type Variante = 'formulario' | 'con-etiqueta' | 'sin-etiqueta'
 

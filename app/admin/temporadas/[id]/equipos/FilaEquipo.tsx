@@ -67,16 +67,16 @@ export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; te
     return (
       <div className="p-4">
         <div className="flex flex-wrap gap-2 items-end">
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm" />
-          <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <input value={nombre} onChange={(e) => setNombre(e.target.value)} className="border border-line rounded-lg px-3 py-1.5 text-sm" />
+          <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Tipo de liga…</option>
             {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
           </select>
-          <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Categoría…</option>
             {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
           </select>
-          <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+          <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-line rounded-lg px-3 py-1.5 text-sm">
             <option value="">Género…</option>
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
           </select>
@@ -114,8 +114,8 @@ export default function FilaEquipo({ equipo, temporadaId }: { equipo: Equipo; te
           <span className={`text-xs rounded-md px-2 py-0.5 ${claseTipoLiga(equipo.tipo_liga)}`}>
             {etiquetaDe(TIPOS_LIGA, equipo.tipo_liga)}
           </span>
-          <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
-          <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
+          <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
+          <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
           {sinClasificar && <span className="text-xs bg-danger/10 text-danger rounded-md px-2 py-0.5">Faltan datos por rellenar</span>}
         </div>
         <p className="text-xs text-text-secondary mt-1">

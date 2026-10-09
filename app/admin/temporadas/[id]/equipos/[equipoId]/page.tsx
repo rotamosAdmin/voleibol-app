@@ -23,9 +23,9 @@ function minutosAHora(totalMinutos: number): string {
 }
 
 const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
-  pendiente: { texto: 'Pendiente', clase: 'bg-blue-50 text-blue-700' },
-  en_curso: { texto: 'En curso', clase: 'bg-blue-50 text-blue-700' },
-  finalizada: { texto: 'Finalizado', clase: 'bg-gray-100 text-text-secondary' },
+  pendiente: { texto: 'Pendiente', clase: 'bg-info/10 text-info' },
+  en_curso: { texto: 'En curso', clase: 'bg-info/10 text-info' },
+  finalizada: { texto: 'Finalizado', clase: 'bg-line/40 text-text-secondary' },
   cancelada: { texto: 'Cancelado', clase: 'bg-danger/10 text-danger' },
 }
 
@@ -202,8 +202,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         <span className={`text-xs rounded-md px-2 py-0.5 ${claseTipoLiga(equipo.tipo_liga)}`}>
           {etiquetaDe(TIPOS_LIGA, equipo.tipo_liga)}
         </span>
-        <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
-        <span className="text-xs bg-gray-100 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
+        <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
+        <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
       </div>
 
       <div className="mb-6">
@@ -229,7 +229,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       </div>
 
       <p className="text-sm font-medium mb-2">Horario de entrenamiento planificado</p>
-      <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y mb-2">
+      <div className="bg-surface border border-line rounded-lg divide-y divide-line mb-2">
         {(!horarios || horarios.length === 0) && (
           <p className="p-4 text-sm text-text-secondary">Este equipo todavía no tiene horarios planificados configurados.</p>
         )}
@@ -274,12 +274,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       </div>
 
       <p className="text-sm font-medium mb-2">Entrenamientos puntuales</p>
-      <div className="bg-white border border-[#DCEAD1] rounded-xl divide-y">
+      <div className="bg-surface border border-line rounded-lg divide-y divide-line">
         {(!puntuales || puntuales.length === 0) && (
           <p className="p-4 text-sm text-text-secondary">No hay entrenamientos puntuales registrados para este equipo.</p>
         )}
         {puntuales?.map((s: any) => {
-          const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-gray-100 text-text-secondary' }
+          const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-line/40 text-text-secondary' }
           const fechaHora = new Date(s.fecha_hora)
           const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
           const horaFinTexto = s.duracion_minutos

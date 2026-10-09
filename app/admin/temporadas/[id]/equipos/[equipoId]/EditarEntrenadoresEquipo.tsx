@@ -47,18 +47,18 @@ export default function EditarEntrenadoresEquipo({
   }
 
   return (
-    <div className="bg-gray-50 border border-[#DCEAD1] rounded-xl p-3 mt-2">
+    <div className="bg-marfil border border-line rounded-lg p-3 mt-2">
       <div className="flex flex-wrap gap-3 items-end">
         <div>
           <label className="block text-xs text-text-secondary mb-1">Entrenador principal</label>
-          <select value={principal} onChange={(e) => setPrincipal(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+          <select value={principal} onChange={(e) => setPrincipal(e.target.value)} className="border border-line rounded-lg px-2 py-1.5 text-sm">
             <option value="">Sin asignar</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
         </div>
         <div>
           <label className="block text-xs text-text-secondary mb-1">Segundo entrenador</label>
-          <select value={segundo} onChange={(e) => setSegundo(e.target.value)} className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
+          <select value={segundo} onChange={(e) => setSegundo(e.target.value)} className="border border-line rounded-lg px-2 py-1.5 text-sm">
             <option value="">Sin asignar</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>

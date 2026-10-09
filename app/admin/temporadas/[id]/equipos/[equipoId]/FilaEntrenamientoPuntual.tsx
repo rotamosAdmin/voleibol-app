@@ -52,7 +52,7 @@ export default function FilaEntrenamientoPuntual({
       <div>
         <span className="block">{fechaHoraTexto}</span>
         {duracionMin && (
-          <span className="text-[10px] text-text-secondary bg-gray-100 rounded px-1.5 py-0.5 inline-block mt-1">
+          <span className="text-[10px] text-text-secondary bg-line/40 rounded px-1.5 py-0.5 inline-block mt-1">
             {duracionMin} min
           </span>
         )}
