@@ -6,6 +6,11 @@ import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPa
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import type { ConvocatoriaPartido, DeportistaOtroEquipo } from '@/lib/entrenador/convocatoriaPartido'
 
+// Bugfix #686: `DetalleProximoPartidoModal` refresca la página al guardar.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
 // Feature #546: convocatoria de partido (Entrenador y Deportista).
 
 function partido(extra: Partial<PartidoCalendarioDeportista> = {}): PartidoCalendarioDeportista {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Check, CircleX, MapPin } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -8,6 +9,7 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import { enlaceComoLlegar, enlaceEmbedMapa } from '@/lib/mapas/enlaceComoLlegar'
+import { MENSAJE_CAMBIOS_SIN_GUARDAR, hayRespuestaSinGuardar } from './respuestaSinGuardar'
 
 type EstadoAsistencia = 'confirmado' | 'rechazado'
 
@@ -46,6 +48,11 @@ const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
  * ya soportaba desde la #432. `estadoInicial` (botón rápido "No puedo
  * asistir" de la tarjeta) sigue ganando sobre la respuesta guardada: es una
  * intención explícita y más reciente del propio clic.
+ *
+ * Bugfix #686: "Guardar" con éxito refresca la página (la tarjeta muestra
+ * la respuesta nueva) y cierra el modal; cerrarlo (clic fuera o Escape) con
+ * una respuesta distinta de la guardada — también la que precarga
+ * `estadoInicial` — pide confirmación (`respuestaSinGuardar.ts`).
  */
 export default function DetalleProximoEntrenamientoModal({
   entrenamiento,
@@ -57,7 +64,7 @@ export default function DetalleProximoEntrenamientoModal({
   const [motivo, setMotivo] = useState(entrenamiento.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [guardado, setGuardado] = useState(false)
+  const router = useRouter()
 
   const fecha = new Date(`${entrenamiento.fecha}T12:00:00`)
   const lugar = [entrenamiento.pabellonNombre, entrenamiento.canchaNombre].filter(Boolean).join(' · ')
@@ -87,7 +94,8 @@ export default function DetalleProximoEntrenamientoModal({
         return
       }
 
-      setGuardado(true)
+      router.refresh()
+      onCerrar()
     } catch {
       setError('No se ha podido guardar tu respuesta.')
     } finally {
@@ -95,8 +103,14 @@ export default function DetalleProximoEntrenamientoModal({
     }
   }
 
+  function cerrar() {
+    const hayCambios = hayRespuestaSinGuardar(estado, motivo, entrenamiento.respuestaActual)
+    if (hayCambios && !confirm(MENSAJE_CAMBIOS_SIN_GUARDAR)) return
+    onCerrar()
+  }
+
   return (
-    <Modal onCerrar={onCerrar}>
+    <Modal onCerrar={cerrar}>
       <div className="flex items-start gap-3">
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
           <span className="text-[10px] font-semibold text-text-secondary">{DIAS_CORTOS[fecha.getDay()]}</span>
@@ -192,7 +206,6 @@ export default function DetalleProximoEntrenamientoModal({
       </div>
 
       {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
-      {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
 
       <PrimaryButton
         type="button"

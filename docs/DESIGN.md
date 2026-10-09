@@ -1454,7 +1454,12 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   en la misma transacción en la que se guarda la respuesta — no se simula un
   guardado que no persiste nada. "Guardar" llama a
   `POST /api/deportistas/asistencia`, que envuelve
-  `registrarRespuestaAsistenciaDeportista` (issue #432).
+  `registrarRespuestaAsistenciaDeportista` (issue #432). Bugfix #686 (vale
+  también para el modal de partido): "Guardar" con éxito cierra el modal y
+  refresca la página — no hay mensaje "Respuesta guardada", la confirmación
+  es el badge de la tarjeta —; cerrar (clic fuera o Escape) con una
+  respuesta sin guardar pide confirmación con `confirm()` (mismo patrón que
+  el resto de confirmaciones de la app, sin diálogo propio).
 * public/components/proximoPartido.png / detalleProximoPartido.png
   (`ProximoPartidoCard`/`DetalleProximoPartidoModal`, issue #436): mismo
   patrón de tarjeta/modal que "Próximo entrenamiento", con icono `Trophy` en

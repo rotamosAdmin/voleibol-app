@@ -1,7 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidosEntrenador'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+
+// Bugfix #686: `DetalleProximoPartidoModal` refresca la página al guardar.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
 
 function partido(id: string, equipoNombre: string, rival: string, diasDesdeHoy: number, extra: Partial<PartidoCalendarioDeportista> = {}): PartidoCalendarioDeportista {
   const fecha = new Date(Date.now() + diasDesdeHoy * 24 * 60 * 60 * 1000)
