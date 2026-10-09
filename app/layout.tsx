@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Oswald, Inter } from 'next/font/google'
-import { obtenerClubActual } from '@/lib/club'
+import { obtenerClubActual, obtenerPaletaClub } from '@/lib/club'
+import { cssPaleta } from '@/lib/paletaClub'
 import { versionIconoClub } from '@/lib/imagenesClub'
 import './globals.css'
 
@@ -36,9 +37,18 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Feature #673: la paleta de Ajustes › Apariencia redefine los tokens de
+  // @theme para toda la app (login incluido), ya en el HTML del servidor —
+  // sin parpadeo con los colores por defecto al cargar.
+  const { paleta, personalizada } = await obtenerPaletaClub()
   return (
     <html lang="es" className={`${oswald.variable} ${inter.variable}`}>
+      {personalizada && (
+        <head>
+          <style id="paleta-club" dangerouslySetInnerHTML={{ __html: cssPaleta(paleta) }} />
+        </head>
+      )}
       <body className="antialiased">{children}</body>
     </html>
   )

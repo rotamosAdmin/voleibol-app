@@ -2755,7 +2755,9 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "red_x" "text",
     "red_facebook" "text",
     "red_youtube" "text",
-    "login_imagen_url" "text"
+    "login_imagen_url" "text",
+    "paleta" "jsonb",
+    CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text")))
 );
 
 

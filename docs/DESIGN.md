@@ -36,6 +36,16 @@ salen las utilidades Tailwind (`bg-club`, `text-danger`, etc.). No existe
 ningún módulo TS paralelo: `lib/design/colors.ts` se eliminó (techdebt
 #405) por no tener consumidores reales.
 
+Los valores de la tabla son los **por defecto**: desde la feature #673,
+Ajustes › Apariencia permite al club cambiar `club`, `competicion`, `ink`,
+`marfil`, `surface`, `text-secondary` y `line` (`lima` no, sin usos; los
+semánticos `success`/`warning`/`danger`/`info`, tampoco). `app/layout.tsx`
+redefine sus variables CSS, así que cualquier utilidad de token (incluidas
+las de opacidad, `bg-club/5`) sigue la paleta del club; un hex suelto o una
+clase `gray-*`, no — otra razón para no usarlos. Los valores por defecto
+viven también en `lib/paletaClub.ts` (un test comprueba que coinciden con
+`@theme`).
+
 | Token             | Clase Tailwind      | Color     | Uso                   |
 | ------------------ | -------------------- | --------- | ---------------------- |
 | `club`             | `bg-club`/`text-club` | `#0F5A2A` | Verde institucional    |
@@ -836,6 +846,35 @@ Mockup `public/Mocks/adjustments/Identidad_Desktop.png`. Una sola tarjeta
 Escudo del club en cabecera y login: `EscudoClub` (`components/ui/`) — la
 imagen de `clubes.escudo_url` o, sin escudo, `Shield` `text-club` dentro
 del mismo círculo blanco.
+
+### Apariencia (feature #673)
+
+Mockup `public/Mocks/adjustments/Apariencia_Desktop.png`. Dos columnas en
+desktop (`lg`), apiladas en tablet/móvil:
+
+* **Tarjeta principal:** "Apariencia" (Oswald) + descripción; "Paleta de
+  colores" con los tres roles del mockup (primario = `club`, secundario =
+  `competicion`, acento = `ink`) y, debajo, "Superficies y texto" (fondo,
+  tarjetas, texto secundario, bordes). Los hex del mockup no se usan: los
+  valores por defecto son los de §2. Cada color es un `SelectorColor`:
+  `FormField` (etiqueta con "*", su uso como ayuda), muestra de 44 px que
+  abre el selector nativo, campo hexadecimal y `Pipette` (cuentagotas del
+  navegador o, sin él, el selector nativo). Error de formato o de
+  contraste de texto en `text-danger`; aviso de 3:1 con `TriangleAlert`
+  `text-warning` y texto `text-text-secondary`.
+* **Vista previa:** `AppHeader`, `AdminSidebar`, dos `KpiCard` y
+  `BloqueHoyEnElClub` reales con datos de ejemplo, en un marco de 360 px
+  que redefine las variables CSS con la paleta pendiente; `inert`.
+* **Pie:** nota en `bg-marfil` ("Tienes cambios sin guardar…" mientras los
+  haya) y resultado del guardado; `SecondaryButton` "Restaurar paleta de
+  colores" (`RefreshCcw`) a la izquierda; "Descartar cambios"
+  (`RotateCcw`, no está en el mockup: lo pide la issue) + `PrimaryButton`
+  "Guardar cambios" (`Save`) a la derecha.
+* **Columna derecha:** "Paleta actual" (la **guardada**, con
+  `StatusBadge` "Por defecto"/"Personalizada"; muestra de 36 px, nombre y
+  hex) y "Ejemplos de uso" con la paleta pendiente: botón principal,
+  secundario, de competición, chip (`StatusBadge` advertencia) y mensajes
+  informativo/alerta/error con los colores semánticos, que no cambian.
 
 ## Partidos (feature #632)
 

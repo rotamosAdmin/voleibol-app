@@ -1,5 +1,6 @@
 import { conTransaccionSistema } from './db/conTransaccion'
 import type { DatosIdentidadClub } from './identidadClub'
+import { paletaDesdeBD, type PaletaClub } from './paletaClub'
 
 export type Club = {
   nombre: string
@@ -27,6 +28,19 @@ export async function obtenerClubActual(): Promise<Club> {
        from clubes limit 1`
     )
     return rows[0]
+  })
+}
+
+/**
+ * Paleta de colores del club (feature #673, Ajustes › Apariencia), ya
+ * completada con los valores por defecto. `personalizada` es `false` si
+ * `clubes.paleta` es NULL: app/layout.tsx no inyecta nada y manda `@theme`.
+ */
+export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; personalizada: boolean }> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ paleta: unknown }>(`select paleta from clubes limit 1`)
+    const guardada = rows[0]?.paleta ?? null
+    return { paleta: paletaDesdeBD(guardada), personalizada: guardada !== null }
   })
 }
 
