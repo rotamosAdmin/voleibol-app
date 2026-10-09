@@ -18,5 +18,5 @@ jobs:
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
-          retain_days: 10        # Elimina todo lo que tenga más de 14 días
+          retain_days: 7        # Elimina todo lo que tenga más de 7 días
           keep_minimum_runs: 5   # Mantiene siempre las últimas 5 ejecuciones (por seguridad)
