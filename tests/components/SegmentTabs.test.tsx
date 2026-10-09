@@ -41,4 +41,20 @@ describe('SegmentTabs', () => {
     await usuario.click(screen.getByRole('button', { name: 'Cuerpo técnico' }))
     expect(onCambiar).toHaveBeenCalledWith('tecnico')
   })
+
+  // Feature #670 (pestañas de Ajustes): con `href`, cada opción es un enlace
+  // con la misma píldora, y la activa se anuncia con aria-current.
+  it('opciones con href: enlaces, la activa con aria-current y fondo verde', () => {
+    const opcionesEnlace = [
+      { id: 'a', etiqueta: 'Identidad', href: '/x/identidad' },
+      { id: 'b', etiqueta: 'General', href: '/x/general' },
+    ]
+    render(<SegmentTabs opciones={opcionesEnlace} activa="b" />)
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Identidad' })).toHaveAttribute('href', '/x/identidad')
+    expect(screen.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'General' })).toHaveClass('bg-club', 'text-white')
+    expect(screen.getByRole('link', { name: 'Identidad' })).not.toHaveAttribute('aria-current')
+  })
 })

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaMas from '@/app/admin/mas/page'
 import { cerrarSesion } from '@/lib/actions/auth'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 // Cubre la issue #321 (mockup F056_Admin_Mobile_More.png): la pantalla
 // "Más" del BottomNav de Admin, con solo los módulos reales de la app —
@@ -71,5 +72,23 @@ describe('PaginaMas (admin)', () => {
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(cerrarSesion).toHaveBeenCalled()
     expect(routerPush).toHaveBeenCalledWith('/login')
+  })
+
+  // Feature #670: Ajustes (el "Configuración" del mockup) solo para el admin.
+  it('enlaza a Ajustes solo para el admin, no para el director técnico', async () => {
+    const { unmount } = render(await PaginaMas())
+    expect(screen.queryByRole('link', { name: /Ajustes/ })).not.toBeInTheDocument()
+    unmount()
+
+    vi.mocked(exigirPermiso).mockResolvedValueOnce({
+      usuarioId: 'u',
+      personaId: 'p',
+      nombre: 'Prueba',
+      email: null,
+      username: null,
+      roles: ['admin'],
+    })
+    render(await PaginaMas())
+    expect(screen.getByRole('link', { name: /Ajustes/ })).toHaveAttribute('href', '/admin/ajustes')
   })
 })

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText } from 'lucide-react'
+import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
@@ -53,6 +53,14 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     descripcion: 'Datos de actividad del club',
     icon: <BarChart3 size={20} strokeWidth={1.75} />,
     permiso: 'verEstadisticas',
+  },
+  {
+    // Feature #670: el "Configuración" del mockup, ahora que existe el módulo.
+    href: '/admin/ajustes',
+    titulo: 'Ajustes',
+    descripcion: 'Personaliza la configuración de tu club',
+    icon: <Settings size={20} strokeWidth={1.75} />,
+    permiso: 'gestionarClub',
   },
   {
     href: '/privacidad',

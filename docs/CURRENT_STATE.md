@@ -974,7 +974,9 @@ duración usada para posicionar la tarjeta es una estimación fija
   propia de Administración) igual que Entrenador. `/admin/mas` reúne el
   resto de enlaces (Pabellones y canchas, Cuadrante, Partidos — feature
   #632, Reasignaciones, Estadísticas, Incidencias, Privacidad — feature
-  #577) + Cerrar sesión.
+  #577, Ajustes — feature #670, solo admin) + Cerrar sesión.
+- Ajustes (feature #670) va en un bloque aparte al pie del sidebar, bajo
+  el rótulo "Administración", solo para el admin (`gestionarClub`).
 - `/admin/cuadrante` pasó de `WeekGridDesktop` a `WeekGrid` (el mismo
   contenedor responsive que ya usaba Entrenador desde la #219): antes no
   tenía tratamiento móvil porque Admin no tenía navegación pensada para
@@ -1965,6 +1967,21 @@ Incluye:
 - Balones perdidos
 - Comparativas por equipo
 - Comparativas por entrenador
+
+## Ajustes
+
+**Estado:** Estructura y navegación implementadas (feature #670, épica
+#669); el contenido de cada pestaña, pendiente de sus sub-issues.
+
+- `/admin/ajustes/{identidad,apariencia,general,administrador,informacion}`,
+  una ruta por pestaña (enlaces directos y "atrás" del navegador);
+  `/admin/ajustes` abre Identidad.
+- Solo el admin (`gestionarClub`), comprobado en el layout y en cada
+  pestaña. Entrada en el bloque "Administración" del sidebar y en
+  `/admin/mas`.
+- Sin pestañas de Temporadas ni Pabellones/Canchas (tienen su módulo).
+- Cada pestaña muestra un `EmptyState` hasta tener contenido.
+- Código en `app/admin/ajustes/`.
 
 ---
 

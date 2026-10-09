@@ -24,7 +24,7 @@ describe('LayoutAdmin', () => {
   it('un admin ve todas las secciones', async () => {
     const elemento = await accionComo('admin', () => LayoutAdmin({ children: null }))
 
-    for (const ruta of ['/admin/temporadas', '/admin/personas', '/admin/operaciones', '/admin/mas', '/privacidad']) {
+    for (const ruta of ['/admin/temporadas', '/admin/personas', '/admin/operaciones', '/admin/mas', '/privacidad', '/admin/ajustes']) {
       expect(contieneTexto(elemento, ruta)).toBe(true)
     }
   })
@@ -34,7 +34,7 @@ describe('LayoutAdmin', () => {
 
     expect(contieneTexto(elemento, '/admin/personas')).toBe(true)
     expect(contieneTexto(elemento, '/privacidad')).toBe(true)
-    for (const ruta of ['/admin/temporadas', '/admin/pabellones', '/admin/cuadrante', '/admin/operaciones', '/admin/reasignaciones', '/admin/estadisticas', '/admin/mas', 'Resumen']) {
+    for (const ruta of ['/admin/temporadas', '/admin/pabellones', '/admin/cuadrante', '/admin/operaciones', '/admin/reasignaciones', '/admin/estadisticas', '/admin/mas', 'Resumen', '/admin/ajustes']) {
       expect(contieneTexto(elemento, ruta)).toBe(false)
     }
   })
@@ -46,6 +46,8 @@ describe('LayoutAdmin', () => {
       expect(contieneTexto(elemento, ruta)).toBe(true)
     }
     expect(contieneTexto(elemento, '/admin/personas')).toBe(false)
+    // Feature #670: Ajustes es solo del admin.
+    expect(contieneTexto(elemento, '/admin/ajustes')).toBe(false)
   })
 
   it('un responsable de material ve Pabellones, Operaciones, Estadísticas y Privacidad (feature #604)', async () => {

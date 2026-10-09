@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { Home, Users, Swords } from 'lucide-react'
+import { Home, Users, Swords, Settings } from 'lucide-react'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 
 // Cubre la issue #321: sidebar de Administración con estado activo (mismo
@@ -51,5 +51,28 @@ describe('AdminSidebar', () => {
 
     expect(screen.getByRole('link', { name: /Partidos/ })).toHaveClass('bg-club/10', 'text-club')
     expect(screen.getByRole('link', { name: /Inicio/ })).not.toHaveClass('bg-club/10')
+  })
+
+  // Feature #670 (mockup Identidad_Desktop.png): bloque "Administración"
+  // con Ajustes al pie, separado del resto y con el mismo estado activo.
+  it('pinta la sección con su rótulo y marca su enlace activo', () => {
+    pathname = '/admin/ajustes/general'
+    render(
+      <AdminSidebar
+        items={ITEMS}
+        seccion={{ titulo: 'Administración', items: [{ href: '/admin/ajustes', label: 'Ajustes', icon: <Settings size={20} /> }] }}
+      />,
+    )
+
+    expect(screen.getByText('Administración')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Ajustes/ })).toHaveClass('bg-club/10', 'text-club')
+    expect(screen.getByRole('link', { name: /Resumen/ })).not.toHaveClass('bg-club/10')
+  })
+
+  it('sin items en la sección, no pinta su rótulo', () => {
+    pathname = '/admin'
+    render(<AdminSidebar items={ITEMS} seccion={{ titulo: 'Administración', items: [] }} />)
+
+    expect(screen.queryByText('Administración')).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText } from 'lucide-react'
+import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -47,6 +47,13 @@ const ENLACES: Enlace[] = [
   { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
+// Bloque "Administración" al pie del sidebar (feature #670, mockup
+// public/Mocks/adjustments/Identidad_Desktop.png): configuración de la
+// instalación, solo para el admin (`gestionarClub`). En móvil, en "Más".
+const ENLACES_ADMINISTRACION: Enlace[] = [
+  { href: '/admin/ajustes', label: 'Ajustes', icon: <Settings size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },
+]
+
 // BottomNav de Admin (issue #321) — mismo patrón que Entrenador
 // (app/entrenador/layout.tsx): accesos directos + "Más" con el resto de
 // ENLACES que no caben en las 4 columnas de móvil. "Equipos" (ShieldCheck)
@@ -84,7 +91,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     <AppLayout
       nombreClub={club.nombre}
       acciones={<BotonCerrarSesionAdmin />}
-      sidebar={<AdminSidebar items={visibles(ENLACES)} />}
+      sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}
       // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:
       // mismo pie que Deportista/Familia (feature #577).
