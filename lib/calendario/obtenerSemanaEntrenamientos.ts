@@ -1,5 +1,8 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
@@ -31,6 +34,22 @@ type EventoSemana = {
   motivoCancelacion: string | null
 }
 
+/** Fila de la consulta de partidos de la semana (feature #694). */
+type FilaPartidoSemana = {
+  id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  estado: string
+  entrenador_id: string | null
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_nombre: string | null
+  equipo_tipo_liga: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+}
+
 export type DiaSemana = {
   fecha: string
   esHoy: boolean
@@ -39,18 +58,26 @@ export type DiaSemana = {
 }
 
 /**
- * Semana de entrenamientos (solo lectura, sin acciones) para uno o varios
- * equipos — compartido por `/deportista/calendario` (equipos propios) y
- * `/familia/calendario` (equipos de los hijos vinculados). Devuelve datos
- * puros (sin JSX, techdebt #412): el Server Component que llama monta
- * `TrainingCard`/`StatusBadge` con estos datos como props. Sin `acciones`
- * (cancelar/deshacer) ni cálculo de hueco libre: eso sigue siendo exclusivo
- * de admin/entrenador (issue #328, alcance de la fase).
+ * Semana de entrenamientos y partidos (solo lectura, sin acciones) para uno
+ * o varios equipos — compartido por `/deportista/calendario` (equipos
+ * propios) y `/familia/calendario` (equipos de los hijos vinculados).
+ * Devuelve datos puros (sin JSX, techdebt #412): el Server Component que
+ * llama monta `TrainingCard`/`StatusBadge` con estos datos como props. Sin
+ * `acciones` (cancelar/deshacer) ni cálculo de hueco libre: eso sigue
+ * siendo exclusivo de admin/entrenador (issue #328, alcance de la fase).
+ *
+ * Feature #694: los partidos entran en la misma lista de eventos, con la
+ * composición del Cuadrante (issue #348) — "Equipo vs Rival", lugar de
+ * `textoLugarPartido`, entrenador del partido y duración estimada —, más
+ * los de otros equipos en cuya convocatoria está alguna de
+ * `personasConvocadas` (convocatoria puntual, feature #630). Un partido con
+ * fecha por confirmar (feature #689) no tiene día ni hora: queda fuera.
  */
 export async function obtenerSemanaEntrenamientos(
   equipoIds: string[],
   inicioSemana: string,
-  usuarioId: string
+  usuarioId: string,
+  personasConvocadas: string[] = []
 ): Promise<{ dias: DiaSemana[]; error: string | null }> {
   if (equipoIds.length === 0) {
     return { dias: [], error: null }
@@ -60,7 +87,7 @@ export async function obtenerSemanaEntrenamientos(
   const finSemana = sumarDias(inicioSemana, 6)
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
-  const { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, nombrePorEntrenadorId } = await conTransaccion(async (client) => {
+  const { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, nombrePorEntrenadorId } = await conTransaccion(async (client) => {
     const { rows: puntualesSinFiltrar } = await client.query(
       'select * from cuadrante_entrenamientos_puntuales($1, $2)',
       [inicioSemana, finSemana]
@@ -73,6 +100,28 @@ export async function obtenerSemanaEntrenamientos(
       finSemana,
     })
 
+    const { rows: partidos } = await client.query<FilaPartidoSemana>(
+      `select
+         p.id, p.rival, p.es_local, p.lugar, p.estado, coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
+         e.fecha_hora, e.duracion_minutos,
+         eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+       from partidos p
+       join eventos e on e.id = p.evento_id
+       join equipos eq on eq.id = e.equipo_id
+       left join canchas ca on ca.id = e.cancha_id
+       left join pabellones pa on pa.id = ca.pabellon_id
+       where (e.equipo_id = any($1::uuid[]) or ${sqlConvocadaEnPartido('any($4::uuid[])')})
+         and e.fecha_hora >= $2 and e.fecha_hora < $3
+         and not p.fecha_por_confirmar`,
+      [
+        equipoIds,
+        construirFechaHora(inicioSemana, '00:00'),
+        construirFechaHora(sumarDias(finSemana, 1), '00:00'),
+        personasConvocadas,
+      ]
+    )
+
     const idsEntrenadores = [
       ...(horarios ?? []).flatMap((h: any) => [
         h.equipos?.entrenador_principal_id,
@@ -81,10 +130,11 @@ export async function obtenerSemanaEntrenamientos(
       ]),
       ...(sesionesMaterializadas ?? []).map((s: any) => s.entrenador_real_id),
       ...puntuales.flatMap((p: any) => [p.equipo_entrenador_principal_id, p.equipo_entrenador_secundario_id, p.entrenador_real_id]),
+      ...partidos.map((p) => p.entrenador_id),
     ]
     const nombrePorEntrenadorId = await mapaNombresEntrenadores(client, idsEntrenadores)
 
-    return { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, nombrePorEntrenadorId }
+    return { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, nombrePorEntrenadorId }
   }, usuarioId)
 
   const motivoOcurrenciaPorClave = new Map(
@@ -132,6 +182,39 @@ export async function obtenerSemanaEntrenamientos(
     })
   }
 
+  const partidosPorFecha = new Map<string, EventoSemana[]>()
+  for (const p of partidos) {
+    // Mismo motivo que los puntuales (issue #454): día en Europe/Madrid, no slice(0, 10) en UTC.
+    const fecha = fechaHoyEnZonaClub(new Date(p.fecha_hora)).fechaISO
+    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const duracionMin = p.duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
+    const colorLiga = coloresTipoLiga(p.equipo_tipo_liga ?? null)
+    partidosPorFecha.set(fecha, [
+      ...(partidosPorFecha.get(fecha) ?? []),
+      {
+        id: `partido-${p.id}`,
+        inicioMinutos: aMinutos(inicio),
+        finMinutos: aMinutos(inicio) + duracionMin,
+        horaInicio: inicio,
+        horaRango: `${inicio}–${minutosAHora(aMinutos(inicio) + duracionMin)}`,
+        equipoNombre: `${p.equipo_nombre ?? '—'} vs ${p.rival}`,
+        pabellonNombre: textoLugarPartido({
+          esLocal: p.es_local,
+          pabellonNombre: p.pabellon_nombre,
+          canchaNombre: p.cancha_nombre,
+          lugar: p.lugar,
+        }),
+        canchaNombre: null,
+        colorFondo: colorLiga.fondo,
+        colorBorde: colorLiga.borde,
+        entrenadorEtiqueta: p.entrenador_id ? `Entrenador: ${nombrePorEntrenadorId.get(p.entrenador_id) ?? '—'}` : 'Sin asignar',
+        esPuntual: false,
+        cancelada: p.estado === 'cancelado',
+        motivoCancelacion: null,
+      },
+    ])
+  }
+
   const dias: DiaSemana[] = diasDeLaSemana.map((fecha) => {
     const recurrentes = entradasRecurrentesDelDia(fecha, horarios ?? [], {
       sesionesPorOcurrencia,
@@ -163,7 +246,7 @@ export async function obtenerSemanaEntrenamientos(
       fecha,
       esHoy: fecha === hoy,
       esFinDeSemana: diaSemanaNum === 0 || diaSemanaNum === 6,
-      eventos: [...recurrentes, ...(puntualesPorFecha.get(fecha) ?? [])],
+      eventos: [...recurrentes, ...(puntualesPorFecha.get(fecha) ?? []), ...(partidosPorFecha.get(fecha) ?? [])],
     }
   })
 

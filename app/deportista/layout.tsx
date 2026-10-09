@@ -9,18 +9,19 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 
-// Mis equipos/Calendario siempre visibles (issue #328); Familia se añade
+// Mi actividad/Calendario siempre visibles (issue #328; "Mi actividad",
+// antes "Mis equipos", desde la feature #694); Familia se añade
 // solo cuando la persona tiene también rol tutor (issue #305) — deportista y
 // tutor son rutas independientes que ya no se expulsan entre sí, así que esa
 // tab de más es la forma de moverse entre ambas.
 const TABS_BASE = [
-  { href: '/deportista', label: 'Mis equipos' },
+  { href: '/deportista', label: 'Mi actividad' },
   { href: '/deportista/calendario', label: 'Calendario' },
 ]
 const TAB_FAMILIA = { href: '/familia', label: 'Familia' }
 
 const TABS_MOBILE_BASE = [
-  { href: '/deportista', label: 'Mis equipos', icon: <VolleyballIcon size={20} /> },
+  { href: '/deportista', label: 'Mi actividad', icon: <VolleyballIcon size={20} /> },
   { href: '/deportista/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
 ]
 const TAB_MOBILE_FAMILIA = { href: '/familia', label: 'Familia', icon: <Home size={20} strokeWidth={2.25} /> }

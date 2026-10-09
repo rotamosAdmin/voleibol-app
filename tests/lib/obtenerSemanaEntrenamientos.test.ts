@@ -3,7 +3,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
@@ -189,5 +189,147 @@ describe('obtenerSemanaEntrenamientos', () => {
 
     expect(error).toBeNull()
     expect(contieneTexto(dias, nombreEquipo)).toBe(true)
+  })
+})
+
+// Feature #694: los partidos entran en el calendario de Deportista/Familia.
+async function crearPartidoDePrueba(opciones: {
+  equipoId: string
+  canchaId?: string | null
+  fechaHoraISO: string
+  rival: string
+  esLocal?: boolean
+  lugar?: string | null
+  estado?: string
+  fechaPorConfirmar?: boolean
+}): Promise<string> {
+  const { data: evento } = await admin
+    .from('eventos')
+    .insert({ tipo: 'partido', equipo_id: opciones.equipoId, cancha_id: opciones.canchaId ?? null, fecha_hora: opciones.fechaHoraISO })
+    .select('id')
+    .single()
+  const { data: partido } = await admin
+    .from('partidos')
+    .insert({
+      evento_id: evento!.id,
+      es_local: opciones.esLocal ?? true,
+      lugar: opciones.lugar ?? null,
+      rival: opciones.rival,
+      estado: opciones.estado ?? 'confirmado',
+      fecha_por_confirmar: opciones.fechaPorConfirmar ?? false,
+    })
+    .select('id')
+    .single()
+  return partido!.id as string
+}
+
+async function crearEquipoDePrueba(): Promise<{ id: string; nombre: string }> {
+  const id = randomUUID()
+  const nombre = `Equipo de prueba ${id}`
+  await admin.from('equipos').insert({ id, nombre })
+  limpieza.equipo(id)
+  return { id, nombre }
+}
+
+function eventosDeLaSemana(dias: Awaited<ReturnType<typeof obtenerSemanaEntrenamientos>>['dias']) {
+  return dias.flatMap((d) => d.eventos.map((e) => ({ ...e, fecha: d.fecha })))
+}
+
+describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
+  it('un partido local del equipo aparece el día y la hora correctos, como "Equipo vs Rival" y con su lugar', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipo = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const sabado = sumarDias(inicioSemana, 5)
+    const rival = `Rival ${randomUUID()}`
+    await crearPartidoDePrueba({ equipoId: equipo.id, canchaId, fechaHoraISO: construirFechaHora(sabado, '18:00'), rival })
+
+    const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
+    const partido = eventosDeLaSemana(dias).find((e) => e.equipoNombre === `${equipo.nombre} vs ${rival}`)
+
+    expect(partido).toBeDefined()
+    expect(partido!.fecha).toBe(sabado)
+    expect(partido!.horaInicio).toBe('18:00')
+    expect(partido!.horaRango).toBe('18:00–20:00')
+    expect(partido!.pabellonNombre).toMatch(/^Local · Pabellón de prueba .* · Cancha de prueba /)
+    expect(partido!.cancelada).toBe(false)
+  })
+
+  it('un partido de visitante muestra el lugar del rival', async () => {
+    const equipo = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const rival = `Rival ${randomUUID()}`
+    await crearPartidoDePrueba({
+      equipoId: equipo.id,
+      fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 6), '12:00'),
+      rival,
+      esLocal: false,
+      lugar: 'Pabellón del rival',
+    })
+
+    const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
+    const partido = eventosDeLaSemana(dias).find((e) => e.equipoNombre.endsWith(rival))
+
+    expect(partido!.pabellonNombre).toBe('Pabellón del rival')
+  })
+
+  it('un partido cancelado aparece como cancelado', async () => {
+    const equipo = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const rival = `Rival ${randomUUID()}`
+    await crearPartidoDePrueba({ equipoId: equipo.id, fechaHoraISO: construirFechaHora(inicioSemana, '19:00'), rival, estado: 'cancelado' })
+
+    const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
+
+    expect(eventosDeLaSemana(dias).find((e) => e.equipoNombre.endsWith(rival))!.cancelada).toBe(true)
+  })
+
+  it('un partido de un equipo ajeno no aparece', async () => {
+    const propio = await crearEquipoDePrueba()
+    const ajeno = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const rival = `Rival ${randomUUID()}`
+    await crearPartidoDePrueba({ equipoId: ajeno.id, fechaHoraISO: construirFechaHora(inicioSemana, '19:00'), rival })
+
+    const { dias } = await obtenerSemanaEntrenamientos([propio.id], inicioSemana, usuarioPruebaId)
+
+    expect(contieneTexto(dias, rival)).toBe(false)
+  })
+
+  it('un partido con fecha por confirmar no aparece', async () => {
+    const equipo = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const rival = `Rival ${randomUUID()}`
+    await crearPartidoDePrueba({
+      equipoId: equipo.id,
+      fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 6), '00:00'),
+      rival,
+      fechaPorConfirmar: true,
+    })
+
+    const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
+
+    expect(contieneTexto(dias, rival)).toBe(false)
+  })
+
+  it('un partido de otro equipo aparece si la persona está en su convocatoria (feature #630)', async () => {
+    const propio = await crearEquipoDePrueba()
+    const otro = await crearEquipoDePrueba()
+    const inicioSemana = inicioDeEstaSemana()
+    const rival = `Rival ${randomUUID()}`
+    const partidoId = await crearPartidoDePrueba({ equipoId: otro.id, fechaHoraISO: construirFechaHora(inicioSemana, '20:00'), rival })
+    const { data: persona } = await admin
+      .from('personas')
+      .insert({ primer_apellido: '', nombre_pila: `Convocada de prueba ${randomUUID()}` })
+      .select('id')
+      .single()
+    limpieza.persona(persona!.id)
+    await admin.from('convocatorias_partido').insert({ partido_id: partidoId, deportista_id: persona!.id })
+
+    const sinConvocatoria = await obtenerSemanaEntrenamientos([propio.id], inicioSemana, usuarioPruebaId)
+    const conConvocatoria = await obtenerSemanaEntrenamientos([propio.id], inicioSemana, usuarioPruebaId, [persona!.id])
+
+    expect(contieneTexto(sinConvocatoria.dias, rival)).toBe(false)
+    expect(contieneTexto(conConvocatoria.dias, rival)).toBe(true)
   })
 })
