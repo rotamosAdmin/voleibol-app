@@ -25,6 +25,7 @@ const PARTIDO: PartidoRow = {
   equipoNombre: EQUIPO.nombre,
   rival: 'Club Rival',
   fechaHora: '2099-06-15T18:00:00+02:00',
+  fechaPorConfirmar: false,
   esLocal: true,
   canchaId: 'cancha-1',
   canchaNombre: 'Pista 1',

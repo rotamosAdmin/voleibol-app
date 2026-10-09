@@ -1618,9 +1618,11 @@ CREATE OR REPLACE FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido
     on otro.id <> p.id
    and coalesce(otro.entrenador_real_id, otro.entrenador_id) = coalesce(p.entrenador_real_id, p.entrenador_id)
    and otro.estado in ('pendiente_programacion', 'confirmado', 'solicitud_aplazamiento')
+   and not otro.fecha_por_confirmar
   join eventos eo on eo.id = otro.evento_id
   where p.id = p_partido_id
     and p.estado in ('pendiente_programacion', 'confirmado', 'solicitud_aplazamiento')
+    and not p.fecha_por_confirmar
     and eo.fecha_hora < e.fecha_hora + interval '120 minutes'
     and e.fecha_hora < eo.fecha_hora + interval '120 minutes'
   order by eo.fecha_hora
@@ -3208,6 +3210,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "entrenador_real_id" "uuid",
     "convocatoria_generada_en" timestamp with time zone,
     "convocatoria_generada_por" "uuid",
+    "fecha_por_confirmar" boolean DEFAULT false NOT NULL,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
@@ -3905,7 +3908,7 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
-CREATE OR REPLACE TRIGGER "al_cambiar_partido_recalcular_conflictos" AFTER INSERT OR DELETE OR UPDATE OF "entrenador_id", "entrenador_real_id", "estado" ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"();
+CREATE OR REPLACE TRIGGER "al_cambiar_partido_recalcular_conflictos" AFTER INSERT OR DELETE OR UPDATE OF "entrenador_id", "entrenador_real_id", "estado", "fecha_por_confirmar" ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"();
 
 
 

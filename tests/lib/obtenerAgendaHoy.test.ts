@@ -177,6 +177,22 @@ describe('obtenerAgendaHoy', () => {
     expect(entradas.find((e) => e.equipoNombre === nombreVisitante)?.lugar).toBe('Pabellón rival')
   })
 
+  it('un partido con fecha por confirmar no aparece aunque su fecha de referencia sea hoy (feature #689)', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '00:00') })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({ evento_id: evento!.id, es_local: true, rival: 'Rival', fecha_por_confirmar: true })
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    expect(entradas.find((e) => e.equipoNombre === nombreEquipo)).toBeUndefined()
+  })
+
   it('un partido de hoy lleva los datos de su detalle, con el resultado si está finalizado (issue #615)', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()

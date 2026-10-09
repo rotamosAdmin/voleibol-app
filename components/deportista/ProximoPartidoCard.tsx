@@ -6,6 +6,7 @@ import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPa
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
@@ -100,7 +101,9 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
 
         <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
           <CalendarDays size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-          {formatearFechaLarga(partido.fechaHora)} · {formatearHora(partido.fechaHora)}
+          {partido.fechaPorConfirmar
+            ? TEXTO_FECHA_POR_CONFIRMAR
+            : `${formatearFechaLarga(partido.fechaHora)} · ${formatearHora(partido.fechaHora)}`}
         </p>
 
         {lugar && (

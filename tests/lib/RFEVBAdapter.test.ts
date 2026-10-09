@@ -240,7 +240,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
 })
 
 describe('RFEVBAdapter.getFixtures', () => {
-  it('filtra los partidos del club propio y traduce local/visitante', async () => {
+  it('filtra los partidos del club propio, marca los sin programar como fecha por confirmar y traduce local/visitante', async () => {
     mockFetchConRespuestas({
       'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '03/10/2026', numero: '1' }],
       'competiciones/getPartidosByJornada?jornadaId=672': [
@@ -271,6 +271,20 @@ describe('RFEVBAdapter.getFixtures', () => {
           finalizado: false,
           esAplazado: false,
         },
+        {
+          // Feature #689: mismo criterio que FMVB para un partido sin programar.
+          id: 2099,
+          fecha: '04/10/2026',
+          hora: '0:00',
+          pabellon: '',
+          direccion: '',
+          equipo_local: 'MADRID CHAMBERÍ',
+          equipo_visitante: 'COX CV COLLADO VILLALBA',
+          clubLocalId: '9495',
+          clubVisitanteId: '9371',
+          finalizado: false,
+          esAplazado: false,
+        },
       ],
     })
 
@@ -288,6 +302,18 @@ describe('RFEVBAdapter.getFixtures', () => {
         lugar: 'POL. MAJALASTABLAS, PASAJE DE SAN PASCUAL 4',
         clubIdExterno: '9371',
         rivalClubIdExterno: '9875',
+        fechaPorConfirmar: false,
+      },
+      {
+        externalId: '2099',
+        rival: 'MADRID CHAMBERÍ',
+        fechaHoraISO: expect.stringContaining('2026-10-04T00:00:00'),
+        esLocal: false,
+        jornada: '1',
+        lugar: null,
+        clubIdExterno: '9371',
+        rivalClubIdExterno: '9495',
+        fechaPorConfirmar: true,
       },
     ])
   })

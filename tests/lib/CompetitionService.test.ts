@@ -488,6 +488,92 @@ describe('CompetitionService.sincronizarCompeticion — escudos (issue #460)', (
   })
 })
 
+describe('CompetitionService.sincronizarCompeticion — fecha por confirmar (feature #689)', () => {
+  it('crea el partido sin programar marcado como fecha por confirmar y, al programarse, le pone fecha y lugar y quita la marca', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalId = `fpc-${randomUUID()}`
+    const sinProgramar: FixtureDTO = {
+      externalId,
+      rival: 'Rival sin programar',
+      fechaHoraISO: '2030-11-10T00:00:00+01:00',
+      esLocal: false,
+      jornada: '6',
+      lugar: null,
+      clubIdExterno: '21',
+      rivalClubIdExterno: '30',
+      fechaPorConfirmar: true,
+    }
+
+    await accionComo('admin', () =>
+      new CompetitionService(new ProveedorPrueba({ fixtures: [sinProgramar] })).sincronizarCompeticion(competicionId)
+    )
+
+    const leer = async () => {
+      const { data } = await admin
+        .from('partidos')
+        .select('fecha_por_confirmar, lugar, eventos(fecha_hora)')
+        .eq('competicion_id', competicionId)
+        .eq('external_id', externalId)
+        .single()
+      return data as unknown as { fecha_por_confirmar: boolean; lugar: string | null; eventos: { fecha_hora: string } }
+    }
+
+    const creado = await leer()
+    expect(creado.fecha_por_confirmar).toBe(true)
+    expect(new Date(creado.eventos.fecha_hora).toISOString()).toBe('2030-11-09T23:00:00.000Z')
+
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          fixtures: [{ ...sinProgramar, fechaHoraISO: '2030-11-09T17:30:00+01:00', lugar: 'PABELLÓN RIVAL', fechaPorConfirmar: false }],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const programado = await leer()
+    expect(programado.fecha_por_confirmar).toBe(false)
+    expect(programado.lugar).toBe('PABELLÓN RIVAL')
+    expect(new Date(programado.eventos.fecha_hora).toISOString()).toBe('2030-11-09T16:30:00.000Z')
+  })
+
+  it('un proveedor que no distingue la marca (sin fechaPorConfirmar) deja el partido con fecha real', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalId = `fpc-${randomUUID()}`
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          fixtures: [
+            {
+              externalId,
+              rival: 'Rival',
+              fechaHoraISO: '2030-11-09T17:30:00+01:00',
+              esLocal: true,
+              jornada: '1',
+              lugar: null,
+              clubIdExterno: null,
+              rivalClubIdExterno: null,
+            },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const { data } = await admin
+      .from('partidos')
+      .select('fecha_por_confirmar')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    expect(data).toMatchObject({ fecha_por_confirmar: false })
+  })
+})
+
 describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => {
   it('reemplaza el snapshot completo en cada sincronización', async () => {
     const equipoId = await crearEquipoDePrueba()

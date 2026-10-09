@@ -13,6 +13,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import EmptyState from '@/components/ui/EmptyState'
 import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 const ESTADOS_OCULTOS_POR_DEFECTO = ['finalizado', 'cancelado']
 
@@ -63,7 +64,7 @@ export default async function PaginaPartidosEntrenador({
     // pg no hereda RLS (techdebt #171), así que se acota aquí.
     const { rows } = await client.query(
       `select
-         p.id, p.rival, p.es_local, p.lugar, p.estado,
+         p.id, p.rival, p.es_local, p.lugar, p.estado, p.fecha_por_confirmar,
          e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          coalesce(rlp.nombre, asp.nombre) as responsable_nombre
@@ -88,17 +89,23 @@ export default async function PaginaPartidosEntrenador({
     : partidos.filter((p: any) => !ESTADOS_OCULTOS_POR_DEFECTO.includes(p.estado))
   const hayOcultos = !mostrarTodas && partidos.length > visibles.length
 
+  // Feature #689: los partidos sin fecha real van todos a un único grupo
+  // "Fecha y hora por confirmar" (detrás de los programados, por su fecha de
+  // referencia de jornada), no bajo el día de esa fecha.
+  const GRUPO_POR_CONFIRMAR = 'por-confirmar'
   const grupos = new Map<string, any[]>()
   for (const partido of visibles) {
-    const { fechaISO } = fechaHoyEnZonaClub(new Date(partido.fecha_hora))
-    if (!grupos.has(fechaISO)) grupos.set(fechaISO, [])
-    grupos.get(fechaISO)!.push(partido)
+    const clave = partido.fecha_por_confirmar ? GRUPO_POR_CONFIRMAR : fechaHoyEnZonaClub(new Date(partido.fecha_hora)).fechaISO
+    if (!grupos.has(clave)) grupos.set(clave, [])
+    grupos.get(clave)!.push(partido)
   }
 
   function tarjetaPartido(partido: any) {
     const badge = { texto: ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado, tono: TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral' }
     const colorLiga = coloresTipoLiga(partido.equipo_tipo_liga)
-    const hora = new Date(partido.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const hora = partido.fecha_por_confirmar
+      ? '—'
+      : new Date(partido.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
     return (
       <Link key={partido.id} href={`/entrenador/partido/${partido.id}`} className="block">
@@ -181,7 +188,7 @@ export default async function PaginaPartidosEntrenador({
             {[...grupos.entries()].map(([fechaISO, partidosDelDia]) => (
               <div key={fechaISO}>
                 <p className="mb-2 font-display text-sm font-semibold uppercase tracking-wide text-ink">
-                  {etiquetaFecha(fechaISO)}
+                  {fechaISO === GRUPO_POR_CONFIRMAR ? TEXTO_FECHA_POR_CONFIRMAR : etiquetaFecha(fechaISO)}
                 </p>
                 <div className="space-y-3">{partidosDelDia.map(tarjetaPartido)}</div>
               </div>

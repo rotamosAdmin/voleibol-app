@@ -50,7 +50,7 @@ async function crearEquipo(opciones: { principalId?: string | null; secundarioId
 async function crearPartido(
   equipoId: string,
   fechaHora: string,
-  opciones: { entrenadorId?: string | null; estado?: string; canchaId?: string } = {}
+  opciones: { entrenadorId?: string | null; estado?: string; canchaId?: string; fechaPorConfirmar?: boolean } = {}
 ): Promise<string> {
   return conTransaccionPropietario(async (client) => {
     const { rows: eventos } = await client.query<{ id: string }>(
@@ -58,9 +58,9 @@ async function crearPartido(
       [equipoId, opciones.canchaId ?? CANCHA_SEED_ID, fechaHora]
     )
     const { rows } = await client.query<{ id: string }>(
-      `insert into partidos (evento_id, rival, es_local, entrenador_id, estado)
-       values ($1, $2, true, $3, $4) returning id`,
-      [eventos[0].id, `Rival ${randomUUID()}`, opciones.entrenadorId ?? null, opciones.estado ?? 'confirmado']
+      `insert into partidos (evento_id, rival, es_local, entrenador_id, estado, fecha_por_confirmar)
+       values ($1, $2, true, $3, $4, $5) returning id`,
+      [eventos[0].id, `Rival ${randomUUID()}`, opciones.entrenadorId ?? null, opciones.estado ?? 'confirmado', opciones.fechaPorConfirmar ?? false]
     )
     return rows[0].id
   })
@@ -341,6 +341,37 @@ describe('solape de partidos de un mismo entrenador', () => {
 
     expect(await conflictos(partidoA)).toEqual([])
     expect(await conflictos(partidoB)).toEqual([])
+  })
+
+  // Feature #689: un partido sincronizado sin programar todavía tiene como
+  // fecha la de referencia de su jornada a las 00:00 — no es una hora real.
+  const JORNADA_SIN_PROGRAMAR = '2031-03-09T00:00:00+01:00'
+
+  it('dos partidos con fecha por confirmar del mismo responsable en la misma jornada no se solapan', async () => {
+    const principal = await crearEntrenador()
+    const equipoA = await crearEquipo({ principalId: principal })
+    const equipoB = await crearEquipo({ principalId: principal })
+
+    const partidoA = await crearPartido(equipoA, JORNADA_SIN_PROGRAMAR, { estado: 'pendiente_programacion', fechaPorConfirmar: true })
+    const partidoB = await crearPartido(equipoB, JORNADA_SIN_PROGRAMAR, { estado: 'pendiente_programacion', fechaPorConfirmar: true })
+
+    expect(await conflictos(partidoA)).toEqual([])
+    expect(await conflictos(partidoB)).toEqual([])
+  })
+
+  it('al programarse (fecha real y sin la marca, en ese orden como la sincronización) se evalúa su solape real', async () => {
+    const principal = await crearEntrenador()
+    const equipoA = await crearEquipo({ principalId: principal })
+    const equipoB = await crearEquipo({ principalId: principal })
+    const partidoA = await crearPartido(equipoA, FUTURO)
+    const partidoB = await crearPartido(equipoB, JORNADA_SIN_PROGRAMAR, { estado: 'pendiente_programacion', fechaPorConfirmar: true })
+
+    await sql(`update eventos set fecha_hora = $1 where id = (select evento_id from partidos where id = $2)`, [FUTURO_MAS_1H, partidoB])
+    expect(await conflictos(partidoB)).toEqual([])
+
+    await sql('update partidos set fecha_por_confirmar = false where id = $1', [partidoB])
+    expect(await conflictos(partidoA)).toEqual(['abierta'])
+    expect(await conflictos(partidoB)).toEqual(['abierta'])
   })
 })
 

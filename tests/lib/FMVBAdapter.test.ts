@@ -245,7 +245,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
 })
 
 describe('FMVBAdapter.getFixtures', () => {
-  it('filtra los partidos del club propio, omite los sin pabellón asignado y traduce local/visitante', async () => {
+  it('filtra los partidos del club propio, marca los sin programar como fecha por confirmar y traduce local/visitante', async () => {
     mockFetchConRespuestas({
       'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '1' }],
       'competiciones/getPartidosByJornada?jornadaId=40506': [
@@ -288,7 +288,8 @@ describe('FMVBAdapter.getFixtures', () => {
           finalizado: false,
         },
         {
-          // Partido del club propio pero sin hora/pabellón publicado todavía.
+          // Feature #689: partido del club propio sin hora/pabellón publicado
+          // todavía — se carga con la fecha de la jornada, por confirmar.
           id: 57099,
           fecha: '04/10/2026',
           hora: '0:00',
@@ -316,6 +317,7 @@ describe('FMVBAdapter.getFixtures', () => {
         lugar: 'JOSE HIERRO, POLIDEPORTIVO, AV JOSE HIERRO 86',
         clubIdExterno: '21',
         rivalClubIdExterno: '30',
+        fechaPorConfirmar: false,
       },
       {
         externalId: '57010',
@@ -326,6 +328,18 @@ describe('FMVBAdapter.getFixtures', () => {
         lugar: 'PABELLON KIKE BLANCO, C/ RIO GUADARRAMA 2',
         clubIdExterno: '21',
         rivalClubIdExterno: '22',
+        fechaPorConfirmar: false,
+      },
+      {
+        externalId: '57099',
+        rival: 'OTRO EQUIPO',
+        fechaHoraISO: expect.stringContaining('2026-10-04T00:00:00'),
+        esLocal: true,
+        jornada: '1',
+        lugar: null,
+        clubIdExterno: '21',
+        rivalClubIdExterno: '99',
+        fechaPorConfirmar: true,
       },
     ])
   })

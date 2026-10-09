@@ -111,6 +111,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       estado: string
       equipo_id: string
       fecha_hora: string
+      fecha_por_confirmar: boolean
       cancha_id: string | null
       equipo_nombre: string
       cancha_nombre: string | null
@@ -119,6 +120,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     }>(
       `select
          p.id, p.rival, p.entrenador_id, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado,
+         p.fecha_por_confirmar,
          e.equipo_id, e.fecha_hora, e.cancha_id,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
@@ -140,6 +142,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       equipoNombre: p.equipo_nombre,
       rival: p.rival,
       fechaHora: p.fecha_hora,
+      fechaPorConfirmar: p.fecha_por_confirmar,
       esLocal: p.es_local,
       canchaId: p.cancha_id,
       canchaNombre: p.cancha_nombre,

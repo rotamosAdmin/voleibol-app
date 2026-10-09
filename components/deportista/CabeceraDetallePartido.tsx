@@ -5,11 +5,13 @@ import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
   ProximoPartidoDeportista,
   | 'fechaHora'
+  | 'fechaPorConfirmar'
   | 'equipoNombre'
   | 'rival'
   | 'esLocal'
@@ -56,7 +58,12 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
   // DetalleProximoEntrenamientoModal (esa sí puede fijar mediodía local sin
   // riesgo de cruzar de día).
   const fecha = new Date(partido.fechaHora)
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  // Feature #689: sin fecha real, la caja de fecha queda en blanco ("—") y
+  // la hora es el texto "Fecha y hora por confirmar".
+  const porConfirmar = !!partido.fechaPorConfirmar
+  const hora = porConfirmar
+    ? TEXTO_FECHA_POR_CONFIRMAR
+    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
   const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
@@ -84,9 +91,9 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
     <>
       <div className="flex items-start gap-3">
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
-          <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
-          <span className="font-display text-xl font-bold text-ink">{dia}</span>
-          <span className="text-[10px] font-semibold text-text-secondary">{mes}</span>
+          <span className="text-[10px] font-semibold text-text-secondary">{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
+          <span className="font-display text-xl font-bold text-ink">{porConfirmar ? '—' : dia}</span>
+          <span className="text-[10px] font-semibold text-text-secondary">{porConfirmar ? <>&nbsp;</> : mes}</span>
         </div>
 
         <div className="min-w-0 flex-1">

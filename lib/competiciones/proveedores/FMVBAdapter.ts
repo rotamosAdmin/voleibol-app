@@ -205,8 +205,12 @@ function setsDetalleFMVB(p: PartidoFMVB, esLocal: boolean): { favor: number; con
 // significa que la federación todavía no ha programado el partido (mismo
 // criterio que el filtro por "pabellon" vacío de getFixtures) y prevalece
 // sobre los otros dos campos.
+function sinProgramarFMVB(p: PartidoFMVB): boolean {
+  return p.hora === '0:00'
+}
+
 function estadoPartidoFMVB(p: PartidoFMVB): EstadoPartido {
-  if (p.hora === '0:00') return 'pendiente_programacion'
+  if (sinProgramarFMVB(p)) return 'pendiente_programacion'
   if (p.finalizado) return 'finalizado'
   if (p.esAplazado) return 'aplazado'
   return 'confirmado'
@@ -370,15 +374,17 @@ export class FMVBAdapter implements CompetitionProvider {
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
       // FMVB crea el partido en el calendario sin hora ni pabellón hasta
       // ~2 semanas antes del encuentro (documentación de la API en la
-      // issue #360): sin pabellón no hay fecha/hora real que sincronizar
-      // todavía — se recogerá en una sincronización posterior.
-      .filter((p) => p.pabellon)
+      // issue #360), con la fecha de referencia de la jornada y hora "0:00".
+      // Hasta la feature #689 se descartaba y solo se veían las 2-3
+      // jornadas siguientes; ahora se carga marcado como fecha por
+      // confirmar y una sincronización posterior le pone fecha real.
       .map((p): FixtureDTO => {
         const esLocal = p.clubLocalId === miClubId
         // Feature #634: el pabellón del feed se guarda también de local —
         // un partido sincronizado no tiene cancha propia (`eventos.cancha_id`
         // nulo) y sin esto se quedaba sin lugar en todas las ventanas.
-        const lugar = [p.pabellon, p.direccion].filter(Boolean).join(', ')
+        // Feature #689: sin pabellón todavía (partido sin programar), `null`.
+        const lugar = [p.pabellon, p.direccion].filter(Boolean).join(', ') || null
         return {
           externalId: String(p.id),
           rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),
@@ -388,6 +394,7 @@ export class FMVBAdapter implements CompetitionProvider {
           lugar,
           clubIdExterno: miClubId,
           rivalClubIdExterno: esLocal ? p.clubVisitanteId : p.clubLocalId,
+          fechaPorConfirmar: sinProgramarFMVB(p),
         }
       })
   }

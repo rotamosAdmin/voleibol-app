@@ -10,6 +10,7 @@ import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -223,7 +224,9 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
   const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  const hora = partido.fechaPorConfirmar
+    ? TEXTO_FECHA_POR_CONFIRMAR
+    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
   const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
@@ -236,9 +239,10 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
       className="flex w-full items-center gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil"
     >
       <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-club/10 px-1 py-1 font-body text-xs leading-tight">
-        <span className="text-club">{diaSemana}</span>
-        <span className="text-base font-bold text-club">{diaNumero}</span>
-        <span className="text-club">{mes}</span>
+        {/* Feature #689: sin fecha real, la caja de fecha queda en blanco ("—"). */}
+        <span className="text-club">{partido.fechaPorConfirmar ? <>&nbsp;</> : diaSemana}</span>
+        <span className="text-base font-bold text-club">{partido.fechaPorConfirmar ? '—' : diaNumero}</span>
+        <span className="text-club">{partido.fechaPorConfirmar ? <>&nbsp;</> : mes}</span>
       </div>
 
       <div className="min-w-0 flex-1">

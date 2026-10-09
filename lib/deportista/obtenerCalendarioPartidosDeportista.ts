@@ -99,6 +99,7 @@ async function consultarPartidosCalendario(
     origen: string
     club_id_externo: string | null
     rival_club_id_externo: string | null
+    fecha_por_confirmar: boolean
     sets_favor: number | null
     sets_contra: number | null
     set1_favor: number | null
@@ -129,7 +130,7 @@ async function consultarPartidosCalendario(
   }>(
     `select
        p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
-       p.origen, p.club_id_externo, p.rival_club_id_externo,
+       p.origen, p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
        p.sets_favor, p.sets_contra,
        p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
        p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
@@ -159,6 +160,7 @@ async function consultarPartidosCalendario(
     rival: p.rival,
     esLocal: p.es_local,
     fechaHora: p.fecha_hora,
+    fechaPorConfirmar: p.fecha_por_confirmar,
     duracionMinutos: p.duracion_minutos,
     estado: p.estado,
     equipoId: p.equipo_id,
