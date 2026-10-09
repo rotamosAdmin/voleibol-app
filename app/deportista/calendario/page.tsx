@@ -38,8 +38,8 @@ export default async function PaginaCalendarioDeportista({
     `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
     ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
 
-  const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId)
-  const hayEntrenamientos = diasDatos.some((d) => d.eventos.length > 0)
+  const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId, [identidad.personaId])
+  const hayEventos = diasDatos.some((d) => d.eventos.length > 0)
   const dias = diasDatos.map((d) => ({
     fecha: d.fecha,
     esHoy: d.esHoy,
@@ -70,13 +70,13 @@ export default async function PaginaCalendarioDeportista({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader titulo="Calendario" subtitulo="Entrenamientos de tus equipos, semana a semana" />
+      <PageHeader titulo="Calendario" subtitulo="Entrenamientos y partidos de tus equipos, semana a semana" />
 
       {equipoIds.length === 0 ? (
         <EmptyState
           icono={<CalendarDays size={48} className="text-club" />}
           titulo="Sin equipo todavía"
-          descripcion="Todavía no perteneces a ningún equipo, así que no hay entrenamientos que mostrar aquí."
+          descripcion="Todavía no perteneces a ningún equipo, así que no hay entrenamientos ni partidos que mostrar aquí."
         />
       ) : (
         <>
@@ -91,13 +91,13 @@ export default async function PaginaCalendarioDeportista({
 
           <LeyendaTiposLiga />
 
-          {hayEntrenamientos ? (
+          {hayEventos ? (
             <WeekGrid dias={dias} />
           ) : (
             <EmptyState
               icono={<CalendarDays size={48} className="text-club" />}
-              titulo="Sin entrenamientos esta semana"
-              descripcion="No hay entrenamientos previstos para tu equipo en estos días."
+              titulo="Sin entrenamientos ni partidos esta semana"
+              descripcion="No hay entrenamientos ni partidos previstos para tu equipo en estos días."
             />
           )}
         </>

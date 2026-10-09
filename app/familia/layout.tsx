@@ -9,7 +9,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 
-// Familia/Calendario siempre visibles (issue #328); Mis equipos se añade
+// Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
 // solo cuando la persona tiene también rol deportista (issue #305) — deportista y
 // tutor son rutas independientes que ya no se expulsan entre sí, así que esa
 // tab de más es la forma de moverse entre ambas.
@@ -18,14 +18,14 @@ const TABS_BASE = [
   { href: '/familia/calendario', label: 'Calendario' },
   { href: '/familia/solicitud/nueva', label: 'Solicitud' },
 ]
-const TAB_DEPORTISTA = { href: '/deportista', label: 'Mis equipos' }
+const TAB_DEPORTISTA = { href: '/deportista', label: 'Mi actividad' }
 
 const TABS_MOBILE_BASE = [
   { href: '/familia', label: 'Familia', icon: <Home size={20} strokeWidth={2.25} /> },
   { href: '/familia/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
   { href: '/familia/solicitud/nueva', label: 'Solicitud', icon: <Send size={20} strokeWidth={2.25} /> },
 ]
-const TAB_MOBILE_DEPORTISTA = { href: '/deportista', label: 'Mis equipos', icon: <VolleyballIcon size={20} /> }
+const TAB_MOBILE_DEPORTISTA = { href: '/deportista', label: 'Mi actividad', icon: <VolleyballIcon size={20} /> }
 
 export default async function LayoutFamilia({ children }: { children: React.ReactNode }) {
   const club = await obtenerClubActual()

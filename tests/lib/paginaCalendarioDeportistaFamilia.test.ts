@@ -8,6 +8,8 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 const limpieza = registroDeLimpieza()
 const usuariosCreados: string[] = []
@@ -97,6 +99,28 @@ describe('PaginaCalendarioDeportista', () => {
     )
 
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
+  // Feature #694: el calendario del deportista incluye los partidos de sus equipos.
+  it('con un partido de su equipo esta semana, muestra el partido como "Equipo vs Rival"', async () => {
+    const { usuarioId, personaId } = await crearDeportistaDePrueba()
+    const nombreEquipo = `Equipo deportista ${randomUUID()}`
+    const equipoId = await crearEquipoConHorario(nombreEquipo)
+    await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoId })
+    const rival = `Rival ${randomUUID()}`
+    const sabado = sumarDias(lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO), 5)
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(sabado, '18:00') })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({ evento_id: evento!.id, es_local: false, rival, lugar: 'Pabellón del rival', estado: 'confirmado' })
+
+    const elemento = await comoPersonaDePrueba(usuarioId, () =>
+      PaginaCalendarioDeportista({ searchParams: Promise.resolve({}) })
+    )
+
+    expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(true)
   })
 })
 

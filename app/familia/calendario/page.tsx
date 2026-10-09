@@ -38,8 +38,13 @@ export default async function PaginaCalendarioFamilia({
     `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
     ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
 
-  const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(equipoIds, inicioSemana, usuarioId)
-  const hayEntrenamientos = diasDatos.some((d) => d.eventos.length > 0)
+  const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(
+    equipoIds,
+    inicioSemana,
+    usuarioId,
+    hijos.map((h) => h.id)
+  )
+  const hayEventos = diasDatos.some((d) => d.eventos.length > 0)
   const dias = diasDatos.map((d) => ({
     fecha: d.fecha,
     esHoy: d.esHoy,
@@ -70,19 +75,19 @@ export default async function PaginaCalendarioFamilia({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader titulo="Calendario" subtitulo="Entrenamientos de tus hijos/as, semana a semana" />
+      <PageHeader titulo="Calendario" subtitulo="Entrenamientos y partidos de tus hijos/as, semana a semana" />
 
       {hijos.length === 0 ? (
         <EmptyState
           icono={<CalendarDays size={48} className="text-club" />}
           titulo="Sin hijos vinculados"
-          descripcion="Todavía no tienes ningún hijo/a vinculado, así que no hay entrenamientos que mostrar aquí."
+          descripcion="Todavía no tienes ningún hijo/a vinculado, así que no hay entrenamientos ni partidos que mostrar aquí."
         />
       ) : equipoIds.length === 0 ? (
         <EmptyState
           icono={<CalendarDays size={48} className="text-club" />}
           titulo="Sin equipo todavía"
-          descripcion="Tus hijos/as todavía no pertenecen a ningún equipo, así que no hay entrenamientos que mostrar aquí."
+          descripcion="Tus hijos/as todavía no pertenecen a ningún equipo, así que no hay entrenamientos ni partidos que mostrar aquí."
         />
       ) : (
         <>
@@ -97,13 +102,13 @@ export default async function PaginaCalendarioFamilia({
 
           <LeyendaTiposLiga />
 
-          {hayEntrenamientos ? (
+          {hayEventos ? (
             <WeekGrid dias={dias} />
           ) : (
             <EmptyState
               icono={<CalendarDays size={48} className="text-club" />}
-              titulo="Sin entrenamientos esta semana"
-              descripcion="No hay entrenamientos previstos para tus hijos/as en estos días."
+              titulo="Sin entrenamientos ni partidos esta semana"
+              descripcion="No hay entrenamientos ni partidos previstos para tus hijos/as en estos días."
             />
           )}
         </>

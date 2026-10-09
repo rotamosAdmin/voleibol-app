@@ -352,12 +352,17 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   disponible) y superpone el estado real desde `eventos`/`sesiones` cuando ya
   existe sesión materializada, porque `eventos` solo tiene fila para HOY y
   solo si el entrenador ya visitó su Inicio (`lib/generarSesiones.ts`) — los
-  días futuros no tendrían datos si se leyera `eventos` a secas
+  días futuros no tendrían datos si se leyera `eventos` a secas. Desde la
+  feature #694 incluye también los partidos de sus equipos y los de otros
+  equipos a los que está convocada puntualmente (feature #630), con la
+  misma tarjeta que el Cuadrante ("Equipo vs Rival", lugar de
+  `textoLugarPartido`, entrenador, duración estimada, tachado si está
+  cancelado); los de fecha por confirmar (feature #689) no aparecen
 - Vista de inicio con doble rol (issue #305): una persona deportista y tutor a
   la vez ya no es expulsada de `/familia` al entrar en `/deportista` ni
   viceversa — ambas rutas siguen siendo independientes. `TopTabs`
-  (desktop)/`BottomNav` (móvil) muestran siempre "Mis equipos"/"Calendario"
-  (issue #328) y añaden "Familia" solo si detectan el rol doble, para moverse
+  (desktop)/`BottomNav` (móvil) muestran siempre "Mi actividad"/"Calendario"
+  (issue #328; "Mi actividad" se llamaba "Mis equipos" hasta la feature #694) y añaden "Familia" solo si detectan el rol doble, para moverse
   entre las dos. `app/page.tsx` sigue aterrizando en `/deportista` por defecto
   (prioridad `deportista` > `tutor`) sin preferencia persistida — decisión
   acordada con el usuario
@@ -449,7 +454,8 @@ La issue #439 añadió `MiSemanaCard` (mismo directorio, mismo criterio de
 visibilidad en `/design-system`): resumen de 7 días (lunes-domingo,
 navegable con `<`/`>`) con entrenamientos/partidos de cualquiera de los
 equipos del deportista, sobre `obtenerMiSemanaDeportista` — no sustituye a
-`/deportista/calendario` (solo entrenamientos, detalle completo), es un
+`/deportista/calendario` (vista semanal completa, con partidos desde la
+feature #694), es un
 resumen compacto. No reutiliza `lib/calendario/obtenerSemanaEntrenamientos.ts`
 para los puntuales: esa función depende de la RPC
 `cuadrante_entrenamientos_puntuales()`, que no expone `evento_id` (solo el
@@ -737,7 +743,9 @@ disponible bajo la cabecera de la tarjeta.
 - Calendario (`/familia/calendario`, issue #328, Fase 3 del análisis #239):
   igual que el calendario de deportista, pero de los equipos de todos los hijos
   vinculados (deduplicados si comparten equipo) — mismo criterio de lectura
-  desde `horarios_planificados` con superposición de `eventos`/`sesiones`
+  desde `horarios_planificados` con superposición de `eventos`/`sesiones`, y
+  con los partidos de esos equipos y los de las convocatorias puntuales de
+  los hijos (feature #694)
 - Vista de inicio con doble rol (tutor + deportista a la vez): ver nota de la
   issue #305 en "Rol deportista" — mismas tabs, misma regla de aterrizaje
 - Confirmación de asistencia por los hijos (feature #580, épica #572): en
@@ -1362,7 +1370,8 @@ temporada:
   Entrenador, Próximos partidos del Resumen) se muestran como "Fecha y hora
   por confirmar" (`lib/partidos/fechaPorConfirmar.ts`), ordenados por la
   fecha de la jornada; en las vistas por día u hora (cuadrantes, "Hoy en el
-  club", Hoy y Asistencia del Entrenador, Mi semana, Esta semana) no
+  club", Hoy y Asistencia del Entrenador, Mi semana, Esta semana y, desde
+  la feature #694, el Calendario semanal de Deportista/Familia) no
   aparecen hasta tener fecha real. No cuentan para los solapes de
   entrenador (feature #587)
 - Cada sincronización también borra los partidos `origen = 'sincronizado'`
