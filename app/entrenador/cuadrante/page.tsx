@@ -27,6 +27,7 @@ import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonCancelarCuadrante from './BotonCancelarCuadrante'
 import BotonDeshacerCuadrante from './BotonDeshacerCuadrante'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 
 export default async function PaginaCuadranteEntrenador({
   searchParams,
@@ -309,8 +310,11 @@ export default async function PaginaCuadranteEntrenador({
       etiqueta: <EtiquetaDiaCuadrante fecha={fecha} esHoy={esHoy} />,
       eventos: entradas.map((e) => {
         const esPartido = e.tipo === 'partido'
+        // Bugfix #146: un entrenamiento terminado se queda como esté — ni
+        // cancelar ni deshacer.
         const puedeActuar =
           !esPartido &&
+          !entrenamientoTerminado(e.fechaHoraISO, e.duracionMinutosEmail) &&
           (usuarioId === e.equipo?.entrenador_principal_id ||
             usuarioId === e.equipo?.entrenador_secundario_id ||
             usuarioId === e.entrenadorId)

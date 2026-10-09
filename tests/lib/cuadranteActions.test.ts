@@ -5,6 +5,7 @@ import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -146,13 +147,23 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo sesion', () 
   })
 })
 
+/** Bugfix #146: un entrenamiento terminado ya no se puede cancelar ni
+ *  deshacer su cancelación, así que las fechas de prueba tienen que ser
+ *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
+ *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
+function fechaFutura(diaSemana: number): string {
+  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
+  return sumarDias(desde, (diaSemana - dia + 7) % 7)
+}
+
 describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia', () => {
   it('un admin puede cancelar y deshacer una ocurrencia futura de un horario planificado', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
-    const fecha = '2026-07-01'
+    const fecha = fechaFutura(3) // miércoles, como el horario de prueba
 
     const cancelado = await accionComo('admin', () =>
       cancelarCuadrante({ modo: 'ocurrencia', horarioId, fecha }, 'problema_pabellon', CONTEXTO)
@@ -186,7 +197,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo ocurrencia',
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idPrincipal)
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
-    const fecha = '2026-07-08'
+    const fecha = sumarDias(fechaFutura(3), 7)
 
     const resultado = await accionComo('entrenadorAjeno', () =>
       cancelarCuadrante({ modo: 'ocurrencia', horarioId, fecha }, 'otros', CONTEXTO)

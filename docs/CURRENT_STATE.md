@@ -843,6 +843,11 @@ mockup es de la issue #535.
 - Recuperación del hueco mientras permanezca libre
 - Histórico de cancelaciones
 - Emails de hueco liberado y ocupado
+- Un entrenamiento terminado (inicio + duración ya pasados, 90 min si no
+  tiene duración) se queda como esté: ni se cancela ni se deshace su
+  cancelación, ni en la interfaz (Hoy, sesión y cuadrante no muestran los
+  botones; `lib/entrenamientoTerminado.ts`) ni en las cuatro funciones SQL,
+  que lo rechazan. Mientras está en curso sí se puede cancelar (bugfix #146)
 
 ### Archivos principales
 

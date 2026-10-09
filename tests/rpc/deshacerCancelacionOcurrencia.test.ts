@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -88,9 +89,19 @@ async function cancelarOcurrenciaDePrueba(horarioId: string, fecha: string): Pro
   if (error) throw error
 }
 
-// 2026-06-15 es lunes — coincide con dia_semana=1 del horario de prueba,
-// aunque deshacer_cancelacion_ocurrencia() no exige esa coincidencia.
-const FECHA_OCURRENCIA = '2026-06-15'
+/** Bugfix #146: un entrenamiento terminado ya no se puede cancelar ni
+ *  deshacer su cancelación, así que las fechas de prueba tienen que ser
+ *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
+ *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
+function fechaFutura(diaSemana: number): string {
+  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
+  return sumarDias(desde, (diaSemana - dia + 7) % 7)
+}
+
+// Lunes — coincide con dia_semana=1 del horario de prueba, aunque
+// deshacer_cancelacion_ocurrencia() no exige esa coincidencia.
+const FECHA_OCURRENCIA = fechaFutura(1)
 
 // --- Tests -------------------------------------------------------------
 
@@ -158,13 +169,13 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     const equipoId = await crearEquipoDePrueba()
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
 
-    // Miércoles (2026-06-17), no adyacente al lunes del horario (dia_semana
+    // Miércoles, no adyacente al lunes del horario (dia_semana
     // = 1): así comprobar_conflicto_horario() no encuentra ahí ninguna
     // ocurrencia vigente de ESTE MISMO horario y no lo confunde consigo
     // mismo al no existir todavía ningún override para esta fecha (a
     // diferencia del resto de tests de este fichero, aquí no hay
     // cancelación previa que excluya al propio horario del chequeo).
-    const fechaSinCancelar = '2026-06-17'
+    const fechaSinCancelar = sumarDias(FECHA_OCURRENCIA, 2)
 
     const { error } = await ejecutarComo(adminId, (client) =>
       client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, fechaSinCancelar, 'ya_no_aplica_motivo'])
@@ -182,8 +193,8 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
     await cancelarOcurrenciaDePrueba(horarioId, FECHA_OCURRENCIA)
 
-    // Horario 10:00–11:30 hora de Madrid = 08:00–09:30 UTC en junio (verano).
-    // Otro entrenamiento activo ocupa ahora ese mismo hueco. Issue #325
+    // Horario 10:00–11:30 hora de Madrid. Otro entrenamiento activo ocupa
+    // ahora ese mismo hueco. Issue #325
     // (Fase 3, contract): equipo_id/cancha_id/fecha_hora/duracion_minutos
     // viven ahora en eventos, no en sesiones.
     const { data: eventoOcupante } = await admin
@@ -192,7 +203,7 @@ describe('deshacer_cancelacion_ocurrencia', () => {
         tipo: 'entrenamiento',
         equipo_id: otroEquipoId,
         cancha_id: canchaId,
-        fecha_hora: `${FECHA_OCURRENCIA}T08:30:00.000Z`,
+        fecha_hora: construirFechaHora(FECHA_OCURRENCIA, '10:30'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -208,5 +219,31 @@ describe('deshacer_cancelacion_ocurrencia', () => {
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya no se puede deshacer/i)
+  })
+
+  // Regresión del bugfix #146: una ocurrencia pasada cancelada se queda
+  // cancelada.
+  it('bugfix #146: no se puede deshacer la cancelación de una ocurrencia que ya ha terminado', async () => {
+    const adminId = await idDe('admin')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
+    const fechaPasada = sumarDias(fechaHoyEnZonaClub().fechaISO, -7)
+    await cancelarOcurrenciaDePrueba(horarioId, fechaPasada)
+
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_ocurrencia($1, $2, $3)', [horarioId, fechaPasada, 'ya_no_aplica_motivo'])
+    )
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/ya ha terminado/i)
+
+    const { data: override } = await admin
+      .from('horarios_ocurrencias_canceladas')
+      .select('horario_planificado_id')
+      .eq('horario_planificado_id', horarioId)
+      .eq('fecha', fechaPasada)
+      .maybeSingle()
+    expect(override).not.toBeNull()
   })
 })

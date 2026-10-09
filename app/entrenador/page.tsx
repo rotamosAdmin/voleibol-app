@@ -32,6 +32,7 @@ import {
 } from './actions'
 import { guardarMensajeMultiequipo } from './mensaje/actions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -184,6 +185,9 @@ export default async function PaginaEntrenador({
 
     const inicio = new Date(sesion.fecha_hora)
     const fin = new Date(inicio.getTime() + (sesion.duracion_minutos ?? 90) * 60000)
+    // Bugfix #146: un entrenamiento terminado se queda como esté — ni
+    // cancelar ni deshacer.
+    const terminado = entrenamientoTerminado(sesion.fecha_hora, sesion.duracion_minutos)
 
     const canchaNombre = sesion._canchaPareja
       ? `${sesion.canchas?.nombre ?? ''} + ${sesion._canchaPareja}`
@@ -242,7 +246,7 @@ export default async function PaginaEntrenador({
       // Las sesiones como segundo entrenador no las lleva este usuario:
       // solo consulta, igual que en la sección "Como segundo entrenador"
       // anterior al rediseño.
-      acciones: esComoSegundo ? undefined : cancelada ? (
+      acciones: esComoSegundo || terminado ? undefined : cancelada ? (
         <BotonDeshacerCancelacion sesionId={sesion.id} contexto={contextoCancelacion} />
       ) : !finalizada ? (
         <BotonCancelarCuadrante objetivo={{ modo: 'sesion', sesionId: sesion.id }} contexto={contextoCancelacion} />

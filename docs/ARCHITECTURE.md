@@ -44,6 +44,7 @@ voleibol-app/
 │   ├── clasificacionEquipos.ts# Catálogos (tipo de liga, categoría, género) y tipoBalonDeEquipo(). CATEGORIAS va en orden de jerarquía (feature #630); categoriaDeClave() traduce el nombre de competición normalizado de FMVB/RFEVB a una categoría (alias "superliga" → superliga1)
 │   ├── motivosCancelacion.ts  # Catálogo de motivos de cancelación de un entrenamiento (lista fija de 6)
 │   ├── motivosDeshacerCancelacion.ts # Catálogo de motivos al deshacer una cancelación (lista fija de 2: ya no aplica el motivo / se canceló por error)
+│   ├── entrenamientoTerminado.ts # Bugfix #146: entrenamientoTerminado(fechaHora, duracionMinutos) — inicio + duración (90 si nula) ya pasados. Hoy, sesión y cuadrante del Entrenador no ofrecen cancelar ni deshacer en uno terminado; mismo criterio que las cuatro funciones SQL de cancelar/deshacer, que son la barrera real
 │   ├── diasSemana.ts          # Catálogo de días de la semana (orden de visualización lunes→domingo)
 │   ├── ordenarCanchas.ts      # Ordenación natural de canchas y pabellones para toda la aplicación.
 │   ├── ordenPlantilla.ts      # Feature #640: ordenarPlantilla()/siguienteOrdenPlantilla() — plantilla de un equipo por dorsal (sin dorsal siempre al final), nombre o fecha de alta, con el ciclo asc → desc → por defecto de DataTable. La usan DeportistasEquipo (ficha del equipo) y DetalleMiEquipoModal

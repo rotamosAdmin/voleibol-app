@@ -102,6 +102,11 @@ async function crearCanchaDePrueba(): Promise<string> {
   return canchaId
 }
 
+// Bugfix #146: un entrenamiento terminado ya no se puede deshacer, así que
+// los que sí deben poder deshacerse empiezan dentro de una semana, no en
+// una fecha fija que acaba quedándose en el pasado.
+const INICIO_FUTURO = Date.now() + 7 * 24 * 60 * 60_000
+
 // --- Tests -------------------------------------------------------------
 
 describe('deshacer_cancelacion_entrenamiento', () => {
@@ -118,7 +123,7 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       canchaId,
       estado: 'cancelada',
       motivoCancelacion: 'faltan_jugadores',
-      fechaHora: '2026-06-15T10:00:00.000Z',
+      fechaHora: new Date(INICIO_FUTURO).toISOString(),
     })
 
     const { error } = await ejecutarComo(principalId, (client) =>
@@ -192,7 +197,7 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       canchaId,
       estado: 'cancelada',
       motivoCancelacion: 'faltan_jugadores',
-      fechaHora: '2026-06-15T10:00:00.000Z',
+      fechaHora: new Date(INICIO_FUTURO).toISOString(),
     })
 
     // Otro entrenamiento activo ocupa ahora el mismo hueco (misma cancha,
@@ -201,7 +206,7 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       equipoId: otroEquipoId,
       canchaId,
       estado: 'pendiente',
-      fechaHora: '2026-06-15T10:30:00.000Z',
+      fechaHora: new Date(INICIO_FUTURO + 30 * 60_000).toISOString(),
     })
 
     const { error } = await ejecutarComo(adminId, (client) =>
@@ -210,5 +215,30 @@ describe('deshacer_cancelacion_entrenamiento', () => {
 
     expect(error).not.toBeNull()
     expect(error?.message).toMatch(/ya no se puede deshacer/i)
+  })
+
+  // Regresión del bugfix #146: un entrenamiento terminado cancelado se
+  // queda cancelado.
+  it('bugfix #146: no se puede deshacer la cancelación de un entrenamiento que ya ha terminado', async () => {
+    const adminId = await idDe('admin')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      estado: 'cancelada',
+      motivoCancelacion: 'faltan_jugadores',
+      fechaHora: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+    })
+
+    const { error } = await ejecutarComo(adminId, (client) =>
+      client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, 'ya_no_aplica_motivo'])
+    )
+
+    expect(error).not.toBeNull()
+    expect(error?.message).toMatch(/ya ha terminado/i)
+
+    const { data: sesion } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
+    expect(sesion?.estado).toBe('cancelada')
   })
 })
