@@ -33,7 +33,7 @@ const FILTROS_URL = ['equipo', 'jornada', 'sede', 'entrenador'] as const
 const ORDEN_POR_DEFECTO: OrdenPartidos = 'fecha-asc'
 
 // Columna de la tabla que ordena cada criterio (el equipo, en la columna "Partido").
-const COLUMNA_DE_CRITERIO = { fecha: 'fecha', equipo: 'partido', competicion: 'competicion' } as const
+const COLUMNA_DE_CRITERIO = { fecha: 'fecha', jornada: 'jornada', equipo: 'partido', competicion: 'competicion' } as const
 type Criterio = keyof typeof COLUMNA_DE_CRITERIO
 
 function ordenDeTabla(orden: OrdenPartidos): DataTableOrden {
@@ -70,16 +70,24 @@ function compararTexto(a: string, b: string): number {
   return a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' })
 }
 
-/** Empates (mismo equipo o competición) siempre por fecha ascendente; sin competición, al final en ambos sentidos. */
+/**
+ * Empates (misma jornada, equipo o competición) siempre por fecha ascendente;
+ * sin jornada o sin competición, al final en ambos sentidos. La jornada es
+ * texto: se compara en orden numérico ("2" antes que "10").
+ */
 function ordenarPartidos(partidos: PartidoAdmin[], orden: OrdenPartidos): PartidoAdmin[] {
   const [criterio, direccion] = orden.split('-') as [Criterio, 'asc' | 'desc']
   const factor = direccion === 'asc' ? 1 : -1
   const porFecha = (a: PartidoAdmin, b: PartidoAdmin) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime()
+  const opcionalAlFinal = (x: string | null, y: string | null) => {
+    if (!x || !y) return x ? -1 : y ? 1 : 0
+    return factor * compararTexto(x, y)
+  }
   return [...partidos].sort((a, b) => {
     if (criterio === 'fecha') return factor * porFecha(a, b)
     if (criterio === 'equipo') return factor * compararTexto(a.equipoNombre, b.equipoNombre) || porFecha(a, b)
-    if (!a.competicionEtiqueta || !b.competicionEtiqueta) return (a.competicionEtiqueta ? -1 : b.competicionEtiqueta ? 1 : 0) || porFecha(a, b)
-    return factor * compararTexto(a.competicionEtiqueta, b.competicionEtiqueta) || porFecha(a, b)
+    if (criterio === 'jornada') return opcionalAlFinal(a.jornada, b.jornada) || porFecha(a, b)
+    return opcionalAlFinal(a.competicionEtiqueta, b.competicionEtiqueta) || porFecha(a, b)
   })
 }
 
@@ -127,7 +135,8 @@ function tonoDataCard(estado: string): 'exito' | 'advertencia' | 'error' | 'neut
  * (`history.replaceState`, sin recargar), así se conservan al cambiar de
  * semana, mes o intervalo.
  *
- * Se ordena pulsando las cabeceras Fecha, Partido (por equipo) y Competición.
+ * Se ordena pulsando las cabeceras Fecha, Jornada (feature #696), Partido
+ * (por equipo) y Competición.
  * El orden lo guarda este componente (`DataTable#ordenExterno`), no la
  * tabla, para llevarlo en la URL como los filtros y para desempatar siempre
  * por fecha. En móvil (tarjetas, sin cabeceras) se ve en el orden elegido
@@ -241,16 +250,19 @@ export default function PartidosExplorer({ partidos, equipos, entrenadores, inte
         ),
     },
     {
+      id: 'jornada',
+      etiqueta: 'Jornada',
+      ordenable: true,
+      render: (p) => (p.jornada ? <span className="text-ink">{p.jornada}</span> : <span className="text-text-secondary">—</span>),
+    },
+    {
       id: 'partido',
       etiqueta: 'Partido',
       ordenable: true,
       render: (p) => (
-        <div>
-          <p className="font-medium text-ink">
-            {p.equipoNombre} vs {p.rival}
-          </p>
-          {p.jornada && <p className="text-xs text-text-secondary">Jornada {p.jornada}</p>}
-        </div>
+        <p className="font-medium text-ink">
+          {p.equipoNombre} vs {p.rival}
+        </p>
       ),
     },
     { id: 'competicion', etiqueta: 'Competición', ordenable: true, render: (p) => <span className="text-text-secondary">{p.competicionEtiqueta ?? '—'}</span> },

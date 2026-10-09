@@ -141,7 +141,11 @@ describe('PartidosExplorer (feature #632)', () => {
     expect(within(tabla).getByText('Federadas · cadete · femenino · 1ª DIVISIÓN · A')).toBeInTheDocument()
     expect(within(tabla).getAllByText('Local · Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(2)
     expect(within(tabla).getByText('Pabellón de Alcorcón', { selector: 'span' })).toBeInTheDocument()
-    expect(within(tabla).getAllByText('Jornada 3')).toHaveLength(2)
+    expect(within(tabla).getAllByRole('columnheader').map((th) => th.textContent?.trim()).slice(0, 3)).toEqual(['Fecha', 'Jornada', 'Partido'])
+    expect(within(tabla).getAllByText('3', { selector: 'span' })).toHaveLength(2)
+    expect(within(tabla).getByText('4', { selector: 'span' })).toBeInTheDocument()
+    // Feature #696: la jornada tiene su columna, ya no se repite bajo "equipo vs rival".
+    expect(within(tabla).queryByText('Jornada 3')).not.toBeInTheDocument()
     expect(within(tabla).getByText('Finalizado')).toBeInTheDocument()
     expect(within(tabla).getByText('3 - 1')).toBeInTheDocument()
   })
@@ -183,6 +187,38 @@ describe('PartidosExplorer (feature #632)', () => {
     fireEvent.click(within(tabla).getByRole('button', { name: /Competición/ }))
     expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
     expect(window.location.search).toBe('?orden=competicion-desc')
+  })
+
+  it('la cabecera Jornada ordena en orden numérico, sin jornada al final y empates por fecha (feature #696)', () => {
+    const jornada10 = partido({ id: 'p4', equipoId: 'eq-senior', equipoNombre: 'Senior Rojo', rival: 'Parla', jornada: '10' })
+    const sinJornada = partido({ id: 'p5', equipoId: 'eq-juvenil', equipoNombre: 'Juvenil Azul', rival: 'Pinto', jornada: null })
+    renderizar({ partidos: [CADETE, INFANTIL, ALEVIN_FINALIZADO, jornada10, sinJornada] })
+    const tabla = screen.getByRole('table')
+
+    fireEvent.click(within(tabla).getByRole('button', { name: /Jornada/ }))
+    expect(ordenTabla()).toEqual([
+      'Cadete Negro vs Leganés',
+      'Alevín Blanco vs Getafe',
+      'Infantil Verde vs Alcorcón',
+      'Senior Rojo vs Parla',
+      'Juvenil Azul vs Pinto',
+    ])
+    expect(window.location.search).toBe('?orden=jornada-asc')
+
+    fireEvent.click(within(tabla).getByRole('button', { name: /Jornada/ }))
+    expect(ordenTabla()).toEqual([
+      'Senior Rojo vs Parla',
+      'Infantil Verde vs Alcorcón',
+      'Cadete Negro vs Leganés',
+      'Alevín Blanco vs Getafe',
+      'Juvenil Azul vs Pinto',
+    ])
+    expect(window.location.search).toBe('?orden=jornada-desc')
+  })
+
+  it('arranca con el orden por jornada de la URL', () => {
+    renderizar({ filtrosIniciales: { ...SIN_FILTROS, orden: 'jornada-desc' } })
+    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
   })
 
   it('no hay desplegable "Ordenar por"', () => {
