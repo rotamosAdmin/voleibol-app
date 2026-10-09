@@ -13,6 +13,7 @@ import {
   obtenerHorariosYEstadoReal,
   mapaNombresEntrenadores,
   entradasRecurrentesDelDia,
+  mapaSesionesPorOcurrencia,
   type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
 
@@ -141,9 +142,7 @@ export async function obtenerSemanaEntrenamientos(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = new Map(
-    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
-  )
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
 
   const puntualesPorFecha = new Map<string, EventoSemana[]>()
   for (const s of puntuales) {

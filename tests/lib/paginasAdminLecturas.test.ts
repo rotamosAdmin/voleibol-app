@@ -15,6 +15,7 @@ import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 const limpieza = registroDeLimpieza()
@@ -263,6 +264,36 @@ describe('PaginaCuadranteAdmin', () => {
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
   })
 
+  // Regresión de la issue #700: el lunes a las 00:30 en Madrid es, en UTC,
+  // todavía domingo — agrupado con slice(0, 10) caía en el domingo de la
+  // semana anterior y desaparecía de esta.
+  it('issue #700: un entrenamiento puntual del lunes a las 00:30 (Europe/Madrid) aparece en esta semana', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(lunes, '00:30'),
+        duracion_minutos: 60,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+
   it('un entrenador (no admin) no ve el cuadrante', async () => {
     const destino = await capturarRedirect(() =>
       accionComo('entrenadorAjeno', () => PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) }))
@@ -394,6 +425,27 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
       PaginaCuadranteAdmin({ searchParams: Promise.resolve({}) })
     )
     expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(false)
+  })
+
+  it('issue #700: un partido del lunes a las 00:30 (Europe/Madrid) aparece en esta semana', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+    const { rival } = await crearPartidoDePrueba({
+      equipoId,
+      canchaId,
+      fechaHora: construirFechaHora(lunes, '00:30'),
+      esLocal: true,
+    })
+
+    const elemento = await accionComo('admin', () =>
+      PaginaCuadranteAdmin({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(true)
   })
 
   it('un partido de visitante muestra el lugar en texto libre, no un pabellón del club', async () => {

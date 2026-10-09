@@ -124,6 +124,56 @@ describe('obtenerSemanaEntrenamientos', () => {
     expect(contieneTexto(dias, 'Material insuficiente')).toBe(true)
   })
 
+  // Regresión de la issue #700: la sesión materializada se emparejaba con su
+  // ocurrencia por `${horario}_${fecha_hora.slice(0, 10)}` — el día en UTC.
+  // A las 00:30 en Madrid ese día es el anterior, así que la cancelación de
+  // un recurrente de madrugada no se reflejaba.
+  it('issue #700: una sesión materializada y cancelada a las 00:30 (Europe/Madrid) se refleja como cancelada en su día', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    const inicioSemana = inicioDeEstaSemana()
+    const miercoles = sumarDias(inicioSemana, 2)
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+    const horarioId = (
+      await admin
+        .from('horarios_planificados')
+        .insert({
+          equipo_id: equipoId,
+          cancha_id: canchaId,
+          dia_semana: 3,
+          hora_inicio: '00:30',
+          duracion_minutos: 90,
+          vigente_desde: '2020-01-01',
+        })
+        .select('id')
+        .single()
+    ).data!.id as string
+
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horarioId,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(miercoles, '00:30'),
+        duracion_minutos: 90,
+        estado: 'cancelado',
+        motivo_cancelacion: 'material_insuficiente',
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'cancelada' })
+
+    const { dias } = await obtenerSemanaEntrenamientos([equipoId], inicioSemana, usuarioPruebaId)
+    const entradas = eventosDeLaSemana(dias).filter((e) => e.equipoNombre === nombreEquipo)
+
+    expect(entradas).toHaveLength(1)
+    expect(entradas[0]).toMatchObject({ fecha: miercoles, horaInicio: '00:30', cancelada: true, motivoCancelacion: 'Material insuficiente' })
+  })
+
   it('sin equipos, no consulta nada y devuelve la semana vacía', async () => {
     const { dias, error } = await obtenerSemanaEntrenamientos([], inicioDeEstaSemana(), usuarioPruebaId)
 

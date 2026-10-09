@@ -176,4 +176,47 @@ describe('PaginaCuadranteEntrenador', () => {
     )
     expect(contieneTexto(comoAjeno, `${nombreEquipo} vs ${rival}`)).toBe(true)
   })
+
+  // Regresión de la issue #700: el lunes a las 00:30 en Madrid es, en UTC,
+  // todavía domingo — agrupado con slice(0, 10) caía en el domingo de la
+  // semana anterior y desaparecía de esta.
+  it('issue #700: un puntual y un partido del lunes a las 00:30 (Europe/Madrid) aparecen en esta semana', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = randomUUID()
+    const nombreEquipo = `Equipo de prueba ${equipoId}`
+    await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
+    limpieza.equipo(equipoId)
+
+    const fechaLunes = fechaLunesDeEstaSemana()
+    const { data: puntual } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(fechaLunes, '00:30'),
+        duracion_minutos: 60,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: puntual!.id, estado: 'pendiente' })
+
+    const rival = `Rival de prueba ${randomUUID()}`
+    const { data: eventoPartido } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(fechaLunes, '00:30') })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({ evento_id: eventoPartido!.id, rival, es_local: true, estado: 'confirmado' })
+
+    const elemento = await accionComo('entrenadorPrincipal', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({ partidos: '1' }) })
+    )
+    // El partido se pinta como "Equipo vs Rival"; el puntual, con el nombre del equipo a secas.
+    expect(contieneTexto(elemento, `${nombreEquipo} vs ${rival}`)).toBe(true)
+    const sinPartido = await accionComo('entrenadorPrincipal', () =>
+      PaginaCuadranteEntrenador({ searchParams: Promise.resolve({}) })
+    )
+    expect(contieneTexto(sinPartido, nombreEquipo)).toBe(true)
+  })
 })

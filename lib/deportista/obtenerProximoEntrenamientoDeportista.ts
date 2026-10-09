@@ -3,6 +3,7 @@ import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHor
 import {
   obtenerHorariosYEstadoReal,
   entradasRecurrentesDelDia,
+  mapaSesionesPorOcurrencia,
 } from '@/lib/calendario/construirSemanaCuadrante'
 
 export type ProximoEntrenamientoDeportista = {
@@ -125,9 +126,7 @@ export async function obtenerProximoEntrenamientoDeportista(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = new Map(
-    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
-  )
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
 
   const diasDeLaVentana = Array.from({ length: SEMANAS_VENTANA * 7 }, (_, i) => sumarDias(hoy, i))
 

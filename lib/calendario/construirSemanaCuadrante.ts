@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 
 /**
@@ -296,6 +296,24 @@ export async function mapaNombresEntrenadores(
     ? await client.query<{ id: string; nombre: string }>('select * from nombres_usuarios($1::uuid[])', [idsUnicos])
     : { rows: [] as { id: string; nombre: string }[] }
   return new Map(rows.map((p) => [p.id, p.nombre]))
+}
+
+/**
+ * Sesiones materializadas indexadas por ocurrencia (`${horarioId}_${fecha}`),
+ * la clave que consulta `entradasRecurrentesDelDia()`. `fecha_hora` llega
+ * como texto en UTC (lib/db/pool.ts no parsea TIMESTAMPTZ): el día se toma
+ * en Europe/Madrid, no con slice(0, 10), o una sesión de 00:00-02:00 no se
+ * emparejaría con su ocurrencia (issue #700, mismo hallazgo que la #454).
+ */
+export function mapaSesionesPorOcurrencia(
+  sesionesMaterializadas: SesionMaterializada[]
+): Map<string, SesionMaterializada> {
+  return new Map(
+    sesionesMaterializadas.map((s) => [
+      `${s.horario_planificado_id}_${fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO}`,
+      s,
+    ] as const)
+  )
 }
 
 /**
