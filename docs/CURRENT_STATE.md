@@ -424,7 +424,13 @@ toggle/motivo con ella para poder modificarla antes del evento — sin esto,
 entrada real en la interfaz. "El entrenador recibe la incidencia en
 Operaciones" queda fuera de esta issue (épica de notificaciones aparte, ver
 `docs/TODO.md`); `respondido_en` ya guarda la fecha/hora de cada respuesta
-para cuando esa comunicación se implemente. La pantalla actual descrita
+para cuando esa comunicación se implemente. Bugfix #686: "Guardar" con
+éxito cierra el modal y refresca la página (`router.refresh()`), así que la
+tarjeta muestra al momento el `StatusBadge` de la respuesta nueva y el
+modal, al reabrirlo, la precarga; cerrar el modal (clic fuera o Escape) con
+una respuesta o motivo distintos de los guardados — incluida la que precarga
+el botón rápido de la tarjeta — pide confirmación con `confirm()` antes de
+descartarlos (`components/deportista/respuestaSinGuardar.ts`). La pantalla actual descrita
 arriba sigue siendo la que ve el deportista hasta que la #433 monte el
 layout completo con estos y el resto de componentes de la épica.
 

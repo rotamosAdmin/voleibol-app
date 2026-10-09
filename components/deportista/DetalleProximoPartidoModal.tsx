@@ -1,12 +1,14 @@
 'use client'
 
 import { ReactNode, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Check, CircleX } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
+import { MENSAJE_CAMBIOS_SIN_GUARDAR, hayRespuestaSinGuardar } from './respuestaSinGuardar'
 import CabeceraDetallePartido from './CabeceraDetallePartido'
 
 type EstadoAsistencia = 'confirmado' | 'rechazado'
@@ -74,6 +76,11 @@ type DetalleProximoPartidoModalProps = {
  * convocatoria" (rojo); fuera, el toggle, el motivo y "Guardar" se
  * deshabilitan (el servidor también lo rechaza). Sin convocatoria, nada
  * cambia.
+ *
+ * Bugfix #686: "Guardar" con éxito refresca la página (la tarjeta muestra
+ * la respuesta nueva) y cierra el modal; cerrarlo (clic fuera o Escape) con
+ * una respuesta distinta de la guardada pide confirmación
+ * (`respuestaSinGuardar.ts`). Con `sinAsistencia` no hay nada que guardar.
  */
 export default function DetalleProximoPartidoModal({
   partido,
@@ -88,7 +95,7 @@ export default function DetalleProximoPartidoModal({
   const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [guardado, setGuardado] = useState(false)
+  const router = useRouter()
 
   async function guardar() {
     if (!estado) return
@@ -109,7 +116,8 @@ export default function DetalleProximoPartidoModal({
         return
       }
 
-      setGuardado(true)
+      router.refresh()
+      onCerrar()
     } catch {
       setError('No se ha podido guardar tu respuesta.')
     } finally {
@@ -117,8 +125,14 @@ export default function DetalleProximoPartidoModal({
     }
   }
 
+  function cerrar() {
+    const hayCambios = hayRespuestaSinGuardar(estado, motivo, partido.respuestaActual)
+    if (!sinAsistencia && hayCambios && !confirm(MENSAJE_CAMBIOS_SIN_GUARDAR)) return
+    onCerrar()
+  }
+
   return (
-    <Modal onCerrar={onCerrar}>
+    <Modal onCerrar={cerrar}>
       <CabeceraDetallePartido partido={partido} />
 
       {sinAsistencia && pie}
@@ -183,7 +197,6 @@ export default function DetalleProximoPartidoModal({
           </div>
 
           {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
-          {guardado && <p className="mt-3 font-body text-sm text-success">Respuesta guardada.</p>}
 
           <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando || fueraDeConvocatoria} className="mt-4 w-full">
             {guardando ? 'Guardando…' : 'Guardar'}
