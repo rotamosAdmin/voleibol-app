@@ -5,6 +5,7 @@ import { POST } from '@/app/api/importar-deportistas/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { verificarContrasena } from '@/lib/auth/contrasena'
 import { COLUMNAS_IMPORTAR_DEPORTISTAS } from '@/lib/deportista/importarDeportistas'
 
 const limpieza = registroDeLimpieza()
@@ -163,6 +164,13 @@ describe('POST /api/importar-deportistas', () => {
     expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
     expect((await personaCreada(conEmail)).usuarios).toEqual([expect.objectContaining({ email, username: null })])
     expect((await personaCreada(conUsuario)).usuarios).toEqual([expect.objectContaining({ email: null, username })])
+    // Feature #647: la cuenta sin email lleva su contraseña temporal en el
+    // resultado de su fila (y la que tiene email, no).
+    const [filaEmail, filaUsuario] = datos.resultados
+    expect(filaEmail.contrasena).toBeUndefined()
+    expect(filaUsuario.contrasena).toMatch(/^[A-Za-z0-9]{12}$/)
+    const { data: cuenta } = await admin.from('usuarios').select('password_hash').eq('username', username).single()
+    expect(verificarContrasena(filaUsuario.contrasena, cuenta!.password_hash!)).toBe(true)
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })

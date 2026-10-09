@@ -13,7 +13,6 @@ import {
 import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
-import { CONTRASENA_INICIAL_POR_DEFECTO } from '@/lib/auth/constantesAuth'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
 import { ipYUserAgentActuales } from '@/lib/origenPeticion'
 import {
@@ -178,12 +177,9 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
   if (nuevaContrasena.length < 6) {
     return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' }
   }
-  if (nuevaContrasena === CONTRASENA_INICIAL_POR_DEFECTO) {
-    return { ok: false, error: `La nueva contraseña no puede ser "${CONTRASENA_INICIAL_POR_DEFECTO}".` }
-  }
 
-  // Feature #646: la cuenta puede venir de una contraseña temporal generada
-  // por el club — no vale quedarse con ella.
+  // Features #646/#647: la contraseña actual es una temporal generada por el
+  // club (al darla de alta o al restablecerla) — no vale quedarse con ella.
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ password_hash: string | null }>(
       'select password_hash from usuarios where id = $1',

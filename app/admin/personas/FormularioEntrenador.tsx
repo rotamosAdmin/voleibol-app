@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
 import SelectorMetodoAutenticacion from './SelectorMetodoAutenticacion'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
@@ -33,6 +34,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
   const [rol, setRol] = useState<RolAlta>('entrenador')
   const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
+  const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
 
@@ -46,6 +48,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
 
     setError(null)
     setExito(null)
+    setContrasenaTemporal(null)
     setGuardando(true)
 
     const respuesta = await fetch('/api/entrenadores', {
@@ -65,9 +68,10 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
     // El texto se fija aquí, antes de reiniciar `metodo` (bugfix #645).
     setExito(
       metodo === 'usuario'
-        ? 'Cuenta creada con la contraseña inicial. Debe cambiarla en su primer inicio de sesión.'
+        ? 'Cuenta creada. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de sesión.'
         : 'Invitación enviada. Recibirá un email para crear su contraseña.'
     )
+    setContrasenaTemporal(resultado.contrasenaTemporal ?? null)
     setNombre('')
     setEmail('')
     setUsername('')
@@ -117,6 +121,7 @@ export default function FormularioEntrenador({ puedeAltaAdministracion = false }
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
       {exito && <p className="text-sm font-body text-success">{exito}</p>}
+      {contrasenaTemporal && <ContrasenaTemporalGenerada contrasena={contrasenaTemporal} />}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
         {guardando ? 'Guardando…' : `Invitar ${ETIQUETA_ROL[rol]}`}

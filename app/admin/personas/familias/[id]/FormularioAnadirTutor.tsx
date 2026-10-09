@@ -9,6 +9,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorPersonaExistente, { type PersonaVinculable } from '../../SelectorPersonaExistente'
 import SelectorMetodoAutenticacion from '../../SelectorMetodoAutenticacion'
+import ContrasenaTemporalGenerada from '../../ContrasenaTemporalGenerada'
 import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 export default function FormularioAnadirTutor({
@@ -29,6 +30,7 @@ export default function FormularioAnadirTutor({
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
   const router = useRouter()
 
   function cambiarModo(id: string) {
@@ -72,7 +74,29 @@ export default function FormularioAnadirTutor({
     }
 
     router.refresh()
+    // Sin email (feature #647): antes de cerrar, se muestra una vez la
+    // contraseña temporal de la cuenta nueva.
+    if (resultado.contrasenaTemporal) {
+      setContrasenaTemporal(resultado.contrasenaTemporal)
+      return
+    }
     onCerrar()
+  }
+
+  if (contrasenaTemporal) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-sm font-body text-text-secondary">
+          Tutor añadido. Hazle llegar esta contraseña temporal por otro medio: tendrá que cambiarla en su primer inicio de
+          sesión.
+        </p>
+        <ContrasenaTemporalGenerada contrasena={contrasenaTemporal}>
+          <PrimaryButton type="button" onClick={onCerrar}>
+            Cerrar
+          </PrimaryButton>
+        </ContrasenaTemporalGenerada>
+      </div>
+    )
   }
 
   return (

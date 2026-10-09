@@ -32,9 +32,10 @@ describe('FormularioFamilia', () => {
     expect(routerRefresh).toHaveBeenCalled()
   })
 
-  it('alta con método "Usuario": el mensaje de éxito es el de contraseña inicial, no el de email (bugfix #645)', async () => {
+  // Bugfix #645 (mensaje) y feature #647 (contraseña temporal, ya no "PASSWORD").
+  it('alta con método "Usuario": muestra la contraseña temporal generada, no el mensaje de email', async () => {
     const usuario = userEvent.setup()
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }) } as Response)
     render(<FormularioFamilia deportistasDisponibles={DEPORTISTAS} personasVinculables={[]} />)
 
     await rellenarNuevaPersona(usuario)
@@ -56,7 +57,8 @@ describe('FormularioFamilia', () => {
         })
       )
     )
-    expect(await screen.findByText(/Cuenta creada con la contraseña inicial/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cuenta creada\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    expect(screen.getByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
     expect(screen.queryByText(/Recibirá un email/)).not.toBeInTheDocument()
   })
 })

@@ -3,7 +3,7 @@
 import { Mail, User, Users } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import SegmentTabs from '@/components/ui/SegmentTabs'
-import { CONTRASENA_INICIAL_POR_DEFECTO, type MetodoAutenticacion } from '@/lib/auth/constantesAuth'
+import type { MetodoAutenticacion } from '@/lib/auth/constantesAuth'
 
 /**
  * Método de acceso al dar de alta una persona nueva (issue #502): email
@@ -63,7 +63,7 @@ export default function SelectorMetodoAutenticacion({
           htmlFor={`${idPrefix}-username`}
           helper={
             metodo === 'usuario'
-              ? `Se creará con la contraseña inicial "${CONTRASENA_INICIAL_POR_DEFECTO}". Deberá cambiarla en su primer inicio de sesión — comunícasela por otro medio (no se envía ningún email).`
+              ? 'Se creará con una contraseña temporal que verás una sola vez al guardar. Deberá cambiarla en su primer inicio de sesión — comunícasela por otro medio (no se envía ningún email).'
               : undefined
           }
         >

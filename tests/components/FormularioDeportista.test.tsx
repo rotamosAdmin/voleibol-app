@@ -99,5 +99,27 @@ describe('FormularioDeportista', () => {
       email: 'ana.ruiz@email.com',
     })
     expect(await screen.findByText(/Invitación enviada/)).toBeInTheDocument()
+    expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
+  })
+
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
+  it('con cuenta solo de usuario, muestra una vez la contraseña temporal generada', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ok: true, contrasenaTemporal: 'abcDEF234xyz' }),
+    } as Response)
+    render(<FormularioDeportista />)
+
+    await usuario.type(screen.getByPlaceholderText('Ana Ruiz'), 'Ana Ruiz')
+    await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2000')
+    await usuario.click(screen.getByRole('checkbox', { name: 'Crear cuenta de acceso' }))
+    await usuario.click(screen.getByRole('button', { name: 'Usuario' }))
+    await usuario.type(screen.getByPlaceholderText('ana.ruiz'), 'ana.ruiz')
+    await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
+
+    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+    expect(screen.getByText(/Cuenta creada\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    expect(cuerpoEnviado()).toMatchObject({ crearCuenta: true, metodo: 'usuario', username: 'ana.ruiz' })
   })
 })

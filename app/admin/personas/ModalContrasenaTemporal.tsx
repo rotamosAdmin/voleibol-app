@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Copy } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
+import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
 import type { ResultadoContrasenaTemporal } from './actions'
 
 type ModalContrasenaTemporalProps = {
@@ -26,7 +26,6 @@ export default function ModalContrasenaTemporal({ nombre, generar, onCerrar, onG
   const [generando, setGenerando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [contrasena, setContrasena] = useState<string | null>(null)
-  const [copiada, setCopiada] = useState(false)
 
   async function confirmar() {
     setGenerando(true)
@@ -38,16 +37,6 @@ export default function ModalContrasenaTemporal({ nombre, generar, onCerrar, onG
       return
     }
     setContrasena(resultado.contrasena)
-  }
-
-  async function copiar() {
-    if (!contrasena) return
-    try {
-      await navigator.clipboard.writeText(contrasena)
-      setCopiada(true)
-    } catch {
-      // Sin permiso de portapapeles: la contraseña sigue a la vista para copiarla a mano.
-    }
   }
 
   function cerrar() {
@@ -63,22 +52,11 @@ export default function ModalContrasenaTemporal({ nombre, generar, onCerrar, onG
             Contraseña temporal de <span className="font-medium text-ink">{nombre}</span>. Hazla llegar por otro medio: al
             entrar tendrá que elegir una propia.
           </p>
-          <p
-            className="select-all rounded-lg border border-line bg-marfil px-3 py-2 text-center font-body text-lg tracking-wider text-ink"
-            data-testid="contrasena-temporal"
-          >
-            {contrasena}
-          </p>
-          <p className="text-xs font-body text-text-secondary">No se volverá a mostrar.</p>
-          <div className="flex justify-end gap-2">
-            <SecondaryButton type="button" onClick={copiar} className="inline-flex items-center gap-1.5">
-              <Copy size={16} aria-hidden="true" />
-              {copiada ? 'Copiada' : 'Copiar'}
-            </SecondaryButton>
+          <ContrasenaTemporalGenerada contrasena={contrasena}>
             <PrimaryButton type="button" onClick={cerrar}>
               Cerrar
             </PrimaryButton>
-          </div>
+          </ContrasenaTemporalGenerada>
         </div>
       ) : (
         <div className="flex flex-col gap-4">

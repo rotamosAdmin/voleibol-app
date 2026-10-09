@@ -32,9 +32,15 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   automática con una cuenta ya existente cuando coincide el email; no crea
   cuentas nuevas (issue #502)
 - Alta sin email: al invitar a una persona desde Admin se elige método de
-  acceso (email, usuario, o ambos); sin email se crea con la contraseña
-  inicial fija `PASSWORD` y cambio obligatorio en el primer login
-  (`/cambiar-contrasena-inicial`, issue #502)
+  acceso (email, usuario, o ambos); sin email se crea con una contraseña
+  temporal aleatoria (feature #647; antes, la fija `PASSWORD`) que quien da
+  el alta ve una sola vez, con botón de copiar, y cambio obligatorio en el
+  primer login (`/cambiar-contrasena-inicial`, issue #502), que no admite
+  repetir la temporal. Las cuentas creadas antes de la #647 con `PASSWORD`
+  y aún sin cambiar se dejaron tal cual (decisión de la feature: la app no
+  estaba todavía en uso real; el hash scrypt no permite distinguirlas en
+  SQL de una temporal) — si preocupa alguna, se regenera con la llave de
+  Personas (feature #646)
 - Recuperación de contraseña (feature #646): `/recuperar-contrasena`
   acepta email o nombre de usuario, como el login. El enlace va al email
   de login; si no hay, al de contacto (`personas.email`); si tampoco, a
@@ -1520,8 +1526,11 @@ Familias:
   invitación de familia vincula en el mismo alta uno o varios deportistas ya
   existentes). Desde la issue #502: cada alta elige método de acceso
   (`SelectorMetodoAutenticacion`) — email (invitación por email, como
-  antes), usuario/contraseña (sin email, contraseña inicial fija forzada a
-  cambiar en el primer login) o ambos
+  antes), usuario/contraseña (sin email, contraseña temporal aleatoria
+  forzada a cambiar en el primer login, mostrada una vez al guardar con
+  `ContrasenaTemporalGenerada` — en el propio formulario de alta, y en
+  "Añadir tutor" y "Crear cuenta" del deportista antes de cerrar, feature
+  #647) o ambos
 - Alta masiva de deportistas por CSV (feature #637, épica #498): botón
   "Importar CSV" en la pestaña Deportistas → `/admin/personas/importar`,
   mismo patrón que la importación de horarios (columnas, plantilla de
@@ -1533,7 +1542,9 @@ Familias:
   si el cargo ya está ocupado — también por una fila anterior del mismo
   archivo — la fila da error, no se transfiere) — solo
   el nombre es obligatorio; email y/o usuario crean la cuenta (con email,
-  invitación); el equipo se busca por nombre (único) y no puede ser de una
+  invitación; solo con usuario, la contraseña temporal de la cuenta aparece
+  en su fila del resultado, una sola vez, con aviso de copiarla — feature
+  #647); el equipo se busca por nombre (único) y no puede ser de una
   temporada cerrada; dorsal y posiciones solo con equipo; las posiciones
   admiten código, etiqueta o forma femenina. Mismas reglas que el alta
   individual (lógica compartida en `lib/deportista/altaDeportista.ts`),

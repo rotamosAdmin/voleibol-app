@@ -9,6 +9,7 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { verificarContrasena } from '@/lib/auth/contrasena'
 
 // Las familias que crea la API y las personas sin usuario se registran justo
 // tras crearlas/detectarlas, antes de cualquier `expect()` que pueda
@@ -90,6 +91,35 @@ describe('POST /api/familias', () => {
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
     expect(sendMail.mock.calls[0][0].text).toMatch(/tutor/i)
+  })
+
+  // Feature #647: ya no se crea con la contraseña fija "PASSWORD".
+  it('tutor solo con usuario: crea la cuenta con una contraseña temporal aleatoria y la devuelve una vez', async () => {
+    const hijoId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
+    const { data: hijo } = await admin.from('usuarios').select('persona_id').eq('id', hijoId).single()
+    const username = `fam${randomUUID().slice(0, 8)}`
+
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre: `Familia de prueba ${randomUUID()}`, metodo: 'usuario', username, deportistaIds: [hijo!.persona_id] },
+    })
+    const { data: perfil } = await admin
+      .from('usuarios')
+      .select('id, persona_id, password_hash, debe_cambiar_contrasena')
+      .eq('username', username)
+      .maybeSingle()
+    if (perfil?.id) limpieza.usuario(perfil.id)
+    if (perfil?.persona_id) {
+      const { data: tutorLink } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', perfil.persona_id).maybeSingle()
+      if (tutorLink?.familia_id) limpieza.familia(tutorLink.familia_id)
+    }
+
+    expect(response.status).toBe(200)
+    const { contrasenaTemporal } = await response.json()
+    expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
+    expect(perfil?.debe_cambiar_contrasena).toBe(true)
+    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   it('sin ningún deportista seleccionado no se puede invitar', async () => {

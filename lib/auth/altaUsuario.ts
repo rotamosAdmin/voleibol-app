@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { hashContrasena } from './contrasena'
-import { CONTRASENA_INICIAL_POR_DEFECTO, type MetodoAutenticacion } from './constantesAuth'
+import { generarContrasenaTemporal } from './contrasenaTemporal'
+import type { MetodoAutenticacion } from './constantesAuth'
 
 export type { MetodoAutenticacion }
 
@@ -46,17 +47,21 @@ export function validarMetodoAutenticacion(
  * Inserta el usuario con el método ya validado (`validarMetodoAutenticacion`).
  * Con email, se mantiene el flujo de invitación existente (issue #180):
  * `password_hash` queda NULL hasta que acepte el enlace. Sin email (solo
- * usuario), no hay invitación posible — se crea con la contraseña inicial
- * fija y forzada a cambiar en el primer login.
+ * usuario), no hay invitación posible — se crea con una contraseña temporal
+ * aleatoria (feature #647; antes, la fija "PASSWORD", que permitía a
+ * cualquiera que supiera el usuario adelantarse a su titular) forzada a
+ * cambiar en el primer login, y se devuelve en claro para que quien da el
+ * alta la vea una sola vez y se la haga llegar por otro medio.
  */
 export async function crearUsuarioConMetodo(
   client: PoolClient,
   personaId: string,
   emailTrim: string | null,
   usernameTrim: string | null
-): Promise<{ id: string; requiereInvitacion: boolean }> {
+): Promise<{ id: string; requiereInvitacion: boolean; contrasenaTemporal: string | null }> {
   const requiereInvitacion = emailTrim !== null
-  const passwordHash = requiereInvitacion ? null : hashContrasena(CONTRASENA_INICIAL_POR_DEFECTO)
+  const contrasenaTemporal = requiereInvitacion ? null : generarContrasenaTemporal()
+  const passwordHash = contrasenaTemporal === null ? null : hashContrasena(contrasenaTemporal)
 
   const { rows } = await client.query<{ id: string }>(
     `insert into usuarios (persona_id, email, username, password_hash, debe_cambiar_contrasena)
@@ -65,5 +70,5 @@ export async function crearUsuarioConMetodo(
     [personaId, emailTrim, usernameTrim, passwordHash, !requiereInvitacion]
   )
 
-  return { id: rows[0].id, requiereInvitacion }
+  return { id: rows[0].id, requiereInvitacion, contrasenaTemporal }
 }

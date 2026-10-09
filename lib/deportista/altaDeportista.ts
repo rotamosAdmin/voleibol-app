@@ -73,18 +73,25 @@ export async function existeCuentaConCredenciales(client: PoolClient, emailTrim:
 /**
  * Inserta persona + rol `deportista` (+ cuenta si `conCuenta`) dentro de la
  * transacción de quien llama, que ya ha comprobado el permiso. No envía la
- * invitación: eso va fuera de la transacción, una vez confirmada.
+ * invitación: eso va fuera de la transacción, una vez confirmada. Sin
+ * email, devuelve la contraseña temporal de la cuenta (feature #647).
  */
 export async function insertarDeportista(
   client: PoolClient,
   alta: AltaDeportistaValidada
 ): Promise<
-  | { error: string; personaId: null; nuevoUsuarioId: null; requiereInvitacion: false }
-  | { error: null; personaId: string; nuevoUsuarioId: string | null; requiereInvitacion: boolean }
+  | { error: string; personaId: null; nuevoUsuarioId: null; requiereInvitacion: false; contrasenaTemporal: null }
+  | {
+      error: null
+      personaId: string
+      nuevoUsuarioId: string | null
+      requiereInvitacion: boolean
+      contrasenaTemporal: string | null
+    }
 > {
   const { rows: existentes } = await client.query('select 1 from personas where lower(nombre) = lower($1) limit 1', [alta.nombre])
   if (existentes.length > 0 || (await existeCuentaConCredenciales(client, alta.emailTrim, alta.usernameTrim))) {
-    return { error: ERROR_DUPLICADO, personaId: null, nuevoUsuarioId: null, requiereInvitacion: false }
+    return { error: ERROR_DUPLICADO, personaId: null, nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
   }
 
   const { rows: personaRows } = await client.query<{ id: string }>(
@@ -99,8 +106,13 @@ export async function insertarDeportista(
     [personaId]
   )
 
-  if (!alta.conCuenta) return { error: null, personaId, nuevoUsuarioId: null, requiereInvitacion: false }
+  if (!alta.conCuenta) return { error: null, personaId, nuevoUsuarioId: null, requiereInvitacion: false, contrasenaTemporal: null }
 
-  const { id, requiereInvitacion } = await crearUsuarioConMetodo(client, personaId, alta.emailTrim, alta.usernameTrim)
-  return { error: null, personaId, nuevoUsuarioId: id, requiereInvitacion }
+  const { id, requiereInvitacion, contrasenaTemporal } = await crearUsuarioConMetodo(
+    client,
+    personaId,
+    alta.emailTrim,
+    alta.usernameTrim
+  )
+  return { error: null, personaId, nuevoUsuarioId: id, requiereInvitacion, contrasenaTemporal }
 }
