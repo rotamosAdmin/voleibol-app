@@ -211,6 +211,16 @@ Personas / Temporadas / Más, issue #362 — Temporadas sustituye a Equipos,
 que dejó de ser una sección propia de Administración) igual que Entrenador.
 Ver "Más" más abajo.
 
+## Modal
+
+Diálogo centrado (`components/ui/Modal.tsx`), única superficie con sombra
+junto a popovers y menús flotantes. Se monta siempre en `document.body` con
+un portal (bugfix #687), no dentro del componente que lo abre: así ningún
+contenedor con opacidad, `transform` o `z-index` propio (p. ej. una
+`TrainingCard` cancelada, con `opacity-60`) puede taparlo ni volverlo
+semitransparente. No envolver un `Modal` en otro contenedor para
+posicionarlo.
+
 ---
 
 # 7. Componentes Entrenador

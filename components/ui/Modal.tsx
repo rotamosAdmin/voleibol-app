@@ -1,6 +1,7 @@
 'use client'
 
-import { ReactNode, useEffect } from 'react'
+import { ReactNode, useEffect, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 
 type ModalProps = {
   titulo?: string
@@ -8,6 +9,10 @@ type ModalProps = {
   children: ReactNode
   /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. */
   ancho?: 'sm' | 'md' | 'lg'
+}
+
+function suscripcionVacia() {
+  return () => {}
 }
 
 const ANCHO_CLASE: Record<'sm' | 'md' | 'lg', string> = {
@@ -20,6 +25,13 @@ const ANCHO_CLASE: Record<'sm' | 'md' | 'lg', string> = {
  * Diálogo modal centrado — ver docs/DESIGN.md §6: única superficie (con
  * popovers/menús flotantes) donde se permite sombra. Cierra con Escape o
  * al pulsar fuera del panel.
+ *
+ * Bugfix #687: se monta en `document.body` con un portal, no donde se
+ * renderiza. Abierto desde un contenedor con su propio stacking context
+ * (p. ej. una `TrainingCard` cancelada, con `opacity-60`), su `z-50` solo
+ * valía dentro de ese contenedor: lo tapaban las tarjetas pintadas después
+ * y heredaba la opacidad. Los eventos de React siguen subiendo por el árbol
+ * de componentes, de ahí los `stopPropagation`.
  */
 export default function Modal({ titulo, onCerrar, children, ancho = 'sm' }: ModalProps) {
   useEffect(() => {
@@ -30,7 +42,12 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm' }: Moda
     return () => document.removeEventListener('keydown', alPulsarTecla)
   }, [onCerrar])
 
-  return (
+  // Solo en el cliente: en el servidor no hay `document`, y montar el portal
+  // ya en la hidratación no coincidiría con el HTML del servidor.
+  const enCliente = useSyncExternalStore(suscripcionVacia, () => true, () => false)
+  if (!enCliente) return null
+
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       onClick={(e) => {
@@ -54,6 +71,7 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm' }: Moda
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
