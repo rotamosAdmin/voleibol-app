@@ -15,7 +15,7 @@ export default async function NoEncontrada() {
 
   return (
     <div className="min-h-screen bg-marfil">
-      <AppHeader nombreClub={club.nombre} />
+      <AppHeader club={club} />
       <div className="mx-auto flex max-w-lg items-center justify-center px-4 py-16">
         <PaginaNoEncontrada />
       </div>

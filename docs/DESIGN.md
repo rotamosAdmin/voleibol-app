@@ -789,11 +789,53 @@ Mockups: `public/Mocks/adjustments/*_Desktop.png`.
 
 `PageHeader` con `Settings` (40px, `text-club`), título "Ajustes" y
 subtítulo "Personaliza la configuración de tu club", sin separador; bajo él,
-las cinco pestañas con `SegmentTabs` píldora + `href` (una ruta por
-pestaña): Identidad `Shield`, Apariencia `Palette`, General `Settings`,
-Administrador `User`, Información `Info`. El título sigue en Oswald
+las cuatro pestañas del mockup con `SegmentTabs variante="bloque"` + `href`
+(una ruta por pestaña): Identidad `Shield`, Apariencia `Palette`, General
+`Settings` y Administrador `User`. Sin "Información": el mockup no la tiene
+(retirada en la feature #672). Como en el mockup: las cuatro seguidas, sin
+huecos, sobre un mismo fondo verde claro (`bg-club/5`, radio de 8 px, sin
+borde) de su misma altura; la activa, bloque `bg-club` hasta el borde (no
+píldora), y las demás, icono `text-club` y texto `text-ink`. El título sigue en Oswald
 mayúsculas (§3), aunque el mockup lo muestre en minúsculas. Contenido de
 cada pestaña: su sub-issue de la épica #669 (mientras tanto, `EmptyState`).
+
+### Identidad (feature #672)
+
+Mockup `public/Mocks/adjustments/Identidad_Desktop.png`. Una sola tarjeta
+(`rounded-lg border border-line bg-surface`) con tres columnas en desktop
+(`lg`), separadas por un borde vertical, y apiladas en tablet/móvil:
+
+* **Imágenes:** "Identidad del club" (Oswald) + "Estos datos se mostrarán
+  en toda la aplicación."; `BloqueImagenClub` para el escudo y la imagen del
+  login: vista previa (escudo `object-contain`, foto `object-cover`; sin
+  imagen, `ImageOff` + "Sin imagen"), `PrimaryButton` "Cambiar imagen"
+  (`Upload`; "Subir imagen" sin imagen) y `SecondaryButton` "Eliminar"
+  (`Trash2`), y la nota de formatos/tamaño. Ambas opcionales: el asterisco
+  del mockup no se usa, porque el club puede no tener escudo o foto.
+* **Datos del club** (solo lectura): nombre oficial (Oswald, `text-club`),
+  subtítulo y `PrimaryButton` "Editar" (`Pencil`, verde; no está en el
+  mockup: lo pide la issue) que abre `ModalDatosClub` (`Modal ancho="lg"`, campos
+  con `FormField`, obligatorios con "*"). Debajo, contacto (`MapPin`,
+  `Globe`, `Mail`, `Phone`), "Descripción" (`FileText`), "Datos de
+  registro" (`ClipboardList`) y "Redes sociales" (`Share2`). Las redes son
+  filas con icono, nombre de la red, usuario y `ChevronRight`: Lucide no
+  tiene logotipos de marca, así que van `Camera` (Instagram), `AtSign` (X),
+  `ThumbsUp` (Facebook) y `SquarePlay` (YouTube) con el nombre escrito, en
+  vez de los logotipos en color del mockup. Las redes vacías no se pintan.
+* **Versión de la aplicación** (`bg-club/5`): versión en Oswald grande,
+  fecha de compilación, entorno y base de datos. Sin "Última versión" ni
+  "Todo correcto" (no hay fuente que lo respalde); "Información del
+  sistema" no se implementa (#676, no planificada) y "Exportar
+  configuración" es de #677.
+* **Pie:** `Info` + "Los cambios no se aplicarán hasta que los guardes."
+  ("Tienes cambios sin guardar." en `text-ink` mientras los haya), el
+  resultado del guardado (`text-success`/`text-danger`) y `SecondaryButton`
+  "Descartar cambios" (`RotateCcw`) + `PrimaryButton` "Guardar cambios"
+  (`Save`), deshabilitados sin cambios.
+
+Escudo del club en cabecera y login: `EscudoClub` (`components/ui/`) — la
+imagen de `clubes.escudo_url` o, sin escudo, `Shield` `text-club` dentro
+del mismo círculo blanco.
 
 ## Partidos (feature #632)
 
@@ -933,12 +975,18 @@ Usos:
 * Entrenadores
 * Deportistas
 * Familias
-* Pestañas de Ajustes (feature #670)
+* Pestañas de Ajustes (feature #670; `variante="bloque"` desde la #672)
 
 Opción con `href` (feature #670): la píldora es un enlace (`Link`,
 `aria-current="page"` en la activa) en vez de un botón de estado local —
 para pestañas que son rutas propias (enlaces directos, "atrás"). Misma
 apariencia; la activa la calcula quien llama a partir de la URL.
+
+`variante="bloque"` (feature #672, mockups de `public/Mocks/adjustments/`):
+pestañas seguidas, sin huecos ni relleno, sobre un mismo fondo `bg-club/5`
+sin borde; la activa, bloque `bg-club` con radio de 8 px; las inactivas,
+icono `text-club` y texto `text-ink`. Celdas de igual ancho; en móvil, 2
+por fila dentro del mismo fondo.
 
 ---
 

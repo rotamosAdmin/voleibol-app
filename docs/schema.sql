@@ -2551,6 +2551,25 @@ $$;
 ALTER FUNCTION "public"."textos_legales_inmutable"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."ultima_migracion_aplicada"() RETURNS "text"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_nombre text;
+begin
+  if to_regclass('public.pgmigrations') is null then
+    return null;
+  end if;
+  execute 'select name from public.pgmigrations order by run_on desc, id desc limit 1' into v_nombre;
+  return v_nombre;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."ultima_migracion_aplicada"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") RETURNS "text"
     LANGUAGE "plpgsql" IMMUTABLE
     SET "search_path" TO 'public'
@@ -2722,7 +2741,21 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "cif" "text",
     "domicilio" "text",
     "email_proteccion_datos" "text",
-    "dpd_contacto" "text"
+    "dpd_contacto" "text",
+    "nombre_corto" "text" NOT NULL,
+    "subtitulo" "text",
+    "ciudad" "text",
+    "email_contacto" "text",
+    "telefono" "text",
+    "web" "text",
+    "descripcion" "text",
+    "numero_registro" "text",
+    "fecha_constitucion" "date",
+    "red_instagram" "text",
+    "red_x" "text",
+    "red_facebook" "text",
+    "red_youtube" "text",
+    "login_imagen_url" "text"
 );
 
 
@@ -5480,6 +5513,12 @@ GRANT ALL ON FUNCTION "public"."textos_legales_fijar_hash"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."textos_legales_inmutable"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."textos_legales_inmutable"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ultima_migracion_aplicada"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ultima_migracion_aplicada"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."ultima_migracion_aplicada"() TO "app_voleibol";
 
 
 

@@ -317,6 +317,12 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
 // Referencia visual interna del sistema de diseño (docs/DESIGN.md,
 // épica #72 / issue #96) — no forma parte de la navegación de la
 // aplicación y no se enlaza desde ninguna pantalla.
+const CLUB_DEMO = {
+  nombre: 'Club Voleibol Collado Villalba',
+  nombreCorto: 'Collado Villalba',
+  escudoUrl: '/escudo.png',
+}
+
 const EQUIPOS_DEMO_MENSAJE = [
   { id: 'cadete-negro', nombre: 'Cadete Negro' },
   { id: 'juvenil-verde', nombre: 'Juvenil Verde' },
@@ -526,7 +532,7 @@ export default function PaginaDesignSystem() {
 
   return (
     <AppLayout
-      nombreClub="Club Voleibol Collado Villalba"
+      club={CLUB_DEMO}
       nombre="Diseñador"
       tabs={[
         { href: '/design-system', label: 'Design System' },
@@ -538,7 +544,7 @@ export default function PaginaDesignSystem() {
         <section className="flex flex-col gap-4">
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">AppHeader</h2>
           <div className="overflow-hidden rounded-lg border border-line">
-            <AppHeader nombreClub="Club Voleibol Collado Villalba" nombre="Dani" />
+            <AppHeader club={CLUB_DEMO} nombre="Dani" />
           </div>
         </section>
 

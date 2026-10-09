@@ -12,6 +12,15 @@ describe('obtenerClubActual', () => {
     expect(club.nombre).toBeTruthy()
     expect(typeof club.nombre).toBe('string')
   })
+
+  // Feature #672: lo que pintan la cabecera y el login.
+  it('incluye el nombre corto y las imágenes del club', async () => {
+    const club = await obtenerClubActual()
+
+    expect(club.nombreCorto).toBeTruthy()
+    expect(club).toHaveProperty('escudoUrl')
+    expect(club).toHaveProperty('loginImagenUrl')
+  })
 })
 
 // Feature #575 (épica #572): datos del responsable del tratamiento sembrados

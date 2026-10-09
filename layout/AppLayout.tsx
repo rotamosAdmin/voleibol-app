@@ -2,6 +2,7 @@
 
 import { ReactNode, useState } from 'react'
 import AppHeader from '@/components/ui/AppHeader'
+import type { Club } from '@/lib/club'
 import TopTabs from '@/components/ui/TopTabs'
 import BottomNav from '@/components/ui/BottomNav'
 
@@ -18,7 +19,7 @@ type TabMobile = {
 }
 
 type AppLayoutProps = {
-  nombreClub: string
+  club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'>
   nombre?: string
   acciones?: ReactNode
   tabs?: Tab[]
@@ -57,7 +58,7 @@ type AppLayoutProps = {
  * cabecera verde institucional, navegación horizontal, contenido marfil.
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
-export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
+export default function AppLayout({ club, nombre, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const conBottomNav = !!tabsMobile && tabsMobile.length > 0
   const contenido = (
@@ -70,7 +71,7 @@ export default function AppLayout({ nombreClub, nombre, acciones, tabs, tabsMobi
   return (
     <div className="flex min-h-screen flex-col bg-marfil">
       <AppHeader
-        nombreClub={nombreClub}
+        club={club}
         nombre={nombre}
         acciones={acciones}
         onToggleSidebar={sidebar ? () => setSidebarColapsado((v) => !v) : undefined}

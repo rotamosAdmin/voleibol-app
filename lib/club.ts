@@ -1,18 +1,58 @@
 import { conTransaccionSistema } from './db/conTransaccion'
+import type { DatosIdentidadClub } from './identidadClub'
 
 export type Club = {
   nombre: string
+  /** Feature #672: línea grande de la cabecera y del login (ver lib/partirNombreClub.ts). */
+  nombreCorto: string
+  /** `null` sin escudo: la cabecera y el login muestran un icono en su lugar. */
+  escudoUrl: string | null
+  /** `null` sin imagen: el panel del login queda en verde institucional sólido. */
+  loginImagenUrl: string | null
 }
 
 /**
  * Club único de la app (issue #240/#241, Fase 0 de la #239 — todavía sin
  * multi-tenant real, siempre hay exactamente una fila en `clubes`). Análoga
  * en estilo a obtenerUsuarioActual() (lib/auth/sesion.ts), pero sin sesión.
+ * Se llama en cada layout y llega a componentes cliente (AppHeader): solo lo
+ * que pintan la cabecera y el login — el resto de la identidad, con
+ * obtenerIdentidadClub().
  */
 export async function obtenerClubActual(): Promise<Club> {
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ nombre: string }>('select nombre from clubes limit 1')
-    return { nombre: rows[0].nombre }
+    const { rows } = await client.query<Club>(
+      `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
+              login_imagen_url as "loginImagenUrl"
+       from clubes limit 1`
+    )
+    return rows[0]
+  })
+}
+
+export type IdentidadClub = DatosIdentidadClub & {
+  escudoUrl: string | null
+  loginImagenUrl: string | null
+}
+
+/**
+ * Todos los datos de Ajustes › Identidad (feature #672). Solo para esa
+ * pestaña: ninguna otra pantalla necesita la descripción ni los datos de
+ * registro.
+ */
+export async function obtenerIdentidadClub(): Promise<IdentidadClub> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<IdentidadClub>(
+      `select nombre, nombre_corto as "nombreCorto", subtitulo, ciudad,
+              email_contacto as "emailContacto", telefono, web, descripcion, cif,
+              numero_registro as "numeroRegistro",
+              to_char(fecha_constitucion, 'YYYY-MM-DD') as "fechaConstitucion",
+              red_instagram as "redInstagram", red_x as "redX",
+              red_facebook as "redFacebook", red_youtube as "redYoutube",
+              escudo_url as "escudoUrl", login_imagen_url as "loginImagenUrl"
+       from clubes limit 1`
+    )
+    return rows[0]
   })
 }
 

@@ -89,7 +89,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   return (
     <AppLayout
-      nombreClub={club.nombre}
+      club={club}
       acciones={<BotonCerrarSesionAdmin />}
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}

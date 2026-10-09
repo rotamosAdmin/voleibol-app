@@ -41,7 +41,7 @@ export default async function LayoutDeportista({ children }: { children: React.R
 
   return (
     <AppLayout
-      nombreClub={club.nombre}
+      club={club}
       nombre={identidad?.nombre ?? undefined}
       acciones={<BotonCerrarSesion />}
       tabs={esTambienTutor ? [...TABS_BASE, TAB_FAMILIA] : TABS_BASE}

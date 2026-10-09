@@ -35,7 +35,7 @@ export default async function PaginaAcusePrivacidad() {
 
   return (
     <AuthLayout
-      nombreClub={club.nombre}
+      club={club}
       titulo="Protección de datos"
       subtitulo={
         pendiente.propio

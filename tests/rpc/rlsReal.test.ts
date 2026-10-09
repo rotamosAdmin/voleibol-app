@@ -108,7 +108,8 @@ beforeAll(async () => {
 
     // Club B, con su propia persona (y DNI), su admin y su familia.
     clubB = (
-      await client.query<{ id: string }>('insert into clubes (nombre) values ($1) returning id', [
+      await client.query<{ id: string }>(
+        'insert into clubes (nombre, nombre_corto) values ($1, $1) returning id', [
         `Club RLS ${randomUUID()}`,
       ])
     ).rows[0].id

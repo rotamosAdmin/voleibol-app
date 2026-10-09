@@ -6,7 +6,7 @@ export default async function PaginaRecuperarContrasena() {
   const club = await obtenerClubActual()
 
   return (
-    <AuthLayout nombreClub={club.nombre} titulo="Recuperar contraseña">
+    <AuthLayout club={club} titulo="Recuperar contraseña">
       <FormularioRecuperarContrasena />
     </AuthLayout>
   )

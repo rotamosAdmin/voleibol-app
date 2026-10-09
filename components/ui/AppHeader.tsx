@@ -1,9 +1,12 @@
 import { ReactNode } from 'react'
 import { Bell, Menu } from 'lucide-react'
 import { partirNombreClub } from '@/lib/partirNombreClub'
+import type { Club } from '@/lib/club'
+import EscudoClub from './EscudoClub'
 
 type AppHeaderProps = {
-  nombreClub: string
+  /** Nombre, nombre corto y escudo, editables en Ajustes › Identidad (feature #672). */
+  club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'>
   nombre?: string
   acciones?: ReactNode
   /**
@@ -26,13 +29,13 @@ type AppHeaderProps = {
  * Escudo + nombre del club + usuario + notificaciones — ver docs/DESIGN.md
  * §8. Fondo verde oscuro, altura ~72px, sin degradados.
  */
-export default function AppHeader({ nombreClub, nombre, acciones, onNotificaciones, onToggleSidebar }: AppHeaderProps) {
-  const { generico, propio } = partirNombreClub(nombreClub)
+export default function AppHeader({ club, nombre, acciones, onNotificaciones, onToggleSidebar }: AppHeaderProps) {
+  const { generico, propio } = partirNombreClub(club.nombre, club.nombreCorto)
   return (
     <header className="flex h-[72px] items-center gap-3 bg-club px-4 md:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-          <img src="/escudo.png" alt="Escudo del club" width={40} height={40} className="object-contain" />
+          <EscudoClub url={club.escudoUrl} tamano={40} />
         </span>
         <span className="min-w-0 leading-tight text-white">
           {generico && (

@@ -75,7 +75,8 @@ beforeAll(async () => {
     clubA = (await client.query<{ id: string }>('select club_id as id from personas where id = $1', [personaAdmin]))
       .rows[0].id
     clubB = (
-      await client.query<{ id: string }>('insert into clubes (nombre) values ($1) returning id', [
+      await client.query<{ id: string }>(
+        'insert into clubes (nombre, nombre_corto) values ($1, $1) returning id', [
         `Club auditoría ${randomUUID()}`,
       ])
     ).rows[0].id
