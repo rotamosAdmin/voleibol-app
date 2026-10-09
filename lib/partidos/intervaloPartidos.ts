@@ -6,10 +6,19 @@ export type IntervaloPartidos = (typeof INTERVALOS_PARTIDOS)[number]
 
 /**
  * Orden de la pantalla de Partidos (feature #632), `<columna>-<dirección>`:
- * lo eligen las cabeceras de la tabla.
+ * lo eligen las cabeceras de la tabla (jornada desde la feature #696).
  * `fecha-asc` por defecto.
  */
-export const ORDENES_PARTIDOS = ['fecha-asc', 'fecha-desc', 'equipo-asc', 'equipo-desc', 'competicion-asc', 'competicion-desc'] as const
+export const ORDENES_PARTIDOS = [
+  'fecha-asc',
+  'fecha-desc',
+  'jornada-asc',
+  'jornada-desc',
+  'equipo-asc',
+  'equipo-desc',
+  'competicion-asc',
+  'competicion-desc',
+] as const
 export type OrdenPartidos = (typeof ORDENES_PARTIDOS)[number]
 
 export type IntervaloResuelto =

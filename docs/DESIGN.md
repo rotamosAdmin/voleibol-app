@@ -811,13 +811,14 @@ componentes canónicos de Administración con el mismo patrón que
   un mes (prop `unidad="Mes"` de `WeekSelector`, solo cambia su nombre
   accesible). En "Temporada" no hay flechas: se muestra
   "Temporada {nombre}" en Inter.
-* Se ordena pulsando las cabeceras Fecha,
-  Partido (por equipo) y Competición de la tabla (`DataTable#ordenExterno`:
+* Se ordena pulsando las cabeceras Fecha, Jornada (feature #696, orden
+  numérico, sin jornada al final), Partido (por equipo) y Competición de la tabla (`DataTable#ordenExterno`:
   el orden va en la URL junto a los filtros). Sin selector de orden aparte,
   por decisión de la usuaria: en móvil (`DataCard`, sin cabeceras) se
   mantiene el orden elegido, por defecto fecha ascendente.
 * `DataTable` en escritorio:
-  * columnas Fecha (día + hora debajo), Partido (equipo vs rival + jornada),
+  * columnas Fecha (día + hora debajo), Jornada (número, "—" sin jornada;
+    feature #696), Partido (equipo vs rival),
     Competición (`etiquetaCompeticion`), Lugar, Entrenador (responsable
     del partido, "Sin asignar" en `text-text-secondary`; feature #636), Resultado
     (`MarcadorPartido`) y Estado (`StatusBadge`);

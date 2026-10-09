@@ -1213,12 +1213,14 @@ partido sigue en la ficha de la temporada.
 - Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
   intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
 - Filtros de equipo, jornada, sede (local/visitante) y entrenador
-  responsable ("Sin asignar" incluido; feature #636), y orden por fecha, equipo o competición
+  responsable ("Sin asignar" incluido; feature #636), y orden por fecha, jornada (feature #696),
+  equipo o competición
   (ascendente/descendente), pulsando la cabecera de la columna. En móvil,
   sin cabeceras, se mantiene el orden elegido (por defecto, fecha
   ascendente). Se aplican en el navegador y se guardan en la URL,
   así se conservan al cambiar de semana o de intervalo.
-- Cada partido muestra fecha, equipo vs rival, jornada, grupo de
+- Cada partido muestra fecha, jornada (columna propia entre Fecha y
+  Partido; feature #696), equipo vs rival, grupo de
   competición (`etiquetaCompeticion`, o el texto libre `partidos.competicion`
   si no tiene competición enlazada), lugar, entrenador responsable (el
   reasignado si lo hay, si no el asignado; feature #636), resultado en
