@@ -42,7 +42,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
 
   return (
     <AppLayout
-      nombreClub={club.nombre}
+      club={club}
       nombre={identidad?.nombre ?? undefined}
       acciones={<BotonCerrarSesion />}
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}

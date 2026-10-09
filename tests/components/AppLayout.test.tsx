@@ -3,6 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { Home } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 
+const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png' }
+
 // Cubre la issue #228: AppLayout decide qué navegación montar según el
 // breakpoint por CSS (hidden md:block / md:hidden), no por JS — mismo
 // patrón que WeekGrid con WeekGridDesktop/WeekGridMobile (docs/DESIGN.md
@@ -21,7 +23,7 @@ const TABS_MOBILE = [{ href: '/entrenador', label: 'Inicio', icon: <Home size={2
 describe('AppLayout', () => {
   it('con tabs y tabsMobile, monta TopTabs oculto en móvil y BottomNav oculto en desktop', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS} tabsMobile={TABS_MOBILE}>
+      <AppLayout club={CLUB} tabs={TABS} tabsMobile={TABS_MOBILE}>
         <p>Contenido</p>
       </AppLayout>,
     )
@@ -36,7 +38,7 @@ describe('AppLayout', () => {
 
   it('sin tabsMobile, no monta BottomNav', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS}>
+      <AppLayout club={CLUB} tabs={TABS}>
         <p>Contenido</p>
       </AppLayout>,
     )
@@ -46,7 +48,7 @@ describe('AppLayout', () => {
 
   it('con sidebar y tabsMobile (Admin, issue #321), monta ambos: sidebar oculto en móvil, BottomNav oculto en desktop', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" sidebar={<p>Menú lateral</p>} tabsMobile={TABS_MOBILE}>
+      <AppLayout club={CLUB} sidebar={<p>Menú lateral</p>} tabsMobile={TABS_MOBILE}>
         <p>Contenido</p>
       </AppLayout>,
     )
@@ -59,7 +61,7 @@ describe('AppLayout', () => {
 
   it('con sidebar, el botón hamburguesa del header pliega el sidebar a modo icono', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" sidebar={<p>Menú lateral</p>}>
+      <AppLayout club={CLUB} sidebar={<p>Menú lateral</p>}>
         <p>Contenido</p>
       </AppLayout>,
     )
@@ -76,7 +78,7 @@ describe('AppLayout', () => {
 
   it('sin sidebar, no muestra el botón hamburguesa', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS} tabsMobile={TABS_MOBILE}>
+      <AppLayout club={CLUB} tabs={TABS} tabsMobile={TABS_MOBILE}>
         <p>Contenido</p>
       </AppLayout>,
     )
@@ -88,7 +90,7 @@ describe('AppLayout', () => {
   // a la política va en el pie, bajo el contenido.
   it('con pie, lo pinta dentro de main y debajo del contenido', () => {
     render(
-      <AppLayout nombreClub="Club Voleibol Collado Villalba" tabs={TABS} pie={<a href="/privacidad">Política de privacidad</a>}>
+      <AppLayout club={CLUB} tabs={TABS} pie={<a href="/privacidad">Política de privacidad</a>}>
         <p>Contenido</p>
       </AppLayout>,
     )

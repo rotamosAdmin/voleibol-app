@@ -2,20 +2,23 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import AuthLayout from '@/layout/AuthLayout'
 
+const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png', loginImagenUrl: '/login-hero.png' }
+const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahonda', escudoUrl: '/escudo.png', loginImagenUrl: null }
+
 // Cubre la issue #241 (Fase 0 de la #239): el nombre del club llega como
 // dato (prop `nombreClub`) en vez de estar escrito a mano dos veces
 // (paneles desktop/mobile) en el componente.
 
 describe('AuthLayout', () => {
   it('pinta el nombre del club recibido como prop en los dos paneles (desktop y mobile)', () => {
-    render(<AuthLayout nombreClub="Club Voleibol Collado Villalba">contenido</AuthLayout>)
+    render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
 
     expect(screen.getAllByText('Club Voleibol')).toHaveLength(2)
     expect(screen.getAllByText('Collado Villalba')).toHaveLength(2)
   })
 
   it('con otro club, refleja el nombre nuevo (no queda "Collado Villalba" hardcodeado)', () => {
-    render(<AuthLayout nombreClub="Club Voleibol Majadahonda">contenido</AuthLayout>)
+    render(<AuthLayout club={OTRO_CLUB}>contenido</AuthLayout>)
 
     expect(screen.getAllByText('Majadahonda')).toHaveLength(2)
     expect(screen.queryByText('Collado Villalba')).not.toBeInTheDocument()
@@ -24,8 +27,26 @@ describe('AuthLayout', () => {
   // Feature #577 (art. 13 RGPD): se informa antes de tener cuenta, así que
   // las 4 pantallas previas al login enlazan la política.
   it('enlaza la política de privacidad', () => {
-    render(<AuthLayout nombreClub="Club Voleibol Collado Villalba">contenido</AuthLayout>)
+    render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
 
     expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad')
+  })
+
+  // Feature #672: escudo e imagen del panel foto salen de Ajustes › Identidad.
+  it('usa el escudo y la imagen de login del club', () => {
+    const { container } = render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
+
+    expect(screen.getAllByAltText('Escudo del club')[0]).toHaveAttribute('src', '/escudo.png')
+    expect((container.querySelector('[style]') as HTMLElement).style.backgroundImage).toContain('/login-hero.png')
+  })
+
+  it('sin escudo ni imagen de login, muestra el icono de respaldo y el verde sólido', () => {
+    const { container } = render(
+      <AuthLayout club={{ ...OTRO_CLUB, escudoUrl: null }}>contenido</AuthLayout>
+    )
+
+    expect(screen.queryByAltText('Escudo del club')).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText('Club sin escudo')).toHaveLength(2)
+    expect(container.querySelector('[style]')).toBeNull()
   })
 })

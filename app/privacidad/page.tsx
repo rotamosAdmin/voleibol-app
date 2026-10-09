@@ -25,7 +25,7 @@ export default async function PaginaPrivacidad() {
 
   return (
     <div className="flex min-h-screen flex-col bg-marfil">
-      <AppHeader nombreClub={club.nombre} />
+      <AppHeader club={club} />
       <main className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
         <Link href="/" className="inline-flex items-center gap-1 font-body text-sm text-club hover:underline">
           <ArrowLeft size={16} aria-hidden="true" />

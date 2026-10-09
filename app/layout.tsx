@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Oswald, Inter } from 'next/font/google'
 import { obtenerClubActual } from '@/lib/club'
+import { versionIconoClub } from '@/lib/imagenesClub'
 import './globals.css'
 
 const oswald = Oswald({
@@ -24,6 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Gestión Club · ${club.nombre}`,
     description: `Control de balones, entrenamientos e incidencias del ${club.nombre}`,
+    // Feature #672: el favicon sale del escudo de Ajustes › Identidad (antes,
+    // app/favicon.ico e app/icon.png fijos). Sin escudo, ningún icono.
+    icons: club.escudoUrl
+      ? {
+          icon: `/api/club/icono?tam=32&v=${versionIconoClub(club.escudoUrl)}`,
+          apple: `/api/club/icono?tam=180&v=${versionIconoClub(club.escudoUrl)}`,
+        }
+      : undefined,
   }
 }
 

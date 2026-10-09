@@ -22,7 +22,7 @@ export default async function PaginaSinAcceso() {
   if (destino !== '/sin-acceso') redirect(destino)
 
   return (
-    <AuthLayout nombreClub={club.nombre}>
+    <AuthLayout club={club}>
       <EstadoSinAcceso />
     </AuthLayout>
   )

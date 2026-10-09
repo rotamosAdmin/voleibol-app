@@ -27,6 +27,9 @@ const RUTAS_PUBLICAS = [
   '/api/cerrar-sesiones-vencidas',
   '/api/actualizar-competiciones',
   '/api/purgar-datos-vencidos',
+  // Favicon del club (feature #672): el navegador lo pide en cualquier
+  // pantalla, también en el login.
+  '/api/club/icono',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'

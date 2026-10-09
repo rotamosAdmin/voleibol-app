@@ -255,7 +255,13 @@ base de datos) en esos formularios y en `ModalCrearCuentaDeportista`.
 Y, desde la feature #670 (acceso y navegación de Ajustes, épica #669):
 la prop `seccion` de `AdminSidebar` (bloque "Administración" al pie,
 con rótulo) y el `href` por opción de `SegmentTabs` (pestañas que son
-rutas propias — las cinco de `/admin/ajustes`).
+rutas propias — las de `/admin/ajustes`).
+
+Y, desde la feature #672 (Ajustes › Identidad): `EscudoClub`
+(`components/ui/`) — escudo de `clubes.escudo_url` o `Shield` sin él, en
+`AppHeader` y `AuthLayout`, que ahora reciben el club (`club`) en vez de
+solo su nombre (`nombreClub`); y la `variante="bloque"` de `SegmentTabs`
+(pestañas de Ajustes, como en el mockup).
 
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`

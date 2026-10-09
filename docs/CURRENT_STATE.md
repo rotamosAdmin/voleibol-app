@@ -2010,16 +2010,37 @@ Incluye:
 ## Ajustes
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
-#669); el contenido de cada pestaña, pendiente de sus sub-issues.
+#669); Identidad implementada (feature #672); el resto de pestañas,
+pendiente de sus sub-issues.
 
-- `/admin/ajustes/{identidad,apariencia,general,administrador,informacion}`,
+- `/admin/ajustes/{identidad,apariencia,general,administrador}` (sin
+  Información, que el mockup no tiene — retirada en la feature #672),
   una ruta por pestaña (enlaces directos y "atrás" del navegador);
   `/admin/ajustes` abre Identidad.
 - Solo el admin (`gestionarClub`), comprobado en el layout y en cada
   pestaña. Entrada en el bloque "Administración" del sidebar y en
   `/admin/mas`.
 - Sin pestañas de Temporadas ni Pabellones/Canchas (tienen su módulo).
-- Cada pestaña muestra un `EmptyState` hasta tener contenido.
+- Cada pestaña sin implementar muestra un `EmptyState`.
+- **Identidad (feature #672):** escudo e imagen del login (subir,
+  sustituir, eliminar; PNG/JPG/WEBP de hasta 10 MB, reducidos en el
+  navegador y revalidados por contenido real en el servidor con `sharp`;
+  bucket público `club` de Storage), nombre oficial y nombre corto
+  (obligatorios), subtítulo, ciudad, email, teléfono, web, descripción,
+  datos de registro (CIF —el mismo del responsable del tratamiento—, nº de
+  registro, fecha de constitución) y redes (Instagram, X, Facebook,
+  YouTube). Datos en solo lectura con "Editar" en un `Modal`; todo queda
+  pendiente hasta "Guardar cambios" (pestaña completa), con "Descartar
+  cambios" y aviso al salir con cambios sin guardar. Se reflejan en la
+  cabecera y el login (nombre corto en grande, lo que lo precede en el
+  oficial encima; escudo o `Shield` sin él; foto del login o verde sólido
+  sin ella), en el título del navegador y en el favicon
+  (`/api/club/icono`, generado del escudo). Bloque "Versión de la
+  aplicación": versión de `package.json` (1.0.0), fecha de compilación,
+  entorno ("Local" hasta desplegar en Vercel, issue #571) y última
+  migración aplicada. "Información del sistema" del mockup no se
+  implementa (#676 cerrada como no planificada); "Exportar
+  configuración" queda para #677.
 - Código en `app/admin/ajustes/`.
 
 ---

@@ -12,7 +12,7 @@ export default async function PaginaAceptarInvitacion({
 
   return (
     <AuthLayout
-      nombreClub={club.nombre}
+      club={club}
       titulo="Crea tu contraseña"
       subtitulo={`Te han invitado a Gestión ${club.nombre}. Elige una contraseña de al menos 6 caracteres para entrar por primera vez.`}
     >

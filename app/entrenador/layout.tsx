@@ -75,7 +75,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
 
   return (
     <AppLayout
-      nombreClub={club.nombre}
+      club={club}
       nombre={nombre ?? undefined}
       acciones={<BotonCerrarSesion />}
       sidebar={<AdminSidebar items={ENLACES} />}

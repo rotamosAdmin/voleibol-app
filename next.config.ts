@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
+import { version } from "./package.json";
 
 const nextConfig: NextConfig = {
+  // Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672):
+  // se fijan al compilar, no al servir. Con `npm run dev`, la fecha es la del
+  // arranque del servidor. Al desplegar en Vercel (issue #571) hay que subir
+  // `version` en package.json en cada versión publicada.
+  env: {
+    APP_VERSION: version,
+    APP_FECHA_COMPILACION: new Date().toISOString(),
+  },
   logging: {
     // Next.js 16 activa esto por defecto: en `npm run dev` imprime en la
     // terminal cada llamada a una Server Action con sus argumentos

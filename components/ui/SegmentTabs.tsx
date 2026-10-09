@@ -26,8 +26,30 @@ type SegmentTabsProps = {
    * `TopTabs`, pero como botón de estado local (mockup `miEquipo.png`/
    * `detalleMiEquipo.png`, `MiEquipoCard`/`DetalleMiEquipoModal`), no
    * navegación por `href`.
+   *
+   * `'bloque'` (feature #672, mockups de `public/Mocks/adjustments/`):
+   * todas las pestañas seguidas, sin huecos ni relleno, sobre un mismo
+   * fondo verde claro (`bg-club/5`, radio 8 px, sin borde) de su misma
+   * altura. La activa, bloque `bg-club` con texto blanco que ocupa su celda
+   * hasta el borde; las demás, icono `text-club` y texto `text-ink`. Celdas
+   * de igual ancho; en móvil, 2 por fila dentro del mismo fondo (DESIGN.md
+   * §9: nunca scroll horizontal).
    */
-  variante?: 'pildora' | 'subrayado'
+  variante?: 'pildora' | 'subrayado' | 'bloque'
+}
+
+const CLASES_PILDORA = {
+  contenedor: 'flex flex-wrap gap-2',
+  base: 'flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium font-body transition-colors',
+  activa: 'bg-club text-white',
+  inactiva: 'bg-surface text-text-secondary border border-line hover:text-ink',
+}
+
+const CLASES_BLOQUE = {
+  contenedor: 'grid grid-cols-2 overflow-hidden rounded-lg bg-club/5 sm:flex sm:w-fit',
+  base: 'flex h-12 items-center justify-center gap-3 rounded-lg px-4 text-[15px] font-body transition-colors sm:w-44',
+  activa: 'bg-club font-semibold text-white',
+  inactiva: 'font-medium text-ink hover:bg-club/5 [&_svg]:text-club',
 }
 
 /**
@@ -64,15 +86,12 @@ export default function SegmentTabs({ opciones, activa, onCambiar, variante = 'p
     )
   }
 
+  const estilo = variante === 'bloque' ? CLASES_BLOQUE : CLASES_PILDORA
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={estilo.contenedor}>
       {opciones.map((opcion) => {
         const seleccionada = opcion.id === activa
-        const clases = `flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium font-body transition-colors ${
-          seleccionada
-            ? 'bg-club text-white'
-            : 'bg-surface text-text-secondary border border-line hover:text-ink'
-        }`
+        const clases = `${estilo.base} ${seleccionada ? estilo.activa : estilo.inactiva}`
         if (opcion.href) {
           return (
             <Link key={opcion.id} href={opcion.href} aria-current={seleccionada ? 'page' : undefined} className={clases}>

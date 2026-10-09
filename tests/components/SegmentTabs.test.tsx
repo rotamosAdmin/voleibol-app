@@ -57,4 +57,24 @@ describe('SegmentTabs', () => {
     expect(screen.getByRole('link', { name: 'General' })).toHaveClass('bg-club', 'text-white')
     expect(screen.getByRole('link', { name: 'Identidad' })).not.toHaveAttribute('aria-current')
   })
+
+  // Feature #672 (mockup public/Mocks/adjustments): pestañas seguidas sobre
+  // un mismo fondo verde claro, sin borde; la activa, bloque verde (no píldora).
+  it('variante bloque: fondo verde claro común, activa en bloque verde, sin bordes', () => {
+    const opcionesEnlace = [
+      { id: 'a', etiqueta: 'Identidad', href: '/x/identidad' },
+      { id: 'b', etiqueta: 'General', href: '/x/general' },
+    ]
+    render(<SegmentTabs variante="bloque" opciones={opcionesEnlace} activa="a" />)
+
+    const activa = screen.getByRole('link', { name: 'Identidad' })
+    expect(activa).toHaveAttribute('aria-current', 'page')
+    expect(activa).toHaveClass('bg-club', 'text-white', 'rounded-lg')
+    expect(activa).not.toHaveClass('rounded-full')
+    const inactiva = screen.getByRole('link', { name: 'General' })
+    expect(inactiva).toHaveClass('text-ink')
+    expect(inactiva).not.toHaveClass('border')
+    expect(activa.parentElement).toHaveClass('bg-club/5')
+    expect(activa.parentElement).not.toHaveClass('border')
+  })
 })

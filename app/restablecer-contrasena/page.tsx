@@ -11,7 +11,7 @@ export default async function PaginaRestablecerContrasena({
   const club = await obtenerClubActual()
 
   return (
-    <AuthLayout nombreClub={club.nombre} titulo="Crea tu nueva contraseña" subtitulo="Elige una contraseña de al menos 6 caracteres.">
+    <AuthLayout club={club} titulo="Crea tu nueva contraseña" subtitulo="Elige una contraseña de al menos 6 caracteres.">
       <FormularioRestablecerContrasena token={token ?? ''} />
     </AuthLayout>
   )

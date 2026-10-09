@@ -12,20 +12,20 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('PestanasAjustes', () => {
-  it('pinta las cinco pestañas, en el orden del mockup, enlazando a su ruta', () => {
+  it('pinta las cuatro pestañas, en el orden del mockup, enlazando a su ruta', () => {
     render(<PestanasAjustes />)
 
     const enlaces = screen.getAllByRole('link')
-    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administrador', 'Información'])
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administrador'])
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
       '/admin/ajustes/identidad',
       '/admin/ajustes/apariencia',
       '/admin/ajustes/general',
       '/admin/ajustes/administrador',
-      '/admin/ajustes/informacion',
     ])
-    // Sin Temporadas ni Pabellones/Canchas: ya tienen su propio módulo.
-    expect(screen.queryByRole('link', { name: /Temporadas|Pabellones/ })).not.toBeInTheDocument()
+    // Sin Temporadas ni Pabellones/Canchas: ya tienen su propio módulo. Sin
+    // Información: el mockup no la tiene (feature #672).
+    expect(screen.queryByRole('link', { name: /Temporadas|Pabellones|Información/ })).not.toBeInTheDocument()
   })
 
   it('marca como activa la pestaña de la URL actual', () => {
