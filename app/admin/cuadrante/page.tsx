@@ -16,6 +16,7 @@ import {
   obtenerPabellonesConCanchas,
   mapaNombresEntrenadores,
   entradasRecurrentesDelDia,
+  mapaSesionesPorOcurrencia,
   type CanchaCuadrante,
   type EntradaRecurrente,
   type FilaPartidoCuadrante,
@@ -311,16 +312,16 @@ export default async function PaginaCuadrante({
   const ocurrenciasCanceladasPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = new Map(
-    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
-  )
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
 
   const error = errorHorarios || errorPuntuales
 
   // Entradas puntuales agrupadas por fecha (YYYY-MM-DD)
   const puntualesPorFecha = new Map<string, EntradaPuntual[]>()
   for (const s of puntuales) {
-    const fecha = s.fecha_hora.slice(0, 10)
+    // Día en Europe/Madrid, no slice(0, 10) en UTC: un puntual de madrugada
+    // caería en el día anterior (issue #700, mismo hallazgo que la #454).
+    const fecha = fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const incidenciasAbiertas = (s.incidencias ?? []).filter((i) => i.estado === 'abierta').length
     const entrenadorId = s.entrenador_real_id ?? null
@@ -354,7 +355,8 @@ export default async function PaginaCuadrante({
   // guarda `eventos.duracion_minutos`.
   const partidosPorFecha = new Map<string, EntradaPartido[]>()
   for (const p of partidos) {
-    const fecha = p.fecha_hora.slice(0, 10)
+    // Mismo motivo que los puntuales (issue #700).
+    const fecha = fechaHoyEnZonaClub(new Date(p.fecha_hora)).fechaISO
     if (!partidosPorFecha.has(fecha)) partidosPorFecha.set(fecha, [])
     const entrenadorId = p.entrenador_id ?? null
     const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })

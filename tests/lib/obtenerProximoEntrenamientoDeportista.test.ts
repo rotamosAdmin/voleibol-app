@@ -40,35 +40,24 @@ function diaSemanaDe(fechaISO: string): number {
  * documenta que un recurrente solo se materializa "ese mismo día", así que
  * el test necesita que siga siendo hoy, no mañana.
  *
- * Bugfix #471, dos problemas encadenados al construir esto como "ahora + 1h":
- * 1) Tomar solo el `HH:MM` de "ahora + 1h" y asumir que sigue siendo hoy es
- *    incorrecto si el test corre entre ~23:00 y 00:00 en Madrid: "+1h" cruza
- *    la medianoche y ese `HH:MM` reinterpretado sobre la fecha de hoy cae en
- *    el pasado (esta madrugada), no en el futuro.
- * 2) Aunque se calcule bien el día, la sesión de Postgres corre en UTC
- *    (`pool.ts`) y `fecha_hora` se devuelve como texto en esa zona —
- *    `entradasRecurrentesDelDia`/`sesionesPorOcurrencia`
- *    (`lib/calendario/construirSemanaCuadrante.ts`) emparejan la sesión
- *    materializada con su ocurrencia recortando ese texto a
- *    `fecha_hora.slice(0, 10)` tal cual, sin volver a la zona del club. Entre
- *    las 00:00 y las 02:00 en Madrid (CEST) la fecha en Madrid y la fecha en
- *    UTC de un mismo instante ya no coinciden, así que ese recorte devuelve
- *    el día equivocado y la sesión no se empareja (`eventoId` sale `null`) —
- *    un bug real, aunque de impacto mínimo (solo entrenamientos entre
- *    00:00-02:00), y aparte del alcance de esta issue: no se toca aquí.
+ * Bugfix #471: construirlo como "ahora + 1h" y quedarse solo con el `HH:MM`
+ * es incorrecto si el test corre entre ~23:00 y 00:00 en Madrid: "+1h" cruza
+ * la medianoche y ese `HH:MM` reinterpretado sobre la fecha de hoy cae en el
+ * pasado (esta madrugada), no en el futuro. En ese caso se usa un horario
+ * fijo y seguro dentro de hoy (23:59).
  *
- * Para no depender de esa zona horaria peligrosa, el test evita construir un
- * horario ahí: usa "ahora + 1h" solo si cae hoy y después de las 02:00;
- * si no, usa un horario fijo y seguro dentro de hoy (23:59).
+ * (Hasta la issue #700 también evitaba la franja 00:00-02:00, porque
+ * `sesionesPorOcurrencia` recortaba `fecha_hora` en UTC y una sesión de esa
+ * franja no se emparejaba; ya no hace falta — ver el test de regresión de
+ * la #700 más abajo.)
  */
 function fechaYHoraFuturaDeHoySegura(): { fechaISO: string; horaHHMM: string } {
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const candidata = new Date(Date.now() + 60 * 60 * 1000)
   const { fechaISO: fechaCandidata } = fechaHoyEnZonaClub(candidata)
   const horaCandidata = horaAhoraEnZonaClub(candidata)
-  const candidataSegura = fechaCandidata === hoy && Number(horaCandidata.slice(0, 2)) >= 2
 
-  return { fechaISO: hoy, horaHHMM: candidataSegura ? horaCandidata : '23:59' }
+  return { fechaISO: hoy, horaHHMM: fechaCandidata === hoy ? horaCandidata : '23:59' }
 }
 
 async function crearDeportistaDePrueba(equipoId: string): Promise<string> {
@@ -146,6 +135,43 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
 
     expect(proximo).toMatchObject({ fecha, equipoId, esPuntual: false, eventoId: evento!.id })
     expect(proximo!.respuestaActual).toBeNull()
+  })
+
+  it('issue #700: una sesión materializada de madrugada (00:30) se empareja con su ocurrencia', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const manana = sumarDias(fechaHoyEnZonaClub().fechaISO, 1)
+    const { data: horario } = await admin
+      .from('horarios_planificados')
+      .insert({
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        dia_semana: diaSemanaDe(manana),
+        hora_inicio: '00:30',
+        duracion_minutos: 90,
+        vigente_desde: '2020-01-01',
+      })
+      .select('id')
+      .single()
+    // 00:30 en Madrid es 22:30/23:30 UTC del día anterior: con slice(0, 10)
+    // la clave caía en hoy y la sesión no se emparejaba (eventoId null).
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({
+        tipo: 'entrenamiento',
+        horario_planificado_id: horario!.id,
+        equipo_id: equipoId,
+        cancha_id: canchaId,
+        fecha_hora: construirFechaHora(manana, '00:30'),
+        duracion_minutos: 90,
+      })
+      .select('id')
+      .single()
+    await admin.from('sesiones').insert({ evento_id: evento!.id, estado: 'pendiente' })
+
+    const proximo = await obtenerProximoEntrenamientoDeportista([equipoId], usuarioPruebaId)
+
+    expect(proximo).toMatchObject({ fecha: manana, horaInicio: '00:30', equipoId, esPuntual: false, eventoId: evento!.id })
   })
 
   it('issue #437: si el deportista ya respondió, devuelve esa respuesta', async () => {

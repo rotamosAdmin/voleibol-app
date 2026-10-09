@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
-import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia } from './construirSemanaCuadrante'
+import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia, mapaSesionesPorOcurrencia } from './construirSemanaCuadrante'
 import type { FilaSesionPuntual, ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
@@ -145,9 +145,7 @@ export async function obtenerEventosSemanaEquipos(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = new Map(
-    sesionesMaterializadas.map((s) => [`${s.horario_planificado_id}_${s.fecha_hora.slice(0, 10)}`, s] as const)
-  )
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
 
   const agregar = (fecha: string, c: EntrenamientoSemana) => {
     entrenamientosPorFecha.set(fecha, [...(entrenamientosPorFecha.get(fecha) ?? []), c])
