@@ -932,7 +932,8 @@ mockup es de la issue #535.
   `md`: un día a pantalla completa con cambio por flechas o swipe — issue
   #219)
 - Cancelar entrenamiento
-- Deshacer cancelación
+- Deshacer cancelación (bugfix #687: el diálogo ya no queda tapado por los
+  entrenamientos pintados después de la tarjeta cancelada)
 - Visualización del entrenador real de cada sesión
 - Partidos propios (ver "Partidos (entrenador)")
 
