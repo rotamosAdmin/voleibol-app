@@ -1541,7 +1541,15 @@ Familias:
   forzada a cambiar en el primer login, mostrada una vez al guardar con
   `ContrasenaTemporalGenerada` junto con el usuario — en el propio
   formulario de alta, y en "Añadir tutor" y "Crear cuenta" del deportista
-  antes de cerrar (feature #647)
+  antes de cerrar (feature #647). Bugfix #668: si ya existe una persona
+  con el nombre y apellidos iguales o casi iguales (sin distinguir tildes
+  ni mayúsculas, y a 2 letras o menos para cubrir erratas; de cualquier
+  rol), "Nuevo deportista" no crea nada y pregunta (aviso
+  marfil con la persona y sus roles): "Es la misma persona: añadir rol
+  de deportista" (`personaExistenteId` → solo `persona_roles`, sin
+  segunda persona ni cuenta: una entrenadora que también juega) o "Es
+  otra persona: crear igualmente" (`confirmarHomonimo`). La navegación de
+  esa persona entre `/entrenador` y `/deportista` es la #613
 - Alta masiva de deportistas por CSV (feature #637, épica #498): botón
   "Importar CSV" en la pestaña Deportistas → `/admin/personas/importar`,
   mismo patrón que la importación de horarios (columnas, plantilla de
@@ -1565,7 +1573,12 @@ Familias:
   individual (lógica compartida en `lib/deportista/altaDeportista.ts`),
   una transacción por fila (persona + cuenta + alta en equipo enteras o
   nada). Exige `gestionarPersonas` **y** `gestionarDeportivo` (decisión de
-  alcance: en la práctica solo admin; la secretaria no la ve)
+  alcance: en la práctica solo admin; la secretaria no la ve). Bugfix
+  #668: una fila con el nombre y apellidos iguales o casi iguales (2 letras
+  o menos) que una persona existente (de cualquier rol) o que una fila
+  anterior del archivo da error — el CSV
+  no puede preguntar si es la misma; se da de alta a mano desde "Nuevo
+  deportista" (`lib/personas/posiblesDuplicados.ts`, compartido)
 - Deportistas sin cuenta (feature #579): la pestaña Deportistas y su ficha
   (`/admin/personas/deportistas/[personaId]`, antes por id de usuario)
   parten de `personas`, así que listan también a los menores de 14 sin

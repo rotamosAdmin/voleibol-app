@@ -97,6 +97,11 @@ export default function ImportarDeportistas() {
             (o <code>C</code>) o <code>subcapitán</code>/<code>subcapitana</code> (o <code>SC</code>). Un equipo tiene como mucho
             un capitán y un subcapitán: si el cargo ya está ocupado, la fila da error.
           </li>
+          <li>
+            Si ya existe una persona con el nombre y apellidos iguales o casi iguales (p. ej. una entrenadora que también
+            juega, aunque haya una errata), o se repite dentro del archivo, la fila da error: dala de alta a mano desde &quot;Nuevo deportista&quot;, que deja
+            añadirle el rol de deportista o crearla igualmente si es otra persona.
+          </li>
         </ul>
         <p className="mt-2 text-xs font-body text-text-secondary">
           Usa punto y coma (;) como separador — es el formato que reconoce Excel en español.

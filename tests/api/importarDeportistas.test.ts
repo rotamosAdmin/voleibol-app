@@ -303,25 +303,73 @@ describe('POST /api/importar-deportistas', () => {
     expect(await personaCreada(otro)).not.toBeNull()
   })
 
-  it('dos personas con el mismo nombre y apellidos se dan de alta las dos, con usuarios distintos', async () => {
+  // Bugfix #668: una entrenadora que también juega venía en el CSV y se
+  // creó una segunda persona. El CSV no puede preguntar si es la misma: la
+  // fila da error y se da de alta a mano desde "Nuevo deportista".
+  it('una persona que ya existe con el mismo nombre y apellidos (aunque cambien tildes o mayúsculas) da error y no crea otra', async () => {
+    const nombrePila = nombreUnico('Paula')
+    const { data: existente, error: errorPersona } = await admin
+      .from('personas')
+      .insert({ nombre_pila: nombrePila, primer_apellido: 'Carrillo', segundo_apellido: 'Bernal' })
+      .select('id')
+      .single()
+    if (errorPersona || !existente) throw new Error(`No se pudo crear la persona de prueba: ${errorPersona?.message}`)
+    limpieza.persona(existente.id)
+    await admin.from('persona_roles').insert({ persona_id: existente.id, rol: 'entrenador' })
+
+    const otro = nombreUnico()
+    const { datos } = await importarComo(
+      'admin',
+      csv({ nombre: nombrePila.toUpperCase(), apellido1: 'Carrillo', apellido2: 'Bérnal' }, { nombre: otro })
+    )
+
+    expect(datos).toMatchObject({ total: 2, ok: 1, errores: 1 })
+    expect(datos.resultados[0]).toMatchObject({
+      fila: 2,
+      estado: 'error',
+      mensaje: `Ya existe ${nombrePila} Carrillo Bernal (entrenador), con un nombre igual o casi igual. Si es la misma persona, añádele el rol de deportista desde "Nuevo deportista"; si es otra, dala de alta allí.`,
+    })
+    const { data: mismoNombre } = await admin.from('personas').select('id, persona_roles(rol)').ilike('nombre_pila', nombrePila)
+    expect(mismoNombre).toEqual([{ id: existente.id, persona_roles: [{ rol: 'entrenador' }] }])
+    expect(await personaCreada(otro)).not.toBeNull()
+  })
+
+  // El caso real de Producción: una de las dos fichas tenía una errata.
+  it('un nombre casi igual (una errata) también da error', async () => {
+    const nombrePila = nombreUnico('Paula')
+    const { data: existente, error: errorPersona } = await admin
+      .from('personas')
+      .insert({ nombre_pila: nombrePila, primer_apellido: 'Carrilllo', segundo_apellido: 'Bernal' })
+      .select('id')
+      .single()
+    if (errorPersona || !existente) throw new Error(`No se pudo crear la persona de prueba: ${errorPersona?.message}`)
+    limpieza.persona(existente.id)
+
+    const { datos } = await importarComo('admin', csv({ nombre: nombrePila, apellido1: 'Carrillo', apellido2: 'Bernal' }))
+
+    expect(datos).toMatchObject({ total: 1, ok: 0, errores: 1 })
+    expect(datos.resultados[0].mensaje).toMatch(`Ya existe ${nombrePila} Carrilllo Bernal, con un nombre igual o casi igual`)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombrePila)
+    expect(data).toEqual([{ id: existente.id }])
+  })
+
+  it('el mismo nombre (o casi) repetido dentro del archivo da error en las filas siguientes', async () => {
     const homonimo = nombreUnico()
     const { datos } = await importarComo(
       'admin',
       csv(
-        { nombre: homonimo, apellido1: 'Pérez', apellido2: 'Gómez', mayor_de_14: 'sí', crear_cuenta: 'sí' },
-        { nombre: homonimo, apellido1: 'Pérez', apellido2: 'Gómez', mayor_de_14: 'sí', crear_cuenta: 'sí' }
+        { nombre: homonimo, apellido1: 'Pérez', apellido2: 'Gómez' },
+        { nombre: homonimo, apellido1: 'Perez', apellido2: 'Gomez' },
+        { nombre: homonimo, apellido1: 'Peres', apellido2: 'Gomes' }
       )
     )
 
-    const { data } = await admin.from('personas').select('id, usuarios(id, username)').eq('nombre_pila', homonimo)
-    for (const p of data ?? []) {
-      limpieza.persona(p.id)
-      for (const u of (p as any).usuarios) limpieza.usuario(u.id)
-    }
-    expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
-    expect(data).toHaveLength(2)
-    const usernames = data!.map((p: any) => p.usuarios[0].username).sort()
-    expect(usernames[1]).toBe(`${usernames[0]}1`)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', homonimo)
+    for (const p of data ?? []) limpieza.persona(p.id)
+    expect(datos).toMatchObject({ total: 3, ok: 1, errores: 2 })
+    expect(datos.resultados[1]).toMatchObject({ fila: 3, estado: 'error', mensaje: expect.stringMatching(/casi igual que la fila 2 de este archivo/) })
+    expect(datos.resultados[2]).toMatchObject({ fila: 4, estado: 'error', mensaje: expect.stringMatching(/casi igual que la fila 2 de este archivo/) })
+    expect(data).toHaveLength(1)
   })
 
   it('si falla el alta en el equipo, la fila no deja la persona creada a medias', async () => {

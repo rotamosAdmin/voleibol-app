@@ -9,6 +9,13 @@ import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
 import { ERROR_DUPLICADO, insertarDeportista, validarAltaDeportista } from '@/lib/deportista/altaDeportista'
 import { nombreCompleto } from '@/lib/personas/nombrePersona'
 import {
+  cargarPersonasDelClub,
+  claveNombre,
+  describirPersonaNombreParecido,
+  nombresParecidos,
+  personasNombreParecido,
+} from '@/lib/personas/posiblesDuplicados'
+import {
   COLUMNAS_IMPORTAR_DEPORTISTAS,
   COLUMNAS_OPCIONALES_IMPORTAR_DEPORTISTAS,
   interpretarFilaDeportista,
@@ -43,13 +50,13 @@ export async function POST(peticion: Request) {
          from equipos e
          join temporadas t on t.id = e.temporada_id`
     )
-    return { autorizado: true as const, equipos }
+    return { autorizado: true as const, equipos, personasDelClub: await cargarPersonasDelClub(client) }
   }, usuarioId)
 
   if (!datosIniciales.autorizado) {
     return NextResponse.json({ error: 'No tienes permiso para importar deportistas' }, { status: 403 })
   }
-  const { equipos } = datosIniciales
+  const { equipos, personasDelClub } = datosIniciales
 
   const { contenidoCSV } = await peticion.json()
   if (!contenidoCSV) {
@@ -74,6 +81,8 @@ export async function POST(peticion: Request) {
 
   const resultados: ResultadoFila[] = []
   const filasDatos = filas.slice(1)
+  // Bugfix #668: nombres ya dados de alta por filas anteriores de este archivo.
+  const altasDelArchivo: { clave: string; fila: number }[] = []
 
   for (let idx = 0; idx < filasDatos.length; idx++) {
     const numeroFila = idx + 2 // +2: la fila 1 es la cabecera, y es 1-indexado para el usuario
@@ -96,6 +105,25 @@ export async function POST(peticion: Request) {
       continue
     }
     const alta = validacion.datos
+
+    // Bugfix #668: una persona con el nombre y apellidos iguales o casi
+    // iguales (de cualquier rol, o de una fila anterior) parece la misma —
+    // p. ej. una entrenadora que también juega, aunque una de las dos fichas
+    // tenga una errata —, y el CSV no puede preguntar: se da de alta a mano,
+    // desde "Nuevo deportista", que deja añadirle el rol o crearla igualmente.
+    const clave = claveNombre(nombreCompleto(alta.nombre))
+    const filaAnterior = altasDelArchivo.find((a) => nombresParecidos(a.clave, clave))
+    if (filaAnterior) {
+      error(`"${nombreCompleto(alta.nombre)}" es igual o casi igual que la fila ${filaAnterior.fila} de este archivo. Si son dos personas distintas, da de alta la segunda a mano desde "Nuevo deportista".`)
+      continue
+    }
+    const parecidas = personasNombreParecido(personasDelClub, alta.nombre)
+    if (parecidas.length > 0) {
+      error(
+        `Ya existe ${parecidas.map(describirPersonaNombreParecido).join('; ')}, con un nombre igual o casi igual. Si es la misma persona, añádele el rol de deportista desde "Nuevo deportista"; si es otra, dala de alta allí.`
+      )
+      continue
+    }
 
     const equipo = fila.equipo ? buscarEquipo(fila.equipo) : null
     if (fila.equipo && !equipo) {
@@ -132,6 +160,7 @@ export async function POST(peticion: Request) {
     }
 
     const nombre = nombreCompleto(alta.nombre)
+    altasDelArchivo.push({ clave, fila: numeroFila })
     const descripcion = [
       nombre,
       equipo
