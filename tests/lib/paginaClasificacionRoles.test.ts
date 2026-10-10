@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import PaginaPartidosEntrenador from '@/app/entrenador/partido/page'
+import PaginaClasificacionAdmin from '@/app/admin/partidos/clasificacion/page'
 import PaginaDeportista from '@/app/deportista/page'
 import PaginaFamilia from '@/app/familia/page'
 import { crearSesion } from '@/lib/auth/sesion'
 import { construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -65,31 +66,64 @@ async function crearCompeticionConClasificacion(
   }
 }
 
-describe('PaginaPartidosEntrenador — bloque Clasificación', () => {
-  it('sin equipos a su cargo, muestra el EmptyState de "sin clasificación"', async () => {
+// Feature #704: la clasificación de sus equipos va en la columna derecha
+// del módulo Partidos (`PartidosExplorer`), sin pestaña propia.
+describe('PaginaPartidosEntrenador — clasificación de la columna derecha', () => {
+  it('sin equipos a su cargo, no pasa ninguna clasificación', async () => {
     const email = `entrenador-${randomUUID()}@test.local`
     const usuarioId = await crearPerfilDePrueba(email, { rol: 'entrenador' })
     usuariosCreados.push(usuarioId)
 
     const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaPartidosEntrenador({ searchParams: Promise.resolve({}) }))
 
-    expect(contieneTexto(elemento, 'Sin clasificación')).toBe(true)
+    expect(contieneTexto(elemento, 'Liga')).toBe(false)
   })
 
-  it('con un equipo a su cargo y clasificación sincronizada, la muestra', async () => {
+  it('con un equipo a su cargo y clasificación sincronizada, la pasa con el nombre del equipo', async () => {
     const email = `entrenador-${randomUUID()}@test.local`
     const usuarioId = await crearPerfilDePrueba(email, { rol: 'entrenador' })
     usuariosCreados.push(usuarioId)
     const nombreEquipo = `Equipo entrenador ${randomUUID()}`
     const equipoId = await crearEquipoDePrueba(nombreEquipo, { entrenador_principal_id: usuarioId })
     await crearCompeticionConClasificacion(equipoId, 'Liga entrenador', [
-      { equipoNombre: nombreEquipo, equipoId, posicion: 1, puntos: 10 },
+      { equipoNombre: `Rival ${randomUUID()}`, posicion: 1, puntos: 12 },
+      { equipoNombre: nombreEquipo, equipoId, posicion: 2, puntos: 10 },
     ])
 
     const elemento = await comoPersonaDePrueba(usuarioId, () => PaginaPartidosEntrenador({ searchParams: Promise.resolve({}) }))
 
     expect(contieneTexto(elemento, 'Liga entrenador')).toBe(true)
     expect(contieneTexto(elemento, nombreEquipo)).toBe(true)
+  })
+})
+
+describe('PaginaClasificacionAdmin — pestaña Clasificación', () => {
+  it('muestra las clasificaciones de los equipos de la temporada activa y no las de otra temporada', async () => {
+    // Sin temporada_id: por defecto, la activa (temporada_activa_id()).
+    const nombreActivo = `Equipo temporada activa ${randomUUID()}`
+    const equipoActivo = await crearEquipoDePrueba(nombreActivo)
+    await crearCompeticionConClasificacion(equipoActivo, 'Liga temporada activa', [
+      { equipoNombre: nombreActivo, equipoId: equipoActivo, posicion: 1, puntos: 9 },
+    ])
+
+    const idTemporadaInactiva = randomUUID()
+    await admin.from('temporadas').insert({
+      id: idTemporadaInactiva,
+      nombre: `Temporada de prueba ${idTemporadaInactiva}`,
+      fecha_inicio: '2000-09-01',
+      fecha_fin: '2001-06-30',
+      activa: false,
+    })
+    limpieza.temporada(idTemporadaInactiva)
+    const equipoInactivo = await crearEquipoDePrueba(`Equipo temporada inactiva ${randomUUID()}`, { temporada_id: idTemporadaInactiva })
+    await crearCompeticionConClasificacion(equipoInactivo, 'Liga de otra temporada', [{ equipoNombre: 'Otro', posicion: 1, puntos: 3 }])
+
+    const idAdmin = await idDeUsuarioDePrueba('admin')
+    const elemento = await comoPersonaDePrueba(idAdmin, () => PaginaClasificacionAdmin())
+
+    expect(contieneTexto(elemento, 'Liga temporada activa')).toBe(true)
+    expect(contieneTexto(elemento, nombreActivo)).toBe(true)
+    expect(contieneTexto(elemento, 'Liga de otra temporada')).toBe(false)
   })
 })
 

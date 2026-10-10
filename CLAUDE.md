@@ -267,6 +267,15 @@ Y, desde la feature #675 (Ajustes › Administrador): `LogoGoogle`
 (`components/ui/`) — logo "G" de Google, extraído de `FormularioLogin` y
 reutilizado tal cual en el método de acceso de la pestaña Administrador.
 
+Y, desde la feature #704 (módulo Partidos, épica #703):
+`PartidosExplorer` (`components/partidos/`, antes en `app/admin/partidos/`)
+— vista general de partidos de Admin y Entrenador (`modo`), con
+`FilaPartidoModulo` (fila del mockup), `PanelClasificacionPartidos`
+(clasificación de un equipo, columna derecha), `CabeceraPartidos` y
+`PestanasPartidos` (pestañas solo en Admin); `ListaClasificaciones`
+(`components/competiciones/`, clasificaciones con selección múltiple) y
+`EscudoEquipo` exportado de `ClasificacionCard` (prop `grande`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
