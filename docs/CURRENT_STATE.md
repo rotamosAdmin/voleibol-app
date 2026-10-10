@@ -2010,8 +2010,8 @@ Incluye:
 ## Ajustes
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
-#669); Identidad (feature #672) y Apariencia (feature #673)
-implementadas; el resto de pestañas, pendiente de sus sub-issues.
+#669); Identidad (feature #672), Apariencia (feature #673) y General
+(feature #674) implementadas; Administrador, pendiente de su sub-issue.
 
 - `/admin/ajustes/{identidad,apariencia,general,administrador}` (sin
   Información, que el mockup no tiene — retirada en la feature #672),
@@ -2062,6 +2062,18 @@ implementadas; el resto de pestañas, pendiente de sus sub-issues.
   títulos y enlaces en primario, texto en acento, notas en texto
   secundario, y los avisos con el criterio de la app (secundario al 20 %
   sobre tarjetas, texto en acento).
+- **General (feature #674):** zona horaria en solo lectura
+  (`Europe/Madrid` con su desfase actual: está fijada en el código y en
+  las funciones SQL; hacerla configurable es la issue #720) e idioma
+  (solo "Español", el único implementado). Editable: duración por
+  defecto de un entrenamiento (15–180 minutos, enteros; error explicado
+  bajo el campo), que precarga la hora de fin al crear un horario
+  planificado de equipo y un entrenamiento puntual — no cambia los
+  entrenamientos ya creados. "Cambios sin guardar" y "Guardar
+  cambios" con resultado; aviso al salir. Sin "Antelación máxima de
+  cancelación" (esa regla no existe: solo se bloquea cancelar lo ya
+  terminado, bugfix #146) ni "Organizaciones de competición" (son de
+  Temporadas).
 - Código en `app/admin/ajustes/`.
 
 ---

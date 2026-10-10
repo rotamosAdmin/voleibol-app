@@ -399,6 +399,46 @@ Reduce pasos para aprovechar cancelaciones, aunque requiere resolver concurrenci
 
 ---
 
+### Hacer configurable la zona horaria del club (issue #720)
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Que la zona horaria de Ajustes › General (hoy de solo lectura, feature #674) sea editable de verdad: columna `clubes.zona_horaria`, una función SQL que sustituya los 29 literales `'Europe/Madrid'` de las funciones y `lib/zonaHoraria.ts` + los ~74 usos directos en TypeScript leyendo la zona del club. Decidir qué pasa con los horarios planificados (hora de pared) al cambiarla, sin mover en silencio los eventos ya materializados.
+
+**Archivos afectados**
+
+- lib/zonaHoraria.ts y usos de `'Europe/Madrid'` en app/, components/ y lib/
+- Funciones SQL de docs/schema.sql (migración nueva)
+- app/admin/ajustes/general/
+
+**Impacto**
+
+Permite instalaciones fuera de la zona peninsular. Riesgo alto: toca la lógica de fechas de casi toda la app (ver bugfix #394 y #700).
+
+---
+
+### Analizar el soporte de varios idiomas (issue #721)
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Desglosar lo necesario para ofrecer más idiomas que el español (hoy el selector de Ajustes › General, feature #674, solo tiene "Español" y está deshabilitado): librería de i18n (`next-intl`), extracción de textos, fechas según idioma, emails, mensajes generados en funciones SQL y textos legales por idioma.
+
+**Archivos afectados**
+
+- app/layout.tsx y app/admin/ajustes/general/
+- Componentes con texto, lib/formatoFecha.ts, lib/email/, lib/notificarIncidencia.ts
+- Funciones SQL que redactan mensajes y `textos_legales`
+
+**Impacto**
+
+Permite clubes de habla no española. Alto volumen de cambios mecánicos; riesgo en los textos de SQL y los legales.
+
+---
+
 ### Definir la franja horaria disponible por pabellón
 
 **Prioridad:** Baja

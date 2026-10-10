@@ -36,7 +36,7 @@ const PABELLON_DOS_CANCHAS = {
 }
 const ENTRENADORES = [{ id: 'ent-1', nombre: 'Marta Ruiz' }]
 
-function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHAS]) {
+function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHAS], duracionPorDefectoMinutos = 90) {
   return render(
     <FormularioHorarioEquipo
       equipoId="equipo-1"
@@ -44,6 +44,7 @@ function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHA
       entrenadores={ENTRENADORES}
       entrenadorPrincipalId={null}
       entrenadorSecundarioId={null}
+      duracionPorDefectoMinutos={duracionPorDefectoMinutos}
     />
   )
 }
@@ -121,6 +122,16 @@ describe('FormularioHorarioEquipo', () => {
     fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
 
     expect(inputJuntoAEtiqueta('Hora fin')).toHaveValue('19:30')
+  })
+
+  it('sugiere la duración por defecto del club (Ajustes › General, feature #674)', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario(undefined, 60)
+    await abrirFormulario(usuario)
+
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+
+    expect(inputJuntoAEtiqueta('Hora fin')).toHaveValue('19:00')
   })
 
   it('al cambiar la hora de inicio con una duración ya marcada, mantiene esa duración', async () => {

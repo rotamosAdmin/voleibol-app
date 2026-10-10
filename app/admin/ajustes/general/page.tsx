@@ -1,7 +1,11 @@
 import { exigirPermiso } from '@/lib/auth/permisos'
-import PestanaPendiente from '../PestanaPendiente'
+import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
+import { etiquetaZonaClub } from '@/lib/zonaHoraria'
+import PestanaGeneral from './PestanaGeneral'
 
 export default async function PaginaAjustesGeneral() {
   await exigirPermiso('gestionarClub')
-  return <PestanaPendiente id="general" />
+  const duracionEntrenamientoMinutos = await obtenerDuracionEntrenamientoClub()
+  // En el servidor: el desfase depende de la fecha y así no difiere al hidratar.
+  return <PestanaGeneral duracionEntrenamientoMinutos={duracionEntrenamientoMinutos} zonaHoraria={etiquetaZonaClub()} />
 }

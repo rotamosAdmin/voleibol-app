@@ -888,6 +888,26 @@ desktop (`lg`), apiladas en tablet/móvil:
   secundario, de competición, chip (`StatusBadge` advertencia) y mensajes
   informativo/alerta/error con los colores semánticos, que no cambian.
 
+### General (feature #674)
+
+Mockup `public/Mocks/adjustments/General_Desktop.png`. Una sola tarjeta
+(`rounded-lg border border-line bg-surface`) con "Configuración general"
+(Oswald) + descripción, y debajo los parámetros en una rejilla de dos
+columnas (`md`) separadas por bordes de 1 px, apilados en móvil. Cada
+parámetro: icono de 24 px `text-club` (Zona horaria `Clock`, Idioma
+`Globe`, Duración `CalendarDays`), título en Inter seminegrita (es la
+`label` del campo), descripción en `text-text-secondary` y el campo
+debajo; ayuda o error bajo el campo. Zona horaria e idioma: `select`
+deshabilitado (`bg-marfil`) con una única opción. Duración: número +
+unidad "minutos" dentro del mismo borde, separada por un borde
+vertical. Sin "Antelación máxima de cancelación" ni "Organizaciones de
+competición" (fuera de alcance de la #674): la duración queda sola en la
+columna izquierda de la segunda fila. Nota `Info` en `bg-marfil` con el
+texto del mockup y el resultado del guardado; pie con borde superior y,
+a la derecha, `StatusBadge` advertencia "Cambios sin guardar" (solo con
+cambios) + `PrimaryButton` "Guardar cambios" (`Save`). Sin "Descartar":
+el mockup no lo tiene.
+
 ## Partidos (feature #632)
 
 Sin mockup: `/admin/partidos` lista todos los partidos del club. Usa los

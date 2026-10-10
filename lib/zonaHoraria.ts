@@ -44,6 +44,16 @@ function desfaseZonaClub(referencia: Date = new Date()): string {
   return `${signo}${horas.padStart(2, '0')}:${(minutos ?? '00').padStart(2, '0')}`
 }
 
+/**
+ * Zona del club como se muestra en Ajustes › General (feature #674):
+ * "Europe/Madrid (GMT+02:00)", con el desfase del momento (cambia con el
+ * horario de verano). Solo lectura: la zona es fija hasta que sea
+ * configurable (ver docs/TODO.md).
+ */
+export function etiquetaZonaClub(referencia: Date = new Date()): string {
+  return `${ZONA_CLUB} (GMT${desfaseZonaClub(referencia)})`
+}
+
 /** Hora actual "HH:MM" en la zona del club — p. ej. para anclar un timestamp de prueba al instante real de ejecución en vez de a una hora fija. */
 export function horaAhoraEnZonaClub(referencia: Date = new Date()): string {
   const formateador = new Intl.DateTimeFormat('en-GB', {

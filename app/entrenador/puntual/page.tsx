@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS, DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CalendarPlus, Zap } from 'lucide-react'
@@ -33,10 +34,6 @@ function minutosAHora(totalMinutos: number): string {
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
 
-// Límite de duración para un entrenamiento (los partidos, sin implementar
-// todavía, no tienen por qué compartir este tope).
-const DURACION_MAXIMA_MINUTOS = 180
-
 // Duración real entre dos horas del día, contemplando que el entrenamiento
 // cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
 // negativo). Aritmética pura sobre las horas introducidas por el usuario —
@@ -54,6 +51,7 @@ export default function PaginaEntrenamientoPuntual() {
   const [misEquipos, setMisEquipos] = useState<Equipo[]>([])
   const [todosLosEquipos, setTodosLosEquipos] = useState<Equipo[]>([])
   const [pabellones, setPabellones] = useState<Pabellon[]>([])
+  const [duracionPorDefecto, setDuracionPorDefecto] = useState(DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
 
   const [equipoId, setEquipoId] = useState('')
   const [otroEquipoId, setOtroEquipoId] = useState('')
@@ -67,10 +65,11 @@ export default function PaginaEntrenamientoPuntual() {
 
   useEffect(() => {
     async function cargar() {
-      const { misEquipos, todosLosEquipos, pabellones } = await cargarDatosEntrenamientoPuntual()
+      const { misEquipos, todosLosEquipos, pabellones, duracionPorDefectoMinutos } = await cargarDatosEntrenamientoPuntual()
       setMisEquipos(misEquipos)
       setTodosLosEquipos(todosLosEquipos)
       setPabellones(pabellones)
+      setDuracionPorDefecto(duracionPorDefectoMinutos)
       setCargando(false)
     }
     cargar()
@@ -81,7 +80,7 @@ export default function PaginaEntrenamientoPuntual() {
     setHora(nuevaHora)
 
     if (!horaFin) {
-      setHoraFin(minutosAHora(aMinutos(nuevaHora) + 90))
+      setHoraFin(minutosAHora(aMinutos(nuevaHora) + duracionPorDefecto))
     } else if (horaAnterior) {
       const duracionActual = aMinutos(horaFin) - aMinutos(horaAnterior)
       setHoraFin(minutosAHora(aMinutos(nuevaHora) + duracionActual))
@@ -105,7 +104,7 @@ export default function PaginaEntrenamientoPuntual() {
       return
     }
 
-    if (duracionMinutos > DURACION_MAXIMA_MINUTOS) {
+    if (duracionMinutos > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
       setError('Un entrenamiento no puede durar más de 3 horas.')
       return
     }

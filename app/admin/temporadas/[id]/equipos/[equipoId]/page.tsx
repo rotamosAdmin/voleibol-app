@@ -10,6 +10,7 @@ import EditarEntrenadoresEquipo from './EditarEntrenadoresEquipo'
 import FilaEntrenamientoPuntual from './FilaEntrenamientoPuntual'
 import DeportistasEquipo from './DeportistasEquipo'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
+import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -188,6 +189,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
     return { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles }
   }, usuarioId)
+  const duracionPorDefectoMinutos = await obtenerDuracionEntrenamientoClub()
 
   if (!equipo) notFound()
 
@@ -267,6 +269,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           entrenadores={entrenadores ?? []}
           entrenadorPrincipalId={equipo.entrenador_principal_id}
           entrenadorSecundarioId={equipo.entrenador_secundario_id}
+          duracionPorDefectoMinutos={duracionPorDefectoMinutos}
         />
         <Link href="/admin/cuadrante" className="block text-xs text-text-secondary mt-2 hover:underline">
           Ver el cuadrante completo del día →

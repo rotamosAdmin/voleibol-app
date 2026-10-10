@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -26,10 +27,6 @@ function minutosAHora(totalMinutos: number): string {
   const minutos = minutosEnDia % 60
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
-
-// Límite de duración para un entrenamiento (los partidos, sin implementar
-// todavía, no tienen por qué compartir este tope).
-const DURACION_MAXIMA_MINUTOS = 180
 
 // Duración real entre dos horas del día, contemplando que el entrenamiento
 // cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
@@ -126,7 +123,7 @@ export default function FilaHorarioEquipo({
       return
     }
 
-    if (duracionNum > DURACION_MAXIMA_MINUTOS) {
+    if (duracionNum > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
       setError('Un entrenamiento no puede durar más de 3 horas.')
       return
     }

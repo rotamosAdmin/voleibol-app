@@ -11,6 +11,7 @@ import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -44,7 +45,7 @@ async function idPerfilPorEmail(email: string): Promise<string> {
 describe('cargarDatosEntrenamientoPuntual', () => {
   it('sin sesión de usuario devuelve todo vacío', async () => {
     const resultado = await almacenCookiePeticion.run('', () => cargarDatosEntrenamientoPuntual())
-    expect(resultado).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [] })
+    expect(resultado).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [], duracionPorDefectoMinutos: 90 })
   })
 
   it('devuelve todos los equipos, los pabellones con sus canchas, y "mis equipos" según los horarios habituales', async () => {
@@ -66,6 +67,8 @@ describe('cargarDatosEntrenamientoPuntual', () => {
     expect(resultado.todosLosEquipos.some((e) => e.id === equipoId)).toBe(true)
     const pabellonConNuestraCancha = resultado.pabellones.find((p) => p.canchas.some((c) => c.id === canchaId))
     expect(pabellonConNuestraCancha).toBeTruthy()
+    // Feature #674: la duración por defecto del club (Ajustes › General).
+    expect(resultado.duracionPorDefectoMinutos).toBe(await obtenerDuracionEntrenamientoClub())
   })
 })
 
@@ -334,7 +337,7 @@ describe('bugfix #652 — solo entrenadores y admin', () => {
       comprobarConflictoHorarioPuntual(canchaId, '2026-06-20T10:00:00.000Z', 90, equipoId)
     )
 
-    expect(datos).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [] })
+    expect(datos).toEqual({ misEquipos: [], todosLosEquipos: [], pabellones: [], duracionPorDefectoMinutos: 90 })
     expect(conflictos).toEqual({ ok: false, error: 'No tienes permiso para crear entrenamientos puntuales.' })
   })
 

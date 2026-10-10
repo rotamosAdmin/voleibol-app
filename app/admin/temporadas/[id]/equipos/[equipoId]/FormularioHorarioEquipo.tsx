@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -24,10 +25,6 @@ function minutosAHora(totalMinutos: number): string {
   const minutos = minutosEnDia % 60
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
-
-// Límite de duración para un entrenamiento (los partidos, sin implementar
-// todavía, no tienen por qué compartir este tope).
-const DURACION_MAXIMA_MINUTOS = 180
 
 // Duración real entre dos horas del día, contemplando que el entrenamiento
 // cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
@@ -57,13 +54,15 @@ function seSolapanHorarios(
 }
 
 export default function FormularioHorarioEquipo({
-  equipoId, pabellones, entrenadores, entrenadorPrincipalId, entrenadorSecundarioId,
+  equipoId, pabellones, entrenadores, entrenadorPrincipalId, entrenadorSecundarioId, duracionPorDefectoMinutos,
 }: {
   equipoId: string
   pabellones: Pabellon[]
   entrenadores: Entrenador[]
   entrenadorPrincipalId: string | null
   entrenadorSecundarioId: string | null
+  /** Ajustes › General (feature #674): solo precarga la hora de fin. */
+  duracionPorDefectoMinutos: number
 }) {
   const [mostrar, setMostrar] = useState(false)
   const [diaSemana, setDiaSemana] = useState('')
@@ -75,8 +74,8 @@ export default function FormularioHorarioEquipo({
     setHora(nuevaHora)
 
     if (!horaFin) {
-      // Sin hora fin todavía: sugerimos 90 minutos por defecto
-      setHoraFin(minutosAHora(aMinutos(nuevaHora) + 90))
+      // Sin hora fin todavía: sugerimos la duración por defecto del club
+      setHoraFin(minutosAHora(aMinutos(nuevaHora) + duracionPorDefectoMinutos))
     } else if (horaAnterior) {
       // Ya había una duración marcada: la mantenemos, desplazando el fin
       const duracionActual = aMinutos(horaFin) - aMinutos(horaAnterior)
@@ -106,7 +105,7 @@ export default function FormularioHorarioEquipo({
       return
     }
 
-    if (duracionNum > DURACION_MAXIMA_MINUTOS) {
+    if (duracionNum > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
       setError('Un entrenamiento no puede durar más de 3 horas.')
       return
     }
