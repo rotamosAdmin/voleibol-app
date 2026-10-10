@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
@@ -69,81 +70,118 @@ type FilaPartido = {
  * responsable de cada partido y las opciones del filtro de entrenador.
  */
 export async function obtenerPartidosAdmin(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
-  if (!usuarioId) return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
+  if (!usuarioId) return { ...SIN_PARTIDOS }
 
   return conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: 'Solo un administrador puede ver esto' }
+      return { ...SIN_PARTIDOS, error: 'Solo un administrador puede ver esto' }
     }
+    return consultarPartidos(client, usuarioId, rango, null)
+  }, usuarioId)
+}
 
-    const { rows: temporadas } = await client.query<{ id: string; nombre: string }>(
-      'select id, nombre from temporadas where id = temporada_activa_id()'
-    )
-    const temporada = temporadas[0] ?? null
+/**
+ * Feature #704 (épica #703): los mismos datos que `obtenerPartidosAdmin`,
+ * pero solo de los partidos en los que puede entrar el entrenador — los de
+ * los equipos que entrena (principal o segundo) y los que tiene asignados o
+ * lleva por reasignación, el mismo criterio que
+ * `app/entrenador/partido/[id]/page.tsx`. Las opciones del filtro "Equipo"
+ * son sus equipos de la temporada activa más los de esos partidos.
+ */
+export async function obtenerPartidosEntrenador(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
+  if (!usuarioId) return { ...SIN_PARTIDOS }
+  return conTransaccion((client) => consultarPartidos(client, usuarioId, rango, usuarioId), usuarioId)
+}
 
-    if (rango === 'temporada' && !temporada) {
-      return { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
+const SIN_PARTIDOS: ResultadoPartidosAdmin = { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
+
+/** `entrenadorId`: acota a los partidos de ese entrenador (ver `obtenerPartidosEntrenador`); `null`, todos los del club. */
+async function consultarPartidos(
+  client: PoolClient,
+  usuarioId: string,
+  rango: RangoPartidosAdmin,
+  entrenadorId: string | null
+): Promise<ResultadoPartidosAdmin> {
+  const { rows: temporadas } = await client.query<{ id: string; nombre: string }>(
+    'select id, nombre from temporadas where id = temporada_activa_id()'
+  )
+  const temporada = temporadas[0] ?? null
+
+  if (rango === 'temporada' && !temporada) return { ...SIN_PARTIDOS }
+
+  const [condicionRango, parametros]: [string, string[]] =
+    rango === 'temporada'
+      ? ['eq.temporada_id = $1', [temporada!.id]]
+      : ['e.fecha_hora >= $1 and e.fecha_hora < $2', [construirFechaHora(rango.desde, '00:00'), construirFechaHora(sumarDias(rango.hasta, 1), '00:00')]]
+
+  let condicion = condicionRango
+  if (entrenadorId) {
+    parametros.push(entrenadorId)
+    const n = `$${parametros.length}`
+    condicion += ` and (p.entrenador_id = ${n} or p.entrenador_real_id = ${n} or eq.entrenador_principal_id = ${n} or eq.entrenador_secundario_id = ${n})`
+  }
+
+  const { rows } = await client.query<FilaPartido>(
+    `select
+       p.id,
+       p.competicion as competicion_libre,
+       c.nombre as competicion_nombre, c.categoria as competicion_categoria, c.genero as competicion_genero,
+       c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
+       c.id is not null as tiene_competicion,
+       coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable,
+       coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
+       per.nombre as entrenador_nombre
+     from partidos p
+     join eventos e on e.id = p.evento_id
+     join equipos eq on eq.id = e.equipo_id
+     left join competiciones c on c.id = p.competicion_id
+     left join proveedores_competicion pc on pc.id = c.proveedor_id
+     left join usuarios u on u.id = coalesce(p.entrenador_real_id, p.entrenador_id)
+     left join personas per on per.id = u.persona_id
+     where ${condicion}`,
+    parametros
+  )
+
+  const detalles = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
+  const filaPorId = new Map(rows.map((r) => [r.id, r]))
+
+  const partidos: PartidoAdmin[] = detalles.map((detalle) => {
+    const fila = filaPorId.get(detalle.id)!
+    return {
+      ...detalle,
+      competicionEtiqueta: fila.tiene_competicion
+        ? etiquetaCompeticion({
+            nombre: fila.competicion_nombre,
+            categoria: fila.competicion_categoria,
+            genero: fila.competicion_genero,
+            division: fila.competicion_division,
+            grupo: fila.competicion_grupo,
+            tipoCompeticion: fila.competicion_tipo,
+          })
+        : fila.competicion_libre || null,
+      resultadoSincronizable: fila.resultado_sincronizable,
+      entrenadorId: fila.entrenador_id,
+      entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
     }
+  })
 
-    const [condicion, parametros]: [string, string[]] =
-      rango === 'temporada'
-        ? ['eq.temporada_id = $1', [temporada!.id]]
-        : ['e.fecha_hora >= $1 and e.fecha_hora < $2', [construirFechaHora(rango.desde, '00:00'), construirFechaHora(sumarDias(rango.hasta, 1), '00:00')]]
+  const { rows: equiposTemporada } = temporada
+    ? await client.query<EquipoFiltroPartidos>(
+        entrenadorId
+          ? 'select id, nombre from equipos where temporada_id = $1 and (entrenador_principal_id = $2 or entrenador_secundario_id = $2)'
+          : 'select id, nombre from equipos where temporada_id = $1',
+        entrenadorId ? [temporada.id, entrenadorId] : [temporada.id]
+      )
+    : { rows: [] as EquipoFiltroPartidos[] }
 
-    const { rows } = await client.query<FilaPartido>(
-      `select
-         p.id,
-         p.competicion as competicion_libre,
-         c.nombre as competicion_nombre, c.categoria as competicion_categoria, c.genero as competicion_genero,
-         c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
-         c.id is not null as tiene_competicion,
-         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable,
-         coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
-         per.nombre as entrenador_nombre
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join competiciones c on c.id = p.competicion_id
-       left join proveedores_competicion pc on pc.id = c.proveedor_id
-       left join usuarios u on u.id = coalesce(p.entrenador_real_id, p.entrenador_id)
-       left join personas per on per.id = u.persona_id
-       where ${condicion}`,
-      parametros
-    )
+  const equipos = new Map(equiposTemporada.map((e) => [e.id, e.nombre]))
+  for (const p of partidos) equipos.set(p.equipoId, p.equipoNombre)
 
-    const detalles = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
-    const filaPorId = new Map(rows.map((r) => [r.id, r]))
-
-    const partidos: PartidoAdmin[] = detalles.map((detalle) => {
-      const fila = filaPorId.get(detalle.id)!
-      return {
-        ...detalle,
-        competicionEtiqueta: fila.tiene_competicion
-          ? etiquetaCompeticion({
-              nombre: fila.competicion_nombre,
-              categoria: fila.competicion_categoria,
-              genero: fila.competicion_genero,
-              division: fila.competicion_division,
-              grupo: fila.competicion_grupo,
-              tipoCompeticion: fila.competicion_tipo,
-            })
-          : fila.competicion_libre || null,
-        resultadoSincronizable: fila.resultado_sincronizable,
-        entrenadorId: fila.entrenador_id,
-        entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
-      }
-    })
-
-    const { rows: equiposTemporada } = temporada
-      ? await client.query<EquipoFiltroPartidos>('select id, nombre from equipos where temporada_id = $1', [temporada.id])
-      : { rows: [] as EquipoFiltroPartidos[] }
-
-    const equipos = new Map(equiposTemporada.map((e) => [e.id, e.nombre]))
-    for (const p of partidos) equipos.set(p.equipoId, p.equipoNombre)
-
-    // Los responsables de toda la temporada, no solo del intervalo: así un
-    // entrenador elegido en el filtro sigue en la lista al cambiar de semana.
-    const { rows: entrenadoresTemporada } = temporada
+  // Los responsables de toda la temporada, no solo del intervalo: así un
+  // entrenador elegido en el filtro sigue en la lista al cambiar de semana.
+  // Solo los usa Administración (el entrenador no tiene ese filtro).
+  const { rows: entrenadoresTemporada } =
+    temporada && !entrenadorId
       ? await client.query<EntrenadorFiltroPartidos>(
           `select distinct u.id, per.nombre
              from partidos p
@@ -156,17 +194,16 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
         )
       : { rows: [] as EntrenadorFiltroPartidos[] }
 
-    const entrenadores = new Map(entrenadoresTemporada.map((e) => [e.id, e.nombre]))
-    for (const p of partidos) if (p.entrenadorId && p.entrenadorNombre) entrenadores.set(p.entrenadorId, p.entrenadorNombre)
+  const entrenadores = new Map(entrenadoresTemporada.map((e) => [e.id, e.nombre]))
+  if (!entrenadorId) for (const p of partidos) if (p.entrenadorId && p.entrenadorNombre) entrenadores.set(p.entrenadorId, p.entrenadorNombre)
 
-    const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, 'es')
+  const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, 'es')
 
-    return {
-      partidos,
-      equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
-      entrenadores: [...entrenadores].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
-      temporada,
-      error: null,
-    }
-  }, usuarioId)
+  return {
+    partidos,
+    equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
+    entrenadores: [...entrenadores].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
+    temporada,
+    error: null,
+  }
 }

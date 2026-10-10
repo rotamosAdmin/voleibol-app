@@ -1208,6 +1208,13 @@ con entrada propia en el sidebar y en "Más". Es el destino del "Ver todos"
 de "Próximos partidos" del Resumen. Solo se consulta: crear o editar un
 partido sigue en la ficha de la temporada.
 
+Desde la feature #704 es la misma vista que la del entrenador (ver "Módulo
+Partidos" en docs/DESIGN.md), con todos los equipos del club. Tiene
+pestañas Partidos / Clasificación. La pestaña Clasificación
+(`/admin/partidos/clasificacion`) muestra las clasificaciones completas de
+los equipos de la temporada activa, y se pueden marcar varios equipos a la
+vez.
+
 - Todos los partidos del club, en cualquier estado:
   - de la semana (lunes-domingo, por defecto);
   - del mes;
@@ -1215,18 +1222,20 @@ partido sigue en la ficha de la temporada.
 - Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
   intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
 - Filtros de equipo, jornada, sede (local/visitante) y entrenador
-  responsable ("Sin asignar" incluido; feature #636), y orden por fecha, jornada (feature #696),
-  equipo o competición
-  (ascendente/descendente), pulsando la cabecera de la columna. En móvil,
-  sin cabeceras, se mantiene el orden elegido (por defecto, fecha
-  ascendente). Se aplican en el navegador y se guardan en la URL,
-  así se conservan al cambiar de semana o de intervalo.
-- Cada partido muestra fecha, jornada (columna propia entre Fecha y
-  Partido; feature #696), equipo vs rival, grupo de
-  competición (`etiquetaCompeticion`, o el texto libre `partidos.competicion`
-  si no tiene competición enlazada), lugar, entrenador responsable (el
-  reasignado si lo hay, si no el asignado; feature #636), resultado en
-  sets y estado.
+  responsable ("Sin asignar" incluido; feature #636). Se aplican en el
+  navegador y se guardan en la URL, así se conservan al cambiar de semana o
+  de intervalo.
+- Desde la feature #704 los partidos van en una lista por fecha ascendente,
+  disputados y pendientes juntos. Ya no hay tabla ni orden por cabeceras
+  (#696).
+  - Cada fila muestra la fecha, el equipo y el grupo de competición
+    (`etiquetaCompeticion`, o el texto libre `partidos.competicion` si no
+    tiene competición enlazada), y los dos equipos con escudo en orden
+    local–visitante.
+  - Si está pendiente muestra hora y lugar; si está finalizado, el
+    marcador y los parciales. Siempre muestra el estado.
+  - A la derecha, la clasificación de un equipo: el filtrado o, con "Todos",
+    el que se elija en su selector.
 - Feature #636: el intervalo, el selector `‹ Hoy ›` y los filtros van en
   una sola barra (`FilterBar` con `inicio`): en escritorio ancho, todo en
   una línea; si no cabe, se reparte en varias. Reasignar el entrenador
@@ -1242,8 +1251,9 @@ partido sigue en la ficha de la temporada.
 - Datos: `lib/partidos/obtenerPartidosAdmin.ts` (sobre
   `obtenerPartidosCalendarioPorIds`, la misma consulta del calendario de
   Deportista). El intervalo lo calcula `lib/partidos/intervaloPartidos.ts`.
-  La pantalla está en `app/admin/partidos/` (`page.tsx` +
-  `PartidosExplorer.tsx`).
+  La pantalla está en `app/admin/partidos/page.tsx`. Desde la feature
+  #704, el explorador vive en `components/partidos/PartidosExplorer.tsx`,
+  compartido con Entrenador.
 
 ---
 
@@ -1439,11 +1449,13 @@ consultas que ya hacía `/admin/temporadas/[id]` para `ModalCompeticion`) —
 compartida por los tres roles, mismo patrón que
 `lib/calendario/obtenerSemanaEntrenamientos.ts`:
 
-- **Entrenador**: bloque "Clasificación" en `/entrenador/partido` (no en
-  Inicio — esa pantalla es de consulta diaria; Clasificación, como Partidos
-  #347, es puntual), sobre `TablaClasificacion`
-  (`components/competiciones/TablaClasificacion.tsx`). Columnas completas
-  (#, Equipo, Puntos, PJ, PG, PP).
+- **Entrenador**: columna derecha de `/entrenador/partido`
+  (`PanelClasificacionPartidos`, desde la feature #704; antes era un bloque
+  encima del listado, sobre `TablaClasificacion`). Muestra la clasificación
+  completa con escudos (`TablaClasificacionCompacta`) de un equipo cada vez.
+  Admin tiene la misma columna en `/admin/partidos` y, además, la pestaña
+  `/admin/partidos/clasificacion` con selección múltiple
+  (`ListaClasificaciones`).
 - **Deportista**: `ClasificacionCard`/`DetalleClasificacionModal`
   (`components/deportista/`, issue #442/#467/#477/#516, ver más arriba) en
   el Dashboard — reemplazó al bloque "Posición" original de esta issue
@@ -1483,6 +1495,21 @@ por cada hijo cuando la familia tiene varios.
   por reasignación y los de los equipos donde es segundo (feature #587) —
   con quién lo lleva, agrupados por fecha, ocultando por defecto los
   `finalizado`/`cancelado` ("Ver todos" los reincorpora)
+- Feature #704 (épica #703, mockup
+  `public/Mocks/matches/Partidos_Entrenador_Desktop.png`): la pantalla se
+  rehace y sustituye al listado anterior. Es la misma vista general que
+  Admin › Partidos (`PartidosExplorer`):
+  - Semana / Mes / Temporada y `‹ Hoy ›`, con filtros Equipo, Jornada y
+    Sede.
+  - Todos los partidos en los que puede entrar (los de los equipos que
+    entrena como principal o segundo, y los que tiene asignados o lleva
+    por reasignación; `obtenerPartidosEntrenador`), disputados y
+    pendientes juntos.
+  - A la derecha, la clasificación de sus equipos de la temporada activa,
+    de una en una (selector si tiene varios y Equipo está en "Todos"). No
+    tiene pestañas.
+  - Un partido disputado abre el detalle con el resultado. Uno pendiente
+    abre `/entrenador/partido/[id]`.
 - Los partidos de hoy se muestran también mezclados cronológicamente con los
   entrenamientos en `/entrenador` ("Hoy"), con el mismo `TrainingCard`,
   enlazando a `/entrenador/partido/[id]` en vez de a la sesión

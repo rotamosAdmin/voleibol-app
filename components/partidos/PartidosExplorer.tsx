@@ -1,0 +1,356 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { CalendarDays, RefreshCw } from 'lucide-react'
+import FilterBar, { CampoFilterBar, CLASE_SELECT_FILTRO } from '@/components/ui/FilterBar'
+import EmptyState from '@/components/ui/EmptyState'
+import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
+import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
+import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
+import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
+import type { IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import FilaPartidoModulo from './FilaPartidoModulo'
+import PanelClasificacionPartidos from './PanelClasificacionPartidos'
+
+const TODOS = 'todos'
+
+/** Valor del filtro "Entrenador" para los partidos sin responsable (feature #636). */
+const SIN_ENTRENADOR = 'sin-asignar'
+
+/** Filas que se pintan de entrada y que añade cada "Mostrar más" (una temporada entera son cientos). */
+const FILAS_POR_TANDA = 30
+
+const OPCIONES_INTERVALO: { id: IntervaloPartidos; etiqueta: string }[] = [
+  { id: 'semana', etiqueta: 'Semana' },
+  { id: 'mes', etiqueta: 'Mes' },
+  { id: 'temporada', etiqueta: 'Temporada' },
+]
+
+type PartidosExplorerProps = {
+  /**
+   * `'admin'` (feature #632): filtro "Entrenador", "Actualizar resultado" y
+   * detalle de un partido pendiente en el modal de Deportista.
+   * `'entrenador'` (feature #704): un partido pendiente abre
+   * `/entrenador/partido/[id]` (balones, reasignar, aplazar, incidencia).
+   */
+  modo: 'admin' | 'entrenador'
+  /** Ruta de la pantalla, base de los enlaces de intervalo y filtros en la URL. */
+  ruta: string
+  partidos: PartidoAdmin[]
+  equipos: EquipoFiltroPartidos[]
+  /** Opciones del filtro "Entrenador" (feature #636), solo en `'admin'`. */
+  entrenadores: EntrenadorFiltroPartidos[]
+  /** Clasificaciones de la columna derecha (`PanelClasificacionPartidos`). */
+  clasificaciones: ClasificacionDeEquipo[]
+  /** Equipos de esas clasificaciones (nombre para el selector y el rótulo). */
+  equiposClasificacion: { id: string; nombre: string }[]
+  /** "Ver clasificación completa" de la columna derecha (Admin). */
+  hrefClasificacionCompleta?: string
+  intervalo: IntervaloPartidos
+  /** Semana/mes: texto del selector `‹ Hoy ›` e inicio (YYYY-MM-DD) del intervalo anterior/siguiente. Temporada: `null`. */
+  navegacion: { rangoTexto: string; inicioAnterior: string; inicioSiguiente: string } | null
+  /** Nombre de la temporada activa (intervalo "Temporada"), `null` si no hay ninguna. */
+  temporadaNombre: string | null
+  filtrosIniciales: { equipo: string; jornada: string; sede: string; entrenador: string }
+}
+
+function compararTexto(a: string, b: string): number {
+  return a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' })
+}
+
+function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): boolean {
+  return (
+    (filtros.equipo === TODOS || p.equipoId === filtros.equipo) &&
+    (filtros.jornada === TODOS || p.jornada === filtros.jornada) &&
+    (filtros.sede === TODOS || p.esLocal === (filtros.sede === 'local')) &&
+    (filtros.entrenador === TODOS || (p.entrenadorId ?? SIN_ENTRENADOR) === filtros.entrenador)
+  )
+}
+
+/**
+ * Módulo Partidos (feature #632 en Admin; feature #704, épica #703, en
+ * Entrenador · mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`):
+ * una vista general con todos los partidos del intervalo, disputados y
+ * pendientes juntos, por fecha ascendente, y la clasificación a la derecha.
+ *
+ * El intervalo (Semana/Mes/Temporada + `‹ Hoy ›`) va en la URL y lo resuelve
+ * el servidor (`?intervalo=…&inicio=…`); cambiarlo vuelve a cargar los
+ * datos. Equipo, jornada, sede (local/visitante) y, en Admin, entrenador
+ * responsable (feature #636) se filtran aquí y se guardan en la URL
+ * (`history.replaceState`, sin recargar), así se conservan al cambiar de
+ * semana, mes o intervalo. El filtro "Equipo" decide también la
+ * clasificación de la derecha.
+ *
+ * Cada fila (`FilaPartidoModulo`) abre, si el partido ya se disputó, el
+ * detalle con el resultado (`DetallePartidoJugadoModal`); si no, el detalle
+ * de un partido pendiente de cada rol (ver `modo`). "Actualizar resultado"
+ * (Admin) usa la misma condición y Server Action que "Hoy en el club" (#620).
+ */
+export default function PartidosExplorer({
+  modo,
+  ruta,
+  partidos,
+  equipos,
+  entrenadores,
+  clasificaciones,
+  equiposClasificacion,
+  hrefClasificacionCompleta,
+  intervalo,
+  navegacion,
+  temporadaNombre,
+  filtrosIniciales,
+}: PartidosExplorerProps) {
+  const router = useRouter()
+  const [filtros, setFiltros] = useState<Record<string, string>>(filtrosIniciales)
+  const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
+  const [actualizandoId, setActualizandoId] = useState<string | null>(null)
+  const [errorActualizar, setErrorActualizar] = useState<string | null>(null)
+  const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
+  const esAdmin = modo === 'admin'
+  const idsFiltro = esAdmin ? (['equipo', 'jornada', 'sede', 'entrenador'] as const) : (['equipo', 'jornada', 'sede'] as const)
+
+  function href(cambios: { intervalo?: IntervaloPartidos; inicio?: string | null }, valores: Record<string, string> = filtros): string {
+    const params = new URLSearchParams()
+    const nuevoIntervalo = cambios.intervalo ?? intervalo
+    if (nuevoIntervalo !== 'semana') params.set('intervalo', nuevoIntervalo)
+    if (cambios.inicio) params.set('inicio', cambios.inicio)
+    for (const id of idsFiltro) if (valores[id] !== TODOS) params.set(id, valores[id])
+    const query = params.toString()
+    return `${ruta}${query ? `?${query}` : ''}`
+  }
+
+  function cambiarFiltro(id: string, valor: string) {
+    const nuevos = { ...filtros, [id]: valor }
+    setFiltros(nuevos)
+    setFilasVisibles(FILAS_POR_TANDA)
+    const inicio = new URLSearchParams(window.location.search).get('inicio')
+    window.history.replaceState(null, '', href({ inicio }, nuevos))
+  }
+
+  async function actualizarResultado(partidoId: string) {
+    setActualizandoId(partidoId)
+    setErrorActualizar(null)
+    const resultado = await actualizarResultadoPartidoAction(partidoId)
+    setActualizandoId(null)
+
+    if (!resultado.ok) {
+      setErrorActualizar(resultado.error)
+      return
+    }
+    router.refresh()
+  }
+
+  function abrir(partido: PartidoAdmin) {
+    if (partido.estado !== 'finalizado' && !esAdmin) {
+      router.push(`/entrenador/partido/${partido.id}`)
+      return
+    }
+    setPartidoAbierto(partido)
+  }
+
+  const jornadas = useMemo(() => {
+    const valores = new Set(partidos.map((p) => p.jornada).filter((j): j is string => !!j))
+    if (filtros.jornada !== TODOS) valores.add(filtros.jornada)
+    return [...valores].sort(compararTexto)
+  }, [partidos, filtros.jornada])
+
+  const opcionesEquipo = useMemo(() => {
+    const lista = [...equipos]
+    if (filtros.equipo !== TODOS && !lista.some((e) => e.id === filtros.equipo)) lista.push({ id: filtros.equipo, nombre: 'Equipo seleccionado' })
+    return lista
+  }, [equipos, filtros.equipo])
+
+  const opcionesEntrenador = useMemo(() => {
+    const lista = [...entrenadores]
+    if (filtros.entrenador !== TODOS && filtros.entrenador !== SIN_ENTRENADOR && !lista.some((e) => e.id === filtros.entrenador)) {
+      lista.push({ id: filtros.entrenador, nombre: 'Entrenador seleccionado' })
+    }
+    return lista
+  }, [entrenadores, filtros.entrenador])
+
+  const partidosVisibles = useMemo(
+    () =>
+      partidos
+        .filter((p) => coincideFiltros(p, filtros))
+        .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime()),
+    [partidos, filtros]
+  )
+
+  const filtrosBarra = [
+    { id: 'equipo', etiqueta: 'Equipo', opciones: [{ value: TODOS, label: 'Todos' }, ...opcionesEquipo.map((e) => ({ value: e.id, label: e.nombre }))] },
+    { id: 'jornada', etiqueta: 'Jornada', opciones: [{ value: TODOS, label: 'Todas' }, ...jornadas.map((j) => ({ value: j, label: `Jornada ${j}` }))] },
+    {
+      id: 'sede',
+      etiqueta: 'Sede',
+      opciones: [
+        { value: TODOS, label: 'Todos' },
+        { value: 'local', label: 'Local' },
+        { value: 'visitante', label: 'Visitante' },
+      ],
+    },
+    ...(esAdmin
+      ? [
+          {
+            id: 'entrenador',
+            etiqueta: 'Entrenador',
+            opciones: [
+              { value: TODOS, label: 'Todos' },
+              { value: SIN_ENTRENADOR, label: 'Sin asignar' },
+              ...opcionesEntrenador.map((e) => ({ value: e.id, label: e.nombre })),
+            ],
+          },
+        ]
+      : []),
+  ]
+
+  function accionesAdmin(partido: PartidoAdmin) {
+    if (!esAdmin || !puedeActualizarResultadoPartido(partido, partido.resultadoSincronizable)) return undefined
+    const actualizando = actualizandoId === partido.id
+    return (
+      <button
+        type="button"
+        onClick={() => actualizarResultado(partido.id)}
+        disabled={actualizando}
+        className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-marfil hover:text-club disabled:opacity-50"
+        aria-label="Actualizar resultado"
+        title="Actualizar resultado"
+      >
+        <RefreshCw size={16} strokeWidth={1.75} className={actualizando ? 'animate-spin' : ''} aria-hidden="true" />
+      </button>
+    )
+  }
+
+  const sinTemporada = intervalo === 'temporada' && !temporadaNombre
+
+  // Feature #704: Periodo y semana/mes con la misma anatomía que los
+  // filtros (rótulo + campo de 44 px con borde), no píldoras.
+  const controlesIntervalo = (
+    <>
+      <CampoFilterBar etiqueta="Periodo">
+        <select
+          aria-label="Periodo"
+          value={intervalo}
+          onChange={(e) => router.push(href({ intervalo: e.target.value as IntervaloPartidos }))}
+          className={CLASE_SELECT_FILTRO}
+        >
+          {OPCIONES_INTERVALO.map((opcion) => (
+            <option key={opcion.id} value={opcion.id}>
+              {opcion.etiqueta}
+            </option>
+          ))}
+        </select>
+      </CampoFilterBar>
+
+      {navegacion ? (
+        <CampoFilterBar
+          etiqueta={intervalo === 'mes' ? 'Mes' : 'Semana'}
+          accion={
+            <Link href={href({})} className="font-body text-xs font-medium text-club hover:underline">
+              Hoy
+            </Link>
+          }
+        >
+          <SelectorSemanaCuadrante
+            rangoTexto={navegacion.rangoTexto}
+            hrefAnterior={href({ inicio: navegacion.inicioAnterior })}
+            hrefSiguiente={href({ inicio: navegacion.inicioSiguiente })}
+            hrefHoy={href({})}
+            unidad={intervalo === 'mes' ? 'Mes' : 'Semana'}
+            variante="campo"
+          />
+        </CampoFilterBar>
+      ) : (
+        temporadaNombre && (
+          <CampoFilterBar etiqueta="Temporada">
+            <span className="flex h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink">
+              <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+              Temporada {temporadaNombre}
+            </span>
+          </CampoFilterBar>
+        )
+      )}
+    </>
+  )
+
+  return (
+    <div className="flex flex-col gap-6">
+      <FilterBar
+        inicio={controlesIntervalo}
+        filtros={sinTemporada ? [] : filtrosBarra}
+        valores={filtros}
+        onCambiar={cambiarFiltro}
+        resultados={sinTemporada ? undefined : partidosVisibles.length}
+      />
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+        <section className="min-w-0 rounded-lg border border-line bg-surface p-4 md:p-6">
+          <div className="flex items-center gap-3 pb-2">
+            <CalendarDays size={28} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+            <h2 className="font-body text-base font-bold text-ink">Partidos</h2>
+          </div>
+
+          {errorActualizar && (
+            <p role="alert" className="pb-2 font-body text-sm text-danger">
+              {errorActualizar}
+            </p>
+          )}
+
+          {sinTemporada ? (
+            <EmptyState
+              compacta
+              icono={<VolleyballIcon size={32} className="text-club" />}
+              titulo="Sin temporada activa"
+              descripcion="No hay ninguna temporada activa de la que mostrar partidos."
+            />
+          ) : partidosVisibles.length === 0 ? (
+            <EmptyState
+              compacta
+              icono={<VolleyballIcon size={32} className="text-club" />}
+              titulo="Sin partidos"
+              descripcion={partidos.length === 0 ? 'No hay partidos en este intervalo.' : 'Ningún partido coincide con los filtros seleccionados.'}
+            />
+          ) : (
+            <>
+              <ul>
+                {partidosVisibles.slice(0, filasVisibles).map((partido) => (
+                  <li key={partido.id} className="border-b border-line last:border-b-0">
+                    <FilaPartidoModulo partido={partido} onAbrir={() => abrir(partido)} acciones={accionesAdmin(partido)} huecoAcciones={esAdmin} />
+                  </li>
+                ))}
+              </ul>
+              {partidosVisibles.length > filasVisibles && (
+                <button
+                  type="button"
+                  onClick={() => setFilasVisibles((n) => n + FILAS_POR_TANDA)}
+                  className="mt-3 w-full rounded-lg border border-line py-2 font-body text-sm font-medium text-club hover:bg-marfil"
+                >
+                  Mostrar más ({partidosVisibles.length - filasVisibles})
+                </button>
+              )}
+            </>
+          )}
+        </section>
+
+        <PanelClasificacionPartidos
+          clasificaciones={clasificaciones}
+          equipos={equiposClasificacion}
+          equipoFiltrado={filtros.equipo === TODOS ? null : filtros.equipo}
+          hrefCompleta={hrefClasificacionCompleta}
+        />
+      </div>
+
+      {partidoAbierto &&
+        (partidoAbierto.estado === 'finalizado' ? (
+          <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
+        ) : (
+          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia />
+        ))}
+    </div>
+  )
+}

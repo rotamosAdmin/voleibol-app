@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import PartidosExplorer from '@/app/admin/partidos/PartidosExplorer'
+import PartidosExplorer from '@/components/partidos/PartidosExplorer'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import { construirFechaHora, construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
+
+// Módulo Partidos: Admin (feature #632) y Entrenador (feature #704, mockup
+// public/Mocks/matches/Partidos_Entrenador_Desktop.png) — vista general con
+// disputados y pendientes juntos y la clasificación a la derecha.
 
 const refresh = vi.fn()
 const push = vi.fn()
@@ -83,9 +88,16 @@ const ALEVIN_FINALIZADO = partido({
   rival: 'Getafe',
   fechaHora: construirFechaHora('2031-10-10', '12:00'),
   estado: 'finalizado',
+  esLocal: false,
   jornada: '3',
   setsFavor: 3,
   setsContra: 1,
+  detalleSets: [
+    { favor: 25, contra: 20 },
+    { favor: 22, contra: 25 },
+    { favor: 25, contra: 18 },
+    { favor: 25, contra: 17 },
+  ],
   competicionEtiqueta: null,
   entrenadorId: null,
   entrenadorNombre: null,
@@ -102,14 +114,27 @@ const ENTRENADORES = [
   { id: 'ent-luis', nombre: 'Luis Gómez' },
 ]
 
-const SIN_FILTROS = { equipo: 'todos', jornada: 'todos', sede: 'todos', entrenador: 'todos', orden: 'fecha-asc' } as const
+function fila(equipoNombre: string, posicion: number, equipoId: string | null = null): FilaClasificacion {
+  return { equipoNombre, equipoId, posicion, puntos: 9, partidosJugados: 3, partidosGanados: 3, partidosPerdidos: 0, clubIdExterno: null, proveedorCode: null }
+}
+
+const CLASIFICACIONES: ClasificacionDeEquipo[] = [
+  { equipoId: 'eq-cadete', competicionId: 'c-cadete', competicionEtiqueta: 'Liga cadete', filas: [fila('Cadete Negro', 1, 'eq-cadete'), fila('Rival cadete', 2)] },
+  { equipoId: 'eq-infantil', competicionId: 'c-infantil', competicionEtiqueta: 'Liga infantil', filas: [fila('Rival infantil', 1), fila('Infantil Verde', 2, 'eq-infantil')] },
+]
+
+const SIN_FILTROS = { equipo: 'todos', jornada: 'todos', sede: 'todos', entrenador: 'todos' } as const
 
 function renderizar(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
   return render(
     <PartidosExplorer
+      modo="admin"
+      ruta="/admin/partidos"
       partidos={[CADETE, INFANTIL, ALEVIN_FINALIZADO]}
       equipos={EQUIPOS}
       entrenadores={ENTRENADORES}
+      clasificaciones={CLASIFICACIONES}
+      equiposClasificacion={EQUIPOS}
       intervalo="semana"
       navegacion={{ rangoTexto: '6 oct – 12 oct', inicioAnterior: '2031-09-29', inicioSiguiente: '2031-10-13' }}
       temporadaNombre="2031-2032"
@@ -119,12 +144,13 @@ function renderizar(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {})
   )
 }
 
-/** Nombres de los partidos en el orden de la tabla de escritorio. */
-function ordenTabla(): string[] {
-  const tabla = screen.getByRole('table')
-  return within(tabla)
-    .getAllByText(/ vs /)
-    .map((el) => el.textContent ?? '')
+/** Equipo propio de cada fila, en el orden de la lista. */
+function ordenLista(): string[] {
+  return screen.getAllByRole('listitem').map((li) => EQUIPOS.find((e) => li.textContent?.includes(e.nombre))?.nombre ?? '?')
+}
+
+function filaDe(equipoNombre: string): HTMLElement {
+  return screen.getAllByRole('listitem').find((li) => li.textContent?.includes(equipoNombre))!
 }
 
 function cambiarFiltro(etiqueta: string, valor: string) {
@@ -132,143 +158,76 @@ function cambiarFiltro(etiqueta: string, valor: string) {
   fireEvent.change(select, { target: { value: valor } })
 }
 
-describe('PartidosExplorer (feature #632)', () => {
-  it('lista los partidos por fecha ascendente, con competición, lugar, jornada y estado', () => {
+describe('PartidosExplorer', () => {
+  it('lista disputados y pendientes juntos, por fecha ascendente', () => {
     renderizar()
+    expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+  })
 
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-    const tabla = screen.getByRole('table')
-    expect(within(tabla).getByText('Federadas · cadete · femenino · 1ª DIVISIÓN · A')).toBeInTheDocument()
-    expect(within(tabla).getAllByText('Local · Príncipe de Asturias · Cancha 1', { selector: 'span' })).toHaveLength(2)
-    expect(within(tabla).getByText('Pabellón de Alcorcón', { selector: 'span' })).toBeInTheDocument()
-    expect(within(tabla).getAllByRole('columnheader').map((th) => th.textContent?.trim()).slice(0, 3)).toEqual(['Fecha', 'Jornada', 'Partido'])
-    expect(within(tabla).getAllByText('3', { selector: 'span' })).toHaveLength(2)
-    expect(within(tabla).getByText('4', { selector: 'span' })).toBeInTheDocument()
-    // Feature #696: la jornada tiene su columna, ya no se repite bajo "equipo vs rival".
-    expect(within(tabla).queryByText('Jornada 3')).not.toBeInTheDocument()
-    expect(within(tabla).getByText('Finalizado')).toBeInTheDocument()
-    expect(within(tabla).getByText('3 - 1')).toBeInTheDocument()
+  it('un partido pendiente muestra competición, hora, lugar y estado, sin marcador', () => {
+    renderizar()
+    const cadete = filaDe('Cadete Negro')
+    expect(within(cadete).getByText('· Federadas · cadete · femenino · 1ª DIVISIÓN · A', { exact: false })).toBeInTheDocument()
+    expect(within(cadete).getAllByText('18:00').length).toBeGreaterThan(0)
+    expect(within(cadete).getAllByText('Local · Príncipe de Asturias · Cancha 1').length).toBeGreaterThan(0)
+    expect(within(cadete).getAllByText('Confirmado').length).toBeGreaterThan(0)
+    expect(within(cadete).queryByText(/\d - \d/)).not.toBeInTheDocument()
+  })
+
+  it('los equipos van en orden local–visitante, y el marcador y los parciales se ven desde el local', () => {
+    renderizar()
+    const infantil = filaDe('Infantil Verde')
+    expect(infantil.textContent!.indexOf('Alcorcón')).toBeLessThan(infantil.textContent!.indexOf('Infantil Verde', 10))
+
+    // Alevín jugó fuera y ganó 3-1: el local (Getafe) va primero con 1 set.
+    const alevin = filaDe('Alevín Blanco')
+    expect(within(alevin).getByText('1 - 3')).toHaveClass('text-club')
+    expect(within(alevin).getAllByText('20-25 / 25-22 / 18-25 / 17-25').length).toBeGreaterThan(0)
+    expect(within(alevin).getAllByText('Finalizado').length).toBeGreaterThan(0)
   })
 
   it('un partido que la federación aún no ha programado se muestra como "Fecha y hora por confirmar" (feature #689)', () => {
-    const sinProgramar = partido({
-      id: 'p4',
-      rival: 'Móstoles',
-      fechaHora: construirFechaHora('2031-10-12', '00:00'),
-      fechaPorConfirmar: true,
-      estado: 'pendiente_programacion',
-    })
-    renderizar({ partidos: [CADETE, sinProgramar] })
+    const sinProgramar = partido({ id: 'p4', rival: 'Móstoles', fechaHora: construirFechaHora('2031-10-12', '00:00'), fechaPorConfirmar: true, estado: 'pendiente_programacion' })
+    renderizar({ partidos: [sinProgramar] })
 
-    const tabla = screen.getByRole('table')
-    expect(within(tabla).getByText('Fecha y hora por confirmar')).toBeInTheDocument()
-    expect(within(tabla).queryByText('00:00')).not.toBeInTheDocument()
-    expect(within(tabla).getByText('18:00')).toBeInTheDocument()
+    expect(screen.getAllByText('Fecha y hora por confirmar').length).toBeGreaterThan(0)
+    expect(screen.queryByText('00:00')).not.toBeInTheDocument()
   })
 
-  it('las cabeceras Fecha, Partido y Competición ordenan (sin competición al final) y guardan el orden en la URL', () => {
-    renderizar()
-    const tabla = screen.getByRole('table')
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Partido/ }))
-    expect(ordenTabla()).toEqual(['Alevín Blanco vs Getafe', 'Cadete Negro vs Leganés', 'Infantil Verde vs Alcorcón'])
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Partido/ }))
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Fecha/ }))
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-    fireEvent.click(within(tabla).getByRole('button', { name: /Fecha/ }))
-    expect(ordenTabla()).toEqual(['Alevín Blanco vs Getafe', 'Cadete Negro vs Leganés', 'Infantil Verde vs Alcorcón'])
-    expect(window.location.search).toBe('?orden=fecha-desc')
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Competición/ }))
-    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés', 'Infantil Verde vs Alcorcón', 'Alevín Blanco vs Getafe'])
-    fireEvent.click(within(tabla).getByRole('button', { name: /Competición/ }))
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-    expect(window.location.search).toBe('?orden=competicion-desc')
-  })
-
-  it('la cabecera Jornada ordena en orden numérico, sin jornada al final y empates por fecha (feature #696)', () => {
-    const jornada10 = partido({ id: 'p4', equipoId: 'eq-senior', equipoNombre: 'Senior Rojo', rival: 'Parla', jornada: '10' })
-    const sinJornada = partido({ id: 'p5', equipoId: 'eq-juvenil', equipoNombre: 'Juvenil Azul', rival: 'Pinto', jornada: null })
-    renderizar({ partidos: [CADETE, INFANTIL, ALEVIN_FINALIZADO, jornada10, sinJornada] })
-    const tabla = screen.getByRole('table')
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Jornada/ }))
-    expect(ordenTabla()).toEqual([
-      'Cadete Negro vs Leganés',
-      'Alevín Blanco vs Getafe',
-      'Infantil Verde vs Alcorcón',
-      'Senior Rojo vs Parla',
-      'Juvenil Azul vs Pinto',
-    ])
-    expect(window.location.search).toBe('?orden=jornada-asc')
-
-    fireEvent.click(within(tabla).getByRole('button', { name: /Jornada/ }))
-    expect(ordenTabla()).toEqual([
-      'Senior Rojo vs Parla',
-      'Infantil Verde vs Alcorcón',
-      'Cadete Negro vs Leganés',
-      'Alevín Blanco vs Getafe',
-      'Juvenil Azul vs Pinto',
-    ])
-    expect(window.location.search).toBe('?orden=jornada-desc')
-  })
-
-  it('arranca con el orden por jornada de la URL', () => {
-    renderizar({ filtrosIniciales: { ...SIN_FILTROS, orden: 'jornada-desc' } })
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón', 'Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-  })
-
-  it('no hay desplegable "Ordenar por"', () => {
-    renderizar()
-    expect(screen.queryByText('Ordenar por')).not.toBeInTheDocument()
-  })
-
-  it('filtra por equipo y por jornada, y guarda los filtros en la URL', () => {
+  it('filtra por equipo, jornada y sede, y guarda los filtros en la URL', () => {
     renderizar()
 
     cambiarFiltro('Equipo', 'eq-cadete')
-    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés'])
+    expect(ordenLista()).toEqual(['Cadete Negro'])
     expect(window.location.search).toBe('?equipo=eq-cadete')
 
     cambiarFiltro('Equipo', 'todos')
     cambiarFiltro('Jornada', '3')
-    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
-  })
+    expect(ordenLista()).toEqual(['Cadete Negro', 'Alevín Blanco'])
 
-  it('filtra por sede local o visitante, y lo guarda en la URL (feature #636)', () => {
-    renderizar()
-
+    cambiarFiltro('Jornada', 'todos')
     cambiarFiltro('Sede', 'visitante')
-    expect(ordenTabla()).toEqual(['Infantil Verde vs Alcorcón'])
+    expect(ordenLista()).toEqual(['Infantil Verde', 'Alevín Blanco'])
     expect(window.location.search).toBe('?sede=visitante')
-
-    cambiarFiltro('Sede', 'local')
-    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés', 'Alevín Blanco vs Getafe'])
   })
 
-  it('muestra el entrenador responsable de cada partido y filtra por él o por "Sin asignar" (feature #636)', () => {
+  it('Admin filtra por entrenador responsable o "Sin asignar" (feature #636)', () => {
     renderizar()
-    const tabla = screen.getByRole('table')
-    expect(within(tabla).getByText('Luis Gómez')).toBeInTheDocument()
-    expect(within(tabla).getByText('Sin asignar')).toBeInTheDocument()
 
     cambiarFiltro('Entrenador', 'ent-ana')
-    expect(ordenTabla()).toEqual(['Cadete Negro vs Leganés'])
+    expect(ordenLista()).toEqual(['Cadete Negro'])
     expect(window.location.search).toBe('?entrenador=ent-ana')
 
     cambiarFiltro('Entrenador', 'sin-asignar')
-    expect(ordenTabla()).toEqual(['Alevín Blanco vs Getafe'])
+    expect(ordenLista()).toEqual(['Alevín Blanco'])
   })
 
-  it('el intervalo y el selector de semana van en la misma barra que los filtros (feature #636)', () => {
-    renderizar()
-    const selectorEquipo = screen.getByText('Equipo', { selector: 'span' }).parentElement!.querySelector('select')!
-    const barra = selectorEquipo.closest('.p-4')!
-    expect(within(barra as HTMLElement).getByRole('button', { name: 'Semana siguiente' })).toBeInTheDocument()
-    expect(within(barra as HTMLElement).getByRole('button', { name: 'Mes' })).toBeInTheDocument()
+  it('el entrenador no tiene filtro de entrenador y navega por su propia ruta', () => {
+    renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', entrenadores: [], filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
+
+    expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    expect(push).toHaveBeenLastCalledWith('/entrenador/partido?inicio=2031-10-13&equipo=eq-cadete')
   })
 
   it('cambiar de semana o de intervalo conserva los filtros', () => {
@@ -277,70 +236,137 @@ describe('PartidosExplorer (feature #632)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
     expect(push).toHaveBeenLastCalledWith('/admin/partidos?inicio=2031-10-13&equipo=eq-cadete')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mes' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Periodo' }), { target: { value: 'mes' } })
     expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=mes&equipo=eq-cadete')
+  })
+
+  it('Periodo es un desplegable y la semana un campo con rótulo y "Hoy", como el resto de filtros (feature #704)', () => {
+    renderizar()
+
+    expect(screen.getByRole('combobox', { name: 'Periodo' })).toHaveValue('semana')
+    expect(screen.queryByRole('button', { name: 'Mes' })).not.toBeInTheDocument()
+    expect(screen.getByText('6 oct – 12 oct')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/admin/partidos')
   })
 
   it('temporada: sin selector de semana, con el nombre de la temporada', () => {
     renderizar({ intervalo: 'temporada', navegacion: null })
 
     expect(screen.queryByRole('button', { name: 'Semana siguiente' })).not.toBeInTheDocument()
-    expect(screen.getByText('Temporada 2031-2032')).toBeInTheDocument()
+    expect(screen.getByText('Temporada 2031-2032', { exact: false })).toBeInTheDocument()
   })
 
-  it('temporada sin temporada activa: estado vacío', () => {
-    renderizar({ intervalo: 'temporada', navegacion: null, temporadaNombre: null, partidos: [] })
-
+  it('estados vacíos: sin temporada activa, sin partidos y sin coincidencias', () => {
+    const { unmount } = renderizar({ intervalo: 'temporada', navegacion: null, temporadaNombre: null, partidos: [] })
     expect(screen.getByText('Sin temporada activa')).toBeInTheDocument()
-  })
+    unmount()
 
-  it('sin partidos en el intervalo: estado vacío', () => {
     renderizar({ partidos: [] })
-
     expect(screen.getByText('No hay partidos en este intervalo.')).toBeInTheDocument()
   })
 
-  it('"Ver detalle" abre el detalle de próximo partido sin "¿Asistirás?" o el de partido jugado', () => {
-    renderizar({ partidos: [CADETE] })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver detalle' })[0])
-    expect(screen.getByText('Información del partido')).toBeInTheDocument()
-    expect(screen.getByText('Ver en Google Maps')).toBeInTheDocument()
-    expect(screen.queryByText('¿Asistirás?')).not.toBeInTheDocument()
+  it('muestra 30 filas y "Mostrar más" añade el resto', () => {
+    const muchos = Array.from({ length: 35 }, (_, i) => partido({ id: `m${i}`, fechaHora: construirFechaHora('2031-10-08', `${String(8 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`) }))
+    renderizar({ partidos: muchos })
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(30)
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar más (5)' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(35)
   })
 
-  it('"Ver detalle" de un partido finalizado abre el detalle de partido jugado', () => {
-    renderizar({ partidos: [ALEVIN_FINALIZADO] })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ver detalle' })[0])
-    expect(screen.getByText('Información del partido')).toBeInTheDocument()
-    expect(screen.queryByText('Ver en Google Maps')).not.toBeInTheDocument()
-  })
-
-  describe('Actualizar resultado (mismo criterio que "Hoy en el club", issue #620)', () => {
-    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy('00:00'), resultadoSincronizable: true })
-
-    it('solo en un partido ya empezado, no finalizado y sincronizable', () => {
-      renderizar({ partidos: [EN_JUEGO, CADETE, partido({ id: 'no-sinc', fechaHora: construirFechaHoraDeHoy('00:00') })] })
-
-      // Tabla + tarjeta móvil del mismo partido.
-      expect(screen.getAllByRole('button', { name: 'Actualizar resultado' })).toHaveLength(2)
+  describe('al entrar en un partido', () => {
+    it('Admin: uno pendiente abre el detalle de Deportista sin "¿Asistirás?"', () => {
+      renderizar({ partidos: [CADETE] })
+      fireEvent.click(within(filaDe('Cadete Negro')).getAllByRole('button')[0])
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
+      expect(screen.getByText('Ver en Google Maps')).toBeInTheDocument()
+      expect(screen.queryByText('¿Asistirás?')).not.toBeInTheDocument()
     })
 
-    it('también en un partido de un día anterior que sigue sin resultado', () => {
-      renderizar({ partidos: [partido({ id: 'domingo', fechaHora: construirFechaHora('2020-10-04', '20:00'), resultadoSincronizable: true })] })
+    it('uno disputado abre el detalle con el resultado, también al entrenador', () => {
+      renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', partidos: [ALEVIN_FINALIZADO] })
+      fireEvent.click(within(filaDe('Alevín Blanco')).getAllByRole('button')[0])
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
+      expect(screen.queryByText('Ver en Google Maps')).not.toBeInTheDocument()
+      expect(push).not.toHaveBeenCalled()
+    })
 
-      expect(screen.getAllByRole('button', { name: 'Actualizar resultado' })).toHaveLength(2)
+    it('Entrenador: uno pendiente abre su pantalla de partido (balones, reasignar, aplazar, incidencia)', () => {
+      renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', partidos: [CADETE] })
+      fireEvent.click(within(filaDe('Cadete Negro')).getAllByRole('button')[0])
+      expect(push).toHaveBeenCalledWith('/entrenador/partido/p1')
+    })
+  })
+
+  describe('clasificación de la columna derecha', () => {
+    it('con Equipo en Todos y varios equipos, un selector elige cuál (de una en una)', () => {
+      renderizar()
+      const selector = screen.getByRole('combobox', { name: 'Equipo de la clasificación' })
+      expect(screen.getByText('Liga cadete', { exact: false })).toBeInTheDocument()
+      expect(screen.queryByText('Liga infantil', { exact: false })).not.toBeInTheDocument()
+
+      fireEvent.change(selector, { target: { value: 'eq-infantil' } })
+      expect(screen.getByText('Liga infantil', { exact: false })).toBeInTheDocument()
+      expect(screen.queryByText('Liga cadete', { exact: false })).not.toBeInTheDocument()
+    })
+
+    it('con un equipo filtrado, muestra directamente su clasificación sin selector', () => {
+      renderizar()
+      cambiarFiltro('Equipo', 'eq-infantil')
+
+      expect(screen.queryByRole('combobox', { name: 'Equipo de la clasificación' })).not.toBeInTheDocument()
+      expect(screen.getByText('Liga infantil', { exact: false })).toBeInTheDocument()
+    })
+
+    it('con un único equipo con clasificación, sin selector', () => {
+      renderizar({ clasificaciones: [CLASIFICACIONES[0]] })
+      expect(screen.queryByRole('combobox', { name: 'Equipo de la clasificación' })).not.toBeInTheDocument()
+      expect(screen.getByText('Liga cadete', { exact: false })).toBeInTheDocument()
+    })
+
+    it('"Ver clasificación completa" solo si se indica (Admin)', () => {
+      const { unmount } = renderizar({ hrefClasificacionCompleta: '/admin/partidos/clasificacion' })
+      expect(screen.getByRole('link', { name: /Ver clasificación completa/ })).toHaveAttribute('href', '/admin/partidos/clasificacion')
+      unmount()
+
+      renderizar({ modo: 'entrenador', ruta: '/entrenador/partido' })
+      expect(screen.queryByRole('link', { name: /Ver clasificación completa/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Actualizar resultado (Admin, mismo criterio que "Hoy en el club", issue #620)', () => {
+    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy('00:00'), resultadoSincronizable: true })
+
+    it('solo en un partido ya empezado, no finalizado y sincronizable, y nunca al entrenador', () => {
+      const { unmount } = renderizar({ partidos: [EN_JUEGO, CADETE, partido({ id: 'no-sinc', fechaHora: construirFechaHoraDeHoy('00:00') })] })
+      expect(screen.getAllByRole('button', { name: 'Actualizar resultado' })).toHaveLength(1)
+      unmount()
+
+      renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', partidos: [EN_JUEGO] })
+      expect(screen.queryByRole('button', { name: 'Actualizar resultado' })).not.toBeInTheDocument()
+    })
+
+    it('va a la izquierda del estado, y el estado y la flecha también abren el partido', () => {
+      renderizar({ partidos: [EN_JUEGO] })
+      const fila = filaDe('Cadete Negro')
+      const actualizar = within(fila).getByRole('button', { name: 'Actualizar resultado' })
+      const estado = within(fila).getAllByText('Confirmado').find((el) => !el.classList.contains('sr-only'))!
+      expect(actualizar.compareDocumentPosition(estado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+      fireEvent.click(estado)
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
     })
 
     it('al pulsarlo actualiza ese partido y refresca; si falla, muestra el error', async () => {
       vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({ ok: true })
       renderizar({ partidos: [EN_JUEGO] })
 
-      fireEvent.click(screen.getAllByRole('button', { name: 'Actualizar resultado' })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
       await waitFor(() => expect(refresh).toHaveBeenCalled())
       expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('en-juego')
 
       vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({ ok: false, error: 'Espera unos minutos' })
-      fireEvent.click(screen.getAllByRole('button', { name: 'Actualizar resultado' })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
     })
   })

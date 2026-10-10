@@ -929,44 +929,108 @@ el mockup no lo tiene.
 
 ## Partidos (feature #632)
 
-Sin mockup: `/admin/partidos` lista todos los partidos del club. Usa los
-componentes canónicos de Administración con el mismo patrón que
-`PartidosDeTemporada`/`OperacionesExplorer`. De arriba abajo:
+`/admin/partidos` lista todos los partidos del club. Nació sin mockup, con
+una `DataTable` ordenable por cabeceras (#696) y el intervalo en píldoras
+de `SegmentTabs`. Desde la feature #704 es la misma vista que la del
+entrenador (mockup `Partidos_Entrenador_Desktop.png`), con todos los
+equipos: ver "Módulo Partidos (feature #704)" más abajo, que sustituye a
+aquella composición. Lo que conserva Admin de la #632 y la #636:
 
-* `PageHeader` "Partidos".
-* Una sola `FilterBar` (feature #636, prop `inicio`): a la izquierda,
-  `SegmentTabs` (Semana/Mes/Temporada, píldora) y a su lado el selector
-  `‹ Hoy ›` del Cuadrante (`SelectorSemanaCuadrante`/`WeekSelector`); a la
-  derecha, los filtros Equipo, Jornada, Sede (Todos/Local/Visitante) y
-  Entrenador (Todos/Sin asignar/cada responsable) y el contador. Si no cabe
-  en una línea, se reparte en varias (en móvil, apilado). En "Mes" las flechas avanzan
-  un mes (prop `unidad="Mes"` de `WeekSelector`, solo cambia su nombre
-  accesible). En "Temporada" no hay flechas: se muestra
-  "Temporada {nombre}" en Inter.
-* Se ordena pulsando las cabeceras Fecha, Jornada (feature #696, orden
-  numérico, sin jornada al final), Partido (por equipo) y Competición de la tabla (`DataTable#ordenExterno`:
-  el orden va en la URL junto a los filtros). Sin selector de orden aparte,
-  por decisión de la usuaria: en móvil (`DataCard`, sin cabeceras) se
-  mantiene el orden elegido, por defecto fecha ascendente.
-* `DataTable` en escritorio:
-  * columnas Fecha (día + hora debajo), Jornada (número, "—" sin jornada;
-    feature #696), Partido (equipo vs rival),
-    Competición (`etiquetaCompeticion`), Lugar, Entrenador (responsable
-    del partido, "Sin asignar" en `text-text-secondary`; feature #636), Resultado
-    (`MarcadorPartido`) y Estado (`StatusBadge`);
-  * acciones: `RefreshCw` "Actualizar resultado" (mismas condiciones que
-    "Hoy en el club", #620, pero también en partidos de días anteriores
-    que siguen sin resultado) y `Eye` "Ver detalle", que abre el detalle de
-    partido de Deportista como en "Hoy en el club" (#615);
-  * en móvil, `DataCard` compacta con iniciales del rival, fecha · hora ·
-    jornada, y resultado (`Trophy`), lugar (`MapPin`), entrenador (`User`,
-    feature #636) y competición
-    (`Layers`, mismo icono que "Categoría" en el detalle de partido).
-* Sin partidos, o sin temporada activa en "Temporada": `EmptyState` con
-  `VolleyballIcon`.
+* el filtro Entrenador (Todos / Sin asignar / cada responsable);
+* `RefreshCw` "Actualizar resultado" (mismas condiciones que "Hoy en el
+  club", #620, también en partidos de días anteriores sin resultado);
+* el detalle de un partido pendiente en el modal de Deportista, como en
+  "Hoy en el club" (#615).
 
 En el sidebar y en "Más" se identifica con `VolleyballIcon`, el mismo
 balón de "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
+
+## Módulo Partidos (feature #704)
+
+Mockup `../public/Mocks/matches/Partidos_Entrenador_Desktop.png` (épica
+#703). Entrenador (`/entrenador/partido`) y Administración
+(`/admin/partidos`) usan la misma vista, `PartidosExplorer`
+(`components/partidos/`). Entrenador ve sus partidos y Admin los de todo
+el club. De arriba abajo:
+
+* `CabeceraPartidos`: `PageHeader` "Partidos" sin separador, con el icono
+  de la entrada "Partidos" del sidebar de cada rol (40 px, `text-club`):
+  `Swords` en Entrenador y `VolleyballIcon` en Admin.
+  * **Solo en Admin**, debajo van las pestañas `PestanasPartidos`
+    (`SegmentTabs variante="bloque"` con `href`, como Ajustes #670):
+    Partidos (`VolleyballIcon`) y Clasificación (`Trophy`,
+    `/admin/partidos/clasificacion`).
+  * Entrenador no lleva pestañas: su clasificación está siempre a la
+    derecha (decisión de la usuaria).
+* `FilterBar` con `inicio` (feature #636). A la izquierda, con la misma
+  anatomía que los filtros (`CampoFilterBar`: rótulo encima, campo de
+  44 px con borde de 1 px y radio de 8 px; nada de píldoras, decisión de la
+  usuaria):
+  * el desplegable "Periodo" (Semana / Mes / Temporada);
+  * el campo "Semana" o "Mes": `WeekSelector variante="campo"`, con
+    `‹ | CalendarDays + rango | ›` en una sola caja y el enlace "Hoy" a
+    la derecha del rótulo;
+  * o, en Temporada, el campo "Temporada" con `CalendarDays` y su nombre,
+    sin flechas.
+
+  A la derecha los filtros Equipo, Jornada y Sede
+  (Admin también Entrenador) y el contador. No hay búsqueda ni filtro de
+  Estado, Competición o Temporada del mockup: la usuaria pidió estos
+  filtros, y la temporada es siempre la activa.
+* Dos columnas desde `xl` (`minmax(0,1fr)` + 26rem); en pantallas más
+  estrechas se apilan.
+  * **Izquierda:** tarjeta "Partidos" (`CalendarDays`). Contiene todos los
+    partidos del intervalo, disputados y pendientes juntos, por fecha
+    ascendente, en filas `FilaPartidoModulo` y en tandas de 30 ("Mostrar
+    más"). No va separada en "Próximos" y "Últimos" como el mockup:
+    decisión de la usuaria.
+  * **Derecha:** `PanelClasificacionPartidos`, siempre de un equipo cada
+    vez:
+    * con Equipo en "Todos" y varios equipos con clasificación, un
+      `<select>` elige cuál (por defecto, el primero por nombre);
+    * con un equipo filtrado, o con uno solo, se muestra directamente;
+    * Admin añade "Ver clasificación completa →".
+    * Sin la caja "Información" del mockup: no se afirma un comportamiento
+      de sincronización que no está garantizado.
+* `FilaPartidoModulo`, de izquierda a derecha:
+  * Casilla de fecha `bg-club/10` en `text-club`, con el día en Oswald.
+  * "EQUIPO · competición": el equipo en mayúsculas `text-ink`, la
+    competición en `text-text-secondary`.
+  * Debajo, los dos equipos en orden local–visitante, con escudo de 28 px
+    (`EscudoEquipo grande`, `Shield` sin escudo real) y el propio en
+    negrita. Entre ellos, "-" si está pendiente o el marcador en sets
+    visto desde el local (Oswald, caja `bg-marfil`, `text-club` si se
+    ganó y `text-danger` si no). "—" si está finalizado sin sets.
+  * Columna de 12rem con reloj + hora y `MapPin` + lugar si está
+    pendiente, o los parciales por set (desde el local) si está
+    finalizado. En móvil y tablet, esta columna baja bajo los equipos.
+  * A la derecha, todo pegado al borde: en Admin, `RefreshCw`
+    "Actualizar resultado" cuando procede (#620), y después
+    `StatusBadge` con el estado real y `ChevronRight`. El estado y la
+    flecha también abren el partido.
+  * Alineación: local, marcador y visitante van en tres columnas fijas
+    (`1fr | 5rem | 1fr`), con el marcador o el "-" centrado. El local se
+    alinea a la derecha (nombre · escudo) y el visitante a la izquierda
+    (escudo · nombre), así el marcador queda a la misma distancia de los
+    dos. El bloque de
+    la derecha tiene ancho fijo (12rem, o 15rem en Admin con el hueco del
+    botón), alineado a la derecha. Así el marcador y los equipos caen en la misma vertical en
+    todas las filas.
+* Al pulsar una fila:
+  * disputada → `DetallePartidoJugadoModal`;
+  * pendiente en Entrenador → `/entrenador/partido/[id]` (balones si es en
+    casa, reasignar, aplazar, incidencia);
+  * pendiente en Admin → `DetalleProximoPartidoModal` sin "¿Asistirás?".
+* Pestaña Clasificación de Admin (`ListaClasificaciones`), a dos columnas
+  desde `lg` (18rem + resto). Sin píldoras, decisión de la usuaria:
+  * a la izquierda, la tarjeta "Equipos (n de m)" con "Todos · Ninguno"
+    en la cabecera. Debajo, una fila por equipo con clasificación:
+    casilla nativa `accent-club`, nombre y competición, separadas por
+    líneas de 1 px. La primera está marcada de entrada. En escritorio, la
+    tarjeta es `sticky` y la lista hace scroll a partir de 32rem;
+  * a la derecha, una tarjeta por competición marcada con la
+    clasificación completa (`TablaClasificacionCompacta`), a dos columnas
+    desde `2xl`.
 
 ## Política de privacidad (feature #577)
 
@@ -1096,7 +1160,11 @@ Incluye:
 Prop `inicio` (feature #636): controles que van en la misma barra, a la
 izquierda de los filtros; los filtros y el contador se agrupan entonces a
 la derecha. Primer uso: Partidos (intervalo + `‹ Hoy ›`), para no gastar
-una fila aparte. Sin ella, la barra queda como siempre.
+una fila aparte. Sin ella, la barra queda como siempre. Los controles de
+`inicio` se alinean por abajo con los filtros. Desde la feature #704,
+`CampoFilterBar` (rótulo + control, con `accion` opcional a la derecha del
+rótulo) y `CLASE_SELECT_FILTRO` se exportan para que esos controles tengan
+la misma anatomía que los filtros.
 
 ---
 

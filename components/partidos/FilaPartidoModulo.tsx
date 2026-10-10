@@ -1,0 +1,160 @@
+'use client'
+
+import { ReactNode } from 'react'
+import { ChevronRight, Clock, MapPin } from 'lucide-react'
+import StatusBadge from '@/components/ui/StatusBadge'
+import { EscudoEquipo } from '@/components/deportista/ClasificacionCard'
+import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
+import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
+import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
+import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+
+type FilaPartidoModuloProps = {
+  partido: PartidoAdmin
+  onAbrir: () => void
+  /** Botones propios del rol, a la izquierda del estado (Admin: "Actualizar resultado"). */
+  acciones?: ReactNode
+  /**
+   * Reserva siempre el hueco de `acciones` (44 px), aunque esta fila no
+   * tenga ninguna: así la columna del marcador queda en la misma posición
+   * en todas las filas de la lista (Admin, donde solo algunas lo llevan).
+   */
+  huecoAcciones?: boolean
+}
+
+type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean }
+
+/**
+ * Fila de un partido del módulo Partidos (feature #704, épica #703 ·
+ * mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`), la misma
+ * para próximos y disputados:
+ *
+ * - casilla de fecha rellena (`bg-club/10`, como `CalendarioPartidosCard`);
+ * - "EQUIPO · competición" y, debajo, los dos equipos con su escudo en el
+ *   orden local–visitante (el propio en negrita), separados por "-" o, si
+ *   ya se jugó, por el marcador en sets visto desde el local — centrado
+ *   entre ambos: el local se alinea a la derecha (nombre · escudo) y el
+ *   visitante a la izquierda (escudo · nombre);
+ * - a la derecha, hora y lugar si está pendiente, o los parciales por set si
+ *   está finalizado (también desde el local);
+ * - [acciones del rol] · estado (`StatusBadge`) · `ChevronRight`.
+ *
+ * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
+ * resultado. En móvil la columna de hora/lugar o parciales baja bajo los
+ * equipos.
+ */
+export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcciones = false }: FilaPartidoModuloProps) {
+  const fecha = new Date(partido.fechaHora)
+  const porConfirmar = !!partido.fechaPorConfirmar
+  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+  const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
+  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+  const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+
+  const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true }
+  const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false }
+  const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
+
+  const finalizado = partido.estado === 'finalizado'
+  const haySets = finalizado && partido.setsFavor !== null && partido.setsContra !== null
+  const gano = haySets && partido.setsFavor! > partido.setsContra!
+  const marcador = haySets
+    ? partido.esLocal
+      ? `${partido.setsFavor} - ${partido.setsContra}`
+      : `${partido.setsContra} - ${partido.setsFavor}`
+    : null
+  const parciales = finalizado
+    ? formatearDetalleSets(
+        partido.detalleSets && (partido.esLocal ? partido.detalleSets : partido.detalleSets.map((s) => ({ favor: s.contra, contra: s.favor })))
+      )
+    : null
+  const lugar = textoLugarPartido(partido)
+  const etiquetaEstado = ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado
+
+  // Simétrico respecto al marcador, como un marcador deportivo: el local
+  // pegado a él por la derecha (nombre · escudo), el visitante por la
+  // izquierda (escudo · nombre), así queda a la misma distancia de ambos.
+  const equipo = (lado: Lado, alLado: 'izquierda' | 'derecha') => (
+    <span className={`flex min-w-0 items-center gap-2 ${alLado === 'izquierda' ? 'flex-row-reverse justify-start text-right' : ''}`}>
+      <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+      <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+    </span>
+  )
+
+  const detalle = finalizado ? (
+    parciales && <p className="font-body text-xs text-text-secondary">{parciales}</p>
+  ) : (
+    <div className="flex flex-col gap-0.5 font-body text-xs text-text-secondary">
+      <span className="flex items-center gap-1.5">
+        <Clock size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+        {hora}
+      </span>
+      {lugar && (
+        <span className="flex items-start gap-1.5">
+          <MapPin size={14} strokeWidth={1.75} className="mt-px shrink-0" aria-hidden="true" />
+          <span className="line-clamp-2">{lugar}</span>
+        </span>
+      )}
+    </div>
+  )
+
+  return (
+    // Orden de la derecha: [acciones] · estado · ›. Un botón no puede ir
+    // dentro de otro, así que estado y ChevronRight son una segunda zona
+    // pulsable (fuera del orden de tabulación y oculta a lectores de
+    // pantalla: el botón principal ya lleva el estado en texto accesible).
+    <div className="flex items-stretch gap-2 hover:bg-marfil">
+      <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-4 py-3 text-left">
+        <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-club/10 py-1.5 font-body text-xs leading-tight text-club">
+          <span>{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
+          <span className="font-display text-xl font-bold">{porConfirmar ? '—' : diaNumero}</span>
+          <span>{porConfirmar ? <>&nbsp;</> : mes}</span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-body text-xs text-text-secondary">
+            <span className="font-semibold uppercase text-ink">{partido.equipoNombre}</span>
+            {partido.competicionEtiqueta && ` · ${partido.competicionEtiqueta}`}
+          </p>
+          {/*
+           * Tres columnas fijas (local | marcador | visitante): el marcador
+           * centrado en su propia columna de 5rem, con aire a ambos lados, y
+           * los equipos alineados de una fila a otra, como en el mockup.
+           */}
+          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-center gap-3">
+            {equipo(local, 'izquierda')}
+            <span className="flex justify-center">
+              {marcador ? (
+                <span className={`rounded-lg bg-marfil px-2 py-0.5 font-display text-base font-bold whitespace-nowrap ${gano ? 'text-club' : 'text-danger'}`}>
+                  {marcador}
+                </span>
+              ) : (
+                <span className="font-body text-sm font-bold text-text-secondary">{finalizado ? '—' : '-'}</span>
+              )}
+            </span>
+            {equipo(visitante, 'derecha')}
+          </div>
+          <div className="mt-2 lg:hidden">{detalle}</div>
+        </div>
+
+        <div className="hidden w-48 shrink-0 lg:block">{detalle}</div>
+        <span className="sr-only">{etiquetaEstado}</span>
+      </button>
+
+      {/*
+       * Ancho fijo (más el hueco de `acciones` si se reserva): el estado
+       * ("Confirmado", "Solicitud de aplazamiento"…) cambia de una fila a
+       * otra y, con ancho libre, desplazaba la columna del marcador. Dentro,
+       * todo pegado a la derecha: [acciones] estado ›.
+       */}
+      <div className={`flex shrink-0 items-center justify-end gap-1 ${huecoAcciones ? 'w-60' : 'w-48'}`}>
+        {acciones}
+        <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
+          <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
+          <ChevronRight size={18} strokeWidth={1.75} className="text-text-secondary" />
+        </button>
+      </div>
+    </div>
+  )
+}

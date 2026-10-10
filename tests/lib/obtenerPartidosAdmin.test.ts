@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import { obtenerPartidosAdmin, obtenerPartidosEntrenador } from '@/lib/partidos/obtenerPartidosAdmin'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { construirFechaHora } from '@/lib/zonaHoraria'
@@ -178,5 +178,36 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     expect(entrenadores).toContainEqual({ id: idPrincipal, nombre: nombre.get(idPrincipal) })
     expect(entrenadores).toContainEqual({ id: idSecundario, nombre: nombre.get(idSecundario) })
     expect(entrenadores.map((e) => e.nombre)).toEqual([...entrenadores.map((e) => e.nombre)].sort((a, b) => a.localeCompare(b, 'es')))
+  })
+})
+
+describe('obtenerPartidosEntrenador (feature #704)', () => {
+  it('sin usuarioId, no consulta nada', async () => {
+    expect(await obtenerPartidosEntrenador(undefined, SEMANA)).toEqual({ partidos: [], equipos: [], entrenadores: [], temporada: null, error: null })
+  })
+
+  it('solo los partidos en los que puede entrar: de sus equipos y los que lleva por reasignación', async () => {
+    const idEntrenador = await idPerfilPorEmail('ajeno@test.local')
+    const idOtro = await idPerfilPorEmail('principal@test.local')
+
+    const id = randomUUID()
+    const nombreSuyo = `Equipo de prueba ${id}`
+    await admin.from('equipos').insert({ id, nombre: nombreSuyo, entrenador_secundario_id: idEntrenador })
+    limpieza.equipo(id)
+    const { id: equipoAjeno } = await crearEquipoDePrueba()
+
+    const deSuEquipo = await crearPartido(id, construirFechaHora('2031-10-07', '18:00'), { entrenador_id: idOtro })
+    const reasignadoAEl = await crearPartido(equipoAjeno, construirFechaHora('2031-10-08', '18:00'), { entrenador_id: idOtro, entrenador_real_id: idEntrenador })
+    const ajeno = await crearPartido(equipoAjeno, construirFechaHora('2031-10-09', '18:00'), { entrenador_id: idOtro })
+
+    const { partidos, equipos, entrenadores, error } = await obtenerPartidosEntrenador(idEntrenador, SEMANA)
+
+    expect(error).toBeNull()
+    const ids = partidos.map((p) => p.id)
+    expect(ids).toContain(deSuEquipo)
+    expect(ids).toContain(reasignadoAEl)
+    expect(ids).not.toContain(ajeno)
+    expect(equipos).toContainEqual({ id, nombre: nombreSuyo })
+    expect(entrenadores).toEqual([])
   })
 })

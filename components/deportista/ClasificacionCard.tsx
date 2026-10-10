@@ -222,14 +222,26 @@ export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: F
  * `/api/escudos/[proveedor]/[clubIdExterno]` (issue #505) con fallback a un
  * icono `Shield` neutro cuando falta el id de club o el proveedor
  * (ManualAdapter/CSVAdapter) o la imagen falla.
+ *
+ * Feature #704: exportado para las filas de partido del módulo Partidos
+ * (`FilaPartidoModulo`), con `grande` (28 px, como el mockup) en vez de 20.
  */
-function EscudoEquipo({ clubIdExterno, proveedorCode }: { clubIdExterno: string | null; proveedorCode: string | null }) {
+export function EscudoEquipo({
+  clubIdExterno,
+  proveedorCode,
+  grande = false,
+}: {
+  clubIdExterno: string | null
+  proveedorCode: string | null
+  grande?: boolean
+}) {
   const [fallo, setFallo] = useState(false)
+  const caja = grande ? 'h-7 w-7' : 'h-5 w-5'
 
   if (!clubIdExterno || !proveedorCode || fallo) {
     return (
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-text-secondary" aria-hidden="true">
-        <Shield size={16} strokeWidth={1.75} />
+      <span className={`flex ${caja} shrink-0 items-center justify-center text-text-secondary`} aria-hidden="true">
+        <Shield size={grande ? 22 : 16} strokeWidth={1.75} />
       </span>
     )
   }
@@ -238,7 +250,7 @@ function EscudoEquipo({ clubIdExterno, proveedorCode }: { clubIdExterno: string 
     <img
       src={`/api/escudos/${proveedorCode}/${clubIdExterno}`}
       alt=""
-      className="h-5 w-5 shrink-0 rounded object-contain"
+      className={`${caja} shrink-0 rounded object-contain`}
       onError={() => setFallo(true)}
     />
   )

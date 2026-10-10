@@ -28,19 +28,48 @@ type FilterBarProps = {
  * mockup de componente (con "Ordenar por"/"Limpiar filtros") no la pide
  * ninguna pantalla todavía — no se añade sin un uso real.
  */
+/** Clase del `<select>` de cada filtro — exportada para controles propios de `inicio` (feature #704). */
+export const CLASE_SELECT_FILTRO =
+  'h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+
+/**
+ * Rótulo + control de un filtro (feature #704, extraído de los selects de
+ * esta barra): los controles propios que van en `inicio` (Partidos:
+ * Periodo y el selector de semana/mes) usan la misma anatomía que los
+ * filtros. `accion` va a la derecha del rótulo (p. ej. "Hoy").
+ */
+export function CampoFilterBar({
+  etiqueta,
+  icono,
+  accion,
+  children,
+}: {
+  etiqueta: string
+  icono?: ReactNode
+  accion?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="flex items-center gap-1.5 text-sm font-medium font-body text-ink">
+        {icono}
+        {etiqueta}
+        {accion && <span className="ml-auto pl-3">{accion}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 export default function FilterBar({ filtros, valores, onCambiar, resultados, inicio }: FilterBarProps) {
   const selects = (
     <div className="flex flex-wrap gap-4">
       {filtros.map((filtro) => (
-        <div key={filtro.id} className="flex flex-col gap-1">
-          <span className="flex items-center gap-1.5 text-sm font-medium font-body text-ink">
-            {filtro.icono}
-            {filtro.etiqueta}
-          </span>
+        <CampoFilterBar key={filtro.id} etiqueta={filtro.etiqueta} icono={filtro.icono}>
           <select
             value={valores[filtro.id] ?? ''}
             onChange={(e) => onCambiar(filtro.id, e.target.value)}
-            className="h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+            className={CLASE_SELECT_FILTRO}
           >
             {filtro.opciones.map((opcion) => (
               <option key={opcion.value} value={opcion.value}>
@@ -48,7 +77,7 @@ export default function FilterBar({ filtros, valores, onCambiar, resultados, ini
               </option>
             ))}
           </select>
-        </div>
+        </CampoFilterBar>
       ))}
     </div>
   )
@@ -59,7 +88,7 @@ export default function FilterBar({ filtros, valores, onCambiar, resultados, ini
     <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-line bg-surface p-4">
       {inicio ? (
         <>
-          <div className="flex flex-wrap items-center gap-4">{inicio}</div>
+          <div className="flex flex-wrap items-end gap-4">{inicio}</div>
           <div className="flex flex-wrap items-end gap-4">
             {selects}
             {contador && <div className="flex h-11 items-center">{contador}</div>}

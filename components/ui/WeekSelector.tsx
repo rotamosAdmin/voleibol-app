@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 
 type WeekSelectorProps = {
   rangoTexto: string
@@ -13,8 +13,13 @@ type WeekSelectorProps = {
    * una tarjeta estrecha. Prop nueva en vez de un componente aparte (mismo
    * criterio que `SelectorPabellonCancha`, issue #198): no se cambia nada
    * del comportamiento de los usos existentes.
+   *
+   * `campo` (feature #704, Partidos): un único campo con la anatomía de los
+   * filtros de `FilterBar` (44 px, borde 1 px, radio 8 px) — `‹` | icono
+   * `CalendarDays` + rango | `›`, separados por líneas; sin "Hoy" dentro
+   * (lo pone quien lo monta, en el rótulo del campo).
    */
-  variante?: 'completa' | 'compacta'
+  variante?: 'completa' | 'compacta' | 'campo'
   /**
    * Feature #632: unidad que avanzan las flechas, para su nombre accesible
    * ("Semana anterior"/"Mes anterior") — la pantalla de Partidos navega
@@ -28,6 +33,33 @@ type WeekSelectorProps = {
  * docs/DESIGN.md.
  */
 export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa', unidad = 'Semana' }: WeekSelectorProps) {
+  if (variante === 'campo') {
+    return (
+      <div className="flex h-11 items-stretch overflow-hidden rounded-lg border border-line bg-surface">
+        <button
+          type="button"
+          onClick={onAnterior}
+          aria-label={`${unidad} anterior`}
+          className="flex w-10 items-center justify-center border-r border-line text-ink hover:bg-marfil hover:text-club"
+        >
+          <ChevronLeft size={18} strokeWidth={1.75} />
+        </button>
+        <span className="flex min-w-[12rem] items-center justify-center gap-2 px-3 font-body text-sm text-ink">
+          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+          {rangoTexto}
+        </span>
+        <button
+          type="button"
+          onClick={onSiguiente}
+          aria-label={`${unidad} siguiente`}
+          className="flex w-10 items-center justify-center border-l border-line text-ink hover:bg-marfil hover:text-club"
+        >
+          <ChevronRight size={18} strokeWidth={1.75} />
+        </button>
+      </div>
+    )
+  }
+
   if (variante === 'compacta') {
     return (
       <div className="flex items-center gap-2">
