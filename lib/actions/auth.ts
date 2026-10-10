@@ -14,6 +14,7 @@ import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/se
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
+import { confirmarCambioEmail } from '@/lib/auth/cambioEmail'
 import { ipYUserAgentActuales } from '@/lib/origenPeticion'
 import {
   buscarCuentaParaRecuperacion,
@@ -163,6 +164,13 @@ export async function restablecerContrasena(token: string, nuevaContrasena: stri
 
 export async function aceptarInvitacion(token: string, contrasena: string): Promise<ResultadoAuth> {
   return fijarContrasenaDesdeToken(token, 'invitacion', contrasena, ERROR_INVITACION_CADUCADA)
+}
+
+// /confirmar-email (feature #675): aplica el cambio de email pedido desde
+// Ajustes › Administrador. Con un botón, no al abrir el enlace, para que los
+// escáneres de enlaces del correo no gasten el token.
+export async function confirmarEmailDesdeEnlace(token: string): Promise<ResultadoAuth> {
+  return confirmarCambioEmail(token)
 }
 
 // Pantalla obligatoria tras el primer login de una cuenta dada de alta solo

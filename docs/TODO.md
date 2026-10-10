@@ -268,7 +268,7 @@ Desde la #577, la política publicada no lee `clubes` al pintarse: lleva
 los datos dentro de su versión inmutable de `textos_legales`. La misma
 migración tiene que publicar también una **versión nueva** de la política
 (texto completo con el email nuevo, `version` siguiente). Si no, la página
-seguirá mostrando el Gmail. Puede hacerse a la vez que la versión 2 de la
+seguirá mostrando el Gmail. Puede hacerse a la vez que la versión de la
 tarea siguiente.
 
 **Archivos afectados**
@@ -280,7 +280,7 @@ tarea siguiente.
 La política de privacidad mostrará un contacto de protección de datos
 institucional en vez de uno personal.
 
-### Publicar la versión 2 de la política de privacidad
+### Publicar una versión de la política sin excepciones
 
 **Prioridad:** Alta (antes de introducir datos reales)
 
@@ -296,8 +296,12 @@ la usuaria, aunque afirma tres medidas que todavía no existen:
   implementado (matriz de permisos, rol secretaria, DNI enmascarado);
 - §5: DPA de Supabase, Vercel y Brevo aceptados (pendiente manual, #586).
 
-Cuando estén cerradas, revisar el texto contra el código y publicar la
-versión 2 con una migración (`INSERT` en `textos_legales`, nunca
+La versión 2 (feature #675, que solo añade al §3 la confirmación de un
+cambio de email) se publicó con #579, #580 y #581 ya hechas, pero mantiene
+la excepción del §5: los DPA siguen sin aceptar.
+
+Cuando lo estén, revisar el texto contra el código y publicar la
+versión siguiente con una migración (`INSERT` en `textos_legales`, nunca
 `UPDATE`). Si alguna no llega antes de usar datos reales, publicar en su
 lugar una versión que no la afirme. Con la #578 ya hecha, la versión nueva
 vuelve a pedir el acuse automáticamente (`consultarAcusePendiente()`).
