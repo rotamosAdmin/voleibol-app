@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -14,10 +15,6 @@ function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
   return h * 60 + m
 }
-
-// Límite de duración para un entrenamiento (los partidos, sin implementar
-// todavía, no tienen por qué compartir este tope).
-const DURACION_MAXIMA_MINUTOS = 180
 
 // Duración real entre dos horas del día, contemplando que el entrenamiento
 // cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
@@ -189,7 +186,7 @@ export async function POST(peticion: Request) {
       continue
     }
 
-    if (duracionMin > DURACION_MAXIMA_MINUTOS) {
+    if (duracionMin > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Un entrenamiento no puede durar más de 3 horas.' })
       continue
     }

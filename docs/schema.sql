@@ -2757,6 +2757,8 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "red_youtube" "text",
     "login_imagen_url" "text",
     "paleta" "jsonb",
+    "duracion_entrenamiento_minutos" integer DEFAULT 90 NOT NULL,
+    CONSTRAINT "clubes_duracion_entrenamiento_rango" CHECK ((("duracion_entrenamiento_minutos" >= 15) AND ("duracion_entrenamiento_minutos" <= 180))),
     CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text")))
 );
 

@@ -60,11 +60,12 @@ function inputFecha(container: HTMLElement): HTMLInputElement {
   return input as HTMLInputElement
 }
 
-async function cargarPagina() {
+async function cargarPagina(duracionPorDefectoMinutos = 90) {
   vi.mocked(cargarDatosEntrenamientoPuntual).mockResolvedValue({
     misEquipos: [EQUIPO_PROPIO],
     todosLosEquipos: TODOS_LOS_EQUIPOS,
     pabellones: PABELLONES,
+    duracionPorDefectoMinutos,
   })
   const utils = render(<PaginaEntrenamientoPuntual />)
   await screen.findByText('Crear entrenamiento puntual')
@@ -113,6 +114,14 @@ describe('PaginaEntrenamientoPuntual', () => {
     fireEvent.change(inputJuntoAEtiqueta('Hora inicio'), { target: { value: '18:00' } })
 
     expect(inputJuntoAEtiqueta('Hora fin')).toHaveValue('19:30')
+  })
+
+  it('sugiere la duración por defecto del club (Ajustes › General, feature #674)', async () => {
+    await cargarPagina(75)
+
+    fireEvent.change(inputJuntoAEtiqueta('Hora inicio'), { target: { value: '18:00' } })
+
+    expect(inputJuntoAEtiqueta('Hora fin')).toHaveValue('19:15')
   })
 
   it('al cambiar la hora de inicio con una duración ya marcada, mantiene esa duración', async () => {

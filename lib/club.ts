@@ -44,6 +44,21 @@ export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; persona
   })
 }
 
+/**
+ * Duración por defecto de un entrenamiento (feature #674, Ajustes › General):
+ * la hora de fin que precargan el alta de horario planificado y la de
+ * entrenamiento puntual. Nunca se aplica a eventos ya creados (ver
+ * lib/duracionEntrenamiento.ts).
+ */
+export async function obtenerDuracionEntrenamientoClub(): Promise<number> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ minutos: number }>(
+      `select duracion_entrenamiento_minutos as minutos from clubes limit 1`
+    )
+    return rows[0].minutos
+  })
+}
+
 export type IdentidadClub = DatosIdentidadClub & {
   escudoUrl: string | null
   loginImagenUrl: string | null

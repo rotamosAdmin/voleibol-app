@@ -8,6 +8,8 @@ import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
+import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
@@ -26,12 +28,15 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
   misEquipos: EquipoPuntual[]
   todosLosEquipos: EquipoPuntual[]
   pabellones: PabellonPuntual[]
+  /** Ajustes › General (feature #674): precarga la hora de fin. */
+  duracionPorDefectoMinutos: number
 }> {
+  const vacio = { misEquipos: [], todosLosEquipos: [], pabellones: [], duracionPorDefectoMinutos: DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS }
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { misEquipos: [], todosLosEquipos: [], pabellones: [] }
+  if (!usuarioId) return vacio
 
-  return conTransaccion(async (client) => {
-    if (!(await puedeCrearEntrenamientoPuntual(client))) return { misEquipos: [], todosLosEquipos: [], pabellones: [] }
+  const datos = await conTransaccion(async (client) => {
+    if (!(await puedeCrearEntrenamientoPuntual(client))) return null
 
     // Un mismo cliente pg no puede ejecutar consultas en paralelo (una sola
     // conexión) — secuencial, a diferencia del Promise.all() original con
@@ -76,6 +81,8 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
       pabellones: ordenarPabellonesConCanchas(pabellones),
     }
   }, usuarioId)
+  if (!datos) return vacio
+  return { ...datos, duracionPorDefectoMinutos: await obtenerDuracionEntrenamientoClub() }
 }
 
 export type ConflictoHorarioPuntual = { equipo_nombre: string; hora_texto: string; motivo: 'cancha' | 'equipo' }
