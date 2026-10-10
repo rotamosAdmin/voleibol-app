@@ -222,8 +222,22 @@ Para limpiar lo que ya se acumuló en local antes de la feature #637:
 `scripts/limpieza-datos-prueba-637.sql` (personas, familias, auditoría) y
 `scripts/limpieza-datos-prueba-637-b.sql` (sesiones, intentos de acceso,
 cancelaciones, equipos/temporadas/proveedores de prueba, historial de
-sincronización, mensajes y alertas). Los ejecuta la persona usuaria a mano,
-nunca Claude Code — ver `CLAUDE.md`.
+sincronización, mensajes y alertas). Para los usuarios de prueba que dejaba
+la limpieza cortada por el timeout antes de la techdebt #727:
+`scripts/limpieza-datos-prueba-727.sql`. Los ejecuta la persona usuaria a
+mano, nunca Claude Code — ver `CLAUDE.md`.
+
+Desde la techdebt #727, `limpiar()` borra cada tipo **en lote** (un
+`delete ... where id = any($1)` por tabla, en una transacción por tipo) en
+vez de fila a fila, y solo llama a GoTrue (`admin.auth.admin.deleteUser`)
+para los usuarios que siguen en `auth.users`. Antes, en serie, un fichero
+con ~70 usuarios tardaba ~5 s solo en borrarlos; en la suite completa el
+`afterAll` se pasaba del `hookTimeout` por defecto (10 s), el fichero salía
+como fallido con todos sus tests en verde y los usuarios restantes quedaban
+huérfanos. Ahora la limpieza del fichero más cargado tarda ~0,3 s, así que
+no se sube el `hookTimeout`. Al añadir un tipo nuevo a `registroDeLimpieza()`,
+borrarlo también en lote. `borrarUsuariosDePrueba()` nunca borra a los
+usuarios base de `USUARIOS_PRUEBA`, aunque se le pasen.
 
 Desde la #296, los tests de `tests/lib`, `tests/rpc` y `tests/api` borran al
 terminar (`afterAll`) los `equipos`/`pabellones`/`incidencias` que crean —
