@@ -104,7 +104,7 @@ Versión del registro: `{{fecha}}`.
 
 | Campo | Contenido |
 |-------|-----------|
-| Finalidad | Comunicaciones **esenciales** de la actividad: invitación a la app, recuperación de contraseña, avisos de incidencias y mensajes del entrenador a su equipo. No hay comunicaciones comerciales ni boletines. La recuperación de contraseña de una cuenta sin email propio va al email de contacto de la persona o, si tampoco lo tiene, a los de sus tutores (#646): el correo dice de qué cuenta se trata (nombre y usuario). |
+| Finalidad | Comunicaciones **esenciales** de la actividad: invitación a la app, recuperación de contraseña, confirmación de un cambio de email de la cuenta (al email nuevo, con aviso al anterior, #675), avisos de incidencias y mensajes del entrenador a su equipo. No hay comunicaciones comerciales ni boletines. La recuperación de contraseña de una cuenta sin email propio va al email de contacto de la persona o, si tampoco lo tiene, a los de sus tutores (#646): el correo dice de qué cuenta se trata (nombre y usuario). |
 | Interesados | Usuarios de la app (deportistas de 14 o más, tutores, personal técnico). |
 | Categorías de datos | Email, nombre, contenido del mensaje, fecha de lectura. |
 | Tablas | `mensajes_equipo`, `mensajes_equipo_destinatarios`, `mensajes_equipo_lecturas`; el email sale por `lib/email/transportador.ts`. |
@@ -118,7 +118,7 @@ Versión del registro: `{{fecha}}`.
 |-------|-----------|
 | Finalidad | Autenticar a los usuarios, mantener la sesión, proteger las cuentas frente a accesos indebidos y dejar evidencia de las acciones relevantes. |
 | Interesados | Usuarios de la app. |
-| Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación y recuperación (solo su hash); intentos de acceso de cuentas bloqueadas; fallos de login y solicitudes de recuperación de las últimas 24 horas para limitar intentos, solo con hashes de la cuenta y de la IP (#654); registros técnicos del hosting (IP, user agent). Acuses de información con IP y user agent (#578). Auditoría de cambios en datos personales y de los accesos al DNI completo, con el DNI enmascarado y sin contraseñas (#584). |
+| Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación, recuperación y cambio de email (solo su hash; el de cambio de email guarda también el email nuevo pendiente de confirmar, #675); intentos de acceso de cuentas bloqueadas; fallos de login y solicitudes de recuperación de las últimas 24 horas para limitar intentos, solo con hashes de la cuenta y de la IP (#654); registros técnicos del hosting (IP, user agent). Acuses de información con IP y user agent (#578). Auditoría de cambios en datos personales y de los accesos al DNI completo, con el DNI enmascarado y sin contraseñas (#584). |
 | Tablas | `usuarios`, `sesiones_autenticacion`, `tokens_credencial`, `historial_intentos_acceso_bloqueado`, `intentos_acceso`. |
 | Cookies | Solo técnicas: `sesion_token` (sesión, hasta 30 días con "recordarme") y la cookie de estado de Google OAuth (10 minutos). No hay analítica ni publicidad. |
 | Base legal | Art. 6.1.b RGPD para la autenticación; art. 6.1.f RGPD (interés legítimo en la seguridad del servicio) y art. 6.1.c en relación con el art. 32 RGPD para los registros de seguridad. |

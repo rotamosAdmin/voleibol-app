@@ -1,12 +1,14 @@
 import { randomBytes } from 'node:crypto'
+import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
 
 export type TipoTokenCredencial = 'recuperacion' | 'invitacion'
 
-const DURACION_MS: Record<TipoTokenCredencial, number> = {
+const DURACION_MS: Record<TipoTokenCredencial | 'cambio_email', number> = {
   recuperacion: 60 * 60 * 1000,
   invitacion: 7 * 24 * 60 * 60 * 1000,
+  cambio_email: 24 * 60 * 60 * 1000,
 }
 
 // Genera un token de un solo uso (recuperación de contraseña o invitación),
@@ -45,4 +47,66 @@ export async function consumirToken(token: string, tipo: TipoTokenCredencial): P
     )
     return rows[0]?.usuario_id ?? null
   })
+}
+
+/**
+ * Token de cambio de email (feature #675): como `crearToken`, pero guarda el
+ * email nuevo en el propio token — no se aplica a `usuarios` hasta que se
+ * confirma. Anula antes los cambios pendientes de la misma cuenta, para que
+ * solo valga el último enlace enviado.
+ */
+export async function crearTokenCambioEmail(usuarioId: string, emailNuevo: string): Promise<string> {
+  const token = randomBytes(32).toString('hex')
+  const expiraEn = new Date(Date.now() + DURACION_MS.cambio_email)
+
+  await conTransaccionSistema(async (client) => {
+    await client.query(
+      `update tokens_credencial set usado_en = now()
+        where usuario_id = $1 and tipo = 'cambio_email' and usado_en is null`,
+      [usuarioId]
+    )
+    await client.query(
+      `insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en, email_nuevo)
+       values ($1, 'cambio_email', $2, $3, $4)`,
+      [usuarioId, hashToken(token), expiraEn, emailNuevo]
+    )
+  })
+
+  return token
+}
+
+/** Email pendiente de confirmar de una cuenta (feature #675), o null si no hay ninguno vigente. */
+export async function emailPendienteDeConfirmar(usuarioId: string): Promise<string | null> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ email_nuevo: string }>(
+      `select email_nuevo from tokens_credencial
+        where usuario_id = $1 and tipo = 'cambio_email' and usado_en is null and expira_en > now()
+        order by creado_en desc limit 1`,
+      [usuarioId]
+    )
+    return rows[0]?.email_nuevo ?? null
+  })
+}
+
+/**
+ * Consume un token de cambio de email con la misma garantía que
+ * `consumirToken` (un solo uso, también ante dos consumos concurrentes).
+ * Recibe el cliente de la transacción que aplica el cambio: si aplicarlo
+ * falla (email ya usado por otra cuenta), el token no queda gastado.
+ */
+export async function consumirTokenCambioEmail(
+  client: PoolClient,
+  token: string
+): Promise<{ usuarioId: string; emailNuevo: string } | null> {
+  const { rows } = await client.query<{ usuario_id: string; email_nuevo: string }>(
+    `update tokens_credencial
+        set usado_en = now()
+      where token_hash = $1
+        and tipo = 'cambio_email'
+        and usado_en is null
+        and expira_en > now()
+      returning usuario_id, email_nuevo`,
+    [hashToken(token)]
+  )
+  return rows[0] ? { usuarioId: rows[0].usuario_id, emailNuevo: rows[0].email_nuevo } : null
 }

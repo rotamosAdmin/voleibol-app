@@ -1,7 +1,9 @@
 import { exigirPermiso } from '@/lib/auth/permisos'
-import PestanaPendiente from '../PestanaPendiente'
+import { obtenerDatosAjustesAdministrador } from './datos'
+import PestanaAdministrador from './PestanaAdministrador'
 
 export default async function PaginaAjustesAdministrador() {
-  await exigirPermiso('gestionarClub')
-  return <PestanaPendiente id="administrador" />
+  const identidad = await exigirPermiso('gestionarClub')
+  const datos = await obtenerDatosAjustesAdministrador(identidad.usuarioId)
+  return <PestanaAdministrador propia={datos.propia} equipo={datos.equipo} />
 }

@@ -91,8 +91,13 @@ residual es el que queda **cuando se cierre** la medida prevista.
   (`sesiones_autenticacion`):
   - cookie `httpOnly`, `secure` en Producción y `sameSite=lax`;
   - caducidad de 30 días.
-- Tokens de invitación (7 días) y de recuperación (1 hora) guardados como
-  hash y de un solo uso (`tokens_credencial`).
+- Tokens de invitación (7 días), de recuperación (1 hora) y de cambio de
+  email (24 horas, #675) guardados como hash y de un solo uso
+  (`tokens_credencial`).
+- El email de acceso de la cuenta propia solo cambia tras confirmarlo desde
+  la dirección nueva, y se avisa a la anterior (#675): quien tenga una
+  sesión abierta ajena no puede desviar la recuperación de contraseña a su
+  propio correo sin acceso a él.
 - Una cuenta sin ningún email recupera el acceso con una contraseña
   temporal aleatoria que genera el club (solo quien gestiona personas), se
   muestra una sola vez y hay que cambiar en el primer acceso (#646) — nunca

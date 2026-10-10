@@ -1,0 +1,350 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import nodemailer from 'nodemailer'
+import { guardarDatosAdministrador, enviarEnlaceCambioContrasena } from '@/app/admin/ajustes/administrador/actions'
+import { obtenerDatosAjustesAdministrador } from '@/app/admin/ajustes/administrador/datos'
+import { confirmarCambioEmail, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
+import { crearToken } from '@/lib/auth/tokens'
+import { hashContrasena } from '@/lib/auth/contrasena'
+import { crearSesion } from '@/lib/auth/sesion'
+import { almacenCookiePeticion } from '../setup/mockNextHeaders'
+import { construirCookieSesion, accionComo } from '../setup/peticionComo'
+import { crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+
+// Feature #675 (Ajustes › Administrador) contra la BD local real: datos de
+// la cuenta propia, cambio verificado de email, enlace de cambio de
+// contraseña y el equipo de administración con sus privilegios. Cada test
+// crea sus propias cuentas (nunca toca las de USUARIOS_PRUEBA, que otros
+// ficheros usan para iniciar sesión) y las registra para borrarlas.
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
+vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn() } }))
+vi.mock('@/lib/origenPeticion', () => ({
+  origenActual: async () => 'https://club.test',
+  ipYUserAgentActuales: async () => ({ ip: 'ip-prueba-675', userAgent: 'Navegador de prueba' }),
+}))
+
+const sendMail = vi.fn().mockResolvedValue(undefined)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as unknown as ReturnType<typeof nodemailer.createTransport>)
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+beforeEach(() => {
+  sendMail.mockClear()
+})
+
+type Rol = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador'
+
+async function crearCuenta(
+  opciones: { rol?: Rol; contrasena?: boolean; google?: boolean; email?: string | null } = {}
+): Promise<{ usuarioId: string; personaId: string; email: string | null }> {
+  const email = opciones.email === undefined ? `admin-675-${randomUUID()}@test.local` : opciones.email
+  const usuarioId = limpieza.usuario(
+    await crearPerfilDePrueba(email ?? `sin-email-${randomUUID()}@test.local`, { rol: opciones.rol ?? 'admin' })
+  )
+  const personaId = await conTransaccionPropietario(async (client) => {
+    const { rows } = await client.query<{ persona_id: string }>(
+      `update usuarios set email = $2, password_hash = $3, google_id = $4 where id = $1 returning persona_id`,
+      [
+        usuarioId,
+        email,
+        opciones.contrasena === false ? null : hashContrasena('Correcta1234!'),
+        opciones.google ? `google-${randomUUID()}` : null,
+      ]
+    )
+    await client.query(`update personas set nombre_pila = 'Ana', primer_apellido = $2 where id = $1`, [
+      rows[0].persona_id,
+      `Prueba${randomUUID().slice(0, 8)}`,
+    ])
+    return rows[0].persona_id
+  })
+  return { usuarioId, personaId, email }
+}
+
+async function como<T>(usuarioId: string, accion: () => Promise<T>): Promise<T> {
+  const token = await crearSesion(usuarioId)
+  return almacenCookiePeticion.run(construirCookieSesion(token), accion)
+}
+
+async function leerCuenta(usuarioId: string) {
+  return conTransaccionPropietario(async (client) => {
+    const { rows } = await client.query<{
+      email: string | null
+      username: string
+      nombre_pila: string
+      primer_apellido: string
+      segundo_apellido: string | null
+    }>(
+      `select u.email, u.username, p.nombre_pila, p.primer_apellido, p.segundo_apellido
+         from usuarios u join personas p on p.id = u.persona_id where u.id = $1`,
+      [usuarioId]
+    )
+    return rows[0]
+  })
+}
+
+function tokenDelEmailA(destino: string): string {
+  const llamada = sendMail.mock.calls.find((c) => c[0].to === destino)
+  const token = /\?token=([0-9a-f]+)/.exec(llamada?.[0]?.text ?? '')?.[1]
+  if (!token) throw new Error(`No se envió ningún enlace a ${destino}`)
+  return token
+}
+
+const NOMBRE = { nombre: 'Lucía', primerApellido: 'Martín', segundoApellido: 'Gómez' }
+
+describe('guardarDatosAdministrador', () => {
+  it('guarda nombre y apellidos y la base de datos recalcula el usuario', async () => {
+    const cuenta = await crearCuenta()
+    const antes = await leerCuenta(cuenta.usuarioId)
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: cuenta.email! }))
+
+    expect(resultado).toEqual({ ok: true, emailPendiente: null })
+    const despues = await leerCuenta(cuenta.usuarioId)
+    expect(despues).toMatchObject({ nombre_pila: 'Lucía', primer_apellido: 'Martín', segundo_apellido: 'Gómez', email: cuenta.email })
+    expect(despues.username).not.toBe(antes.username)
+    expect(despues.username).toMatch(/^lucia\.margom/)
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('rechaza un nombre sin primer apellido sin tocar nada', async () => {
+    const cuenta = await crearCuenta()
+    const antes = await leerCuenta(cuenta.usuarioId)
+
+    const resultado = await como(cuenta.usuarioId, () =>
+      guardarDatosAdministrador({ ...NOMBRE, primerApellido: '  ', email: cuenta.email! })
+    )
+
+    expect(resultado).toMatchObject({ ok: false })
+    expect(await leerCuenta(cuenta.usuarioId)).toEqual(antes)
+  })
+
+  it('un correo nuevo no se aplica: queda pendiente, con enlace al nuevo y aviso al actual', async () => {
+    const cuenta = await crearCuenta()
+    const nuevo = `nuevo-675-${randomUUID()}@test.local`
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: `  ${nuevo} ` }))
+
+    expect(resultado).toEqual({ ok: true, emailPendiente: nuevo })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+    expect(sendMail).toHaveBeenCalledTimes(2)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: nuevo, subject: 'Confirma tu nuevo correo' })
+    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/confirmar-email?token=')
+    expect(sendMail.mock.calls[1][0]).toMatchObject({ to: cuenta.email, subject: 'Se ha pedido cambiar tu correo' })
+    expect(sendMail.mock.calls[1][0].text).not.toContain('token=')
+
+    const datos = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
+    expect(datos.propia.emailPendiente).toBe(nuevo)
+  })
+
+  it.each([
+    ['sin formato de correo', 'no-es-un-correo', 'Escribe un correo electrónico válido.'],
+  ])('rechaza un correo %s', async (_caso, email, error) => {
+    const cuenta = await crearCuenta()
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email }))
+
+    expect(resultado).toEqual({ ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: error })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('rechaza un correo que ya usa otra cuenta (sin distinguir mayúsculas)', async () => {
+    const cuenta = await crearCuenta()
+    const otra = await crearCuenta()
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: otra.email!.toUpperCase() }))
+
+    expect(resultado).toMatchObject({ ok: false, errorEmail: 'Ya existe otra cuenta con ese correo. Elige uno distinto.' })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('el mismo correo con otras mayúsculas no es un cambio', async () => {
+    const cuenta = await crearCuenta()
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: cuenta.email!.toUpperCase() }))
+
+    expect(resultado).toEqual({ ok: true, emailPendiente: null })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it.each(['secretaria', 'directorTecnico', 'entrenadorPrincipal'] as const)('%s no puede usarla', async (usuario) => {
+    const resultado = await accionComo(usuario, () => guardarDatosAdministrador({ ...NOMBRE, email: 'x@test.local' }))
+
+    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para cambiar estos datos.' })
+  })
+})
+
+describe('confirmarCambioEmail', () => {
+  async function pedirCambio(usuarioId: string): Promise<{ nuevo: string; token: string }> {
+    const nuevo = `nuevo-675-${randomUUID()}@test.local`
+    sendMail.mockClear()
+    await como(usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: nuevo }))
+    return { nuevo, token: tokenDelEmailA(nuevo) }
+  }
+
+  it('aplica el correo nuevo, mantiene la cuenta de Google y el enlace no vuelve a servir', async () => {
+    const cuenta = await crearCuenta({ google: true })
+    const { nuevo, token } = await pedirCambio(cuenta.usuarioId)
+    const googleAntes = await conTransaccionPropietario(async (c) => (await c.query('select google_id from usuarios where id = $1', [cuenta.usuarioId])).rows[0].google_id)
+
+    expect(await confirmarCambioEmail(token)).toEqual({ ok: true })
+
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(nuevo)
+    const googleDespues = await conTransaccionPropietario(async (c) => (await c.query('select google_id from usuarios where id = $1', [cuenta.usuarioId])).rows[0].google_id)
+    expect(googleDespues).toBe(googleAntes)
+    expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    const datos = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
+    expect(datos.propia.emailPendiente).toBeNull()
+  })
+
+  it('pedir otro cambio anula el enlace anterior', async () => {
+    const cuenta = await crearCuenta()
+    const primero = await pedirCambio(cuenta.usuarioId)
+    const segundo = await pedirCambio(cuenta.usuarioId)
+
+    expect(await confirmarCambioEmail(primero.token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect(await confirmarCambioEmail(segundo.token)).toEqual({ ok: true })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(segundo.nuevo)
+  })
+
+  it('un enlace caducado no sirve', async () => {
+    const cuenta = await crearCuenta()
+    const { token } = await pedirCambio(cuenta.usuarioId)
+    await conTransaccionPropietario((c) =>
+      c.query(`update tokens_credencial set expira_en = now() - interval '1 minute' where usuario_id = $1 and tipo = 'cambio_email'`, [cuenta.usuarioId])
+    )
+
+    expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+  })
+
+  it('un token de recuperación no sirve para cambiar el correo', async () => {
+    const cuenta = await crearCuenta()
+    const token = await crearToken(cuenta.usuarioId, 'recuperacion')
+
+    expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect(await confirmarCambioEmail('')).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+  })
+
+  it('una cuenta desactivada no cambia de correo', async () => {
+    const cuenta = await crearCuenta()
+    const { token } = await pedirCambio(cuenta.usuarioId)
+    await conTransaccionPropietario((c) => c.query('update usuarios set activo = false where id = $1', [cuenta.usuarioId]))
+
+    expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+  })
+
+  it('si otra cuenta ha cogido el correo entretanto, no se aplica', async () => {
+    const cuenta = await crearCuenta()
+    const { nuevo, token } = await pedirCambio(cuenta.usuarioId)
+    await crearCuenta({ email: nuevo })
+
+    expect(await confirmarCambioEmail(token)).toEqual({
+      ok: false,
+      error: 'Ese correo ya lo usa otra cuenta. Vuelve a pedir el cambio con otro distinto.',
+    })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+  })
+
+  it('la base de datos exige el email nuevo solo en los tokens de cambio de email', async () => {
+    const cuenta = await crearCuenta()
+    await expect(
+      conTransaccionPropietario((c) =>
+        c.query(`insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, 'cambio_email', $2, now())`, [
+          cuenta.usuarioId,
+          randomUUID(),
+        ])
+      )
+    ).rejects.toThrow(/tokens_credencial_email_nuevo_chk/)
+    await expect(
+      conTransaccionPropietario((c) =>
+        c.query(
+          `insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en, email_nuevo) values ($1, 'recuperacion', $2, now(), 'x@test.local')`,
+          [cuenta.usuarioId, randomUUID()]
+        )
+      )
+    ).rejects.toThrow(/tokens_credencial_email_nuevo_chk/)
+  })
+})
+
+describe('enviarEnlaceCambioContrasena', () => {
+  it('con contraseña, envía el enlace de recuperación a su correo', async () => {
+    const cuenta = await crearCuenta()
+
+    expect(await como(cuenta.usuarioId, () => enviarEnlaceCambioContrasena())).toEqual({ ok: true })
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0].to).toBe(cuenta.email)
+    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/restablecer-contrasena?token=')
+  })
+
+  it('con solo Google no hay contraseña que cambiar', async () => {
+    const cuenta = await crearCuenta({ contrasena: false, google: true })
+
+    expect(await como(cuenta.usuarioId, () => enviarEnlaceCambioContrasena())).toEqual({
+      ok: false,
+      error: 'Tu cuenta no usa contraseña: accedes con Google.',
+    })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('una secretaria no puede usarla', async () => {
+    expect(await accionComo('secretaria', () => enviarEnlaceCambioContrasena())).toEqual({
+      ok: false,
+      error: 'No tienes permiso para cambiar estos datos.',
+    })
+  })
+})
+
+describe('obtenerDatosAjustesAdministrador', () => {
+  it('métodos de acceso reales, sin contraseñas ni tokens', async () => {
+    const cuenta = await crearCuenta({ google: true })
+
+    const { propia } = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
+
+    expect(propia).toMatchObject({
+      personaId: cuenta.personaId,
+      email: cuenta.email,
+      tieneCuenta: true,
+      tieneContrasena: true,
+      tieneGoogle: true,
+      tieneEmailRecuperacion: true,
+      roles: ['Administrador'],
+      emailPendiente: null,
+    })
+    expect(JSON.stringify(propia)).not.toMatch(/password|hash|google_id|google-|token/i)
+    expect(propia.privilegios.puede).toContain('Ajustes del club, pabellones y alertas')
+    expect(propia.privilegios.noPuede).toEqual(['Vista de entrenador', 'Contacto de los tutores de sus equipos'])
+  })
+
+  it('el equipo incluye al resto de administración, sin uno mismo ni a quien solo entrena', async () => {
+    const cuenta = await crearCuenta()
+    const secretaria = await crearCuenta({ rol: 'secretaria' })
+    const entrenador = await crearCuenta({ rol: 'entrenador' })
+    const tesoreroId = limpieza.persona(
+      await conTransaccionPropietario(async (c) => {
+        const { rows } = await c.query<{ id: string }>(
+          `insert into personas (nombre_pila, primer_apellido, club_id) values ('Tesorero', 'Prueba675', club_unico_id()) returning id`
+        )
+        await c.query(`insert into persona_roles (persona_id, rol, club_id) values ($1, 'tesorero', club_unico_id())`, [rows[0].id])
+        return rows[0].id
+      })
+    )
+
+    const { equipo } = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
+    const ids = equipo.map((p) => p.personaId)
+
+    expect(ids).not.toContain(cuenta.personaId)
+    expect(ids).not.toContain(entrenador.personaId)
+    const filaSecretaria = equipo.find((p) => p.personaId === secretaria.personaId)!
+    expect(filaSecretaria.roles).toEqual(['Secretaría'])
+    expect(filaSecretaria.privilegios.puede).toEqual(['Entrar en Administración', 'Personas: altas, datos de contacto y DNI'])
+    expect(filaSecretaria.privilegios.noPuede).toContain('Ajustes del club, pabellones y alertas')
+    const filaTesorero = equipo.find((p) => p.personaId === tesoreroId)!
+    expect(filaTesorero).toMatchObject({ tieneCuenta: false, email: null, roles: ['Tesorería'], privilegios: { puede: [] } })
+  })
+})

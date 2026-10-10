@@ -3414,7 +3414,9 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "expira_en" timestamp with time zone NOT NULL,
     "usado_en" timestamp with time zone,
-    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text"])))
+    "email_nuevo" "text",
+    CONSTRAINT "tokens_credencial_email_nuevo_chk" CHECK ((("tipo" = 'cambio_email'::"text") = ("email_nuevo" IS NOT NULL))),
+    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text", 'cambio_email'::"text"])))
 );
 
 

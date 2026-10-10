@@ -34,12 +34,14 @@ async function insertarVersion(client: PoolClient, version: number, vigenteDesde
   )
 }
 
-describe('textos_legales — versión 1 sembrada', () => {
+describe('textos_legales — versión vigente sembrada', () => {
   it('el club piloto tiene publicada la política, rellena con sus datos y sin marcadores', async () => {
     const texto = await obtenerTextoLegalVigente('privacidad')
 
     expect(texto).not.toBeNull()
-    expect(texto!.version).toBe(1)
+    // Versión 2 (feature #675, migración 675-politica-privacidad-v2).
+    expect(texto!.version).toBe(2)
+    expect(texto!.contenido).toContain('confirmación de un cambio de email de la cuenta')
     expect(texto!.contenido).toMatch(/^## Información básica sobre protección de datos/)
     expect(texto!.contenido).toContain('CIF G80696065')
     expect(texto!.contenido).toContain('Calle las Águedas, 295, 28400 Collado Villalba, Madrid')
@@ -112,12 +114,14 @@ describe('consultarTextoLegalVigente', () => {
   })
 
   it('una versión con vigencia futura todavía no cuenta', async () => {
-    const vigente = await sinConfirmar(async (client) => {
+    const { antes, despues } = await sinConfirmar(async (client) => {
+      const antes = await consultarTextoLegalVigente(client, 'privacidad')
       await insertarVersion(client, 902, '2999-01-01T00:00:00+01:00')
-      return consultarTextoLegalVigente(client, 'privacidad')
+      return { antes, despues: await consultarTextoLegalVigente(client, 'privacidad') }
     })
 
-    expect(vigente?.version).toBe(1)
+    expect(antes).not.toBeNull()
+    expect(despues?.version).toBe(antes!.version)
   })
 })
 

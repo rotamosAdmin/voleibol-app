@@ -263,6 +263,10 @@ Y, desde la feature #672 (Ajustes › Identidad): `EscudoClub`
 solo su nombre (`nombreClub`); y la `variante="bloque"` de `SegmentTabs`
 (pestañas de Ajustes, como en el mockup).
 
+Y, desde la feature #675 (Ajustes › Administrador): `LogoGoogle`
+(`components/ui/`) — logo "G" de Google, extraído de `FormularioLogin` y
+reutilizado tal cual en el método de acceso de la pestaña Administrador.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

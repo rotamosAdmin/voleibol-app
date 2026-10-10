@@ -101,7 +101,9 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   `vigente_desde`, y con los datos del club ya rellenos. Versión 1 de la
   política de privacidad publicada por migración para el club piloto, con
   la plantilla de `compliance/03` tal cual (decisión de la usuaria, ver
-  `docs/TODO.md`).
+  `docs/TODO.md`). Versión 2 (feature #675): añade al §3 la confirmación
+  de un cambio de email de la cuenta; vuelve a pedir el acuse a todos y
+  mantiene la excepción de los DPA pendientes.
 - Página pública `/privacidad` (con o sin sesión): versión vigente,
   "Última actualización · Versión N". Enlazada desde las 4 pantallas
   previas al login (`AuthLayout`), el sidebar y "Más" de Admin y
@@ -2010,8 +2012,8 @@ Incluye:
 ## Ajustes
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
-#669); Identidad (feature #672), Apariencia (feature #673) y General
-(feature #674) implementadas; Administrador, pendiente de su sub-issue.
+#669); Identidad (feature #672), Apariencia (feature #673), General
+(feature #674) y Administrador (feature #675) implementadas.
 
 - `/admin/ajustes/{identidad,apariencia,general,administrador}` (sin
   Información, que el mockup no tiene — retirada en la feature #672),
@@ -2021,7 +2023,6 @@ Incluye:
   pestaña. Entrada en el bloque "Administración" del sidebar y en
   `/admin/mas`.
 - Sin pestañas de Temporadas ni Pabellones/Canchas (tienen su módulo).
-- Cada pestaña sin implementar muestra un `EmptyState`.
 - **Identidad (feature #672):** escudo e imagen del login (subir,
   sustituir, eliminar; PNG/JPG/WEBP de hasta 10 MB, reducidos en el
   navegador y revalidados por contenido real en el servidor con `sharp`;
@@ -2074,6 +2075,26 @@ Incluye:
   cancelación" (esa regla no existe: solo se bloquea cancelar lo ya
   terminado, bugfix #146) ni "Organizaciones de competición" (son de
   Temporadas).
+- **Administrador (feature #675):** la cuenta de quien está en la
+  sesión. Nombre y apellidos editables (el usuario de acceso se recalcula
+  y se avisa de ello). El correo solo cambia tras confirmarlo: al guardar
+  uno nuevo se envía un enlace (24 h) a esa dirección y un aviso a la
+  actual; queda "Pendiente de confirmar" hasta que se pulsa "Confirmar
+  correo" en `/confirmar-email` (ruta pública; un enlace nuevo anula el
+  anterior; la cuenta de Google vinculada se mantiene). Métodos de acceso
+  reales (Google y/o contraseña) solo informativos; "Cambiar contraseña"
+  solo con contraseña local, y envía el enlace de recuperación de siempre
+  — con solo Google no hay formulario de contraseña. Nunca se muestran
+  contraseñas, hashes ni tokens. "Descartar"/"Guardar cambios" y aviso al
+  salir, como en las demás pestañas. **Equipo de administración:** el
+  resto de personas de alta con rol admin, secretaría, dirección técnica,
+  material o tesorería — no tenían ninguna pantalla en la que editarse —,
+  con el lápiz (`ModalEditarDatosPersonales`) y la llave de restablecer
+  contraseña de Personas. Pulsar una muestra su resumen en la columna
+  derecha, con lo que puede y no puede hacer (de `PERMISOS_POR_ROL`). Sin
+  cambiar roles, altas ni bajas (siguen en Personas). Una secretaria, un
+  director técnico, etc. no pueden editar sus propios datos (no entran en
+  Ajustes): "Mi cuenta" para todos los usuarios es la issue #723.
 - Código en `app/admin/ajustes/`.
 
 ---

@@ -6,6 +6,8 @@
 > con la fila del club en `clubes`. La migración que publica la versión es
 > la que copia este texto y lo rellena. **Versión 1:** migración
 > `577-textos-legales`, desde "Información básica" hasta el final.
+> **Versión 2:** migración `675-politica-privacidad-v2` (feature #675:
+> confirmación de un cambio de email entre las comunicaciones del §3).
 > Orientativo: revisar con un profesional de protección de datos antes de
 > publicarlo.
 >
@@ -37,7 +39,8 @@
 >   **Excepción consciente en la versión 1 (#577):** se publicó la plantilla
 >   tal cual, con #579 y #581 todavía abiertas y los DPA sin aceptar, por
 >   decisión de la usuaria, asumiendo que no habrá datos reales hasta que
->   estén cerradas. Ver `docs/TODO.md`.
+>   estén cerradas. Ver `docs/TODO.md`. **La versión 2 (#675) la mantiene**
+>   solo para los DPA (§5): #579 y #581 ya están cerradas.
 
 ---
 
@@ -96,7 +99,7 @@ enfermedad, basta con poner "motivos personales".
 |-----------|--------------|
 | Organizar equipos, entrenamientos, partidos y convocatorias, y registrar la asistencia. | Relación con el club (art. 6.1.b RGPD). |
 | Tramitar licencias e inscribir equipos en competiciones. | Obligación legal de la normativa deportiva (art. 6.1.c RGPD). |
-| Enviar comunicaciones de la actividad: invitación a la app, recuperación de contraseña, avisos y mensajes del entrenador. | Relación con el club (art. 6.1.b RGPD). |
+| Enviar comunicaciones de la actividad: invitación a la app, recuperación de contraseña, confirmación de un cambio de email de la cuenta, avisos y mensajes del entrenador. | Relación con el club (art. 6.1.b RGPD). |
 | Proteger las cuentas y la app frente a accesos indebidos. | Interés legítimo en la seguridad del servicio (art. 6.1.f RGPD) y deber de seguridad (art. 32 RGPD). |
 
 No enviamos publicidad ni comunicaciones comerciales.
