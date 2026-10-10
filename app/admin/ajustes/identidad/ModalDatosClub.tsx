@@ -1,25 +1,27 @@
 'use client'
 
 import { useState } from 'react'
+import { Info } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import {
   CAMPOS_OBLIGATORIOS,
+  ETIQUETA_CAMPO_IDENTIDAD,
   LONGITUD_MAXIMA,
   LONGITUD_MAXIMA_ENLACE_RED,
   validarIdentidadClub,
   type CampoIdentidadClub,
   type DatosIdentidadClub,
 } from '@/lib/identidadClub'
+import { avisoNombreCortoNoEncaja } from '@/lib/partirNombreClub'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 
 type Definicion = {
   campo: CampoIdentidadClub
-  etiqueta: string
   tipo?: 'text' | 'email' | 'tel' | 'date' | 'url'
   ayuda?: string
   autoComplete?: string
@@ -29,39 +31,38 @@ const SECCIONES: { titulo: string; campos: Definicion[] }[] = [
   {
     titulo: 'Nombre',
     campos: [
-      { campo: 'nombre', etiqueta: 'Nombre oficial', autoComplete: 'organization' },
+      { campo: 'nombre', autoComplete: 'organization' },
       {
         campo: 'nombreCorto',
-        etiqueta: 'Nombre corto',
         ayuda: 'Se muestra en grande en la cabecera y en el login; el resto del nombre oficial, encima en pequeño.',
       },
-      { campo: 'subtitulo', etiqueta: 'Subtítulo', ayuda: 'Por ejemplo, "Club de Voleibol".' },
+      { campo: 'subtitulo', ayuda: 'Por ejemplo, "Club de Voleibol".' },
     ],
   },
   {
     titulo: 'Contacto',
     campos: [
-      { campo: 'ciudad', etiqueta: 'Ciudad', ayuda: 'Por ejemplo, "Collado Villalba, Madrid".' },
-      { campo: 'emailContacto', etiqueta: 'Email de contacto', tipo: 'email', autoComplete: 'email' },
-      { campo: 'telefono', etiqueta: 'Teléfono', tipo: 'tel', autoComplete: 'tel' },
-      { campo: 'web', etiqueta: 'Web', tipo: 'url', ayuda: 'Por ejemplo, www.miclub.es' },
+      { campo: 'ciudad', ayuda: 'Por ejemplo, "Collado Villalba, Madrid".' },
+      { campo: 'emailContacto', tipo: 'email', autoComplete: 'email' },
+      { campo: 'telefono', tipo: 'tel', autoComplete: 'tel' },
+      { campo: 'web', tipo: 'url', ayuda: 'Por ejemplo, www.miclub.es' },
     ],
   },
   {
     titulo: 'Datos de registro',
     campos: [
-      { campo: 'cif', etiqueta: 'CIF' },
-      { campo: 'numeroRegistro', etiqueta: 'Nº de registro' },
-      { campo: 'fechaConstitucion', etiqueta: 'Fecha de constitución', tipo: 'date' },
+      { campo: 'cif' },
+      { campo: 'numeroRegistro' },
+      { campo: 'fechaConstitucion', tipo: 'date' },
     ],
   },
   {
     titulo: 'Redes sociales',
     campos: [
-      { campo: 'redInstagram', etiqueta: 'Instagram', ayuda: 'Usuario o enlace al perfil.' },
-      { campo: 'redX', etiqueta: 'X', ayuda: 'Usuario o enlace al perfil.' },
-      { campo: 'redFacebook', etiqueta: 'Facebook', ayuda: 'Usuario o enlace a la página.' },
-      { campo: 'redYoutube', etiqueta: 'YouTube', ayuda: 'Usuario o enlace al canal.' },
+      { campo: 'redInstagram', ayuda: 'Usuario o enlace al perfil.' },
+      { campo: 'redX', ayuda: 'Usuario o enlace al perfil.' },
+      { campo: 'redFacebook', ayuda: 'Usuario o enlace a la página.' },
+      { campo: 'redYoutube', ayuda: 'Usuario o enlace al canal.' },
     ],
   },
 ]
@@ -109,7 +110,8 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
     onAplicar(resultado.datos)
   }
 
-  function campo({ campo, etiqueta, tipo = 'text', ayuda, autoComplete }: Definicion) {
+  function campo({ campo, tipo = 'text', ayuda, autoComplete }: Definicion) {
+    const etiqueta = ETIQUETA_CAMPO_IDENTIDAD[campo]
     const id = `club-${campo}`
     const obligatorio = CAMPOS_OBLIGATORIOS.includes(campo)
     const error = errores[campo]
@@ -136,6 +138,8 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
   }
 
   const errorDescripcion = errores.descripcion
+  // Issue #725: aviso en vivo, no error — se puede aplicar igual.
+  const avisoNombre = avisoNombreCortoNoEncaja(borrador.nombre, borrador.nombreCorto)
 
   return (
     <Modal titulo="Datos del club" onCerrar={onCerrar} ancho="lg">
@@ -147,9 +151,15 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
               {seccion.titulo}
             </legend>
             {seccion.campos.map(campo)}
+            {seccion.titulo === 'Nombre' && avisoNombre && (
+              <p role="status" className="flex items-start gap-2 rounded-lg bg-competicion/15 px-3 py-2 text-sm font-body text-ink">
+                <Info size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden="true" />
+                {avisoNombre}
+              </p>
+            )}
             {seccion.titulo === 'Contacto' && (
               <FormField
-                label="Descripción"
+                label={ETIQUETA_CAMPO_IDENTIDAD.descripcion}
                 htmlFor="club-descripcion"
                 error={errorDescripcion}
                 helper={`${borrador.descripcion.length}/${LONGITUD_MAXIMA.descripcion}`}

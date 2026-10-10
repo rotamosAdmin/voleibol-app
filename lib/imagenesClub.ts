@@ -22,16 +22,20 @@ export type ImagenProcesada = { contenido: Buffer; tipo: 'image/png' | 'image/jp
  * Valida el contenido real de una imagen y la vuelve a codificar (sin
  * metadatos EXIF, con la orientación aplicada y como mucho del lado de su
  * tipo). Re-codificarla también descarta cualquier contenido ajeno a la
- * imagen que viajara en el archivo.
+ * imagen que viajara en el archivo. `tamanoMaximoKB`: por defecto el del
+ * formulario (cabe en el límite de 1 MB de las Server Actions); la
+ * importación de configuración (issue #725) llega por una ruta y admite
+ * más, porque una imagen exportada por la propia app puede pasar de 450 KB.
  */
 export async function procesarImagenClub(
   archivo: Blob,
-  tipo: TipoImagenClub
+  tipo: TipoImagenClub,
+  tamanoMaximoKB: number = TAMANO_MAXIMO_REDUCIDA_KB
 ): Promise<{ ok: true; imagen: ImagenProcesada } | { ok: false; error: string }> {
   const etiqueta = CONFIGURACION_IMAGEN[tipo].etiqueta
   if (archivo.size === 0) return { ok: false, error: `${etiqueta}: el archivo está vacío.` }
-  if (archivo.size > TAMANO_MAXIMO_REDUCIDA_KB * 1024) {
-    return { ok: false, error: `${etiqueta}: el archivo supera el máximo de ${TAMANO_MAXIMO_REDUCIDA_KB} KB.` }
+  if (archivo.size > tamanoMaximoKB * 1024) {
+    return { ok: false, error: `${etiqueta}: el archivo supera el máximo de ${tamanoMaximoKB} KB.` }
   }
 
   const imagen = await recodificarImagenClub(Buffer.from(await archivo.arrayBuffer()), tipo)

@@ -16,3 +16,20 @@ export function partirNombreClub(nombre: string, nombreCorto: string): { generic
     propio,
   }
 }
+
+/**
+ * Aviso cuando el nombre oficial no termina en el nombre corto (issue
+ * #725): la cabecera y el login muestran entonces solo el nombre corto, sin
+ * línea pequeña — fácil de no ver al cambiar solo uno de los dos (p. ej. un
+ * club nuevo con el nombre corto del anterior). `null` si encajan, si falta
+ * alguno o si son el mismo (nombre corto = nombre entero, a propósito).
+ * Solo avisa: un club puede querer un nombre corto que no sea el final del
+ * oficial.
+ */
+export function avisoNombreCortoNoEncaja(nombre: string | null, nombreCorto: string | null): string | null {
+  const oficial = (nombre ?? '').trim().replace(/\s+/g, ' ')
+  const corto = (nombreCorto ?? '').trim().replace(/\s+/g, ' ')
+  if (!oficial || !corto || oficial.toLowerCase() === corto.toLowerCase()) return null
+  if (partirNombreClub(oficial, corto).generico !== '') return null
+  return `La cabecera mostrará solo «${corto}», sin la línea pequeña, porque el nombre oficial no termina en el nombre corto. Si no es lo que quieres, cambia el nombre corto por el final del nombre oficial.`
+}

@@ -2053,7 +2053,20 @@ Incluye:
   mano. Sin personas, cuentas, credenciales, datos operativos ni datos del
   responsable del tratamiento. Solo `gestionarClub` (comprobado en
   servidor). Formato en `docs/ARCHITECTURE.md` §"Exportación de
-  configuración portable". La importación es la issue #725.
+  configuración portable".
+- **Importar configuración (issue #725):** botón "Importar configuración"
+  junto a "Exportar" (deshabilitado con cambios sin guardar). Carga un
+  fichero exportado por otra instalación: valida formato y versión del
+  esquema, y cada valor con las mismas reglas que el guardado manual de
+  Identidad, Apariencia y General; muestra en un modal lo que cambiaría
+  (antes → después) y solo aplica tras confirmar, todo o nada. Las imágenes
+  incrustadas se recodifican con `sharp` antes de subirse; una que no venga
+  (`null` o `incluida: false`) conserva la actual (con aviso en el segundo
+  caso). Si el nombre oficial no termina en el nombre corto, avisa de que
+  la cabecera mostrará solo el nombre corto (también en vivo al editar los
+  datos del club). Nunca crea usuarios, personas ni datos operativos. Solo
+  `gestionarClub` (comprobado en servidor, `POST
+  /api/club/importar-configuracion`).
 - **Apariencia (feature #673):** siete colores editables — primario
   (`club`), secundario (`competicion`), acento (`ink`, texto principal),
   fondo (`marfil`), tarjetas (`surface`), texto secundario y bordes

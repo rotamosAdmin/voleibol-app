@@ -848,12 +848,26 @@ Mockup `public/Mocks/adjustments/Identidad_Desktop.png`. Una sola tarjeta
   fecha de compilación, entorno y base de datos. Sin "Última versión" ni
   "Todo correcto" (no hay fuente que lo respalde); "Información del
   sistema" no se implementa (#676, no planificada).
-* **Exportar configuración** (feature #677, `BloqueExportarConfiguracion`):
-  franja bajo las tres columnas, separada por un borde superior, como en el
-  mockup: `Info` + texto en una caja `bg-club/5` (radio 8 px, sin borde) y
-  `SecondaryButton` "Exportar configuración" (`Download`). Con cambios
-  pendientes, el texto avisa de que se exporta lo guardado. Error en
-  `text-danger` debajo.
+* **Exportar / Importar configuración** (feature #677 e issue #725,
+  `BloqueConfiguracionPortable`): franja bajo las tres columnas, separada
+  por un borde superior, como en el mockup: `Info` + texto en una caja
+  `bg-club/5` (radio 8 px, sin borde) y los `SecondaryButton` "Importar
+  configuración" (`Upload`, no está en el mockup: va a la izquierda del de
+  exportar, mismo estilo) y "Exportar configuración" (`Download`). Con
+  cambios pendientes, el texto avisa de que se exporta lo guardado y de que
+  para importar hay que guardarlos o descartarlos (importar, deshabilitado).
+  Error en `text-danger` y resultado de la importación en `text-success`
+  (avisos en `text-text-secondary`) debajo.
+  `ModalImportarConfiguracion` (`Modal` `ancho="lg"`): nombre del archivo;
+  cambios agrupados por pestaña (rótulo Oswald `text-xs` en mayúsculas) en
+  filas separadas por `border-line` — campo a la izquierda, "antes → después"
+  (el después en `text-ink`; los colores con su muestra de 14 px); avisos
+  en caja `bg-competicion/15` con `Info`; "Cancelar" + `PrimaryButton`
+  "Aplicar configuración" (`Upload`). Fichero no válido: errores en
+  `text-danger` (`role="alert"`) y solo "Cerrar".
+  El mismo aviso de nombre corto que no encaja con el oficial aparece en
+  `ModalDatosClub`, bajo los campos de "Nombre", con la misma caja
+  `bg-competicion/15` + `Info` (aviso, no error: "Aplicar" sigue activo).
 * **Pie** (bajo la franja de exportar, sin borde propio): `Info` + "Los cambios no se aplicarán hasta que los guardes."
   ("Tienes cambios sin guardar." en `text-ink` mientras los haya), el
   resultado del guardado (`text-success`/`text-danger`) y `SecondaryButton`

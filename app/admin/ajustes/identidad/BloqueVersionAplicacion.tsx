@@ -19,7 +19,7 @@ function formatearFechaHora(iso: string): string {
  * mockup se omiten "Última versión" y "Todo correcto": no hay ninguna
  * fuente que permita afirmarlos. "Información del sistema" no se
  * implementa (#676, no planificada); "Exportar configuración" (#677) va en
- * el pie de la pestaña (BloqueExportarConfiguracion).
+ * el pie de la pestaña (BloqueConfiguracionPortable).
  */
 export default function BloqueVersionAplicacion({ version }: { version: VersionAplicacion }) {
   const filas: [string, string][] = [
