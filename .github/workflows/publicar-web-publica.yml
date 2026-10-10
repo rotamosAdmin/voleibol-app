@@ -22,7 +22,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/[[]club[]]/**'
+      # Las páginas de app/[club]/. Sin corchetes: en los filtros de GitHub
+      # solo admiten letras y números, y un patrón no válido invalida el
+      # workflow entero (falla en cada push, de cualquier rama).
+      - 'app/*club*/**'
       - 'app/layout.publica.tsx'
       - 'app/not-found.publica.tsx'
       - 'app/globals.css'
