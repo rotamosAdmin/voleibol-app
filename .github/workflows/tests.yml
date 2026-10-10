@@ -1,10 +1,26 @@
 name: Tests
 
+# Techdebt #734: los cambios que solo tocan documentación no lanzan la suite
+# (ni en el PR ni en main). Ningún test ni la app leen estos ficheros en
+# ejecución — las rutas cuentan desde la raíz del repo, así que
+# `compliance/**` no incluye `lib/compliance/` (código). Revisar esta lista
+# si algún día la app o un test empieza a leer un `.md`.
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'compliance/**'
+      - 'public/Mocks/**'
+      - '**/*.md'
+  # Misma lista que en pull_request: mantener ambas iguales.
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'compliance/**'
+      - 'public/Mocks/**'
+      - '**/*.md'
 
 # Si llega un nuevo commit al mismo PR mientras los tests anteriores
 # siguen ejecutándose, cancela la ejecución anterior.
@@ -13,6 +29,77 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  # ============================================================
+  # ¿Hace falta repetir la suite en main? (techdebt #734)
+  #
+  # Solo en push a main. Cada PR ya se prueba sobre su commit de merge
+  # con el main de ese momento (refs/pull/<n>/merge). Si main no ha
+  # cambiado desde entonces, el squash commit tiene exactamente el
+  # mismo árbol (`HEAD^{tree}`) que ese commit de merge: repetir la
+  # suite no aporta nada. Solo hay código sin probar cuando entra otro
+  # PR en main entre los tests de un PR y su merge — entonces el árbol
+  # difiere y se ejecuta la suite completa.
+  #
+  # El árbol probado lo guarda el propio PR (artefacto `arbol-probado`
+  # del job de componentes). Ante cualquier duda — commit sin PR, PR
+  # sin ejecución en verde para su último commit, artefacto borrado
+  # por limpiar-actions.yml, error de la API — se ejecuta la suite:
+  # esta comprobación solo puede ahorrar una ejecución, nunca saltarse
+  # una necesaria.
+  # ============================================================
+  decidir:
+    name: ¿Árbol ya probado en el PR?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      ejecutar: ${{ steps.comparar.outputs.ejecutar }}
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Comparar con el árbol probado en el PR
+        id: comparar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          ejecutar() {
+            echo "$1 → se ejecuta la suite completa."
+            echo "ejecutar=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          arbol_actual=$(git rev-parse 'HEAD^{tree}') || ejecutar "No se ha podido leer el árbol del commit"
+
+          pr=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty') || ejecutar "Error al buscar el PR del commit"
+          [ -n "$pr" ] || ejecutar "El commit no viene de un PR"
+
+          cabeza=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.sha') || ejecutar "Error al leer el PR #$pr"
+
+          ejecuciones=$(gh api "repos/$REPO/actions/workflows/tests.yml/runs?event=pull_request&status=success&head_sha=$cabeza&per_page=10" \
+            --jq '.workflow_runs[].id') || ejecutar "Error al buscar las ejecuciones del PR #$pr"
+          [ -n "$ejecuciones" ] || ejecutar "El último commit del PR #$pr no tiene tests en verde"
+
+          con_artefacto=no
+          for id in $ejecuciones; do
+            rm -rf arbol-probado
+            gh run download "$id" -R "$REPO" -n arbol-probado -D arbol-probado 2>/dev/null || continue
+            con_artefacto=si
+            if [ "$(cat arbol-probado/arbol.txt)" = "$arbol_actual" ]; then
+              echo "Árbol $arbol_actual ya probado en verde en el PR #$pr (ejecución $id) → no se repite la suite."
+              echo "ejecutar=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          [ "$con_artefacto" = si ] || ejecutar "Las ejecuciones en verde del PR #$pr no guardaron el árbol probado (anteriores a #734 o borradas)"
+          ejecutar "El árbol $arbol_actual no coincide con ninguno probado en el PR #$pr (main cambió entre sus tests y el merge)"
 
   # ============================================================
   # Tests de componentes
@@ -25,11 +112,30 @@ jobs:
   # ============================================================
   componentes:
     name: Tests de componentes
+    needs: decidir
+    # `decidir` solo corre en push: en un PR queda "skipped" y hay que
+    # ejecutar igual (`!cancelled()` evita que el skip arrastre a este job).
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
+
+      - name: Guardar el árbol probado (techdebt #734)
+        # En un PR el checkout es refs/pull/<n>/merge: el código tal como
+        # quedaría en main. `decidir` lo compara tras el squash. Solo vale
+        # si la ejecución entera termina en verde (lo comprueba `decidir`).
+        if: github.event_name == 'pull_request'
+        run: git rev-parse 'HEAD^{tree}' > arbol.txt
+
+      - name: Subir el árbol probado
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: arbol-probado
+          path: arbol.txt
+          retention-days: 30
 
       - name: Instalar Node
         uses: actions/setup-node@v7
@@ -53,6 +159,8 @@ jobs:
   # ============================================================
   integracion:
     name: Tests de integración
+    needs: decidir
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
 
     steps:

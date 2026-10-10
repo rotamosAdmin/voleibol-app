@@ -263,7 +263,7 @@ voleibol-app/
 │   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría (excluido de la documentación del proyecto, ver CLAUDE.md)
 ├── .github/
 │   └── workflows/
-│       └── tests.yml               # Integración continua: levanta Supabase local y ejecuta la suite completa de tests.
+│       └── tests.yml               # Integración continua: levanta Supabase local y ejecuta la suite completa de tests (en main, solo si el PR no probó ya ese mismo árbol — techdebt #734).
 └── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
 ```
 
@@ -447,7 +447,10 @@ criterio de cuándo usar cada uno.
 ## Integración continua (CI)
 
 `.github/workflows/tests.yml` (issue #66) ejecuta en GitHub Actions, en cada
-`push` y `pull_request` contra `main`: descarga el código
+`pull_request` contra `main` y en cada `push` a `main` que no repita
+exactamente lo ya probado en el PR (techdebt #734: job `decidir` y artefacto
+`arbol-probado`; ningún disparo si el cambio solo toca documentación — ver
+`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"): descarga el código
 (`actions/checkout@v7`), instala **Node 24** (`actions/setup-node@v7`
 — imprescindible: con Node 20 o inferior, `createClient()` de
 `@supabase/supabase-js` falla con "Node.js detected but native WebSocket not

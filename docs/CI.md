@@ -183,6 +183,43 @@ version:
 
 ---
 
+## Cuándo se ejecuta la suite en GitHub Actions (techdebt #734)
+
+El repo es privado: Actions tiene un cupo gratuito de 2.000 min/mes y, con
+el límite de gasto en 0 $, al agotarse GitHub deja de ejecutar workflows.
+Antes de la #734, `tests.yml` corría la suite completa (~6 min) dos veces
+por PR: en el PR y otra vez tras el squash en `main`. A 10 de octubre de
+2026 llevaba 834 min, con una proyección de ~2.500 al mes.
+
+Ahora:
+
+- **PR**: suite completa, como siempre. El job de componentes sube el
+  artefacto `arbol-probado` con el árbol (`HEAD^{tree}`) del commit
+  probado, que en un PR es `refs/pull/<n>/merge` (el código tal como
+  quedaría en `main`).
+- **Push a `main`**: el job `decidir` busca el PR del commit, sus
+  ejecuciones en verde para su último commit y compara su
+  `arbol-probado` con el árbol del squash. Si coincide (`main` no cambió
+  entre los tests del PR y el merge), no repite la suite y termina en
+  segundos. Si no coincide (entró otro PR entretanto), ejecuta la suite
+  completa. Ante cualquier duda (commit sin PR, PR sin ejecución en
+  verde, artefacto borrado por `limpiar-actions.yml`, error de la API),
+  también ejecuta la suite completa.
+- **Solo documentación** (`paths-ignore`: `docs/**`, `compliance/**`,
+  `public/Mocks/**`, `**/*.md`): ni el PR ni `main` lanzan la suite.
+  Ningún test ni la app leen esos ficheros en ejecución. Si algún día la
+  app o un test empieza a leer un `.md`, hay que sacarlo de la lista.
+  `compliance/**` se cuenta desde la raíz: no incluye `lib/compliance/`.
+
+Que el árbol del squash sea el mismo que el del commit de merge probado se
+comprobó con los 5 últimos PR antes de la #734 (`git merge-tree
+--write-tree <main anterior> <cabeza del PR>` = árbol del squash).
+
+No se usa la regla de protección "Require branches to be up to date
+before merging": no está disponible en repos privados con GitHub Free.
+
+---
+
 ## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)
 
 `supabase start` descarga ~9 imágenes (`ghcr.io/supabase/*`) a la vez, y el
