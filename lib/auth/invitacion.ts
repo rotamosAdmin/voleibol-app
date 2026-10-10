@@ -1,6 +1,7 @@
 import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerColoresEmail, type ColoresEmail } from '@/lib/email/coloresEmail'
 import { extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { crearToken } from './tokens'
 
@@ -34,7 +35,8 @@ export async function enviarInvitacion(
   const enlace = `${await origenActual()}/aceptar-invitacion?token=${token}`
   const rolTexto = ROL_TEXTO[rol]
   const club = await obtenerClubActual()
-  const privacidad = await informacionBasicaPrivacidad()
+  const colores = await obtenerColoresEmail()
+  const privacidad = await informacionBasicaPrivacidad(colores)
 
   await crearTransportador().sendMail({
     from: remitente(club.nombre),
@@ -42,12 +44,12 @@ export async function enviarInvitacion(
     subject: `Te han invitado a Gestión ${club.nombre}`,
     text: `Hola ${nombre},\n\nTe han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):\n\n${enlace}\n\n${privacidad.text}Si no esperabas este email, ignóralo.`,
     html: `
-      <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-        <h2 style="color:#1E5B25; margin:0 0 16px; font-size:18px;">Te han invitado a Gestión ${club.nombre}</h2>
+      <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Te han invitado a Gestión ${club.nombre}</h2>
         <p style="margin:0 0 16px; font-size:14px;">Hola ${nombre}, te han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):</p>
-        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:#1E5B25;">${enlace}</a></p>
+        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
         ${privacidad.html}
-        <p style="margin:0; font-size:13px; color:#666;">Si no esperabas este email, ignóralo.</p>
+        <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si no esperabas este email, ignóralo.</p>
       </div>
     `,
   })
@@ -60,7 +62,7 @@ export async function enviarInvitacion(
  * (`extraerPrimeraCapa`), no de una copia en este archivo. Si el club aún no
  * tiene política publicada, el email sale sin el bloque, como antes.
  */
-async function informacionBasicaPrivacidad(): Promise<{ text: string; html: string }> {
+async function informacionBasicaPrivacidad(colores: ColoresEmail): Promise<{ text: string; html: string }> {
   const texto = await obtenerTextoLegalVigente('privacidad')
   if (!texto) return { text: '', html: '' }
 
@@ -73,8 +75,8 @@ async function informacionBasicaPrivacidad(): Promise<{ text: string; html: stri
       filas.map((fila) => `${fila.etiqueta}: ${fila.valor}`).join('\n') +
       `\n\nMás información: ${enlace}\n\n`,
     html: `
-        <h3 style="margin:24px 0 8px; font-size:14px; color:#1c2a1e;">Información básica sobre protección de datos</h3>
-        <table style="border-collapse:collapse; margin:0 0 8px; font-size:12px; color:#1c2a1e;">
+        <h3 style="margin:24px 0 8px; font-size:14px; color:${colores.texto};">Información básica sobre protección de datos</h3>
+        <table style="border-collapse:collapse; margin:0 0 8px; font-size:12px; color:${colores.texto};">
           ${filas
             .map(
               (fila) =>
@@ -82,6 +84,6 @@ async function informacionBasicaPrivacidad(): Promise<{ text: string; html: stri
             )
             .join('')}
         </table>
-        <p style="margin:0 0 16px; font-size:12px;">Más información en la <a href="${enlace}" style="color:#1E5B25;">política de privacidad</a>.</p>`,
+        <p style="margin:0 0 16px; font-size:12px;">Más información en la <a href="${enlace}" style="color:${colores.primario};">política de privacidad</a>.</p>`,
   }
 }

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import {
   notificarIncidencia,
@@ -131,6 +132,10 @@ describe('notificarIncidencia', () => {
     const enviado = sendMail.mock.calls[0][0]
     expect(enviado.subject).toContain('Nueva incidencia (Red)')
     expect(enviado.html).toContain('Red rota')
+    // Feature #715: colores de la paleta del club, no fijos.
+    const colores = await obtenerColoresEmail()
+    expect(enviado.html).toContain(`color:${colores.primario};`)
+    expect(enviado.html).toContain(`color: ${colores.texto};`)
     expect(enviado.from).toContain((await obtenerClubActual()).nombre)
     // Sin foto: ni descarga ni adjunto.
     expect(storageDownload).not.toHaveBeenCalled()
@@ -180,6 +185,7 @@ describe('notificarIncidencia', () => {
     expect(enviado.attachments).toBeUndefined()
     expect(enviado.html).not.toContain('cid:')
     expect(enviado.html).toContain('no se ha podido adjuntar: Object not found')
+    expect(enviado.html).toContain(`background:${(await obtenerColoresEmail()).fondoAviso};`)
   })
 })
 

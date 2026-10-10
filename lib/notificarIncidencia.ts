@@ -1,6 +1,7 @@
 import { crearTransportador, remitente } from './email/transportador'
 import { conTransaccionSistema } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
+import { obtenerColoresEmail } from './email/coloresEmail'
 import { descargarFotoIncidencia } from './fotoIncidencia'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
@@ -167,10 +168,11 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   ].filter(Boolean).join('\n')
 
   // Versión en HTML, con la foto incrustada (adjunto referenciado por cid:)
+  const colores = await obtenerColoresEmail()
   const htmlContenido = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">Nueva incidencia (${escaparHtml(tipoLegible)})</h2>
-      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+      <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">Nueva incidencia (${escaparHtml(tipoLegible)})</h2>
+      <p style="margin:0 0 16px; color:${colores.textoSecundario}; font-size:14px;">${escaparHtml(contexto)}</p>
 
       <p style="margin:0 0 8px; font-size:14px;"><strong>Descripción:</strong> ${escaparHtml(descripcion)}</p>
       <p style="margin:0 0 8px; font-size:14px;"><strong>Reportado por:</strong> ${escaparHtml(nombreReportador)}</p>
@@ -178,17 +180,17 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
 
       ${foto?.ok ? `
         <p style="margin:0 0 8px; font-size:14px;"><strong>Foto:</strong></p>
-        <img src="cid:${CID_FOTO_INCIDENCIA}" alt="Foto de la incidencia" style="max-width:100%; width:400px; border-radius:8px; border:1px solid #ddd; display:block;" />
+        <img src="cid:${CID_FOTO_INCIDENCIA}" alt="Foto de la incidencia" style="max-width:100%; width:400px; border-radius:8px; border:1px solid ${colores.borde}; display:block;" />
       ` : ''}
 
       ${inc.foto_error ? `
-        <p style="margin:16px 0 0; font-size:13px; color:#7A5F0A; background:#FBF0CC; padding:10px 12px; border-radius:8px;">
+        <p style="margin:16px 0 0; font-size:13px; color:${colores.textoAviso}; background:${colores.fondoAviso}; padding:10px 12px; border-radius:8px;">
           Se quiso adjuntar una foto pero no llegó: ${escaparHtml(inc.foto_error)}
         </p>
       ` : ''}
 
       ${errorAdjuntarFoto ? `
-        <p style="margin:16px 0 0; font-size:13px; color:#7A5F0A; background:#FBF0CC; padding:10px 12px; border-radius:8px;">
+        <p style="margin:16px 0 0; font-size:13px; color:${colores.textoAviso}; background:${colores.fondoAviso}; padding:10px 12px; border-radius:8px;">
           La incidencia tiene foto, pero no se ha podido adjuntar: ${escaparHtml(errorAdjuntarFoto)}. Puedes verla en Operaciones.
         </p>
       ` : ''}
@@ -325,10 +327,11 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     'Motivo: uno de los entrenamientos que coincidían en esa cancha y horario se ha cancelado, se ha borrado, o su horario planificado se ha eliminado.',
   ].filter(Boolean).join('\n')
 
+  const colores = await obtenerColoresEmail()
   const htmlContenido = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">✅ Conflicto de horario resuelto</h2>
-      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+      <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">✅ Conflicto de horario resuelto</h2>
+      <p style="margin:0 0 16px; color:${colores.textoSecundario}; font-size:14px;">${escaparHtml(contexto)}</p>
       <p style="margin:0 0 8px; font-size:14px;">
         El solapamiento que se avisó ya no existe: uno de los entrenamientos
         que coincidían en esa cancha y horario se ha cancelado, se ha
@@ -337,9 +340,9 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
       ${descripcion ? `
         <p style="margin:8px 0 0; font-size:14px;"><strong>Detalle:</strong> ${escaparHtml(descripcion)}</p>
       ` : ''}
-      <p style="margin:16px 0 0; font-size:13px; color:#666;">Abierta: ${escaparHtml(fechaAbierta)}</p>
+      <p style="margin:16px 0 0; font-size:13px; color:${colores.textoSecundario};">Abierta: ${escaparHtml(fechaAbierta)}</p>
       ${fechaResuelta ? `
-        <p style="margin:2px 0 0; font-size:13px; color:#666;">Resuelta: ${escaparHtml(fechaResuelta)} — ${escaparHtml(cierre)}</p>
+        <p style="margin:2px 0 0; font-size:13px; color:${colores.textoSecundario};">Resuelta: ${escaparHtml(fechaResuelta)} — ${escaparHtml(cierre)}</p>
       ` : ''}
     </div>
   `
@@ -440,10 +443,11 @@ export async function notificarCambioEntrenadorSesion(datos: {
     `Ya no lo llevas tú: a partir de ahora lo lleva ${datos.entrenadorNuevoNombre}.`,
   ].join('\n')
 
+  const colores = await obtenerColoresEmail()
   const htmlContenido = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">🔄 Cambio de entrenador para hoy</h2>
-      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+      <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">🔄 Cambio de entrenador para hoy</h2>
+      <p style="margin:0 0 16px; color:${colores.textoSecundario}; font-size:14px;">${escaparHtml(contexto)}</p>
       <p style="margin:0 0 8px; font-size:14px;">
         Un administrador ha cambiado el entrenador habitual de esta planificación y ha decidido que también afecte al entrenamiento de hoy.
       </p>
@@ -519,16 +523,17 @@ export async function notificarHuecoLiberado(datos: {
     'Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.',
   ].join('\n')
 
+  const colores = await obtenerColoresEmail()
   const htmlContenido = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">📅 Hueco de entrenamiento libre</h2>
-      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+      <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">📅 Hueco de entrenamiento libre</h2>
+      <p style="margin:0 0 16px; color:${colores.textoSecundario}; font-size:14px;">${escaparHtml(contexto)}</p>
       <p style="margin:0 0 8px; font-size:14px;">
         <strong>Fecha y hora:</strong> ${escaparHtml(fechaConDia)}, ${escaparHtml(rangoHoras)}
-        ${duracionTexto ? `<span style="font-size:11px; color:#666; background:#F3F3F3; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
+        ${duracionTexto ? `<span style="font-size:11px; color:${colores.textoSecundario}; background:${colores.fondoEtiqueta}; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
       </p>
       <p style="margin:0 0 16px; font-size:14px;"><strong>Motivo de la cancelación:</strong> ${escaparHtml(motivoLegible)}</p>
-      <p style="margin:0; font-size:13px; color:#666;">
+      <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">
         Si quieres aprovechar el hueco, tienes que crear tu propio entrenamiento puntual en esa cancha y horario desde la app.
       </p>
     </div>
@@ -584,16 +589,17 @@ export async function notificarHuecoOcupado(datos: {
     `Motivo: ${motivoLegible}`,
   ].join('\n')
 
+  const colores = await obtenerColoresEmail()
   const htmlContenido = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-      <h2 style="color:#1E5B25; margin:0 0 4px; font-size:18px;">🔒 Hueco de entrenamiento ya no disponible</h2>
-      <p style="margin:0 0 16px; color:#666; font-size:14px;">${escaparHtml(contexto)}</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+      <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">🔒 Hueco de entrenamiento ya no disponible</h2>
+      <p style="margin:0 0 16px; color:${colores.textoSecundario}; font-size:14px;">${escaparHtml(contexto)}</p>
       <p style="margin:0 0 8px; font-size:14px;">
         El hueco que se había avisado como libre ya no lo está: el entrenamiento finalmente sí se va a realizar.
       </p>
       <p style="margin:8px 0 0; font-size:14px;">
         <strong>Fecha y hora:</strong> ${escaparHtml(fechaConDia)}, ${escaparHtml(rangoHoras)}
-        ${duracionTexto ? `<span style="font-size:11px; color:#666; background:#F3F3F3; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
+        ${duracionTexto ? `<span style="font-size:11px; color:${colores.textoSecundario}; background:${colores.fondoEtiqueta}; border-radius:4px; padding:1px 6px; margin-left:6px;">${escaparHtml(duracionTexto)}</span>` : ''}
       </p>
       <p style="margin:2px 0 0; font-size:14px;"><strong>Motivo:</strong> ${escaparHtml(motivoLegible)}</p>
     </div>
