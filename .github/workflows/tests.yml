@@ -131,11 +131,14 @@ jobs:
 
       - name: Subir el árbol probado
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: arbol-probado
           path: arbol.txt
-          retention-days: 30
+          # Máximo fijado en los ajustes del repo (Settings → Actions →
+          # Artifact and log retention). Un PR mergeado más tarde no
+          # encuentra el artefacto y `decidir` ejecuta la suite completa.
+          retention-days: 5
 
       - name: Instalar Node
         uses: actions/setup-node@v7

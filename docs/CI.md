@@ -203,7 +203,8 @@ Ahora:
   entre los tests del PR y el merge), no repite la suite y termina en
   segundos. Si no coincide (entró otro PR entretanto), ejecuta la suite
   completa. Ante cualquier duda (commit sin PR, PR sin ejecución en
-  verde, artefacto borrado por `limpiar-actions.yml`, error de la API),
+  verde, artefacto caducado —se guarda 5 días, el máximo de los ajustes
+  del repo— o borrado por `limpiar-actions.yml`, error de la API),
   también ejecuta la suite completa.
 - **Solo documentación** (`paths-ignore`: `docs/**`, `compliance/**`,
   `public/Mocks/**`, `**/*.md`): ni el PR ni `main` lanzan la suite.
