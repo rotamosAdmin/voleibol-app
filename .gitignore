@@ -60,3 +60,7 @@ docs/historico/
 # Feature #144: el informe de nombres dudosos lleva datos personales reales —
 # se genera en local para revisarlo, nunca entra en el repositorio
 /informe-144-nombres-dudosos*.md
+
+# Feature #728: compilación y paquete de la web pública (npm run build:web-publica)
+/.next-web-publica/
+/dist-web-publica/

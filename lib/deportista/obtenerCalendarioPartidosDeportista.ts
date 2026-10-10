@@ -74,6 +74,49 @@ export async function obtenerPartidosCalendarioPorIds(
   return consultarPartidosCalendario(client, 'partido', partidoIds, usuarioId)
 }
 
+/**
+ * Columnas de un partido que comparten `consultarPartidosCalendario` y la
+ * vista `web_publica_partidos` (feature #728): misma conversión en ambos.
+ */
+export type FilaPartidoCalendario = {
+  id: string
+  evento_id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  direccion: string | null
+  estado: string
+  jornada: string | null
+  origen: string
+  club_id_externo: string | null
+  rival_club_id_externo: string | null
+  fecha_por_confirmar: boolean
+  sets_favor: number | null
+  sets_contra: number | null
+  set1_favor: number | null
+  set1_contra: number | null
+  set2_favor: number | null
+  set2_contra: number | null
+  set3_favor: number | null
+  set3_contra: number | null
+  set4_favor: number | null
+  set4_contra: number | null
+  set5_favor: number | null
+  set5_contra: number | null
+  fecha_hora: string
+  duracion_minutos: number | null
+  equipo_id: string
+  equipo_nombre: string
+  tipo_liga: string | null
+  categoria: string | null
+  competicion_grupo: string | null
+  tipo_competicion: string | null
+  proveedor_code: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  pabellon_direccion: string | null
+}
+
 const CONDICION_FILTRO = {
   equipo: 'e.equipo_id = any($1::uuid[])',
   equipoOConvocada: `(e.equipo_id = any($1::uuid[]) or ${sqlConvocadaEnPartido('coalesce($3::uuid, (select persona_id from usuarios where id = $2))')})`,
@@ -87,47 +130,13 @@ async function consultarPartidosCalendario(
   usuarioId: string,
   personaDeportistaId?: string
 ): Promise<PartidoCalendarioDeportista[]> {
-  const { rows } = await client.query<{
-    id: string
-    evento_id: string
-    rival: string
-    es_local: boolean
-    lugar: string | null
-    direccion: string | null
-    estado: string
-    jornada: string | null
-    origen: string
-    club_id_externo: string | null
-    rival_club_id_externo: string | null
-    fecha_por_confirmar: boolean
-    sets_favor: number | null
-    sets_contra: number | null
-    set1_favor: number | null
-    set1_contra: number | null
-    set2_favor: number | null
-    set2_contra: number | null
-    set3_favor: number | null
-    set3_contra: number | null
-    set4_favor: number | null
-    set4_contra: number | null
-    set5_favor: number | null
-    set5_contra: number | null
-    fecha_hora: string
-    duracion_minutos: number | null
-    equipo_id: string
-    equipo_nombre: string
-    tipo_liga: string | null
-    categoria: string | null
-    competicion_grupo: string | null
-    tipo_competicion: string | null
-    proveedor_code: string | null
-    cancha_nombre: string | null
-    pabellon_nombre: string | null
-    pabellon_direccion: string | null
-    asistencia_estado: 'confirmado' | 'rechazado' | 'pendiente' | null
-    asistencia_motivo: string | null
-    convocatoria: EstadoConvocatoria | null
-  }>(
+  const { rows } = await client.query<
+    FilaPartidoCalendario & {
+      asistencia_estado: 'confirmado' | 'rechazado' | 'pendiente' | null
+      asistencia_motivo: string | null
+      convocatoria: EstadoConvocatoria | null
+    }
+  >(
     `select
        p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
        p.origen, p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
@@ -155,6 +164,22 @@ async function consultarPartidosCalendario(
   )
 
   return rows.map((p) => ({
+    ...mapearPartidoCalendario(p),
+    respuestaActual:
+      p.asistencia_estado && p.asistencia_estado !== 'pendiente'
+        ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }
+        : null,
+    convocatoria: p.convocatoria,
+  }))
+}
+
+/**
+ * Fila de partido → `PartidoCalendarioDeportista` sin lo propio de quien
+ * consulta (respuesta de asistencia y convocatoria, que añade el llamante).
+ * La comparte la web pública (feature #728, `lib/webPublica/`).
+ */
+export function mapearPartidoCalendario(p: FilaPartidoCalendario): Omit<PartidoCalendarioDeportista, 'respuestaActual' | 'convocatoria'> {
+  return {
     id: p.id,
     eventoId: p.evento_id,
     rival: p.rival,
@@ -179,15 +204,10 @@ async function consultarPartidosCalendario(
     clubIdExterno: p.club_id_externo,
     rivalClubIdExterno: p.rival_club_id_externo,
     proveedorCode: p.proveedor_code,
-    respuestaActual:
-      p.asistencia_estado && p.asistencia_estado !== 'pendiente'
-        ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }
-        : null,
-    convocatoria: p.convocatoria,
     setsFavor: p.sets_favor,
     setsContra: p.sets_contra,
     detalleSets: construirDetalleSets(p),
-  }))
+  }
 }
 
 /** Arma el desglose por set (issue #488) a partir de las 5 parejas de columnas fijas de `partidos` — `null` en cuanto falta un set (sin agujeros: un proveedor los da en orden desde el primero). */

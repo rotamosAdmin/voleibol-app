@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:web-publica": "node scripts/web-publica/compilar.mjs",
+    "datos:web-publica": "tsx scripts/web-publica/generarDatos.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -45,6 +47,7 @@
     "node-pg-migrate": "^9.0.0",
     "supabase": "^2.120.0",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.0.0"
   },

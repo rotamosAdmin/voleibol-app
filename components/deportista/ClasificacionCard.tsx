@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
+import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 
 /** Respaldo antes de medir el contenedor (issue #516) — mismo valor que el límite fijo previo. */
 const FILAS_VISIBLES_INICIAL = 5
@@ -248,7 +249,7 @@ export function EscudoEquipo({
 
   return (
     <img
-      src={`/api/escudos/${proveedorCode}/${clubIdExterno}`}
+      src={urlEscudo(proveedorCode, clubIdExterno)}
       alt=""
       className={`${caja} shrink-0 rounded object-contain`}
       onError={() => setFallo(true)}

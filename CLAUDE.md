@@ -276,6 +276,14 @@ Y, desde la feature #704 (módulo Partidos, épica #703):
 (`components/competiciones/`, clasificaciones con selección múltiple) y
 `EscudoEquipo` exportado de `ClasificacionCard` (prop `grande`).
 
+Y, desde la feature #728 (web pública de partidos, `rotamos.github.io`):
+`modo="publico"` y la prop `actualizarResultado` de `PartidosExplorer`
+(la Server Action ya no se importa dentro: impedía la exportación
+estática); `urlEscudo()` (`lib/competiciones/urlEscudo.ts`) en lugar de
+escribir `/api/escudos/...` a mano; y `ModalElegirEquipos`
+(`components/webPublica/`, todo el club o unos equipos, recordado en el
+navegador).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

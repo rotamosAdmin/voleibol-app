@@ -3442,6 +3442,118 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
 ALTER TABLE "public"."usuarios" OWNER TO "postgres";
 
 
+CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
+ SELECT "eq"."club_id",
+    "c"."equipo_id",
+    "c"."id" AS "competicion_id",
+    "c"."nombre" AS "competicion_nombre",
+    "c"."categoria" AS "competicion_categoria",
+    "c"."genero" AS "competicion_genero",
+    "c"."division" AS "competicion_division",
+    "c"."grupo" AS "competicion_grupo",
+    "c"."tipo_competicion",
+    "pc"."code" AS "proveedor_code",
+    "cf"."equipo_nombre",
+    "cf"."equipo_id" AS "fila_equipo_id",
+    "cf"."posicion",
+    "cf"."puntos",
+    "cf"."partidos_jugados",
+    "cf"."partidos_ganados",
+    "cf"."partidos_perdidos",
+    "cf"."club_id_externo"
+   FROM (((("public"."competiciones" "c"
+     JOIN "public"."proveedores_competicion" "pc" ON (("pc"."id" = "c"."proveedor_id")))
+     JOIN "public"."equipos" "eq" ON (("eq"."id" = "c"."equipo_id")))
+     JOIN "public"."temporadas" "t" ON ((("t"."id" = "eq"."temporada_id") AND "t"."activa")))
+     JOIN "public"."clasificaciones" "cf" ON (("cf"."competicion_id" = "c"."id")));
+
+
+ALTER VIEW "public"."web_publica_clasificaciones" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."web_publica_club" AS
+ SELECT "cl"."id",
+    "cl"."nombre",
+    "cl"."nombre_corto",
+    "cl"."escudo_url",
+    "cl"."paleta",
+    "t"."id" AS "temporada_id",
+    "t"."nombre" AS "temporada_nombre"
+   FROM ("public"."clubes" "cl"
+     LEFT JOIN "public"."temporadas" "t" ON ((("t"."club_id" = "cl"."id") AND "t"."activa")));
+
+
+ALTER VIEW "public"."web_publica_club" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."web_publica_equipos" AS
+ SELECT "eq"."club_id",
+    "eq"."id",
+    "eq"."nombre"
+   FROM ("public"."equipos" "eq"
+     JOIN "public"."temporadas" "t" ON ((("t"."id" = "eq"."temporada_id") AND "t"."activa")));
+
+
+ALTER VIEW "public"."web_publica_equipos" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
+ SELECT "eq"."club_id",
+    "p"."id",
+    "p"."evento_id",
+    "p"."rival",
+    "p"."es_local",
+    "p"."lugar",
+    "p"."direccion",
+    "p"."estado",
+    "p"."jornada",
+    "p"."origen",
+    "p"."club_id_externo",
+    "p"."rival_club_id_externo",
+    "p"."fecha_por_confirmar",
+    "p"."sets_favor",
+    "p"."sets_contra",
+    "p"."set1_favor",
+    "p"."set1_contra",
+    "p"."set2_favor",
+    "p"."set2_contra",
+    "p"."set3_favor",
+    "p"."set3_contra",
+    "p"."set4_favor",
+    "p"."set4_contra",
+    "p"."set5_favor",
+    "p"."set5_contra",
+    "e"."fecha_hora",
+    "e"."duracion_minutos",
+    "eq"."id" AS "equipo_id",
+    "eq"."nombre" AS "equipo_nombre",
+    "eq"."tipo_liga",
+    "eq"."categoria",
+    "p"."competicion" AS "competicion_libre",
+    ("c"."id" IS NOT NULL) AS "tiene_competicion",
+    "c"."nombre" AS "competicion_nombre",
+    "c"."categoria" AS "competicion_categoria",
+    "c"."genero" AS "competicion_genero",
+    "c"."division" AS "competicion_division",
+    "c"."grupo" AS "competicion_grupo",
+    "c"."tipo_competicion",
+    "pc"."code" AS "proveedor_code",
+    "ca"."nombre" AS "cancha_nombre",
+    "pa"."nombre" AS "pabellon_nombre",
+    "pa"."direccion" AS "pabellon_direccion"
+   FROM ((((((("public"."partidos" "p"
+     JOIN "public"."eventos" "e" ON (("e"."id" = "p"."evento_id")))
+     JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))
+     JOIN "public"."temporadas" "t" ON ((("t"."id" = "eq"."temporada_id") AND "t"."activa")))
+     LEFT JOIN "public"."competiciones" "c" ON (("c"."id" = "p"."competicion_id")))
+     LEFT JOIN "public"."proveedores_competicion" "pc" ON (("pc"."id" = "c"."proveedor_id")))
+     LEFT JOIN "public"."canchas" "ca" ON (("ca"."id" = "e"."cancha_id")))
+     LEFT JOIN "public"."pabellones" "pa" ON (("pa"."id" = "ca"."pabellon_id")));
+
+
+ALTER VIEW "public"."web_publica_partidos" OWNER TO "postgres";
+
+
 ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"('"public"."pgmigrations_id_seq"'::"regclass");
 
 
@@ -5142,6 +5254,7 @@ GRANT USAGE ON SCHEMA "public" TO "anon";
 GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
 GRANT USAGE ON SCHEMA "public" TO "app_voleibol";
+GRANT USAGE ON SCHEMA "public" TO "web_publica";
 
 
 
@@ -5769,6 +5882,30 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_
 
 GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_clasificaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_clasificaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_clasificaciones" TO "web_publica";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_club" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_club" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_club" TO "web_publica";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_equipos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_equipos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_equipos" TO "web_publica";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_partidos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_partidos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_partidos" TO "web_publica";
 
 
 

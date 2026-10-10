@@ -30,4 +30,22 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Web pública de partidos (feature #728, `npm run build:web-publica`):
+ * exportación estática solo de las páginas `*.publica.tsx` (`app/[club]/`,
+ * `app/layout.publica.tsx`), sin `proxy.ts`, API ni Server Actions — se
+ * publica en GitHub Pages (`rotamos.github.io/<slug>/`). Carpeta y
+ * `tsconfig` propios para no pisar los de la app (`next build` reescribe el
+ * `tsconfig` que usa). `NEXT_PUBLIC_WEB_PUBLICA` cambia la URL de los
+ * escudos a los ficheros descargados (`lib/competiciones/urlEscudo.ts`).
+ */
+const configWebPublica: NextConfig = {
+  output: "export",
+  distDir: ".next-web-publica",
+  pageExtensions: ["publica.tsx"],
+  trailingSlash: true,
+  env: { NEXT_PUBLIC_WEB_PUBLICA: "1" },
+  typescript: { tsconfigPath: "tsconfig.web-publica.json" },
+};
+
+export default process.env.WEB_PUBLICA === "1" ? configWebPublica : nextConfig;

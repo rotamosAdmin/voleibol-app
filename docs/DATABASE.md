@@ -528,6 +528,28 @@ en todas las tablas de `public` salvo `pgmigrations`, y `EXECUTE` en todas
 las funciones; los `ALTER DEFAULT PRIVILEGES` de esa migración se lo dan
 también a las tablas y funciones que creen migraciones futuras.
 
+Rol `web_publica` y vistas `web_publica_*` (feature #728, migración
+`1791665925971_728-web-publica`): la web pública de partidos
+(`rotamos.github.io/<slug>/`) la genera un workflow de GitHub Actions que
+lee **solo** estas 4 vistas con el rol `web_publica` (sin `LOGIN` en la
+migración; contraseña a mano en cada entorno, como `app_voleibol` — ver
+docs/CI.md). Las vistas son de `postgres` (sin `security_invoker`): leen
+sin pasar por RLS y exponen solo columnas públicas, limitadas a la
+temporada activa (`temporadas.activa`) de cada club (`club_id`):
+
+| Vista | Contenido |
+|-------|-----------|
+| `web_publica_club` | `id`, `nombre`, `nombre_corto`, `escudo_url`, `paleta` y la temporada activa (`temporada_id`, `temporada_nombre`) |
+| `web_publica_equipos` | Equipos de la temporada activa (`club_id`, `id`, `nombre`) |
+| `web_publica_partidos` | Las columnas de `consultarPartidosCalendario` (partido, evento, equipo, competición, proveedor, cancha y pabellón) más las de la etiqueta de competición de `obtenerPartidosAdmin`. Sin entrenador, asistencia ni convocatoria |
+| `web_publica_clasificaciones` | Una fila por fila de `clasificaciones` de las competiciones de los equipos de la temporada activa, con los datos de su competición y proveedor |
+
+`web_publica` solo tiene `SELECT` sobre esas vistas (y `USAGE` del esquema):
+ninguna tabla, ninguna escritura. `PUBLIC`, `anon` y `authenticated`, sin
+acceso (`REVOKE` explícito). `app_voleibol` también puede leerlas, por los
+privilegios por defecto de #583 (inocuo). Lo comprueba
+`tests/lib/obtenerDatosWebPublica.test.ts`.
+
 **Identidad de cada transacción** (`lib/db/conTransaccion.ts`):
 
 - `conTransaccion(fn, usuarioId)` — usuario con sesión; `usuarioId` es

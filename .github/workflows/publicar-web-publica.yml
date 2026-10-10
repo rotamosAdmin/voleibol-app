@@ -1,0 +1,117 @@
+name: Publicar web pública
+
+# Feature #728: web pública de partidos y clasificación de cada club en
+# GitHub Pages (https://rotamos.github.io/<slug>/, repo público
+# Rotamos/rotamos.github.io). Ver docs/CI.md §"Web pública de partidos".
+#
+# Dos partes, para no gastar minutos de Actions de más (techdebt #734):
+#   - datos (`npm run datos:web-publica`, <1 min): `datos.json` y escudos de
+#     cada club, leídos de las vistas `web_publica_*` con el rol de solo
+#     lectura `web_publica`. En cada ejecución.
+#   - estructura (`npm run build:web-publica`, `next build` estático): solo
+#     cuando cambia el código de la web (push a main) o se pide a mano.
+#
+# Secretos (Settings → Secrets and variables → Actions):
+#   - WEB_PUBLICA_CLUBES: JSON `[{"slug": "...", "databaseUrl": "..."}]`
+#     (`databaseUrl` con el usuario `web_publica.<ref-del-proyecto>`).
+#   - WEB_PUBLICA_DEPLOY_KEY: clave SSH privada; la pública, como deploy key
+#     con escritura en Rotamos/rotamos.github.io.
+# Variables: FMVB_API_BASE_URL y RFEVB_API_BASE_URL (escudos).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/[[]club[]]/**'
+      - 'app/layout.publica.tsx'
+      - 'app/not-found.publica.tsx'
+      - 'app/globals.css'
+      - 'components/**'
+      - 'layout/**'
+      - 'lib/**'
+      - 'next.config.ts'
+      - 'tsconfig.json'
+      - 'tsconfig.web-publica.json'
+      - 'package-lock.json'
+      - 'scripts/web-publica/**'
+      - '.github/workflows/publicar-web-publica.yml'
+  schedule:
+    # En UTC (GitHub no admite zona horaria): cada hora de sábado 07:00 a
+    # domingo 23:00 de Madrid (CEST/CET, de ahí el margen de una hora) y
+    # cada 12 horas el resto de la semana. GitHub suele retrasarlos 5-15 min.
+    - cron: '0 5-23 * * 6'
+    - cron: '0 0-22 * * 0'
+    - cron: '0 6,18 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      estructura:
+        description: 'Recompilar también la estructura (páginas), no solo los datos'
+        type: boolean
+        default: false
+
+# Nunca dos publicaciones a la vez (la segunda espera): ambas reescriben el
+# mismo repo.
+concurrency:
+  group: publicar-web-publica
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    name: Publicar en rotamos.github.io
+    runs-on: ubuntu-latest
+
+    env:
+      WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
+      FMVB_API_BASE_URL: ${{ vars.FMVB_API_BASE_URL }}
+      RFEVB_API_BASE_URL: ${{ vars.RFEVB_API_BASE_URL }}
+      CON_ESTRUCTURA: ${{ github.event_name == 'push' || inputs.estructura == true }}
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Slugs de los clubes
+        run: |
+          slugs=$(jq -r 'map(.slug) | join(",")' <<< "$WEB_PUBLICA_CLUBES")
+          [ -n "$slugs" ] || { echo "::error::WEB_PUBLICA_CLUBES vacío o sin slugs."; exit 1; }
+          echo "WEB_PUBLICA_SLUGS=$slugs" >> "$GITHUB_ENV"
+
+      - name: Descargar la web publicada
+        uses: actions/checkout@v7
+        with:
+          repository: Rotamos/rotamos.github.io
+          ssh-key: ${{ secrets.WEB_PUBLICA_DEPLOY_KEY }}
+          path: publicada
+
+      - name: Compilar la estructura
+        if: env.CON_ESTRUCTURA == 'true'
+        run: npm run build:web-publica -- publicada
+
+      - name: Generar los datos
+        run: npm run datos:web-publica -- publicada
+
+      - name: Publicar
+        # Un único commit, sin historial: la web publicada no necesita
+        # versiones anteriores, y así el repo no crece con cada regeneración
+        # (`datos.json` cambia siempre, aunque sea solo "Actualizado el").
+        working-directory: publicada
+        run: |
+          [ -f .nojekyll ] && [ -d _next ] || { echo "::error::Falta la estructura: lanza el workflow a mano con 'estructura'."; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan publicacion
+          git add -A
+          git commit --quiet -m "Web pública actualizada ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push --force origin publicacion:main

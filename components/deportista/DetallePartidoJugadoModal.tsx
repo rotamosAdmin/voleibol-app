@@ -7,6 +7,7 @@ import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/li
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
@@ -53,9 +54,9 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
   const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
   const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
   const escudoPropioSrc =
-    esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.clubIdExterno}` : null
+    esSincronizado && partido.clubIdExterno ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno) : null
   const escudoRivalSrc =
-    esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.rivalClubIdExterno}` : null
+    esSincronizado && partido.rivalClubIdExterno ? urlEscudo(partido.proveedorCode!, partido.rivalClubIdExterno) : null
 
   return (
     <Modal onCerrar={onCerrar}>
