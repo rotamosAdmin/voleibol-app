@@ -2040,8 +2040,20 @@ Incluye:
   aplicación": versión de `package.json` (1.0.0), fecha de compilación,
   entorno ("Local" hasta desplegar en Vercel, issue #571) y última
   migración aplicada. "Información del sistema" del mockup no se
-  implementa (#676 cerrada como no planificada); "Exportar
-  configuración" queda para #677.
+  implementa (#676 cerrada como no planificada).
+- **Exportar configuración (feature #677):** botón "Exportar
+  configuración" en el pie de Identidad (franja sobre "Guardar cambios",
+  como en el mockup). Descarga
+  `configuracion-<nombre-corto>-<fecha>.json` con los valores **guardados**
+  (nunca los pendientes; con cambios sin guardar se avisa) de Identidad,
+  Apariencia (paleta, `null` = por defecto) y General (duración por
+  defecto de entrenamiento), con formato y versión del esquema. El escudo y
+  la imagen del login van incrustados (`data:` URI, recodificados con
+  `sharp`); si una no se puede leer, el fichero lo indica para cargarla a
+  mano. Sin personas, cuentas, credenciales, datos operativos ni datos del
+  responsable del tratamiento. Solo `gestionarClub` (comprobado en
+  servidor). Formato en `docs/ARCHITECTURE.md` §"Exportación de
+  configuración portable". La importación es la issue #725.
 - **Apariencia (feature #673):** siete colores editables — primario
   (`club`), secundario (`competicion`), acento (`ink`, texto principal),
   fondo (`marfil`), tarjetas (`surface`), texto secundario y bordes

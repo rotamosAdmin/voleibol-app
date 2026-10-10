@@ -37,6 +37,7 @@ import { guardarIdentidadClub } from './actions'
 import BloqueImagenClub from './BloqueImagenClub'
 import ModalDatosClub from './ModalDatosClub'
 import BloqueVersionAplicacion from './BloqueVersionAplicacion'
+import BloqueExportarConfiguracion from './BloqueExportarConfiguracion'
 import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Identidad. ¿Salir y descartarlos?'
@@ -74,7 +75,8 @@ type PestanaIdentidadProps = {
  * Ajustes › Identidad (feature #672, épica #669 · mockup
  * `public/Mocks/adjustments/Identidad_Desktop.png`): imágenes a la
  * izquierda, datos del club en solo lectura en el centro (con "Editar", que
- * abre `ModalDatosClub`) y la versión de la aplicación a la derecha. Todo lo
+ * abre `ModalDatosClub`) y la versión de la aplicación a la derecha; debajo,
+ * "Exportar configuración" (feature #677). Todo lo
  * que se cambia queda pendiente hasta "Guardar cambios", que persiste la
  * pestaña completa; mientras haya cambios, se avisa antes de salir.
  */
@@ -323,7 +325,9 @@ export default function PestanaIdentidad({ identidad, version }: PestanaIdentida
         </div>
       </div>
 
-      <div className="mt-8 flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <BloqueExportarConfiguracion hayCambios={hayCambios} />
+
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1" aria-live="polite">
           <p className="flex items-center gap-2 text-sm font-body text-text-secondary">
             <Info size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />

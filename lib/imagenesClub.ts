@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import sharp from 'sharp'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
+import type { ImagenConfiguracion } from './configuracionPortable'
 import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenClub } from './formatoImagenClub'
 
 // Bucket público de las imágenes del club (feature #672): el escudo y la
@@ -31,16 +34,25 @@ export async function procesarImagenClub(
     return { ok: false, error: `${etiqueta}: el archivo supera el máximo de ${TAMANO_MAXIMO_REDUCIDA_KB} KB.` }
   }
 
-  const entrada = Buffer.from(await archivo.arrayBuffer())
+  const imagen = await recodificarImagenClub(Buffer.from(await archivo.arrayBuffer()), tipo)
+  if (!imagen) return { ok: false, error: `${etiqueta}: el archivo no es una imagen PNG, JPG o WEBP válida.` }
+  return { ok: true, imagen }
+}
+
+/**
+ * Recodifica el contenido de una imagen del club al formato y tamaño de su
+ * tipo, o `null` si `sharp` no lo reconoce como PNG, JPG o WEBP. Sin límite
+ * de tamaño de entrada: también la usa la exportación de configuración
+ * (feature #677) con las imágenes iniciales de `public/`, más grandes.
+ */
+export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenClub): Promise<ImagenProcesada | null> {
   let formato: string | undefined
   try {
     formato = (await sharp(entrada).metadata()).format
   } catch {
     formato = undefined
   }
-  if (!formato || !FORMATOS_RECONOCIDOS.has(formato)) {
-    return { ok: false, error: `${etiqueta}: el archivo no es una imagen PNG, JPG o WEBP válida.` }
-  }
+  if (!formato || !FORMATOS_RECONOCIDOS.has(formato)) return null
 
   const { ladoMaximo, formatoSalida } = CONFIGURACION_IMAGEN[tipo]
   const base = sharp(entrada)
@@ -54,7 +66,7 @@ export async function procesarImagenClub(
           tipo: 'image/jpeg',
           extension: 'jpg',
         }
-  return { ok: true, imagen }
+  return imagen
 }
 
 /** Sube la imagen con un nombre nuevo (la URL cambia, así no hay caché vieja) y devuelve su URL pública. */
@@ -83,6 +95,44 @@ export async function borrarImagenesClub(urls: (string | null)[]): Promise<void>
   const rutas = urls.map(rutaEnBucketClub).filter((ruta): ruta is string => ruta !== null)
   if (rutas.length === 0) return
   await crearClienteSupabaseAdmin().storage.from(BUCKET_IMAGENES_CLUB).remove(rutas)
+}
+
+/**
+ * Contenido de una imagen guardada en `clubes`: de `public/` (los valores
+ * iniciales `/escudo.png`, `/login-hero.png`) o del bucket `club` — nunca de
+ * una URL arbitraria. `null` si no es de ninguno de los dos o no se puede
+ * leer. Lo usan el favicon (app/api/club/icono) y la exportación de
+ * configuración (feature #677).
+ */
+export async function leerContenidoImagenClub(url: string): Promise<Buffer | null> {
+  if (/^\/[\w.-]+$/.test(url)) {
+    return readFile(path.join(process.cwd(), 'public', url)).catch(() => null)
+  }
+  const ruta = rutaEnBucketClub(url)
+  if (!ruta) return null
+  const { data } = await crearClienteSupabaseAdmin().storage.from(BUCKET_IMAGENES_CLUB).download(ruta)
+  return data ? Buffer.from(await data.arrayBuffer()) : null
+}
+
+export const MOTIVO_IMAGEN_NO_INCLUIDA =
+  'No se ha podido incluir en el fichero: cárgala por separado en Ajustes › Identidad de la otra instalación.'
+
+/**
+ * Imagen del club para "Exportar configuración" (feature #677): incrustada
+ * como `data:` URI tras recodificarla con `sharp` igual que al subirla (sin
+ * EXIF ni nada ajeno a la imagen, del lado máximo de su tipo), o el motivo
+ * por el que no va. Nunca hace fallar la exportación.
+ */
+export async function imagenClubParaExportar(url: string | null, tipo: TipoImagenClub): Promise<ImagenConfiguracion> {
+  if (!url) return null
+  try {
+    const contenido = await leerContenidoImagenClub(url)
+    const imagen = contenido ? await recodificarImagenClub(contenido, tipo) : null
+    if (!imagen) return { incluida: false, motivo: MOTIVO_IMAGEN_NO_INCLUIDA }
+    return { incluida: true, tipo: imagen.tipo, datos: `data:${imagen.tipo};base64,${imagen.contenido.toString('base64')}` }
+  } catch {
+    return { incluida: false, motivo: MOTIVO_IMAGEN_NO_INCLUIDA }
+  }
 }
 
 /** Versión de la URL del favicon (app/api/club/icono): cambia con el escudo, así el navegador no se queda con el anterior. */

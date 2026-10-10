@@ -1,4 +1,5 @@
 import { conTransaccionSistema } from './db/conTransaccion'
+import type { DatosConfiguracionGuardada } from './configuracionPortable'
 import type { DatosIdentidadClub } from './identidadClub'
 import { paletaDesdeBD, type PaletaClub } from './paletaClub'
 
@@ -82,6 +83,40 @@ export async function obtenerIdentidadClub(): Promise<IdentidadClub> {
        from clubes limit 1`
     )
     return rows[0]
+  })
+}
+
+/**
+ * Lo que exporta "Exportar configuración" (feature #677): los valores
+ * guardados de Identidad, Apariencia y General, en una sola lectura para
+ * que el fichero salga de un mismo estado de la fila. `paleta` es `null` si
+ * el club usa la paleta por defecto.
+ */
+export async function obtenerConfiguracionGuardadaClub(): Promise<
+  DatosConfiguracionGuardada & { escudoUrl: string | null; loginImagenUrl: string | null }
+> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<
+      IdentidadClub & { paleta: unknown; duracionEntrenamientoMinutos: number }
+    >(
+      `select nombre, nombre_corto as "nombreCorto", subtitulo, ciudad,
+              email_contacto as "emailContacto", telefono, web, descripcion, cif,
+              numero_registro as "numeroRegistro",
+              to_char(fecha_constitucion, 'YYYY-MM-DD') as "fechaConstitucion",
+              red_instagram as "redInstagram", red_x as "redX",
+              red_facebook as "redFacebook", red_youtube as "redYoutube",
+              escudo_url as "escudoUrl", login_imagen_url as "loginImagenUrl",
+              paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
+       from clubes limit 1`
+    )
+    const { paleta, duracionEntrenamientoMinutos, escudoUrl, loginImagenUrl, ...identidad } = rows[0]
+    return {
+      identidad,
+      paleta: paleta === null ? null : paletaDesdeBD(paleta),
+      duracionEntrenamientoMinutos,
+      escudoUrl,
+      loginImagenUrl,
+    }
   })
 }
 
