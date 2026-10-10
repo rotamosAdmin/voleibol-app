@@ -70,6 +70,11 @@ npm run test
 
 Nunca sustituir esta comprobación por test:db o test:ui.
 
+En GitHub Actions la suite corre en cada PR que toque algo más que
+documentación. Tras el squash en `main` solo se repite si el código
+mergeado no es exactamente el que ya se probó en el PR (techdebt #734, ver
+`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions").
+
 Además verificar:
 
 - Criterios de aceptación
