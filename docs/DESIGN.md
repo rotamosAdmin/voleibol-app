@@ -1004,6 +1004,12 @@ el club. De arriba abajo:
   * Columna de 12rem con reloj + hora y `MapPin` + lugar si está
     pendiente, o los parciales por set (desde el local) si está
     finalizado. En móvil y tablet, esta columna baja bajo los equipos.
+  * Por debajo de `lg` (sin mockup propio; feature #728, porque la web
+    pública se consulta sobre todo desde el móvil): los dos equipos van uno
+    encima del otro (escudo · nombre, local arriba) con el marcador o el
+    "-" a su derecha (bloque de 24rem como máximo), y [acciones] · estado ·
+    › bajan a su propia línea, alineados a la derecha. Con todo en una fila,
+    los anchos fijos dejaban sin sitio los nombres.
   * A la derecha, todo pegado al borde: en Admin, `RefreshCw`
     "Actualizar resultado" cuando procede (#620), y después
     `StatusBadge` con el estado real y `ChevronRight`. El estado y la

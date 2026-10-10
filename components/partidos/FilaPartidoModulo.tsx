@@ -41,8 +41,12 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean }
  * - [acciones del rol] · estado (`StatusBadge`) · `ChevronRight`.
  *
  * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
- * resultado. En móvil la columna de hora/lugar o parciales baja bajo los
- * equipos.
+ * resultado. Por debajo de `lg` (móvil y tablet, sin mockup propio): la
+ * columna de hora/lugar o parciales baja bajo los equipos, los dos equipos
+ * van uno encima del otro con el marcador a su derecha, y [acciones] ·
+ * estado · › bajan a su propia línea — con todo en una fila, el ancho fijo
+ * de ese bloque y del marcador dejaban sin sitio los nombres (feature #728:
+ * la web pública se consulta sobre todo desde el móvil).
  */
 export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcciones = false }: FilaPartidoModuloProps) {
   const fecha = new Date(partido.fechaHora)
@@ -75,8 +79,13 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   // Simétrico respecto al marcador, como un marcador deportivo: el local
   // pegado a él por la derecha (nombre · escudo), el visitante por la
   // izquierda (escudo · nombre), así queda a la misma distancia de ambos.
+  // Por debajo de `lg`, uno encima del otro (escudo · nombre los dos).
   const equipo = (lado: Lado, alLado: 'izquierda' | 'derecha') => (
-    <span className={`flex min-w-0 items-center gap-2 ${alLado === 'izquierda' ? 'flex-row-reverse justify-start text-right' : ''}`}>
+    <span
+      className={`flex min-w-0 items-center gap-2 col-start-1 ${
+        alLado === 'izquierda' ? 'row-start-1 lg:flex-row-reverse lg:justify-start lg:text-right' : 'row-start-2 lg:col-start-3 lg:row-start-1'
+      }`}
+    >
       <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
       <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
     </span>
@@ -104,8 +113,8 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
     // dentro de otro, así que estado y ChevronRight son una segunda zona
     // pulsable (fuera del orden de tabulación y oculta a lectores de
     // pantalla: el botón principal ya lleva el estado en texto accesible).
-    <div className="flex items-stretch gap-2 hover:bg-marfil">
-      <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-4 py-3 text-left">
+    <div className="flex flex-wrap items-stretch gap-x-2 hover:bg-marfil lg:flex-nowrap">
+      <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 basis-full items-center gap-3 py-3 text-left lg:basis-auto lg:gap-4">
         <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-club/10 py-1.5 font-body text-xs leading-tight text-club">
           <span>{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
           <span className="font-display text-xl font-bold">{porConfirmar ? '—' : diaNumero}</span>
@@ -122,9 +131,9 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
            * centrado en su propia columna de 5rem, con aire a ambos lados, y
            * los equipos alineados de una fila a otra, como en el mockup.
            */}
-          <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-center gap-3">
+          <div className="mt-1.5 grid max-w-sm grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] lg:gap-3">
             {equipo(local, 'izquierda')}
-            <span className="flex justify-center">
+            <span className="col-start-2 row-span-2 row-start-1 flex justify-center lg:row-span-1">
               {marcador ? (
                 <span className={`rounded-lg bg-marfil px-2 py-0.5 font-display text-base font-bold whitespace-nowrap ${gano ? 'text-club' : 'text-danger'}`}>
                   {marcador}
@@ -148,7 +157,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
        * otra y, con ancho libre, desplazaba la columna del marcador. Dentro,
        * todo pegado a la derecha: [acciones] estado ›.
        */}
-      <div className={`flex shrink-0 items-center justify-end gap-1 ${huecoAcciones ? 'w-60' : 'w-48'}`}>
+      <div className={`flex shrink-0 basis-full items-center justify-end gap-1 pb-3 lg:basis-auto lg:pb-0 ${huecoAcciones ? 'lg:w-60' : 'lg:w-48'}`}>
         {acciones}
         <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
           <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
