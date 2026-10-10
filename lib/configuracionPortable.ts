@@ -1,7 +1,7 @@
 // Configuración portable del club (feature #677, Ajustes › Identidad):
 // formato del JSON de "Exportar configuración", para personalizar otra
 // instalación independiente sin copiar datos operativos. La importación es
-// la issue #725. Formato documentado en docs/ARCHITECTURE.md
+// la issue #725 (lib/importarConfiguracion.ts). Formato documentado en docs/ARCHITECTURE.md
 // §"Exportación de configuración portable". Sin dependencias de servidor.
 
 import type { DatosIdentidadClub } from './identidadClub'

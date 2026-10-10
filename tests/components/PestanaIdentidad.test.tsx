@@ -13,6 +13,8 @@ vi.mock('@/app/admin/ajustes/identidad/actions', () => ({
   guardarIdentidadClub: (fd: FormData) => guardarIdentidadClub(fd),
   exportarConfiguracionClub: () => exportarConfiguracionClub(),
 }))
+const refrescar = vi.fn()
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: refrescar }) }))
 const reducirImagenClub = vi.fn()
 vi.mock('@/lib/reducirImagenClub', () => ({
   reducirImagenClub: (archivo: File, tipo: string) => reducirImagenClub(archivo, tipo),
@@ -59,6 +61,7 @@ beforeEach(() => {
   guardarIdentidadClub.mockReset()
   exportarConfiguracionClub.mockReset()
   reducirImagenClub.mockReset()
+  refrescar.mockReset()
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:vista'), revokeObjectURL: vi.fn() }))
 })
 
@@ -253,8 +256,149 @@ describe('PestanaIdentidad', () => {
 
       editarCiudad('Galapagar, Madrid')
 
-      expect(screen.getByText('Se exporta la configuración guardada: los cambios sin guardar no se incluyen.')).toBeInTheDocument()
+      expect(screen.getByText(/^Se exporta la configuración guardada: los cambios sin guardar no se incluyen\./)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Exportar configuración/ })).toBeEnabled()
+    })
+  })
+  it('en Editar, avisa en vivo si el nombre oficial no termina en el nombre corto, sin impedir aplicar', () => {
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: /Editar/ }))
+    const dialogo = screen.getByRole('dialog', { name: 'Datos del club' })
+    expect(within(dialogo).queryByText(/sin la línea pequeña/)).toBeNull()
+
+    fireEvent.change(within(dialogo).getByLabelText('Nombre oficial *'), { target: { value: 'Dragons Voleibol Moralzarzal' } })
+    expect(within(dialogo).getByRole('status')).toHaveTextContent('La cabecera mostrará solo «Collado Villalba», sin la línea pequeña')
+
+    fireEvent.change(within(dialogo).getByLabelText('Nombre corto *'), { target: { value: 'Moralzarzal' } })
+    expect(within(dialogo).queryByText(/sin la línea pequeña/)).toBeNull()
+
+    fireEvent.change(within(dialogo).getByLabelText('Nombre corto *'), { target: { value: 'Collado Villalba' } })
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Aplicar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Dragons Voleibol Moralzarzal' })).toBeInTheDocument()
+  })
+
+  describe('Importar configuración (issue #725)', () => {
+    const fetchMock = vi.fn()
+
+    beforeEach(() => {
+      fetchMock.mockReset()
+      vi.stubGlobal('fetch', fetchMock)
+    })
+
+    function respuesta(cuerpo: unknown) {
+      return { json: async () => cuerpo }
+    }
+
+    function elegirArchivo(contenido: string, nombre = 'configuracion-otro-2026-10-10.json') {
+      const archivo = new File([contenido], nombre, { type: 'application/json' })
+      fireEvent.change(screen.getByLabelText('Importar configuración: elegir archivo'), { target: { files: [archivo] } })
+    }
+
+    const CONFIGURACION = { formato: 'voleibol-app/configuracion-club', versionEsquema: 1 }
+
+    it('muestra el resumen de cambios y, al confirmar, aplica y refresca la pestaña', async () => {
+      fetchMock
+        .mockResolvedValueOnce(
+          respuesta({
+            ok: true,
+            cambios: [
+              { seccion: 'Identidad', campo: 'Nombre corto', antes: 'Collado Villalba', despues: 'Otro Club' },
+              { seccion: 'Apariencia', campo: 'Color primario', antes: '#0F5A2A', despues: '#0B4A22' },
+            ],
+            avisos: ['Imagen login: no viene en el archivo. Se conserva la actual; cárgala por separado en Ajustes › Identidad.'],
+          })
+        )
+        .mockResolvedValueOnce(respuesta({ ok: true, avisos: [] }))
+      montar()
+
+      elegirArchivo(JSON.stringify(CONFIGURACION))
+
+      const dialogo = await screen.findByRole('dialog', { name: 'Importar configuración' })
+      expect(within(dialogo).getByText('configuracion-otro-2026-10-10.json')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Nombre corto')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Otro Club')).toBeInTheDocument()
+      expect(within(dialogo).getByText('#0B4A22')).toBeInTheDocument()
+      expect(within(dialogo).getByText(/Imagen login: no viene en el archivo/)).toBeInTheDocument()
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ modo: 'previsualizar', configuracion: CONFIGURACION })
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: /Aplicar configuración/ }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ modo: 'aplicar', configuracion: CONFIGURACION })
+      expect(screen.getByRole('status')).toHaveTextContent('Configuración importada.')
+      expect(refrescar).toHaveBeenCalledTimes(1)
+    })
+
+    it('con un archivo que no es JSON, lo explica sin llamar al servidor', async () => {
+      montar()
+
+      elegirArchivo('esto no es json')
+
+      const dialogo = await screen.findByRole('dialog', { name: 'Importar configuración' })
+      expect(within(dialogo).getByRole('alert')).toHaveTextContent(/no es una configuración exportada/)
+      expect(within(dialogo).queryByRole('button', { name: /Aplicar configuración/ })).toBeNull()
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('muestra los errores de validación del servidor y no deja aplicar', async () => {
+      fetchMock.mockResolvedValueOnce(
+        respuesta({ ok: false, error: 'El archivo no se puede importar.', errores: ['Identidad › Email de contacto: Email no válido.'] })
+      )
+      montar()
+
+      elegirArchivo(JSON.stringify(CONFIGURACION))
+
+      const dialogo = await screen.findByRole('dialog', { name: 'Importar configuración' })
+      const alerta = within(dialogo).getByRole('alert')
+      expect(alerta).toHaveTextContent('El archivo no se puede importar.')
+      expect(alerta).toHaveTextContent('Identidad › Email de contacto: Email no válido.')
+      expect(within(dialogo).queryByRole('button', { name: /Aplicar configuración/ })).toBeNull()
+    })
+
+    it('sin cambios, lo dice y no ofrece aplicar', async () => {
+      fetchMock.mockResolvedValueOnce(respuesta({ ok: true, cambios: [], avisos: [] }))
+      montar()
+
+      elegirArchivo(JSON.stringify(CONFIGURACION))
+
+      const dialogo = await screen.findByRole('dialog', { name: 'Importar configuración' })
+      expect(within(dialogo).getByText(/no hay nada que cambiar/)).toBeInTheDocument()
+      expect(within(dialogo).queryByRole('button', { name: /Aplicar configuración/ })).toBeNull()
+    })
+
+    it('con un error al aplicar, mantiene el resumen y muestra el error', async () => {
+      fetchMock
+        .mockResolvedValueOnce(respuesta({ ok: true, cambios: [{ seccion: 'General', campo: 'Duración por defecto de entrenamiento', antes: '90 min', despues: '75 min' }], avisos: [] }))
+        .mockResolvedValueOnce(respuesta({ ok: false, error: 'No se ha podido importar la configuración. Inténtalo de nuevo.' }))
+      montar()
+      elegirArchivo(JSON.stringify(CONFIGURACION))
+      const dialogo = await screen.findByRole('dialog', { name: 'Importar configuración' })
+
+      fireEvent.click(within(dialogo).getByRole('button', { name: /Aplicar configuración/ }))
+
+      expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No se ha podido importar la configuración. Inténtalo de nuevo.')
+      expect(within(dialogo).getByText('75 min')).toBeInTheDocument()
+      expect(refrescar).not.toHaveBeenCalled()
+    })
+
+    it('con cambios sin guardar, importar está deshabilitado', () => {
+      montar()
+      expect(screen.getByRole('button', { name: /Importar configuración/ })).toBeEnabled()
+
+      editarCiudad('Galapagar, Madrid')
+
+      expect(screen.getByRole('button', { name: /Importar configuración/ })).toBeDisabled()
+      expect(screen.getByText(/Para importar, guárdalos o descártalos antes\./)).toBeInTheDocument()
+    })
+
+    it('al llegar la identidad importada, la pestaña la muestra como guardada', () => {
+      const { rerender } = montar()
+
+      rerender(<PestanaIdentidad identidad={{ ...IDENTIDAD, nombre: 'Club Voleibol Importado' }} version={VERSION} />)
+
+      expect(screen.getByRole('heading', { name: 'Club Voleibol Importado' })).toBeInTheDocument()
+      expect(botonGuardar()).toBeDisabled()
     })
   })
 })

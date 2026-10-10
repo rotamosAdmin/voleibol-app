@@ -37,7 +37,7 @@ import { guardarIdentidadClub } from './actions'
 import BloqueImagenClub from './BloqueImagenClub'
 import ModalDatosClub from './ModalDatosClub'
 import BloqueVersionAplicacion from './BloqueVersionAplicacion'
-import BloqueExportarConfiguracion from './BloqueExportarConfiguracion'
+import BloqueConfiguracionPortable from './BloqueConfiguracionPortable'
 import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Identidad. ¿Salir y descartarlos?'
@@ -76,7 +76,8 @@ type PestanaIdentidadProps = {
  * `public/Mocks/adjustments/Identidad_Desktop.png`): imágenes a la
  * izquierda, datos del club en solo lectura en el centro (con "Editar", que
  * abre `ModalDatosClub`) y la versión de la aplicación a la derecha; debajo,
- * "Exportar configuración" (feature #677). Todo lo
+ * "Exportar configuración" (feature #677) e "Importar configuración" (issue
+ * #725). Todo lo
  * que se cambia queda pendiente hasta "Guardar cambios", que persiste la
  * pestaña completa; mientras haya cambios, se avisa antes de salir.
  */
@@ -118,6 +119,18 @@ export default function PestanaIdentidad({ identidad, version }: PestanaIdentida
       return { ...anterior, ...cambios }
     })
   }, [])
+
+  // Tras importar una configuración (issue #725, solo sin cambios
+  // pendientes), router.refresh() trae la identidad nueva: se adopta como
+  // la guardada. Con cambios pendientes no se pisan.
+  const [identidadRecibida, setIdentidadRecibida] = useState(identidad)
+  if (identidad !== identidadRecibida) {
+    setIdentidadRecibida(identidad)
+    if (!hayCambios) {
+      setGuardada(identidad)
+      setDatos(datosDe(identidad))
+    }
+  }
 
   useAvisoCambiosSinGuardar(hayCambios, AVISO_SALIR)
 
@@ -325,7 +338,7 @@ export default function PestanaIdentidad({ identidad, version }: PestanaIdentida
         </div>
       </div>
 
-      <BloqueExportarConfiguracion hayCambios={hayCambios} />
+      <BloqueConfiguracionPortable hayCambios={hayCambios} />
 
       <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1" aria-live="polite">

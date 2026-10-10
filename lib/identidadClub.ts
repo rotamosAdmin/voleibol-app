@@ -53,7 +53,8 @@ export const LONGITUD_MAXIMA_ENLACE_RED = 200
 
 export const CAMPOS_OBLIGATORIOS: readonly CampoIdentidadClub[] = ['nombre', 'nombreCorto']
 
-const CAMPOS: readonly CampoIdentidadClub[] = [
+/** Los 15 campos, en el orden del formulario. */
+export const CAMPOS_IDENTIDAD: readonly CampoIdentidadClub[] = [
   'nombre',
   'nombreCorto',
   'subtitulo',
@@ -70,6 +71,25 @@ const CAMPOS: readonly CampoIdentidadClub[] = [
   'redFacebook',
   'redYoutube',
 ]
+
+/** Etiqueta de cada campo: la del formulario de edición y la del resumen de una importación (issue #725). */
+export const ETIQUETA_CAMPO_IDENTIDAD: Record<CampoIdentidadClub, string> = {
+  nombre: 'Nombre oficial',
+  nombreCorto: 'Nombre corto',
+  subtitulo: 'Subtítulo',
+  ciudad: 'Ciudad',
+  emailContacto: 'Email de contacto',
+  telefono: 'Teléfono',
+  web: 'Web',
+  descripcion: 'Descripción',
+  cif: 'CIF',
+  numeroRegistro: 'Nº de registro',
+  fechaConstitucion: 'Fecha de constitución',
+  redInstagram: 'Instagram',
+  redX: 'X',
+  redFacebook: 'Facebook',
+  redYoutube: 'YouTube',
+}
 
 /** Dominio de cada red, para aceptar también la URL completa del perfil. */
 const DOMINIO_RED: Record<RedSocial, RegExp> = {
@@ -164,7 +184,7 @@ export function validarIdentidadClub(entrada: unknown): ResultadoValidacionIdent
   const errores: Partial<Record<CampoIdentidadClub, string>> = {}
   const datos = {} as DatosIdentidadClub
 
-  for (const campo of CAMPOS) {
+  for (const campo of CAMPOS_IDENTIDAD) {
     if (campo === 'fechaConstitucion') {
       const valor = texto(origen[campo])
       if (valor && !esFechaValida(valor)) errores[campo] = 'Fecha no válida.'
