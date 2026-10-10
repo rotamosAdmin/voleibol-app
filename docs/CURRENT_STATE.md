@@ -2055,9 +2055,13 @@ implementadas; el resto de pestañas, pendiente de sus sub-issues.
   colores" carga la de por defecto como pendiente; "Descartar" y
   "Guardar" como en Identidad (aviso al salir incluido). Se guarda en
   `clubes.paleta` (NULL = por defecto) y `app/layout.tsx` la aplica a toda
-  la app (login incluido) redefiniendo las variables de `@theme`. No la
-  siguen las clases sueltas `gray-*`/`border-[#DCEAD1]` que aún quedan
-  (techdebt #716) ni los emails (feature #715).
+  la app (login incluido) redefiniendo las variables de `@theme` — desde
+  la techdebt #716 ya sin clases de color sueltas que la ignoren. Los
+  emails HTML (invitación, recuperación y los cinco de
+  `lib/notificarIncidencia.ts`) también la siguen desde la feature #715:
+  títulos y enlaces en primario, texto en acento, notas en texto
+  secundario, y los avisos con el criterio de la app (secundario al 20 %
+  sobre tarjetas, texto en acento).
 - Código en `app/admin/ajustes/`.
 
 ---

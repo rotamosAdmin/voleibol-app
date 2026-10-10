@@ -3,6 +3,7 @@ import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import {
   MARCADOR_SOLICITUD_RESTABLECIMIENTO,
   condicionSolicitudRestablecimiento,
@@ -104,6 +105,7 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
   const token = await crearToken(cuenta.usuarioId, 'recuperacion')
   const enlace = `${await origenActual()}/restablecer-contrasena?token=${token}`
   const club = await obtenerClubActual()
+  const colores = await obtenerColoresEmail()
   const usuario = cuenta.username ? ` (usuario ${cuenta.username})` : ''
   const deQuien = destino.tipo === 'tutores' ? `de la cuenta de ${cuenta.nombre}${usuario}` : `de tu cuenta${usuario}`
   const transportador = crearTransportador()
@@ -115,11 +117,11 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
       subject: 'Restablece tu contraseña',
       text: `Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi nadie ha solicitado esto, ignora este email.`,
       html: `
-      <div style="font-family: Arial, Helvetica, sans-serif; color: #1c2a1e; max-width: 480px;">
-        <h2 style="color:#1E5B25; margin:0 0 16px; font-size:18px;">Restablece tu contraseña</h2>
+      <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
+        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Restablece tu contraseña</h2>
         <p style="margin:0 0 16px; font-size:14px;">Para crear una nueva contraseña ${escaparHtml(deQuien)}, abre este enlace (caduca en 1 hora):</p>
-        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:#1E5B25;">${enlace}</a></p>
-        <p style="margin:0; font-size:13px; color:#666;">Si nadie ha solicitado esto, ignora este email.</p>
+        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
+        <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si nadie ha solicitado esto, ignora este email.</p>
       </div>
     `,
     })

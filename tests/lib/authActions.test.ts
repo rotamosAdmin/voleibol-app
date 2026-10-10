@@ -15,6 +15,7 @@ import { hashContrasena } from '@/lib/auth/contrasena'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -559,6 +560,8 @@ describe('solicitarRecuperacion', () => {
     expect(sendMail.mock.calls[0][0].to).toBe(email)
     expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
     expect(tokenDelUltimoEmail()).toMatch(/^[0-9a-f]{64}$/)
+    // Feature #715: colores de la paleta del club, no fijos.
+    expect(sendMail.mock.calls[0][0].html).toContain(`color:${(await obtenerColoresEmail()).primario};`)
   })
 
   it('perfil inactivo: no envía ningún email (issue #8)', async () => {
@@ -793,6 +796,7 @@ describe('aceptarInvitacion', () => {
     await enviarInvitacion(id, email, 'Entrenador de prueba')
     const token = tokenDelUltimoEmail()
     expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    expect(sendMail.mock.calls[0][0].html).toContain(`color:${(await obtenerColoresEmail()).primario};`)
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))
 

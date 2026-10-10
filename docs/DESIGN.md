@@ -50,6 +50,14 @@ etiquetas, `bg-line/40`). Los valores por defecto
 viven también en `lib/paletaClub.ts` (un test comprueba que coinciden con
 `@theme`).
 
+Los emails HTML no pueden leer variables CSS ni clases de Tailwind: sus
+colores van en línea, pero salen de la paleta del club vía
+`obtenerColoresEmail()` (`lib/email/coloresEmail.ts`, feature #715),
+nunca de un hex en la plantilla (`tests/lib/coloresEmail.test.ts` lo
+comprueba). Los avisos mezclan `competicion` al 20 % sobre `surface` en un
+hex sólido (Outlook no entiende la transparencia), como
+`bg-competicion/20 text-ink` en la app.
+
 | Token             | Clase Tailwind      | Color     | Uso                   |
 | ------------------ | -------------------- | --------- | ---------------------- |
 | `club`             | `bg-club`/`text-club` | `#0F5A2A` | Verde institucional    |
