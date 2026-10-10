@@ -18,7 +18,8 @@ function formatearFechaHora(iso: string): string {
  * "Versión de la aplicación" de Ajustes › Identidad (feature #672). Del
  * mockup se omiten "Última versión" y "Todo correcto": no hay ninguna
  * fuente que permita afirmarlos. "Información del sistema" no se
- * implementa (#676, no planificada); "Exportar configuración" es de #677.
+ * implementa (#676, no planificada); "Exportar configuración" (#677) va en
+ * el pie de la pestaña (BloqueExportarConfiguracion).
  */
 export default function BloqueVersionAplicacion({ version }: { version: VersionAplicacion }) {
   const filas: [string, string][] = [

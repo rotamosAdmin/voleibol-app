@@ -847,9 +847,14 @@ Mockup `public/Mocks/adjustments/Identidad_Desktop.png`. Una sola tarjeta
 * **Versión de la aplicación** (`bg-club/5`): versión en Oswald grande,
   fecha de compilación, entorno y base de datos. Sin "Última versión" ni
   "Todo correcto" (no hay fuente que lo respalde); "Información del
-  sistema" no se implementa (#676, no planificada) y "Exportar
-  configuración" es de #677.
-* **Pie:** `Info` + "Los cambios no se aplicarán hasta que los guardes."
+  sistema" no se implementa (#676, no planificada).
+* **Exportar configuración** (feature #677, `BloqueExportarConfiguracion`):
+  franja bajo las tres columnas, separada por un borde superior, como en el
+  mockup: `Info` + texto en una caja `bg-club/5` (radio 8 px, sin borde) y
+  `SecondaryButton` "Exportar configuración" (`Download`). Con cambios
+  pendientes, el texto avisa de que se exporta lo guardado. Error en
+  `text-danger` debajo.
+* **Pie** (bajo la franja de exportar, sin borde propio): `Info` + "Los cambios no se aplicarán hasta que los guardes."
   ("Tienes cambios sin guardar." en `text-ink` mientras los haya), el
   resultado del guardado (`text-success`/`text-danger`) y `SecondaryButton`
   "Descartar cambios" (`RotateCcw`) + `PrimaryButton` "Guardar cambios"

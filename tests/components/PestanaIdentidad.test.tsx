@@ -8,8 +8,10 @@ import type { IdentidadClub } from '@/lib/club'
 // y "Guardar cambios" / "Descartar cambios" con aviso de cambios pendientes.
 
 const guardarIdentidadClub = vi.fn()
+const exportarConfiguracionClub = vi.fn()
 vi.mock('@/app/admin/ajustes/identidad/actions', () => ({
   guardarIdentidadClub: (fd: FormData) => guardarIdentidadClub(fd),
+  exportarConfiguracionClub: () => exportarConfiguracionClub(),
 }))
 const reducirImagenClub = vi.fn()
 vi.mock('@/lib/reducirImagenClub', () => ({
@@ -55,6 +57,7 @@ function editarCiudad(valor: string) {
 
 beforeEach(() => {
   guardarIdentidadClub.mockReset()
+  exportarConfiguracionClub.mockReset()
   reducirImagenClub.mockReset()
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:vista'), revokeObjectURL: vi.fn() }))
 })
@@ -216,5 +219,42 @@ describe('PestanaIdentidad', () => {
 
     expect(confirmar).toHaveBeenCalledWith('Tienes cambios sin guardar en Identidad. ¿Salir y descartarlos?')
     expect(evento.defaultPrevented).toBe(true)
+  })
+
+  describe('Exportar configuración (feature #677)', () => {
+    it('descarga el JSON que devuelve el servidor con su nombre', async () => {
+      exportarConfiguracionClub.mockResolvedValue({ ok: true, nombreArchivo: 'configuracion-collado-villalba-2026-10-10.json', contenido: '{}' })
+      const descargas: string[] = []
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        descargas.push(this.download)
+      })
+      montar()
+
+      fireEvent.click(screen.getByRole('button', { name: /Exportar configuración/ }))
+
+      await waitFor(() => expect(descargas).toEqual(['configuracion-collado-villalba-2026-10-10.json']))
+      expect(exportarConfiguracionClub).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('alert')).toBeNull()
+      click.mockRestore()
+    })
+
+    it('muestra el error del servidor', async () => {
+      exportarConfiguracionClub.mockResolvedValue({ ok: false, error: 'No se ha podido exportar la configuración. Inténtalo de nuevo.' })
+      montar()
+
+      fireEvent.click(screen.getByRole('button', { name: /Exportar configuración/ }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido exportar la configuración. Inténtalo de nuevo.')
+    })
+
+    it('con cambios sin guardar, avisa de que se exporta lo guardado', () => {
+      montar()
+      expect(screen.queryByText(/los cambios sin guardar no se incluyen/)).toBeNull()
+
+      editarCiudad('Galapagar, Madrid')
+
+      expect(screen.getByText('Se exporta la configuración guardada: los cambios sin guardar no se incluyen.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Exportar configuración/ })).toBeEnabled()
+    })
   })
 })

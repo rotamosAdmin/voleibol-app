@@ -4,15 +4,19 @@ import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerIdentidadClub, type IdentidadClub } from '@/lib/club'
+import { obtenerConfiguracionGuardadaClub, obtenerIdentidadClub, type IdentidadClub } from '@/lib/club'
+import { construirConfiguracionPortable, nombreArchivoConfiguracion } from '@/lib/configuracionPortable'
 import { validarIdentidadClub, type CampoIdentidadClub } from '@/lib/identidadClub'
 import type { TipoImagenClub } from '@/lib/formatoImagenClub'
 import {
   borrarImagenesClub,
+  imagenClubParaExportar,
   procesarImagenClub,
   subirImagenClub,
   type ImagenProcesada,
 } from '@/lib/imagenesClub'
+import { obtenerVersionAplicacion } from '@/lib/versionAplicacion'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 export type ResultadoGuardarIdentidad =
   | { ok: true; identidad: IdentidadClub }
@@ -138,4 +142,42 @@ export async function guardarIdentidadClub(formData: FormData): Promise<Resultad
   // Cabecera, login, título y favicon de toda la app leen estos datos.
   revalidatePath('/', 'layout')
   return { ok: true, identidad: await obtenerIdentidadClub() }
+}
+
+export type ResultadoExportarConfiguracion =
+  | { ok: true; nombreArchivo: string; contenido: string }
+  | { ok: false; error: string }
+
+/**
+ * "Exportar configuración" (feature #677): JSON con los valores guardados
+ * de Identidad, Apariencia y General (lib/configuracionPortable.ts), para
+ * personalizar otra instalación. Lee siempre la BD, nunca lo pendiente del
+ * formulario. Solo `gestionarClub`. Sin datos operativos ni credenciales.
+ */
+export async function exportarConfiguracionClub(): Promise<ResultadoExportarConfiguracion> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
+
+  const autorizado = await conTransaccion((client) => comprobarPermiso(client, 'gestionarClub'), usuarioId)
+  if (!autorizado) return { ok: false, error: 'No tienes permiso para exportar la configuración del club.' }
+
+  try {
+    const [guardada, version] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerVersionAplicacion()])
+    const [escudo, login] = await Promise.all([
+      imagenClubParaExportar(guardada.escudoUrl, 'escudo'),
+      imagenClubParaExportar(guardada.loginImagenUrl, 'login'),
+    ])
+    const configuracion = construirConfiguracionPortable(guardada, { escudo, login }, {
+      exportadoEn: new Date().toISOString(),
+      versionAplicacion: version.version,
+    })
+    return {
+      ok: true,
+      nombreArchivo: nombreArchivoConfiguracion(guardada.identidad.nombreCorto, fechaHoyEnZonaClub().fechaISO),
+      contenido: JSON.stringify(configuracion, null, 2),
+    }
+  } catch (error) {
+    console.error('exportarConfiguracionClub:', error)
+    return { ok: false, error: 'No se ha podido exportar la configuración. Inténtalo de nuevo.' }
+  }
 }
