@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_SERVICE_ROLE_KEY } from './config'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import type { PoolClient } from 'pg'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Se conserva para Storage (subida de fotos de incidencias, issue #70) y
@@ -46,9 +47,9 @@ export async function personaIdDe(usuarioId: string): Promise<string> {
  * `perfiles_id_fkey` (issue #178), borrar solo el usuario de Auth ya no
  * arrastra el perfil en cascada — hay que borrar ambos explícitamente para
  * no dejar filas huérfanas en la base local entre ejecuciones de test.
- * `admin.auth.admin.deleteUser()` no falla si `id` no existe en `auth.users`
- * (caso normal desde la 120.5, issue #181: casi ningún usuario de prueba
- * pasa ya por Supabase Auth), así que sigue siendo seguro llamarla siempre.
+ * Desde la 120.5 (issue #181) casi ningún usuario de prueba pasa ya por
+ * Supabase Auth: `admin.auth.admin.deleteUser()` se llama solo para los que
+ * siguen en `auth.users` (techdebt #727, ver `borrarUsuariosDePrueba`).
  */
 /**
  * Feature #584: los triggers de auditoría dejan filas en
@@ -56,39 +57,101 @@ export async function personaIdDe(usuarioId: string): Promise<string> {
  * aparte, en su propia transacción (el borrado de la persona puede abortar la
  * suya), para no repetir la acumulación de basura de la techdebt #296.
  */
-export async function borrarAuditoriaDePrueba(personaId: string): Promise<void> {
+export async function borrarAuditoriaDePrueba(personaIds: string | string[]): Promise<void> {
   await conTransaccionPropietario((client) =>
-    client.query('delete from auditoria_datos_personales where persona_id = $1', [personaId])
+    client.query('delete from auditoria_datos_personales where persona_id = any($1::uuid[])', [
+      ([] as string[]).concat(personaIds),
+    ])
   )
 }
 
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
-  await conTransaccionPropietario(async (client) => {
-    // Feature #637: usuario_id es ON DELETE SET NULL — sin esto, los intentos
-    // de acceso bloqueado del usuario de prueba sobreviven con su email.
-    await client.query(
-      `delete from historial_intentos_acceso_bloqueado
-        where usuario_id = $1 or email = (select email from usuarios where id = $1)`,
-      [id]
-    )
-    // Feature #646: `operaciones.persona_id` es ON DELETE SET NULL — sin
-    // esto, las solicitudes de restablecimiento (y las alertas de intentos
-    // de acceso) sobre la persona de prueba sobreviven huérfanas.
-    await client.query('delete from operaciones where persona_id = (select persona_id from usuarios where id = $1)', [id])
-    const { rows } = await client.query<{ persona_id: string }>(
-      'delete from usuarios where id = $1 returning persona_id',
-      [id]
-    )
-    const personaId = rows[0]?.persona_id
-    if (personaId) {
-      // ON DELETE CASCADE se lleva por delante persona_roles. Si alguna otra
-      // tabla de prueba dejó la persona referenciada (RESTRICT), se ignora —
-      // mismo criterio "best effort" que ya tenía esta limpieza.
-      await client.query('delete from personas where id = $1', [personaId]).catch(() => {})
+  await borrarUsuariosDePrueba([id])
+}
+
+/**
+ * Techdebt #727: borra en lote — una sola transacción con un `delete ...
+ * any($1)` por tabla, en vez de una transacción (más una llamada HTTP a
+ * GoTrue) por usuario. En serie, un fichero con ~70 usuarios de prueba
+ * tardaba ~5 s solo en este paso, el último de `limpiar()`: en la suite
+ * completa se pasaba del `hookTimeout` del `afterAll` y los usuarios que no
+ * llegaban a borrarse quedaban huérfanos en la base local.
+ *
+ * Nunca borra a los usuarios base de `USUARIOS_PRUEBA` aunque se le pasen.
+ * Si el lote choca con una FK (`historial_balones.cambiado_por` es la única
+ * sin cascada hacia `usuarios`), repite uno a uno para que ese usuario no
+ * impida borrar los demás, y relanza el primer error al terminar.
+ */
+export async function borrarUsuariosDePrueba(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  let personaIds: string[]
+  try {
+    personaIds = await conTransaccionPropietario((client) => borrarFilasDeUsuarios(client, ids))
+  } catch (error) {
+    if (ids.length === 1) throw error
+    let primerError: unknown = null
+    for (const id of ids) {
+      await borrarUsuariosDePrueba([id]).catch((e) => {
+        primerError ??= e
+      })
     }
-    return personaId
-  }).then((personaId) => (personaId ? borrarAuditoriaDePrueba(personaId) : undefined))
-  await admin.auth.admin.deleteUser(id)
+    if (primerError) throw primerError
+    return
+  }
+  await borrarAuditoriaDePrueba(personaIds)
+  // `admin.auth.admin.deleteUser()` solo hace falta para quien tenga cuenta
+  // en Supabase Auth: desde la 120.5 (issue #181) casi ningún usuario de
+  // prueba la tiene (ver tests/rpc/politicasLecturaAutenticados.test.ts).
+  const { rows } = await conTransaccionPropietario((client) =>
+    client.query<{ id: string }>('select id from auth.users where id = any($1::uuid[])', [ids])
+  )
+  await Promise.all(rows.map((r) => admin.auth.admin.deleteUser(r.id)))
+}
+
+async function borrarFilasDeUsuarios(client: PoolClient, idsPedidos: string[]): Promise<string[]> {
+  const { rows: filtrados } = await client.query<{ id: string }>(
+    'select id from usuarios where id = any($1::uuid[]) and (email is null or email <> all($2::text[]))',
+    [idsPedidos, Object.values(USUARIOS_PRUEBA).map((u) => u.email)]
+  )
+  const ids = filtrados.map((r) => r.id)
+  if (ids.length === 0) return []
+  // Feature #637: usuario_id es ON DELETE SET NULL — sin esto, los intentos
+  // de acceso bloqueado del usuario de prueba sobreviven con su email.
+  await client.query(
+    `delete from historial_intentos_acceso_bloqueado
+      where usuario_id = any($1::uuid[]) or email in (select email from usuarios where id = any($1::uuid[]))`,
+    [ids]
+  )
+  // Feature #646: `operaciones.persona_id` es ON DELETE SET NULL — sin
+  // esto, las solicitudes de restablecimiento (y las alertas de intentos
+  // de acceso) sobre la persona de prueba sobreviven huérfanas.
+  await client.query(
+    'delete from operaciones where persona_id in (select persona_id from usuarios where id = any($1::uuid[]))',
+    [ids]
+  )
+  const { rows } = await client.query<{ persona_id: string }>(
+    'delete from usuarios where id = any($1::uuid[]) returning persona_id',
+    [ids]
+  )
+  const personaIds = rows.map((r) => r.persona_id).filter(Boolean)
+  // ON DELETE CASCADE se lleva por delante persona_roles. Si alguna otra
+  // tabla de prueba dejó una persona referenciada (RESTRICT), se deja —
+  // mismo criterio "best effort" que ya tenía esta limpieza. Con SAVEPOINT:
+  // un error a pelo abortaría la transacción entera y el COMMIT final se
+  // convertiría en un ROLLBACK silencioso, sin borrar tampoco los usuarios.
+  await client.query('savepoint personas_de_prueba')
+  try {
+    await client.query('delete from personas where id = any($1::uuid[])', [personaIds])
+  } catch {
+    await client.query('rollback to savepoint personas_de_prueba')
+    for (const personaId of personaIds) {
+      await client.query('savepoint persona_de_prueba')
+      await client
+        .query('delete from personas where id = $1', [personaId])
+        .catch(() => client.query('rollback to savepoint persona_de_prueba'))
+    }
+  }
+  return personaIds
 }
 
 /**

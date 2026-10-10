@@ -1,4 +1,4 @@
-import { borrarAuditoriaDePrueba, borrarUsuarioDePrueba } from './seedUsuarios'
+import { borrarAuditoriaDePrueba, borrarUsuariosDePrueba } from './seedUsuarios'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
 
 // Techdebt #296: los tests de tests/lib, tests/rpc y tests/api insertan
@@ -48,6 +48,12 @@ import { conTransaccionPropietario } from './conTransaccionPropietario'
  * equipo que falte por borrar se encarga en su propio turno.
  */
 export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
+  await borrarEquiposDePrueba([equipoId])
+}
+
+/** Techdebt #727: `borrarEquipoDePrueba` en lote, con una sola transacción. */
+async function borrarEquiposDePrueba(equipoIds: string[]): Promise<void> {
+  if (equipoIds.length === 0) return
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
@@ -57,29 +63,29 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
         // NULL, así que sin esto la fila sobrevive al equipo.
         await client.query(
           `delete from historial_cancelaciones
-            where equipo_id = $1
-               or horario_planificado_id in (select id from horarios_planificados where equipo_id = $1)`,
-          [equipoId]
+            where equipo_id = any($1::uuid[])
+               or horario_planificado_id in (select id from horarios_planificados where equipo_id = any($1::uuid[]))`,
+          [equipoIds]
         )
-        await client.query('delete from horarios_planificados where equipo_id = $1', [equipoId])
+        await client.query('delete from horarios_planificados where equipo_id = any($1::uuid[])', [equipoIds])
         // Issue #325 (Fase 3, contract): eventos.equipo_id es ON DELETE
         // RESTRICT; sesiones ya no tiene equipo_id propio (vive en eventos)
         // y cae en cascada al borrar el evento (sesiones.evento_id ON
         // DELETE CASCADE). Issue #345: partidos también cuelga de eventos
         // ahora (partidos.evento_id ON DELETE CASCADE), mismo motivo — basta
         // con borrar eventos.
-        await client.query('delete from eventos where equipo_id = $1', [equipoId])
-        await client.query('delete from equipo_deportistas where equipo_id = $1', [equipoId])
+        await client.query('delete from eventos where equipo_id = any($1::uuid[])', [equipoIds])
+        await client.query('delete from equipo_deportistas where equipo_id = any($1::uuid[])', [equipoIds])
         await client.query(
           `delete from mensajes_equipo
-            where id in (select mensaje_id from mensajes_equipo_destinatarios where equipo_id = $1)
+            where id in (select mensaje_id from mensajes_equipo_destinatarios where equipo_id = any($1::uuid[]))
               and not exists (
                 select 1 from mensajes_equipo_destinatarios d2
-                 where d2.mensaje_id = mensajes_equipo.id and d2.equipo_id != $1
+                 where d2.mensaje_id = mensajes_equipo.id and d2.equipo_id <> all($1::uuid[])
               )`,
-          [equipoId]
+          [equipoIds]
         )
-        await client.query('delete from equipos where id = $1', [equipoId])
+        await client.query('delete from equipos where id = any($1::uuid[])', [equipoIds])
       })
       return
     } catch (error) {
@@ -101,16 +107,23 @@ export async function borrarEquipoDePrueba(equipoId: string): Promise<void> {
  * de cada incidencia borrada aquí.
  */
 export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> {
+  await borrarPabellonesDePrueba([pabellonId])
+}
+
+/** Techdebt #727: `borrarPabellonDePrueba` en lote, con una sola transacción. */
+async function borrarPabellonesDePrueba(pabellonIds: string[]): Promise<void> {
+  if (pabellonIds.length === 0) return
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
       await conTransaccionPropietario(async (client) => {
-        const { rows } = await client.query<{ id: string }>('select id from canchas where pabellon_id = $1', [
-          pabellonId,
-        ])
+        const { rows } = await client.query<{ id: string }>(
+          'select id from canchas where pabellon_id = any($1::uuid[])',
+          [pabellonIds]
+        )
         const canchaIds = rows.map((r) => r.id)
-        await client.query('delete from incidencias where pabellon_id = $1 or cancha_id = any($2::uuid[])', [
-          pabellonId,
+        await client.query('delete from incidencias where pabellon_id = any($1::uuid[]) or cancha_id = any($2::uuid[])', [
+          pabellonIds,
           canchaIds,
         ])
         // Feature #637: mismo motivo que en borrarEquipoDePrueba.
@@ -120,7 +133,7 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
         // borrarEquipoDePrueba — sesiones y partidos caen en cascada al
         // borrar eventos.
         await client.query('delete from eventos where cancha_id = any($1::uuid[])', [canchaIds])
-        await client.query('delete from pabellones where id = $1', [pabellonId])
+        await client.query('delete from pabellones where id = any($1::uuid[])', [pabellonIds])
       })
       return
     } catch (error) {
@@ -135,10 +148,11 @@ export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> 
  * techdebt #332) borra sola la `operacion` que la respalda — no hace falta
  * duplicar ese borrado aquí.
  */
-async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from incidencias where id = $1', [incidenciaId])
-  })
+async function borrarIncidenciasDePrueba(incidenciaIds: string[]): Promise<void> {
+  if (incidenciaIds.length === 0) return
+  await conTransaccionPropietario((client) =>
+    client.query('delete from incidencias where id = any($1::uuid[])', [incidenciaIds])
+  )
 }
 
 /**
@@ -148,10 +162,11 @@ async function borrarIncidenciaDePrueba(incidenciaId: string): Promise<void> {
  * ON DELETE SET NULL, no CASCADE, así que este borrado es seguro sin más
  * pasos previos — a diferencia de `borrarEquipoDePrueba`/`borrarPabellonDePrueba`.
  */
-async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from operaciones where id = $1', [operacionId])
-  })
+async function borrarOperacionesDePrueba(operacionIds: string[]): Promise<void> {
+  if (operacionIds.length === 0) return
+  await conTransaccionPropietario((client) =>
+    client.query('delete from operaciones where id = any($1::uuid[])', [operacionIds])
+  )
 }
 
 /**
@@ -172,15 +187,17 @@ async function borrarOperacionDePrueba(operacionId: string): Promise<void> {
  * la ventana microscópica entre la reasignación y el borrado, dentro de la
  * misma transacción.
  */
-async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
+async function borrarTemporadasDePrueba(temporadaIds: string[]): Promise<void> {
+  if (temporadaIds.length === 0) return
   const intentosMaximos = 3
   for (let intento = 1; intento <= intentosMaximos; intento++) {
     try {
       await conTransaccionPropietario(async (client) => {
-        await client.query('update equipos set temporada_id = temporada_activa_id() where temporada_id = $1', [
-          temporadaId,
-        ])
-        await client.query('delete from temporadas where id = $1', [temporadaId])
+        await client.query(
+          'update equipos set temporada_id = temporada_activa_id() where temporada_id = any($1::uuid[])',
+          [temporadaIds]
+        )
+        await client.query('delete from temporadas where id = any($1::uuid[])', [temporadaIds])
       })
       return
     } catch (error) {
@@ -199,18 +216,13 @@ async function borrarTemporadaDePrueba(temporadaId: string): Promise<void> {
  * equipo (`competiciones.equipo_id` es `ON DELETE CASCADE`, por eso conviene
  * borrar la competición antes que el equipo si ambas son de prueba).
  */
-async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from competiciones where id = $1', [competicionId])
-  })
+async function borrarCompeticionesDePrueba(competicionIds: string[]): Promise<void> {
+  if (competicionIds.length === 0) return
+  await conTransaccionPropietario((client) =>
+    client.query('delete from competiciones where id = any($1::uuid[])', [competicionIds])
+  )
 }
 
-/**
- * Borra una persona de prueba sin cuenta (feature #579: deportista menor de
- * 14). `persona_roles`, `equipo_deportistas`, `familiares_deportista` y
- * `asistencias_evento` caen en cascada. Las personas con cuenta se limpian
- * con `usuario()`.
- */
 /**
  * Feature #637: borra una familia de prueba. `familia_tutores` y
  * `familiares_deportista` caen en cascada; las personas (tutores e hijos)
@@ -220,21 +232,35 @@ async function borrarCompeticionDePrueba(competicionId: string): Promise<void> {
  * borran aquí por `registro_id`, en su propia transacción como allí.
  */
 export async function borrarFamiliaDePrueba(familiaId: string): Promise<void> {
-  await conTransaccionPropietario(async (client) => {
-    await client.query('delete from familias where id = $1', [familiaId])
-  })
+  await borrarFamiliasDePrueba([familiaId])
+}
+
+async function borrarFamiliasDePrueba(familiaIds: string[]): Promise<void> {
+  if (familiaIds.length === 0) return
   await conTransaccionPropietario((client) =>
-    client.query("delete from auditoria_datos_personales where tabla = 'familias' and registro_id = $1", [familiaId])
+    client.query('delete from familias where id = any($1::uuid[])', [familiaIds])
+  )
+  await conTransaccionPropietario((client) =>
+    client.query("delete from auditoria_datos_personales where tabla = 'familias' and registro_id = any($1::uuid[])", [
+      familiaIds,
+    ])
   )
 }
 
-async function borrarPersonaDePrueba(personaId: string): Promise<void> {
+/**
+ * Borra personas de prueba sin cuenta (feature #579: deportista menor de
+ * 14). `persona_roles`, `equipo_deportistas`, `familiares_deportista` y
+ * `asistencias_evento` caen en cascada. Las personas con cuenta se limpian
+ * con `usuario()`.
+ */
+async function borrarPersonasDePrueba(personaIds: string[]): Promise<void> {
+  if (personaIds.length === 0) return
   await conTransaccionPropietario(async (client) => {
     // Feature #646: `operaciones.persona_id` es ON DELETE SET NULL.
-    await client.query('delete from operaciones where persona_id = $1', [personaId])
-    await client.query('delete from personas where id = $1', [personaId])
+    await client.query('delete from operaciones where persona_id = any($1::uuid[])', [personaIds])
+    await client.query('delete from personas where id = any($1::uuid[])', [personaIds])
   })
-  await borrarAuditoriaDePrueba(personaId)
+  await borrarAuditoriaDePrueba(personaIds)
 }
 
 /**
@@ -354,21 +380,22 @@ export function registroDeLimpieza() {
       return id
     },
     async limpiar(): Promise<void> {
-      for (const id of incidencias.splice(0)) await borrarIncidenciaDePrueba(id)
-      for (const id of competiciones.splice(0)) await borrarCompeticionDePrueba(id)
-      for (const id of equipos.splice(0)) await borrarEquipoDePrueba(id)
-      for (const id of pabellones.splice(0)) await borrarPabellonDePrueba(id)
-      for (const id of temporadas.splice(0)) await borrarTemporadaDePrueba(id)
-      for (const id of operaciones.splice(0)) await borrarOperacionDePrueba(id)
-      for (const id of familias.splice(0)) await borrarFamiliaDePrueba(id)
+      // Techdebt #727: cada tipo se borra en lote (una transacción por tipo,
+      // no por fila), en el mismo orden de siempre entre tipos.
+      await borrarIncidenciasDePrueba(incidencias.splice(0))
+      await borrarCompeticionesDePrueba(competiciones.splice(0))
+      await borrarEquiposDePrueba(equipos.splice(0))
+      await borrarPabellonesDePrueba(pabellones.splice(0))
+      await borrarTemporadasDePrueba(temporadas.splice(0))
+      await borrarOperacionesDePrueba(operaciones.splice(0))
+      await borrarFamiliasDePrueba(familias.splice(0))
       const mensajesPendientes = mensajes.splice(0)
       if (mensajesPendientes.length > 0) {
         await conTransaccionPropietario((client) =>
           client.query('delete from mensajes_equipo where id = any($1::uuid[])', [mensajesPendientes])
         )
       }
-      for (const id of usuarios.splice(0)) await borrarUsuarioDePrueba(id)
-      for (const id of personas.splice(0)) await borrarPersonaDePrueba(id)
-    },
+      await borrarUsuariosDePrueba(usuarios.splice(0))
+      await borrarPersonasDePrueba(personas.splice(0))    },
   }
 }
