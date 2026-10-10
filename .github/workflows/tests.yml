@@ -240,6 +240,12 @@ jobs:
         # contraseña de desarrollo que en local (tests/setup/config.ts).
         run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
 
+      - name: Activar el rol de la web pública (web_publica)
+        # Feature #728: mismo criterio que app_voleibol — la migración lo crea
+        # sin LOGIN; tests/lib/obtenerDatosWebPublica.test.ts conecta con él
+        # (contraseña de desarrollo de tests/setup/config.ts).
+        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "ALTER ROLE web_publica WITH LOGIN PASSWORD 'web_publica'"
+
       - name: Correr los tests de integración
         run: npm run test:db
         env:

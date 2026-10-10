@@ -1,0 +1,53 @@
+import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import type { PaletaClub } from '@/lib/paletaClub'
+
+/**
+ * Versión del formato de `datos.json` de la web pública (feature #728).
+ * Súbela en cualquier cambio incompatible: estructura (páginas) y datos se
+ * publican por separado, y una página que encuentra otra versión muestra
+ * "Datos en actualización" en vez de fallar hasta la siguiente
+ * regeneración.
+ */
+export const VERSION_FORMATO_WEB_PUBLICA = 1
+
+/** Fichero de datos de cada club, junto a sus páginas (`/<slug>/datos.json`). */
+export const FICHERO_DATOS_WEB_PUBLICA = 'datos.json'
+
+/** Escudo del club en su carpeta de la web pública (PNG, lo convierte el script de datos). */
+export const FICHERO_ESCUDO_CLUB_WEB_PUBLICA = 'escudo-club.png'
+
+export type DatosWebPublica = {
+  version: typeof VERSION_FORMATO_WEB_PUBLICA
+  /** Momento de la generación (ISO, UTC): "Actualizado el …". */
+  generadoEn: string
+  club: {
+    nombre: string
+    nombreCorto: string
+    /** `FICHERO_ESCUDO_CLUB_WEB_PUBLICA` si se pudo descargar; `null`, `Shield` (como `EscudoClub`). */
+    escudoUrl: string | null
+    /** `clubes.paleta` ya completada (`paletaDesdeBD`, Ajustes › Apariencia); `null` si el club no la personalizó: mandan los colores de `@theme`. */
+    paleta: PaletaClub | null
+  }
+  temporadaNombre: string | null
+  /** Equipos de la temporada activa, por nombre. */
+  equipos: { id: string; nombre: string }[]
+  /** Partidos de la temporada activa, sin datos de personas (`entrenadorId`/`entrenadorNombre` siempre `null`). */
+  partidos: PartidoAdmin[]
+  clasificaciones: ClasificacionDeEquipo[]
+}
+
+/** `datos` es un `DatosWebPublica` de esta versión (lo justo para no romper la página con un fichero de otra versión o a medias). */
+export function esDatosWebPublicaValidos(datos: unknown): datos is DatosWebPublica {
+  if (!datos || typeof datos !== 'object') return false
+  const d = datos as Record<string, unknown>
+  return (
+    d.version === VERSION_FORMATO_WEB_PUBLICA &&
+    typeof d.generadoEn === 'string' &&
+    !!d.club &&
+    typeof d.club === 'object' &&
+    Array.isArray(d.equipos) &&
+    Array.isArray(d.partidos) &&
+    Array.isArray(d.clasificaciones)
+  )
+}

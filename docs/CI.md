@@ -165,6 +165,74 @@ cada entorno (lo ejecuta el usuario, no Claude Code):
 En local la Data API sigue activa: los tests siembran con el cliente
 `service_role` (`admin.from(...)`).
 
+### Rol de la web pública `web_publica` (feature #728)
+
+La migración `1791665925971_728-web-publica` crea el rol `web_publica` **sin
+`LOGIN` ni contraseña**, igual que `app_voleibol`. Solo puede leer las vistas
+`web_publica_*` (ver `docs/DATABASE.md`). Tras aplicarla (lo ejecuta el
+usuario, no Claude Code):
+
+- **Local**: contraseña de desarrollo fija `web_publica`, la que espera
+  `tests/setup/config.ts` (`tests/lib/obtenerDatosWebPublica.test.ts` conecta
+  con el rol de verdad, como el workflow: `postgres` no puede hacer `SET
+  ROLE web_publica` en Supabase):
+
+  ```
+  docker exec supabase_db_voleibol-app psql -U postgres -c "ALTER ROLE web_publica WITH LOGIN PASSWORD 'web_publica'"
+  ```
+
+  (sin `psql` en Windows, el del contenedor). `npm run datos:web-publica`
+  puede usar en local esta conexión o la de dueño.
+- **CI** (`tests.yml`): un paso tras las migraciones hace el mismo
+  `ALTER ROLE` sobre la base efímera.
+- **Producción**: `ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`
+  desde el SQL Editor de Supabase. La URL del pooler, con el usuario
+  `web_publica.<ref-del-proyecto>` y esa contraseña, va en el secreto
+  `WEB_PUBLICA_CLUBES` de GitHub Actions (ver "Web pública de partidos").
+
+---
+
+## Web pública de partidos (feature #728)
+
+Web estática de partidos y clasificación de cada club, sin usuario, en
+GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
+`Rotamos/rotamos.github.io`, organización gratuita `rotamos`). La publica
+`.github/workflows/publicar-web-publica.yml`, en dos partes:
+
+- **Datos** (`npm run datos:web-publica -- <salida>`,
+  `scripts/web-publica/generarDatos.ts`, menos de 1 minuto): por cada club,
+  `<slug>/datos.json` y los escudos (`<slug>/escudos/*.png`,
+  `<slug>/escudo-club.png`), leídos de las vistas `web_publica_*`. Se
+  ejecuta siempre: cada hora de sábado 07:00 a domingo 23:00 de Madrid, cada
+  12 horas el resto de la semana, y a mano.
+- **Estructura** (`npm run build:web-publica -- <salida>`: `next build` con
+  `WEB_PUBLICA=1` — `output: 'export'`, solo las páginas `*.publica.tsx` — y
+  `scripts/web-publica/empaquetar.mjs`): solo en un push a `main` que toque
+  el código de la web, o a mano con la opción "estructura". No lee la base
+  de datos.
+
+Publica un único commit, sin historial (`git push --force`), en `main` del
+repo público. Si algo falla, no publica y la web anterior sigue visible.
+
+Configuración en `voleibol-app` (Settings → Secrets and variables →
+Actions):
+
+| Nombre | Tipo | Valor |
+|--------|------|-------|
+| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`. Un club nuevo es una entrada más (`clubId` solo si esa base de datos tiene varios clubes) |
+| `WEB_PUBLICA_DEPLOY_KEY` | Secreto | Clave SSH privada. La pública va como *deploy key* con escritura ("Allow write access") en `Rotamos/rotamos.github.io` |
+| `FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL` | Variables | Las mismas que la app, para descargar los escudos |
+
+En local, para probarla:
+
+```
+WEB_PUBLICA_SLUGS=cv-collado-villalba npm run build:web-publica
+WEB_PUBLICA_CLUBES='[{"slug":"cv-collado-villalba","databaseUrl":"postgresql://postgres:postgres@127.0.0.1:54322/postgres"}]' npm run datos:web-publica
+npx serve dist-web-publica
+```
+
+---
+
 ## CLI de Supabase
 
 La versión utilizada por GitHub Actions debe coincidir con la dependencia del proyecto.

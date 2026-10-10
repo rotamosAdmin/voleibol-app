@@ -129,6 +129,7 @@ function renderizar(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {})
   return render(
     <PartidosExplorer
       modo="admin"
+      actualizarResultado={actualizarResultadoPartidoAction}
       ruta="/admin/partidos"
       partidos={[CADETE, INFANTIL, ALEVIN_FINALIZADO]}
       equipos={EQUIPOS}
@@ -331,6 +332,39 @@ describe('PartidosExplorer', () => {
 
       renderizar({ modo: 'entrenador', ruta: '/entrenador/partido' })
       expect(screen.queryByRole('link', { name: /Ver clasificación completa/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('web pública (feature #728, modo "publico")', () => {
+    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy('00:00'), resultadoSincronizable: true })
+
+    function renderizarPublico(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
+      return renderizar({ modo: 'publico', actualizarResultado: undefined, ruta: '/cv-collado-villalba/', entrenadores: [], ...props })
+    }
+
+    it('sin filtro "Entrenador" ni "Actualizar resultado", y navega por su propia ruta', () => {
+      renderizarPublico({ partidos: [EN_JUEGO, CADETE] })
+
+      expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Actualizar resultado' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+      expect(push).toHaveBeenLastCalledWith('/cv-collado-villalba/?inicio=2031-10-13')
+    })
+
+    it('un partido pendiente abre su detalle de solo lectura, no la pantalla del entrenador', () => {
+      renderizarPublico({ partidos: [CADETE] })
+      fireEvent.click(within(filaDe('Cadete Negro')).getAllByRole('button')[0])
+
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
+      expect(screen.queryByText('¿Asistirás?')).not.toBeInTheDocument()
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('uno disputado abre el detalle con el resultado', () => {
+      renderizarPublico({ partidos: [ALEVIN_FINALIZADO] })
+      fireEvent.click(within(filaDe('Alevín Blanco')).getAllByRole('button')[0])
+
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
     })
   })
 

@@ -6,6 +6,7 @@ import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/li
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
+import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
@@ -75,9 +76,9 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
 
   const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
   const escudoPropioSrc =
-    esSincronizado && partido.clubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.clubIdExterno}` : null
+    esSincronizado && partido.clubIdExterno ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno) : null
   const escudoRivalSrc =
-    esSincronizado && partido.rivalClubIdExterno ? `/api/escudos/${partido.proveedorCode}/${partido.rivalClubIdExterno}` : null
+    esSincronizado && partido.rivalClubIdExterno ? urlEscudo(partido.proveedorCode!, partido.rivalClubIdExterno) : null
 
   const badgeTipo = (
     <span

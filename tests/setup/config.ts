@@ -17,6 +17,14 @@ urlApp.password = 'app_voleibol'
 export const DATABASE_URL_PROPIETARIO = DATABASE_URL_LOCAL
 const DATABASE_URL_APP_LOCAL = urlApp.toString()
 
+// Feature #728: rol de solo lectura de la web pública, con la contraseña de
+// desarrollo `web_publica` (docs/CI.md). Solo lo usa
+// tests/lib/obtenerDatosWebPublica.test.ts para probar el rol de verdad.
+const urlWebPublica = new URL(DATABASE_URL_LOCAL)
+urlWebPublica.username = 'web_publica'
+urlWebPublica.password = 'web_publica'
+export const DATABASE_URL_WEB_PUBLICA_LOCAL = urlWebPublica.toString()
+
 // lib/supabaseAdmin.ts (y el propio admin/service-role client de este
 // fichero, más abajo) leen estas variables directamente de process.env (no
 // de este fichero) — sin esto apuntarían al Supabase de Producción de

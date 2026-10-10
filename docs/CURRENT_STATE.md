@@ -1584,6 +1584,44 @@ por cada hijo cuando la familia tiene varios.
 
 ---
 
+## Web pública de partidos (feature #728)
+
+Web sin usuario ni contraseña, de solo consulta, para que familias y
+deportistas vean resultados, próximos partidos y clasificación sin entrar en
+la app: `https://rotamos.github.io/<slug>/` (Collado Villalba:
+`cv-collado-villalba`). GitHub Pages, gratuito; no indexada (`noindex`).
+
+### Incluye
+
+- La misma vista que Administración › Partidos (`PartidosExplorer`,
+  `modo="publico"`): Semana/Mes/Temporada con `‹ Hoy ›`, filtros
+  Equipo/Jornada/Sede, todos los partidos de la temporada activa (federados
+  y manuales, "Fecha y hora por confirmar" incluidos), detalle de solo
+  lectura y clasificación a la derecha. Pestaña Clasificación como
+  `/admin/partidos/clasificacion`. Sin filtro Entrenador ni "Actualizar
+  resultado".
+- Sin datos de personas: ni entrenador, ni convocatoria, ni asistencia, ni
+  incidencias, ni balones.
+- Primera visita: "¿Qué quieres consultar?" — todo el club o uno o varios
+  equipos. Se recuerda en ese navegador; "Cambiar equipos" en la cabecera.
+  Equipos que ya no existen (otra temporada) se ignoran; sin ninguno válido,
+  vuelve a preguntar.
+- Cabecera con nombre, escudo y colores del club (Ajustes › Identidad y
+  Apariencia); escudos de equipos y rivales como en la app; "Actualizado el
+  dd/mm/aaaa a las hh:mm" al pie.
+- Se regenera cada hora de sábado 07:00 a domingo 23:00 y cada 12 horas el
+  resto de la semana: un cambio en la app aparece en la siguiente
+  regeneración, no al momento. Si una regeneración falla, sigue la anterior.
+
+### Archivos principales
+
+- `app/[club]/page.publica.tsx`, `app/[club]/clasificacion/page.publica.tsx`, `app/layout.publica.tsx`, `app/not-found.publica.tsx`
+- `components/webPublica/` (`WebPublicaClub`, `PartidosWebPublica`, `ModalElegirEquipos`)
+- `lib/webPublica/` (formato de `datos.json`, consulta de las vistas, intervalo, elección de equipos)
+- `scripts/web-publica/` (`compilar.mjs`, `empaquetar.mjs`, `generarDatos.ts`)
+- `.github/workflows/publicar-web-publica.yml`
+- Migración `1791665925971_728-web-publica` (rol `web_publica`, vistas `web_publica_*`)
+
 ## Personas
 
 **Estado:** Implementado

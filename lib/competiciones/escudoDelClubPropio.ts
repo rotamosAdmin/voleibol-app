@@ -1,3 +1,5 @@
+import { urlEscudo } from './urlEscudo'
+
 // Id del club propio en el sistema de cada proveedor con escudo (issue
 // #505) — misma variable de entorno que ya usa su adaptador
 // (`FMVBAdapter`/`RFEVBAdapter`) para filtrar local/visitante, reutilizada
@@ -9,5 +11,5 @@
 export function escudoDelClubPropio(proveedorCode: string | null | undefined): string | undefined {
   const idClub =
     proveedorCode === 'fmvb' ? process.env.FMVB_CLUB_ID : proveedorCode === 'rfevb' ? process.env.RFEVB_CLUB_ID : undefined
-  return idClub ? `/api/escudos/${proveedorCode}/${idClub}` : undefined
+  return idClub && proveedorCode ? urlEscudo(proveedorCode, idClub) : undefined
 }

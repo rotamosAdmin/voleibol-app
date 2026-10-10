@@ -1004,6 +1004,12 @@ el club. De arriba abajo:
   * Columna de 12rem con reloj + hora y `MapPin` + lugar si está
     pendiente, o los parciales por set (desde el local) si está
     finalizado. En móvil y tablet, esta columna baja bajo los equipos.
+  * Por debajo de `lg` (sin mockup propio; feature #728, porque la web
+    pública se consulta sobre todo desde el móvil): los dos equipos van uno
+    encima del otro (escudo · nombre, local arriba) con el marcador o el
+    "-" a su derecha (bloque de 24rem como máximo), y [acciones] · estado ·
+    › bajan a su propia línea, alineados a la derecha. Con todo en una fila,
+    los anchos fijos dejaban sin sitio los nombres.
   * A la derecha, todo pegado al borde: en Admin, `RefreshCw`
     "Actualizar resultado" cuando procede (#620), y después
     `StatusBadge` con el estado real y `ChevronRight`. El estado y la
@@ -1031,6 +1037,36 @@ el club. De arriba abajo:
   * a la derecha, una tarjeta por competición marcada con la
     clasificación completa (`TablaClasificacionCompacta`), a dos columnas
     desde `2xl`.
+
+## Web pública de partidos (feature #728)
+
+`rotamos.github.io/<slug>/`, sin usuario. Sin mockup propio: es la vista de
+Administración › Partidos (§"Módulo Partidos") con los componentes de la
+app, sin variantes visuales nuevas:
+
+* `AppLayout` sin navegación (ni `TopTabs`, ni sidebar, ni `BottomNav`):
+  * cabecera con nombre y escudo del club;
+  * en `acciones`, el botón "Cambiar equipos" (`Users`, texto oculto en
+    móvil);
+  * en `pie`, "Actualizado el dd/mm/aaaa a las hh:mm" (hora de Madrid).
+* Colores: los de Ajustes › Apariencia, inyectados con `cssPaleta`. Hasta
+  cargar `datos.json` solo se ve "Cargando…" sobre marfil, sin cabecera,
+  para que no aparezcan un instante los colores por defecto.
+* `CabeceraPartidos` como en Admin (`VolleyballIcon`, pestañas Partidos /
+  Clasificación).
+* Pestaña Partidos: `PartidosExplorer modo="publico"`. Es como Entrenador
+  (sin filtro Entrenador ni "Actualizar resultado"), pero un partido
+  pendiente abre `DetalleProximoPartidoModal` sin "¿Asistirás?", como Admin.
+* Pestaña Clasificación: `ListaClasificaciones`, como Admin.
+* `ModalElegirEquipos` (`Modal ancho="md"`, "¿Qué quieres consultar?"):
+  * dos radios con borde de 1 px: "Todo el club" y "Uno o varios equipos";
+  * con la segunda, la lista de equipos con las mismas casillas que la
+    tarjeta "Equipos" de `ListaClasificaciones`;
+  * nota "Se recordará en este dispositivo";
+  * `PrimaryButton` "Ver partidos", desactivado sin ningún equipo marcado.
+* Sin datos (`EmptyState`): "Datos en actualización" (`RefreshCw`, otra
+  versión del formato) y "No se han podido cargar los datos" (`CloudOff`).
+  404: `EmptyState` con `Compass`, como la de la app.
 
 ## Política de privacidad (feature #577)
 

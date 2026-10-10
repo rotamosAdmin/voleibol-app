@@ -1,0 +1,240 @@
+import { randomUUID } from 'node:crypto'
+import { describe, it, expect, afterAll } from 'vitest'
+import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
+import { escudosNecesarios, obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
+import { esDatosWebPublicaValidos } from '@/lib/webPublica/formato'
+import { construirFechaHora } from '@/lib/zonaHoraria'
+import { admin } from '../setup/seedUsuarios'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { DATABASE_URL_WEB_PUBLICA_LOCAL } from '../setup/config'
+import { Client } from 'pg'
+
+// Feature #728: datos de la web pública, leídos de las vistas `web_publica_*`
+// (migración 1791665925971_728-web-publica). Lo que importa: que pinten lo
+// mismo que ve Administración en Partidos y Clasificación, y nada de
+// personas.
+
+const limpieza = registroDeLimpieza()
+afterAll(() => limpieza.limpiar())
+
+async function idPerfilPorEmail(email: string): Promise<string> {
+  const { data } = await admin.from('usuarios').select('id').eq('email', email).single()
+  return data!.id as string
+}
+
+async function crearEquipo(temporadaId?: string): Promise<{ id: string; nombre: string; clubId: string }> {
+  const id = randomUUID()
+  const nombre = `Equipo web pública ${id}`
+  await admin.from('equipos').insert({ id, nombre, ...(temporadaId ? { temporada_id: temporadaId } : {}) })
+  limpieza.equipo(id)
+  const { data } = await admin.from('equipos').select('club_id').eq('id', id).single()
+  return { id, nombre, clubId: data!.club_id as string }
+}
+
+async function crearPartido(equipoId: string, fechaHora: string, datos: Record<string, unknown> = {}): Promise<string> {
+  const { data: evento } = await admin.from('eventos').insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: fechaHora }).select('id').single()
+  const { data: partido } = await admin
+    .from('partidos')
+    .insert({ evento_id: evento!.id, es_local: false, rival: 'Rival web pública', lugar: 'Pabellón rival', ...datos })
+    .select('id')
+    .single()
+  return partido!.id as string
+}
+
+async function crearCompeticion(equipoId: string): Promise<string> {
+  const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', 'fmvb').single()
+  const { data: competicion } = await admin
+    .from('competiciones')
+    .insert({
+      equipo_id: equipoId,
+      proveedor_id: proveedor!.id,
+      external_id: randomUUID(),
+      temporada_externa: '2031-2032',
+      categoria: 'cadete',
+      genero: 'femenino',
+      division: '1ª DIVISIÓN',
+      grupo: 'B',
+      tipo_competicion: 'Federadas',
+    })
+    .select('id')
+    .single()
+  return limpieza.competicion(competicion!.id as string)
+}
+
+/** Datos de la web pública del club de `clubId`, con la conexión de dueño (en GitHub Actions es el rol `web_publica`, ver el último `describe`). */
+function datosWebPublica(clubId: string) {
+  return conTransaccionPropietario((client) => obtenerDatosWebPublica(client, clubId))
+}
+
+describe('obtenerDatosWebPublica (feature #728)', () => {
+  it('cada partido es el mismo que ve Administración, sin entrenador, asistencia, convocatoria ni "Actualizar resultado"', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const { id: equipoId, clubId } = await crearEquipo()
+    const competicionId = await crearCompeticion(equipoId)
+
+    const finalizado = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), {
+      origen: 'sincronizado',
+      competicion_id: competicionId,
+      external_id: randomUUID(),
+      jornada: '5',
+      estado: 'finalizado',
+      sets_favor: 3,
+      sets_contra: 1,
+      set1_favor: 25,
+      set1_contra: 20,
+      club_id_externo: '111',
+      rival_club_id_externo: '222',
+      entrenador_id: idPrincipal,
+    })
+    const manual = await crearPartido(equipoId, construirFechaHora('2031-11-15', '12:30'), {
+      competicion: 'Amistoso',
+      fecha_por_confirmar: true,
+    })
+
+    const { partidos: deAdmin } = await obtenerPartidosAdmin(idAdmin, 'temporada')
+    const { datos } = await datosWebPublica(clubId)
+
+    for (const id of [finalizado, manual]) {
+      const esperado = deAdmin.find((p) => p.id === id)!
+      const publico = datos.partidos.find((p) => p.id === id)!
+      expect(publico).toEqual({
+        ...esperado,
+        fechaHora: new Date(esperado.fechaHora).toISOString(),
+        entrenadorId: null,
+        entrenadorNombre: null,
+        respuestaActual: null,
+        convocatoria: null,
+        resultadoSincronizable: false,
+      })
+    }
+    expect(deAdmin.find((p) => p.id === finalizado)!.entrenadorNombre).toBeTruthy()
+  })
+
+  it('el JSON no contiene el nombre de ningún entrenador ni de la tabla personas', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const { data: nombres } = await admin.rpc('nombres_usuarios', { p_ids: [idPrincipal] })
+    const nombrePrincipal = (nombres as { nombre: string }[])[0].nombre
+    const { id: equipoId, clubId } = await crearEquipo()
+    await crearPartido(equipoId, construirFechaHora('2031-11-09', '10:00'), { entrenador_id: idPrincipal, entrenador_real_id: idPrincipal })
+
+    const { datos } = await datosWebPublica(clubId)
+
+    expect(JSON.stringify(datos)).not.toContain(nombrePrincipal)
+    expect(esDatosWebPublicaValidos(JSON.parse(JSON.stringify(datos)))).toBe(true)
+  })
+
+  it('solo la temporada activa: ni equipos ni partidos de otra temporada', async () => {
+    const { id: equipoActivo, nombre, clubId } = await crearEquipo()
+    const idTemporadaInactiva = randomUUID()
+    await admin.from('temporadas').insert({
+      id: idTemporadaInactiva,
+      nombre: `Temporada web pública ${idTemporadaInactiva}`,
+      fecha_inicio: '2000-09-01',
+      fecha_fin: '2001-06-30',
+      activa: false,
+    })
+    limpieza.temporada(idTemporadaInactiva)
+    const { id: equipoInactivo } = await crearEquipo(idTemporadaInactiva)
+    const partidoActivo = await crearPartido(equipoActivo, construirFechaHora('2031-11-10', '10:00'))
+    const partidoInactivo = await crearPartido(equipoInactivo, construirFechaHora('2031-11-10', '10:00'))
+
+    const { datos } = await datosWebPublica(clubId)
+
+    expect(datos.equipos).toContainEqual({ id: equipoActivo, nombre })
+    expect(datos.equipos.some((e) => e.id === equipoInactivo)).toBe(false)
+    expect(datos.partidos.some((p) => p.id === partidoActivo)).toBe(true)
+    expect(datos.partidos.some((p) => p.id === partidoInactivo)).toBe(false)
+  })
+
+  it('la clasificación es la misma que ve la app, y sus escudos se descargan', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoId, nombre, clubId } = await crearEquipo()
+    const competicionId = await crearCompeticion(equipoId)
+    await admin.from('clasificaciones').insert([
+      { competicion_id: competicionId, equipo_nombre: 'Rival líder', posicion: 1, puntos: 12, partidos_jugados: 4, partidos_ganados: 4, partidos_perdidos: 0, club_id_externo: '901' },
+      { competicion_id: competicionId, equipo_nombre: nombre, equipo_id: equipoId, posicion: 2, puntos: 9, partidos_jugados: 4, partidos_ganados: 3, partidos_perdidos: 1, club_id_externo: '902' },
+    ])
+
+    const [esperada] = await obtenerClasificaciones([equipoId], idAdmin)
+    const { datos } = await datosWebPublica(clubId)
+
+    expect(datos.clasificaciones.find((c) => c.competicionId === competicionId)).toEqual(esperada)
+    expect(escudosNecesarios(datos)).toEqual(
+      expect.arrayContaining([
+        { proveedorCode: 'fmvb', clubIdExterno: '901' },
+        { proveedorCode: 'fmvb', clubIdExterno: '902' },
+      ])
+    )
+  })
+
+  it('club e identidad: nombre, nombre corto, temporada activa; la paleta, completada si está personalizada', async () => {
+    const { clubId } = await crearEquipo()
+    const { data: club } = await admin.from('clubes').select('nombre, nombre_corto, escudo_url, paleta').eq('id', clubId).single()
+    const { data: temporada } = await admin.from('temporadas').select('nombre').eq('activa', true).eq('club_id', clubId).single()
+
+    const { datos, escudoClubOrigen } = await datosWebPublica(clubId)
+
+    expect(datos.club).toMatchObject({ nombre: club!.nombre, nombreCorto: club!.nombre_corto, escudoUrl: null })
+    expect(datos.club.paleta === null).toBe(club!.paleta === null)
+    expect(escudoClubOrigen).toBe(club!.escudo_url)
+    expect(datos.temporadaNombre).toBe(temporada!.nombre)
+  })
+})
+
+describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
+  const VISTAS = ['web_publica_club', 'web_publica_equipos', 'web_publica_partidos', 'web_publica_clasificaciones']
+
+  it('web_publica solo puede leer las 4 vistas, y nada de las tablas', async () => {
+    const privilegios = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ tabla: string; select: boolean; insert: boolean }>(
+        `select c.relname as tabla,
+                has_table_privilege('web_publica', c.oid, 'SELECT') as select,
+                has_table_privilege('web_publica', c.oid, 'INSERT') as insert
+           from pg_class c join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')`
+      )
+      return rows
+    })
+
+    const legibles = privilegios.filter((p) => p.select).map((p) => p.tabla).sort()
+    expect(legibles).toEqual([...VISTAS].sort())
+    expect(privilegios.some((p) => p.insert)).toBe(false)
+  })
+
+  it('anon y authenticated no pueden leer las vistas', async () => {
+    const accesos = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ vista: string; anon: boolean; authenticated: boolean }>(
+        `select v as vista,
+                has_table_privilege('anon', 'public.' || v, 'SELECT') as anon,
+                has_table_privilege('authenticated', 'public.' || v, 'SELECT') as authenticated
+           from unnest($1::text[]) as v`,
+        [VISTAS]
+      )
+      return rows
+    })
+    expect(accesos.every((a) => !a.anon && !a.authenticated)).toBe(true)
+  })
+
+  it('conectado como web_publica (como el workflow) se generan los datos, y leer una tabla directamente falla', async () => {
+    const { clubId } = await crearEquipo()
+
+    const cliente = new Client({ connectionString: DATABASE_URL_WEB_PUBLICA_LOCAL })
+    await cliente.connect()
+    let datos
+    let errorTabla: string | null = null
+    try {
+      datos = (await obtenerDatosWebPublica(cliente, clubId)).datos
+      await cliente.query('select id from personas limit 1').catch((error: Error) => {
+        errorTabla = error.message
+      })
+    } finally {
+      await cliente.end()
+    }
+
+    expect(datos!.club.nombre).toBeTruthy()
+    expect(errorTabla).toMatch(/permission denied/)
+  })
+})

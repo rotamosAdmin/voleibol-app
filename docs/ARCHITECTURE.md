@@ -135,7 +135,7 @@ voleibol-app/
 ├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, BottomNav, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector, TrainingCard, WeekGridDesktop, WeekGrid, WeekGridMobile, DiaColumnaCuadrante, Modal, ActionRow, CounterField, TrainingSessionHeader, VolleyballIcon, AdminPageHeader, SegmentTabs, FilterBar, DataTable) — épica #72 (issues #96, #203, #219, #224, #228) y épica #24 (issue #276, que construyó AdminPageHeader/SegmentTabs/FilterBar/DataTable antes de lo previsto en la Fase 4.5 de la épica #72). Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1), desde la issue #203 (Fase 4.2) en app/entrenador/layout.tsx/app/admin/layout.tsx y las 3 pantallas de cuadrante, y desde la issue #276 en app/admin/personas — el resto de app/admin y app/entrenador sigue sin migrar (llega con el resto de las Fases 4.x de la épica #72).
 ├── components/ui/BottomNav.tsx # Navegación inferior fija de móvil (issue #228, docs/DESIGN.md §21) — sustituye a TopTabs por debajo de md en Entrenador; mismas rutas, etiqueta corta e icono por acceso (Home/CalendarDays/Zap/TriangleAlert). Usa lib/design/useHrefActivo.ts, igual que TopTabs.
 ├── components/ui/TrainingSessionHeader.tsx # Cabecera de la pantalla de sesión (issue #224) — distinta de TrainingCard (exclusiva de la lista de Hoy): balón + equipo a gran tamaño, sin eje horario ni ChevronRight. Issue #534: prop opcional `enlaceComoLlegar` → botón outline "Cómo llegar" al pie (oculto si está cancelada). VolleyballIcon.tsx es SVG propio (geometría calcada de public/Mocks/BalonVoley.svg, `fill="currentColor"`) porque lucide-react no tiene icono de balón de voleibol.
-├── components/partidos/PartidosExplorer.tsx # Cliente: módulo Partidos de Admin (feature #632, movido aquí desde app/admin/partidos/) y Entrenador (feature #704, prop `modo`): FilterBar con intervalo (Semana/Mes/Temporada + ‹ Hoy ›) y filtros Equipo/Jornada/Sede (+Entrenador en Admin) en la URL, lista de FilaPartidoModulo (todos juntos, por fecha, tandas de 30) y PanelClasificacionPartidos a la derecha. Disputado → DetallePartidoJugadoModal; pendiente → /entrenador/partido/[id] (Entrenador) o DetalleProximoPartidoModal (Admin); "Actualizar resultado" solo en Admin.
+├── components/partidos/PartidosExplorer.tsx # Cliente: módulo Partidos de Admin (feature #632, movido aquí desde app/admin/partidos/), Entrenador (feature #704, prop `modo`) y web pública (feature #728, `modo="publico"`: sin filtro Entrenador ni "Actualizar resultado", pendiente → detalle de solo lectura; "Actualizar resultado" llega por la prop `actualizarResultado`, no importada, para permitir la exportación estática): FilterBar con intervalo (Semana/Mes/Temporada + ‹ Hoy ›) y filtros Equipo/Jornada/Sede (+Entrenador en Admin) en la URL, lista de FilaPartidoModulo (todos juntos, por fecha, tandas de 30) y PanelClasificacionPartidos a la derecha. Disputado → DetallePartidoJugadoModal; pendiente → /entrenador/partido/[id] (Entrenador) o DetalleProximoPartidoModal (Admin); "Actualizar resultado" solo en Admin.
 ├── components/partidos/FilaPartidoModulo.tsx # Feature #704: fila del mockup Partidos_Entrenador_Desktop.png — casilla de fecha, "EQUIPO · competición", equipos local–visitante con escudo (EscudoEquipo de ClasificacionCard) y marcador o "-", hora/lugar o parciales, estado y ChevronRight.
 ├── components/partidos/PanelClasificacionPartidos.tsx # Feature #704: columna derecha — clasificación de un equipo cada vez; selector si el filtro Equipo está en Todos y hay varios equipos con clasificación.
 ├── components/partidos/CabeceraPartidos.tsx # Feature #704: PageHeader del módulo Partidos con el icono del sidebar de cada rol y, con `base` (solo Admin), PestanasPartidos.
@@ -263,9 +263,46 @@ voleibol-app/
 │   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría (excluido de la documentación del proyecto, ver CLAUDE.md)
 ├── .github/
 │   └── workflows/
+│       ├── publicar-web-publica.yml # Feature #728: publica la web pública de partidos en Rotamos/rotamos.github.io — datos siempre (programado + a mano), estructura solo en push a main que toque la web o a mano. Ver "Web pública de partidos".
 │       └── tests.yml               # Integración continua: levanta Supabase local y ejecuta la suite completa de tests (en main, solo si el PR no probó ya ese mismo árbol — techdebt #734).
 └── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
 ```
+
+## Web pública de partidos (feature #728)
+
+Web estática, sin usuario ni servidor, con los partidos y la clasificación
+de cada club: `https://rotamos.github.io/<slug>/` (GitHub Pages, repo
+público `Rotamos/rotamos.github.io`). Convive con la app; no la sustituye.
+
+- **Misma app de Next.js, exportación aparte.** `npm run build:web-publica`
+  (`scripts/web-publica/compilar.mjs`) compila con `WEB_PUBLICA=1`, que en
+  `next.config.ts` cambia a `output: 'export'`, `pageExtensions:
+  ['publica.tsx']`, `distDir: '.next-web-publica'` y `tsconfig.web-publica.json`.
+  Solo entran `app/layout.publica.tsx`, `app/not-found.publica.tsx` y
+  `app/[club]/(clasificacion/)page.publica.tsx` (un `page.publica.tsx` no es
+  página para la app normal). `empaquetar.mjs` deja en `dist-web-publica` solo
+  `_next/`, `404.html`, `.nojekyll` y la carpeta de cada club.
+- **Datos aparte.** Las páginas no saben nada del club al compilar:
+  `WebPublicaClub` (`components/webPublica/`) carga `datos.json` de su
+  carpeta al abrirse (`DatosWebPublica`, `lib/webPublica/formato.ts`, con
+  versión de formato). Lo genera `npm run datos:web-publica`
+  (`scripts/web-publica/generarDatos.ts`, con `tsx`) desde las vistas
+  `web_publica_*` (`lib/webPublica/obtenerDatosWebPublica.ts`, misma
+  conversión que la app: `mapearPartidoCalendario`, `etiquetaCompeticion`,
+  `paletaDesdeBD`), y descarga los escudos (`obtenerEscudoDelProveedor`, a
+  PNG con `sharp`). Así, regenerar los datos no exige recompilar.
+- **Reutilización.** `AppLayout` (club, "Cambiar equipos" en `acciones`,
+  "Actualizado el …" en `pie`), `CabeceraPartidos` (pestañas Partidos /
+  Clasificación), `PartidosExplorer` con `modo="publico"` y
+  `ListaClasificaciones`. El intervalo se resuelve en el navegador
+  (`PartidosWebPublica`: `resolverIntervaloPartidos` +
+  `lib/webPublica/partidosDelIntervalo.ts`). `urlEscudo()`
+  (`lib/competiciones/urlEscudo.ts`) apunta a los PNG descargados con
+  `NEXT_PUBLIC_WEB_PUBLICA`, y al proxy `/api/escudos` en la app.
+- **Equipos.** `ModalElegirEquipos` la primera vez; la elección se guarda en
+  `localStorage` (`lib/webPublica/seleccionEquipos.ts`, clave por club).
+- **Publicación.** `.github/workflows/publicar-web-publica.yml` (ver
+  `docs/CI.md` §"Web pública de partidos").
 
 ## Exportación de configuración portable
 
@@ -346,6 +383,7 @@ pestaña tenga cambios sin guardar.
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
 | `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
 | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | ^16 / ^14 / ^7 / — | Tests funcionales de componentes (techdebt #68) |
+| `tsx` | ^4 (dev) | Ejecutar scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` (feature #728) |
 
 No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 `next/image` en todas las imágenes (escudo, fotos de incidencias).
@@ -1135,6 +1173,8 @@ con `personas`), no en `personas`.
 - `FMVB_CLUB_ID` (issue #360 — id del club propio en el sistema de FMVB, p.ej. `21` para Collado Villalba; por club, no hardcodeado, mismo criterio que la techdebt #240/#241)
 - `RFEVB_API_BASE_URL` (issue #505 — URL base de la API de rfevb.fontventa.com que consume `RFEVBAdapter`, `lib/competiciones/proveedores/RFEVBAdapter.ts`; API sin autenticación, mismo criterio que `FMVB_API_BASE_URL`). También la usa `obtenerEscudoRFEVB()` del mismo fichero.
 - `RFEVB_CLUB_ID` (issue #505 — id del club propio en el sistema de RFEVB, p.ej. `9371` para Collado Villalba; mismo criterio que `FMVB_CLUB_ID`)
+- `WEB_PUBLICA_SLUGS` (feature #728 — solo al compilar la web pública, `npm run build:web-publica`: slugs de los clubes separados por comas; no va en `.env.local`)
+- `WEB_PUBLICA_CLUBES` (feature #728 — solo para `npm run datos:web-publica`: JSON con `slug` y `databaseUrl` de cada club; en GitHub Actions, secreto del mismo nombre. No va en `.env.local`)
 - `RFEVB_GRUPOS_IDS` (issue #505 — lista de ids de grupo de RFEVB en los que participa el club, separados por comas, p.ej. `226,87`; RFEVB no tiene un endpoint equivalente a `getEquiposByClubDeVoley` de FMVB para descubrirlos, así que `RFEVBAdapter.listCompetitions()` se alimenta de esta variable en vez de auto-descubrirlos — se actualiza a mano cuando cambien los grupos de temporada en temporada)
 
 No existe `.env.example` en el repositorio — No encontrado.

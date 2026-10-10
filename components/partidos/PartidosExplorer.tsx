@@ -14,7 +14,6 @@ import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarR
 import type { IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
-import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import FilaPartidoModulo from './FilaPartidoModulo'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
 
@@ -38,8 +37,18 @@ type PartidosExplorerProps = {
    * detalle de un partido pendiente en el modal de Deportista.
    * `'entrenador'` (feature #704): un partido pendiente abre
    * `/entrenador/partido/[id]` (balones, reasignar, aplazar, incidencia).
+   * `'publico'` (feature #728, web pública sin usuario): como Entrenador
+   * (sin filtro "Entrenador" ni "Actualizar resultado"), pero un partido
+   * pendiente abre su detalle de solo lectura, como en Admin.
    */
-  modo: 'admin' | 'entrenador'
+  modo: 'admin' | 'entrenador' | 'publico'
+  /**
+   * "Actualizar resultado" (Admin) — `actualizarResultadoPartidoAction`.
+   * Por prop y no importada aquí (feature #728): una Server Action impide
+   * la exportación estática de la web pública, que también usa este
+   * componente.
+   */
+  actualizarResultado?: (partidoId: string) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Ruta de la pantalla, base de los enlaces de intervalo y filtros en la URL. */
   ruta: string
   partidos: PartidoAdmin[]
@@ -94,6 +103,7 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  */
 export default function PartidosExplorer({
   modo,
+  actualizarResultado: actualizarResultadoAccion,
   ruta,
   partidos,
   equipos,
@@ -136,7 +146,7 @@ export default function PartidosExplorer({
   async function actualizarResultado(partidoId: string) {
     setActualizandoId(partidoId)
     setErrorActualizar(null)
-    const resultado = await actualizarResultadoPartidoAction(partidoId)
+    const resultado = await actualizarResultadoAccion!(partidoId)
     setActualizandoId(null)
 
     if (!resultado.ok) {
@@ -147,7 +157,7 @@ export default function PartidosExplorer({
   }
 
   function abrir(partido: PartidoAdmin) {
-    if (partido.estado !== 'finalizado' && !esAdmin) {
+    if (partido.estado !== 'finalizado' && modo === 'entrenador') {
       router.push(`/entrenador/partido/${partido.id}`)
       return
     }
@@ -210,7 +220,7 @@ export default function PartidosExplorer({
   ]
 
   function accionesAdmin(partido: PartidoAdmin) {
-    if (!esAdmin || !puedeActualizarResultadoPartido(partido, partido.resultadoSincronizable)) return undefined
+    if (!esAdmin || !actualizarResultadoAccion || !puedeActualizarResultadoPartido(partido, partido.resultadoSincronizable)) return undefined
     const actualizando = actualizandoId === partido.id
     return (
       <button

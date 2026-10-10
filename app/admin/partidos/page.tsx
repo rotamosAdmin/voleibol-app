@@ -6,6 +6,7 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 
 type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string }
 
@@ -53,6 +54,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         // resultado" en curso o su error no se arrastran a otra semana.
         key={intervalo.intervalo === 'temporada' ? 'temporada' : `${intervalo.intervalo}-${intervalo.inicio}`}
         modo="admin"
+        actualizarResultado={actualizarResultadoPartidoAction}
         ruta="/admin/partidos"
         partidos={partidos}
         equipos={equipos}

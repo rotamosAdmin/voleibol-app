@@ -1,0 +1,177 @@
+import type { ClientBase } from 'pg'
+import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
+import { mapearPartidoCalendario, type FilaPartidoCalendario } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { paletaDesdeBD } from '@/lib/paletaClub'
+import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
+
+type FilaClub = {
+  id: string
+  nombre: string
+  nombre_corto: string
+  escudo_url: string | null
+  paleta: unknown
+  temporada_nombre: string | null
+}
+
+type FilaPartidoPublico = FilaPartidoCalendario & {
+  competicion_libre: string | null
+  tiene_competicion: boolean
+  competicion_nombre: string | null
+  competicion_categoria: string | null
+  competicion_genero: string | null
+  competicion_division: string | null
+}
+
+type FilaClasificacionPublica = {
+  equipo_id: string
+  competicion_id: string
+  competicion_nombre: string | null
+  competicion_categoria: string | null
+  competicion_genero: string | null
+  competicion_division: string | null
+  competicion_grupo: string | null
+  tipo_competicion: string | null
+  proveedor_code: string | null
+  equipo_nombre: string
+  fila_equipo_id: string | null
+  posicion: number | null
+  puntos: number | null
+  partidos_jugados: number | null
+  partidos_ganados: number | null
+  partidos_perdidos: number | null
+  club_id_externo: string | null
+}
+
+export type ResultadoDatosWebPublica = {
+  datos: DatosWebPublica
+  /** `clubes.escudo_url` tal cual (`/escudo.png` o una URL del bucket `club`): el script lo descarga y fija `datos.club.escudoUrl`. */
+  escudoClubOrigen: string | null
+}
+
+/**
+ * Datos de la web pública de un club (feature #728), leídos de las vistas
+ * `web_publica_*` (migración `1791665925971_728-web-publica`) — las únicas
+ * que puede leer el rol `web_publica`. Mismos tipos y conversión que la
+ * app (`mapearPartidoCalendario`, `etiquetaCompeticion`, `paletaDesdeBD`),
+ * para que `PartidosExplorer` y `ListaClasificaciones` los pinten tal cual.
+ *
+ * `clubId`: obligatorio solo si la base de datos tiene más de un club.
+ */
+export async function obtenerDatosWebPublica(
+  client: ClientBase,
+  clubId: string | null,
+  ahora: Date = new Date()
+): Promise<ResultadoDatosWebPublica> {
+  const { rows: clubes } = await client.query<FilaClub>(
+    `select id, nombre, nombre_corto, escudo_url, paleta, temporada_nombre
+       from web_publica_club
+      where $1::uuid is null or id = $1::uuid`,
+    [clubId]
+  )
+  if (clubes.length === 0) throw new Error(clubId ? `No existe el club ${clubId}.` : 'No hay ningún club en la base de datos.')
+  if (clubes.length > 1) throw new Error('Hay más de un club en la base de datos: indica cuál con su id.')
+  const club = clubes[0]
+
+  // En serie: un mismo cliente de `pg` no admite consultas simultáneas.
+  const { rows: equipos } = await client.query<{ id: string; nombre: string }>(
+    'select id, nombre from web_publica_equipos where club_id = $1',
+    [club.id]
+  )
+  const { rows: filasPartidos } = await client.query<FilaPartidoPublico>(
+    'select * from web_publica_partidos where club_id = $1 order by fecha_hora asc',
+    [club.id]
+  )
+  const { rows: filasClasificacion } = await client.query<FilaClasificacionPublica>(
+    'select * from web_publica_clasificaciones where club_id = $1 order by competicion_id, posicion',
+    [club.id]
+  )
+
+  const partidos: PartidoAdmin[] = filasPartidos.map((p) => ({
+    ...mapearPartidoCalendario(p),
+    // ISO estricto: el formato de Postgres (`2026-10-12 10:00:00+00`) no lo
+    // entiende `new Date()` en todos los navegadores (Safari de iPhone).
+    fechaHora: new Date(p.fecha_hora).toISOString(),
+    respuestaActual: null,
+    convocatoria: null,
+    competicionEtiqueta: p.tiene_competicion
+      ? etiquetaCompeticion({
+          nombre: p.competicion_nombre,
+          categoria: p.competicion_categoria,
+          genero: p.competicion_genero,
+          division: p.competicion_division,
+          grupo: p.competicion_grupo,
+          tipoCompeticion: p.tipo_competicion,
+        })
+      : p.competicion_libre || null,
+    resultadoSincronizable: false,
+    entrenadorId: null,
+    entrenadorNombre: null,
+  }))
+
+  const porCompeticion = new Map<string, ClasificacionDeEquipo>()
+  for (const f of filasClasificacion) {
+    let clasificacion = porCompeticion.get(f.competicion_id)
+    if (!clasificacion) {
+      clasificacion = {
+        equipoId: f.equipo_id,
+        competicionId: f.competicion_id,
+        competicionEtiqueta: etiquetaCompeticion({
+          nombre: f.competicion_nombre,
+          categoria: f.competicion_categoria,
+          genero: f.competicion_genero,
+          division: f.competicion_division,
+          grupo: f.competicion_grupo,
+          tipoCompeticion: f.tipo_competicion,
+        }),
+        filas: [],
+      }
+      porCompeticion.set(f.competicion_id, clasificacion)
+    }
+    clasificacion.filas.push({
+      equipoNombre: f.equipo_nombre,
+      equipoId: f.fila_equipo_id,
+      posicion: f.posicion,
+      puntos: f.puntos,
+      partidosJugados: f.partidos_jugados,
+      partidosGanados: f.partidos_ganados,
+      partidosPerdidos: f.partidos_perdidos,
+      clubIdExterno: f.club_id_externo,
+      proveedorCode: f.proveedor_code,
+    })
+  }
+
+  return {
+    datos: {
+      version: VERSION_FORMATO_WEB_PUBLICA,
+      generadoEn: ahora.toISOString(),
+      club: {
+        nombre: club.nombre,
+        nombreCorto: club.nombre_corto,
+        escudoUrl: null,
+        paleta: club.paleta === null ? null : paletaDesdeBD(club.paleta),
+      },
+      temporadaNombre: club.temporada_nombre,
+      equipos: [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
+      partidos,
+      clasificaciones: [...porCompeticion.values()],
+    },
+    escudoClubOrigen: club.escudo_url,
+  }
+}
+
+/** Pares proveedor/id de club de todos los escudos que pinta la web (partidos y clasificaciones), sin repetir. */
+export function escudosNecesarios(datos: DatosWebPublica): { proveedorCode: string; clubIdExterno: string }[] {
+  const pares = new Map<string, { proveedorCode: string; clubIdExterno: string }>()
+  const anadir = (proveedorCode: string | null, clubIdExterno: string | null) => {
+    if (proveedorCode && clubIdExterno) pares.set(`${proveedorCode}/${clubIdExterno}`, { proveedorCode, clubIdExterno })
+  }
+  for (const p of datos.partidos) {
+    if (p.origen !== 'sincronizado') continue
+    anadir(p.proveedorCode, p.clubIdExterno)
+    anadir(p.proveedorCode, p.rivalClubIdExterno)
+  }
+  for (const c of datos.clasificaciones) for (const f of c.filas) anadir(f.proveedorCode, f.clubIdExterno)
+  return [...pares.values()]
+}

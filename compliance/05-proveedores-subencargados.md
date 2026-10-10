@@ -24,7 +24,15 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
 - **GitHub**: aloja el código y la integración continua. Los tests de CI
   usan una base de datos efímera con datos ficticios. Los workflows de cron
   (`.github/workflows/*.yml`) solo llaman a la app con un secreto y no
-  reciben datos personales.
+  reciben datos personales. La **web pública de partidos** (feature #728,
+  GitHub Pages, `rotamos.github.io`) tampoco: el workflow
+  `publicar-web-publica.yml` lee solo las vistas `web_publica_*` (equipos,
+  rivales, fechas, pabellones, resultados y clasificaciones, ya públicos en
+  la federación), sin nombres de personas, y la web no tiene cuentas,
+  formularios ni cookies. La elección de equipos se guarda solo en el
+  navegador de quien la visita (`localStorage`) y no se envía a ningún
+  sitio. GitHub, como cualquier alojamiento web, registra técnicamente las
+  visitas (IP) por su cuenta; el club no recibe esos registros.
 - **Proveedor de competiciones (federación)**: la app solo **lee** los
   calendarios, resultados y clasificaciones de equipos
   (`lib/competiciones/`). No se le envían datos personales.

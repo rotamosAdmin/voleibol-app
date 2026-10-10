@@ -22,7 +22,9 @@ type PestanasPartidosProps = {
  * es prefijo de `base/clasificacion`, y aquí solo se pinta en esas dos.
  */
 export default function PestanasPartidos({ base }: PestanasPartidosProps) {
-  const pathname = usePathname()
+  // Sin la barra final: la web pública (feature #728, `trailingSlash`) sirve
+  // `/<slug>/clasificacion/`; la app, sin barra.
+  const pathname = usePathname().replace(/(.)\/$/, '$1')
   const hrefClasificacion = `${base}/clasificacion`
   return (
     <SegmentTabs
