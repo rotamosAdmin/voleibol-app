@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sincronizarCompeticionesActivas, sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { guardarEscudosQueFaltan } from '@/lib/competiciones/escudosGuardados'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza, marcaDeTiempoBD, borrarSincronizacionesDesde, guardarEstadoCompeticiones } from '../setup/limpiezaDatosPrueba'
+
+
+// Techdebt #738: la sincronización guarda los escudos de los clubes que
+// trae; con la federación simulada (JSON en vez de imagen) los marcaría
+// "sin escudo" — también los de competiciones reales de la base local. Lo
+// prueba tests/lib/escudosGuardados.test.ts.
+vi.mock('@/lib/competiciones/escudosGuardados', () => ({ guardarEscudosQueFaltan: vi.fn(async () => {}) }))
 
 const limpieza = registroDeLimpieza()
 // Feature #637: la sincronización recorre todas las competiciones activas,
@@ -164,6 +172,8 @@ describe('sincronizarCompeticionesActivas', () => {
 
       const { data: filaTrasSync } = await admin.from('competiciones').select('estado_sync').eq('id', competicionIncluida).single()
       expect(filaTrasSync?.estado_sync).toBe('sincronizado')
+      // Techdebt #738: tras sincronizar, guarda los escudos que falten.
+      expect(guardarEscudosQueFaltan).toHaveBeenCalledWith(expect.any(Function), 'fmvb', [])
     } finally {
       // Feature #637: competiciones.proveedor_id es ON DELETE RESTRICT — sin
       // borrar antes la competición del proveedor, este DELETE fallaba (y

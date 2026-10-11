@@ -411,7 +411,11 @@ ya capturados por `FMVBAdapter` pero descartados hasta ahora). Las imágenes
 se sirven vía `GET /api/escudos/[proveedor]/[clubIdExterno]` (issue #505,
 antes `[clubIdExterno]` solo FMVB; proxy de `FMVBAdapter.obtenerEscudoFMVB`/
 `RFEVBAdapter.obtenerEscudoRFEVB` según el proveedor, docs/ARCHITECTURE.md)
-para no hotlinkear la federación directamente desde el navegador. Partidos
+para no hotlinkear la federación directamente desde el navegador. Desde la
+techdebt #738 los escudos se guardan en la app (bucket `escudos`): se
+descargan de la federación una sola vez por club (al sincronizar la
+competición o la primera vez que se piden) y no se refrescan; un club sin
+escudo se reintenta pasados 7 días. Partidos
 manuales/amistosos, y
 cualquier fallo al cargar la imagen (`onError`), siguen mostrando el icono
 `Shield` neutro de siempre — nunca un escudo simulado.

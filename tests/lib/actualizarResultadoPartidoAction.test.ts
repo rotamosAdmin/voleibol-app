@@ -6,6 +6,13 @@ import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 
+
+// Techdebt #738: la sincronización guarda los escudos de los clubes que
+// trae; con la federación simulada (JSON en vez de imagen) los marcaría
+// "sin escudo" — también los de competiciones reales de la base local. Lo
+// prueba tests/lib/escudosGuardados.test.ts.
+vi.mock('@/lib/competiciones/escudosGuardados', () => ({ guardarEscudosQueFaltan: vi.fn(async () => {}) }))
+
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 

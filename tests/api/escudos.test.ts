@@ -1,70 +1,95 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/api/escudos/[proveedor]/[clubIdExterno]/route'
+import { obtenerEscudoDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { BUCKET_ESCUDOS, rutaEscudoGuardado } from '@/lib/competiciones/escudosGuardados'
+import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
-// Issue #460: proxy del escudo de un club de un proveedor de competición
-// sincronizado — mismo patrón de mock de fetch que
-// tests/lib/FMVBAdapter.test.ts/RFEVBAdapter.test.ts, sin depender de las
-// APIs reales. Issue #505: la ruta gana un segmento `[proveedor]` para
-// distinguir entre FMVB/RFEVB (antes solo existía FMVB).
-const URL_BASE_FMVB = 'https://intranet.fmvoley.com/api/'
-const URL_BASE_RFEVB = 'https://rfevb.fontventa.com/api/'
+// Issue #460/#505: escudo de un club de un proveedor de competición
+// sincronizado. Techdebt #738: ya no hace de proxy de la federación en cada
+// petición — redirige al escudo guardado en el bucket `escudos` y solo lo
+// pide a la federación la primera vez. La descarga en sí (FMVB/RFEVB) la
+// prueban tests/lib/FMVBAdapter.test.ts y RFEVBAdapter.test.ts; aquí se
+// simula `obtenerEscudoDelProveedor` para contar sus llamadas.
+vi.mock('@/lib/competiciones/proveedores/construirAdaptador', async (original) => ({
+  ...(await original<typeof import('@/lib/competiciones/proveedores/construirAdaptador')>()),
+  obtenerEscudoDelProveedor: vi.fn(),
+}))
+const descargar = vi.mocked(obtenerEscudoDelProveedor)
 
-beforeEach(() => {
-  process.env.FMVB_API_BASE_URL = URL_BASE_FMVB
-  process.env.RFEVB_API_BASE_URL = URL_BASE_RFEVB
+const creados: string[] = []
+function idClub(): string {
+  const id = `t738-${randomUUID().slice(0, 8)}`
+  creados.push(id)
+  return id
+}
+
+afterAll(async () => {
+  if (creados.length === 0) return
+  await crearClienteSupabaseAdmin()
+    .storage.from(BUCKET_ESCUDOS)
+    .remove(creados.flatMap((id) => [rutaEscudoGuardado('fmvb', id), rutaEscudoGuardado('rfevb', id)]))
+  await conTransaccionPropietario((client) =>
+    client.query('delete from escudos_clubes where club_id_externo = any($1::text[])', [creados])
+  )
 })
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  delete process.env.FMVB_API_BASE_URL
-  delete process.env.RFEVB_API_BASE_URL
+beforeEach(() => {
+  descargar.mockReset()
 })
 
 function invocar(proveedor: string, clubIdExterno: string) {
   return (request: Request) => GET(request, { params: Promise.resolve({ proveedor, clubIdExterno }) })
 }
 
+async function escudo(): Promise<{ cuerpo: ArrayBuffer; contentType: string }> {
+  const png = await sharp({ create: { width: 40, height: 40, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 1 } } })
+    .png()
+    .toBuffer()
+  return { cuerpo: new Uint8Array(png).buffer, contentType: 'image/png' }
+}
+
 describe('GET /api/escudos/[proveedor]/[clubIdExterno]', () => {
-  it('devuelve la imagen del escudo cuando fmvb responde ok', async () => {
-    const bytes = new Uint8Array([1, 2, 3])
-    const fetchMock = vi.fn(async (url: string | URL) => {
-      expect(url.toString()).toBe(`${URL_BASE_FMVB}escudos/fotoEscudoClub?Id=21`)
-      return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } })
-    })
-    vi.stubGlobal('fetch', fetchMock)
+  it('redirige al escudo guardado, con caché larga, y la segunda vez no lo pide a la federación', async () => {
+    const id = idClub()
+    descargar.mockResolvedValue(await escudo())
 
-    const response = await peticionComo('admin', invocar('fmvb', '21'))
+    const primera = await peticionComo('admin', invocar('fmvb', id))
+    const segunda = await peticionComo('secretaria', invocar('fmvb', id))
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Type')).toBe('image/png')
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
+    expect(primera.status).toBe(302)
+    expect(primera.headers.get('Location')).toContain(`/storage/v1/object/public/${BUCKET_ESCUDOS}/fmvb/${id}.png`)
+    expect(primera.headers.get('Cache-Control')).toContain('max-age=2592000')
+    expect(segunda.headers.get('Location')).toBe(primera.headers.get('Location'))
+    expect(descargar).toHaveBeenCalledTimes(1)
+    expect(descargar).toHaveBeenCalledWith('fmvb', id)
   })
 
-  it('devuelve la imagen del escudo cuando rfevb responde ok (issue #505)', async () => {
-    const bytes = new Uint8Array([4, 5, 6])
-    const fetchMock = vi.fn(async (url: string | URL) => {
-      expect(url.toString()).toBe(`${URL_BASE_RFEVB}escudos/fotoEscudoClub?Id=9371`)
-      return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
-    })
-    vi.stubGlobal('fetch', fetchMock)
+  it('cada proveedor guarda su propio escudo (issue #505)', async () => {
+    const id = idClub()
+    descargar.mockResolvedValue(await escudo())
 
-    const response = await peticionComo('admin', invocar('rfevb', '9371'))
+    const response = await peticionComo('admin', invocar('rfevb', id))
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Type')).toBe('image/jpeg')
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)
+    expect(response.headers.get('Location')).toContain(`/${BUCKET_ESCUDOS}/rfevb/${id}.png`)
   })
 
-  it('devuelve 404 si el proveedor no encuentra el escudo', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(null, { status: 404 }))
-    )
+  it('devuelve 404 si el proveedor no tiene el escudo, sin volver a preguntarle en la siguiente petición', async () => {
+    const id = idClub()
+    descargar.mockResolvedValue(null)
 
-    const response = await peticionComo('admin', invocar('fmvb', 'id-inexistente'))
+    expect((await peticionComo('admin', invocar('fmvb', id))).status).toBe(404)
+    expect((await peticionComo('admin', invocar('fmvb', id))).status).toBe(404)
+    expect(descargar).toHaveBeenCalledTimes(1)
+  })
 
-    expect(response.status).toBe(404)
+  it('devuelve 404 si la federación no responde', async () => {
+    descargar.mockRejectedValue(new Error('fetch failed'))
+
+    expect((await peticionComo('admin', invocar('fmvb', idClub()))).status).toBe(404)
   })
 
   // Issue #505: manual/csv no tienen proveedor de escudo — 404, no un error
@@ -73,6 +98,7 @@ describe('GET /api/escudos/[proveedor]/[clubIdExterno]', () => {
     const response = await peticionComo('admin', invocar('manual', '21'))
 
     expect(response.status).toBe(404)
+    expect(descargar).not.toHaveBeenCalled()
   })
 
   it('sin sesión no se puede pedir un escudo', async () => {

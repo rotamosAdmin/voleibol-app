@@ -175,3 +175,26 @@ export function escudosNecesarios(datos: DatosWebPublica): { proveedorCode: stri
   for (const c of datos.clasificaciones) for (const f of c.filas) anadir(f.proveedorCode, f.clubIdExterno)
   return [...pares.values()]
 }
+
+export type EscudoGuardadoWebPublica = { proveedorCode: string; clubIdExterno: string; url: string }
+
+/**
+ * URLs públicas de los escudos ya guardados por la app (bucket `escudos`,
+ * vista `web_publica_escudos` — techdebt #738) de esos pares. Los que la app
+ * aún no tiene guardados no salen: la web pública nunca pide nada a la
+ * federación.
+ */
+export async function escudosGuardadosWebPublica(
+  cliente: ClientBase,
+  pares: { proveedorCode: string; clubIdExterno: string }[]
+): Promise<EscudoGuardadoWebPublica[]> {
+  if (pares.length === 0) return []
+  const { rows } = await cliente.query<{ proveedor_code: string; club_id_externo: string; url: string }>(
+    `select e.proveedor_code, e.club_id_externo, e.url
+       from web_publica_escudos e
+       join unnest($1::text[], $2::text[]) as p(proveedor_code, club_id_externo)
+         on p.proveedor_code = e.proveedor_code and p.club_id_externo = e.club_id_externo`,
+    [pares.map((p) => p.proveedorCode), pares.map((p) => p.clubIdExterno)]
+  )
+  return rows.map((f) => ({ proveedorCode: f.proveedor_code, clubIdExterno: f.club_id_externo, url: f.url }))
+}

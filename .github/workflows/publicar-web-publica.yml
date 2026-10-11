@@ -7,7 +7,8 @@ name: Publicar web pública
 # Dos partes, para no gastar minutos de Actions de más (techdebt #734):
 #   - datos (`npm run datos:web-publica`, <1 min): `datos.json` y escudos de
 #     cada club, leídos de las vistas `web_publica_*` con el rol de solo
-#     lectura `web_publica`. En cada ejecución.
+#     lectura `web_publica` (escudos: solo los que aún no estén publicados).
+#     En cada ejecución.
 #   - estructura (`npm run build:web-publica`, `next build` estático): solo
 #     cuando cambia el código de la web (push a main) o se pide a mano.
 #
@@ -16,7 +17,8 @@ name: Publicar web pública
 #     (`databaseUrl` con el usuario `web_publica.<ref-del-proyecto>`).
 #   - WEB_PUBLICA_DEPLOY_KEY: clave SSH privada; la pública, como deploy key
 #     con escritura en Rotamos/rotamos.github.io.
-# Variables: FMVB_API_BASE_URL y RFEVB_API_BASE_URL (escudos).
+# Sin variables de las federaciones: los escudos salen del bucket `escudos`
+# de la app (vista `web_publica_escudos`, techdebt #738).
 
 on:
   push:
@@ -68,8 +70,6 @@ jobs:
 
     env:
       WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
-      FMVB_API_BASE_URL: ${{ vars.FMVB_API_BASE_URL }}
-      RFEVB_API_BASE_URL: ${{ vars.RFEVB_API_BASE_URL }}
       CON_ESTRUCTURA: ${{ github.event_name == 'push' || inputs.estructura == true }}
 
     steps:
