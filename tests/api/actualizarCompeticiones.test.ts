@@ -4,6 +4,13 @@ import { POST } from '@/app/api/actualizar-competiciones/route'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza, marcaDeTiempoBD, borrarSincronizacionesDesde, guardarEstadoCompeticiones } from '../setup/limpiezaDatosPrueba'
 
+
+// Techdebt #738: la sincronización guarda los escudos de los clubes que
+// trae; con la federación simulada (JSON en vez de imagen) los marcaría
+// "sin escudo" — también los de competiciones reales de la base local. Lo
+// prueba tests/lib/escudosGuardados.test.ts.
+vi.mock('@/lib/competiciones/escudosGuardados', () => ({ guardarEscudosQueFaltan: vi.fn(async () => {}) }))
+
 const limpieza = registroDeLimpieza()
 // Feature #637: la sincronización recorre todas las competiciones activas,
 // también las que no son de prueba — su historial no cae con las de prueba,

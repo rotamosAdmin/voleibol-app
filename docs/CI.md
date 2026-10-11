@@ -202,7 +202,10 @@ GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
 - **Datos** (`npm run datos:web-publica -- <salida>`,
   `scripts/web-publica/generarDatos.ts`, menos de 1 minuto): por cada club,
   `<slug>/datos.json` y los escudos (`<slug>/escudos/*.png`,
-  `<slug>/escudo-club.png`), leídos de las vistas `web_publica_*`. Se
+  `<slug>/escudo-club.png`), leídos de las vistas `web_publica_*`. Los
+  escudos de equipos y rivales salen del bucket `escudos` de la app
+  (`web_publica_escudos`, techdebt #738), nunca de la federación, y solo se
+  copian los que no estén ya en la web publicada. Se
   ejecuta siempre: cada hora de sábado 07:00 a domingo 23:00 de Madrid, cada
   12 horas el resto de la semana, y a mano.
 - **Estructura** (`npm run build:web-publica -- <salida>`: `next build` con
@@ -221,7 +224,6 @@ Actions):
 |--------|------|-------|
 | `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`. Un club nuevo es una entrada más (`clubId` solo si esa base de datos tiene varios clubes) |
 | `WEB_PUBLICA_DEPLOY_KEY` | Secreto | Clave SSH privada. La pública va como *deploy key* con escritura ("Allow write access") en `Rotamos/rotamos.github.io` |
-| `FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL` | Variables | Las mismas que la app, para descargar los escudos |
 
 En local, para probarla:
 

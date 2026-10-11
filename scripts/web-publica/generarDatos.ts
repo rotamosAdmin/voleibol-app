@@ -4,8 +4,11 @@
  * lectura `web_publica` y escribe en `<salida>/<slug>/`:
  *
  *   - `datos.json` (`DatosWebPublica`, lib/webPublica/formato.ts);
- *   - `escudos/<proveedor>-<id>.png`, los escudos de equipos y rivales
- *     (mismo origen que el proxy `/api/escudos` de la app);
+ *   - `escudos/<proveedor>-<id>.png`, los escudos de equipos y rivales,
+ *     copiados del bucket `escudos` de la app (vista `web_publica_escudos`,
+ *     techdebt #738) — nunca de la federación. Solo se copian los que aún
+ *     no están en `<salida>` (la web ya publicada): un escudo guardado no
+ *     cambia;
  *   - `escudo-club.png`, el escudo de Ajustes › Identidad.
  *
  * Uso: `npm run datos:web-publica -- <salida>` (por defecto
@@ -21,19 +24,20 @@
  * Un escudo que no se puede descargar no para nada (la web pinta `Shield`);
  * un fallo de base de datos sí: sale con error y el workflow no publica.
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Client } from 'pg'
-import sharp from 'sharp'
-import { obtenerEscudoDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { normalizarEscudo } from '@/lib/competiciones/normalizarEscudo'
 import { nombreFicheroEscudo } from '@/lib/competiciones/urlEscudo'
 import { FICHERO_DATOS_WEB_PUBLICA, FICHERO_ESCUDO_CLUB_WEB_PUBLICA } from '@/lib/webPublica/formato'
-import { escudosNecesarios, obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
+import {
+  escudosGuardadosWebPublica,
+  escudosNecesarios,
+  obtenerDatosWebPublica,
+  type EscudoGuardadoWebPublica,
+} from '@/lib/webPublica/obtenerDatosWebPublica'
 
 type ClubWebPublica = { slug: string; databaseUrl: string; clubId?: string }
-
-/** Lado máximo de los escudos en la web (los pinta a 28-64 px; el doble para pantallas de alta densidad). */
-const LADO_ESCUDO = 128
 
 function leerClubes(): ClubWebPublica[] {
   const texto = process.env.WEB_PUBLICA_CLUBES
@@ -45,13 +49,6 @@ function leerClubes(): ClubWebPublica[] {
     if (typeof c.databaseUrl !== 'string' || !c.databaseUrl) throw new Error(`Club ${c.slug}: falta databaseUrl.`)
     return { slug: c.slug, databaseUrl: c.databaseUrl, clubId: typeof c.clubId === 'string' ? c.clubId : undefined }
   })
-}
-
-async function aPng(entrada: Buffer | ArrayBuffer): Promise<Buffer> {
-  return sharp(Buffer.from(entrada as ArrayBuffer))
-    .resize(LADO_ESCUDO, LADO_ESCUDO, { fit: 'inside', withoutEnlargement: true })
-    .png()
-    .toBuffer()
 }
 
 /** `clubes.escudo_url`: un fichero de `public/` (`/escudo.png`, valor inicial) o la URL pública del bucket `club`. */
@@ -66,10 +63,14 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
   const cliente = new Client({ connectionString: club.databaseUrl })
   await cliente.connect()
   let resultado
+  let pares: ReturnType<typeof escudosNecesarios>
+  let guardados: EscudoGuardadoWebPublica[]
   try {
     // Solo lectura: lo que haga falta cambiar, nunca desde aquí.
     await cliente.query('begin read only')
     resultado = await obtenerDatosWebPublica(cliente, club.clubId ?? null)
+    pares = escudosNecesarios(resultado.datos)
+    guardados = await escudosGuardadosWebPublica(cliente, pares)
     await cliente.query('commit')
   } finally {
     await cliente.end()
@@ -78,20 +79,27 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
 
   const carpeta = path.join(salida, club.slug)
   const carpetaEscudos = path.join(carpeta, 'escudos')
-  // Escudos de cero en cada generación: no se arrastran los de equipos que ya no salen.
-  await rm(carpetaEscudos, { recursive: true, force: true })
   await mkdir(carpetaEscudos, { recursive: true })
 
-  const pares = escudosNecesarios(datos)
-  let descargados = 0
-  for (const { proveedorCode, clubIdExterno } of pares) {
+  // Techdebt #738: se conservan los ya publicados (un escudo guardado no
+  // cambia) y solo se copian del bucket los que falten; se borran los de
+  // equipos que ya no salen. Uno que la app aún no tiene guardado no se
+  // publica (la web pinta `Shield`) hasta que lo guarde una sincronización.
+  const ficheros = new Map(guardados.map((e) => [nombreFicheroEscudo(e.proveedorCode, e.clubIdExterno), e.url]))
+  const publicados = new Set(await readdir(carpetaEscudos))
+  for (const fichero of publicados) {
+    if (!ficheros.has(fichero)) await rm(path.join(carpetaEscudos, fichero), { force: true })
+  }
+  let copiados = 0
+  for (const [fichero, url] of ficheros) {
+    if (publicados.has(fichero)) continue
     try {
-      const escudo = await obtenerEscudoDelProveedor(proveedorCode, clubIdExterno)
-      if (!escudo) continue
-      await writeFile(path.join(carpetaEscudos, nombreFicheroEscudo(proveedorCode, clubIdExterno)), await aPng(escudo.cuerpo))
-      descargados++
+      const respuesta = await fetch(url)
+      if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`)
+      await writeFile(path.join(carpetaEscudos, fichero), Buffer.from(await respuesta.arrayBuffer()))
+      copiados++
     } catch (error) {
-      console.warn(`[${club.slug}] Escudo ${proveedorCode}/${clubIdExterno} no disponible: ${(error as Error).message}`)
+      console.warn(`[${club.slug}] Escudo ${fichero} no disponible: ${(error as Error).message}`)
     }
   }
 
@@ -101,7 +109,7 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
     try {
       const contenido = await leerEscudoClub(escudoClubOrigen)
       if (contenido) {
-        await writeFile(ficheroEscudoClub, await aPng(contenido))
+        await writeFile(ficheroEscudoClub, await normalizarEscudo(contenido))
         datos.club.escudoUrl = FICHERO_ESCUDO_CLUB_WEB_PUBLICA
       }
     } catch (error) {
@@ -112,7 +120,7 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
   await writeFile(path.join(carpeta, FICHERO_DATOS_WEB_PUBLICA), JSON.stringify(datos))
   console.log(
     `[${club.slug}] ${datos.partidos.length} partidos, ${datos.clasificaciones.length} clasificaciones, ` +
-      `${datos.equipos.length} equipos, ${descargados}/${pares.length} escudos.`
+      `${datos.equipos.length} equipos, ${guardados.length}/${pares.length} escudos (${copiados} nuevos).`
   )
 }
 

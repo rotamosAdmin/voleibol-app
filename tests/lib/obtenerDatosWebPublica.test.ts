@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
-import { escudosNecesarios, obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
+import { escudosGuardadosWebPublica, escudosNecesarios, obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
 import { esDatosWebPublicaValidos } from '@/lib/webPublica/formato'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { admin } from '../setup/seedUsuarios'
@@ -185,9 +185,10 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
 })
 
 describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
-  const VISTAS = ['web_publica_club', 'web_publica_equipos', 'web_publica_partidos', 'web_publica_clasificaciones']
+  // Techdebt #738: + `web_publica_escudos` (escudos guardados por la app).
+  const VISTAS = ['web_publica_club', 'web_publica_equipos', 'web_publica_partidos', 'web_publica_clasificaciones', 'web_publica_escudos']
 
-  it('web_publica solo puede leer las 4 vistas, y nada de las tablas', async () => {
+  it('web_publica solo puede leer las 5 vistas, y nada de las tablas', async () => {
     const privilegios = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ tabla: string; select: boolean; insert: boolean }>(
         `select c.relname as tabla,
@@ -236,5 +237,48 @@ describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
 
     expect(datos!.club.nombre).toBeTruthy()
     expect(errorTabla).toMatch(/permission denied/)
+  })
+
+  // Techdebt #738: la web pública copia los escudos que la app ya guardó,
+  // nunca los pide a la federación — y no ve los clubes sin escudo.
+  it('conectado como web_publica, solo ve los escudos guardados de los pares pedidos, y no la tabla escudos_clubes', async () => {
+    const conEscudo = `wp-${randomUUID().slice(0, 8)}`
+    const sinEscudo = `wp-${randomUUID().slice(0, 8)}`
+    const otro = `wp-${randomUUID().slice(0, 8)}`
+    const url = `http://127.0.0.1:54321/storage/v1/object/public/escudos/fmvb/${conEscudo}.png`
+    const ids = [conEscudo, sinEscudo, otro]
+    try {
+      await conTransaccionPropietario((client) =>
+        client.query(
+          `insert into escudos_clubes (proveedor_code, club_id_externo, url, descargado_en)
+           values ('fmvb', $1, $2, now()), ('fmvb', $3, null, null), ('fmvb', $4, $2, now())`,
+          [conEscudo, url, sinEscudo, otro]
+        )
+      )
+
+      const cliente = new Client({ connectionString: DATABASE_URL_WEB_PUBLICA_LOCAL })
+      await cliente.connect()
+      let guardados
+      let errorTabla: string | null = null
+      try {
+        guardados = await escudosGuardadosWebPublica(cliente, [
+          { proveedorCode: 'fmvb', clubIdExterno: conEscudo },
+          { proveedorCode: 'fmvb', clubIdExterno: sinEscudo },
+          { proveedorCode: 'rfevb', clubIdExterno: conEscudo },
+        ])
+        await cliente.query('select * from escudos_clubes limit 1').catch((error: Error) => {
+          errorTabla = error.message
+        })
+      } finally {
+        await cliente.end()
+      }
+
+      expect(guardados).toEqual([{ proveedorCode: 'fmvb', clubIdExterno: conEscudo, url }])
+      expect(errorTabla).toMatch(/permission denied/)
+    } finally {
+      await conTransaccionPropietario((client) =>
+        client.query(`delete from escudos_clubes where club_id_externo = any($1::text[])`, [ids])
+      )
+    }
   })
 })

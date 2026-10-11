@@ -48,6 +48,11 @@ export function obtenerEscudoDelProveedor(
   }
 }
 
+/** Si `obtenerEscudoDelProveedor` sabe pedir escudos a ese proveedor (techdebt #738: nada que guardar de `manual`/`csv` ni de un código inventado). */
+export function proveedorConEscudos(proveedorCode: string): boolean {
+  return proveedorCode === 'fmvb' || proveedorCode === 'rfevb'
+}
+
 /**
  * Resuelve los pabellones del club en el proveedor a partir de
  * `proveedores_competicion.code` (issue #509) — mismo criterio que

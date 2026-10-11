@@ -2888,6 +2888,19 @@ CREATE TABLE IF NOT EXISTS "public"."equipos" (
 ALTER TABLE "public"."equipos" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."escudos_clubes" (
+    "proveedor_code" "text" NOT NULL,
+    "club_id_externo" "text" NOT NULL,
+    "url" "text",
+    "descargado_en" timestamp with time zone,
+    "intentado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "escudos_clubes_descargado_check" CHECK ((("url" IS NULL) = ("descargado_en" IS NULL)))
+);
+
+
+ALTER TABLE "public"."escudos_clubes" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tipo" "text" DEFAULT 'entrenamiento'::"text" NOT NULL,
@@ -3497,6 +3510,17 @@ CREATE OR REPLACE VIEW "public"."web_publica_equipos" AS
 ALTER VIEW "public"."web_publica_equipos" OWNER TO "postgres";
 
 
+CREATE OR REPLACE VIEW "public"."web_publica_escudos" AS
+ SELECT "proveedor_code",
+    "club_id_externo",
+    "url"
+   FROM "public"."escudos_clubes"
+  WHERE ("url" IS NOT NULL);
+
+
+ALTER VIEW "public"."web_publica_escudos" OWNER TO "postgres";
+
+
 CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
  SELECT "eq"."club_id",
     "p"."id",
@@ -3655,6 +3679,11 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."escudos_clubes"
+    ADD CONSTRAINT "escudos_clubes_pkey" PRIMARY KEY ("proveedor_code", "club_id_externo");
 
 
 
@@ -4701,6 +4730,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."equip
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."escudos_clubes" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."eventos" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -4943,6 +4976,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."convocatorias_partido" TO
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."escudos_clubes" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."eventos" TO "authenticated", "anon" USING (false);
 
 
@@ -5154,6 +5191,9 @@ ALTER TABLE "public"."equipo_deportistas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."escudos_clubes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."eventos" ENABLE ROW LEVEL SECURITY;
@@ -5727,6 +5767,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipos" TO "app_voleibol";
 
 
 
+GRANT ALL ON TABLE "public"."escudos_clubes" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."escudos_clubes" TO "app_voleibol";
+
+
+
 GRANT ALL ON TABLE "public"."eventos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."eventos" TO "app_voleibol";
 
@@ -5900,6 +5945,12 @@ GRANT SELECT ON TABLE "public"."web_publica_club" TO "web_publica";
 GRANT ALL ON TABLE "public"."web_publica_equipos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_equipos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_equipos" TO "web_publica";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_escudos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_escudos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_escudos" TO "web_publica";
 
 
 

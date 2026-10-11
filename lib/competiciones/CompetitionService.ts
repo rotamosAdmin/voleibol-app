@@ -4,7 +4,14 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import type { EstadoPartido } from '@/lib/estadosPartido'
-import type { CompeticionCatalogoDTO, CompetitionProvider, CompetitionRef } from './proveedores/CompetitionProvider'
+import type {
+  ClasificacionDTO,
+  CompeticionCatalogoDTO,
+  CompetitionProvider,
+  CompetitionRef,
+  FixtureDTO,
+} from './proveedores/CompetitionProvider'
+import { guardarEscudosQueFaltan } from './escudosGuardados'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
 // desde el cron, por el camino de sistema.
@@ -378,6 +385,7 @@ export class CompetitionService {
       })
 
       notificarConflictosPartido(conflictos)
+      await this.guardarEscudos(competicion.proveedor_id, fixtures, clasificacion, enTransaccion)
       return { ok: true }
     } catch (error) {
       const mensaje = (error as Error).message
@@ -397,6 +405,34 @@ export class CompetitionService {
         // Si ni siquiera se puede dejar constancia del fallo, no hay más que hacer aquí.
       }
       return { ok: false, error: 'No se ha podido sincronizar: ' + mensaje }
+    }
+  }
+
+  /**
+   * Techdebt #738: guarda los escudos de los clubes de la competición que
+   * aún no estén en la app (equipos propios, rivales y filas de
+   * clasificación), para no pedirlos a la federación en cada uso. Fuera de
+   * la transacción de la sincronización, y sin hacerla fallar: un escudo que
+   * no se puede guardar ahora se carga al pedirlo (`/api/escudos`).
+   */
+  private async guardarEscudos(
+    proveedorId: string,
+    fixtures: FixtureDTO[],
+    clasificacion: ClasificacionDTO[],
+    enTransaccion: EjecutorTransaccion
+  ): Promise<void> {
+    try {
+      const { rows } = await enTransaccion((client) =>
+        client.query<{ code: string }>('select code from proveedores_competicion where id = $1', [proveedorId])
+      )
+      if (!rows[0]) return
+      const clubIds = [
+        ...fixtures.flatMap((f) => [f.clubIdExterno, f.rivalClubIdExterno]),
+        ...clasificacion.map((fila) => fila.clubIdExterno),
+      ]
+      await guardarEscudosQueFaltan(enTransaccion, rows[0].code, clubIds)
+    } catch (error) {
+      console.warn('No se han podido guardar los escudos de la competición:', (error as Error).message)
     }
   }
 }
