@@ -10,7 +10,10 @@ name: Publicar web pública
 #     lectura `web_publica` (escudos: solo los que aún no estén publicados).
 #     En cada ejecución.
 #   - estructura (`npm run build:web-publica`, `next build` estático): solo
-#     cuando cambia el código de la web (push a main) o se pide a mano.
+#     cuando el código de la web ha cambiado desde la última publicación de
+#     la estructura (commit guardado en `.estructura-commit` de la web
+#     publicada), o cuando se pide a mano. Sin trigger de push: un merge a
+#     main no publica nada; lo recoge la siguiente ejecución programada.
 #
 # Secretos (Settings → Secrets and variables → Actions):
 #   - WEB_PUBLICA_CLUBES: JSON `[{"slug": "...", "databaseUrl": "..."}]`
@@ -21,25 +24,6 @@ name: Publicar web pública
 # de la app (vista `web_publica_escudos`, techdebt #738).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      # Las páginas de app/[club]/. Sin corchetes: en los filtros de GitHub
-      # solo admiten letras y números, y un patrón no válido invalida el
-      # workflow entero (falla en cada push, de cualquier rama).
-      - 'app/*club*/**'
-      - 'app/layout.publica.tsx'
-      - 'app/not-found.publica.tsx'
-      - 'app/globals.css'
-      - 'components/**'
-      - 'layout/**'
-      - 'lib/**'
-      - 'next.config.ts'
-      - 'tsconfig.json'
-      - 'tsconfig.web-publica.json'
-      - 'package-lock.json'
-      - 'scripts/web-publica/**'
-      - '.github/workflows/publicar-web-publica.yml'
   schedule:
     # En UTC (GitHub no admite zona horaria): cada hora de sábado 07:00 a
     # domingo 23:00 de Madrid (CEST/CET, de ahí el margen de una hora) y
@@ -70,7 +54,6 @@ jobs:
 
     env:
       WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
-      CON_ESTRUCTURA: ${{ github.event_name == 'push' || inputs.estructura == true }}
 
     steps:
       - name: Descargar el código
@@ -98,9 +81,50 @@ jobs:
           ssh-key: ${{ secrets.WEB_PUBLICA_DEPLOY_KEY }}
           path: publicada
 
+      - name: ¿Ha cambiado la estructura?
+        # Compara el commit con el que se compiló la estructura publicada con
+        # el actual, solo en los ficheros de los que depende la web. Sin
+        # commit anterior (o si no se puede descargar), se recompila.
+        run: |
+          # Lo que antes filtraba el trigger de push: las páginas de
+          # app/[club]/ y todo lo que importan.
+          FICHEROS_WEB=(
+            'app/*club*/**'
+            app/layout.publica.tsx
+            app/not-found.publica.tsx
+            app/globals.css
+            components
+            layout
+            lib
+            next.config.ts
+            tsconfig.json
+            tsconfig.web-publica.json
+            package-lock.json
+            scripts/web-publica
+            .github/workflows/publicar-web-publica.yml
+          )
+          anterior=$(cat publicada/.estructura-commit 2>/dev/null || true)
+          if [ "${{ inputs.estructura }}" = "true" ]; then
+            motivo="pedida a mano"
+          elif [ -z "$anterior" ]; then
+            motivo="sin commit de la estructura publicada"
+          elif ! git fetch --quiet --no-tags --depth=1 origin "$anterior"; then
+            motivo="no se encuentra el commit $anterior"
+          elif ! git diff --quiet "$anterior" HEAD -- "${FICHEROS_WEB[@]}"; then
+            motivo="cambios desde $anterior"
+          fi
+          if [ -n "${motivo:-}" ]; then
+            echo "Se recompila la estructura: $motivo."
+            echo "CON_ESTRUCTURA=true" >> "$GITHUB_ENV"
+          else
+            echo "Estructura sin cambios desde $anterior: solo datos."
+          fi
+
       - name: Compilar la estructura
         if: env.CON_ESTRUCTURA == 'true'
-        run: npm run build:web-publica -- publicada
+        run: |
+          npm run build:web-publica -- publicada
+          echo "$GITHUB_SHA" > publicada/.estructura-commit
 
       - name: Generar los datos
         run: npm run datos:web-publica -- publicada

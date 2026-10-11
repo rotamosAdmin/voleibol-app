@@ -210,9 +210,12 @@ GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
   12 horas el resto de la semana, y a mano.
 - **Estructura** (`npm run build:web-publica -- <salida>`: `next build` con
   `WEB_PUBLICA=1` — `output: 'export'`, solo las páginas `*.publica.tsx` — y
-  `scripts/web-publica/empaquetar.mjs`): solo en un push a `main` que toque
-  el código de la web, o a mano con la opción "estructura". No lee la base
-  de datos.
+  `scripts/web-publica/empaquetar.mjs`): en la ejecución programada solo
+  si el código de la web ha cambiado desde la última vez que se compiló (el
+  commit queda en `.estructura-commit` de la web publicada y se compara con
+  `git diff` en los ficheros de la web), o a mano con la opción
+  "estructura". Un merge a `main` no publica nada por sí mismo: lo recoge
+  la siguiente ejecución programada. No lee la base de datos.
 
 Publica un único commit, sin historial (`git push --force`), en `main` del
 repo público. Si algo falla, no publica y la web anterior sigue visible.

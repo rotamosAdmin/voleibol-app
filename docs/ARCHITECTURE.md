@@ -271,7 +271,7 @@ voleibol-app/
 │   └── HANDOFF_PROMPT.md          # Prompt de esta auditoría (excluido de la documentación del proyecto, ver CLAUDE.md)
 ├── .github/
 │   └── workflows/
-│       ├── publicar-web-publica.yml # Feature #728: publica la web pública de partidos en Rotamos/rotamos.github.io — datos siempre (programado + a mano), estructura solo en push a main que toque la web o a mano. Ver "Web pública de partidos".
+│       ├── publicar-web-publica.yml # Feature #728: publica la web pública de partidos en Rotamos/rotamos.github.io — datos siempre (programado + a mano), estructura solo si el código de la web cambió desde la última publicación (`.estructura-commit`) o a mano; sin trigger de push. Ver "Web pública de partidos".
 │       └── tests.yml               # Integración continua: levanta Supabase local y ejecuta la suite completa de tests (en main, solo si el PR no probó ya ese mismo árbol — techdebt #734).
 └── supabase/.temp/                # Metadatos locales de la CLI de Supabase (no versionar cambios de negocio aquí)
 ```
