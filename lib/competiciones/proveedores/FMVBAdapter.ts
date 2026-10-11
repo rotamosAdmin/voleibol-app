@@ -7,11 +7,13 @@ import type {
   CompeticionCatalogoDTO,
   CompetitionProvider,
   CompetitionRef,
+  ContextoOrganizador,
   FixtureDTO,
   OpcionCatalogoExterno,
   PabellonExternoDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
+import { datoClubOrganizador } from './datoClubOrganizador'
 
 // Adaptador contra la API de la Federación Madrileña de Voleibol (issue
 // #360, Fase B del análisis #356) — primer CompetitionProvider real, contra
@@ -21,12 +23,21 @@ import type {
 // adaptador rompe hasta que se actualice.
 //
 // La API no requiere autenticación (confirmado por el usuario en el plan de
-// la #360): solo hace falta la URL base y el id de club en el sistema de
-// FMVB, ambos por variable de entorno — nunca hardcodeados, porque cada club
-// que use la app tendrá un id de FMVB distinto (mismo criterio que la
-// techdebt #240/#241 para otras referencias fijas al club).
+// la #360): solo hace falta la URL base, por variable de entorno, y el id de
+// club en el sistema de FMVB — nunca hardcodeado, porque cada club que use la
+// app tendrá un id de FMVB distinto (mismo criterio que la techdebt
+// #240/#241). Desde la feature #751 ese id es un dato del organizador en cada
+// temporada (`temporada_organizadores`), que el adaptador recibe al
+// construirse.
 const URL_BASE_ENV = 'FMVB_API_BASE_URL'
-const CLUB_ID_ENV = 'FMVB_CLUB_ID'
+
+const CAMPO_CLUB_ID: CampoConfiguracionOrganizador = {
+  clave: 'clubId',
+  etiqueta: 'Id del club en FMVB',
+  tipo: 'entero',
+  obligatorio: true,
+  ayuda: 'Número que identifica al club en la intranet de la federación.',
+}
 
 type EquipoClubFMVB = {
   grupoId: number
@@ -142,10 +153,8 @@ function urlBase(): string {
   return url
 }
 
-function idClub(): string {
-  const id = process.env[CLUB_ID_ENV]
-  if (!id) throw new Error(`Falta la variable de entorno ${CLUB_ID_ENV} (id del club en el sistema de FMVB).`)
-  return id
+function idClub(contexto: ContextoOrganizador | undefined): string {
+  return datoClubOrganizador(contexto, CAMPO_CLUB_ID, 'FMVB') as string
 }
 
 async function obtenerJSON<T>(ruta: string, params: Record<string, string | number>): Promise<T> {
@@ -246,8 +255,8 @@ type PabellonClubFMVB = {
 // concepto de competición, es de club. Usado por el admin al marcar un
 // pabellón propio como "sede de partidos" para importar su dirección en vez
 // de escribirla a mano.
-export async function obtenerPabellonesClubFMVB(): Promise<PabellonExternoDTO[]> {
-  const pabellones = await obtenerJSON<PabellonClubFMVB[]>('equipos/getPabellonesClub', { clubId: idClub() })
+export async function obtenerPabellonesClubFMVB(contexto: ContextoOrganizador): Promise<PabellonExternoDTO[]> {
+  const pabellones = await obtenerJSON<PabellonClubFMVB[]>('equipos/getPabellonesClub', { clubId: idClub(contexto) })
   return pabellones.map((p) => ({
     externalId: String(p.id),
     nombre: p.nombre,
@@ -258,10 +267,12 @@ export async function obtenerPabellonesClubFMVB(): Promise<PabellonExternoDTO[]>
 }
 
 export class FMVBAdapter implements CompetitionProvider {
-  // Feature #750: lo que hoy da FMVB_CLUB_ID, por temporada.
-  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [
-    { clave: 'clubId', etiqueta: 'Id del club en FMVB', tipo: 'entero', obligatorio: true, ayuda: 'Número que identifica al club en la intranet de la federación.' },
-  ]
+  // Feature #750: datos del club por temporada; feature #751: los recibe al
+  // construirse. Sin contexto (exploración del catálogo, campos de la
+  // pantalla de Temporadas) solo fallan los métodos que piden el id del club.
+  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [CAMPO_CLUB_ID]
+
+  constructor(private readonly contexto?: ContextoOrganizador) {}
 
   // getFixtures/getResults comparten el mismo fetch de jornadas+partidos —
   // CompetitionService las llama juntas (Promise.all en
@@ -294,7 +305,7 @@ export class FMVBAdapter implements CompetitionProvider {
   // getEquiposByClubDeVoley), no el catálogo completo de la federación —
   // es lo único que un admin necesita para enlazar sus propios equipos.
   async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
-    const equipos = await obtenerJSON<EquipoClubFMVB[]>('equipos/getEquiposByClubDeVoley', { clubId: idClub() })
+    const equipos = await obtenerJSON<EquipoClubFMVB[]>('equipos/getEquiposByClubDeVoley', { clubId: idClub(this.contexto) })
     const gruposUnicos = [...new Set(equipos.map((e) => e.grupoId))]
     const temporadaExterna = temporadaFMVBActual()
 
@@ -374,7 +385,7 @@ export class FMVBAdapter implements CompetitionProvider {
   }
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
@@ -406,7 +417,7 @@ export class FMVBAdapter implements CompetitionProvider {
   }
 
   async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
@@ -429,7 +440,7 @@ export class FMVBAdapter implements CompetitionProvider {
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const filas = await obtenerJSON<ClasificacionFilaFMVB[]>('competiciones/getClasificacionGrupo', {
       grupoId: ref.externalId,
     })

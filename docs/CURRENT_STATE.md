@@ -1175,9 +1175,17 @@ hay listado:
   no se puede desmarcar: avisa de cuántas y enlaza al bloque de
   competiciones (y el servidor lo rechaza). «Nueva temporada» propone los
   organizadores y datos de la temporada más reciente, editables antes de
-  crearla. Temporada cerrada: solo lectura, también en servidor. Los
-  adaptadores siguen leyendo `FMVB_CLUB_ID`/`RFEVB_CLUB_ID`/
-  `RFEVB_GRUPOS_IDS` hasta la #751. No forman parte de la exportación de
+  crearla. Temporada cerrada: solo lectura, también en servidor. Desde la
+  feature #751 son los datos con los que los adaptadores FMVB y RFEVB
+  sincronizan, actualizan el catálogo, distinguen local/visitante, buscan
+  los pabellones del club (los de la temporada activa) y resuelven el
+  escudo propio (los de la temporada del equipo) — ya no hay variables de
+  entorno `FMVB_CLUB_ID`/`RFEVB_CLUB_ID`/`RFEVB_GRUPOS_IDS`. Si faltan,
+  la sincronización falla con un mensaje para el administrador (qué dato y
+  en qué temporada, también en el último error de la competición y en la
+  sincronización programada) y, fuera de la pantalla de la temporada
+  («Hoy en el club», Partidos, importar dirección en Pabellones), un
+  enlace «Ir a la temporada»; el escudo propio cae en el del club. No forman parte de la exportación de
   configuración portable (son de este club y de cada temporada)
 - Columna de equipos: agregados (nº equipos, nº deportistas distintos con
   alta activa, nº entrenadores distintos) y los equipos con esa
@@ -1343,8 +1351,9 @@ acceso real a la API de la Federación Madrileña de Voleibol) en #360, y
 Voleibol, `rfevb.fontventa.com` — mismo backend/forma de payload que FMVB)
 en #505: segundo proveedor real, con la misma peculiaridad de que RFEVB no
 tiene endpoint para descubrir en qué grupos participa el club, así que
-`listCompetitions()` se alimenta de `RFEVB_GRUPOS_IDS` (lista de ids
-mantenida a mano por temporada) en vez de `getEquiposByClubDeVoley`.
+`listCompetitions()` se alimenta de los ids de grupo de la temporada
+(Temporadas › Organizadores desde la #750/#751; antes la variable
+`RFEVB_GRUPOS_IDS`) en vez de `getEquiposByClubDeVoley`.
 Cierre de temporada con histórico inmutable en #361 (ver sección
 "Temporadas" más arriba) — oculta "Sincronizar ahora" para las competiciones
 de una temporada cerrada. Clasificación visible para Entrenador/Deportista/
@@ -1390,7 +1399,7 @@ temporada:
   enlace "¿No aparece tu competición? Buscar en toda la federación" bajo el
   selector de catálogo: vía de escape para cuando la relación
   equipo↔club↔grupo del proveedor (`getEquiposByClubDeVoley` en FMVB,
-  `RFEVB_GRUPOS_IDS` en RFEVB) no trae una competición en la que el club sí
+  los ids de grupo de la temporada en RFEVB) no trae una competición en la que el club sí
   participa de verdad. `ExploradorCatalogoCompleto` reproduce en cascada el
   mismo selector Tipo → Competición → División → Fase → Grupo del propio
   buscador público de la federación (fmvoley.com/clasificaciones-y-resultados) —

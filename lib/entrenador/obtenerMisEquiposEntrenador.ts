@@ -33,7 +33,8 @@ export type EquipoConDetalleEntrenador = {
  * Issue #529 (`MisEquiposEntrenador`): añade grupo y escudo con el mismo
  * criterio que `obtenerMiEquipoDeportista` — cualquier competición enlazada
  * del equipo, priorizando una con `grupo` relleno (`lateral ... limit 1`), y
- * escudo del proxy del proveedor con `clubes.escudo_url` de respaldo.
+ * escudo del proxy del proveedor (id del club de la temporada del equipo,
+ * feature #751) con `clubes.escudo_url` de respaldo.
  */
 export async function obtenerMisEquiposEntrenador(usuarioId: string): Promise<EquipoConDetalleEntrenador[]> {
   return conTransaccion(async (client) => {
@@ -46,18 +47,20 @@ export async function obtenerMisEquiposEntrenador(usuarioId: string): Promise<Eq
       escudo_url: string | null
       grupo: string | null
       proveedor_code: string | null
+      club_id_externo: string | null
       deportistas_activos: string
     }>(
       `select eq.id, eq.nombre, eq.categoria, eq.genero, eq.tipo_liga, cl.escudo_url,
-              comp.grupo, comp.proveedor_code,
+              comp.grupo, comp.proveedor_code, comp.club_id_externo,
               (select count(*) from equipo_deportistas ed
                 where ed.equipo_id = eq.id and ed.fecha_baja is null) as deportistas_activos
          from equipos eq
          join clubes cl on cl.id = eq.club_id
          left join lateral (
-           select c.grupo, pc.code as proveedor_code
+           select c.grupo, pc.code as proveedor_code, o.configuracion->>'clubId' as club_id_externo
              from competiciones c
              join proveedores_competicion pc on pc.id = c.proveedor_id
+             left join temporada_organizadores o on o.temporada_id = eq.temporada_id and o.proveedor_id = c.proveedor_id
             where c.equipo_id = eq.id
             order by c.grupo nulls last
             limit 1
@@ -73,7 +76,7 @@ export async function obtenerMisEquiposEntrenador(usuarioId: string): Promise<Eq
       genero: r.genero,
       tipoLiga: r.tipo_liga,
       grupo: r.grupo,
-      escudoUrl: escudoDelClubPropio(r.proveedor_code) ?? r.escudo_url,
+      escudoUrl: escudoDelClubPropio(r.proveedor_code, r.club_id_externo) ?? r.escudo_url,
       deportistasActivos: Number(r.deportistas_activos),
     }))
   }, usuarioId)

@@ -1,6 +1,7 @@
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { CompetitionService, type ResultadoCompetitionService } from './CompetitionService'
 import { construirAdaptador } from './proveedores/construirAdaptador'
+import { contextoDeCompeticion } from './contextoOrganizador'
 
 export type ResultadoSincronizacionMasiva = {
   competicionId: string
@@ -23,7 +24,9 @@ type FilaCompeticionActiva = { id: string; adaptador: string }
  * esté implementado todavía, ver `construirAdaptador`) no debe impedir
  * sincronizar el resto — cada una ya audita su propio resultado en
  * `historial_sincronizaciones_competicion`, igual que hace hoy una
- * sincronización manual.
+ * sincronización manual. Feature #751: cada competición se sincroniza con
+ * los datos del club de su temporada (`contextoDeCompeticion`); si faltan,
+ * el error del adaptador queda en `ultimo_error` como cualquier otro.
  */
 export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincronizacionMasiva[]> {
   const { rows } = await conTransaccionSistema((client) =>
@@ -71,7 +74,8 @@ async function sincronizarFilas(rows: FilaCompeticionActiva[]): Promise<Resultad
 
   for (const fila of rows) {
     try {
-      const servicio = new CompetitionService(construirAdaptador(fila.adaptador))
+      const contexto = await conTransaccionSistema((client) => contextoDeCompeticion(client, fila.id))
+      const servicio = new CompetitionService(construirAdaptador(fila.adaptador, contexto ?? undefined))
       const resultado = await servicio.sincronizarSinSesion(fila.id)
       resultados.push({ competicionId: fila.id, resultado })
     } catch (error) {

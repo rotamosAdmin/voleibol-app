@@ -1976,12 +1976,13 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   en vez del texto literal gendered del mockup ("Colocadora", "Líbero"…) —
   mismo criterio inclusivo ya fijado en ese catálogo. Sin escudo por equipo
   en el modelo de datos: se reutiliza el del club, vía el proxy
-  `/api/escudos/[proveedor]/[clubIdExterno]` con la variable de club del
-  proveedor de la competición enlazada de este equipo (`FMVB_CLUB_ID`/
-  `RFEVB_CLUB_ID`, issue #505) — mismo mecanismo que
+  `/api/escudos/[proveedor]/[clubIdExterno]` con el id del club del
+  proveedor de la competición enlazada de este equipo en su temporada
+  (Temporadas › Organizadores, feature #751; antes una variable de entorno,
+  issue #505) — mismo mecanismo que
   `ClasificacionCard`/`DetalleProximoPartidoModal` (issues #460/#477/#479),
   con `clubes.escudo_url` como respaldo manual si no hay competición
-  enlazada de un proveedor con escudo, o su variable no está configurada —
+  enlazada de un proveedor con escudo, o ese id no está configurado —
   coherente con que solo existe un club — si el proyecto pasa a
   multi-club de verdad habrá que revisar. Un deportista puede tener alta
   activa en más de un equipo (convocatorias puntuales); sin mockup que

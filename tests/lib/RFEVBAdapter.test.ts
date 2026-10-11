@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB, temporadaRFEVBActual } from '@/lib/competiciones/proveedores/RFEVBAdapter'
+import type { ContextoOrganizador } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 // Issue #505: RFEVBAdapter es el segundo CompetitionProvider real, contra
 // una API de terceros no versionada por nosotros. Los payloads mockeados
@@ -10,7 +11,15 @@ import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB, temporada
 // disco, se listan inline. Mismo patrón de test que FMVBAdapter.test.ts.
 const URL_BASE = 'https://rfevb.fontventa.com/api/'
 const CLUB_ID = '9371'
-const GRUPOS_IDS = '226,87'
+const GRUPOS_IDS = ['226', '87']
+
+// Feature #751: id del club e ids de grupo llegan en el contexto de la
+// temporada, no en variables de entorno.
+const CONTEXTO: ContextoOrganizador = {
+  temporada: { id: 'temporada-prueba', nombre: '2026/2027' },
+  proveedorNombre: 'RFEVB',
+  configuracion: { clubId: CLUB_ID, gruposIds: GRUPOS_IDS },
+}
 
 function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
   const fetchMock = vi.fn(async (url: string | URL) => {
@@ -31,37 +40,35 @@ function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
 
 beforeEach(() => {
   process.env.RFEVB_API_BASE_URL = URL_BASE
-  process.env.RFEVB_CLUB_ID = CLUB_ID
-  process.env.RFEVB_GRUPOS_IDS = GRUPOS_IDS
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.RFEVB_API_BASE_URL
-  delete process.env.RFEVB_CLUB_ID
-  delete process.env.RFEVB_GRUPOS_IDS
 })
 
 describe('RFEVBAdapter: configuración', () => {
   it('lanza un error claro si falta RFEVB_API_BASE_URL', async () => {
     delete process.env.RFEVB_API_BASE_URL
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('RFEVB_API_BASE_URL')
   })
 
-  it('lanza un error claro si falta RFEVB_GRUPOS_IDS', async () => {
-    delete process.env.RFEVB_GRUPOS_IDS
-    const adapter = new RFEVBAdapter()
-    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('RFEVB_GRUPOS_IDS')
+  it('sin ids de grupo en la temporada, pide configurarlos en Temporadas', async () => {
+    const adapter = new RFEVBAdapter({ ...CONTEXTO, configuracion: { clubId: CLUB_ID, gruposIds: [] } })
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow(
+      'Configura «Ids de grupo» para la temporada 2026/2027 en Temporadas › Organizadores.'
+    )
   })
 
-  it('lanza un error claro si falta RFEVB_CLUB_ID', async () => {
-    delete process.env.RFEVB_CLUB_ID
+  it('sin el id del club en la temporada, pide configurarlo', async () => {
     mockFetchConRespuestas({
       'competiciones/getJornadasGrupo?grupoId=226': [],
     })
-    const adapter = new RFEVBAdapter()
-    await expect(adapter.getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })).rejects.toThrow('RFEVB_CLUB_ID')
+    const adapter = new RFEVBAdapter({ ...CONTEXTO, configuracion: { gruposIds: GRUPOS_IDS } })
+    await expect(adapter.getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })).rejects.toThrow(
+      'Configura «Id del club en RFEVB» para la temporada 2026/2027'
+    )
   })
 })
 
@@ -76,7 +83,7 @@ describe('temporadaRFEVBActual', () => {
 })
 
 describe('RFEVBAdapter.listCompetitions', () => {
-  it('devuelve un catálogo con un elemento por grupo de RFEVB_GRUPOS_IDS, ignorando el parámetro de temporada', async () => {
+  it('devuelve un catálogo con un elemento por id de grupo de la temporada, ignorando el parámetro de temporada', async () => {
     mockFetchConRespuestas({
       'competiciones/getDatosGrupoCompeticion?grupoId=226': {
         id: 226,
@@ -96,7 +103,7 @@ describe('RFEVBAdapter.listCompetitions', () => {
       },
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const catalogo = await adapter.listCompetitions('2099-2100')
 
     expect(catalogo).toEqual(
@@ -126,7 +133,7 @@ describe('RFEVBAdapter.listCompetitions', () => {
 })
 
 // Issue #524: búsqueda directa de un grupo por id, vía de escape cuando no
-// está en RFEVB_GRUPOS_IDS — mismo criterio que FMVBAdapter.buscarPorId.
+// está en los ids de grupo de la temporada — mismo criterio que FMVBAdapter.buscarPorId.
 describe('RFEVBAdapter.buscarPorId', () => {
   it('devuelve la competición si el grupoId existe', async () => {
     mockFetchConRespuestas({
@@ -140,7 +147,7 @@ describe('RFEVBAdapter.buscarPorId', () => {
       },
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const competicion = await adapter.buscarPorId('500')
 
     expect(competicion).toEqual({
@@ -166,7 +173,7 @@ describe('RFEVBAdapter.buscarPorId', () => {
       },
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const competicion = await adapter.buscarPorId('999999999')
 
     expect(competicion).toBeNull()
@@ -186,7 +193,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const tipos = await adapter.listarTiposCatalogo!()
 
     expect(tipos).toEqual([{ id: '3', nombre: 'Competiciones Nacionales' }])
@@ -199,7 +206,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const competiciones = await adapter.listarCompeticionesDeTipo!('3')
 
     expect(competiciones).toEqual([{ id: '11', nombre: 'SUPERLIGA FEMENINA 2' }])
@@ -210,7 +217,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
       'competiciones/getCompeticionesTemporada?competicionId=11': [{ id: '13', nombre: 'ÚNICA' }],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const divisiones = await adapter.listarDivisionesDeCompeticion!('11')
 
     expect(divisiones).toEqual([{ id: '13', nombre: 'ÚNICA' }])
@@ -221,7 +228,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
       'competiciones/getFasesCompeticion?competicionTemporadaId=13': [{ id: '900', nombre: 'Liga Regular' }],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const fases = await adapter.listarFasesDeDivision!('13')
 
     expect(fases).toEqual([{ id: '900', nombre: 'Liga Regular' }])
@@ -232,7 +239,7 @@ describe('RFEVBAdapter — exploración en cascada del catálogo (issue #524)', 
       'competiciones/getGruposCompeticion?faseId=900': [{ id: '226', nombre: 'GRUPO C' }],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const grupos = await adapter.listarGruposDeFase!('900')
 
     expect(grupos).toEqual([{ id: '226', nombre: 'GRUPO C' }])
@@ -288,7 +295,7 @@ describe('RFEVBAdapter.getFixtures', () => {
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const fixtures = await adapter.getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
 
     expect(fixtures).toEqual([
@@ -382,7 +389,7 @@ describe('RFEVBAdapter.getResults', () => {
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const resultados = await adapter.getResults({ externalId: '226', temporadaExterna: '2026-2027' })
 
     expect(resultados).toEqual([
@@ -426,7 +433,7 @@ describe('RFEVBAdapter.getResults', () => {
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const resultados = await adapter.getResults({ externalId: '226', temporadaExterna: '2026-2027' })
 
     expect(resultados).toEqual([
@@ -463,7 +470,7 @@ describe('RFEVBAdapter.getStandings', () => {
       ],
     })
 
-    const adapter = new RFEVBAdapter()
+    const adapter = new RFEVBAdapter(CONTEXTO)
     const clasificacion = await adapter.getStandings({ externalId: '226', temporadaExterna: '2026-2027' })
 
     expect(clasificacion).toEqual([
@@ -508,7 +515,7 @@ describe('obtenerPabellonesClubRFEVB', () => {
       ],
     })
 
-    const pabellones = await obtenerPabellonesClubRFEVB()
+    const pabellones = await obtenerPabellonesClubRFEVB(CONTEXTO)
 
     expect(pabellones).toEqual([
       {
@@ -521,9 +528,10 @@ describe('obtenerPabellonesClubRFEVB', () => {
     ])
   })
 
-  it('lanza un error claro si falta RFEVB_CLUB_ID', async () => {
-    delete process.env.RFEVB_CLUB_ID
-    await expect(obtenerPabellonesClubRFEVB()).rejects.toThrow('RFEVB_CLUB_ID')
+  it('sin el id del club en la temporada, pide configurarlo', async () => {
+    await expect(obtenerPabellonesClubRFEVB({ ...CONTEXTO, configuracion: { gruposIds: GRUPOS_IDS } })).rejects.toThrow(
+      'Configura «Id del club en RFEVB»'
+    )
   })
 })
 

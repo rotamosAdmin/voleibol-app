@@ -8,9 +8,26 @@ import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comp
 import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
-import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { contextoDeCompeticion, contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
+import type { CompetitionProvider, ContextoOrganizador, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
-export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string }
+/**
+ * `enlace` (feature #751): la temporada en la que completar los datos del
+ * club del organizador, cuando el error es que faltan — para el «Ir a la
+ * temporada» de las pantallas que no son esa temporada.
+ */
+export type ResultadoCompeticiones = { ok: true } | { ok: false; error: string; enlace?: string }
+
+/** Añade `enlace` a un resultado fallido si el motivo puede ser que faltan los datos del organizador. */
+function conEnlace(
+  resultado: { ok: true } | { ok: false; error: string },
+  adaptador: string,
+  contexto: ContextoOrganizador | null
+): ResultadoCompeticiones {
+  if (resultado.ok) return resultado
+  const enlace = enlaceSiFaltanDatos(adaptador, contexto)
+  return enlace ? { ...resultado, enlace } : resultado
+}
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
@@ -115,7 +132,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
 
   try {
     const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null, contexto: null }
 
       const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string }>(
         'select equipo_id, proveedor_id, external_id from competiciones where id = $1',
@@ -155,19 +172,23 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       )
 
       const cambioVinculo = actual.proveedor_id !== datos.proveedorId || actual.external_id !== externalId
-      if (!cambioVinculo) return { esAdmin: true as const, adaptador: null }
+      if (!cambioVinculo) return { esAdmin: true as const, adaptador: null, contexto: null }
 
       const { rows: proveedorRows } = await client.query<{ adaptador: string }>(
         'select adaptador from proveedores_competicion where id = $1',
         [datos.proveedorId]
       )
-      return { esAdmin: true as const, adaptador: proveedorRows[0]?.adaptador ?? null }
+      return {
+        esAdmin: true as const,
+        adaptador: proveedorRows[0]?.adaptador ?? null,
+        contexto: await contextoDeCompeticion(client, competicionId),
+      }
     }, usuarioId)
 
     if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
 
     if (resultado.adaptador) {
-      const servicio = new CompetitionService(construirAdaptador(resultado.adaptador))
+      const servicio = new CompetitionService(construirAdaptador(resultado.adaptador, resultado.contexto ?? undefined))
       await servicio.sincronizarCompeticion(competicionId)
     }
 
@@ -249,27 +270,36 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
  * lo usen — hoy ninguno de los dos ya conectados (`ManualAdapter`/`FMVBAdapter`,
  * este calcula su propia temporada vigente) lo necesita, se pasa el nombre
  * del proveedor únicamente por trazabilidad en logs futuros.
+ *
+ * Feature #751: el catálogo se descubre con los datos del club de
+ * `temporadaId` (la temporada en cuya pantalla se está enlazando).
  */
-export async function actualizarCatalogoDeProveedor(proveedorId: string): Promise<ResultadoCompeticiones> {
+export async function actualizarCatalogoDeProveedor(proveedorId: string, temporadaId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
     const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, proveedor: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, proveedor: null, contexto: null }
 
       const { rows } = await client.query<{ adaptador: string; nombre: string }>(
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
         [proveedorId]
       )
-      return { esAdmin: true as const, proveedor: rows[0] ?? null }
+      return {
+        esAdmin: true as const,
+        proveedor: rows[0] ?? null,
+        contexto: await contextoDeTemporada(client, temporadaId, proveedorId),
+      }
     }, usuarioId)
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (!previo.proveedor) return { ok: false, error: 'El proveedor no existe o no está activo.' }
+    if (!previo.contexto) return { ok: false, error: 'La temporada no existe.' }
 
-    const servicio = new CompetitionService(construirAdaptador(previo.proveedor.adaptador))
-    return await servicio.actualizarCatalogo(proveedorId, previo.proveedor.nombre)
+    const { adaptador, nombre } = previo.proveedor
+    const servicio = new CompetitionService(construirAdaptador(adaptador, previo.contexto))
+    return conEnlace(await servicio.actualizarCatalogo(proveedorId, nombre), adaptador, previo.contexto)
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
   }
@@ -394,7 +424,7 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
 
   try {
     const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null }
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null, contexto: null }
 
       const { rows } = await client.query<{ adaptador: string; equipo_id: string }>(
         `select pc.adaptador, c.equipo_id
@@ -403,19 +433,19 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
           where c.id = $1`,
         [competicionId]
       )
-      if (!rows[0]) return { esAdmin: true as const, adaptador: null }
+      if (!rows[0]) return { esAdmin: true as const, adaptador: null, contexto: null }
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
       if (errorTemporada) throw new Error(errorTemporada)
 
-      return { esAdmin: true as const, adaptador: rows[0].adaptador }
+      return { esAdmin: true as const, adaptador: rows[0].adaptador, contexto: await contextoDeCompeticion(client, competicionId) }
     }, usuarioId)
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (!previo.adaptador) return { ok: false, error: 'La competición no existe.' }
 
-    const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
-    return await servicio.sincronizarCompeticion(competicionId)
+    const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
+    return conEnlace(await servicio.sincronizarCompeticion(competicionId), previo.adaptador, previo.contexto)
   } catch (error) {
     return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
   }
@@ -506,13 +536,18 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
       const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id!)
       if (errorTemporada) throw new Error(errorTemporada)
 
-      return { esAdmin: true as const, competicionId: partido.competicion_id, adaptador: partido.adaptador! }
+      return {
+        esAdmin: true as const,
+        competicionId: partido.competicion_id,
+        adaptador: partido.adaptador!,
+        contexto: await contextoDeCompeticion(client, partido.competicion_id),
+      }
     }, usuarioId)
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
 
-    const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
-    return await servicio.sincronizarCompeticion(previo.competicionId)
+    const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
+    return conEnlace(await servicio.sincronizarCompeticion(previo.competicionId), previo.adaptador, previo.contexto)
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }

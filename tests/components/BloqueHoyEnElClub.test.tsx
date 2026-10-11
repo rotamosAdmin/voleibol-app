@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { AgendaHoyEntrada } from '@/lib/resumen/obtenerAgendaHoy'
@@ -264,6 +264,23 @@ describe('BloqueHoyEnElClub', () => {
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
       expect(refresh).not.toHaveBeenCalled()
+      expect(screen.queryByRole('link', { name: 'Ir a la temporada' })).not.toBeInTheDocument()
+    })
+
+    // Feature #751: si faltan los datos del club del organizador, enlaza a la temporada.
+    it('si faltan los datos del organizador, el error enlaza a la temporada', async () => {
+      vi.mocked(actualizarResultadoPartidoAction).mockResolvedValue({
+        ok: false,
+        error: 'FMVB no está habilitado como organizador de la temporada 2026/2027',
+        enlace: '/admin/temporadas/t1',
+      })
+      renderizar([PARTIDO_EN_JUEGO])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+
+      const alerta = await screen.findByRole('alert')
+      expect(alerta).toHaveTextContent('FMVB no está habilitado')
+      expect(within(alerta).getByRole('link', { name: 'Ir a la temporada' })).toHaveAttribute('href', '/admin/temporadas/t1')
     })
 
     it('el resto de la fila sigue abriendo el detalle del partido', () => {

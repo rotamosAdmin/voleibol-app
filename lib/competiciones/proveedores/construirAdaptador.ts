@@ -1,7 +1,7 @@
 import { ManualAdapter } from './ManualAdapter'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
-import type { CampoConfiguracionOrganizador, CompetitionProvider, PabellonExternoDTO } from './CompetitionProvider'
+import type { CampoConfiguracionOrganizador, CompetitionProvider, ContextoOrganizador, PabellonExternoDTO } from './CompetitionProvider'
 
 /**
  * Resuelve el `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
@@ -11,15 +11,21 @@ import type { CampoConfiguracionOrganizador, CompetitionProvider, PabellonExtern
  * ya subido por el admin, sin encajar en este flujo por `proveedor_id`) —
  * lanza en vez de construir un `ManualAdapter` en silencio, que sincronizaría
  * sin avisar que no hace nada.
+ *
+ * Feature #751: `contexto` son los datos del club del organizador en la
+ * temporada (lib/competiciones/contextoOrganizador.ts), que FMVB y RFEVB
+ * leían antes de variables de entorno. Sin él solo funciona lo que no
+ * depende del club (la exploración del catálogo completo, los campos de
+ * configuración).
  */
-export function construirAdaptador(adaptador: string): CompetitionProvider {
+export function construirAdaptador(adaptador: string, contexto?: ContextoOrganizador): CompetitionProvider {
   switch (adaptador) {
     case 'manual':
       return new ManualAdapter()
     case 'fmvb':
-      return new FMVBAdapter()
+      return new FMVBAdapter(contexto)
     case 'rfevb':
-      return new RFEVBAdapter()
+      return new RFEVBAdapter(contexto)
     default:
       throw new Error(`Adaptador "${adaptador}" todavía no está disponible desde esta pantalla.`)
   }
@@ -70,14 +76,14 @@ export function proveedorConEscudos(proveedorCode: string): boolean {
  * `obtenerEscudoDelProveedor`. `manual`/`csv` no tienen catálogo de
  * pabellones (sin API de terceros que consultar): devuelven `[]` en vez de
  * lanzar, para que el selector del admin simplemente no ofrezca nada en vez
- * de romper.
+ * de romper. Feature #751: el id del club sale de `contexto` (temporada activa).
  */
-export function obtenerPabellonesDelProveedor(proveedorCode: string): Promise<PabellonExternoDTO[]> {
+export function obtenerPabellonesDelProveedor(proveedorCode: string, contexto: ContextoOrganizador): Promise<PabellonExternoDTO[]> {
   switch (proveedorCode) {
     case 'fmvb':
-      return obtenerPabellonesClubFMVB()
+      return obtenerPabellonesClubFMVB(contexto)
     case 'rfevb':
-      return obtenerPabellonesClubRFEVB()
+      return obtenerPabellonesClubRFEVB(contexto)
     default:
       return Promise.resolve([])
   }

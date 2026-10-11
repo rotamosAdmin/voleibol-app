@@ -59,6 +59,7 @@ const CLASIFICACION: ClasificacionRow[] = [
 function renderModal(props: Partial<React.ComponentProps<typeof ModalCompeticion>> = {}) {
   return render(
     <ModalCompeticion
+      temporadaId="temporada-1"
       competicion={COMPETICION_FMVB}
       clasificacion={[]}
       equipos={[EQUIPO]}

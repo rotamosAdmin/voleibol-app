@@ -17,6 +17,7 @@ import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTempora
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 
 type ModalCompeticionProps = {
+  temporadaId: string
   competicion: CompeticionRow
   clasificacion: ClasificacionRow[]
   equipos: EquipoOpcion[]
@@ -42,7 +43,7 @@ type ModalCompeticionProps = {
  * un segundo `Modal` (mismo criterio de confirmación explícita que
  * `ModalCerrarTemporada`/`BotonCancelarCuadrante`).
  */
-export default function ModalCompeticion({ competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado, onBorrado }: ModalCompeticionProps) {
+export default function ModalCompeticion({ temporadaId, competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado, onBorrado }: ModalCompeticionProps) {
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [editando, setEditando] = useState(false)
@@ -78,7 +79,7 @@ export default function ModalCompeticion({ competicion, clasificacion, equipos, 
   if (editando) {
     return (
       <Modal titulo="Editar competición" onCerrar={onCerrar}>
-        <FormularioCompeticion equipos={equipos} proveedores={proveedores} catalogo={catalogo} competicion={competicion} onCreado={onSincronizado} />
+        <FormularioCompeticion temporadaId={temporadaId} equipos={equipos} proveedores={proveedores} catalogo={catalogo} competicion={competicion} onCreado={onSincronizado} />
       </Modal>
     )
   }

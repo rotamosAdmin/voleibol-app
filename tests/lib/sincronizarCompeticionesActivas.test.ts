@@ -60,13 +60,11 @@ function mockFetchFMVB(respuestas: Record<string, unknown>) {
 
 beforeEach(() => {
   process.env.FMVB_API_BASE_URL = URL_BASE
-  process.env.FMVB_CLUB_ID = CLUB_ID
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.FMVB_API_BASE_URL
-  delete process.env.FMVB_CLUB_ID
 })
 
 async function obtenerProveedorId(code: string): Promise<string> {
@@ -130,6 +128,9 @@ describe('sincronizarCompeticionesActivas', () => {
     const proveedorManualId = await obtenerProveedorId('manual')
     const proveedorFmvbId = await obtenerProveedorId('fmvb')
 
+    // Feature #751: el id del club sale de la temporada (la activa, la de
+    // los equipos sin temporada explícita), no de una variable de entorno.
+    await limpieza.organizador('fmvb', { clubId: CLUB_ID })
     const equipoAbierto = await crearEquipoDePrueba()
     const temporadaCerrada = await crearTemporadaCerradaDePrueba()
     const equipoTemporadaCerrada = await crearEquipoDePrueba(temporadaCerrada)
@@ -194,6 +195,7 @@ describe('sincronizarCompeticionesDeTemporada', () => {
     const proveedorFmvbId = await obtenerProveedorId('fmvb')
 
     const temporadaObjetivo = await crearTemporadaAbiertaDePrueba()
+    await limpieza.organizador('fmvb', { clubId: CLUB_ID }, temporadaObjetivo)
     const equipoObjetivo = await crearEquipoDePrueba(temporadaObjetivo)
 
     const otraTemporada = await crearTemporadaAbiertaDePrueba()
@@ -221,5 +223,41 @@ describe('sincronizarCompeticionesDeTemporada', () => {
 
     const { data: filaTrasSync } = await admin.from('competiciones').select('estado_sync').eq('id', competicionIncluida).single()
     expect(filaTrasSync?.estado_sync).toBe('sincronizado')
+  })
+})
+
+// Feature #751: sin los datos del club del organizador en la temporada, la
+// sincronización falla con un mensaje para el administrador (sin variables
+// de entorno) y lo deja en ultimo_error, como cualquier otro fallo.
+describe('sincronización sin los datos del organizador en la temporada', () => {
+  it('guarda en ultimo_error qué falta y en qué temporada', async () => {
+    const proveedorFmvbId = await obtenerProveedorId('fmvb')
+    const temporada = await crearTemporadaAbiertaDePrueba()
+    await limpieza.organizador('fmvb', { clubId: '' }, temporada)
+    const equipo = await crearEquipoDePrueba(temporada)
+    const competicion = await crearCompeticionDePrueba(equipo, proveedorFmvbId, `grp-${randomUUID()}`)
+    mockFetchFMVB({})
+
+    const resultados = await sincronizarCompeticionesDeTemporada(temporada)
+
+    const resultado = resultados.find((r) => r.competicionId === competicion)?.resultado
+    expect(resultado?.ok).toBe(false)
+    const { data: fila } = await admin.from('competiciones').select('estado_sync, ultimo_error').eq('id', competicion).single()
+    expect(fila?.estado_sync).toBe('error')
+    expect(fila?.ultimo_error).toContain('Configura «Id del club en FMVB» para la temporada Temporada abierta de prueba')
+    expect(fila?.ultimo_error).not.toMatch(/FMVB_CLUB_ID|variable de entorno/)
+  })
+
+  it('con el organizador sin habilitar en la temporada, pide habilitarlo', async () => {
+    const proveedorFmvbId = await obtenerProveedorId('fmvb')
+    const temporada = await crearTemporadaAbiertaDePrueba()
+    const equipo = await crearEquipoDePrueba(temporada)
+    const competicion = await crearCompeticionDePrueba(equipo, proveedorFmvbId, `grp-${randomUUID()}`)
+    mockFetchFMVB({})
+
+    await sincronizarCompeticionesDeTemporada(temporada)
+
+    const { data: fila } = await admin.from('competiciones').select('ultimo_error').eq('id', competicion).single()
+    expect(fila?.ultimo_error).toContain('no está habilitado como organizador de la temporada')
   })
 })
