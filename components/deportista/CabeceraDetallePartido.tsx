@@ -61,8 +61,8 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
   // DetalleProximoEntrenamientoModal (esa sí puede fijar mediodía local sin
   // riesgo de cruzar de día).
   const fecha = new Date(partido.fechaHora)
-  // Feature #689: sin fecha real, la caja de fecha queda en blanco ("—") y
-  // la hora es el texto "Fecha y hora por confirmar".
+  // Feature #689/#743: sin programar, la caja muestra la fecha de su jornada
+  // y la hora es el texto "Fecha y hora por confirmar".
   const porConfirmar = !!partido.fechaPorConfirmar
   const hora = porConfirmar
     ? TEXTO_FECHA_POR_CONFIRMAR
@@ -94,9 +94,9 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
     <>
       <div className={`flex items-start gap-3 ${huecoCerrar ? 'pr-8' : ''}`}>
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
-          <span className="text-[10px] font-semibold text-text-secondary">{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
-          <span className="font-display text-xl font-bold text-ink">{porConfirmar ? '—' : dia}</span>
-          <span className="text-[10px] font-semibold text-text-secondary">{porConfirmar ? <>&nbsp;</> : mes}</span>
+          <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
+          <span className="font-display text-xl font-bold text-ink">{dia}</span>
+          <span className="text-[10px] font-semibold text-text-secondary">{mes}</span>
         </div>
 
         <div className="min-w-0 flex-1">

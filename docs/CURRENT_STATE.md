@@ -1395,9 +1395,10 @@ temporada:
   programa les pone fecha, hora y lugar y quita la marca. En las listas de
   partidos (Admin › Partidos y de la temporada, `/entrenador/partido` y su
   detalle, Próximo partido, calendario y próximos partidos de Deportista y
-  Entrenador, Próximos partidos del Resumen) se muestran como "Fecha y hora
-  por confirmar" (`lib/partidos/fechaPorConfirmar.ts`), ordenados por la
-  fecha de la jornada; en las vistas por día u hora (cuadrantes, "Hoy en el
+  Entrenador, Próximos partidos del Resumen) se muestran con la fecha de su
+  jornada (desde la feature #743; antes, la caja de fecha en "—") y "Fecha
+  y hora por confirmar" en lugar de la hora
+  (`lib/partidos/fechaPorConfirmar.ts`), ordenados por esa fecha; en las vistas por día u hora (cuadrantes, "Hoy en el
   club", Hoy y Asistencia del Entrenador, Mi semana, Esta semana y, desde
   la feature #694, el Calendario semanal de Deportista/Familia) no
   aparecen hasta tener fecha real. No cuentan para los solapes de
@@ -1469,7 +1470,10 @@ compartida por los tres roles, mismo patrón que
   completa con escudos (`TablaClasificacionCompacta`) de un equipo cada vez.
   Admin tiene la misma columna en `/admin/partidos` y, además, la pestaña
   `/admin/partidos/clasificacion` con selección múltiple
-  (`ListaClasificaciones`).
+  (`ListaClasificaciones`). En móvil (feature #743), la lista de equipos
+  de esa pestaña se pliega en una barra "Equipos (n de m)" que abre un
+  panel con "Aplicar", como los filtros de Partidos (#741); igual en la web
+  pública.
 - **Deportista**: `ClasificacionCard`/`DetalleClasificacionModal`
   (`components/deportista/`, issue #442/#467/#477/#516, ver más arriba) en
   el Dashboard — reemplazó al bloque "Posición" original de esta issue
@@ -1622,7 +1626,8 @@ la app: `https://rotamos.github.io/<slug>/` (Collado Villalba:
   vuelve a preguntar.
 - Cabecera con nombre, escudo y colores del club (Ajustes › Identidad y
   Apariencia); escudos de equipos y rivales como en la app; "Actualizado el
-  dd/mm/aaaa a las hh:mm" al pie.
+  dd/mm/aaaa a las hh:mm" al pie y, debajo (feature #743), el logo de
+  Rotamos (sin texto), enlazado a `mailto:rotamos.sin.falta@gmail.com`.
 - Se regenera cada hora de sábado 07:00 a domingo 23:00 y cada 12 horas el
   resto de la semana: un cambio en la app aparece en la siguiente
   regeneración, no al momento. Si una regeneración falla, sigue la anterior.

@@ -187,12 +187,15 @@ describe('PartidosExplorer', () => {
     expect(within(alevin).getAllByText('Finalizado').length).toBeGreaterThan(0)
   })
 
-  it('un partido que la federación aún no ha programado se muestra como "Fecha y hora por confirmar" (feature #689)', () => {
+  it('un partido que la federación aún no ha programado muestra la fecha de su jornada y "Fecha y hora por confirmar" (features #689 y #743)', () => {
     const sinProgramar = partido({ id: 'p4', rival: 'Móstoles', fechaHora: construirFechaHora('2031-10-12', '00:00'), fechaPorConfirmar: true, estado: 'pendiente_programacion' })
     renderizar({ partidos: [sinProgramar] })
 
     expect(screen.getAllByText('Fecha y hora por confirmar').length).toBeGreaterThan(0)
     expect(screen.queryByText('00:00')).not.toBeInTheDocument()
+    const caja = screen.getByText('12').parentElement!
+    expect(caja).toHaveTextContent('DOM12OCT')
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
   })
 
   it('filtra por equipo, jornada y sede, y guarda los filtros en la URL', () => {

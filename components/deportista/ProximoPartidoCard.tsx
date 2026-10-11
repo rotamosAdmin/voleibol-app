@@ -101,9 +101,7 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
 
         <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
           <CalendarDays size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-          {partido.fechaPorConfirmar
-            ? TEXTO_FECHA_POR_CONFIRMAR
-            : `${formatearFechaLarga(partido.fechaHora)} · ${formatearHora(partido.fechaHora)}`}
+          {formatearFechaLarga(partido.fechaHora)} · {partido.fechaPorConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : formatearHora(partido.fechaHora)}
         </p>
 
         {lugar && (

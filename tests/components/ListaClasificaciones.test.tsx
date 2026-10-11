@@ -39,7 +39,11 @@ const EQUIPOS = [
 ]
 
 function titulos(): string[] {
-  return screen.queryAllByRole('heading', { level: 2 }).map((t) => t.textContent ?? '')
+  // Solo las tarjetas de clasificación: el panel móvil (#743) tiene su propio rótulo "Equipos".
+  return screen
+    .queryAllByRole('heading', { level: 2 })
+    .filter((t) => !t.closest('[role="dialog"]'))
+    .map((t) => t.textContent ?? '')
 }
 
 function renderizar() {
@@ -82,5 +86,44 @@ describe('ListaClasificaciones', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }))
     expect(titulos()).toHaveLength(2)
+  })
+
+  describe('en móvil (feature #743)', () => {
+    it('barra plegada "Equipos (k de N)" que abre la lista en un panel', () => {
+      renderizar()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Equipos (1 de 2)' }))
+
+      const panel = screen.getByRole('dialog', { name: 'Equipos' })
+      expect(within(panel).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([true, false])
+      expect(within(panel).getByRole('button', { name: 'Aplicar' })).toBeInTheDocument()
+    })
+
+    it('la selección del panel no se aplica hasta "Aplicar"', () => {
+      renderizar()
+      fireEvent.click(screen.getByRole('button', { name: 'Equipos (1 de 2)' }))
+      const panel = screen.getByRole('dialog', { name: 'Equipos' })
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'Todos' }))
+      expect(titulos()).toEqual(['Cadete Masculino · Liga Autonómica'])
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(titulos()).toEqual(['Cadete Masculino · Liga Autonómica', 'Senior · Primera División'])
+      expect(screen.getByRole('button', { name: 'Equipos (2 de 2)' })).toBeInTheDocument()
+    })
+
+    it('cerrar sin aplicar descarta los cambios; al reabrir muestra la selección aplicada', () => {
+      renderizar()
+      fireEvent.click(screen.getByRole('button', { name: 'Equipos (1 de 2)' }))
+
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ninguno' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(titulos()).toEqual(['Cadete Masculino · Liga Autonómica'])
+      fireEvent.click(screen.getByRole('button', { name: 'Equipos (1 de 2)' }))
+      expect(within(screen.getByRole('dialog')).getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([true, false])
+    })
   })
 })

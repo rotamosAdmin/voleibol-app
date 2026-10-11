@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PartidosDeTemporada, { type PartidoRow, type EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import PartidosDeTemporada, { fechaTexto, type PartidoRow, type EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -112,5 +112,10 @@ describe('PartidosDeTemporada (issue #346)', () => {
     // (oculta por CSS, no por el DOM) — ambas traen su propio botón.
     await usuario.click(screen.getAllByRole('button', { name: /Gestionar partido/i })[0])
     expect(screen.getByText('modal-partido')).toBeInTheDocument()
+  })
+
+  it('fechaTexto: sin programar, la fecha de su jornada y "Fecha y hora por confirmar" (feature #743)', () => {
+    expect(fechaTexto({ fechaHora: '2031-10-11T22:00:00.000Z', fechaPorConfirmar: true })).toBe('12/10/2031 · Fecha y hora por confirmar')
+    expect(fechaTexto({ fechaHora: '2031-10-12T16:30:00.000Z', fechaPorConfirmar: false })).toBe('12/10/2031, 18:30')
   })
 })

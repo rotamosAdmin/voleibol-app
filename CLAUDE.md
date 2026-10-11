@@ -292,6 +292,14 @@ props `posicion="superior"` y `cabecera` de `Modal`, `fluido` de
 `CLASE_SELECT_FILTRO_BLOQUE` de `FilterBar`; y la prop `conCerrar` de
 `Modal` (`X` en la esquina, en los detalles de partido).
 
+Y, desde la feature #743 (fecha de jornada, Clasificación en móvil y pie
+de la web pública): `BarraFiltrosMovil` + `PanelFiltrosMovil`
+(`components/ui/`, barra plegada y panel de filtros en móvil, extraídos de
+`FiltrosPartidosMovil` y reutilizados tal cual en la tarjeta "Equipos" de
+`ListaClasificaciones`); y `PoweredByRotamos` (`components/webPublica/`,
+pie de la web pública, logo importado para que se publique en
+`_next/static`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
