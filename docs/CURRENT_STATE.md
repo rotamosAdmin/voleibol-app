@@ -1098,10 +1098,21 @@ duración usada para posicionar la tarjeta es una estimación fija
 
 **Estado:** Implementado — submódulo de Temporada desde la issue #362
 (análisis #356): ya no es una sección propia de Administración.
-`/admin/temporadas/[id]/equipos` (índice, con alta y filtros) y
+`/admin/temporadas/[id]/equipos` (índice) y
 `/admin/temporadas/[id]/equipos/[equipoId]` (ficha) — retirado de
 `AdminSidebar`/`BottomNav`, alcanzable desde la ficha de cada temporada
-("Equipos de la temporada" → "Ver todos").
+(«Gestionar equipos» / «Ver todos los equipos»).
+
+Índice (feature #753, `EquiposExplorer`): buscador por nombre, filtros por
+tipo de liga, categoría, género y con/sin competición (la URL fija los
+iniciales: `?competicion=sin` desde el KPI del bloque, `?nuevo=1` abre el
+alta), y tabla con tipo de liga, categoría, género, entrenadores
+(«Sin entrenador principal» si falta), su competición o competiciones
+(enlazadas al bloque de competiciones de la temporada hasta la #754) o «Sin
+competición», y «Faltan datos por rellenar» si falta clasificarlo. Alta y
+edición en un `Modal` (siempre en la temporada de la URL), borrado con
+confirmación. En una temporada cerrada no hay acciones y el servidor las
+rechaza. «← nombre de la temporada» vuelve a ella.
 
 - CRUD completo
 - Horarios planificados
@@ -1141,7 +1152,7 @@ hay listado:
   selector y `EmptyState` con «Nueva temporada» y, si hay temporadas no
   cerradas, «Activar temporada» (elige cuál y navega a ella)
 - Cabecera (`CabeceraTemporadas`): selector de temporada
-  (`SelectorTemporada`: todas, con nombre y fechas, «(activa)»/«(cerrada)»;
+  (`SelectorTemporada`: todas, solo con su nombre, feature #753;
   elegir una solo navega, no la activa) y menú `⋮` (`MenuTemporada`) con
   «Nueva temporada» (`ModalNuevaTemporada` → `FormularioTemporada`, nace
   inactiva; sin borrado, nunca, issue #239), «Activar temporada» (solo si la
@@ -1187,13 +1198,17 @@ hay listado:
   («Hoy en el club», Partidos, importar dirección en Pabellones), un
   enlace «Ir a la temporada»; el escudo propio cae en el del club. No forman parte de la exportación de
   configuración portable (son de este club y de cada temporada)
-- Columna de equipos: agregados (nº equipos, nº deportistas distintos con
-  alta activa, nº entrenadores distintos) y los equipos con esa
-  `temporada_id` (enlazando a `app/admin/temporadas/[id]/equipos/[equipoId]`,
-  issue #362), con "Ver todos" hacia `/admin/temporadas/[id]/equipos`
-  (índice con alta y filtros, antigua sección `/admin/equipos`). Columna de
-  competiciones: `CompeticionesDeTemporada`. Ambas tal cual hasta la #753 y
-  la #754
+- Columna «Equipos de la temporada» (feature #753,
+  `BloqueEquiposTemporada`): «Gestionar equipos» y «Ver todos los equipos»
+  llevan al listado; KPIs Equipos totales / Equipos con competición / Sin
+  competición (equipos con o sin alguna fila en `competiciones`), este en
+  rojo y enlazado al listado filtrado solo si hay alguno; «Equipos
+  destacados»: hasta 8, de mayor a menor categoría y después género, con
+  categoría, género (M/F/Mixto) y «Sin competición» en la fila, cada uno a
+  su ficha. Sin equipos, `EmptyState` con «Nuevo equipo» (abre el alta del
+  listado) salvo en una temporada cerrada. Ya no muestra los recuentos de
+  deportistas y entrenadores (no están en el mockup). Columna de
+  competiciones: `CompeticionesDeTemporada`, tal cual hasta la #754
 - Enlace "Temporadas" en el sidebar de Admin, icono de cabecera
   `CalendarDays` (regla de iconografía de fechas de `docs/DESIGN.md`)
 

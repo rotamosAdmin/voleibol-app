@@ -4,7 +4,8 @@ import { ChevronRight } from 'lucide-react'
 type KpiCardEstado = 'normal' | 'advertencia' | 'error'
 
 type KpiCardProps = {
-  icono: ReactNode
+  /** Obligatorio salvo en `compacta`, que no lo muestra. */
+  icono?: ReactNode
   titulo: string
   valor: string | number
   subtitulo?: string
@@ -13,6 +14,14 @@ type KpiCardProps = {
   /** Si se pasa `href` o `onClick`, la tarjeta es clicable y muestra `ChevronRight`. */
   href?: string
   onClick?: () => void
+  /**
+   * Feature #753 (bloque «Equipos de la temporada», mockup
+   * `public/Mocks/seasons/Temporadas_Desktop.png`): sin icono, subtítulo,
+   * `ChevronRight` ni caja propia — rótulo pequeño + cifra — para ir como
+   * celda de una franja única con divisores (la franja la pone quien la
+   * monta) dentro de una tarjeta estrecha.
+   */
+  compacta?: boolean
 }
 
 const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
@@ -27,11 +36,16 @@ const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
  * (issue #379, épica #377). No conoce el dominio: quien llama traduce su
  * métrica de negocio a `icono`/`titulo`/`valor`/`subtitulo`/`estado`.
  */
-export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'normal', href, onClick }: KpiCardProps) {
+export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'normal', href, onClick, compacta = false }: KpiCardProps) {
   const clicable = Boolean(href || onClick)
   const tono = TONOS[estado]
 
-  const contenido = (
+  const contenido = compacta ? (
+    <div className={`flex h-full flex-col justify-between gap-2 px-4 py-3 ${clicable ? 'hover:bg-club/10' : ''}`}>
+      <p className="font-body text-xs font-medium text-ink">{titulo}</p>
+      <p className={`font-display text-3xl font-bold leading-none ${tono.valor}`}>{valor}</p>
+    </div>
+  ) : (
     <div className="flex h-full items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">

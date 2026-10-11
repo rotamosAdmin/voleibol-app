@@ -35,9 +35,9 @@ describe('SelectorTemporada (feature #749)', () => {
     render(<CabeceraTemporadas temporadas={TODAS} seleccionada={ACTIVA} />)
 
     expect(screen.getByRole('combobox', { name: 'Temporada' })).toHaveValue('t-activa')
-    expect(screen.getByRole('option', { name: '2025/2026 · 01/09/2025 – 31/08/2026 (activa)' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: '2024/2025 · 01/09/2024 – 31/08/2025 (cerrada)' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: '2026/2027 · 01/09/2026 – 31/08/2027' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2025/2026' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2024/2025' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '2026/2027' })).toBeInTheDocument()
   })
 
   it('elegir otra temporada solo navega a su ficha: no la activa', async () => {

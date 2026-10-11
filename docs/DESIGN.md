@@ -953,8 +953,9 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   `AdminPageHeader`: siempre lleva buscador y el mockup no lo tiene.
   * Selector (`SelectorTemporada`): `<select>` nativo con
     `CLASE_SELECT_FILTRO` de `FilterBar` y `CalendarDays` dentro, a la
-    izquierda. Opción: "nombre · dd/mm/aaaa – dd/mm/aaaa", más "(activa)" o
-    "(cerrada)". Elegir una solo navega a su ficha.
+    izquierda. Opción: solo el nombre de la temporada (sin fechas ni
+    estado, decisión del usuario en la #753; los muestra la franja). Elegir
+    una solo navega a su ficha.
   * `⋮` (`MenuTemporada`): botón de 44px con borde, como el campo de al
     lado; menú flotante (borde + `shadow-lg`, única sombra de la pantalla
     junto a los `Modal`) con "Nueva temporada" (`Plus`), "Activar temporada"
@@ -970,8 +971,8 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   Equipos | Competiciones, `items-start`, lección de
   `ResumenGridPrincipal`); en `lg`, dos columnas y Competiciones ocupa la
   fila de abajo entera (su tabla no cabe en un tercio); en móvil, una
-  columna en ese orden, con `BottomNav`. Equipos y Competiciones conservan
-  sus bloques hasta las #753 y #754.
+  columna en ese orden, con `BottomNav`. Competiciones conserva su bloque
+  hasta la #754.
 * **Configuración de la temporada** (`ConfiguracionTemporada`): tarjeta con
   borde; `Settings` en un cuadrado `bg-club/10`, título Oswald `text-lg`,
   "Datos generales y organizadores." y, a la derecha, `SecondaryButton`
@@ -999,6 +1000,28 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   guardan con la temporada). Desmarcar uno con competiciones muestra
   debajo, en `text-danger`, cuántas tiene y "Ver competiciones". El alta
   (`ModalNuevaTemporada`, ahora `ancho="md"`) reutiliza el mismo bloque.
+* **Equipos de la temporada** (feature #753, `BloqueEquiposTemporada`):
+  misma cabecera de tarjeta que Configuración con `Users` y, a la derecha,
+  `PrimaryButton` «Gestionar equipos» (`h-9`) en la fila del título y el
+  subtítulo debajo a todo el ancho. Debajo, una franja única (`bg-club/5`,
+  sin borde, `divide-x divide-line`) con tres `KpiCard compacta` (totales,
+  con competición, sin competición; la última `error` y enlazada solo si es
+  mayor que 0). Tras un `border-t`, «Equipos destacados» (Inter
+  seminegrita) con `DataTable cabecera="texto"` sin ordenación ni
+  paginación: `VolleyballIcon` + nombre (y `StatusBadge` «Sin
+  competición» `advertencia` debajo, con texto), categoría (`StatusBadge`
+  `info`) y género («M»/«F»/«Mixto», `StatusBadge` `neutral`) — un único
+  tono para todas las categorías: el mockup colorea cada una, pero no hay
+  paleta por categoría en el sistema. Al pie, «Ver todos los equipos»
+  (`text-club` + `ArrowRight`). Sin equipos, `EmptyState compacta`.
+* **Listado de equipos** (`/admin/temporadas/[id]/equipos`, feature #753,
+  `EquiposExplorer`, sin mockup propio): patrón de Personas —
+  «‹ nombre de la temporada» (`ChevronLeft`, `text-text-secondary`) encima
+  de `AdminPageHeader` (buscador + «+ Nuevo equipo»), `FilterBar` (tipo de
+  liga, categoría, género, competición) y `DataTable` con `DataCard
+  compacta` en móvil. Acciones `Pencil`/`Trash2` por fila; alta y edición
+  en `Modal ancho="md"` con `FormField`; borrado confirmado con
+  `PrimaryButton tono="peligro"`. En una temporada cerrada, sin acciones.
 * **Sin temporada activa**: cabecera (selector sin selección) + `EmptyState`
   (`CalendarDays`) con "Nueva temporada" y, si hay no cerradas, "Activar
   temporada".
@@ -1351,6 +1374,10 @@ Características:
   `border-line` con "N seleccionadas" y botones `SecondaryButton`; la acción
   destructiva lleva `Trash2` y texto `text-danger`, y se confirma en un
   `Modal` con `PrimaryButton tono="peligro"`).
+* Cabecera (feature #753, prop `cabecera`): `mayusculas` por defecto
+  (12 px seminegrita en mayúsculas, `text-text-secondary`) o `texto`
+  (rótulos tal cual, 14 px, `text-ink`) para tablas pequeñas dentro de una
+  tarjeta, como «Equipos destacados» de Temporadas en el mockup.
 * Ordenación controlada opcional (feature #632, prop `ordenExterno`): quien
   monta la tabla guarda el orden y entrega las filas ya ordenadas; las
   cabeceras `ordenable` pintan el indicador y avisan al pulsarse. Primer
@@ -1443,6 +1470,16 @@ Operaciones abiertas).
   móvil, con 2 tarjetas por fila, deja "Pabellones utilizados hoy" en dos
   líneas mientras el resto de tarjetas de esa fila crecen a la misma
   altura por el propio grid) — nunca `truncate`.
+
+### Variante compacta
+
+Prop `compacta` (feature #753, bloque «Equipos de la temporada» del mockup
+`public/Mocks/seasons/Temporadas_Desktop.png`): sin icono, subtítulo,
+`ChevronRight` ni caja propia — rótulo (`text-xs text-ink`) + cifra (Oswald
+`text-3xl`, color del estado) — como celda de una franja única con
+divisores que pone quien la monta (`grid divide-x divide-line rounded-lg
+bg-club/5`), para 3-4 KPIs dentro de una tarjeta estrecha. Clicable, la
+celda se tiñe `bg-club/10` al pasar por encima.
 
 ### Estados
 

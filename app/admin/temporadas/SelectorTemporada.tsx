@@ -3,19 +3,14 @@
 import { useRouter } from 'next/navigation'
 import { CalendarDays } from 'lucide-react'
 import { CLASE_SELECT_FILTRO } from '@/components/ui/FilterBar'
-import { formatoFechaSolo, type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
-
-function etiquetaOpcion(temporada: TemporadaResumen): string {
-  const fechas = `${formatoFechaSolo(temporada.fecha_inicio)} – ${formatoFechaSolo(temporada.fecha_fin)}`
-  const estado = temporada.cerrada ? ' (cerrada)' : temporada.activa ? ' (activa)' : ''
-  return `${temporada.nombre} · ${fechas}${estado}`
-}
+import type { TemporadaResumen } from '@/lib/temporadas/datosTemporada'
 
 /**
  * Selector de temporada de la cabecera de Temporadas (feature #749). Un
  * `<select>` nativo con la anatomía de los filtros de `FilterBar` y
  * `CalendarDays` delante, como el mockup: ningún componente existente es un
- * selector de navegación. Elegir una temporada solo navega a su ficha; no
+ * selector de navegación. Cada opción es solo el nombre de la temporada
+ * (sin fechas ni estado: los muestra la franja de la temporada). Elegir una temporada solo navega a su ficha; no
  * la activa ni cambia su estado.
  */
 export default function SelectorTemporada({
@@ -47,7 +42,7 @@ export default function SelectorTemporada({
         )}
         {temporadas.map((t) => (
           <option key={t.id} value={t.id}>
-            {etiquetaOpcion(t)}
+            {t.nombre}
           </option>
         ))}
       </select>

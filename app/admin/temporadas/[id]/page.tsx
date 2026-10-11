@@ -1,11 +1,7 @@
 import { notFound } from 'next/navigation'
-import { Users, ShieldCheck } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
-import EmptyState from '@/components/ui/EmptyState'
-import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import type { TemporadaResumen } from '@/lib/temporadas/datosTemporada'
 import { obtenerTemporadas } from '@/lib/temporadas/obtenerTemporadas'
 import {
@@ -14,7 +10,8 @@ import {
   type OrganizadorDeTemporada,
 } from '@/lib/temporadas/organizadoresDeTemporada'
 import type { OrganizadorCatalogo } from '@/lib/temporadas/organizadoresTemporada'
-import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
+import { obtenerEquiposDeTemporada, type EquipoTemporada } from '@/lib/temporadas/equiposDeTemporada'
+import BloqueEquiposTemporada from './BloqueEquiposTemporada'
 import CabeceraTemporadas from '../CabeceraTemporadas'
 import FranjaTemporada from './FranjaTemporada'
 import ConfiguracionTemporada from './ConfiguracionTemporada'
@@ -36,8 +33,6 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     temporadas,
     temporada,
     equipos,
-    totalDeportistas,
-    totalEntrenadores,
     equipoOpciones,
     competiciones,
     clasificaciones,
@@ -49,9 +44,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     const vacio = {
       temporadas: [] as TemporadaResumen[],
       temporada: null as TemporadaResumen | null,
-      equipos: [] as EquipoDeTemporada[],
-      totalDeportistas: 0,
-      totalEntrenadores: 0,
+      equipos: [] as EquipoTemporada[],
       equipoOpciones: [] as EquipoOpcion[],
       competiciones: [] as CompeticionRow[],
       clasificaciones: [] as ClasificacionRow[],
@@ -68,34 +61,14 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     const temporada = temporadas.find((t) => t.id === id) ?? null
     if (!temporada) return vacio
 
-    const { rows: equiposRows } = await client.query<EquipoDeTemporada & { entrenador_principal_id: string | null }>(
-      'select id, nombre, categoria, genero, entrenador_principal_id from equipos where temporada_id = $1 order by nombre',
-      [id]
-    )
-    const equipos = equiposRows
-    const equipoOpciones: EquipoOpcion[] = equiposRows.map((e) => ({
+    // Feature #753: bloque «Equipos de la temporada» (con sus competiciones).
+    const equipos = await obtenerEquiposDeTemporada(client, id)
+
+    const equipoOpciones: EquipoOpcion[] = equipos.map((e) => ({
       id: e.id,
       nombre: e.nombre,
-      entrenadorPrincipalId: e.entrenador_principal_id,
+      entrenadorPrincipalId: e.entrenadorPrincipalId,
     }))
-
-    const { rows: deportistasRows } = await client.query<{ total: number }>(
-      `select count(distinct ej.persona_id)::int as total
-         from equipo_deportistas ej
-         join equipos e on e.id = ej.equipo_id
-        where e.temporada_id = $1 and ej.fecha_baja is null`,
-      [id]
-    )
-
-    const { rows: entrenadoresRows } = await client.query<{ total: number }>(
-      `select count(distinct entrenador_id)::int as total
-         from (
-           select entrenador_principal_id as entrenador_id from equipos where temporada_id = $1 and entrenador_principal_id is not null
-           union
-           select entrenador_secundario_id as entrenador_id from equipos where temporada_id = $1 and entrenador_secundario_id is not null
-         ) entrenadores`,
-      [id]
-    )
 
     const { rows: competicionesRows } = await client.query<{
       id: string
@@ -213,8 +186,6 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       temporadas,
       temporada,
       equipos,
-      totalDeportistas: deportistasRows[0]?.total ?? 0,
-      totalEntrenadores: entrenadoresRows[0]?.total ?? 0,
       equipoOpciones,
       competiciones,
       clasificaciones,
@@ -231,8 +202,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
   // Feature #749 (mockup `public/Mocks/seasons/Temporadas_Desktop.png`):
   // cabecera con selector, franja de la temporada y tres columnas
   // independientes (lección de `ResumenGridPrincipal`, bugfix #427) —
-  // Configuración | Equipos | Competiciones. Equipos y Competiciones
-  // conservan sus bloques hasta las #753 y #754. Por debajo de `xl` no caben
+  // Configuración | Equipos (#753) | Competiciones. Competiciones conserva
+  // su bloque hasta la #754. Por debajo de `xl` no caben
   // tres: Competiciones (con tabla) pasa a ocupar la fila de abajo entera.
   return (
     <div className="flex flex-col gap-6">
@@ -248,35 +219,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
           organizadores={organizadores}
         />
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Resumen" columnas={2}>
-            <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipos">
-              {equipos.length}
-            </InfoBlockCampo>
-            <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Deportistas">
-              {totalDeportistas}
-            </InfoBlockCampo>
-            <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Entrenadores">
-              {totalEntrenadores}
-            </InfoBlockCampo>
-          </InfoBlock>
-
-          <InfoBlock
-            icono={<VolleyballIcon size={18} />}
-            titulo="Equipos de la temporada"
-            accion={{ label: 'Ver todos', href: `/admin/temporadas/${temporada.id}/equipos` }}
-          >
-            {equipos.length === 0 ? (
-              <EmptyState
-                compacta
-                icono={<VolleyballIcon size={32} className="text-club" />}
-                titulo="Sin equipos"
-                descripcion="Todavía no hay ningún equipo vinculado a esta temporada."
-              />
-            ) : (
-              <EquiposDeTemporada equipos={equipos} temporadaId={temporada.id} />
-            )}
-          </InfoBlock>
+        <div className="min-w-0">
+          <BloqueEquiposTemporada temporadaId={temporada.id} temporadaCerrada={temporada.cerrada} equipos={equipos} />
         </div>
 
         {/* `id`: destino de «Ver competiciones» de un organizador que no se puede deshabilitar (#750). */}

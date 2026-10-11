@@ -180,6 +180,61 @@ describe('crearEquipo / actualizarEquipo / borrarEquipo', () => {
   })
 })
 
+// Feature #753: el listado da de alta en la temporada de la URL (no en la
+// activa) y, en una cerrada, no muestra acciones — y el servidor las
+// rechaza igualmente (issue #361, `errorTemporadaCerrada`).
+describe('crearEquipo / actualizarEquipo / borrarEquipo por temporada (feature #753)', () => {
+  async function crearTemporadaDePrueba(): Promise<string> {
+    const { data, error } = await admin
+      .from('temporadas')
+      .insert({ nombre: `Temporada de prueba ${randomUUID()}`, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
+      .select('id')
+      .single()
+    if (error || !data) throw new Error(`No se pudo crear la temporada de prueba: ${error?.message}`)
+    return limpieza.temporada(data.id as string)
+  }
+
+  it('crea el equipo en la temporada indicada aunque no sea la activa', async () => {
+    const temporadaId = await crearTemporadaDePrueba()
+    const nombre = `Equipo de prueba ${randomUUID()}`
+
+    const creado = await accionComo('admin', () => crearEquipo(nombre, 'federado', 'senior', 'masculino', temporadaId))
+    expect(creado).toEqual({ ok: true })
+
+    const { data: fila } = await admin.from('equipos').select('id, temporada_id').eq('nombre', nombre).single()
+    limpieza.equipo(fila!.id as string)
+    expect(fila?.temporada_id).toBe(temporadaId)
+  })
+
+  it('en una temporada cerrada rechaza crear, editar y borrar', async () => {
+    const temporadaId = await crearTemporadaDePrueba()
+    const equipoId = randomUUID()
+    const nombreOriginal = `Equipo de prueba ${equipoId}`
+    const { error } = await admin.from('equipos').insert({ id: equipoId, nombre: nombreOriginal, temporada_id: temporadaId })
+    if (error) throw error
+    limpieza.equipo(equipoId)
+    await admin.from('temporadas').update({ cerrada: true, cerrada_en: new Date().toISOString() }).eq('id', temporadaId)
+
+    const nombreNuevo = `Equipo de prueba ${randomUUID()}`
+    const creado = await accionComo('admin', () => crearEquipo(nombreNuevo, 'federado', 'senior', 'masculino', temporadaId))
+    expect(creado.ok).toBe(false)
+    if (!creado.ok) expect(creado.error).toMatch(/cerrada/i)
+    const { data: noCreado } = await admin.from('equipos').select('id').eq('nombre', nombreNuevo)
+    expect(noCreado).toEqual([])
+
+    const editado = await accionComo('admin', () => actualizarEquipo(equipoId, 'Nombre no permitido', 'ads', 'junior', 'femenino'))
+    expect(editado.ok).toBe(false)
+    if (!editado.ok) expect(editado.error).toMatch(/cerrada/i)
+
+    const borrado = await accionComo('admin', () => borrarEquipo(equipoId, nombreOriginal))
+    expect(borrado.ok).toBe(false)
+    if (!borrado.ok) expect(borrado.error).toMatch(/cerrada/i)
+
+    const { data: sigueAhi } = await admin.from('equipos').select('nombre').eq('id', equipoId).single()
+    expect(sigueAhi?.nombre).toBe(nombreOriginal)
+  })
+})
+
 describe('actualizarEntrenadoresEquipo', () => {
   it('un admin puede asignar entrenadores a un equipo', async () => {
     const equipoId = await crearEquipoDePrueba()
