@@ -3342,6 +3342,7 @@ CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "activo" boolean DEFAULT true NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "descripcion" "text",
     CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text"]))),
     CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text"])))
 );
@@ -3382,6 +3383,20 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones_autenticacion" (
 
 
 ALTER TABLE "public"."sesiones_autenticacion" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."temporada_organizadores" (
+    "temporada_id" "uuid" NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "configuracion" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "temporada_organizadores_configuracion_objeto" CHECK (("jsonb_typeof"("configuracion") = 'object'::"text"))
+);
+
+
+ALTER TABLE "public"."temporada_organizadores" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."temporadas" (
@@ -3862,6 +3877,11 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 
+ALTER TABLE ONLY "public"."temporada_organizadores"
+    ADD CONSTRAINT "temporada_organizadores_pkey" PRIMARY KEY ("temporada_id", "proveedor_id");
+
+
+
 ALTER TABLE ONLY "public"."temporadas"
     ADD CONSTRAINT "temporadas_pkey" PRIMARY KEY ("id");
 
@@ -4029,6 +4049,14 @@ CREATE INDEX "idx_personas_club_id" ON "public"."personas" USING "btree" ("club_
 
 
 CREATE INDEX "idx_proveedores_competicion_club_id" ON "public"."proveedores_competicion" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_temporada_organizadores_club_id" ON "public"."temporada_organizadores" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_temporada_organizadores_proveedor_id" ON "public"."temporada_organizadores" USING "btree" ("proveedor_id");
 
 
 
@@ -4661,6 +4689,21 @@ ALTER TABLE ONLY "public"."sesiones"
 
 
 
+ALTER TABLE ONLY "public"."temporada_organizadores"
+    ADD CONSTRAINT "temporada_organizadores_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."temporada_organizadores"
+    ADD CONSTRAINT "temporada_organizadores_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."temporada_organizadores"
+    ADD CONSTRAINT "temporada_organizadores_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."temporadas"
     ADD CONSTRAINT "temporadas_cerrada_por_fkey" FOREIGN KEY ("cerrada_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
@@ -4815,6 +4858,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesio
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesiones_autenticacion" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."temporada_organizadores" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -5017,6 +5064,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" 
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."sesiones_autenticacion" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."temporada_organizadores" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5275,6 +5326,9 @@ ALTER TABLE "public"."sesiones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."sesiones_autenticacion" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."temporada_organizadores" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."temporadas" ENABLE ROW LEVEL SECURITY;
@@ -5907,6 +5961,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones" TO "app_voleibol"
 
 GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones_autenticacion" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."temporada_organizadores" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."temporada_organizadores" TO "app_voleibol";
 
 
 

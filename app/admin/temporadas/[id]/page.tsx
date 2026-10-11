@@ -8,6 +8,12 @@ import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import type { TemporadaResumen } from '@/lib/temporadas/datosTemporada'
 import { obtenerTemporadas } from '@/lib/temporadas/obtenerTemporadas'
+import {
+  obtenerCatalogoOrganizadores,
+  obtenerOrganizadoresDeTemporada,
+  type OrganizadorDeTemporada,
+} from '@/lib/temporadas/organizadoresDeTemporada'
+import type { OrganizadorCatalogo } from '@/lib/temporadas/organizadoresTemporada'
 import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
 import CabeceraTemporadas from '../CabeceraTemporadas'
 import FranjaTemporada from './FranjaTemporada'
@@ -37,6 +43,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     clasificaciones,
     proveedores,
     catalogo,
+    catalogoOrganizadores,
+    organizadores,
   } = await conTransaccion(async (client) => {
     const vacio = {
       temporadas: [] as TemporadaResumen[],
@@ -49,6 +57,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       clasificaciones: [] as ClasificacionRow[],
       proveedores: [] as ProveedorOpcion[],
       catalogo: [] as CatalogoOpcion[],
+      catalogoOrganizadores: [] as OrganizadorCatalogo[],
+      organizadores: [] as OrganizadorDeTemporada[],
     }
 
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return vacio
@@ -210,6 +220,9 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       clasificaciones,
       proveedores,
       catalogo,
+      // Feature #750: bloque «Organizadores» de la tarjeta de configuración.
+      catalogoOrganizadores: await obtenerCatalogoOrganizadores(client),
+      organizadores: await obtenerOrganizadoresDeTemporada(client, id),
     }
   }, usuarioId)
 
@@ -228,7 +241,12 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       <FranjaTemporada temporada={temporada} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
-        <ConfiguracionTemporada key={temporada.id} temporada={temporada} />
+        <ConfiguracionTemporada
+          key={temporada.id}
+          temporada={temporada}
+          catalogoOrganizadores={catalogoOrganizadores}
+          organizadores={organizadores}
+        />
 
         <div className="flex min-w-0 flex-col gap-6">
           <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Resumen" columnas={2}>
@@ -261,7 +279,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
           </InfoBlock>
         </div>
 
-        <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+        {/* `id`: destino de «Ver competiciones» de un organizador que no se puede deshabilitar (#750). */}
+        <div id="competiciones" className="min-w-0 scroll-mt-4 lg:col-span-2 xl:col-span-1">
           <CompeticionesDeTemporada
             temporadaId={temporada.id}
             competiciones={competiciones}

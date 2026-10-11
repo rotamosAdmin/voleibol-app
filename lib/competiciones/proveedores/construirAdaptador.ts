@@ -1,7 +1,7 @@
 import { ManualAdapter } from './ManualAdapter'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
-import type { CompetitionProvider, PabellonExternoDTO } from './CompetitionProvider'
+import type { CampoConfiguracionOrganizador, CompetitionProvider, PabellonExternoDTO } from './CompetitionProvider'
 
 /**
  * Resuelve el `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
@@ -23,6 +23,17 @@ export function construirAdaptador(adaptador: string): CompetitionProvider {
     default:
       throw new Error(`Adaptador "${adaptador}" todavía no está disponible desde esta pantalla.`)
   }
+}
+
+/**
+ * Campos de configuración del club que declara el adaptador (feature #750,
+ * bloque «Organizadores» de Temporadas). `csv` (sin fila sembrada ni
+ * constructor sin contenido) y cualquier adaptador que `construirAdaptador`
+ * no sepa construir no piden ninguno.
+ */
+export function camposConfiguracionDelAdaptador(adaptador: string): CampoConfiguracionOrganizador[] {
+  if (adaptador !== 'manual' && adaptador !== 'fmvb' && adaptador !== 'rfevb') return []
+  return [...(construirAdaptador(adaptador).camposConfiguracion ?? [])]
 }
 
 /**

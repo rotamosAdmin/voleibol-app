@@ -6,10 +6,19 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
+import {
+  guardarOrganizadoresDeTemporada,
+  obtenerCatalogoOrganizadores,
+  obtenerPropuestaOrganizadores,
+} from '@/lib/temporadas/organizadoresDeTemporada'
+import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
 
 export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+/** Error para el usuario que deshace la transacción (organizadores de la #750) y se devuelve tal cual. */
+class ErrorValidacion extends Error {}
 
 export type DatosPartido = {
   equipoId: string
@@ -83,7 +92,8 @@ export async function comprobarConflictoHorarioPartido(
 export async function crearTemporada(
   nombre: string,
   fechaInicio: string,
-  fechaFin: string
+  fechaFin: string,
+  organizadores: OrganizadorSeleccionado[] = []
 ): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -96,10 +106,14 @@ export async function crearTemporada(
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
-      await client.query(
-        'insert into temporadas (nombre, fecha_inicio, fecha_fin, activa) values ($1, $2, $3, false)',
+      const { rows } = await client.query<{ id: string }>(
+        'insert into temporadas (nombre, fecha_inicio, fecha_fin, activa) values ($1, $2, $3, false) returning id',
         [nombre.trim(), fechaInicio, fechaFin]
       )
+
+      // Feature #750: los organizadores elegidos en el alta (propuestos desde la temporada más reciente).
+      const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, rows[0].id, organizadores)
+      if (errorOrganizadores) throw new ErrorValidacion(errorOrganizadores)
       return true
     }, usuarioId)
 
@@ -112,8 +126,34 @@ export async function crearTemporada(
       error:
         pgError.code === '23505'
           ? 'Ya existe una temporada con ese nombre. Elige uno distinto.'
-          : 'No se ha podido crear la temporada: ' + pgError.message,
+          : error instanceof ErrorValidacion
+            ? error.message
+            : 'No se ha podido crear la temporada: ' + pgError.message,
     }
+  }
+}
+
+/**
+ * Catálogo de organizadores y propuesta para el alta de una temporada
+ * (feature #750): los de la temporada más reciente, editables antes de
+ * guardar. Se pide al abrir `ModalNuevaTemporada`.
+ */
+export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
+  { ok: true; catalogo: OrganizadorCatalogo[]; propuesta: OrganizadorSeleccionado[] } | { ok: false; error: string }
+> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const datos = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      return { catalogo: await obtenerCatalogoOrganizadores(client), propuesta: await obtenerPropuestaOrganizadores(client) }
+    }, usuarioId)
+
+    if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true, ...datos }
+  } catch (error) {
+    return { ok: false, error: 'No se han podido cargar los organizadores: ' + (error as Error).message }
   }
 }
 
@@ -121,7 +161,8 @@ export async function actualizarTemporada(
   id: string,
   nombre: string,
   fechaInicio: string,
-  fechaFin: string
+  fechaFin: string,
+  organizadores?: OrganizadorSeleccionado[]
 ): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -141,6 +182,12 @@ export async function actualizarTemporada(
         'update temporadas set nombre = $1, fecha_inicio = $2, fecha_fin = $3 where id = $4',
         [nombre.trim(), fechaInicio, fechaFin, id]
       )
+
+      // Feature #750: sin `organizadores`, se quedan como estaban.
+      if (organizadores) {
+        const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, id, organizadores)
+        if (errorOrganizadores) throw new ErrorValidacion(errorOrganizadores)
+      }
       return true
     }, usuarioId)
 
@@ -153,7 +200,9 @@ export async function actualizarTemporada(
       error:
         pgError.code === '23505'
           ? 'Ya existe otra temporada con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + pgError.message,
+          : error instanceof ErrorValidacion
+            ? error.message
+            : 'No se ha podido guardar: ' + pgError.message,
     }
   }
 }

@@ -132,7 +132,32 @@ export type PabellonExternoDTO = {
   codigoPostal: string | null
 }
 
+/**
+ * Un dato que el organizador necesita para identificar al club en una
+ * temporada (feature #750, `temporada_organizadores.configuracion`): lo
+ * declara el adaptador y la pantalla de Temporadas pinta un campo por cada
+ * uno, sin conocer el proveedor. `entero`: solo dígitos, se guarda como
+ * texto; `listaEnteros`: dígitos separados por comas, se guarda como array
+ * de textos. La validación es `validarConfiguracionOrganizador`
+ * (lib/temporadas/organizadoresTemporada.ts).
+ */
+export type CampoConfiguracionOrganizador = {
+  clave: string
+  etiqueta: string
+  tipo: 'entero' | 'listaEnteros'
+  obligatorio: boolean
+  ayuda?: string
+}
+
 export interface CompetitionProvider {
+  /**
+   * Datos del club que pide este organizador en cada temporada (feature
+   * #750). `undefined` o `[]` si no necesita ninguno (ManualAdapter,
+   * CSVAdapter). Que el adaptador los lea en vez de sus variables de
+   * entorno es la #751.
+   */
+  readonly camposConfiguracion?: readonly CampoConfiguracionOrganizador[]
+
   listCompetitions(temporadaExterna: string): Promise<CompeticionCatalogoDTO[]>
   getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]>
   getResults(ref: CompetitionRef): Promise<ResultadoDTO[]>

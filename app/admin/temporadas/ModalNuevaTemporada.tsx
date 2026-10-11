@@ -9,7 +9,7 @@ export default function ModalNuevaTemporada({ onCerrar }: { onCerrar: () => void
   const router = useRouter()
 
   return (
-    <Modal titulo="Nueva temporada" onCerrar={onCerrar}>
+    <Modal titulo="Nueva temporada" onCerrar={onCerrar} ancho="md">
       <FormularioTemporada
         onGuardado={() => {
           onCerrar()
