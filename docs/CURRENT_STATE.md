@@ -1160,8 +1160,25 @@ hay listado:
   «Datos generales» (nombre, inicio, fin) en solo lectura hasta «Editar»;
   validación junto al campo (obligatorios, fin no anterior al inicio,
   `lib/temporadas/datosTemporada.ts`), que `crearTemporada` y
-  `actualizarTemporada` repiten en servidor. Los organizadores llegan con
-  la #750
+  `actualizarTemporada` repiten en servidor
+- Organizadores (feature #750, misma tarjeta y mismo «Editar»): todos los
+  proveedores activos de `proveedores_competicion` (también Manual), con
+  nombre, descripción, icono genérico y casilla; la selección se guarda en
+  `temporada_organizadores` con los datos generales. Al marcar uno cuyo
+  adaptador pide datos del club (FMVB: id del club; RFEVB: id del club e
+  ids de grupo) se piden en un `Modal`, validados (obligatorios, solo
+  números); si se cancela, queda sin marcar. Los datos se ven bajo la
+  descripción y se consultan («Ver datos») o cambian («Editar datos») en el
+  mismo `Modal`; un organizador habilitado sin sus datos obligatorios
+  (como los que habilitó la migración, que no puede leer las variables de
+  entorno) muestra «Faltan datos». Uno con competiciones en la temporada
+  no se puede desmarcar: avisa de cuántas y enlaza al bloque de
+  competiciones (y el servidor lo rechaza). «Nueva temporada» propone los
+  organizadores y datos de la temporada más reciente, editables antes de
+  crearla. Temporada cerrada: solo lectura, también en servidor. Los
+  adaptadores siguen leyendo `FMVB_CLUB_ID`/`RFEVB_CLUB_ID`/
+  `RFEVB_GRUPOS_IDS` hasta la #751. No forman parte de la exportación de
+  configuración portable (son de este club y de cada temporada)
 - Columna de equipos: agregados (nº equipos, nº deportistas distintos con
   alta activa, nº entrenadores distintos) y los equipos con esa
   `temporada_id` (enlazando a `app/admin/temporadas/[id]/equipos/[equipoId]`,

@@ -981,8 +981,24 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   `CalendarDays` dentro del campo. En solo lectura son los mismos campos
   (`readOnly`, fechas dd/mm/aaaa); "Editar" los habilita (fechas `type="date"`)
   y añade "Cancelar" + `PrimaryButton` "Guardar" al pie. Errores junto al
-  campo (borde `danger` + mensaje de `FormField`). Los organizadores
-  llegan con la #750.
+  campo (borde `danger` + mensaje de `FormField`).
+* **Organizadores** (feature #750, `SelectorOrganizadores`, debajo de
+  "Datos generales" tras un `border-t`, mismo «Editar»): "Organizadores"
+  (Inter seminegrita) y "Selecciona los organizadores…" (`text-xs
+  text-club`, como el mockup); lista con borde y divisores: icono genérico
+  `Landmark` en un círculo `bg-club/10` (no hay logos en BD: el mockup los
+  muestra a modo ilustrativo; escudo editable por organizador en la #762), nombre (seminegrita) y descripción
+  (`text-xs text-text-secondary`) y la casilla a la derecha (`accent-club`,
+  deshabilitada fuera de «Editar»). Con datos del club, una línea más
+  sangrada bajo la descripción: "Etiqueta: valor · …" o `StatusBadge`
+  "Faltan datos" (`advertencia`) y el enlace de texto "Ver datos" / "Editar
+  datos". Al pie, la nota del mockup: `Info` + texto sobre `bg-marfil`
+  (mismo patrón que las pestañas de Ajustes). Los datos se piden y editan
+  en `ModalDatosOrganizador` (un `FormField` por campo del adaptador, con
+  su ayuda debajo; "Cancelar" + "Aceptar", que solo los devuelve: se
+  guardan con la temporada). Desmarcar uno con competiciones muestra
+  debajo, en `text-danger`, cuántas tiene y "Ver competiciones". El alta
+  (`ModalNuevaTemporada`, ahora `ancho="md"`) reutiliza el mismo bloque.
 * **Sin temporada activa**: cabecera (selector sin selección) + `EmptyState`
   (`CalendarDays`) con "Nueva temporada" y, si hay no cerradas, "Activar
   temporada".

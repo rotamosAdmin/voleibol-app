@@ -2,6 +2,7 @@ import { categoriaDeClave } from '@/lib/clasificacionEquipos'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import type {
+  CampoConfiguracionOrganizador,
   ClasificacionDTO,
   CompeticionCatalogoDTO,
   CompetitionProvider,
@@ -257,6 +258,11 @@ export async function obtenerPabellonesClubFMVB(): Promise<PabellonExternoDTO[]>
 }
 
 export class FMVBAdapter implements CompetitionProvider {
+  // Feature #750: lo que hoy da FMVB_CLUB_ID, por temporada.
+  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [
+    { clave: 'clubId', etiqueta: 'Id del club en FMVB', tipo: 'entero', obligatorio: true, ayuda: 'Número que identifica al club en la intranet de la federación.' },
+  ]
+
   // getFixtures/getResults comparten el mismo fetch de jornadas+partidos —
   // CompetitionService las llama juntas (Promise.all en
   // sincronizarCompeticion) y esta caché evita duplicar ~22 peticiones por

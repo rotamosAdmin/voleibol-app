@@ -28,6 +28,7 @@ vi.mock('@/app/admin/temporadas/actions', () => ({
   activarTemporada: vi.fn(),
   cerrarTemporada: vi.fn(),
   crearTemporada: vi.fn(),
+  obtenerOrganizadoresParaNuevaTemporada: vi.fn().mockResolvedValue({ ok: true, catalogo: [], propuesta: [] }),
 }))
 
 const ACTIVA: TemporadaResumen = { id: 't-activa', nombre: '2025/2026', fecha_inicio: '2025-09-01', fecha_fin: '2026-08-31', activa: true, cerrada: false }

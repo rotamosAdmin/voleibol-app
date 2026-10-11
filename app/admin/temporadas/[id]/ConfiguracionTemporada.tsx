@@ -13,7 +13,10 @@ import {
   type ErroresTemporada,
   type TemporadaResumen,
 } from '@/lib/temporadas/datosTemporada'
+import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
+import type { OrganizadorDeTemporada } from '@/lib/temporadas/organizadoresDeTemporada'
 import { actualizarTemporada } from '../actions'
+import SelectorOrganizadores from '../SelectorOrganizadores'
 
 const CLASE_CAMPO = 'h-11 w-full min-w-0 rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 
@@ -23,6 +26,10 @@ function claseCampo(error: string | undefined, conIcono = false) {
 
 function camposDe(temporada: TemporadaResumen): CamposTemporada {
   return { nombre: temporada.nombre, fechaInicio: temporada.fecha_inicio, fechaFin: temporada.fecha_fin }
+}
+
+function seleccionDe(organizadores: OrganizadorDeTemporada[]): OrganizadorSeleccionado[] {
+  return organizadores.map(({ proveedorId, configuracion }) => ({ proveedorId, configuracion }))
 }
 
 function CampoFecha({
@@ -62,14 +69,24 @@ function CampoFecha({
  * Columna "Configuración de la temporada" (feature #749, mockup
  * `public/Mocks/seasons/Temporadas_Desktop.png`): cabecera con `Settings`,
  * título, subtítulo y «Editar»; debajo, "Datos generales" en solo lectura
- * hasta pulsar «Editar», que habilita Guardar/Cancelar. Los organizadores
- * del mockup llegan con la #750. En una temporada cerrada no hay «Editar»
- * (y `actualizarTemporada` lo rechaza igualmente en servidor).
+ * hasta pulsar «Editar», que habilita Guardar/Cancelar. Debajo,
+ * «Organizadores» (feature #750, `SelectorOrganizadores`), con el mismo
+ * «Editar»: Guardar persiste ambos. En una temporada cerrada no hay
+ * «Editar» (y `actualizarTemporada` lo rechaza igualmente en servidor).
  */
-export default function ConfiguracionTemporada({ temporada }: { temporada: TemporadaResumen }) {
+export default function ConfiguracionTemporada({
+  temporada,
+  catalogoOrganizadores,
+  organizadores,
+}: {
+  temporada: TemporadaResumen
+  catalogoOrganizadores: OrganizadorCatalogo[]
+  organizadores: OrganizadorDeTemporada[]
+}) {
   const router = useRouter()
   const [editando, setEditando] = useState(false)
   const [campos, setCampos] = useState<CamposTemporada>(() => camposDe(temporada))
+  const [seleccion, setSeleccion] = useState<OrganizadorSeleccionado[]>(() => seleccionDe(organizadores))
   const [errores, setErrores] = useState<ErroresTemporada>({})
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -77,9 +94,12 @@ export default function ConfiguracionTemporada({ temporada }: { temporada: Tempo
   // Fuera de edición, los campos muestran siempre lo guardado (también tras
   // `router.refresh()` o al cambiar de temporada en el selector).
   const valores = editando ? campos : camposDe(temporada)
+  const seleccionVisible = editando ? seleccion : seleccionDe(organizadores)
+  const competicionesPorOrganizador = Object.fromEntries(organizadores.map((o) => [o.proveedorId, o.competiciones]))
 
   function empezarEdicion() {
     setCampos(camposDe(temporada))
+    setSeleccion(seleccionDe(organizadores))
     setErrores({})
     setError(null)
     setEditando(true)
@@ -100,7 +120,7 @@ export default function ConfiguracionTemporada({ temporada }: { temporada: Tempo
 
     setError(null)
     setGuardando(true)
-    const resultado = await actualizarTemporada(temporada.id, campos.nombre, campos.fechaInicio, campos.fechaFin)
+    const resultado = await actualizarTemporada(temporada.id, campos.nombre, campos.fechaInicio, campos.fechaFin, seleccion)
     setGuardando(false)
 
     if (!resultado.ok) {
@@ -158,6 +178,16 @@ export default function ConfiguracionTemporada({ temporada }: { temporada: Tempo
             editando={editando}
             error={errores.fechaFin}
             onCambiar={(fechaFin) => setCampos({ ...campos, fechaFin })}
+          />
+        </div>
+
+        <div className="border-t border-line pt-4">
+          <SelectorOrganizadores
+            catalogo={catalogoOrganizadores}
+            seleccion={seleccionVisible}
+            onCambiar={editando ? setSeleccion : undefined}
+            competiciones={competicionesPorOrganizador}
+            enlaceCompeticiones="#competiciones"
           />
         </div>
 

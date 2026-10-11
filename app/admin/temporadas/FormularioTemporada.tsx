@@ -1,10 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { validarDatosTemporada, type ErroresTemporada } from '@/lib/temporadas/datosTemporada'
-import { crearTemporada } from './actions'
+import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
+import { crearTemporada, obtenerOrganizadoresParaNuevaTemporada } from './actions'
+import SelectorOrganizadores from './SelectorOrganizadores'
 
 const CLASE_CAMPO = 'h-11 rounded-lg border px-3 text-sm font-body focus:border-club focus:outline-none'
 
@@ -12,7 +14,12 @@ function claseCampo(error: string | undefined) {
   return `${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'}`
 }
 
-/** Alta de temporada (`ModalNuevaTemporada`). La edición vive en la tarjeta "Configuración de la temporada" (feature #749). */
+/**
+ * Alta de temporada (`ModalNuevaTemporada`). La edición vive en la tarjeta
+ * "Configuración de la temporada" (feature #749). Feature #750: propone los
+ * organizadores y datos de la temporada más reciente, editables antes de
+ * guardar.
+ */
 export default function FormularioTemporada({ onGuardado }: { onGuardado: () => void }) {
   const [nombre, setNombre] = useState('')
   const [fechaInicio, setFechaInicio] = useState('')
@@ -20,6 +27,25 @@ export default function FormularioTemporada({ onGuardado }: { onGuardado: () => 
   const [errores, setErrores] = useState<ErroresTemporada>({})
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const [catalogo, setCatalogo] = useState<OrganizadorCatalogo[] | null>(null)
+  const [seleccion, setSeleccion] = useState<OrganizadorSeleccionado[]>([])
+  const [errorOrganizadores, setErrorOrganizadores] = useState<string | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    obtenerOrganizadoresParaNuevaTemporada().then((resultado) => {
+      if (!vigente) return
+      if (!resultado.ok) {
+        setErrorOrganizadores(resultado.error)
+        return
+      }
+      setCatalogo(resultado.catalogo)
+      setSeleccion(resultado.propuesta)
+    })
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -31,7 +57,7 @@ export default function FormularioTemporada({ onGuardado }: { onGuardado: () => 
     setError(null)
     setGuardando(true)
 
-    const resultado = await crearTemporada(nombre, fechaInicio, fechaFin)
+    const resultado = await crearTemporada(nombre, fechaInicio, fechaFin, seleccion)
 
     setGuardando(false)
 
@@ -75,9 +101,17 @@ export default function FormularioTemporada({ onGuardado }: { onGuardado: () => 
         />
       </FormField>
 
+      {catalogo ? (
+        <SelectorOrganizadores catalogo={catalogo} seleccion={seleccion} onCambiar={setSeleccion} />
+      ) : (
+        <p className={`text-sm font-body ${errorOrganizadores ? 'text-danger' : 'text-text-secondary'}`}>
+          {errorOrganizadores ?? 'Cargando organizadores…'}
+        </p>
+      )}
+
       {error && <p className="text-sm font-body text-danger">{error}</p>}
 
-      <PrimaryButton type="submit" disabled={guardando} className="self-end">
+      <PrimaryButton type="submit" disabled={guardando || (!catalogo && !errorOrganizadores)} className="self-end">
         {guardando ? 'Guardando…' : 'Crear temporada'}
       </PrimaryButton>
     </form>

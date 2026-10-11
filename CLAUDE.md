@@ -307,6 +307,13 @@ Y, desde la feature #755 (partidos manuales en el módulo Partidos):
 `acciones` de `CabeceraPartidos`), la prop `gestion` de `PartidosExplorer`
 y la prop `pie` de `DetallePartidoJugadoModal` («Gestionar partido»).
 
+Y, desde la feature #750 (organizadores de la temporada):
+`SelectorOrganizadores` + `ModalDatosOrganizador` (`app/admin/temporadas/`)
+— bloque «Organizadores» de `ConfiguracionTemporada`, reutilizado tal cual
+en el alta (`FormularioTemporada`); los campos del modal los declara cada
+adaptador (`camposConfiguracion` de `CompetitionProvider`), nunca la
+pantalla.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

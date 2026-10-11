@@ -2,6 +2,7 @@ import { categoriaDeClave } from '@/lib/clasificacionEquipos'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import type {
+  CampoConfiguracionOrganizador,
   ClasificacionDTO,
   CompeticionCatalogoDTO,
   CompetitionProvider,
@@ -255,6 +256,18 @@ export async function obtenerPabellonesClubRFEVB(): Promise<PabellonExternoDTO[]
 }
 
 export class RFEVBAdapter implements CompetitionProvider {
+  // Feature #750: lo que hoy dan RFEVB_CLUB_ID y RFEVB_GRUPOS_IDS, por temporada.
+  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [
+    { clave: 'clubId', etiqueta: 'Id del club en RFEVB', tipo: 'entero', obligatorio: true, ayuda: 'Número que identifica al club en el sistema de la federación.' },
+    {
+      clave: 'gruposIds',
+      etiqueta: 'Ids de grupo',
+      tipo: 'listaEnteros',
+      obligatorio: true,
+      ayuda: 'Grupos de RFEVB en los que participa el club esta temporada, separados por comas.',
+    },
+  ]
+
   // Mismo criterio de caché que FMVBAdapter: getFixtures/getResults
   // comparten el mismo fetch de jornadas+partidos por grupo.
   private readonly cachePartidos = new Map<string, Promise<PartidoConJornada[]>>()
