@@ -43,7 +43,7 @@ function sumarPorTipoLiga<K extends string>(lista: ({ tipo_liga: string | null }
  * (Server Component) solo consulta la BD; los cálculos derivados y el
  * `DataTable` viven aquí porque sus columnas pasan funciones `render`, que
  * no pueden cruzar el límite Server → Client (mismo motivo que
- * `PersonasExplorer`/`PartidosDeTemporada`).
+ * `PersonasExplorer`).
  */
 export default function EstadisticasExplorer({
   desde,

@@ -979,7 +979,7 @@ Entrenador ven los partidos de todos los equipos, sin filtrar por
 pantalla (bugfix #476: hasta entonces un entrenador ajeno al partido no lo
 veía aquí, restricción que sí sigue aplicando en su propia lista de "Tus
 partidos", `/entrenador/partido`, issue #347). Sin acciones en la tarjeta: la
-gestión sigue en `/admin/temporadas/[id]` y `/entrenador/partido/[id]`. La
+gestión sigue en `/admin/partidos` (feature #755) y `/entrenador/partido/[id]`. La
 duración usada para posicionar la tarjeta es una estimación fija
 (`lib/duracionPartido.ts`, 120 min) — un partido no guarda
 `eventos.duracion_minutos`.
@@ -1043,9 +1043,10 @@ duración usada para posicionar la tarjeta es una estimación fija
   alerta, solicitud, tarea) de lo abierto, cada fila enlaza a
   `/admin/operaciones?tipo=<tipo>`.
 - "Próximos partidos" (issue #382): los dos siguientes partidos del club,
-  cada fila enlaza a `/admin/temporadas/{temporadaId}` del equipo del
-  partido — ahí vive "Gestión del partido" (`ModalPartido`), sin
-  auto-abrirlo. "Ver todos" enlaza a la pantalla de Partidos
+  cada fila enlaza a la semana del partido en la pantalla de Partidos
+  (`/admin/partidos?inicio=<día>`, feature #755; antes, issue #385, a la
+  ficha de su temporada) — ahí vive "Gestionar partido" (`ModalPartido`),
+  sin auto-abrir el detalle. "Ver todos" enlaza a la pantalla de Partidos
   (`/admin/partidos`, feature #632).
 - "Esta semana" (issue #383): carga semanal (lunes-domingo actual, no
   navegable) de entrenamientos y partidos. Desde el bugfix #618 cada día
@@ -1178,21 +1179,24 @@ solo en la interfaz.
 #239) — modelo de datos en #345, interfaz de Entrenador en #347 (ver más
 abajo), en el cuadrante desde el #348 (ver "Cuadrante semanal")
 
-Sección "Partidos" dentro de `/admin/temporadas/[id]` (`PartidosDeTemporada`)
-— sin ruta ni entrada de menú propia: un partido cuelga siempre de un
-equipo de una temporada concreta (`eventos.equipo_id` → `equipos.temporada_id`),
-así que se gestiona ahí, no en una sección global:
+Desde la feature #755 (épica #500) se crean, editan y cambian de estado en
+la pantalla de Partidos (`/admin/partidos`, ver "Pantalla de Partidos"
+abajo). Hasta entonces vivían en una sección "Partidos" de la ficha de la
+temporada (`/admin/temporadas/[id]`), retirada: el rediseño de Temporadas
+no la lleva.
 
-- Listado (`DataTable`/`DataCard`) de los partidos de todos los equipos de
-  esa temporada, con filtro por equipo y por estado (`FilterBar`)
-- Alta (`FormularioPartido`, en un `Modal`): equipo (de esa temporada),
+- Alta: «+ Nuevo partido» en la cabecera (`NuevoPartido` →
+  `FormularioPartido`, en un `Modal`): equipo (de la temporada activa),
   rival, fecha/hora, local/visitante (pabellón+cancha del club, o lugar en
   texto libre si es visitante), jornada, competición, entrenador —
   `insert eventos` (`tipo = 'partido'`) + `insert partidos` en la misma
   transacción, sin función SQL nueva (patrón de `crear_entrenamiento_puntual()`
   pero resuelto en código)
-- Edición de cualquiera de esos campos y cambio de estado (`ModalPartido`)
-  — catálogo de 6 valores (`partidos_estado_check`): pendiente de
+- Edición de cualquiera de esos campos y cambio de estado (`ModalPartido`),
+  desde «Gestionar partido» en el detalle de un partido pendiente o
+  disputado — también de un partido sincronizado con una federación, como
+  antes (la siguiente sincronización puede sobrescribir lo editado) —
+  catálogo de 6 valores (`partidos_estado_check`): pendiente de
   programación, confirmado, finalizado, solicitud de aplazamiento, aplazado,
   cancelado. El estado de `partidos` es independiente del `estado` de
   calendario en `eventos` (mismo criterio que `sesiones`, docs/DATABASE.md)
@@ -1204,13 +1208,25 @@ así que se gestiona ahí, no en una sección global:
   `todos_devueltos`/`tipo_balon` de `partidos`): son operativos del día del
   partido, para la interfaz de Entrenador (#347), no para esta alta
   administrativa
+- Solo en los equipos de la temporada activa y abierta: sin ella no hay
+  «+ Nuevo partido», y «Gestionar partido» no aparece en los partidos de
+  otra temporada. El bloqueo real es de servidor: `crearPartido`,
+  `actualizarPartido` y `cambiarEstadoPartido` rechazan una temporada
+  cerrada (`errorTemporadaCerrada`). La fecha "por confirmar" de un partido
+  sincronizado (feature #689) no se edita en el formulario
+- Las Server Actions siguen en `app/admin/temporadas/actions.ts` y llegan
+  por props (`AccionesGestionPartidos`, `lib/partidos/gestionPartidos.ts`):
+  `PartidosExplorer` no puede importarlas por la web pública (feature
+  #728). Opciones de los formularios (equipos de la temporada activa con su
+  entrenador principal, entrenadores, pabellones con canchas):
+  `lib/partidos/obtenerOpcionesGestionPartidos.ts`
 
 ### Pantalla de Partidos (feature #632)
 
 `/admin/partidos`, para admin y director técnico (`gestionarDeportivo`),
 con entrada propia en el sidebar y en "Más". Es el destino del "Ver todos"
-de "Próximos partidos" del Resumen. Solo se consulta: crear o editar un
-partido sigue en la ficha de la temporada.
+de "Próximos partidos" del Resumen. Desde la feature #755 también se crean,
+editan y cambian de estado los partidos (ver "Partidos (administración)").
 
 Desde la feature #704 es la misma vista que la del entrenador (ver "Módulo
 Partidos" en docs/DESIGN.md), con todos los equipos del club. Tiene
@@ -1242,8 +1258,8 @@ vez.
     el que se elija en su selector.
 - Feature #636: el intervalo, el selector `‹ Hoy ›` y los filtros van en
   una sola barra (`FilterBar` con `inicio`): en escritorio ancho, todo en
-  una línea; si no cabe, se reparte en varias. Reasignar el entrenador
-  sigue en la ficha de la temporada.
+  una línea; si no cabe, se reparte en varias. Cambiar el entrenador
+  asignado se hace en «Gestionar partido» (feature #755).
 - Feature #741: en móvil (`<768px`), en vez de esa barra, una barra plegada
   "Filtros (n)" (n = filtros distintos de "Todos") y el contador debajo. Al
   pulsarla se abre un panel modal arriba con Periodo, Semana/Mes (o

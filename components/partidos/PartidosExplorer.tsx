@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { CalendarDays, RefreshCw } from 'lucide-react'
 import FilterBar, { CampoFilterBar, CLASE_SELECT_FILTRO } from '@/components/ui/FilterBar'
 import EmptyState from '@/components/ui/EmptyState'
+import SecondaryButton from '@/components/ui/SecondaryButton'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
@@ -15,9 +16,11 @@ import { resolverIntervaloPartidos, type IntervaloPartidos } from '@/lib/partido
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import type { AccionesGestionPartidos, OpcionesGestionPartidos, PartidoEditable } from '@/lib/partidos/gestionPartidos'
 import FilaPartidoModulo from './FilaPartidoModulo'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
 import FiltrosPartidosMovil, { type FiltrosPartidosAplicados } from './FiltrosPartidosMovil'
+import ModalPartido from './ModalPartido'
 
 const TODOS = 'todos'
 
@@ -51,6 +54,13 @@ type PartidosExplorerProps = {
    * componente.
    */
   actualizarResultado?: (partidoId: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  /**
+   * Feature #755 (solo `'admin'`): «Gestionar partido» en el detalle abre
+   * `ModalPartido` (editar y cambiar de estado). Las Server Actions llegan
+   * por prop por lo mismo que `actualizarResultado`. Solo en los partidos
+   * de un equipo de `opciones.equipos` (temporada activa y abierta).
+   */
+  gestion?: { acciones: AccionesGestionPartidos; opciones: OpcionesGestionPartidos }
   /** Ruta de la pantalla, base de los enlaces de intervalo y filtros en la URL. */
   ruta: string
   partidos: PartidoAdmin[]
@@ -103,6 +113,9 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  * de un partido pendiente de cada rol (ver `modo`). "Actualizar resultado"
  * (Admin) usa la misma condición y Server Action que "Hoy en el club" (#620).
  *
+ * Feature #755 (Admin): el detalle lleva «Gestionar partido», que abre
+ * `ModalPartido` para editarlo o cambiar su estado (ver `gestion`).
+ *
  * En móvil (feature #741), en vez de la `FilterBar`, `FiltrosPartidosMovil`:
  * barra plegada "Filtros (n)" con los mismos controles en un panel, que se
  * aplican de una vez con "Aplicar".
@@ -110,6 +123,7 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
 export default function PartidosExplorer({
   modo,
   actualizarResultado: actualizarResultadoAccion,
+  gestion,
   ruta,
   partidos,
   equipos,
@@ -125,6 +139,7 @@ export default function PartidosExplorer({
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>(filtrosIniciales)
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
+  const [partidoGestionado, setPartidoGestionado] = useState<PartidoEditable | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
   const [errorActualizar, setErrorActualizar] = useState<string | null>(null)
   const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
@@ -180,6 +195,47 @@ export default function PartidosExplorer({
       return
     }
     setPartidoAbierto(partido)
+  }
+
+  /** Partido tal como lo edita `ModalPartido`, o `null` si no se puede gestionar desde aquí (ver `gestion`). */
+  function editable(partido: PartidoAdmin): PartidoEditable | null {
+    if (!esAdmin || !gestion || !partido.edicion || !gestion.opciones.equipos.some((e) => e.id === partido.equipoId)) return null
+    return {
+      id: partido.id,
+      equipoId: partido.equipoId,
+      rival: partido.rival,
+      fechaHora: partido.fechaHora,
+      fechaPorConfirmar: partido.fechaPorConfirmar ?? false,
+      esLocal: partido.esLocal,
+      canchaId: partido.edicion.canchaId,
+      lugar: partido.lugar,
+      direccion: partido.direccion,
+      jornada: partido.jornada,
+      competicion: partido.edicion.competicionLibre,
+      entrenadorId: partido.edicion.entrenadorAsignadoId,
+      estado: partido.estado,
+    }
+  }
+
+  function pieGestion(partido: PartidoAdmin) {
+    const datos = editable(partido)
+    if (!datos) return undefined
+    return (
+      <>
+        <hr className="my-4 border-line" />
+        <div className="flex justify-end">
+          <SecondaryButton
+            type="button"
+            onClick={() => {
+              setPartidoAbierto(null)
+              setPartidoGestionado(datos)
+            }}
+          >
+            Gestionar partido
+          </SecondaryButton>
+        </div>
+      </>
+    )
   }
 
   const jornadas = useMemo(() => {
@@ -395,10 +451,25 @@ export default function PartidosExplorer({
 
       {partidoAbierto &&
         (partidoAbierto.estado === 'finalizado' ? (
-          <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
+          <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} pie={pieGestion(partidoAbierto)} />
         ) : (
-          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia />
+          <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia pie={pieGestion(partidoAbierto)} />
         ))}
+
+      {partidoGestionado && gestion && (
+        <ModalPartido
+          partido={partidoGestionado}
+          acciones={gestion.acciones}
+          equipos={gestion.opciones.equipos}
+          entrenadores={gestion.opciones.entrenadores}
+          pabellones={gestion.opciones.pabellones}
+          onCerrar={() => setPartidoGestionado(null)}
+          onGuardado={() => {
+            setPartidoGestionado(null)
+            router.refresh()
+          }}
+        />
+      )}
     </div>
   )
 }

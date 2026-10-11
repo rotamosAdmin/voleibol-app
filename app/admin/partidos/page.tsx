@@ -1,12 +1,23 @@
 import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
 import PartidosExplorer from '@/components/partidos/PartidosExplorer'
+import NuevoPartido from '@/components/partidos/NuevoPartido'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { exigirPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
+import { obtenerOpcionesGestionPartidos } from '@/lib/partidos/obtenerOpcionesGestionPartidos'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { actualizarPartido, cambiarEstadoPartido, comprobarConflictoHorarioPartido, crearPartido } from '@/app/admin/temporadas/actions'
+import type { AccionesGestionPartidos } from '@/lib/partidos/gestionPartidos'
+
+const ACCIONES_GESTION: AccionesGestionPartidos = {
+  crear: crearPartido,
+  actualizar: actualizarPartido,
+  cambiarEstado: cambiarEstadoPartido,
+  comprobarConflicto: comprobarConflictoHorarioPartido,
+}
 
 type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string }
 
@@ -14,12 +25,15 @@ type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jorn
  * Pantalla de Partidos de Administración (feature #632): todos los partidos
  * del club de la semana (por defecto), del mes o de la temporada activa.
  * Destino del "Ver todos" de "Próximos partidos" del Resumen. Solo admin y
- * director técnico (`gestionarDeportivo`). Se consulta, no se edita: crear o
- * cambiar un partido sigue en la ficha de la temporada (`PartidosDeTemporada`).
+ * director técnico (`gestionarDeportivo`).
  *
  * Feature #704: misma vista que la del entrenador (mockup
  * `public/Mocks/matches/Partidos_Entrenador_Desktop.png`) con todos los
  * equipos, más las pestañas Partidos / Clasificación (`./clasificacion`).
+ *
+ * Feature #755: aquí se crean («+ Nuevo partido»), editan y cambian de
+ * estado («Gestionar partido» en el detalle) los partidos, antes en la ficha
+ * de la temporada — en los equipos de la temporada activa y abierta.
  */
 export default async function PaginaPartidos({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const { usuarioId } = await exigirPermiso('gestionarDeportivo')
@@ -28,12 +42,13 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
   const intervalo = resolverIntervaloPartidos(sp.intervalo, sp.inicio, hoy)
 
-  const [{ partidos, equipos, entrenadores, temporada, error }, clasificacion] = await Promise.all([
+  const [{ partidos, equipos, entrenadores, temporada, error }, clasificacion, opcionesGestion] = await Promise.all([
     obtenerPartidosAdmin(
       usuarioId,
       intervalo.intervalo === 'temporada' ? 'temporada' : { desde: intervalo.inicio, hasta: intervalo.fin }
     ),
     obtenerClasificacionesPartidos(usuarioId, null),
+    obtenerOpcionesGestionPartidos(usuarioId),
   ])
 
   // Feature #636: solo "local"/"visitante"; cualquier otro valor, todos.
@@ -45,6 +60,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         base="/admin/partidos"
         subtitulo="Todos los partidos del club y la clasificación"
         icono={<VolleyballIcon size={40} className="text-club" />}
+        acciones={<NuevoPartido acciones={ACCIONES_GESTION} opciones={opcionesGestion} />}
       />
 
       {error && <p className="font-body text-sm text-danger">No se han podido cargar los partidos: {error}</p>}
@@ -55,6 +71,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         key={intervalo.intervalo === 'temporada' ? 'temporada' : `${intervalo.intervalo}-${intervalo.inicio}`}
         modo="admin"
         actualizarResultado={actualizarResultadoPartidoAction}
+        gestion={{ acciones: ACCIONES_GESTION, opciones: opcionesGestion }}
         ruta="/admin/partidos"
         partidos={partidos}
         equipos={equipos}

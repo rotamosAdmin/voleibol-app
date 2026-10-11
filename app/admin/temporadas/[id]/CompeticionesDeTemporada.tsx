@@ -14,7 +14,7 @@ import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import ModalCompeticion from './ModalCompeticion'
-import type { EquipoOpcion } from './PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 
 export type CompeticionRow = {
   id: string
@@ -89,8 +89,9 @@ type CompeticionesDeTemporadaProps = {
 
 /**
  * Sección "Competiciones" de la ficha de temporada (issue #359, Fase A del
- * análisis #356) — mismo patrón que "Partidos" (`PartidosDeTemporada.tsx`,
- * issue #346): `InfoBlock` con alta vía `Modal` + `FilterBar` + `DataTable`.
+ * análisis #356) — mismo patrón que tenía "Partidos" (issue #346, que la
+ * feature #755 llevó al módulo Partidos): `InfoBlock` con alta vía `Modal` +
+ * `FilterBar` + `DataTable`.
  * Sin ruta ni entrada de menú propia, sin mockup (la issue no lo pide).
  */
 export default function CompeticionesDeTemporada({ temporadaId, competiciones, clasificaciones, equipos, proveedores, catalogo, temporadaCerrada }: CompeticionesDeTemporadaProps) {

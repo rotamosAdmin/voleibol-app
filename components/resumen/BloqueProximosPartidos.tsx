@@ -23,9 +23,10 @@ type BloqueProximosPartidosProps = {
  * en el componente: solo pinta lo que le llega — `obtenerProximosPartidos`
  * ya acota a los dos siguientes.
  *
- * Cada fila enlaza a `/admin/temporadas/{temporadaId}` (issue #385): ahí
- * vive "Gestión del partido" (`PartidosDeTemporada`/`ModalPartido`), sin
- * auto-abrir el modal — decisión explícita del usuario. Sin `ChevronRight`:
+ * Cada fila enlaza a la semana del partido en el módulo Partidos
+ * (`/admin/partidos?inicio={fecha}`, feature #755; antes, issue #385, a la
+ * ficha de la temporada): ahí vive "Gestionar partido" (`ModalPartido`),
+ * sin auto-abrir el detalle — decisión explícita del usuario. Sin `ChevronRight`:
  * el mockup no lo muestra en esta fila (a diferencia de
  * `BloqueOperacionesPendientes`).
  */
@@ -62,7 +63,7 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
           {partidos.map((partido) => (
             <a
               key={partido.id}
-              href={`/admin/temporadas/${partido.temporadaId}`}
+              href={`/admin/partidos?inicio=${partido.fecha}`}
               className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 hover:bg-marfil"
             >
               <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-line px-1 py-1 font-body text-xs leading-tight">

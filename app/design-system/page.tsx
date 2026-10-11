@@ -894,8 +894,8 @@ export default function PaginaDesignSystem() {
             <BloqueProximosPartidos
               hrefVerTodos="#"
               partidos={[
-                { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado', temporadaId: 'demo' },
-                { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads', temporadaId: 'demo' },
+                { id: '1', diaSemanaCorta: 'SÁB', diaNumero: '27', mesCorto: 'SEP', hora: '18:00', equipoNombre: 'Cadete Negro', rival: 'Leganés', instalacion: 'Príncipe de Asturias', tipoLiga: 'federado', fecha: '2026-10-17' },
+                { id: '2', diaSemanaCorta: 'DOM', diaNumero: '28', mesCorto: 'SEP', hora: '12:30', equipoNombre: 'Juvenil Verde', rival: 'Torrejón', instalacion: 'Kike Blas', tipoLiga: 'ads', fecha: '2026-10-17' },
               ]}
             />
           </div>

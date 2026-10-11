@@ -108,7 +108,10 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
         respuestaActual: null,
         convocatoria: null,
         resultadoSincronizable: false,
+        // Feature #755: los datos de «Gestionar partido» son solo de Admin.
+        edicion: undefined,
       })
+      expect(publico).not.toHaveProperty('edicion')
     }
     expect(deAdmin.find((p) => p.id === finalizado)!.entrenadorNombre).toBeTruthy()
   })

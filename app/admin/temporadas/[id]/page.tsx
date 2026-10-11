@@ -12,14 +12,13 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
 import EditarTemporada from './EditarTemporada'
 import CerrarTemporada from './CerrarTemporada'
-import PartidosDeTemporada, { type PartidoRow, type EquipoOpcion, type EntrenadorOpcion, type PabellonOpcion } from './PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import CompeticionesDeTemporada, {
   type CompeticionRow,
   type ProveedorOpcion,
   type CatalogoOpcion,
   type ClasificacionRow,
 } from './CompeticionesDeTemporada'
-import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 
 function formatoFechaSolo(fechaISO: string): string {
   const [anio, mes, dia] = fechaISO.split('-')
@@ -37,10 +36,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     equipos,
     totalDeportistas,
     totalEntrenadores,
-    partidos,
     equipoOpciones,
-    entrenadores,
-    pabellones,
     competiciones,
     clasificaciones,
     proveedores,
@@ -51,10 +47,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       equipos: [] as EquipoDeTemporada[],
       totalDeportistas: 0,
       totalEntrenadores: 0,
-      partidos: [] as PartidoRow[],
       equipoOpciones: [] as EquipoOpcion[],
-      entrenadores: [] as EntrenadorOpcion[],
-      pabellones: [] as PabellonOpcion[],
       competiciones: [] as CompeticionRow[],
       clasificaciones: [] as ClasificacionRow[],
       proveedores: [] as ProveedorOpcion[],
@@ -97,78 +90,6 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
            select entrenador_secundario_id as entrenador_id from equipos where temporada_id = $1 and entrenador_secundario_id is not null
          ) entrenadores`,
       [id]
-    )
-
-    const { rows: partidosRows } = await client.query<{
-      id: string
-      rival: string
-      entrenador_id: string | null
-      es_local: boolean
-      lugar: string | null
-      direccion: string | null
-      jornada: string | null
-      competicion: string | null
-      estado: string
-      equipo_id: string
-      fecha_hora: string
-      fecha_por_confirmar: boolean
-      cancha_id: string | null
-      equipo_nombre: string
-      cancha_nombre: string | null
-      pabellon_nombre: string | null
-      entrenador_nombre: string | null
-    }>(
-      `select
-         p.id, p.rival, p.entrenador_id, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado,
-         p.fecha_por_confirmar,
-         e.equipo_id, e.fecha_hora, e.cancha_id,
-         eq.nombre as equipo_nombre,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
-         perp.nombre as entrenador_nombre
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
-       left join usuarios pe on pe.id = p.entrenador_id
-       left join personas perp on perp.id = pe.persona_id
-      where eq.temporada_id = $1
-      order by e.fecha_hora desc`,
-      [id]
-    )
-    const partidos: PartidoRow[] = partidosRows.map((p) => ({
-      id: p.id,
-      equipoId: p.equipo_id,
-      equipoNombre: p.equipo_nombre,
-      rival: p.rival,
-      fechaHora: p.fecha_hora,
-      fechaPorConfirmar: p.fecha_por_confirmar,
-      esLocal: p.es_local,
-      canchaId: p.cancha_id,
-      canchaNombre: p.cancha_nombre,
-      pabellonNombre: p.pabellon_nombre,
-      lugar: p.lugar,
-      direccion: p.direccion,
-      jornada: p.jornada,
-      competicion: p.competicion,
-      entrenadorId: p.entrenador_id,
-      entrenadorNombre: p.entrenador_nombre,
-      estado: p.estado,
-    }))
-
-    const { rows: entrenadoresListaRows } = await client.query<EntrenadorOpcion>(
-      `select u.id, p.nombre
-         from usuarios u
-         join personas p on p.id = u.persona_id
-         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
-        where u.activo = true
-        order by p.nombre`
-    )
-
-    const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string }>('select id, nombre from pabellones order by nombre')
-    const { rows: canchasRows } = await client.query<{ id: string; nombre: string; pabellon_id: string }>('select id, nombre, pabellon_id from canchas')
-    const pabellones: PabellonOpcion[] = ordenarPabellonesConCanchas(
-      pabellonesRows.map((p) => ({ ...p, canchas: canchasRows.filter((c) => c.pabellon_id === p.id) }))
     )
 
     const { rows: competicionesRows } = await client.query<{
@@ -288,10 +209,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
       equipos,
       totalDeportistas: deportistasRows[0]?.total ?? 0,
       totalEntrenadores: entrenadoresRows[0]?.total ?? 0,
-      partidos,
       equipoOpciones,
-      entrenadores: entrenadoresListaRows,
-      pabellones,
       competiciones,
       clasificaciones,
       proveedores,
@@ -368,14 +286,6 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
           <EquiposDeTemporada equipos={equipos} temporadaId={temporada.id} />
         )}
       </InfoBlock>
-
-      <PartidosDeTemporada
-        partidos={partidos}
-        equipos={equipoOpciones}
-        entrenadores={entrenadores}
-        pabellones={pabellones}
-        temporadaCerrada={temporada.cerrada}
-      />
 
       <CompeticionesDeTemporada
         temporadaId={temporada.id}

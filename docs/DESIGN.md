@@ -955,6 +955,19 @@ aquella composición. Lo que conserva Admin de la #632 y la #636:
 * el detalle de un partido pendiente en el modal de Deportista, como en
   "Hoy en el club" (#615).
 
+Feature #755 (sin mockup propio: se reutilizan el formulario y el modal de
+siempre, sin rediseñarlos):
+
+* «+ Nuevo partido» a la derecha del título (`CabeceraPartidos` con
+  `acciones` → `NuevoPartido`), el mismo `PrimaryButton tono="accion"` con
+  "+" que el alta de `AdminPageHeader`. Abre `FormularioPartido` en un
+  `Modal`. Solo en la pestaña Partidos, y solo con equipos en la temporada
+  activa y abierta.
+* «Gestionar partido» (`SecondaryButton`, a la derecha, tras un `hr`) en el
+  `pie` del detalle de un partido, pendiente (`DetalleProximoPartidoModal`)
+  o disputado (`DetallePartidoJugadoModal`, que gana la prop `pie`). Cierra
+  el detalle y abre `ModalPartido`: nunca dos modales a la vez.
+
 En el sidebar y en "Más" se identifica con `VolleyballIcon`, el mismo
 balón de "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
 
@@ -1663,10 +1676,10 @@ entre las entradas no canceladas), en vez de lanzar consultas propias.
   partidos del club (sin filtrar por equipo), excluyendo `estado =
   'cancelado'` — `obtenerProximosPartidos` (`lib/resumen/`) ya acota el
   límite, el componente no filtra nada por su cuenta. Integrado en
-  `app/admin/page.tsx` (issue #385): cada fila enlaza además a
-  `/admin/temporadas/{temporadaId}` (equipo del partido) — ahí vive
-  "Gestión del partido" (`PartidosDeTemporada`/`ModalPartido`), sin
-  auto-abrir el modal, decisión explícita del usuario. Sin `ChevronRight`
+  `app/admin/page.tsx` (issue #385): cada fila enlaza además a la semana
+  del partido en `/admin/partidos?inicio=<día>` (feature #755; antes a la
+  ficha de su temporada) — ahí vive "Gestionar partido" (`ModalPartido`),
+  sin auto-abrir el detalle, decisión explícita del usuario. Sin `ChevronRight`
   en la fila (a diferencia de `BloqueOperacionesPendientes`), el mockup no
   lo muestra ahí.
 * public/components/resumenSemanal.png (`BloqueResumenSemanal`, issue #383):

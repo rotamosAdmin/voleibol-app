@@ -8,12 +8,14 @@ import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { entrenadorTrasCambiarEquipo, principalDelEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import { crearPartido, comprobarConflictoHorarioPartido, type DatosPartido } from '../actions'
-import type { EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from './PartidosDeTemporada'
+import type { DatosPartido } from '@/app/admin/temporadas/actions'
+import type { AccionesGestionPartidos, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from '@/lib/partidos/gestionPartidos'
 
 const SIN_ENTRENADOR = ''
 
 type FormularioPartidoProps = {
+  /** Feature #755: por props, ver `AccionesGestionPartidos`. */
+  acciones: Pick<AccionesGestionPartidos, 'crear' | 'comprobarConflicto'>
   equipos: EquipoOpcion[]
   entrenadores: EntrenadorOpcion[]
   pabellones: PabellonOpcion[]
@@ -25,8 +27,10 @@ type FormularioPartidoProps = {
  * fecha/hora, local/visitante (pabellón+cancha o lugar libre), jornada,
  * competición, entrenador. Sin campos de balones: esos son operativos del
  * día del partido (#347, entrenador), no de esta alta administrativa.
+ * Feature #755: se abre desde «Nuevo partido» del módulo Partidos de
+ * Administración (antes, desde la ficha de la temporada).
  */
-export default function FormularioPartido({ equipos, entrenadores, pabellones, onCreado }: FormularioPartidoProps) {
+export default function FormularioPartido({ acciones, equipos, entrenadores, pabellones, onCreado }: FormularioPartidoProps) {
   const [equipoId, setEquipoId] = useState(equipos[0]?.id ?? '')
   const [rival, setRival] = useState('')
   const [fecha, setFecha] = useState('')
@@ -70,7 +74,7 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
     // app/entrenador/puntual/page.tsx): un partido de visitante no tiene
     // cancha propia del club, así que no hay nada que comprobar.
     if (esLocal) {
-      const resultadoConflicto = await comprobarConflictoHorarioPartido(
+      const resultadoConflicto = await acciones.comprobarConflicto(
         canchaId,
         construirFechaHora(fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
@@ -114,7 +118,7 @@ export default function FormularioPartido({ equipos, entrenadores, pabellones, o
       entrenadorId: entrenadorId || null,
     }
 
-    const resultado = await crearPartido(datos)
+    const resultado = await acciones.crear(datos)
     setGuardando(false)
 
     if (!resultado.ok) {
