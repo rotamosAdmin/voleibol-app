@@ -59,8 +59,8 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
     esSincronizado && partido.rivalClubIdExterno ? urlEscudo(partido.proveedorCode!, partido.rivalClubIdExterno) : null
 
   return (
-    <Modal onCerrar={onCerrar}>
-      <div className="flex items-start gap-3">
+    <Modal onCerrar={onCerrar} conCerrar>
+      <div className="flex items-start gap-3 pr-8">
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
           <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
           <span className="font-display text-xl font-bold text-ink">{dia}</span>

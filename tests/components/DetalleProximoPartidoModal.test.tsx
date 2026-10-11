@@ -122,6 +122,17 @@ describe('DetalleProximoPartidoModal', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('la "X" de la esquina (feature #741) cierra con el mismo aviso de respuesta sin guardar', () => {
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    const onCerrar = vi.fn()
+    render(<DetalleProximoPartidoModal partido={PARTIDO} estadoInicial="rechazado" onCerrar={onCerrar} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
+
+    expect(confirm).toHaveBeenCalled()
+    expect(onCerrar).not.toHaveBeenCalled()
+  })
+
   it('con sinAsistencia (vista Entrenador/Admin) nunca pregunta al cerrar', () => {
     vi.stubGlobal('confirm', vi.fn(() => false))
     const onCerrar = vi.fn()

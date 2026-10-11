@@ -38,6 +38,8 @@ type CabeceraDetallePartidoProps = {
   estadoBadge?: ReactNode
   /** Feature #587: oculta "Ver en Google Maps" (p. ej. partido cancelado en la vista del entrenador, mismo criterio que la issue #534). */
   sinComoLlegar?: boolean
+  /** Feature #741: hueco a la derecha de la primera fila para la `X` de `Modal` (`conCerrar`). */
+  huecoCerrar?: boolean
 }
 
 /**
@@ -49,7 +51,7 @@ type CabeceraDetallePartidoProps = {
  * Ver en `DetalleProximoPartidoModal` el porqué del badge de tipo, los
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
-export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar }: CabeceraDetallePartidoProps) {
+export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar }: CabeceraDetallePartidoProps) {
   const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
   const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
 
@@ -90,7 +92,7 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
 
   return (
     <>
-      <div className="flex items-start gap-3">
+      <div className={`flex items-start gap-3 ${huecoCerrar ? 'pr-8' : ''}`}>
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
           <span className="text-[10px] font-semibold text-text-secondary">{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
           <span className="font-display text-xl font-bold text-ink">{porConfirmar ? '—' : dia}</span>

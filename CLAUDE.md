@@ -284,6 +284,14 @@ escribir `/api/escudos/...` a mano; y `ModalElegirEquipos`
 (`components/webPublica/`, todo el club o unos equipos, recordado en el
 navegador).
 
+Y, desde la feature #741 (filtros de Partidos en móvil):
+`FiltrosPartidosMovil` (`components/partidos/`, barra "Filtros (n)" y
+panel con "Aplicar", en lugar de la `FilterBar` por debajo de `md`); las
+props `posicion="superior"` y `cabecera` de `Modal`, `fluido` de
+`WeekSelector` (`campo` que encoge en media columna) y
+`CLASE_SELECT_FILTRO_BLOQUE` de `FilterBar`; y la prop `conCerrar` de
+`Modal` (`X` en la esquina, en los detalles de partido).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -49,9 +49,13 @@ export function resolverIntervaloPartidos(intervalo: string | undefined, inicio:
   return { intervalo: 'mes', inicio: dia1, fin: sumarDias(siguiente, -1), inicioAnterior: sumarMeses(dia1, -1), inicioSiguiente: siguiente }
 }
 
-/** Texto del selector `‹ Hoy ›`: "5 oct – 11 oct" (semana) u "octubre de 2026" (mes). */
-export function textoIntervaloPartidos(intervalo: Extract<IntervaloResuelto, { inicio: string }>): string {
+/**
+ * Texto del selector `‹ Hoy ›`: "5 oct – 11 oct" (semana) u "octubre de 2026"
+ * (mes). `corto` (feature #741, panel de filtros en móvil, en media
+ * columna): el mes como "oct 2026".
+ */
+export function textoIntervaloPartidos(intervalo: Extract<IntervaloResuelto, { inicio: string }>, corto = false): string {
   const fecha = (iso: string, opciones: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', opciones)
-  if (intervalo.intervalo === 'mes') return fecha(intervalo.inicio, { month: 'long', year: 'numeric' })
+  if (intervalo.intervalo === 'mes') return fecha(intervalo.inicio, { month: corto ? 'short' : 'long', year: 'numeric' })
   return `${fecha(intervalo.inicio, { day: 'numeric', month: 'short' })} – ${fecha(intervalo.fin, { day: 'numeric', month: 'short' })}`
 }
