@@ -198,9 +198,9 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   const contenido = (
     <>
       <div className="flex w-10 shrink-0 flex-col items-center pt-0.5 font-body text-xs leading-tight">
-        {/* Feature #689: sin fecha real, la columna de fecha queda en blanco ("—"). */}
-        <span className="text-text-secondary">{partido.fechaPorConfirmar ? <>&nbsp;</> : diaSemana}</span>
-        <span className="text-base font-bold text-ink">{partido.fechaPorConfirmar ? '—' : diaNumero}</span>
+        {/* Feature #743: sin programar, la fecha de su jornada (la hora dice "por confirmar"). */}
+        <span className="text-text-secondary">{diaSemana}</span>
+        <span className="text-base font-bold text-ink">{diaNumero}</span>
       </div>
 
       <span

@@ -116,9 +116,9 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
     <div className="flex flex-wrap items-stretch gap-x-2 hover:bg-marfil lg:flex-nowrap">
       <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 basis-full items-center gap-3 py-3 text-left lg:basis-auto lg:gap-4">
         <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-club/10 py-1.5 font-body text-xs leading-tight text-club">
-          <span>{porConfirmar ? <>&nbsp;</> : diaSemana}</span>
-          <span className="font-display text-xl font-bold">{porConfirmar ? '—' : diaNumero}</span>
-          <span>{porConfirmar ? <>&nbsp;</> : mes}</span>
+          <span>{diaSemana}</span>
+          <span className="font-display text-xl font-bold">{diaNumero}</span>
+          <span>{mes}</span>
         </div>
 
         <div className="min-w-0 flex-1">

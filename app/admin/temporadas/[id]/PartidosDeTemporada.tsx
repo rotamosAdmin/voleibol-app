@@ -38,9 +38,15 @@ export type PartidoRow = {
   estado: string
 }
 
-/** Fecha y hora del partido, o "Fecha y hora por confirmar" si la federación aún no lo ha programado (feature #689). */
+/**
+ * Fecha y hora del partido. Si la federación aún no lo ha programado
+ * (feature #689), la fecha de su jornada y "Fecha y hora por confirmar"
+ * (feature #743).
+ */
 export function fechaTexto(partido: Pick<PartidoRow, 'fechaHora' | 'fechaPorConfirmar'>): string {
-  return partido.fechaPorConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : formatoFecha(partido.fechaHora)
+  if (!partido.fechaPorConfirmar) return formatoFecha(partido.fechaHora)
+  const fecha = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(partido.fechaHora))
+  return `${fecha} · ${TEXTO_FECHA_POR_CONFIRMAR}`
 }
 
 export type EquipoOpcion = { id: string; nombre: string; entrenadorPrincipalId: string | null }

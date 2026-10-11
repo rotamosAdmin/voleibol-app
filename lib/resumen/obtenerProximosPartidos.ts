@@ -62,11 +62,12 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
 
   const partidos: ProximoPartido[] = datos.filas.map((p: any) => {
     const fecha = new Date(p.fecha_hora)
-    // Feature #689: sin fecha real, la caja de fecha queda en blanco ("—").
+    // Feature #689/#743: sin programar, la caja muestra la fecha de su
+    // jornada y la hora es "Fecha y hora por confirmar".
     const porConfirmar: boolean = p.fecha_por_confirmar
-    const diaSemanaCorta = porConfirmar ? '\u00a0' : fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-    const diaNumero = porConfirmar ? '—' : fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-    const mesCorto = porConfirmar ? '\u00a0' : fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const diaSemanaCorta = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
+    const mesCorto = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
     const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
     const instalacion = textoLugarPartido({

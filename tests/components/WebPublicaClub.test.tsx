@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import WebPublicaClub from '@/components/webPublica/WebPublicaClub'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from '@/lib/webPublica/formato'
 import { claveSeleccionEquipos, leerSeleccionEquipos } from '@/lib/webPublica/seleccionEquipos'
@@ -97,6 +97,16 @@ describe('WebPublicaClub', () => {
     expect(await screen.findByText('Actualizado el 10/10/2026 a las 18:05')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith('datos.json', { cache: 'no-cache' })
     expect(document.title).toBe('Club Voleibol Collado Villalba · Partidos')
+  })
+
+  it('bajo "Actualizado el …", el logo de Rotamos con enlace de correo, sin "Powered by" (feature #743)', async () => {
+    window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+    render(<WebPublicaClub slug={SLUG} pagina="clasificacion" />)
+
+    const enlace = await screen.findByRole('link', { name: 'Rotamos' })
+    expect(screen.queryByText(/Powered by/)).not.toBeInTheDocument()
+    expect(enlace).toHaveAttribute('href', 'mailto:rotamos.sin.falta@gmail.com')
+    expect(within(enlace).getByRole('img', { name: 'Rotamos' }).getAttribute('src')).toMatch(/Rotamos_logo_pie.png/)
   })
 
   it('la primera vez pregunta; con "Todo el club" ve todos los equipos y no vuelve a preguntar', async () => {

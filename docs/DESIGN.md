@@ -1008,6 +1008,9 @@ el club. De arriba abajo:
     izquierda y `PrimaryButton` `Funnel` + "Aplicar" a la derecha;
   * los cambios son provisionales hasta "Aplicar" (un intervalo nuevo se
     carga como en escritorio); `X`, Escape o pulsar fuera los descartan.
+  * barra y panel son `BarraFiltrosMovil`/`PanelFiltrosMovil`
+    (`components/ui/`, extraídos en la feature #743 para reutilizarlos en
+    la pestaña Clasificación).
     "Limpiar filtros" deja Semana, la semana actual y todo en "Todos" (en
     escritorio sigue sin haberlo, decisión de la #704; aquí lo pide el
     mockup).
@@ -1070,7 +1073,13 @@ el club. De arriba abajo:
     tarjeta es `sticky` y la lista hace scroll a partir de 32rem;
   * a la derecha, una tarjeta por competición marcada con la
     clasificación completa (`TablaClasificacionCompacta`), a dos columnas
-    desde `2xl`.
+    desde `2xl`;
+  * en móvil (`<768px`, feature #743), en vez de la tarjeta "Equipos", la
+    barra plegada de los filtros de Partidos (`BarraFiltrosMovil`):
+    `Funnel` + "Equipos (n de m)" + `ChevronDown`. Abre la misma tarjeta
+    en un `PanelFiltrosMovil` titulado "Equipos", solo con "Aplicar" al
+    pie ("Todos · Ninguno" ya hace de "Limpiar filtros"); la selección es
+    provisional hasta "Aplicar".
 
 ## Web pública de partidos (feature #728)
 
@@ -1082,7 +1091,10 @@ app, sin variantes visuales nuevas:
   * cabecera con nombre y escudo del club;
   * en `acciones`, el botón "Cambiar equipos" (`Users`, texto oculto en
     móvil);
-  * en `pie`, "Actualizado el dd/mm/aaaa a las hh:mm" (hora de Madrid).
+  * en `pie`, "Actualizado el dd/mm/aaaa a las hh:mm" (hora de Madrid) y,
+    debajo, solo el logo de Rotamos, sin texto (40 px de alto,
+    `PoweredByRotamos`, feature #743), enlazado a
+    `mailto:rotamos.sin.falta@gmail.com`.
 * Colores: los de Ajustes › Apariencia, inyectados con `cssPaleta`. Hasta
   cargar `datos.json` solo se ve "Cargando…" sobre marfil, sin cabecera,
   para que no aparezcan un instante los colores por defecto.

@@ -239,10 +239,10 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
       className="flex w-full items-center gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil"
     >
       <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-club/10 px-1 py-1 font-body text-xs leading-tight">
-        {/* Feature #689: sin fecha real, la caja de fecha queda en blanco ("—"). */}
-        <span className="text-club">{partido.fechaPorConfirmar ? <>&nbsp;</> : diaSemana}</span>
-        <span className="text-base font-bold text-club">{partido.fechaPorConfirmar ? '—' : diaNumero}</span>
-        <span className="text-club">{partido.fechaPorConfirmar ? <>&nbsp;</> : mes}</span>
+        {/* Feature #743: sin programar, la fecha de su jornada (la hora dice "por confirmar"). */}
+        <span className="text-club">{diaSemana}</span>
+        <span className="text-base font-bold text-club">{diaNumero}</span>
+        <span className="text-club">{mes}</span>
       </div>
 
       <div className="min-w-0 flex-1">

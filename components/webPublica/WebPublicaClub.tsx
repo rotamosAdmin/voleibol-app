@@ -13,6 +13,7 @@ import { FICHERO_DATOS_WEB_PUBLICA, esDatosWebPublicaValidos, type DatosWebPubli
 import { guardarSeleccionEquipos, idsVisibles, leerSeleccionEquipos, type SeleccionEquipos } from '@/lib/webPublica/seleccionEquipos'
 import ModalElegirEquipos from './ModalElegirEquipos'
 import PartidosWebPublica from './PartidosWebPublica'
+import PoweredByRotamos from './PoweredByRotamos'
 
 type WebPublicaClubProps = {
   slug: string
@@ -141,7 +142,12 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
             <span className="hidden sm:inline">Cambiar equipos</span>
           </button>
         }
-        pie={<p className="font-body text-xs text-text-secondary">{textoActualizado(datos.generadoEn)}</p>}
+        pie={
+          <div className="flex flex-col items-center gap-2">
+            <p className="font-body text-xs text-text-secondary">{textoActualizado(datos.generadoEn)}</p>
+            <PoweredByRotamos />
+          </div>
+        }
       >
         <div className="flex flex-col gap-6">
           <CabeceraPartidos

@@ -1,9 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, ChevronDown, Funnel, RotateCcw, X } from 'lucide-react'
-import Modal from '@/components/ui/Modal'
-import PrimaryButton from '@/components/ui/PrimaryButton'
+import { CalendarDays, RotateCcw } from 'lucide-react'
+import PanelFiltrosMovil, { BarraFiltrosMovil } from '@/components/ui/PanelFiltrosMovil'
 import WeekSelector from '@/components/ui/WeekSelector'
 import { CampoFilterBar, CLASE_SELECT_FILTRO_BLOQUE } from '@/components/ui/FilterBar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -37,6 +36,8 @@ type FiltrosPartidosMovilProps = {
  * anclado arriba. Lo que se cambia en el panel es provisional hasta
  * "Aplicar"; cerrarlo lo descarta. La semana o el mes provisionales se
  * calculan aquí con `resolverIntervaloPartidos`, igual que la web pública.
+ * Barra y panel son `BarraFiltrosMovil`/`PanelFiltrosMovil` (feature #743,
+ * compartidos con la pestaña Clasificación).
  */
 export default function FiltrosPartidosMovil({
   opcionesIntervalo,
@@ -77,37 +78,20 @@ export default function FiltrosPartidosMovil({
 
   return (
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={abrir}
-        aria-haspopup="dialog"
-        className="flex h-12 w-full items-center gap-3 rounded-lg bg-club/5 px-4 font-body text-[15px] font-medium text-club"
-      >
-        <Funnel size={20} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-        Filtros ({activos})
-        <ChevronDown size={20} strokeWidth={1.75} className="ml-auto shrink-0 text-ink" aria-hidden="true" />
-      </button>
+      <BarraFiltrosMovil texto={`Filtros (${activos})`} onAbrir={abrir} />
 
       {resultados !== undefined && <p className="font-body text-sm text-text-secondary">{resultados} resultados</p>}
 
       {borrador && intervaloBorrador && (
-        <Modal
+        <PanelFiltrosMovil
           titulo="Filtros"
           onCerrar={cerrar}
-          posicion="superior"
-          cabecera={
-            <div className="mb-4 flex items-center gap-3">
-              <Funnel size={24} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-              <h2 className="font-body text-lg font-bold text-ink">Filtros</h2>
-              <button
-                type="button"
-                onClick={cerrar}
-                aria-label="Cerrar"
-                className="-mr-2 ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-marfil"
-              >
-                <X size={24} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
+          onAplicar={aplicar}
+          accionSecundaria={
+            <button type="button" onClick={limpiar} className="flex h-11 items-center gap-2 font-body text-[15px] font-medium text-club hover:underline">
+              <RotateCcw size={20} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              Limpiar filtros
+            </button>
           }
         >
           {/* Columna derecha más ancha, como en el mockup: el rango de la semana cabe sin truncar desde 360 px. */}
@@ -169,18 +153,7 @@ export default function FiltrosPartidosMovil({
                 </CampoFilterBar>
               ))}
           </div>
-
-          <div className="mt-5 flex items-center justify-between gap-4">
-            <button type="button" onClick={limpiar} className="flex h-11 items-center gap-2 font-body text-[15px] font-medium text-club hover:underline">
-              <RotateCcw size={20} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-              Limpiar filtros
-            </button>
-            <PrimaryButton type="button" onClick={aplicar} className="flex min-w-[9rem] items-center justify-center gap-2">
-              <Funnel size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-              Aplicar
-            </PrimaryButton>
-          </div>
-        </Modal>
+        </PanelFiltrosMovil>
       )}
     </div>
   )
