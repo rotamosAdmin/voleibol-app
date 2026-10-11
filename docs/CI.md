@@ -207,7 +207,10 @@ GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
   (`web_publica_escudos`, techdebt #738), nunca de la federación, y solo se
   copian los que no estén ya en la web publicada. Se
   ejecuta siempre: cada hora de sábado 07:00 a domingo 23:00 de Madrid, cada
-  12 horas el resto de la semana, y a mano.
+  12 horas el resto de la semana, y a mano. Los cron van en el minuto 23, no
+  en el 0 (bugfix #766): GitHub no garantiza `schedule` y al inicio de cada
+  hora descartaba la mayoría de ejecuciones; puede seguir retrasándolas unos
+  minutos.
 - **Estructura** (`npm run build:web-publica -- <salida>`: `next build` con
   `WEB_PUBLICA=1` — `output: 'export'`, solo las páginas `*.publica.tsx` — y
   `scripts/web-publica/empaquetar.mjs`): en la ejecución programada solo

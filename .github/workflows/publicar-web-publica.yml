@@ -27,10 +27,13 @@ on:
   schedule:
     # En UTC (GitHub no admite zona horaria): cada hora de sábado 07:00 a
     # domingo 23:00 de Madrid (CEST/CET, de ahí el margen de una hora) y
-    # cada 12 horas el resto de la semana. GitHub suele retrasarlos 5-15 min.
-    - cron: '0 5-23 * * 6'
-    - cron: '0 0-22 * * 0'
-    - cron: '0 6,18 * * 1-5'
+    # cada 12 horas el resto de la semana. En el minuto 23, no en el 0
+    # (bugfix #766): GitHub no garantiza `schedule` y, con la carga del
+    # inicio de cada hora, descartaba la mayoría (2 de ~15 un domingo).
+    # Aun así puede retrasarlos unos minutos.
+    - cron: '23 5-23 * * 6'
+    - cron: '23 0-22 * * 0'
+    - cron: '23 6,18 * * 1-5'
   workflow_dispatch:
     inputs:
       estructura:
