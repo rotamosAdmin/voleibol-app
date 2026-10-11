@@ -41,9 +41,10 @@ docs/CI.md).
 
 ### Alcance mixto
 
-Ejecutar:
+Ejecutar los tests relacionados con el cambio (ver §"Antes de hacer
+commit"):
 
-npm run test
+npm run test:cambios
 
 ### Fechas relativas al reloj real
 
@@ -64,14 +65,38 @@ esa fecha en el pasado.)
 
 ## Antes de hacer commit
 
-Siempre ejecutar la suite completa:
+Ejecutar los tests relacionados con el cambio (techdebt #746):
 
-npm run test
+git fetch
+npm run test:cambios
 
-Nunca sustituir esta comprobación por test:db o test:ui.
+`test:cambios` es `vitest run --changed origin/main`: en los dos proyectos
+(`componentes` e `integracion`), los tests que importan, directa o
+indirectamente, algún fichero cambiado respecto a `main` —incluidos los que
+aún no tienen commit— y los propios tests nuevos o modificados. Con
+`origin/main` desactualizado compara contra una base antigua y ejecuta de
+más (nunca de menos); de ahí el `git fetch`. Referencia (feature #743): 211
+tests en 29 s, frente a ~2.370 en ~4,5 min de la suite completa.
 
-En GitHub Actions la suite corre en cada PR que toque algo más que
-documentación. Tras el squash en `main` solo se repite si el código
+La suite completa (`npm run test`) en local solo hace falta cuando el
+análisis de imports no basta:
+
+- Cambios SQL (migraciones, `docs/schema.sql`, RLS, funciones): los tests
+  de integración hablan con la base de datos y no importan el `.sql`.
+- Cambios de configuración o infraestructura de tests: `package.json`,
+  `package-lock.json`, `vitest.config.*`, `tests/setup/**`,
+  `next.config.ts`, `tsconfig*.json`, `.env.*`.
+  Con `package.json` o `vitest.config.*` cambiados, el propio
+  `test:cambios` ya lanza la suite entera (`forceRerunTriggers` de Vitest;
+  comprobado en la #746).
+- Cambios en módulos muy compartidos (`lib/db/`, `lib/auth/`,
+  `components/ui/`, `layout/`): `--changed` arrastraría casi toda la suite
+  de todos modos.
+
+La comprobación definitiva es la suite completa que GitHub Actions lanza en
+cada PR que toque algo más que documentación: un fallo que `--changed` no
+detecte (p. ej. datos de prueba compartidos entre ficheros sin un import
+común) aparece ahí y se corrige en la misma rama. Tras el squash en `main` solo se repite si el código
 mergeado no es exactamente el que ya se probó en el PR (techdebt #734, ver
 `docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions").
 

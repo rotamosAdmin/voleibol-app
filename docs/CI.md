@@ -263,7 +263,10 @@ por PR: en el PR y otra vez tras el squash en `main`. A 10 de octubre de
 
 Ahora:
 
-- **PR**: suite completa, como siempre. El job de componentes sube el
+- **PR**: suite completa, como siempre. Es la comprobación definitiva:
+  en local, antes del commit, solo se ejecutan los tests relacionados con
+  el cambio (`npm run test:cambios`, techdebt #746, ver
+  `docs/TESTING.md` §"Antes de hacer commit"). El job de componentes sube el
   artefacto `arbol-probado` con el árbol (`HEAD^{tree}`) del commit
   probado, que en un PR es `refs/pull/<n>/merge` (el código tal como
   quedaría en `main`).

@@ -462,8 +462,19 @@ este mismo patrón.)
 ## Tests
 
 - Durante el desarrollo y las iteraciones, ejecuta únicamente la suite mínima relevante para el cambio.
-- Antes de realizar el commit, ejecuta la suite completa (`npm run test`).
-- Ejecuta la suite completa durante el desarrollo solo cuando sea necesaria para validar interacciones entre módulos o detectar regresiones que la suite específica no pueda cubrir.
+- Antes de realizar el commit, ejecuta solo los tests relacionados con el
+  cambio: `git fetch` y `npm run test:cambios` (`vitest run --changed
+  origin/main`: los tests que importan, directa o indirectamente, lo que
+  cambia respecto a `main`, incluidos los ficheros sin commit y los propios
+  tests nuevos o modificados). Techdebt #746.
+- Ejecuta la suite completa (`npm run test`) en local solo cuando el
+  análisis de imports no basta: cambios SQL (migraciones, `docs/schema.sql`,
+  RLS, funciones); cambios de configuración o infraestructura de tests
+  (`package.json`, `package-lock.json`, `vitest.config.*`, `tests/setup/**`,
+  `next.config.ts`, `tsconfig*.json`, `.env.*`); o cambios en módulos muy
+  compartidos (`lib/db/`, `lib/auth/`, `components/ui/`, `layout/`).
+- La comprobación definitiva es la suite completa que GitHub Actions lanza
+  en la PR: si falla allí, se corrige en la misma rama.
 - Evita ejecutar repetidamente la suite completa cuando una suite específica sea suficiente.
 - Consulta `docs/TESTING.md` para conocer la estrategia, comandos y convenciones de testing del proyecto.
 - Regla dura: **todo test que genere datos en base de datos debe borrarlos
