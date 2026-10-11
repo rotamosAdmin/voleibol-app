@@ -243,6 +243,19 @@ contenedor con opacidad, `transform` o `z-index` propio (p. ej. una
 semitransparente. No envolver un `Modal` en otro contenedor para
 posicionarlo.
 
+Prop `posicion="superior"` (feature #741, mockup
+`public/Mocks/matches/FiltroPartidos_Expanded_Mobile.png`): panel anclado
+arriba bajo la cabecera verde (72 px), a todo el ancho, con asa decorativa
+y sin oscurecer el fondo (así lo dibuja el mockup); sigue cerrando con
+Escape o al pulsar fuera. Prop `cabecera`: sustituye al rótulo de `titulo`
+(que sigue dando el nombre accesible), p. ej. icono + "Filtros" + `X`.
+Prop `conCerrar` (feature #741): botón `X` "Cerrar" (44 px, `text-ink`) en
+la esquina superior derecha del panel, para paneles altos en los que en
+móvil apenas queda fondo que pulsar. Quien lo usa deja `pr-8` en su primera
+fila. Primer uso: los detalles de partido (`DetallePartidoJugadoModal` y
+`DetalleProximoPartidoModal`, en móvil y escritorio); la `X` pasa por el
+mismo cierre que Escape o el fondo (con el aviso de respuesta sin guardar).
+
 ---
 
 # 7. Componentes Entrenador
@@ -977,6 +990,27 @@ el club. De arriba abajo:
   (Admin también Entrenador) y el contador. No hay búsqueda ni filtro de
   Estado, Competición o Temporada del mockup: la usuaria pidió estos
   filtros, y la temporada es siempre la activa.
+* **Móvil (`<768px`, feature #741, mockups
+  `public/Mocks/matches/FiltroPartidos_Collapsed_Mobile.png` y
+  `FiltroPartidos_Expanded_Mobile.png`)**: la `FilterBar` se sustituye por
+  `FiltrosPartidosMovil` (igual en Admin, Entrenador y web pública):
+  * barra plegada de 48 px a todo el ancho, fondo `bg-club/5` (el de las
+    pestañas), radio 8 px, sin borde: `Funnel` + "Filtros (n)" en
+    `text-club` y `ChevronDown` a la derecha. n = filtros distintos de
+    "Todos" (Periodo y semana no cuentan). Debajo, "N resultados";
+  * al pulsarla, `Modal posicion="superior"`: cabecera `Funnel` `text-club`
+    + "Filtros" (Inter, negrita) + `X` "Cerrar"; campos en 2 columnas
+    (`2fr | 3fr`, la de la semana más ancha para que el rango quepa desde
+    360 px) con la anatomía de `CampoFilterBar`: Periodo | Semana/Mes
+    (`WeekSelector variante="campo" fluido`, mes abreviado "oct 2026", sin
+    "Hoy") o Temporada, Equipo | Jornada, Sede | Entrenador (Admin);
+  * al pie, "Limpiar filtros" (`RotateCcw`, enlace `text-club`) a la
+    izquierda y `PrimaryButton` `Funnel` + "Aplicar" a la derecha;
+  * los cambios son provisionales hasta "Aplicar" (un intervalo nuevo se
+    carga como en escritorio); `X`, Escape o pulsar fuera los descartan.
+    "Limpiar filtros" deja Semana, la semana actual y todo en "Todos" (en
+    escritorio sigue sin haberlo, decisión de la #704; aquí lo pide el
+    mockup).
 * Dos columnas desde `xl` (`minmax(0,1fr)` + 26rem); en pantallas más
   estrechas se apilan.
   * **Izquierda:** tarjeta "Partidos" (`CalendarDays`). Contiene todos los
@@ -1200,7 +1234,9 @@ una fila aparte. Sin ella, la barra queda como siempre. Los controles de
 `inicio` se alinean por abajo con los filtros. Desde la feature #704,
 `CampoFilterBar` (rótulo + control, con `accion` opcional a la derecha del
 rótulo) y `CLASE_SELECT_FILTRO` se exportan para que esos controles tengan
-la misma anatomía que los filtros.
+la misma anatomía que los filtros. Desde la feature #741, también
+`CLASE_SELECT_FILTRO_BLOQUE` (la misma, a todo el ancho de su columna, sin
+ancho mínimo) para el panel de filtros de Partidos en móvil.
 
 ---
 

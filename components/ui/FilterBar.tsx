@@ -29,8 +29,12 @@ type FilterBarProps = {
  * ninguna pantalla todavía — no se añade sin un uso real.
  */
 /** Clase del `<select>` de cada filtro — exportada para controles propios de `inicio` (feature #704). */
-export const CLASE_SELECT_FILTRO =
-  'h-11 min-w-[160px] rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASE_SELECT_BASE = 'h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+
+export const CLASE_SELECT_FILTRO = `${CLASE_SELECT_BASE} min-w-[160px]`
+
+/** Misma anatomía a todo el ancho de su columna, sin ancho mínimo (feature #741, panel de filtros de Partidos en móvil). */
+export const CLASE_SELECT_FILTRO_BLOQUE = `${CLASE_SELECT_BASE} w-full min-w-0`
 
 /**
  * Rótulo + control de un filtro (feature #704, extraído de los selects de

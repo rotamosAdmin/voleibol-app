@@ -11,11 +11,13 @@ import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadra
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
-import type { IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { resolverIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import FilaPartidoModulo from './FilaPartidoModulo'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
+import FiltrosPartidosMovil, { type FiltrosPartidosAplicados } from './FiltrosPartidosMovil'
 
 const TODOS = 'todos'
 
@@ -100,6 +102,10 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  * detalle con el resultado (`DetallePartidoJugadoModal`); si no, el detalle
  * de un partido pendiente de cada rol (ver `modo`). "Actualizar resultado"
  * (Admin) usa la misma condición y Server Action que "Hoy en el club" (#620).
+ *
+ * En móvil (feature #741), en vez de la `FilterBar`, `FiltrosPartidosMovil`:
+ * barra plegada "Filtros (n)" con los mismos controles en un panel, que se
+ * aplican de una vez con "Aplicar".
  */
 export default function PartidosExplorer({
   modo,
@@ -136,11 +142,23 @@ export default function PartidosExplorer({
   }
 
   function cambiarFiltro(id: string, valor: string) {
-    const nuevos = { ...filtros, [id]: valor }
+    aplicarFiltros({ ...filtros, [id]: valor })
+  }
+
+  function aplicarFiltros(nuevos: Record<string, string>) {
     setFiltros(nuevos)
     setFilasVisibles(FILAS_POR_TANDA)
     const inicio = new URLSearchParams(window.location.search).get('inicio')
     window.history.replaceState(null, '', href({ inicio }, nuevos))
+  }
+
+  /** "Aplicar" del panel móvil (feature #741): un intervalo distinto se carga como en escritorio; si no, solo filtra. */
+  function aplicarMovil(aplicados: FiltrosPartidosAplicados) {
+    if (aplicados.intervalo !== intervalo || aplicados.inicio !== inicioActual) {
+      router.push(href({ intervalo: aplicados.intervalo, inicio: aplicados.inicio }, aplicados.valores))
+      return
+    }
+    aplicarFiltros(aplicados.valores)
   }
 
   async function actualizarResultado(partidoId: string) {
@@ -238,6 +256,11 @@ export default function PartidosExplorer({
 
   const sinTemporada = intervalo === 'temporada' && !temporadaNombre
 
+  // Inicio de la semana o el mes mostrados (el panel móvil parte de él):
+  // el siguiente al anterior, sin depender de `?inicio=` en la URL.
+  const intervaloAnterior = navegacion ? resolverIntervaloPartidos(intervalo, navegacion.inicioAnterior, fechaHoyEnZonaClub().fechaISO) : null
+  const inicioActual = intervaloAnterior && intervaloAnterior.intervalo !== 'temporada' ? intervaloAnterior.inicioSiguiente : null
+
   // Feature #704: Periodo y semana/mes con la misma anatomía que los
   // filtros (rótulo + campo de 44 px con borde), no píldoras.
   const controlesIntervalo = (
@@ -290,13 +313,28 @@ export default function PartidosExplorer({
 
   return (
     <div className="flex flex-col gap-6">
-      <FilterBar
-        inicio={controlesIntervalo}
-        filtros={sinTemporada ? [] : filtrosBarra}
-        valores={filtros}
-        onCambiar={cambiarFiltro}
-        resultados={sinTemporada ? undefined : partidosVisibles.length}
-      />
+      <div className="hidden md:block">
+        <FilterBar
+          inicio={controlesIntervalo}
+          filtros={sinTemporada ? [] : filtrosBarra}
+          valores={filtros}
+          onCambiar={cambiarFiltro}
+          resultados={sinTemporada ? undefined : partidosVisibles.length}
+        />
+      </div>
+
+      <div className="md:hidden">
+        <FiltrosPartidosMovil
+          opcionesIntervalo={OPCIONES_INTERVALO}
+          intervalo={intervalo}
+          inicio={inicioActual}
+          temporadaNombre={temporadaNombre}
+          filtros={filtrosBarra}
+          valores={filtros}
+          resultados={sinTemporada ? undefined : partidosVisibles.length}
+          onAplicar={aplicarMovil}
+        />
+      </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <section className="min-w-0 rounded-lg border border-line bg-surface p-4 md:p-6">

@@ -26,13 +26,20 @@ type WeekSelectorProps = {
    * también por meses. Por defecto `'Semana'`, como hasta ahora.
    */
   unidad?: 'Semana' | 'Mes'
+  /**
+   * Feature #741 (panel de filtros de Partidos en móvil): solo en `campo`,
+   * ocupa todo el ancho disponible y encoge con él (rango truncado si no
+   * cabe; sin el icono por debajo de 400 px), para ir en una columna
+   * estrecha. Por defecto, ancho mínimo de siempre.
+   */
+  fluido?: boolean
 }
 
 /**
  * Flechas + rango de fechas (+ botón "Hoy" en la variante `completa`) — ver
  * docs/DESIGN.md.
  */
-export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa', unidad = 'Semana' }: WeekSelectorProps) {
+export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHoy, variante = 'completa', unidad = 'Semana', fluido = false }: WeekSelectorProps) {
   if (variante === 'campo') {
     return (
       <div className="flex h-11 items-stretch overflow-hidden rounded-lg border border-line bg-surface">
@@ -40,19 +47,21 @@ export default function WeekSelector({ rangoTexto, onAnterior, onSiguiente, onHo
           type="button"
           onClick={onAnterior}
           aria-label={`${unidad} anterior`}
-          className="flex w-10 items-center justify-center border-r border-line text-ink hover:bg-marfil hover:text-club"
+          className={`flex ${fluido ? 'w-9' : 'w-10'} shrink-0 items-center justify-center border-r border-line text-ink hover:bg-marfil hover:text-club`}
         >
           <ChevronLeft size={18} strokeWidth={1.75} />
         </button>
-        <span className="flex min-w-[12rem] items-center justify-center gap-2 px-3 font-body text-sm text-ink">
-          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-          {rangoTexto}
+        <span
+          className={`flex items-center justify-center font-body text-sm text-ink ${fluido ? 'min-w-0 flex-1 gap-1.5 px-2' : 'min-w-[12rem] gap-2 px-3'}`}
+        >
+          <CalendarDays size={16} strokeWidth={1.75} className={`shrink-0 text-club ${fluido ? 'hidden min-[400px]:block' : ''}`} aria-hidden="true" />
+          {fluido ? <span className="truncate">{rangoTexto}</span> : rangoTexto}
         </span>
         <button
           type="button"
           onClick={onSiguiente}
           aria-label={`${unidad} siguiente`}
-          className="flex w-10 items-center justify-center border-l border-line text-ink hover:bg-marfil hover:text-club"
+          className={`flex ${fluido ? 'w-9' : 'w-10'} shrink-0 items-center justify-center border-l border-line text-ink hover:bg-marfil hover:text-club`}
         >
           <ChevronRight size={18} strokeWidth={1.75} />
         </button>

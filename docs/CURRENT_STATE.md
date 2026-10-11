@@ -1244,6 +1244,16 @@ vez.
   una sola barra (`FilterBar` con `inicio`): en escritorio ancho, todo en
   una línea; si no cabe, se reparte en varias. Reasignar el entrenador
   sigue en la ficha de la temporada.
+- Feature #741: en móvil (`<768px`), en vez de esa barra, una barra plegada
+  "Filtros (n)" (n = filtros distintos de "Todos") y el contador debajo. Al
+  pulsarla se abre un panel modal arriba con Periodo, Semana/Mes (o
+  Temporada), Equipo, Jornada, Sede (y Entrenador en Admin), "Limpiar
+  filtros" y "Aplicar". Los cambios no se aplican hasta "Aplicar"; cerrar
+  los descarta. Igual en Entrenador y en la web pública (mismo
+  `PartidosExplorer`, `components/partidos/FiltrosPartidosMovil.tsx`).
+  Los detalles de un partido (disputado o pendiente) llevan además una `X`
+  de cerrar en la esquina superior derecha, en móvil y escritorio, en
+  todas las pantallas que los abren.
 - Detalle del partido igual que en "Hoy en el club" (#615). "Actualizar
   resultado" (`RefreshCw`) con la misma Server Action que allí (#620):
   partido ya empezado (de hoy o de un día anterior, p. ej. jugado el fin de

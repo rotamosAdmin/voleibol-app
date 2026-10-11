@@ -132,8 +132,8 @@ export default function DetalleProximoPartidoModal({
   }
 
   return (
-    <Modal onCerrar={cerrar}>
-      <CabeceraDetallePartido partido={partido} />
+    <Modal onCerrar={cerrar} conCerrar>
+      <CabeceraDetallePartido partido={partido} huecoCerrar />
 
       {sinAsistencia && pie}
 

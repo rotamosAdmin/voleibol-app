@@ -51,4 +51,12 @@ describe('textoIntervaloPartidos', () => {
     expect(textoIntervaloPartidos(semana)).toBe('5 oct – 11 oct')
     expect(textoIntervaloPartidos(mes)).toBe('octubre de 2026')
   })
+
+  it('corto (feature #741, panel móvil): el mes abreviado; la semana, igual', () => {
+    const semana = resolverIntervaloPartidos('semana', undefined, HOY)
+    const mes = resolverIntervaloPartidos('mes', undefined, HOY)
+    if (semana.intervalo === 'temporada' || mes.intervalo === 'temporada') throw new Error('inesperado')
+    expect(textoIntervaloPartidos(semana, true)).toBe('5 oct – 11 oct')
+    expect(textoIntervaloPartidos(mes, true)).toBe('oct 2026')
+  })
 })
