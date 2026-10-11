@@ -940,6 +940,53 @@ a la derecha, `StatusBadge` advertencia "Cambios sin guardar" (solo con
 cambios) + `PrimaryButton` "Guardar cambios" (`Save`). Sin "Descartar":
 el mockup no lo tiene.
 
+## Temporadas (feature #749)
+
+Mockup `public/Mocks/seasons/Temporadas_Desktop.png` (épica #500). La
+cabecera verde y el sidebar del mockup (lema, ilustración, opciones) no
+cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
+
+* **Cabecera** (`CabeceraTemporadas`): `PageHeader` sin separador, con
+  `CalendarDays` (40px, `text-club`), "Temporadas" (Oswald, §3, aunque el
+  mockup lo muestre en minúsculas) y "Configura la temporada y gestiona
+  equipos y competiciones."; a la derecha, el selector y el `⋮`. No
+  `AdminPageHeader`: siempre lleva buscador y el mockup no lo tiene.
+  * Selector (`SelectorTemporada`): `<select>` nativo con
+    `CLASE_SELECT_FILTRO` de `FilterBar` y `CalendarDays` dentro, a la
+    izquierda. Opción: "nombre · dd/mm/aaaa – dd/mm/aaaa", más "(activa)" o
+    "(cerrada)". Elegir una solo navega a su ficha.
+  * `⋮` (`MenuTemporada`): botón de 44px con borde, como el campo de al
+    lado; menú flotante (borde + `shadow-lg`, única sombra de la pantalla
+    junto a los `Modal`) con "Nueva temporada" (`Plus`), "Activar temporada"
+    (`CircleCheck`) y "Cerrar temporada" (`Lock`). Cada opción abre su
+    `Modal`; nada se ejecuta sin confirmar.
+* **Franja** (`FranjaTemporada`): caja `bg-club/5` con borde, icono
+  `CalendarDays` en un cuadrado `bg-club/10`; nombre (Oswald `text-2xl`) +
+  `StatusBadge` (Activa `exito`, Inactiva/Cerrada `neutral`, siempre con
+  texto); fechas y la ayuda del mockup en `text-text-secondary`. A la
+  derecha, separada por `border-l` desde `md`, `CalendarDays` + "Selecciona
+  otra temporada en el selector superior".
+* **Rejilla**: tres cajas independientes desde `xl` (Configuración |
+  Equipos | Competiciones, `items-start`, lección de
+  `ResumenGridPrincipal`); en `lg`, dos columnas y Competiciones ocupa la
+  fila de abajo entera (su tabla no cabe en un tercio); en móvil, una
+  columna en ese orden, con `BottomNav`. Equipos y Competiciones conservan
+  sus bloques hasta las #753 y #754.
+* **Configuración de la temporada** (`ConfiguracionTemporada`): tarjeta con
+  borde; `Settings` en un cuadrado `bg-club/10`, título Oswald `text-lg`,
+  "Datos generales y organizadores." y, a la derecha, `SecondaryButton`
+  "Editar" con borde y texto `club` (como el mockup; no en una temporada
+  cerrada). "Datos generales" (Inter seminegrita) con `FormField`: nombre a
+  todo el ancho; inicio y fin en dos columnas desde `sm`, con
+  `CalendarDays` dentro del campo. En solo lectura son los mismos campos
+  (`readOnly`, fechas dd/mm/aaaa); "Editar" los habilita (fechas `type="date"`)
+  y añade "Cancelar" + `PrimaryButton` "Guardar" al pie. Errores junto al
+  campo (borde `danger` + mensaje de `FormField`). Los organizadores
+  llegan con la #750.
+* **Sin temporada activa**: cabecera (selector sin selección) + `EmptyState`
+  (`CalendarDays`) con "Nueva temporada" y, si hay no cerradas, "Activar
+  temporada".
+
 ## Partidos (feature #632)
 
 `/admin/partidos` lista todos los partidos del club. Nació sin mockup, con

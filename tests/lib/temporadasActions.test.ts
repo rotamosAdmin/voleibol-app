@@ -91,6 +91,31 @@ describe('crearTemporada / actualizarTemporada', () => {
   })
 })
 
+// Feature #749: el servidor valida lo mismo que el formulario.
+describe('crearTemporada / actualizarTemporada · validación', () => {
+  it('rechaza una fecha de fin anterior a la de inicio y los campos vacíos, sin escribir nada', async () => {
+    const nombre = `Temporada de prueba ${randomUUID()}`
+    const alReves = await accionComo('admin', () => crearTemporada(nombre, '2031-06-30', '2030-09-01'))
+    expect(alReves.ok).toBe(false)
+    if (!alReves.ok) expect(alReves.error).toMatch(/anterior a la de inicio/i)
+
+    const sinNombre = await accionComo('admin', () => crearTemporada('   ', '2030-09-01', '2031-06-30'))
+    expect(sinNombre.ok).toBe(false)
+    if (!sinNombre.ok) expect(sinNombre.error).toMatch(/nombre/i)
+
+    const { data: creadas } = await admin.from('temporadas').select('id').eq('nombre', nombre)
+    expect(creadas).toEqual([])
+
+    const { id: temporadaId, nombre: nombreOriginal } = await crearTemporadaDePrueba()
+    const editada = await accionComo('admin', () => actualizarTemporada(temporadaId, nombreOriginal, '2030-09-01', ''))
+    expect(editada.ok).toBe(false)
+    if (!editada.ok) expect(editada.error).toMatch(/fecha de fin/i)
+
+    const { data: fila } = await admin.from('temporadas').select('fecha_fin').eq('id', temporadaId).single()
+    expect(fila?.fecha_fin).toBe('2031-06-30')
+  })
+})
+
 // Issue #494 (épica #486): botón "Actualizar todo" de `CompeticionesDeTemporada`
 // — comprobación de permisos/temporada abierta; el detalle de qué
 // competiciones sincroniza vive en tests/lib/sincronizarCompeticionesActivas.test.ts.
@@ -170,6 +195,22 @@ describe('activarTemporada', () => {
 
     const { data: sigueActivaLaOriginal } = await admin.from('temporadas').select('activa').eq('id', idOriginal).single()
     expect(sigueActivaLaOriginal?.activa).toBe(true)
+  })
+
+  // Feature #749: ni siquiera un admin; y la activa actual no se toca.
+  it('rechaza activar una temporada cerrada', async () => {
+    const { data: activaOriginal } = await admin.from('temporadas').select('id').eq('activa', true).single()
+    const idOriginal = activaOriginal!.id as string
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    await admin.from('temporadas').update({ cerrada: true }).eq('id', temporadaId)
+
+    const activada = await accionComo('admin', () => activarTemporada(temporadaId))
+    expect(activada.ok).toBe(false)
+    if (!activada.ok) expect(activada.error).toMatch(/cerrada: no se puede activar/i)
+
+    const { data: filas } = await admin.from('temporadas').select('id, activa').in('id', [idOriginal, temporadaId])
+    expect(filas?.find((t) => t.id === idOriginal)?.activa).toBe(true)
+    expect(filas?.find((t) => t.id === temporadaId)?.activa).toBe(false)
   })
 })
 

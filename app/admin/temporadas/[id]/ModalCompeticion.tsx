@@ -40,7 +40,7 @@ type ModalCompeticionProps = {
  * confirmación — mismo patrón de swap dentro del propio modal, sin necesidad
  * de una entrada aparte por fila en `CompeticionesDeTemporada` ni de apilar
  * un segundo `Modal` (mismo criterio de confirmación explícita que
- * `CerrarTemporada`/`BotonCancelarCuadrante`).
+ * `ModalCerrarTemporada`/`BotonCancelarCuadrante`).
  */
 export default function ModalCompeticion({ competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado, onBorrado }: ModalCompeticionProps) {
   const [error, setError] = useState<string | null>(null)

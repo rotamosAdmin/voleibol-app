@@ -26,10 +26,9 @@ const ICONO_POR_FRANJA: Record<FranjaHoraria, ReactNode> = {
 }
 
 // Mismo patrón (toLocaleDateString + capitalización manual) que ya usan
-// app/entrenador/page.tsx, app/entrenador/partido/page.tsx,
-// app/admin/temporadas/[id]/page.tsx, TemporadasExplorer.tsx y
+// app/entrenador/page.tsx, app/entrenador/partido/page.tsx y
 // FichaDeportista.tsx — no se extrae aquí un helper compartido porque
-// tocaría esos 5 sitios, fuera del alcance de la issue #378.
+// tocaría esos sitios, fuera del alcance de la issue #378.
 function fechaHoyLarga(): string {
   const texto = new Date().toLocaleDateString('es-ES', {
     weekday: 'long',
