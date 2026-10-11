@@ -5,14 +5,14 @@ import CompeticionesDeTemporada, {
   type CompeticionRow,
   type ProveedorOpcion,
 } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
-import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }))
 
-// Mismo criterio que PartidosDeTemporada.test.tsx: mockear los sub-componentes
+// Mockear los sub-componentes
 // que traen su propia Server Action para no arrastrarla aquí.
 vi.mock('@/app/admin/temporadas/[id]/FormularioCompeticion', () => ({ default: () => <p>formulario-nueva-competicion</p> }))
 vi.mock('@/app/admin/temporadas/[id]/ModalCompeticion', () => ({ default: () => <p>modal-competicion</p> }))

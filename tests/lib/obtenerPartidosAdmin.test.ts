@@ -179,6 +179,30 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     expect(entrenadores).toContainEqual({ id: idSecundario, nombre: nombre.get(idSecundario) })
     expect(entrenadores.map((e) => e.nombre)).toEqual([...entrenadores.map((e) => e.nombre)].sort((a, b) => a.localeCompare(b, 'es')))
   })
+
+  it('feature #755: con los datos de «Gestionar partido» — el entrenador asignado (no el reasignado), la cancha y la competición libre', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const idSecundario = await idPerfilPorEmail('secundario@test.local')
+    const { id: equipoId } = await crearEquipoDePrueba()
+    const partidoId = await crearPartido(equipoId, construirFechaHora('2031-10-10', '18:00'), {
+      entrenador_id: idPrincipal,
+      entrenador_real_id: idSecundario,
+      competicion: 'Copa de prueba',
+    })
+
+    const { partidos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
+    expect(partidos.find((p) => p.id === partidoId)!.edicion).toEqual({
+      entrenadorAsignadoId: idPrincipal,
+      canchaId: null,
+      competicionLibre: 'Copa de prueba',
+    })
+
+    // Ni el entrenador los recibe (no puede gestionar partidos desde el módulo).
+    const { partidos: delEntrenador } = await obtenerPartidosEntrenador(idSecundario, SEMANA)
+    expect(delEntrenador.find((p) => p.id === partidoId)).toBeDefined()
+    expect(delEntrenador.find((p) => p.id === partidoId)!.edicion).toBeUndefined()
+  })
 })
 
 describe('obtenerPartidosEntrenador (feature #704)', () => {

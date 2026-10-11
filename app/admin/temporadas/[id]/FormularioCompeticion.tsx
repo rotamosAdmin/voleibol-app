@@ -9,7 +9,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor, type DatosCompeticion } from '../competicionesActions'
 import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
 import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
-import type { EquipoOpcion } from './PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from './CompeticionesDeTemporada'
 
 const PROVEEDOR_MANUAL = 'manual'

@@ -9,8 +9,9 @@ import PageHeader from '@/components/ui/PageHeader'
 // (issue #321): reporte/acción puntual va a "Más", consulta diaria se
 // queda fija. Partidos (issue #347, Fase 5 del análisis #239) no es diario
 // como un entrenamiento, así que su listado vive aquí en vez de en un tab
-// propio — icono `Swords`, mismo que ya identifica "partidos" en la ficha
-// de temporada de Admin (`PartidosDeTemporada`).
+// propio — icono `Swords`, el que identificaba "partidos" en la ficha de
+// temporada de Admin (issue #346; la feature #755 llevó esa gestión al
+// módulo Partidos).
 const ENLACES = [
   {
     href: '/entrenador/partido',

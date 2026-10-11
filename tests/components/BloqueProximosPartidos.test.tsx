@@ -13,7 +13,7 @@ const PARTIDO_FEDERADO: ProximoPartido = {
   rival: 'Leganés',
   instalacion: 'Príncipe de Asturias',
   tipoLiga: 'federado',
-  temporadaId: 'temporada-1',
+  fecha: '2031-10-12',
 }
 
 const PARTIDO_SIN_TIPO: ProximoPartido = {
@@ -26,7 +26,7 @@ const PARTIDO_SIN_TIPO: ProximoPartido = {
   rival: 'Torrejón',
   instalacion: null,
   tipoLiga: null,
-  temporadaId: 'temporada-2',
+  fecha: '2031-10-19',
 }
 
 describe('BloqueProximosPartidos', () => {
@@ -55,10 +55,10 @@ describe('BloqueProximosPartidos', () => {
     expect(screen.getByText('—')).toBeInTheDocument()
   })
 
-  it('cada fila enlaza a la ficha de temporada del partido (issue #385, "Gestión del partido")', () => {
+  it('cada fila enlaza a la semana del partido en el módulo Partidos (feature #755, "Gestionar partido")', () => {
     render(<BloqueProximosPartidos partidos={[PARTIDO_FEDERADO]} hrefVerTodos="/admin/temporadas" />)
 
-    expect(screen.getByText('Cadete Negro vs Leganés').closest('a')).toHaveAttribute('href', '/admin/temporadas/temporada-1')
+    expect(screen.getByText('Cadete Negro vs Leganés').closest('a')).toHaveAttribute('href', '/admin/partidos?inicio=2031-10-12')
   })
 
   it('enlaza "Ver todos" al destino recibido', () => {

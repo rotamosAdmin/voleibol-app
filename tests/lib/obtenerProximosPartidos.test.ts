@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterEach } from 'vitest'
 import { obtenerProximosPartidos } from '@/lib/resumen/obtenerProximosPartidos'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -103,8 +104,8 @@ describe('obtenerProximosPartidos', () => {
     expect(partido).toMatchObject({ hora: horaEsperada, rival: 'Leganés', tipoLiga: 'federado' })
     expect(partido!.instalacion).toBeTruthy()
 
-    const { data: equipo } = await admin.from('equipos').select('temporada_id').eq('id', equipoId).single()
-    expect(partido!.temporadaId).toBe(equipo!.temporada_id)
+    // Feature #755: el día en la zona del club, para enlazar a su semana en el módulo Partidos.
+    expect(partido!.fecha).toBe(fechaHoyEnZonaClub(new Date(fechaHoraISO)).fechaISO)
   })
 
   it('un partido de visitante usa el lugar libre como instalación', async () => {

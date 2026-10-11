@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import FormularioPartido from '@/app/admin/temporadas/[id]/FormularioPartido'
+import FormularioPartido from '@/components/partidos/FormularioPartido'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/actions'
@@ -14,6 +14,9 @@ vi.mock('@/app/admin/temporadas/actions', () => ({
   crearPartido: vi.fn(),
   comprobarConflictoHorarioPartido: vi.fn(),
 }))
+
+// Feature #755: las acciones llegan por props; se pasan las mismas funciones mockeadas.
+const ACCIONES = { crear: crearPartido, comprobarConflicto: comprobarConflictoHorarioPartido }
 
 const EQUIPO = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
 const PABELLON = { id: 'pab-1', nombre: 'Benlliure', canchas: [{ id: 'cancha-1', nombre: 'Pista 1' }] }
@@ -35,7 +38,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
   it('partido de visitante: no comprueba conflicto (no tiene cancha propia)', async () => {
     const usuario = userEvent.setup()
     const onCreado = vi.fn()
-    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
 
     fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
@@ -57,7 +60,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
   it('issue #438: partido de visitante con dirección la envía para el enlace "Cómo llegar" del deportista', async () => {
     const usuario = userEvent.setup()
     const onCreado = vi.fn()
-    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
 
     fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
     fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
@@ -77,7 +80,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
   it('partido local sin conflicto: comprueba disponibilidad con la duración por defecto y crea directamente', async () => {
     const usuario = userEvent.setup()
     const onCreado = vi.fn()
-    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
     await completarFormularioLocalValido(usuario)
 
     vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({ ok: true, conflictos: [] })
@@ -99,7 +102,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => true))
     const onCreado = vi.fn()
-    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
     await completarFormularioLocalValido(usuario)
 
     vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({
@@ -119,7 +122,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     const usuario = userEvent.setup()
     vi.stubGlobal('confirm', vi.fn(() => false))
     const onCreado = vi.fn()
-    render(<FormularioPartido equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
     await completarFormularioLocalValido(usuario)
 
     vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({

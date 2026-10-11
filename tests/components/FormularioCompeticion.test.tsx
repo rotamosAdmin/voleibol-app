@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioCompeticion from '@/app/admin/temporadas/[id]/FormularioCompeticion'
-import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
 import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesActions'
 

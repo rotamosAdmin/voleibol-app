@@ -1,6 +1,7 @@
 // Catálogo de partidos.estado — mismo valor que "partidos_estado_check" en
 // docs/schema.sql (mantener en sincronía si cambia). Extraído de
-// app/admin/temporadas/[id]/PartidosDeTemporada.tsx (issue #346) a la issue
+// la sección Partidos de la ficha de temporada (issue #346, hoy en el módulo
+// Partidos desde la feature #755) a la issue
 // #347, que necesita el mismo catálogo/etiquetas/tonos desde
 // app/entrenador/partido — un único origen para Admin y Entrenador en vez de
 // que uno importe del otro.

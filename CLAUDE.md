@@ -300,6 +300,13 @@ de la web pública): `BarraFiltrosMovil` + `PanelFiltrosMovil`
 pie de la web pública, logo importado para que se publique en
 `_next/static`).
 
+Y, desde la feature #755 (partidos manuales en el módulo Partidos):
+`FormularioPartido` y `ModalPartido` (`components/partidos/`, antes en
+`app/admin/temporadas/[id]/`, con las Server Actions por la prop
+`acciones`), `NuevoPartido` («+ Nuevo partido» de la cabecera, prop
+`acciones` de `CabeceraPartidos`), la prop `gestion` de `PartidosExplorer`
+y la prop `pie` de `DetallePartidoJugadoModal` («Gestionar partido»).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

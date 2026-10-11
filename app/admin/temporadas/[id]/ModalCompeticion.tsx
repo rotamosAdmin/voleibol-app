@@ -14,7 +14,7 @@ import { sincronizarCompeticionAction, borrarCompeticion } from '../competicione
 import FormularioCompeticion from './FormularioCompeticion'
 import type { CompeticionRow, ClasificacionRow, ProveedorOpcion, CatalogoOpcion } from './CompeticionesDeTemporada'
 import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTemporada'
-import type { EquipoOpcion } from './PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 
 type ModalCompeticionProps = {
   competicion: CompeticionRow

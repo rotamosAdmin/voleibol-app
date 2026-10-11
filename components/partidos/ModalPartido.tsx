@@ -11,9 +11,16 @@ import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido, type DatosPartido } from '../actions'
+import type { DatosPartido } from '@/app/admin/temporadas/actions'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
-import { fechaTexto, type PartidoRow, type EquipoOpcion, type EntrenadorOpcion, type PabellonOpcion } from './PartidosDeTemporada'
+import {
+  textoFechaPartido,
+  type AccionesGestionPartidos,
+  type PartidoEditable,
+  type EquipoOpcion,
+  type EntrenadorOpcion,
+  type PabellonOpcion,
+} from '@/lib/partidos/gestionPartidos'
 
 const SIN_ENTRENADOR = ''
 
@@ -27,7 +34,9 @@ function fechaHoraLocal(iso: string) {
 }
 
 type ModalPartidoProps = {
-  partido: PartidoRow
+  partido: PartidoEditable
+  /** Feature #755: por props, ver `AccionesGestionPartidos`. */
+  acciones: Pick<AccionesGestionPartidos, 'actualizar' | 'cambiarEstado' | 'comprobarConflicto'>
   equipos: EquipoOpcion[]
   entrenadores: EntrenadorOpcion[]
   pabellones: PabellonOpcion[]
@@ -39,9 +48,11 @@ type ModalPartidoProps = {
  * Detalle, edición y cambio de estado de un partido existente (issue #346)
  * — mismo criterio que `ModalOperacion`: un único sitio, con el cambio de
  * estado (incluida la gestión de aplazamiento) como acción separada de la
- * edición de campos, cada una con su propio guardado.
+ * edición de campos, cada una con su propio guardado. Feature #755: se abre
+ * desde «Gestionar partido» del detalle de un partido en el módulo Partidos
+ * de Administración (antes, desde la ficha de la temporada).
  */
-export default function ModalPartido({ partido, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
+export default function ModalPartido({ partido, acciones, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
   const inicial = fechaHoraLocal(partido.fechaHora)
 
   const [equipoId, setEquipoId] = useState(partido.equipoId)
@@ -90,7 +101,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
     // se descarta el propio partido de los conflictos (comprobar_conflicto_
     // horario no sabe que esta fila es la que se está editando).
     if (esLocal) {
-      const resultadoConflicto = await comprobarConflictoHorarioPartido(
+      const resultadoConflicto = await acciones.comprobarConflicto(
         canchaId,
         construirFechaHora(fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
@@ -135,7 +146,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       entrenadorId: entrenadorId || null,
     }
 
-    const resultado = await actualizarPartido(partido.id, datos)
+    const resultado = await acciones.actualizar(partido.id, datos)
     setGuardando(false)
 
     if (!resultado.ok) {
@@ -148,7 +159,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
   async function guardarEstado() {
     setCambiandoEstado(true)
     setErrorEstado(null)
-    const resultado = await cambiarEstadoPartido(partido.id, nuevoEstado)
+    const resultado = await acciones.cambiarEstado(partido.id, nuevoEstado)
     setCambiandoEstado(false)
 
     if (!resultado.ok) {
@@ -163,7 +174,7 @@ export default function ModalPartido({ partido, equipos, entrenadores, pabellone
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
-          <span className="font-body text-sm text-text-secondary">{fechaTexto(partido)}</span>
+          <span className="font-body text-sm text-text-secondary">{textoFechaPartido(partido)}</span>
         </div>
 
         <div className="flex flex-col gap-3 border-b border-line pb-4">

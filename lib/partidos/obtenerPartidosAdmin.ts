@@ -22,6 +22,21 @@ export type PartidoAdmin = PartidoCalendarioDeportista & {
    */
   entrenadorId: string | null
   entrenadorNombre: string | null
+  /**
+   * Feature #755: lo que `ModalPartido` necesita y el detalle no trae —
+   * solo en Administración (`obtenerPartidosAdmin`); ni Entrenador ni la web
+   * pública lo reciben.
+   */
+  edicion?: DatosEdicionPartido
+}
+
+/** Campos editables de un partido que `PartidoAdmin` no lleva ya (ver `PartidoEditable`). */
+export type DatosEdicionPartido = {
+  /** El asignado (`partidos.entrenador_id`), no el responsable tras una reasignación. */
+  entrenadorAsignadoId: string | null
+  canchaId: string | null
+  /** Texto libre `partidos.competicion`. */
+  competicionLibre: string | null
 }
 
 export type EquipoFiltroPartidos = { id: string; nombre: string }
@@ -54,6 +69,8 @@ type FilaPartido = {
   resultado_sincronizable: boolean
   entrenador_id: string | null
   entrenador_nombre: string | null
+  entrenador_asignado_id: string | null
+  cancha_id: string | null
 }
 
 /**
@@ -68,6 +85,7 @@ type FilaPartido = {
  * `DetalleProximoPartidoModal`/`DetallePartidoJugadoModal` tal cual.
  * Ordenados por fecha ascendente. Feature #636: con el entrenador
  * responsable de cada partido y las opciones del filtro de entrenador.
+ * Feature #755: con `edicion`, para «Gestionar partido».
  */
 export async function obtenerPartidosAdmin(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
   if (!usuarioId) return { ...SIN_PARTIDOS }
@@ -130,7 +148,9 @@ async function consultarPartidos(
        c.id is not null as tiene_competicion,
        coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable,
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
-       per.nombre as entrenador_nombre
+       per.nombre as entrenador_nombre,
+       p.entrenador_id as entrenador_asignado_id,
+       e.cancha_id
      from partidos p
      join eventos e on e.id = p.evento_id
      join equipos eq on eq.id = e.equipo_id
@@ -162,6 +182,9 @@ async function consultarPartidos(
       resultadoSincronizable: fila.resultado_sincronizable,
       entrenadorId: fila.entrenador_id,
       entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
+      ...(entrenadorId
+        ? {}
+        : { edicion: { entrenadorAsignadoId: fila.entrenador_asignado_id, canchaId: fila.cancha_id, competicionLibre: fila.competicion_libre } }),
     }
   })
 

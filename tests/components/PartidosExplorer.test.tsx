@@ -514,4 +514,76 @@ describe('PartidosExplorer', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
     })
   })
+
+  describe('Gestionar partido (feature #755)', () => {
+    const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: 'Liga local' }
+    const CADETE_EDITABLE = partido({ edicion: EDICION })
+    const FINALIZADO_EDITABLE = { ...ALEVIN_FINALIZADO, edicion: { ...EDICION, canchaId: null } }
+    const GESTION = {
+      acciones: { crear: vi.fn(), actualizar: vi.fn(), cambiarEstado: vi.fn(), comprobarConflicto: vi.fn() },
+      opciones: {
+        equipos: [
+          { id: 'eq-cadete', nombre: 'Cadete Negro', entrenadorPrincipalId: 'ent-ana' },
+          { id: 'eq-alevin', nombre: 'Alevín Blanco', entrenadorPrincipalId: null },
+        ],
+        entrenadores: ENTRENADORES,
+        pabellones: [{ id: 'pab-1', nombre: 'Príncipe de Asturias', canchas: [{ id: 'cancha-1', nombre: 'Cancha 1' }] }],
+      },
+    }
+
+    function abrirDetalle(equipoNombre: string) {
+      fireEvent.click(within(filaDe(equipoNombre)).getAllByRole('button')[0])
+    }
+
+    it('Admin: el detalle de un partido pendiente abre "Gestionar partido" con sus datos', () => {
+      renderizar({ partidos: [CADETE_EDITABLE], gestion: GESTION })
+      abrirDetalle('Cadete Negro')
+      fireEvent.click(screen.getByRole('button', { name: 'Gestionar partido' }))
+
+      const modal = screen.getByRole('dialog')
+      expect(within(modal).getByLabelText('Rival')).toHaveValue('Leganés')
+      expect(within(modal).getByLabelText('Competición')).toHaveValue('Liga local')
+      expect(within(modal).getByLabelText('Entrenador')).toHaveValue('ent-ana')
+      expect(within(modal).getByLabelText('Cancha')).toHaveValue('cancha-1')
+      // El detalle se cierra al abrir la gestión: un solo modal.
+      expect(screen.queryByText('Información del partido')).not.toBeInTheDocument()
+    })
+
+    it('Admin: también desde el detalle de un partido disputado', () => {
+      renderizar({ partidos: [FINALIZADO_EDITABLE], gestion: GESTION })
+      abrirDetalle('Alevín Blanco')
+      expect(screen.getByRole('button', { name: 'Gestionar partido' })).toBeInTheDocument()
+    })
+
+    it('tras guardar, recarga la lista y la clasificación', async () => {
+      GESTION.acciones.actualizar.mockResolvedValue({ ok: true })
+      GESTION.acciones.comprobarConflicto.mockResolvedValue({ ok: true, conflictos: [] })
+      renderizar({ partidos: [CADETE_EDITABLE], gestion: GESTION })
+      abrirDetalle('Cadete Negro')
+      fireEvent.click(screen.getByRole('button', { name: 'Gestionar partido' }))
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }))
+
+      await waitFor(() => expect(refresh).toHaveBeenCalled())
+      expect(GESTION.acciones.actualizar).toHaveBeenCalledWith('p1', expect.objectContaining({ rival: 'Leganés', competicion: 'Liga local', entrenadorId: 'ent-ana' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('no se ofrece en un partido de un equipo fuera de la temporada activa o abierta', () => {
+      renderizar({ partidos: [partido({ equipoId: 'eq-otra-temporada', edicion: EDICION })], gestion: GESTION })
+      abrirDetalle('Cadete Negro')
+      expect(screen.getByText('Información del partido')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Gestionar partido' })).not.toBeInTheDocument()
+    })
+
+    it('ni Entrenador ni la web pública lo tienen', () => {
+      const { unmount } = renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', partidos: [FINALIZADO_EDITABLE], gestion: GESTION })
+      abrirDetalle('Alevín Blanco')
+      expect(screen.queryByRole('button', { name: 'Gestionar partido' })).not.toBeInTheDocument()
+      unmount()
+
+      renderizar({ modo: 'publico', ruta: '/cv-collado-villalba/', partidos: [CADETE_EDITABLE], gestion: GESTION })
+      abrirDetalle('Cadete Negro')
+      expect(screen.queryByRole('button', { name: 'Gestionar partido' })).not.toBeInTheDocument()
+    })
+  })
 })

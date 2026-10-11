@@ -12,6 +12,8 @@ import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
   onCerrar: () => void
+  /** Feature #755: contenido bajo "Información del partido" — «Gestionar partido» en Administración. Mismo criterio que el `pie` de `DetalleProximoPartidoModal`. */
+  pie?: ReactNode
 }
 
 /**
@@ -36,7 +38,7 @@ type DetallePartidoJugadoModalProps = {
  * `tipoLiga` genérico a pelo — con competición sincronizada enlazada,
  * muestran su `tipoCompeticion` real (mismo criterio que la fila de origen).
  */
-export default function DetallePartidoJugadoModal({ partido, onCerrar }: DetallePartidoJugadoModalProps) {
+export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: DetallePartidoJugadoModalProps) {
   const fecha = new Date(partido.fechaHora)
   const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
@@ -153,6 +155,8 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar }: Detalle
         {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
       </dl>
+
+      {pie}
     </Modal>
   )
 }

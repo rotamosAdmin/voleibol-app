@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ModalPartido from '@/app/admin/temporadas/[id]/ModalPartido'
-import type { PartidoRow, EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import ModalPartido from '@/components/partidos/ModalPartido'
+import type { PartidoEditable, EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido } from '@/app/admin/temporadas/actions'
 
 // Issue #348: al editar, comprobar_conflicto_horario() no sabe que la fila
@@ -19,23 +19,22 @@ vi.mock('@/app/admin/temporadas/actions', () => ({
 const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
 const PABELLON = { id: 'pab-1', nombre: 'Benlliure', canchas: [{ id: 'cancha-1', nombre: 'Pista 1' }] }
 
-const PARTIDO: PartidoRow = {
+// Feature #755: las acciones llegan por props; se pasan las mismas funciones mockeadas.
+const ACCIONES = { actualizar: actualizarPartido, cambiarEstado: cambiarEstadoPartido, comprobarConflicto: comprobarConflictoHorarioPartido }
+
+const PARTIDO: PartidoEditable = {
   id: 'partido-1',
   equipoId: EQUIPO.id,
-  equipoNombre: EQUIPO.nombre,
   rival: 'Club Rival',
   fechaHora: '2099-06-15T18:00:00+02:00',
   fechaPorConfirmar: false,
   esLocal: true,
   canchaId: 'cancha-1',
-  canchaNombre: 'Pista 1',
-  pabellonNombre: 'Benlliure',
   lugar: null,
   direccion: null,
   jornada: null,
   competicion: null,
   entrenadorId: null,
-  entrenadorNombre: null,
   estado: 'confirmado',
 }
 
@@ -51,7 +50,7 @@ describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {
     vi.stubGlobal('confirm', vi.fn(() => false)) // si se llamara, el test fallaría igualmente al esperar el guardado
     const onGuardado = vi.fn()
     render(
-      <ModalPartido partido={PARTIDO} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
+      <ModalPartido partido={PARTIDO} acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
     )
 
     vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({
@@ -73,7 +72,7 @@ describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     const onGuardado = vi.fn()
     render(
-      <ModalPartido partido={PARTIDO} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
+      <ModalPartido partido={PARTIDO} acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
     )
 
     vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({

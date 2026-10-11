@@ -3,11 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
 import type { CompeticionRow, ClasificacionRow, ProveedorOpcion } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
-import type { EquipoOpcion } from '@/app/admin/temporadas/[id]/PartidosDeTemporada'
+import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { sincronizarCompeticionAction, actualizarCompeticion, borrarCompeticion } from '@/app/admin/temporadas/competicionesActions'
 
 // DataTable (Clasificación) llama a useRouter() incondicionalmente aunque no
-// se use `filaHref` aquí — mismo mock que PartidosDeTemporada.test.tsx.
+// se use `filaHref` aquí.
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }))
