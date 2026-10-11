@@ -145,33 +145,40 @@ describe('obtenerMisEquiposEntrenador', () => {
   })
 
   // Issue #529: grupo y escudo para la tarjeta "Mis equipos", mismo criterio que obtenerMiEquipoDeportista.
+  // Feature #751: el id del club de FMVB sale de la temporada del equipo (la activa).
   it('devuelve el grupo de la competición enlazada (priorizando una con grupo) y el escudo del proxy del proveedor', async () => {
-    const original = process.env.FMVB_CLUB_ID
-    process.env.FMVB_CLUB_ID = '21'
-    try {
-      const entrenadorId = await crearEntrenadorDePrueba()
-      const conCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
-      const sinCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
-      await crearCompeticionDePrueba(conCompeticion, null, 'manual')
-      await crearCompeticionDePrueba(conCompeticion, 'Grupo A', 'fmvb')
-      await darDeAltaDeportistaDePrueba(conCompeticion)
+    await limpieza.organizador('fmvb', { clubId: '21' })
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const conCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    const sinCompeticion = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    await crearCompeticionDePrueba(conCompeticion, null, 'manual')
+    await crearCompeticionDePrueba(conCompeticion, 'Grupo A', 'fmvb')
+    await darDeAltaDeportistaDePrueba(conCompeticion)
 
-      const equipos = await obtenerMisEquiposEntrenador(entrenadorId)
-      const { data: club } = await admin.from('clubes').select('escudo_url').single()
+    const equipos = await obtenerMisEquiposEntrenador(entrenadorId)
+    const { data: club } = await admin.from('clubes').select('escudo_url').single()
 
-      const con = equipos.find((e) => e.id === conCompeticion)!
-      expect(con.grupo).toBe('Grupo A')
-      expect(con.escudoUrl).toBe('/api/escudos/fmvb/21')
-      // El lateral de competiciones no debe multiplicar el conteo del roster.
-      expect(con.deportistasActivos).toBe(1)
+    const con = equipos.find((e) => e.id === conCompeticion)!
+    expect(con.grupo).toBe('Grupo A')
+    expect(con.escudoUrl).toBe('/api/escudos/fmvb/21')
+    // El lateral de competiciones no debe multiplicar el conteo del roster.
+    expect(con.deportistasActivos).toBe(1)
 
-      const sin = equipos.find((e) => e.id === sinCompeticion)!
-      expect(sin.grupo).toBeNull()
-      expect(sin.escudoUrl).toBe(club!.escudo_url)
-    } finally {
-      if (original === undefined) delete process.env.FMVB_CLUB_ID
-      else process.env.FMVB_CLUB_ID = original
-    }
+    const sin = equipos.find((e) => e.id === sinCompeticion)!
+    expect(sin.grupo).toBeNull()
+    expect(sin.escudoUrl).toBe(club!.escudo_url)
+  })
+
+  it('sin el id del club de FMVB en la temporada del equipo, el escudo es el respaldo manual', async () => {
+    await limpieza.organizador('fmvb', { clubId: '' })
+    const entrenadorId = await crearEntrenadorDePrueba()
+    const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
+    await crearCompeticionDePrueba(equipoId, 'Grupo A', 'fmvb')
+
+    const [equipo] = await obtenerMisEquiposEntrenador(entrenadorId)
+    const { data: club } = await admin.from('clubes').select('escudo_url').single()
+
+    expect(equipo.escudoUrl).toBe(club!.escudo_url)
   })
 })
 

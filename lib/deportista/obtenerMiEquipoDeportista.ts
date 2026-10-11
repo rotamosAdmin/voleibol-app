@@ -57,15 +57,16 @@ export type MiEquipoDeportista = {
  *
  * El escudo es el del club (no hay escudo por equipo en el modelo de datos):
  * si el equipo tiene una competición enlazada de un proveedor con escudo
- * (`fmvb`/`rfevb`) y su variable de entorno de club (`FMVB_CLUB_ID`/
- * `RFEVB_CLUB_ID`) está configurada, se usa el proxy
+ * (`fmvb`/`rfevb`) y el id del club en ese organizador está configurado
+ * para la temporada del equipo (`temporada_organizadores`, feature #751 —
+ * antes, una variable de entorno), se usa el proxy
  * `/api/escudos/[proveedor]/[clubIdExterno]` (mismo mecanismo que
  * `ClasificacionCard`/`DetalleProximoPartidoModal`, issues #460/#477/#505),
  * con `clubes.escudo_url` como respaldo manual en cualquier otro caso (sin
- * competición enlazada, proveedor sin escudo, o variable de entorno sin
+ * competición enlazada, proveedor sin escudo, o id del club sin
  * configurar). Issue #505 (antes solo existía FMVB): a diferencia de la
- * versión anterior, ya no basta con que `FMVB_CLUB_ID` esté configurado en
- * el entorno — tiene que ser el proveedor de la competición real de este
+ * versión anterior, ya no basta con que el id del club de FMVB esté
+ * configurado — tiene que ser el proveedor de la competición real de este
  * equipo, o un club con equipos en varias federaciones mostraría siempre el
  * escudo de la primera que se configurase, sin importar en cuál compite
  * cada equipo. El grupo no vive en `equipos`
@@ -114,10 +115,12 @@ export async function obtenerMiEquipoDeportista(
     if (equipoRows.length === 0) return null
     const equipo = equipoRows[0]
 
-    const { rows: competicionRows } = await client.query<{ grupo: string | null; proveedor_code: string }>(
-      `select c.grupo, pc.code as proveedor_code
+    const { rows: competicionRows } = await client.query<{ grupo: string | null; proveedor_code: string; club_id_externo: string | null }>(
+      `select c.grupo, pc.code as proveedor_code, o.configuracion->>'clubId' as club_id_externo
          from competiciones c
          join proveedores_competicion pc on pc.id = c.proveedor_id
+         join equipos eq on eq.id = c.equipo_id
+         left join temporada_organizadores o on o.temporada_id = eq.temporada_id and o.proveedor_id = c.proveedor_id
         where c.equipo_id = $1
         order by c.grupo nulls last
         limit 1`,
@@ -187,7 +190,7 @@ export async function obtenerMiEquipoDeportista(
       genero: equipo.genero,
       tipoLiga: equipo.tipo_liga,
       grupo: competicion?.grupo ?? null,
-      escudoUrl: escudoDelClubPropio(competicion?.proveedor_code) ?? equipo.escudo_url,
+      escudoUrl: escudoDelClubPropio(competicion?.proveedor_code, competicion?.club_id_externo) ?? equipo.escudo_url,
       jugadores,
       cuerpoTecnico,
     }

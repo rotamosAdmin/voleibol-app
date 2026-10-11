@@ -29,6 +29,8 @@ function etiquetaCatalogo(opcion: CatalogoOpcion): string {
 }
 
 type FormularioCompeticionProps = {
+  /** Feature #751: temporada de cuyos datos del club sale el catálogo («Actualizar catálogo»). */
+  temporadaId: string
   equipos: EquipoOpcion[]
   proveedores: ProveedorOpcion[]
   catalogo: CatalogoOpcion[]
@@ -50,7 +52,7 @@ type FormularioCompeticionProps = {
  * reelegirla explícitamente (la propia issue #489 lo pide así), sin asumir
  * que la entrada original siga existiendo tal cual en el catálogo cacheado.
  */
-export default function FormularioCompeticion({ equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
+export default function FormularioCompeticion({ temporadaId, equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
   const router = useRouter()
   const [equipoId, setEquipoId] = useState(competicion?.equipoId ?? equipos[0]?.id ?? '')
   const [proveedorId, setProveedorId] = useState(competicion?.proveedorId ?? proveedores[0]?.id ?? '')
@@ -88,7 +90,7 @@ export default function FormularioCompeticion({ equipos, proveedores, catalogo, 
   async function actualizarCatalogo() {
     setActualizandoCatalogo(true)
     setError(null)
-    const resultado = await actualizarCatalogoDeProveedor(proveedorId)
+    const resultado = await actualizarCatalogoDeProveedor(proveedorId, temporadaId)
     setActualizandoCatalogo(false)
 
     if (!resultado.ok) {

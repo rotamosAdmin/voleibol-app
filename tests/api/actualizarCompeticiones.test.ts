@@ -20,6 +20,9 @@ let restaurarCompeticiones: () => Promise<void>
 beforeAll(async () => {
   inicioFichero = await marcaDeTiempoBD()
   restaurarCompeticiones = await guardarEstadoCompeticiones()
+  // Feature #751: id del club de FMVB en la temporada activa (la de los
+  // equipos de prueba), en vez de la variable de entorno.
+  await limpieza.organizador('fmvb', { clubId: CLUB_ID })
 })
 afterAll(async () => {
   await limpieza.limpiar()
@@ -64,14 +67,12 @@ function mockFetchFMVB(respuestas: Record<string, unknown>) {
 beforeEach(() => {
   process.env.CRON_SECRET = SECRETO
   process.env.FMVB_API_BASE_URL = URL_BASE
-  process.env.FMVB_CLUB_ID = CLUB_ID
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.CRON_SECRET
   delete process.env.FMVB_API_BASE_URL
-  delete process.env.FMVB_CLUB_ID
 })
 
 describe('POST /api/actualizar-competiciones', () => {

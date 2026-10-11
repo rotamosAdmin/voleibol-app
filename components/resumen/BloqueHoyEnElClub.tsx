@@ -12,6 +12,7 @@ import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosParti
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 
 type BloqueHoyEnElClubProps = {
@@ -72,7 +73,7 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
   const router = useRouter()
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
-  const [errorActualizar, setErrorActualizar] = useState<string | null>(null)
+  const [errorActualizar, setErrorActualizar] = useState<{ texto: string; enlace?: string } | null>(null)
 
   async function actualizarResultado(partidoId: string) {
     setActualizandoId(partidoId)
@@ -81,7 +82,7 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
     setActualizandoId(null)
 
     if (!resultado.ok) {
-      setErrorActualizar(resultado.error)
+      setErrorActualizar({ texto: resultado.error, enlace: resultado.enlace })
       return
     }
     router.refresh()
@@ -133,7 +134,13 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
 
         {errorActualizar && (
           <p role="alert" className="pt-3 font-body text-sm text-danger">
-            {errorActualizar}
+            {errorActualizar.texto}
+            {errorActualizar.enlace && (
+              <>
+                {' '}
+                <EnlaceIrATemporada href={errorActualizar.enlace} />
+              </>
+            )}
           </p>
         )}
 

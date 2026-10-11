@@ -7,9 +7,13 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreDia } from '@/lib/diasSemana'
 import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
-export type ResultadoPabellonesExternos = { ok: true; pabellones: PabellonExternoDTO[] } | { ok: false; error: string }
+/** `enlace` (feature #751): temporada activa en la que completar los datos del club del proveedor, si faltan. */
+export type ResultadoPabellonesExternos =
+  | { ok: true; pabellones: PabellonExternoDTO[] }
+  | { ok: false; error: string; enlace?: string }
 /** Proveedor de competiciones activo tipo "federacion" (FMVB/RFEVB) — issue #509, selector "Importar de federación". */
 export type ProveedorFederacionOpcion = { id: string; code: string; nombre: string }
 
@@ -127,7 +131,8 @@ export async function actualizarPabellon(
  * — la lista que ofrece "Buscar en federación" al marcar un pabellón como
  * sede de partidos. Solo tiene sentido para proveedores de tipo
  * `federacion` (FMVB/RFEVB); `manual`/`csv` devuelven una lista vacía desde
- * `obtenerPabellonesDelProveedor`, no un error.
+ * `obtenerPabellonesDelProveedor`, no un error. Feature #751: el id del club
+ * es el de la temporada activa (Pabellones no pertenece a ninguna).
  */
 export async function obtenerPabellonesExternos(proveedorId: string): Promise<ResultadoPabellonesExternos> {
   const usuarioId = await obtenerUsuarioActual()
@@ -137,15 +142,24 @@ export async function obtenerPabellonesExternos(proveedorId: string): Promise<Re
     return await conTransaccion(async (client): Promise<ResultadoPabellonesExternos> => {
       if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false, error: ERROR_NO_ADMIN }
 
-      const { rows } = await client.query<{ code: string }>(
-        'select code from proveedores_competicion where id = $1 and activo = true',
+      const { rows } = await client.query<{ code: string; adaptador: string }>(
+        'select code, adaptador from proveedores_competicion where id = $1 and activo = true',
         [proveedorId]
       )
-      const code = rows[0]?.code
-      if (!code) return { ok: false, error: 'Proveedor no encontrado o inactivo.' }
+      const proveedor = rows[0]
+      if (!proveedor) return { ok: false, error: 'Proveedor no encontrado o inactivo.' }
 
-      const pabellones = await obtenerPabellonesDelProveedor(code)
-      return { ok: true, pabellones }
+      const contexto = await contextoDeTemporada(client, null, proveedorId)
+      if (!contexto) return { ok: false, error: 'No hay ninguna temporada activa de la que tomar los datos del club en el proveedor.' }
+
+      try {
+        const pabellones = await obtenerPabellonesDelProveedor(proveedor.code, contexto)
+        return { ok: true, pabellones }
+      } catch (error) {
+        const enlace = enlaceSiFaltanDatos(proveedor.adaptador, contexto)
+        const mensaje = 'No se han podido obtener los pabellones del proveedor: ' + (error as Error).message
+        return { ok: false, error: mensaje, ...(enlace && { enlace }) }
+      }
     }, usuarioId)
   } catch (error) {
     return { ok: false, error: 'No se han podido obtener los pabellones del proveedor: ' + (error as Error).message }

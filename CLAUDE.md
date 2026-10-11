@@ -314,6 +314,11 @@ en el alta (`FormularioTemporada`); los campos del modal los declara cada
 adaptador (`camposConfiguracion` de `CompetitionProvider`), nunca la
 pantalla.
 
+Y, desde la feature #751 (adaptadores sin variables de entorno):
+`EnlaceIrATemporada` (`components/competiciones/`) — «Ir a la temporada»
+junto al error cuando faltan los datos del club de un organizador, en
+«Hoy en el club», Partidos y la importación de dirección de Pabellones.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

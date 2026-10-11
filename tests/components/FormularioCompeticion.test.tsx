@@ -12,6 +12,9 @@ import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor 
 // Issue #489: mismo componente en modo edición (prop `competicion`) — equipo
 // fijo/deshabilitado y `actualizarCompeticion` en vez de `crearCompeticion`.
 
+// Feature #751: «Actualizar catálogo» usa los datos del club de esta temporada.
+const TEMPORADA_ID = 'temporada-1'
+
 const router = { refresh: vi.fn(), push: vi.fn() }
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
@@ -124,7 +127,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onCreado = vi.fn()
     render(
-      <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} onCreado={onCreado} />
+      <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} onCreado={onCreado} />
     )
 
     fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'Infantil' } })
@@ -149,7 +152,7 @@ describe('FormularioCompeticion (issue #359)', () => {
   it('proveedor con catálogo: exige seleccionar una competición antes de crear', async () => {
     const usuario = userEvent.setup()
     render(
-      <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={[]} onCreado={vi.fn()} />
+      <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={[]} onCreado={vi.fn()} />
     )
 
     await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
@@ -162,7 +165,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onCreado = vi.fn()
     render(
-      <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={onCreado} />
+      <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={onCreado} />
     )
 
     await usuario.selectOptions(screen.getByLabelText('Competición del catálogo'), '2025-2026||ext-1')
@@ -187,12 +190,12 @@ describe('FormularioCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarCatalogoDeProveedor).mockResolvedValue({ ok: true })
     render(
-      <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={[]} onCreado={vi.fn()} />
+      <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={[]} onCreado={vi.fn()} />
     )
 
     await usuario.click(screen.getByRole('button', { name: /Actualizar catálogo/i }))
 
-    await waitFor(() => expect(actualizarCatalogoDeProveedor).toHaveBeenCalledWith(PROVEEDOR_FMVB.id))
+    await waitFor(() => expect(actualizarCatalogoDeProveedor).toHaveBeenCalledWith(PROVEEDOR_FMVB.id, TEMPORADA_ID))
     await waitFor(() => expect(router.refresh).toHaveBeenCalled())
   })
 
@@ -202,6 +205,7 @@ describe('FormularioCompeticion (issue #359)', () => {
   it('modo edición: precarga los campos y deshabilita el equipo', () => {
     render(
       <FormularioCompeticion
+        temporadaId={TEMPORADA_ID}
         equipos={[EQUIPO]}
         proveedores={[PROVEEDOR_MANUAL]}
         catalogo={[]}
@@ -222,6 +226,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     vi.mocked(actualizarCompeticion).mockResolvedValue({ ok: true })
     render(
       <FormularioCompeticion
+        temporadaId={TEMPORADA_ID}
         equipos={[EQUIPO]}
         proveedores={[PROVEEDOR_MANUAL]}
         catalogo={[]}
@@ -246,6 +251,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     render(
       <FormularioCompeticion
+        temporadaId={TEMPORADA_ID}
         equipos={[EQUIPO]}
         proveedores={[PROVEEDOR_FMVB]}
         catalogo={CATALOGO}
@@ -268,7 +274,7 @@ describe('FormularioCompeticion (issue #359)', () => {
   describe('proveedor con catálogo que distingue tipo de competición (issue #501)', () => {
     it('exige elegir el tipo antes de poder elegir competición', async () => {
       render(
-        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
       )
 
       const selectCatalogo = screen.getByLabelText('Competición del catálogo')
@@ -282,7 +288,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     it('cada opción del catálogo antepone el tipo de competición a su etiqueta', async () => {
       const usuario = userEvent.setup()
       render(
-        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
       )
 
       await usuario.selectOptions(screen.getByLabelText('Tipo de competición'), 'Copa CAM')
@@ -294,7 +300,7 @@ describe('FormularioCompeticion (issue #359)', () => {
       const usuario = userEvent.setup()
       const onCreado = vi.fn()
       render(
-        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={onCreado} />
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={onCreado} />
       )
 
       await usuario.selectOptions(screen.getByLabelText('Tipo de competición'), 'Copa CAM')
@@ -313,7 +319,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     it('exige seleccionar el tipo si aún no se ha elegido', async () => {
       const usuario = userEvent.setup()
       render(
-        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO_CON_TIPOS} onCreado={vi.fn()} />
       )
 
       await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
@@ -329,7 +335,7 @@ describe('FormularioCompeticion (issue #359)', () => {
   // su propia lógica en cascada se prueba en ExploradorCatalogoCompleto.test.tsx).
   describe('explorar el catálogo completo de la federación (issue #524)', () => {
     it('el explorador está oculto hasta pulsar el enlace', () => {
-      render(<FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
+      render(<FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
 
       expect(screen.queryByTestId('explorador-mock')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Buscar en toda la federación/i })).toBeInTheDocument()
@@ -338,7 +344,7 @@ describe('FormularioCompeticion (issue #359)', () => {
     it('al encontrar una competición, la preselecciona (en cuanto el catálogo refrescado la trae) y colapsa el explorador', async () => {
       const usuario = userEvent.setup()
       const { rerender } = render(
-        <FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />
       )
 
       await usuario.click(screen.getByRole('button', { name: /Buscar en toda la federación/i }))
@@ -356,6 +362,7 @@ describe('FormularioCompeticion (issue #359)', () => {
       // prop actualizado.
       rerender(
         <FormularioCompeticion
+        temporadaId={TEMPORADA_ID}
           equipos={[EQUIPO]}
           proveedores={[PROVEEDOR_FMVB]}
           catalogo={[...CATALOGO, ENCONTRADA_MOCK]}
@@ -367,7 +374,7 @@ describe('FormularioCompeticion (issue #359)', () => {
 
     it('al cancelar, oculta el explorador sin tocar el desplegable normal', async () => {
       const usuario = userEvent.setup()
-      render(<FormularioCompeticion equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
+      render(<FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_FMVB]} catalogo={CATALOGO} onCreado={vi.fn()} />)
 
       await usuario.click(screen.getByRole('button', { name: /Buscar en toda la federación/i }))
       await usuario.click(screen.getByRole('button', { name: 'Simular cancelar' }))

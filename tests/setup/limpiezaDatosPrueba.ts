@@ -326,7 +326,66 @@ export async function guardarEstadoCompeticiones(): Promise<() => Promise<void>>
   }
 }
 
+type ConfiguracionDePrueba = Record<string, string | string[]>
+
+/**
+ * Feature #751: deja los datos del club de un organizador en una temporada
+ * (`temporada_organizadores`) — `null` lo deshabilita — y devuelve la
+ * función que restaura la fila que había, o la borra si no había ninguna.
+ * Sin `temporadaId`, la temporada activa: la de los equipos de prueba
+ * creados sin temporada explícita. Usar vía `registroDeLimpieza().organizador()`.
+ */
+async function fijarOrganizadorDePrueba(
+  proveedorCode: string,
+  configuracion: ConfiguracionDePrueba | null,
+  temporadaId?: string
+): Promise<() => Promise<void>> {
+  return conTransaccionPropietario(async (client) => {
+    const { rows } = await client.query<{ temporada_id: string; proveedor_id: string }>(
+      `select t.id as temporada_id, pc.id as proveedor_id
+         from temporadas t, proveedores_competicion pc
+        where pc.code = $1 and (($2::uuid is null and t.activa = true) or t.id = $2::uuid)`,
+      [proveedorCode, temporadaId ?? null]
+    )
+    if (!rows[0]) throw new Error(`No hay temporada ${temporadaId ?? 'activa'} o proveedor '${proveedorCode}' para el organizador de prueba.`)
+    const { temporada_id: temporada, proveedor_id: proveedor } = rows[0]
+
+    const { rows: previas } = await client.query<{ configuracion: ConfiguracionDePrueba; updated_at: string }>(
+      'select configuracion, updated_at from temporada_organizadores where temporada_id = $1 and proveedor_id = $2',
+      [temporada, proveedor]
+    )
+    const previa = previas[0] ?? null
+
+    if (configuracion) {
+      await client.query(
+        `insert into temporada_organizadores (temporada_id, proveedor_id, configuracion, club_id)
+         values ($1, $2, $3, (select club_id from temporadas where id = $1))
+         on conflict (temporada_id, proveedor_id) do update set configuracion = excluded.configuracion`,
+        [temporada, proveedor, JSON.stringify(configuracion)]
+      )
+    } else {
+      await client.query('delete from temporada_organizadores where temporada_id = $1 and proveedor_id = $2', [temporada, proveedor])
+    }
+
+    return async () => {
+      await conTransaccionPropietario(async (c) => {
+        if (!previa) {
+          await c.query('delete from temporada_organizadores where temporada_id = $1 and proveedor_id = $2', [temporada, proveedor])
+          return
+        }
+        await c.query(
+          `insert into temporada_organizadores (temporada_id, proveedor_id, configuracion, updated_at, club_id)
+           select $1, $2, $3, $4, club_id from temporadas where id = $1
+           on conflict (temporada_id, proveedor_id) do update set configuracion = excluded.configuracion, updated_at = excluded.updated_at`,
+          [temporada, proveedor, JSON.stringify(previa.configuracion), previa.updated_at]
+        )
+      })
+    }
+  })
+}
+
 export function registroDeLimpieza() {
+  const restauraciones: (() => Promise<void>)[] = []
   const equipos: string[] = []
   const pabellones: string[] = []
   const incidencias: string[] = []
@@ -379,7 +438,19 @@ export function registroDeLimpieza() {
       operaciones.push(id)
       return id
     },
+    /**
+     * Feature #751: fija los datos del club de un organizador en una
+     * temporada (la activa por defecto; `null` lo deshabilita) y deja
+     * registrado cómo devolver la fila a su estado previo.
+     */
+    async organizador(proveedorCode: string, configuracion: ConfiguracionDePrueba | null, temporadaId?: string): Promise<void> {
+      restauraciones.push(await fijarOrganizadorDePrueba(proveedorCode, configuracion, temporadaId))
+    },
     async limpiar(): Promise<void> {
+      // Feature #751: primero las filas de temporada_organizadores, en orden
+      // inverso (la última restauración deja el estado más antiguo), antes de
+      // borrar las temporadas de prueba.
+      for (const restaurar of restauraciones.splice(0).reverse()) await restaurar()
       // Techdebt #727: cada tipo se borra en lote (una transacción por tipo,
       // no por fila), en el mismo orden de siempre entre tipos.
       await borrarIncidenciasDePrueba(incidencias.splice(0))

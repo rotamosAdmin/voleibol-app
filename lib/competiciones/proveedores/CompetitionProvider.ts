@@ -149,12 +149,25 @@ export type CampoConfiguracionOrganizador = {
   ayuda?: string
 }
 
+/**
+ * Datos del club de un organizador en una temporada (feature #751): con lo
+ * que se construyen FMVBAdapter/RFEVBAdapter, en vez de leer variables de
+ * entorno. Lo resuelve el llamante (lib/competiciones/contextoOrganizador.ts).
+ */
+export type ContextoOrganizador = {
+  temporada: { id: string; nombre: string }
+  /** `proveedores_competicion.nombre` (FMVB, RFEVB), para los mensajes de error. */
+  proveedorNombre: string
+  /** `temporada_organizadores.configuracion`; `null` si el organizador no está habilitado en la temporada. */
+  configuracion: Record<string, string | string[]> | null
+}
+
 export interface CompetitionProvider {
   /**
    * Datos del club que pide este organizador en cada temporada (feature
    * #750). `undefined` o `[]` si no necesita ninguno (ManualAdapter,
-   * CSVAdapter). Que el adaptador los lea en vez de sus variables de
-   * entorno es la #751.
+   * CSVAdapter). El adaptador los recibe al construirse (`ContextoOrganizador`,
+   * feature #751).
    */
   readonly camposConfiguracion?: readonly CampoConfiguracionOrganizador[]
 
@@ -181,7 +194,7 @@ export interface CompetitionProvider {
    * igual que el propio buscador público de la federación (Tipo →
    * Competición → División → Fase → Grupo) — vía de escape cuando
    * `listCompetitions()` (limitado a lo descubierto para el club vía
-   * `getEquiposByClubDeVoley`/`RFEVB_GRUPOS_IDS`) no trae una competición que
+   * `getEquiposByClubDeVoley`/los ids de grupo de RFEVB de la temporada) no trae una competición que
    * el club sí tiene de verdad. Deliberadamente NO existe un método que
    * traiga el catálogo entero de una vez: comprobado contra la API real de
    * FMVB, un solo tipo de competición ("Federadas") ya son ~275 grupos en

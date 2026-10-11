@@ -5,6 +5,7 @@ import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { obtenerPabellonesExternos, type ProveedorFederacionOpcion } from './actions'
 import { componerDireccionExterna } from './direccionExterna'
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
@@ -35,11 +36,13 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
   const [pabellonElegidoId, setPabellonElegidoId] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [enlaceError, setEnlaceError] = useState<string | null>(null)
 
   async function buscar() {
     if (!proveedorId) return
     setBuscando(true)
     setError(null)
+    setEnlaceError(null)
     setPabellones(null)
     setPabellonElegidoId('')
 
@@ -48,6 +51,7 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
 
     if (!resultado.ok) {
       setError(resultado.error)
+      setEnlaceError(resultado.enlace ?? null)
       return
     }
     if (resultado.pabellones.length === 0) {
@@ -77,6 +81,7 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
                 setPabellones(null)
                 setPabellonElegidoId('')
                 setError(null)
+                setEnlaceError(null)
               }}
               className={SELECT_CLASE}
             >
@@ -112,7 +117,17 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
 
         {elegido && <p className="font-body text-sm text-text-secondary">{componerDireccionExterna(elegido)}</p>}
 
-        {error && <p className="font-body text-sm text-danger">{error}</p>}
+        {error && (
+          <p className="font-body text-sm text-danger">
+            {error}
+            {enlaceError && (
+              <>
+                {' '}
+                <EnlaceIrATemporada href={enlaceError} />
+              </>
+            )}
+          </p>
+        )}
 
         <div className="flex justify-end gap-2 pt-1">
           <SecondaryButton type="button" onClick={onCerrar}>

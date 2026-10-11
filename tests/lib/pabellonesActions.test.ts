@@ -449,4 +449,20 @@ describe('obtenerPabellonesExternos', () => {
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
   })
+
+  // Feature #751: el id del club sale de la temporada activa. Sin él, el
+  // error dice qué falta (sin llegar a llamar a la federación) y enlaza a
+  // esa temporada.
+  it('sin el id del club de FMVB en la temporada activa, pide configurarlo y enlaza a la temporada', async () => {
+    await limpieza.organizador('fmvb', { clubId: '' })
+    const { data: proveedorFmvb } = await admin.from('proveedores_competicion').select('id').eq('code', 'fmvb').single()
+    const { data: activa } = await admin.from('temporadas').select('id, nombre').eq('activa', true).single()
+
+    const resultado = await accionComo('admin', () => obtenerPabellonesExternos(proveedorFmvb!.id))
+
+    expect(resultado.ok).toBe(false)
+    if (resultado.ok) return
+    expect(resultado.error).toContain(`Configura «Id del club en FMVB» para la temporada ${activa!.nombre}`)
+    expect(resultado.enlace).toBe(`/admin/temporadas/${activa!.id}`)
+  })
 })

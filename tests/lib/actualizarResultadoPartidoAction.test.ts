@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -15,6 +15,9 @@ vi.mock('@/lib/competiciones/escudosGuardados', () => ({ guardarEscudosQueFaltan
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
+// Feature #751: id del club de FMVB en la temporada activa (la de los
+// equipos de prueba), en vez de la variable de entorno.
+beforeAll(() => limpieza.organizador('fmvb', { clubId: '21' }))
 
 // Issue #620: icono "Actualizar resultado" de "Hoy en el club". La
 // sincronización en sí ya la cubre tests/lib/CompetitionService.test.ts;
@@ -27,7 +30,6 @@ const URL_BASE = 'https://fmvb.invalid/api/'
 
 beforeEach(() => {
   process.env.FMVB_API_BASE_URL = URL_BASE
-  process.env.FMVB_CLUB_ID = '21'
   const fetchOriginal = globalThis.fetch
   vi.stubGlobal(
     'fetch',
@@ -40,7 +42,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.FMVB_API_BASE_URL
-  delete process.env.FMVB_CLUB_ID
 })
 
 async function proveedorId(code: string): Promise<string> {
@@ -166,5 +167,24 @@ describe('actualizarResultadoPartidoAction', () => {
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(error)
     expect(await sincronizacionesDe(competicionId)).toBe(0)
+  })
+})
+
+// Feature #751: sin los datos del club del organizador en la temporada del
+// equipo, el error lo explica y enlaza a esa temporada («Ir a la temporada»
+// en «Hoy en el club» y Partidos). Al final del fichero: deshabilita FMVB en
+// la temporada activa hasta la limpieza.
+describe('actualizarResultadoPartidoAction sin los datos del organizador', () => {
+  it('devuelve el motivo y el enlace a la temporada del equipo', async () => {
+    await limpieza.organizador('fmvb', null)
+    const { partidoId } = await crearPartido()
+    const { data: activa } = await admin.from('temporadas').select('id, nombre').eq('activa', true).single()
+
+    const resultado = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))
+
+    expect(resultado.ok).toBe(false)
+    if (resultado.ok) return
+    expect(resultado.error).toContain(`FMVB no está habilitado como organizador de la temporada ${activa!.nombre}`)
+    expect(resultado.enlace).toBe(`/admin/temporadas/${activa!.id}`)
   })
 })

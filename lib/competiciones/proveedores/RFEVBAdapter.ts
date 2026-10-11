@@ -7,11 +7,13 @@ import type {
   CompeticionCatalogoDTO,
   CompetitionProvider,
   CompetitionRef,
+  ContextoOrganizador,
   FixtureDTO,
   OpcionCatalogoExterno,
   PabellonExternoDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
+import { datoClubOrganizador } from './datoClubOrganizador'
 
 // Adaptador contra la API de la Real Federación Española de Voleibol (issue
 // #505) — segundo CompetitionProvider real, del mismo proveedor de software
@@ -24,19 +26,35 @@ import type {
 // se actualice, igual que FMVBAdapter.
 //
 // La API no requiere autenticación, igual que FMVB: solo hace falta la URL
-// base y el id de club en el sistema de RFEVB, ambos por variable de
-// entorno — nunca hardcodeados, mismo criterio que FMVB_CLUB_ID.
+// base, por variable de entorno, y el id de club en el sistema de RFEVB —
+// nunca hardcodeado, mismo criterio que FMVBAdapter. Desde la feature #751
+// es un dato del organizador en cada temporada (`temporada_organizadores`),
+// que el adaptador recibe al construirse.
 const URL_BASE_ENV = 'RFEVB_API_BASE_URL'
-const CLUB_ID_ENV = 'RFEVB_CLUB_ID'
+
+const CAMPO_CLUB_ID: CampoConfiguracionOrganizador = {
+  clave: 'clubId',
+  etiqueta: 'Id del club en RFEVB',
+  tipo: 'entero',
+  obligatorio: true,
+  ayuda: 'Número que identifica al club en el sistema de la federación.',
+}
+
 // RFEVB no tiene un endpoint equivalente a getEquiposByClubDeVoley (de
 // FMVB) para descubrir en qué grupos participa el club — comprobado al
 // abordar la #505, no solo "no documentado". Mientras no se encuentre esa
 // vía, listCompetitions() se alimenta de esta lista de ids de grupo
 // conocidos, mantenida a mano por el admin cada temporada (decisión tomada
-// con el usuario en el plan de la #505) — mismo criterio "por club, nunca
-// hardcodeado" que CLUB_ID_ENV, pero aquí es una lista porque no hay un solo
-// id que la resuelva.
-const GRUPOS_IDS_ENV = 'RFEVB_GRUPOS_IDS'
+// con el usuario en el plan de la #505; por temporada desde la #750/#751) —
+// mismo criterio "por club, nunca hardcodeado" que el id del club, pero aquí
+// es una lista porque no hay un solo id que la resuelva.
+const CAMPO_GRUPOS_IDS: CampoConfiguracionOrganizador = {
+  clave: 'gruposIds',
+  etiqueta: 'Ids de grupo',
+  tipo: 'listaEnteros',
+  obligatorio: true,
+  ayuda: 'Grupos de RFEVB en los que participa el club esta temporada, separados por comas.',
+}
 
 type DatosGrupoRFEVB = {
   nombre: string
@@ -136,19 +154,12 @@ function urlBase(): string {
   return url
 }
 
-function idClub(): string {
-  const id = process.env[CLUB_ID_ENV]
-  if (!id) throw new Error(`Falta la variable de entorno ${CLUB_ID_ENV} (id del club en el sistema de RFEVB).`)
-  return id
+function idClub(contexto: ContextoOrganizador | undefined): string {
+  return datoClubOrganizador(contexto, CAMPO_CLUB_ID, 'RFEVB') as string
 }
 
-function idsGrupos(): string[] {
-  const valor = process.env[GRUPOS_IDS_ENV]
-  if (!valor) throw new Error(`Falta la variable de entorno ${GRUPOS_IDS_ENV} (ids de grupo de RFEVB en los que participa el club, separados por comas).`)
-  return valor
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean)
+function idsGrupos(contexto: ContextoOrganizador | undefined): string[] {
+  return datoClubOrganizador(contexto, CAMPO_GRUPOS_IDS, 'RFEVB') as string[]
 }
 
 async function obtenerJSON<T>(ruta: string, params: Record<string, string | number>): Promise<T> {
@@ -244,8 +255,8 @@ type PabellonClubRFEVB = {
 // Pabellones del club en RFEVB (issue #509) — mismo criterio que
 // obtenerPabellonesClubFMVB, confirmado contra la API real
 // (rfevb.fontventa.com/api/equipos/getPabellonesClub).
-export async function obtenerPabellonesClubRFEVB(): Promise<PabellonExternoDTO[]> {
-  const pabellones = await obtenerJSON<PabellonClubRFEVB[]>('equipos/getPabellonesClub', { clubId: idClub() })
+export async function obtenerPabellonesClubRFEVB(contexto: ContextoOrganizador): Promise<PabellonExternoDTO[]> {
+  const pabellones = await obtenerJSON<PabellonClubRFEVB[]>('equipos/getPabellonesClub', { clubId: idClub(contexto) })
   return pabellones.map((p) => ({
     externalId: String(p.id),
     nombre: p.nombre,
@@ -256,17 +267,11 @@ export async function obtenerPabellonesClubRFEVB(): Promise<PabellonExternoDTO[]
 }
 
 export class RFEVBAdapter implements CompetitionProvider {
-  // Feature #750: lo que hoy dan RFEVB_CLUB_ID y RFEVB_GRUPOS_IDS, por temporada.
-  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [
-    { clave: 'clubId', etiqueta: 'Id del club en RFEVB', tipo: 'entero', obligatorio: true, ayuda: 'Número que identifica al club en el sistema de la federación.' },
-    {
-      clave: 'gruposIds',
-      etiqueta: 'Ids de grupo',
-      tipo: 'listaEnteros',
-      obligatorio: true,
-      ayuda: 'Grupos de RFEVB en los que participa el club esta temporada, separados por comas.',
-    },
-  ]
+  // Feature #750: datos del club por temporada; feature #751: los recibe al
+  // construirse, igual que FMVBAdapter.
+  readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [CAMPO_CLUB_ID, CAMPO_GRUPOS_IDS]
+
+  constructor(private readonly contexto?: ContextoOrganizador) {}
 
   // Mismo criterio de caché que FMVBAdapter: getFixtures/getResults
   // comparten el mismo fetch de jornadas+partidos por grupo.
@@ -292,11 +297,11 @@ export class RFEVBAdapter implements CompetitionProvider {
     return promesa
   }
 
-  // Alcance: solo los grupos de RFEVB_GRUPOS_IDS (ver comentario de esa
-  // constante) — no el catálogo completo de la federación, mismo alcance
-  // que FMVBAdapter aunque el mecanismo de descubrimiento sea distinto.
+  // Alcance: solo los ids de grupo de la temporada (ver CAMPO_GRUPOS_IDS) —
+  // no el catálogo completo de la federación, mismo alcance que FMVBAdapter
+  // aunque el mecanismo de descubrimiento sea distinto.
   async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
-    const gruposUnicos = [...new Set(idsGrupos())]
+    const gruposUnicos = [...new Set(idsGrupos(this.contexto))]
     const temporadaExterna = temporadaRFEVBActual()
 
     return Promise.all(
@@ -317,8 +322,8 @@ export class RFEVBAdapter implements CompetitionProvider {
 
   // Issue #524: búsqueda directa de un grupo por su id externo, mismo
   // criterio y endpoint que FMVBAdapter.buscarPorId — vía de escape cuando
-  // el grupo no está en RFEVB_GRUPOS_IDS (lista mantenida a mano) aunque
-  // exista y el club participe en él de verdad.
+  // el grupo no está en los ids de grupo de la temporada (lista mantenida a
+  // mano) aunque exista y el club participe en él de verdad.
   async buscarPorId(externalId: string): Promise<CompeticionCatalogoDTO | null> {
     const datos = await obtenerJSON<DatosGrupoRFEVB>('competiciones/getDatosGrupoCompeticion', { grupoId: externalId })
     if (!datos.nombre) return null
@@ -360,7 +365,7 @@ export class RFEVBAdapter implements CompetitionProvider {
   }
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
@@ -389,7 +394,7 @@ export class RFEVBAdapter implements CompetitionProvider {
   }
 
   async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const partidos = await this.partidosDelGrupo(ref.externalId)
     return partidos
       .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
@@ -412,7 +417,7 @@ export class RFEVBAdapter implements CompetitionProvider {
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {
-    const miClubId = idClub()
+    const miClubId = idClub(this.contexto)
     const filas = await obtenerJSON<ClasificacionFilaRFEVB[]>('competiciones/getClasificacionGrupo', {
       grupoId: ref.externalId,
     })

@@ -11,6 +11,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
+import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 import { resolverIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -53,7 +54,7 @@ type PartidosExplorerProps = {
    * la exportación estática de la web pública, que también usa este
    * componente.
    */
-  actualizarResultado?: (partidoId: string) => Promise<{ ok: true } | { ok: false; error: string }>
+  actualizarResultado?: (partidoId: string) => Promise<{ ok: true } | { ok: false; error: string; enlace?: string }>
   /**
    * Feature #755 (solo `'admin'`): «Gestionar partido» en el detalle abre
    * `ModalPartido` (editar y cambiar de estado). Las Server Actions llegan
@@ -141,7 +142,7 @@ export default function PartidosExplorer({
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
   const [partidoGestionado, setPartidoGestionado] = useState<PartidoEditable | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
-  const [errorActualizar, setErrorActualizar] = useState<string | null>(null)
+  const [errorActualizar, setErrorActualizar] = useState<{ texto: string; enlace?: string } | null>(null)
   const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
   const esAdmin = modo === 'admin'
   const idsFiltro = esAdmin ? (['equipo', 'jornada', 'sede', 'entrenador'] as const) : (['equipo', 'jornada', 'sede'] as const)
@@ -183,7 +184,7 @@ export default function PartidosExplorer({
     setActualizandoId(null)
 
     if (!resultado.ok) {
-      setErrorActualizar(resultado.error)
+      setErrorActualizar({ texto: resultado.error, enlace: resultado.enlace })
       return
     }
     router.refresh()
@@ -401,7 +402,13 @@ export default function PartidosExplorer({
 
           {errorActualizar && (
             <p role="alert" className="pb-2 font-body text-sm text-danger">
-              {errorActualizar}
+              {errorActualizar.texto}
+              {errorActualizar.enlace && (
+                <>
+                  {' '}
+                  <EnlaceIrATemporada href={errorActualizar.enlace} />
+                </>
+              )}
             </p>
           )}
 

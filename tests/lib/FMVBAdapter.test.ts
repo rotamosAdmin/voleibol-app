@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
+import type { ContextoOrganizador } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 // Issue #360: FMVBAdapter es el primer CompetitionProvider que habla con una
 // API real de terceros. Los payloads mockeados aquí son formas reducidas de
@@ -8,6 +9,14 @@ import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB, temporadaFMV
 // propio adaptador) — no hay fixtures grabadas en disco, se listan inline.
 const URL_BASE = 'https://intranet.fmvoley.com/api/'
 const CLUB_ID = '21'
+
+// Feature #751: el id del club llega en el contexto de la temporada, no en
+// una variable de entorno.
+const CONTEXTO: ContextoOrganizador = {
+  temporada: { id: 'temporada-prueba', nombre: '2026/2027' },
+  proveedorNombre: 'FMVB',
+  configuracion: { clubId: CLUB_ID },
+}
 
 function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
   const fetchMock = vi.fn(async (url: string | URL) => {
@@ -28,26 +37,37 @@ function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
 
 beforeEach(() => {
   process.env.FMVB_API_BASE_URL = URL_BASE
-  process.env.FMVB_CLUB_ID = CLUB_ID
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   delete process.env.FMVB_API_BASE_URL
-  delete process.env.FMVB_CLUB_ID
 })
 
 describe('FMVBAdapter: configuración', () => {
   it('lanza un error claro si falta FMVB_API_BASE_URL', async () => {
     delete process.env.FMVB_API_BASE_URL
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('FMVB_API_BASE_URL')
   })
 
-  it('lanza un error claro si falta FMVB_CLUB_ID', async () => {
-    delete process.env.FMVB_CLUB_ID
+  it('sin el id del club en la temporada, pide configurarlo en Temporadas sin mencionar variables de entorno', async () => {
+    const adapter = new FMVBAdapter({ ...CONTEXTO, configuracion: {} })
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow(
+      'Configura «Id del club en FMVB» para la temporada 2026/2027 en Temporadas › Organizadores.'
+    )
+  })
+
+  it('con FMVB sin habilitar en la temporada, pide habilitarlo', async () => {
+    const adapter = new FMVBAdapter({ ...CONTEXTO, configuracion: null })
+    await expect(adapter.getFixtures({ externalId: '1', temporadaExterna: '2026-2027' })).rejects.toThrow(
+      'FMVB no está habilitado como organizador de la temporada 2026/2027'
+    )
+  })
+
+  it('sin contexto, los métodos que piden el id del club lanzan', async () => {
     const adapter = new FMVBAdapter()
-    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('FMVB_CLUB_ID')
+    await expect(adapter.listCompetitions('2026-2027')).rejects.toThrow('Falta la temporada')
   })
 })
 
@@ -86,7 +106,7 @@ describe('FMVBAdapter.listCompetitions', () => {
       },
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const catalogo = await adapter.listCompetitions('2099-2100')
 
     expect(catalogo).toEqual(
@@ -130,7 +150,7 @@ describe('FMVBAdapter.buscarPorId', () => {
       },
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const competicion = await adapter.buscarPorId('33969')
 
     expect(competicion).toEqual({
@@ -158,7 +178,7 @@ describe('FMVBAdapter.buscarPorId', () => {
       },
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const competicion = await adapter.buscarPorId('999999999')
 
     expect(competicion).toBeNull()
@@ -182,7 +202,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const tipos = await adapter.listarTiposCatalogo!()
 
     expect(tipos).toEqual([
@@ -198,7 +218,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const competiciones = await adapter.listarCompeticionesDeTipo!('1')
 
     expect(competiciones).toEqual([{ id: '24679', nombre: 'SENIOR MASCULINO' }])
@@ -209,7 +229,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
       'competiciones/getCompeticionesTemporada?competicionId=24679': [{ id: '23529', nombre: '1ª DIVISIÓN AUT. PREFERENTE' }],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const divisiones = await adapter.listarDivisionesDeCompeticion!('24679')
 
     expect(divisiones).toEqual([{ id: '23529', nombre: '1ª DIVISIÓN AUT. PREFERENTE' }])
@@ -223,7 +243,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const fases = await adapter.listarFasesDeDivision!('23529')
 
     expect(fases).toEqual([
@@ -237,7 +257,7 @@ describe('FMVBAdapter — exploración en cascada del catálogo (issue #524)', (
       'competiciones/getGruposCompeticion?faseId=14937': [{ id: '33969', nombre: 'UNICO' }],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const grupos = await adapter.listarGruposDeFase!('14937')
 
     expect(grupos).toEqual([{ id: '33969', nombre: 'UNICO' }])
@@ -304,7 +324,7 @@ describe('FMVBAdapter.getFixtures', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const fixtures = await adapter.getFixtures({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(fixtures).toEqual([
@@ -424,7 +444,7 @@ describe('FMVBAdapter.getResults', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(resultados).toEqual([
@@ -457,7 +477,7 @@ describe('FMVBAdapter.getResults', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(resultados).toEqual([{ externalId: '57006', estado: 'finalizado', setsFavor: 3, setsContra: 0 }])
@@ -498,7 +518,7 @@ describe('FMVBAdapter.getResults', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const resultados = await adapter.getResults({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(resultados).toEqual([
@@ -534,7 +554,7 @@ describe('FMVBAdapter.getStandings', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const clasificacion = await adapter.getStandings({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(clasificacion).toEqual([
@@ -554,7 +574,7 @@ describe('FMVBAdapter.getStandings', () => {
   // Issue #477: identificar el equipo propio comparando ids de club (como
   // ya hace esLocal en getFixtures), no comparando equipoNombre — evita el
   // fallo de siempre ante cualquier variación de formato del nombre.
-  it('marca esEquipoPropio solo en la fila cuyo club_Id coincide con FMVB_CLUB_ID', async () => {
+  it('marca esEquipoPropio solo en la fila cuyo club_Id coincide con el id del club de la temporada', async () => {
     mockFetchConRespuestas({
       'competiciones/getClasificacionGrupo?grupoId=33915': [
         { nombre: 'RIVAL A', posicion: '1', puntos: '18', jugados: '6', ganados: '6', perdidos: '0', club_Id: '30' },
@@ -570,7 +590,7 @@ describe('FMVBAdapter.getStandings', () => {
       ],
     })
 
-    const adapter = new FMVBAdapter()
+    const adapter = new FMVBAdapter(CONTEXTO)
     const clasificacion = await adapter.getStandings({ externalId: '33915', temporadaExterna: '2026-2027' })
 
     expect(clasificacion.map((f) => ({ equipoNombre: f.equipoNombre, clubIdExterno: f.clubIdExterno, esEquipoPropio: f.esEquipoPropio }))).toEqual([
@@ -597,7 +617,7 @@ describe('obtenerPabellonesClubFMVB', () => {
       ],
     })
 
-    const pabellones = await obtenerPabellonesClubFMVB()
+    const pabellones = await obtenerPabellonesClubFMVB(CONTEXTO)
 
     expect(pabellones).toEqual([
       {
@@ -610,9 +630,8 @@ describe('obtenerPabellonesClubFMVB', () => {
     ])
   })
 
-  it('lanza un error claro si falta FMVB_CLUB_ID', async () => {
-    delete process.env.FMVB_CLUB_ID
-    await expect(obtenerPabellonesClubFMVB()).rejects.toThrow('FMVB_CLUB_ID')
+  it('sin el id del club en la temporada, pide configurarlo', async () => {
+    await expect(obtenerPabellonesClubFMVB({ ...CONTEXTO, configuracion: {} })).rejects.toThrow('Configura «Id del club en FMVB»')
   })
 })
 

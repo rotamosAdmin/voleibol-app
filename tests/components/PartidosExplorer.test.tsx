@@ -513,6 +513,22 @@ describe('PartidosExplorer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
     })
+
+    // Feature #751: si faltan los datos del club del organizador, enlaza a la temporada.
+    it('si faltan los datos del organizador, el error enlaza a la temporada', async () => {
+      vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({
+        ok: false,
+        error: 'Configura «Id del club en FMVB» para la temporada 2026/2027 en Temporadas › Organizadores.',
+        enlace: '/admin/temporadas/t1',
+      })
+      renderizar({ partidos: [EN_JUEGO] })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+
+      const alerta = await screen.findByRole('alert')
+      expect(alerta).toHaveTextContent('Configura «Id del club en FMVB»')
+      expect(within(alerta).getByRole('link', { name: 'Ir a la temporada' })).toHaveAttribute('href', '/admin/temporadas/t1')
+    })
   })
 
   describe('Gestionar partido (feature #755)', () => {

@@ -263,6 +263,7 @@ export default function CompeticionesDeTemporada({ temporadaId, competiciones, c
       {modalNuevoAbierto && (
         <Modal titulo="Nueva competición" onCerrar={() => setModalNuevoAbierto(false)}>
           <FormularioCompeticion
+            temporadaId={temporadaId}
             equipos={equipos}
             proveedores={proveedores}
             catalogo={catalogo}
@@ -276,6 +277,7 @@ export default function CompeticionesDeTemporada({ temporadaId, competiciones, c
 
       {competicionSeleccionada && (
         <ModalCompeticion
+          temporadaId={temporadaId}
           competicion={competicionSeleccionada}
           clasificacion={clasificaciones.filter((c) => c.competicionId === competicionSeleccionada.id)}
           equipos={equipos}
