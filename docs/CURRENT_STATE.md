@@ -1131,42 +1131,56 @@ duración usada para posicionar la tarjeta es una estimación fija
 **Estado:** Implementado (issue #263, Fase 1 del análisis funcional #239)
 
 `/admin/temporadas` — administra la tabla `temporadas` (existente desde
-#248/#249, sin pantalla propia hasta esta issue):
+#248/#249, sin pantalla propia hasta esta issue). Desde la feature #749
+(épica #500, mockup `public/Mocks/seasons/Temporadas_Desktop.png`) ya no
+hay listado:
 
-- Listado (`DataTable`): nombre, fecha de inicio, fecha de fin, nº de
-  equipos vinculados y estado (`StatusBadge` "Activa"/"Inactiva")
-- Alta en un `Modal` con `FormularioTemporada` — sin borrado, nunca (issue
-  #239)
-- Activar una temporada distinta (icono `Check`, solo visible en las
-  inactivas): desactiva la anteriormente activa y activa la indicada en la
+- Entrar en `/admin/temporadas` lleva a la temporada activa
+  (`/admin/temporadas/[id]`, ruta que se conserva porque la enlazan las
+  fichas de deportista y entrenador). Sin temporada activa: cabecera con el
+  selector y `EmptyState` con «Nueva temporada» y, si hay temporadas no
+  cerradas, «Activar temporada» (elige cuál y navega a ella)
+- Cabecera (`CabeceraTemporadas`): selector de temporada
+  (`SelectorTemporada`: todas, con nombre y fechas, «(activa)»/«(cerrada)»;
+  elegir una solo navega, no la activa) y menú `⋮` (`MenuTemporada`) con
+  «Nueva temporada» (`ModalNuevaTemporada` → `FormularioTemporada`, nace
+  inactiva; sin borrado, nunca, issue #239), «Activar temporada» (solo si la
+  consultada no es la activa ni está cerrada, con confirmación) y «Cerrar
+  temporada» (ver abajo)
+- Activar desactiva la anteriormente activa y activa la indicada en la
   misma transacción, respetando el índice único parcial
   `temporadas_una_activa_por_club` — a partir de ahí es el `DEFAULT`
   (`temporada_activa_id()`) de los equipos que se creen desde ese momento;
-  los equipos ya existentes no cambian de `temporada_id`
-- Detalle (`/admin/temporadas/[id]`): equipos con esa `temporada_id`
-  (nombre/categoría/género, enlazando a
-  `app/admin/temporadas/[id]/equipos/[equipoId]`, issue #362) más
-  agregados (nº equipos, nº deportistas distintos con alta activa, nº
-  entrenadores distintos); cabecera "Equipos de la temporada" con acción
-  "Ver todos" hacia `/admin/temporadas/[id]/equipos` (índice con alta y
-  filtros, antigua sección `/admin/equipos` — retirada de `AdminSidebar`/
-  `BottomNav`, que ahora muestran Temporadas en su lugar)
-- Edición de nombre/fechas orientativas desde la propia ficha
-  (`EditarTemporada`, botón "Editar" junto al título) — mismo criterio que
-  Entrenadores/Deportistas: el lápiz de la fila del listado ya no abre un
-  modal de edición sobre sí misma, lleva a la ficha igual que la fila
-- Nuevo enlace "Temporadas" en el sidebar de Admin, icono de cabecera
+  los equipos ya existentes no cambian de `temporada_id`. Una temporada
+  cerrada no se puede activar: `activarTemporada` lo rechaza en servidor
+  sin tocar la activa actual
+- Franja de la temporada (`FranjaTemporada`): nombre, `StatusBadge`
+  Activa/Inactiva/Cerrada, fechas dd/mm/aaaa y ayuda
+- Columna «Configuración de la temporada» (`ConfiguracionTemporada`):
+  «Datos generales» (nombre, inicio, fin) en solo lectura hasta «Editar»;
+  validación junto al campo (obligatorios, fin no anterior al inicio,
+  `lib/temporadas/datosTemporada.ts`), que `crearTemporada` y
+  `actualizarTemporada` repiten en servidor. Los organizadores llegan con
+  la #750
+- Columna de equipos: agregados (nº equipos, nº deportistas distintos con
+  alta activa, nº entrenadores distintos) y los equipos con esa
+  `temporada_id` (enlazando a `app/admin/temporadas/[id]/equipos/[equipoId]`,
+  issue #362), con "Ver todos" hacia `/admin/temporadas/[id]/equipos`
+  (índice con alta y filtros, antigua sección `/admin/equipos`). Columna de
+  competiciones: `CompeticionesDeTemporada`. Ambas tal cual hasta la #753 y
+  la #754
+- Enlace "Temporadas" en el sidebar de Admin, icono de cabecera
   `CalendarDays` (regla de iconografía de fechas de `docs/DESIGN.md`)
 
 Cierre de temporada (issue #361, sub-issue de la #356, "histórico
-inmutable"): botón "Cerrar temporada" (icono `Lock`, nunca `Trash2`) junto a
-"Editar", con confirmación explícita y sin acción de "reabrir" en la
+inmutable"): "Cerrar temporada" (icono `Lock`, nunca `Trash2`; desde la
+#749, en el menú `⋮`, `ModalCerrarTemporada`), con confirmación explícita y sin acción de "reabrir" en la
 interfaz — irreversible desde aquí. Columnas `cerrada`/`cerrada_en`/
 `cerrada_por` (mismo patrón que `pabellones`/`canchas`, issue #258),
 independientes de `activa` (docs/DATABASE.md). Una vez cerrada: `StatusBadge`
-"Cerrada" sustituye a "Activa"/"Inactiva" (aquí y en el listado de
-`/admin/temporadas`), se ocultan los botones de alta de Equipos/Partidos/
-Competiciones de esa temporada, y cada punto de escritura que depende de
+"Cerrada" sustituye a "Activa"/"Inactiva" (en la franja y en el selector),
+desaparece «Editar» de los datos generales, se ocultan los botones de alta
+de Equipos/Competiciones de esa temporada, y cada punto de escritura que depende de
 `equipo_id`/`temporada_id` (equipos, horarios, partidos, competiciones)
 rechaza la operación en código (`lib/db/comprobarTemporadaAbierta.ts`), no
 solo en la interfaz.

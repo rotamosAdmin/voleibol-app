@@ -1,17 +1,17 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, CalendarDays, Users, ShieldCheck } from 'lucide-react'
+import { Users, ShieldCheck } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import PageHeader from '@/components/ui/PageHeader'
-import StatusBadge from '@/components/ui/StatusBadge'
 import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import type { TemporadaResumen } from '@/lib/temporadas/datosTemporada'
+import { obtenerTemporadas } from '@/lib/temporadas/obtenerTemporadas'
 import EquiposDeTemporada, { type EquipoDeTemporada } from './EquiposDeTemporada'
-import EditarTemporada from './EditarTemporada'
-import CerrarTemporada from './CerrarTemporada'
+import CabeceraTemporadas from '../CabeceraTemporadas'
+import FranjaTemporada from './FranjaTemporada'
+import ConfiguracionTemporada from './ConfiguracionTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import CompeticionesDeTemporada, {
   type CompeticionRow,
@@ -20,11 +20,6 @@ import CompeticionesDeTemporada, {
   type ClasificacionRow,
 } from './CompeticionesDeTemporada'
 
-function formatoFechaSolo(fechaISO: string): string {
-  const [anio, mes, dia] = fechaISO.split('-')
-  return `${dia}/${mes}/${anio}`
-}
-
 export default async function PaginaDetalleTemporada({ params }: { params: Promise<{ id: string }> }) {
   await exigirPermiso('gestionarDeportivo')
   const { id } = await params
@@ -32,6 +27,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
   if (!usuarioId) notFound()
 
   const {
+    temporadas,
     temporada,
     equipos,
     totalDeportistas,
@@ -43,7 +39,8 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     catalogo,
   } = await conTransaccion(async (client) => {
     const vacio = {
-      temporada: null,
+      temporadas: [] as TemporadaResumen[],
+      temporada: null as TemporadaResumen | null,
       equipos: [] as EquipoDeTemporada[],
       totalDeportistas: 0,
       totalEntrenadores: 0,
@@ -56,11 +53,9 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
 
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return vacio
 
-    const { rows: temporadaRows } = await client.query(
-      'select id, nombre, fecha_inicio, fecha_fin, activa, cerrada from temporadas where id = $1',
-      [id]
-    )
-    const temporada = temporadaRows[0] ?? null
+    // Feature #749: todas, para el selector de la cabecera; la consultada sale de ahí.
+    const temporadas = await obtenerTemporadas(client)
+    const temporada = temporadas.find((t) => t.id === id) ?? null
     if (!temporada) return vacio
 
     const { rows: equiposRows } = await client.query<EquipoDeTemporada & { entrenador_principal_id: string | null }>(
@@ -205,6 +200,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
     }))
 
     return {
+      temporadas,
       temporada,
       equipos,
       totalDeportistas: deportistasRows[0]?.total ?? 0,
@@ -219,83 +215,64 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
 
   if (!temporada) notFound()
 
+  // Feature #749 (mockup `public/Mocks/seasons/Temporadas_Desktop.png`):
+  // cabecera con selector, franja de la temporada y tres columnas
+  // independientes (lección de `ResumenGridPrincipal`, bugfix #427) —
+  // Configuración | Equipos | Competiciones. Equipos y Competiciones
+  // conservan sus bloques hasta las #753 y #754. Por debajo de `xl` no caben
+  // tres: Competiciones (con tabla) pasa a ocupar la fila de abajo entera.
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/temporadas" className="flex w-fit items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" />
-        Volver a temporadas
-      </Link>
+      <CabeceraTemporadas temporadas={temporadas} seleccionada={temporada} />
 
-      <PageHeader
-        titulo={temporada.nombre}
-        icono={<CalendarDays size={28} className="text-club" aria-hidden="true" />}
-        contenidoInferior={
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="text-sm font-body text-text-secondary">
-              {formatoFechaSolo(temporada.fecha_inicio)} – {formatoFechaSolo(temporada.fecha_fin)}
-            </span>
-            {temporada.cerrada ? (
-              <StatusBadge label="Cerrada" tono="neutral" />
-            ) : (
-              <StatusBadge label={temporada.activa ? 'Activa' : 'Inactiva'} tono={temporada.activa ? 'exito' : 'neutral'} />
-            )}
-          </div>
-        }
-        acciones={
-          temporada.cerrada ? undefined : (
-            <div className="flex items-center gap-2">
-              <EditarTemporada
-                temporada={{
-                  id: temporada.id,
-                  nombre: temporada.nombre,
-                  fecha_inicio: temporada.fecha_inicio,
-                  fecha_fin: temporada.fecha_fin,
-                }}
+      <FranjaTemporada temporada={temporada} />
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <ConfiguracionTemporada key={temporada.id} temporada={temporada} />
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Resumen" columnas={2}>
+            <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipos">
+              {equipos.length}
+            </InfoBlockCampo>
+            <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Deportistas">
+              {totalDeportistas}
+            </InfoBlockCampo>
+            <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Entrenadores">
+              {totalEntrenadores}
+            </InfoBlockCampo>
+          </InfoBlock>
+
+          <InfoBlock
+            icono={<VolleyballIcon size={18} />}
+            titulo="Equipos de la temporada"
+            accion={{ label: 'Ver todos', href: `/admin/temporadas/${temporada.id}/equipos` }}
+          >
+            {equipos.length === 0 ? (
+              <EmptyState
+                compacta
+                icono={<VolleyballIcon size={32} className="text-club" />}
+                titulo="Sin equipos"
+                descripcion="Todavía no hay ningún equipo vinculado a esta temporada."
               />
-              <CerrarTemporada temporadaId={temporada.id} temporadaNombre={temporada.nombre} />
-            </div>
-          )
-        }
-      />
+            ) : (
+              <EquiposDeTemporada equipos={equipos} temporadaId={temporada.id} />
+            )}
+          </InfoBlock>
+        </div>
 
-      <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Resumen" columnas={2}>
-        <InfoBlockCampo icono={<VolleyballIcon size={16} />} etiqueta="Equipos">
-          {equipos.length}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Deportistas">
-          {totalDeportistas}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<Users size={16} aria-hidden="true" />} etiqueta="Entrenadores">
-          {totalEntrenadores}
-        </InfoBlockCampo>
-      </InfoBlock>
-
-      <InfoBlock
-        icono={<VolleyballIcon size={18} />}
-        titulo="Equipos de la temporada"
-        accion={{ label: 'Ver todos', href: `/admin/temporadas/${temporada.id}/equipos` }}
-      >
-        {equipos.length === 0 ? (
-          <EmptyState
-            compacta
-            icono={<VolleyballIcon size={32} className="text-club" />}
-            titulo="Sin equipos"
-            descripcion="Todavía no hay ningún equipo vinculado a esta temporada."
+        <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+          <CompeticionesDeTemporada
+            temporadaId={temporada.id}
+            competiciones={competiciones}
+            clasificaciones={clasificaciones}
+            equipos={equipoOpciones}
+            proveedores={proveedores}
+            catalogo={catalogo}
+            temporadaCerrada={temporada.cerrada}
           />
-        ) : (
-          <EquiposDeTemporada equipos={equipos} temporadaId={temporada.id} />
-        )}
-      </InfoBlock>
-
-      <CompeticionesDeTemporada
-        temporadaId={temporada.id}
-        competiciones={competiciones}
-        clasificaciones={clasificaciones}
-        equipos={equipoOpciones}
-        proveedores={proveedores}
-        catalogo={catalogo}
-        temporadaCerrada={temporada.cerrada}
-      />
+        </div>
+      </div>
     </div>
   )
 }

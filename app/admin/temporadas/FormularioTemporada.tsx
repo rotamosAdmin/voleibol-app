@@ -3,41 +3,35 @@
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { crearTemporada, actualizarTemporada } from './actions'
+import { validarDatosTemporada, type ErroresTemporada } from '@/lib/temporadas/datosTemporada'
+import { crearTemporada } from './actions'
 
-type TemporadaEditable = {
-  id: string
-  nombre: string
-  fecha_inicio: string
-  fecha_fin: string
+const CLASE_CAMPO = 'h-11 rounded-lg border px-3 text-sm font-body focus:border-club focus:outline-none'
+
+function claseCampo(error: string | undefined) {
+  return `${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'}`
 }
 
-type FormularioTemporadaProps = {
-  temporada?: TemporadaEditable
-  onGuardado: () => void
-}
-
-export default function FormularioTemporada({ temporada, onGuardado }: FormularioTemporadaProps) {
-  const [nombre, setNombre] = useState(temporada?.nombre ?? '')
-  const [fechaInicio, setFechaInicio] = useState(temporada?.fecha_inicio ?? '')
-  const [fechaFin, setFechaFin] = useState(temporada?.fecha_fin ?? '')
+/** Alta de temporada (`ModalNuevaTemporada`). La edición vive en la tarjeta "Configuración de la temporada" (feature #749). */
+export default function FormularioTemporada({ onGuardado }: { onGuardado: () => void }) {
+  const [nombre, setNombre] = useState('')
+  const [fechaInicio, setFechaInicio] = useState('')
+  const [fechaFin, setFechaFin] = useState('')
+  const [errores, setErrores] = useState<ErroresTemporada>({})
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (!nombre.trim() || !fechaInicio || !fechaFin) {
-      setError('Completa nombre, fecha de inicio y fecha de fin.')
-      return
-    }
+    const erroresCampos = validarDatosTemporada({ nombre, fechaInicio, fechaFin })
+    setErrores(erroresCampos)
+    if (Object.keys(erroresCampos).length > 0) return
 
     setError(null)
     setGuardando(true)
 
-    const resultado = temporada
-      ? await actualizarTemporada(temporada.id, nombre, fechaInicio, fechaFin)
-      : await crearTemporada(nombre, fechaInicio, fechaFin)
+    const resultado = await crearTemporada(nombre, fechaInicio, fechaFin)
 
     setGuardando(false)
 
@@ -50,41 +44,41 @@ export default function FormularioTemporada({ temporada, onGuardado }: Formulari
   }
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-3">
-      <FormField label="Nombre" htmlFor="temporada-nombre">
+    <form onSubmit={guardar} noValidate className="flex flex-col gap-3">
+      <FormField label="Nombre" htmlFor="temporada-nombre" error={errores.nombre}>
         <input
           id="temporada-nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="2026/2027"
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className={claseCampo(errores.nombre)}
         />
       </FormField>
 
-      <FormField label="Fecha de inicio" htmlFor="temporada-fecha-inicio">
+      <FormField label="Fecha de inicio" htmlFor="temporada-fecha-inicio" error={errores.fechaInicio}>
         <input
           id="temporada-fecha-inicio"
           type="date"
           value={fechaInicio}
           onChange={(e) => setFechaInicio(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className={claseCampo(errores.fechaInicio)}
         />
       </FormField>
 
-      <FormField label="Fecha de fin" htmlFor="temporada-fecha-fin">
+      <FormField label="Fecha de fin" htmlFor="temporada-fecha-fin" error={errores.fechaFin}>
         <input
           id="temporada-fecha-fin"
           type="date"
           value={fechaFin}
           onChange={(e) => setFechaFin(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className={claseCampo(errores.fechaFin)}
         />
       </FormField>
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
 
       <PrimaryButton type="submit" disabled={guardando} className="self-end">
-        {guardando ? 'Guardando…' : temporada ? 'Guardar cambios' : 'Crear temporada'}
+        {guardando ? 'Guardando…' : 'Crear temporada'}
       </PrimaryButton>
     </form>
   )

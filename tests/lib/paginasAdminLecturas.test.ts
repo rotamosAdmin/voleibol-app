@@ -539,17 +539,13 @@ describe('PaginaDetalleEquipo (admin, ficha de equipo, issue #362: submódulo de
 })
 
 describe('PaginaTemporadas (admin, issue #263)', () => {
-  it('un admin ve la temporada creada', async () => {
-    const nombre = `Temporada de prueba ${randomUUID()}`
-    const { data: temporada } = await admin
-      .from('temporadas')
-      .insert({ nombre, fecha_inicio: '2030-09-01', fecha_fin: '2031-06-30', activa: false })
-      .select('id')
-      .single()
-    limpieza.temporada(temporada!.id as string)
+  // Feature #749: ya no hay listado; la entrada lleva a la temporada activa.
+  it('un admin va a la ficha de la temporada activa', async () => {
+    const { data: activa } = await admin.from('temporadas').select('id').eq('activa', true).single()
 
-    const elemento = await accionComo('admin', () => PaginaTemporadas())
-    expect(contieneTexto(elemento, nombre)).toBe(true)
+    expect(await capturarRedirect(() => accionComo('admin', () => PaginaTemporadas()))).toBe(
+      `/admin/temporadas/${activa!.id}`
+    )
   })
 
   it('un entrenador (no admin) no ve el listado', async () => {

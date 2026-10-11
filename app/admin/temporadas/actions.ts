@@ -5,6 +5,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
+import { primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
 
 export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
@@ -87,6 +88,10 @@ export async function crearTemporada(
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
+  // Feature #749: lo mismo que valida el formulario, también en servidor.
+  const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
+  if (errorValidacion) return { ok: false, error: errorValidacion }
+
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
@@ -120,6 +125,10 @@ export async function actualizarTemporada(
 ): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  // Feature #749: lo mismo que valida el formulario, también en servidor.
+  const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
+  if (errorValidacion) return { ok: false, error: errorValidacion }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -162,8 +171,17 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
+    const resultado = await conTransaccion(async (client): Promise<string | true> => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return ERROR_NO_ADMIN
+
+      // Feature #749: una temporada cerrada no se puede activar (antes de
+      // desactivar la actual, para no dejar el club sin temporada activa).
+      const { rows } = await client.query<{ nombre: string; cerrada: boolean }>(
+        'select nombre, cerrada from temporadas where id = $1',
+        [id]
+      )
+      if (!rows[0]) return 'La temporada seleccionada no existe.'
+      if (rows[0].cerrada) return `La temporada "${rows[0].nombre}" está cerrada: no se puede activar.`
 
       await client.query(
         `update temporadas set activa = false
@@ -175,7 +193,7 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
       return true
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (resultado !== true) return { ok: false, error: resultado }
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
