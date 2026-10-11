@@ -319,6 +319,15 @@ Y, desde la feature #751 (adaptadores sin variables de entorno):
 junto al error cuando faltan los datos del club de un organizador, en
 «Hoy en el club», Partidos y la importación de dirección de Pabellones.
 
+Y, desde la feature #753 (equipos de la temporada): la prop `compacta`
+de `KpiCard` (rótulo + cifra sin icono ni caja, como celda de una franja
+única con divisores) y la prop `cabecera="texto"` de `DataTable` (rótulos
+sin mayúsculas, en `text-ink`, para tablas pequeñas dentro de una tarjeta);
+`BloqueEquiposTemporada` (`app/admin/temporadas/[id]/`) y `EquiposExplorer`
+(`app/admin/temporadas/[id]/equipos/`, listado con `AdminPageHeader` +
+`FilterBar` + `DataTable`; alta y edición con `FormularioEquipo` en un
+`Modal`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

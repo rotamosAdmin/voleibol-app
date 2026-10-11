@@ -1,20 +1,48 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { crearEquipo as crearEquipoAction } from './actions'
+import FormField from '@/components/ui/FormField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import { crearEquipo, actualizarEquipo } from './actions'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
 
-export default function FormularioEquipo({ temporadaId }: { temporadaId: string }) {
-  const [nombre, setNombre] = useState('')
-  const [tipoLiga, setTipoLiga] = useState('')
-  const [categoria, setCategoria] = useState('')
-  const [genero, setGenero] = useState('')
+export type EquipoEditable = {
+  id: string
+  nombre: string
+  tipoLiga: string | null
+  categoria: string | null
+  genero: string | null
+}
+
+const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+
+/**
+ * Alta y edición de un equipo (feature #753: antes alta en una caja sobre
+ * la lista y edición inline en `FilaEquipo`; ahora ambas dentro de un
+ * `Modal` del listado). Con `equipo` edita (`actualizarEquipo`); sin él,
+ * crea en `temporadaId` (`crearEquipo`, issue #362). Los entrenadores se
+ * siguen asignando desde la ficha del equipo.
+ */
+export default function FormularioEquipo({
+  temporadaId,
+  equipo,
+  onGuardado,
+  onCancelar,
+}: {
+  temporadaId: string
+  equipo?: EquipoEditable
+  onGuardado: () => void
+  onCancelar: () => void
+}) {
+  const [nombre, setNombre] = useState(equipo?.nombre ?? '')
+  const [tipoLiga, setTipoLiga] = useState(equipo?.tipoLiga ?? '')
+  const [categoria, setCategoria] = useState(equipo?.categoria ?? '')
+  const [genero, setGenero] = useState(equipo?.genero ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const router = useRouter()
 
-  async function crearEquipo(evento: React.FormEvent) {
+  async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
 
     if (!nombre.trim() || !tipoLiga || !categoria || !genero) {
@@ -24,71 +52,67 @@ export default function FormularioEquipo({ temporadaId }: { temporadaId: string 
 
     setError(null)
     setGuardando(true)
-
-    const resultado = await crearEquipoAction(nombre, tipoLiga, categoria, genero, temporadaId)
-
+    const resultado = equipo
+      ? await actualizarEquipo(equipo.id, nombre, tipoLiga, categoria, genero)
+      : await crearEquipo(nombre, tipoLiga, categoria, genero, temporadaId)
     setGuardando(false)
 
     if (!resultado.ok) {
       setError(resultado.error)
       return
     }
-
-    setNombre(''); setTipoLiga(''); setCategoria(''); setGenero('')
-    router.refresh()
+    onGuardado()
   }
 
   return (
-    <form
-      onSubmit={crearEquipo}
-      className="bg-surface border border-line rounded-lg p-4 flex flex-wrap gap-3 items-end"
-    >
-      <div>
-        <label className="block text-xs text-text-secondary mb-1">Nombre del equipo</label>
+    <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
+      <FormField label="Nombre del equipo" htmlFor="equipo-nombre">
         <input
+          id="equipo-nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Infantil femenino A"
-          className="border border-line rounded-lg px-3 py-2 text-sm"
+          className={CLASE_CAMPO}
         />
-      </div>
+      </FormField>
 
-      <div>
-        <label className="block text-xs text-text-secondary mb-1">Tipo de liga</label>
-        <select value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
+      <FormField label="Tipo de liga" htmlFor="equipo-tipo-liga">
+        <select id="equipo-tipo-liga" value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className={CLASE_CAMPO}>
           <option value="">Selecciona…</option>
           {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
         </select>
+      </FormField>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <FormField label="Categoría" htmlFor="equipo-categoria">
+          <select id="equipo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className={CLASE_CAMPO}>
+            <option value="">Selecciona…</option>
+            {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
+          </select>
+        </FormField>
+
+        <FormField label="Género" htmlFor="equipo-genero">
+          <select id="equipo-genero" value={genero} onChange={(e) => setGenero(e.target.value)} className={CLASE_CAMPO}>
+            <option value="">Selecciona…</option>
+            {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
+          </select>
+        </FormField>
       </div>
 
-      <div>
-        <label className="block text-xs text-text-secondary mb-1">Categoría</label>
-        <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
-          <option value="">Selecciona…</option>
-          {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
-        </select>
-      </div>
-
-      <div>
-        <label className="block text-xs text-text-secondary mb-1">Género</label>
-        <select value={genero} onChange={(e) => setGenero(e.target.value)} className="border border-line rounded-lg px-3 py-2 text-sm">
-          <option value="">Selecciona…</option>
-          {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
-        </select>
-      </div>
-
-      <button
-        type="submit"
-        disabled={guardando}
-        className="bg-club text-white hover:bg-club/90 transition-colors rounded-md px-4 py-2 text-sm font-medium disabled:opacity-50"
-      >
-        {guardando ? 'Guardando…' : 'Añadir equipo'}
-      </button>
-
-      {error && <p className="text-sm text-danger w-full">{error}</p>}
-      <p className="text-xs text-text-secondary w-full">
-        El entrenador principal y el segundo se asignan después, desde la ficha del equipo.
+      <p className="font-body text-xs text-text-secondary">
+        El entrenador principal y el segundo se asignan desde la ficha del equipo.
       </p>
+
+      {error && <p className="font-body text-sm text-danger">{error}</p>}
+
+      <div className="flex justify-end gap-2">
+        <SecondaryButton type="button" onClick={onCancelar} disabled={guardando}>
+          Cancelar
+        </SecondaryButton>
+        <PrimaryButton type="submit" disabled={guardando}>
+          {guardando ? 'Guardando…' : equipo ? 'Guardar' : 'Crear equipo'}
+        </PrimaryButton>
+      </div>
     </form>
   )
 }

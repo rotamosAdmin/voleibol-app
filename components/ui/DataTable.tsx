@@ -59,7 +59,20 @@ type DataTableProps<T> = {
     orden: DataTableOrden | null
     onCambiar: (orden: DataTableOrden | null) => void
   }
+  /**
+   * Rótulos de la cabecera (feature #753): `mayusculas` (por defecto, como
+   * siempre: 12 px seminegrita en mayúsculas, `text-text-secondary`) o
+   * `texto` — tal cual se escriben, 14 px, `text-ink` — para tablas
+   * pequeñas dentro de una tarjeta («Equipos destacados» de Temporadas,
+   * como el mockup).
+   */
+  cabecera?: 'mayusculas' | 'texto'
 }
+
+const CLASE_CABECERA = {
+  mayusculas: 'text-xs font-semibold uppercase tracking-wide text-text-secondary',
+  texto: 'text-sm font-medium text-ink',
+} as const
 
 function CasillaSeleccionarTodas({ marcadas, total, onCambiar }: { marcadas: number; total: number; onCambiar: () => void }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -105,6 +118,7 @@ export default function DataTable<T>({
   pageSize = 10,
   seleccion,
   ordenExterno,
+  cabecera = 'mayusculas',
 }: DataTableProps<T>) {
   const router = useRouter()
   const [ordenInterno, setOrdenInterno] = useState<DataTableOrden | null>(null)
@@ -196,7 +210,7 @@ export default function DataTable<T>({
                 </th>
               )}
               {columnas.map((columna) => (
-                <th key={columna.id} className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary">
+                <th key={columna.id} className={`px-4 py-3 ${CLASE_CABECERA[cabecera]}`}>
                   {columna.ordenable ? (
                     <button
                       type="button"
@@ -215,7 +229,7 @@ export default function DataTable<T>({
                   )}
                 </th>
               ))}
-              {accionesPorFila && <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-text-secondary">Acciones</th>}
+              {accionesPorFila && <th className={`px-4 py-3 text-right ${CLASE_CABECERA[cabecera]}`}>Acciones</th>}
               {filaHref && <th className="px-2 py-3" aria-hidden="true" />}
             </tr>
           </thead>
