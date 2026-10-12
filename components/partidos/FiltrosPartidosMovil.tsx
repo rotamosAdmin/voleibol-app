@@ -6,7 +6,7 @@ import PanelFiltrosMovil, { BarraFiltrosMovil } from '@/components/ui/PanelFiltr
 import WeekSelector from '@/components/ui/WeekSelector'
 import { CampoFilterBar, CLASE_SELECT_FILTRO_BLOQUE } from '@/components/ui/FilterBar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { INTERVALO_POR_DEFECTO, resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 
 const TODOS = 'todos'
 
@@ -65,7 +65,7 @@ export default function FiltrosPartidosMovil({
 
   function aplicar() {
     // Inicio ya resuelto (lunes o día 1): "Limpiar filtros" deja `null`
-    // ("hoy") y no debe contar como cambio si ya se ve la semana actual.
+    // ("hoy") y no debe contar como cambio si ya se ve el mes actual.
     if (borrador && intervaloBorrador) {
       onAplicar({ ...borrador, inicio: intervaloBorrador.intervalo === 'temporada' ? null : intervaloBorrador.inicio })
     }
@@ -73,7 +73,7 @@ export default function FiltrosPartidosMovil({
   }
 
   function limpiar() {
-    setBorrador({ intervalo: 'semana', inicio: null, valores: Object.fromEntries(filtros.map((f) => [f.id, TODOS])) })
+    setBorrador({ intervalo: INTERVALO_POR_DEFECTO, inicio: null, valores: Object.fromEntries(filtros.map((f) => [f.id, TODOS])) })
   }
 
   return (

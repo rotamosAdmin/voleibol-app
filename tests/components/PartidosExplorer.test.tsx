@@ -4,7 +4,8 @@ import PartidosExplorer from '@/components/partidos/PartidosExplorer'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
-import { construirFechaHora, construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
+import { construirFechaHora, construirFechaHoraDeHoy, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloResuelto } from '@/lib/partidos/intervaloPartidos'
 
 // Módulo Partidos: Admin (feature #632) y Entrenador (feature #704, mockup
 // public/Mocks/matches/Partidos_Entrenador_Desktop.png) — vista general con
@@ -125,6 +126,14 @@ const CLASIFICACIONES: ClasificacionDeEquipo[] = [
 
 const SIN_FILTROS = { equipo: 'todos', jornada: 'todos', sede: 'todos', entrenador: 'todos' } as const
 
+const MES_ACTUAL = resolverIntervaloPartidos('mes', undefined, fechaHoyEnZonaClub().fechaISO) as Extract<IntervaloResuelto, { inicio: string }>
+
+/** Props del intervalo por defecto (feature #758): el mes de hoy. */
+const EN_MES_ACTUAL = {
+  intervalo: 'mes' as const,
+  navegacion: { rangoTexto: textoIntervaloPartidos(MES_ACTUAL), inicioAnterior: MES_ACTUAL.inicioAnterior, inicioSiguiente: MES_ACTUAL.inicioSiguiente },
+}
+
 function renderizar(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
   return render(
     <PartidosExplorer
@@ -199,7 +208,7 @@ describe('PartidosExplorer', () => {
   })
 
   it('filtra por equipo, jornada y sede, y guarda los filtros en la URL', () => {
-    renderizar()
+    renderizar(EN_MES_ACTUAL)
 
     cambiarFiltro('Equipo', 'eq-cadete')
     expect(ordenLista()).toEqual(['Cadete Negro'])
@@ -216,7 +225,7 @@ describe('PartidosExplorer', () => {
   })
 
   it('Admin filtra por entrenador responsable o "Sin asignar" (feature #636)', () => {
-    renderizar()
+    renderizar(EN_MES_ACTUAL)
 
     cambiarFiltro('Entrenador', 'ent-ana')
     expect(ordenLista()).toEqual(['Cadete Negro'])
@@ -231,17 +240,18 @@ describe('PartidosExplorer', () => {
 
     expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    expect(push).toHaveBeenLastCalledWith('/entrenador/partido?inicio=2031-10-13&equipo=eq-cadete')
+    expect(push).toHaveBeenLastCalledWith('/entrenador/partido?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete')
   })
 
   it('cambiar de semana o de intervalo conserva los filtros', () => {
     renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-    expect(push).toHaveBeenLastCalledWith('/admin/partidos?inicio=2031-10-13&equipo=eq-cadete')
+    expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete')
 
+    // Mes es el periodo por defecto (feature #758): no se escribe en la URL.
     fireEvent.change(screen.getByRole('combobox', { name: 'Periodo' }), { target: { value: 'mes' } })
-    expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=mes&equipo=eq-cadete')
+    expect(push).toHaveBeenLastCalledWith('/admin/partidos?equipo=eq-cadete')
   })
 
   it('Periodo es un desplegable y la semana un campo con rótulo y "Hoy", como el resto de filtros (feature #704)', () => {
@@ -250,7 +260,7 @@ describe('PartidosExplorer', () => {
     expect(screen.getByRole('combobox', { name: 'Periodo' })).toHaveValue('semana')
     expect(screen.queryByRole('button', { name: 'Mes' })).not.toBeInTheDocument()
     expect(screen.getByText('6 oct – 12 oct')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/admin/partidos')
+    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/admin/partidos?intervalo=semana')
   })
 
   it('temporada: sin selector de semana, con el nombre de la temporada', () => {
@@ -267,6 +277,31 @@ describe('PartidosExplorer', () => {
 
     renderizar({ partidos: [] })
     expect(screen.getByText('No hay partidos en este intervalo.')).toBeInTheDocument()
+  })
+
+  describe('demasiados filtros (feature #758)', () => {
+    it('si los filtros ocultan todos los partidos del intervalo, lo dice y "Quitar filtros" los quita sin cambiar de intervalo', () => {
+      renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete', sede: 'visitante' } })
+      expect(screen.getByText('Demasiados filtros')).toBeInTheDocument()
+      expect(screen.getByText('No hay partidos con estos filtros.')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+      expect(window.location.search).toBe('?intervalo=semana')
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('fuera de Admin (sin filtro "Entrenador") también vuelve a mostrarlo todo', () => {
+      renderizar({ modo: 'publico', actualizarResultado: undefined, ruta: '/cv-collado-villalba/', entrenadores: [], filtrosIniciales: { ...SIN_FILTROS, jornada: '9' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+    })
+
+    it('sin partidos en el intervalo no culpa a los filtros', () => {
+      renderizar({ partidos: [], filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
+      expect(screen.getByText('No hay partidos en este intervalo.')).toBeInTheDocument()
+      expect(screen.queryByText('Demasiados filtros')).not.toBeInTheDocument()
+    })
   })
 
   it('muestra 30 filas y "Mostrar más" añade el resto', () => {
@@ -379,7 +414,7 @@ describe('PartidosExplorer', () => {
     })
 
     it('los cambios no se aplican hasta "Aplicar", que filtra sin recargar y guarda la URL', () => {
-      renderizar()
+      renderizar(EN_MES_ACTUAL)
       const panel = abrirPanel()
 
       cambiarEnPanel(panel, 'Equipo', 'eq-cadete')
@@ -414,7 +449,7 @@ describe('PartidosExplorer', () => {
       expect(push).not.toHaveBeenCalled()
       cambiarEnPanel(panel, 'Equipo', 'eq-cadete')
       fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
-      expect(push).toHaveBeenLastCalledWith('/admin/partidos?inicio=2031-10-13&equipo=eq-cadete')
+      expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete')
 
       // `push` está simulado: no remonta con el nuevo intervalo ni sus filtros.
       panel = abrirPanel()
@@ -424,7 +459,7 @@ describe('PartidosExplorer', () => {
       expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=temporada')
     })
 
-    it('"Limpiar filtros" vuelve a Semana, la semana actual y todo en "Todos" al aplicar', () => {
+    it('"Limpiar filtros" vuelve a Mes (feature #758), el mes actual y todo en "Todos" al aplicar', () => {
       renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete', entrenador: 'ent-ana' } })
       const panel = abrirPanel()
 
@@ -433,8 +468,20 @@ describe('PartidosExplorer', () => {
       expect(within(panel).getByRole('combobox', { name: 'Entrenador' })).toHaveValue('todos')
       fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
 
-      // La semana mostrada (2031) no es la actual: carga la de hoy, sin filtros.
-      expect(push).toHaveBeenLastCalledWith(expect.stringMatching(/^\/admin\/partidos\?inicio=\d{4}-\d{2}-\d{2}$/))
+      // Semana de 2031: carga el mes de hoy, sin filtros.
+      expect(push).toHaveBeenLastCalledWith(`/admin/partidos?inicio=${MES_ACTUAL.inicio}`)
+    })
+
+    it('"Limpiar filtros" en el mes actual, fuera de Admin, solo filtra y vuelve a mostrarlo todo', () => {
+      renderizar({ ...EN_MES_ACTUAL, modo: 'entrenador', ruta: '/entrenador/partido', entrenadores: [], filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
+      expect(ordenLista()).toEqual(['Cadete Negro'])
+      const panel = abrirPanel()
+
+      fireEvent.click(within(panel).getByRole('button', { name: 'Limpiar filtros' }))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
+
+      expect(push).not.toHaveBeenCalled()
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
     })
 
     it('sin temporada activa, el panel solo tiene Periodo', () => {
@@ -458,7 +505,7 @@ describe('PartidosExplorer', () => {
       expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Actualizar resultado' })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
-      expect(push).toHaveBeenLastCalledWith('/cv-collado-villalba/?inicio=2031-10-13')
+      expect(push).toHaveBeenLastCalledWith('/cv-collado-villalba/?intervalo=semana&inicio=2031-10-13')
     })
 
     it('un partido pendiente abre su detalle de solo lectura, no la pantalla del entrenador', () => {

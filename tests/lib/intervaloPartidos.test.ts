@@ -4,8 +4,12 @@ import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partido
 const HOY = '2026-10-07' // miércoles
 
 describe('resolverIntervaloPartidos (feature #632)', () => {
-  it('por defecto, la semana de hoy de lunes a domingo', () => {
-    expect(resolverIntervaloPartidos(undefined, undefined, HOY)).toEqual({
+  it('por defecto, el mes de hoy (feature #758)', () => {
+    expect(resolverIntervaloPartidos(undefined, undefined, HOY)).toEqual(resolverIntervaloPartidos('mes', undefined, HOY))
+  })
+
+  it('semana: la de hoy de lunes a domingo', () => {
+    expect(resolverIntervaloPartidos('semana', undefined, HOY)).toEqual({
       intervalo: 'semana',
       inicio: '2026-10-05',
       fin: '2026-10-11',
@@ -38,8 +42,8 @@ describe('resolverIntervaloPartidos (feature #632)', () => {
     expect(resolverIntervaloPartidos('temporada', '2026-10-01', HOY)).toEqual({ intervalo: 'temporada' })
   })
 
-  it('un intervalo o un inicio no válidos caen a la semana de hoy', () => {
-    expect(resolverIntervaloPartidos('anio', 'no-es-fecha', HOY)).toMatchObject({ intervalo: 'semana', inicio: '2026-10-05' })
+  it('un intervalo o un inicio no válidos caen al mes de hoy', () => {
+    expect(resolverIntervaloPartidos('anio', 'no-es-fecha', HOY)).toMatchObject({ intervalo: 'mes', inicio: '2026-10-01' })
   })
 })
 

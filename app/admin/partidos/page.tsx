@@ -23,7 +23,8 @@ type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jorn
 
 /**
  * Pantalla de Partidos de Administración (feature #632): todos los partidos
- * del club de la semana (por defecto), del mes o de la temporada activa.
+ * del club del mes (por defecto desde la feature #758), de la semana o de
+ * la temporada activa.
  * Destino del "Ver todos" de "Próximos partidos" del Resumen. Solo admin y
  * director técnico (`gestionarDeportivo`).
  *

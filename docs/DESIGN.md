@@ -1123,7 +1123,8 @@ el club. De arriba abajo:
   anatomía que los filtros (`CampoFilterBar`: rótulo encima, campo de
   44 px con borde de 1 px y radio de 8 px; nada de píldoras, decisión de la
   usuaria):
-  * el desplegable "Periodo" (Semana / Mes / Temporada);
+  * el desplegable "Periodo" (Semana / Mes / Temporada; Mes por defecto
+    desde la feature #758);
   * el campo "Semana" o "Mes": `WeekSelector variante="campo"`, con
     `‹ | CalendarDays + rango | ›` en una sola caja y el enlace "Hoy" a
     la derecha del rótulo;
@@ -1155,7 +1156,7 @@ el club. De arriba abajo:
   * barra y panel son `BarraFiltrosMovil`/`PanelFiltrosMovil`
     (`components/ui/`, extraídos en la feature #743 para reutilizarlos en
     la pestaña Clasificación).
-    "Limpiar filtros" deja Semana, la semana actual y todo en "Todos" (en
+    "Limpiar filtros" deja Mes (feature #758), el mes actual y todo en "Todos" (en
     escritorio sigue sin haberlo, decisión de la #704; aquí lo pide el
     mockup).
 * Dos columnas desde `xl` (`minmax(0,1fr)` + 26rem); en pantallas más

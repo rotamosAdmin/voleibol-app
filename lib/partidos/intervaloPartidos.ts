@@ -4,6 +4,9 @@ import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 export const INTERVALOS_PARTIDOS = ['semana', 'mes', 'temporada'] as const
 export type IntervaloPartidos = (typeof INTERVALOS_PARTIDOS)[number]
 
+/** Periodo sin `?intervalo=` en la URL (feature #758: el mes, antes la semana). */
+export const INTERVALO_POR_DEFECTO: IntervaloPartidos = 'mes'
+
 export type IntervaloResuelto =
   | {
       intervalo: 'semana' | 'mes'
@@ -29,12 +32,13 @@ function sumarMeses(primerDia: string, n: number): string {
  * Intervalo de la pantalla de Partidos de Administración (feature #632) a
  * partir de los `searchParams` (`?intervalo=…&inicio=…`), mismo criterio que
  * el `?inicio=` del Cuadrante: toda la aritmética de fechas en el servidor,
- * el selector `‹ Hoy ›` solo navega a la URL ya resuelta. Un `intervalo` o un
- * `inicio` no válidos caen a la semana (o al mes) de hoy; cualquier fecha
+ * el selector `‹ Hoy ›` solo navega a la URL ya resuelta. Sin `intervalo` o
+ * con uno no válido, `INTERVALO_POR_DEFECTO`; un `inicio` no válido cae a
+ * la semana (o al mes) de hoy; cualquier fecha
  * de `inicio` se normaliza al lunes de su semana o al día 1 de su mes.
  */
 export function resolverIntervaloPartidos(intervalo: string | undefined, inicio: string | undefined, hoy: string): IntervaloResuelto {
-  const tipo: IntervaloPartidos = INTERVALOS_PARTIDOS.includes(intervalo as IntervaloPartidos) ? (intervalo as IntervaloPartidos) : 'semana'
+  const tipo: IntervaloPartidos = INTERVALOS_PARTIDOS.includes(intervalo as IntervaloPartidos) ? (intervalo as IntervaloPartidos) : INTERVALO_POR_DEFECTO
   if (tipo === 'temporada') return { intervalo: 'temporada' }
 
   const referencia = inicio && FECHA_ISO.test(inicio) && !Number.isNaN(new Date(`${inicio}T12:00:00`).getTime()) ? inicio : hoy
