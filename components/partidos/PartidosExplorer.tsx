@@ -13,7 +13,7 @@ import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPa
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
-import { resolverIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { INTERVALO_POR_DEFECTO, resolverIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
@@ -101,13 +101,15 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  * una vista general con todos los partidos del intervalo, disputados y
  * pendientes juntos, por fecha ascendente, y la clasificación a la derecha.
  *
- * El intervalo (Semana/Mes/Temporada + `‹ Hoy ›`) va en la URL y lo resuelve
- * el servidor (`?intervalo=…&inicio=…`); cambiarlo vuelve a cargar los
+ * El intervalo (Semana/Mes/Temporada + `‹ Hoy ›`; Mes por defecto, feature
+ * #758) va en la URL y lo resuelve el servidor (`?intervalo=…&inicio=…`); cambiarlo vuelve a cargar los
  * datos. Equipo, jornada, sede (local/visitante) y, en Admin, entrenador
  * responsable (feature #636) se filtran aquí y se guardan en la URL
  * (`history.replaceState`, sin recargar), así se conservan al cambiar de
  * semana, mes o intervalo. El filtro "Equipo" decide también la
- * clasificación de la derecha.
+ * clasificación de la derecha. Si el intervalo tiene partidos pero los
+ * filtros los ocultan todos, "Demasiados filtros" con "Quitar filtros"
+ * (feature #758).
  *
  * Cada fila (`FilaPartidoModulo`) abre, si el partido ya se disputó, el
  * detalle con el resultado (`DetallePartidoJugadoModal`); si no, el detalle
@@ -150,7 +152,7 @@ export default function PartidosExplorer({
   function href(cambios: { intervalo?: IntervaloPartidos; inicio?: string | null }, valores: Record<string, string> = filtros): string {
     const params = new URLSearchParams()
     const nuevoIntervalo = cambios.intervalo ?? intervalo
-    if (nuevoIntervalo !== 'semana') params.set('intervalo', nuevoIntervalo)
+    if (nuevoIntervalo !== INTERVALO_POR_DEFECTO) params.set('intervalo', nuevoIntervalo)
     if (cambios.inicio) params.set('inicio', cambios.inicio)
     for (const id of idsFiltro) if (valores[id] !== TODOS) params.set(id, valores[id])
     const query = params.toString()
@@ -161,7 +163,10 @@ export default function PartidosExplorer({
     aplicarFiltros({ ...filtros, [id]: valor })
   }
 
-  function aplicarFiltros(nuevos: Record<string, string>) {
+  function aplicarFiltros(cambios: Record<string, string>) {
+    // Sobre los actuales: quien solo trae los filtros visibles (fuera de
+    // Admin, sin "Entrenador") no deja ninguno sin valor, que lo ocultaría todo.
+    const nuevos = { ...filtros, ...cambios }
     setFiltros(nuevos)
     setFilasVisibles(FILAS_POR_TANDA)
     const inicio = new URLSearchParams(window.location.search).get('inicio')
@@ -419,12 +424,22 @@ export default function PartidosExplorer({
               titulo="Sin temporada activa"
               descripcion="No hay ninguna temporada activa de la que mostrar partidos."
             />
-          ) : partidosVisibles.length === 0 ? (
+          ) : partidos.length === 0 ? (
             <EmptyState
               compacta
               icono={<VolleyballIcon size={32} className="text-club" />}
               titulo="Sin partidos"
-              descripcion={partidos.length === 0 ? 'No hay partidos en este intervalo.' : 'Ningún partido coincide con los filtros seleccionados.'}
+              descripcion="No hay partidos en este intervalo."
+            />
+          ) : partidosVisibles.length === 0 ? (
+            // Feature #758: hay partidos, pero los filtros los ocultan todos.
+            // Texto mínimo (no se leen instrucciones) y quitarlos de un clic.
+            <EmptyState
+              compacta
+              icono={<VolleyballIcon size={32} className="text-club" />}
+              titulo="Demasiados filtros"
+              descripcion="No hay partidos con estos filtros."
+              primario={{ label: 'Quitar filtros', onClick: () => aplicarFiltros(Object.fromEntries(idsFiltro.map((id) => [id, TODOS]))) }}
             />
           ) : (
             <>

@@ -1306,8 +1306,8 @@ los equipos de la temporada activa, y se pueden marcar varios equipos a la
 vez.
 
 - Todos los partidos del club, en cualquier estado:
-  - de la semana (lunes-domingo, por defecto);
-  - del mes;
+  - del mes (por defecto desde la feature #758; antes, la semana);
+  - de la semana (lunes-domingo);
   - o de los equipos de la temporada activa.
 - Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
   intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
@@ -1315,6 +1315,11 @@ vez.
   responsable ("Sin asignar" incluido; feature #636). Se aplican en el
   navegador y se guardan en la URL, así se conservan al cambiar de semana o
   de intervalo.
+- Feature #758: si el intervalo tiene partidos pero los filtros los ocultan
+  todos, el estado vacío dice "Demasiados filtros" / "No hay partidos con
+  estos filtros." con el botón "Quitar filtros" (todos a "Todos", mismo
+  intervalo). Sin partidos en el intervalo sigue "Sin partidos". Igual en
+  Entrenador y en la web pública.
 - Desde la feature #704 los partidos van en una lista por fecha ascendente,
   disputados y pendientes juntos. Ya no hay tabla ni orden por cabeceras
   (#696).
@@ -1334,7 +1339,7 @@ vez.
   "Filtros (n)" (n = filtros distintos de "Todos") y el contador debajo. Al
   pulsarla se abre un panel modal arriba con Periodo, Semana/Mes (o
   Temporada), Equipo, Jornada, Sede (y Entrenador en Admin), "Limpiar
-  filtros" y "Aplicar". Los cambios no se aplican hasta "Aplicar"; cerrar
+  filtros" (vuelve al mes actual, feature #758) y "Aplicar". Los cambios no se aplican hasta "Aplicar"; cerrar
   los descarta. Igual en Entrenador y en la web pública (mismo
   `PartidosExplorer`, `components/partidos/FiltrosPartidosMovil.tsx`).
   Los detalles de un partido (disputado o pendiente) llevan además una `X`
@@ -1734,7 +1739,7 @@ la app: `https://rotamos.github.io/<slug>/` (Collado Villalba:
 ### Incluye
 
 - La misma vista que Administración › Partidos (`PartidosExplorer`,
-  `modo="publico"`): Semana/Mes/Temporada con `‹ Hoy ›`, filtros
+  `modo="publico"`): Mes (por defecto, feature #758)/Semana/Temporada con `‹ Hoy ›`, filtros
   Equipo/Jornada/Sede, todos los partidos de la temporada activa (federados
   y manuales, "Fecha y hora por confirmar" incluidos), detalle de solo
   lectura y clasificación a la derecha. Pestaña Clasificación como
