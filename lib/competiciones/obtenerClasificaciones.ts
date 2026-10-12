@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { etiquetaCompeticion } from './etiquetaCompeticion'
 
@@ -26,8 +27,7 @@ export type ClasificacionDeEquipo = {
  * Clasificación de una o varias competiciones enlazadas a `equipoIds`
  * (issue #363) — compartida por `/entrenador/partido`, `/deportista` y
  * `/familia`, mismo patrón que `lib/calendario/obtenerSemanaEntrenamientos.tsx`
- * (compartida por Deportista/Familia). Mismas dos consultas que ya hace
- * `app/admin/temporadas/[id]/page.tsx` para alimentar `ModalCompeticion`:
+ * (compartida por Deportista/Familia). Dos consultas:
  * `competiciones` por equipo y `clasificaciones` por competición, ordenada
  * por posición. Un equipo sin competición enlazada, o una competición sin
  * clasificación sincronizada todavía, simplemente no genera entrada — el
@@ -96,4 +96,44 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
       }))
       .filter((c) => c.filas.length > 0)
   }, usuarioId)
+}
+
+/**
+ * Clasificación de UNA competición (feature #754, detalle de una
+ * competición en Temporadas, que la carga al abrirse en vez de traer la de
+ * todas con la página). Mismo orden y mismas filas que `obtenerClasificaciones`;
+ * el permiso lo comprueba quien llama.
+ */
+export async function obtenerFilasClasificacion(client: PoolClient, competicionId: string): Promise<FilaClasificacion[]> {
+  const { rows } = await client.query<{
+    equipo_nombre: string
+    equipo_id: string | null
+    posicion: number | null
+    puntos: number | null
+    partidos_jugados: number | null
+    partidos_ganados: number | null
+    partidos_perdidos: number | null
+    club_id_externo: string | null
+    proveedor_code: string
+  }>(
+    `select cl.equipo_nombre, cl.equipo_id, cl.posicion, cl.puntos, cl.partidos_jugados, cl.partidos_ganados,
+            cl.partidos_perdidos, cl.club_id_externo, pc.code as proveedor_code
+       from clasificaciones cl
+       join competiciones c on c.id = cl.competicion_id
+       join proveedores_competicion pc on pc.id = c.proveedor_id
+      where cl.competicion_id = $1
+      order by cl.posicion`,
+    [competicionId]
+  )
+  return rows.map((f) => ({
+    equipoNombre: f.equipo_nombre,
+    equipoId: f.equipo_id,
+    posicion: f.posicion,
+    puntos: f.puntos,
+    partidosJugados: f.partidos_jugados,
+    partidosGanados: f.partidos_ganados,
+    partidosPerdidos: f.partidos_perdidos,
+    clubIdExterno: f.club_id_externo,
+    proveedorCode: f.proveedor_code,
+  }))
 }

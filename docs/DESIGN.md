@@ -970,9 +970,8 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
 * **Rejilla**: tres cajas independientes desde `xl` (Configuración |
   Equipos | Competiciones, `items-start`, lección de
   `ResumenGridPrincipal`); en `lg`, dos columnas y Competiciones ocupa la
-  fila de abajo entera (su tabla no cabe en un tercio); en móvil, una
-  columna en ese orden, con `BottomNav`. Competiciones conserva su bloque
-  hasta la #754.
+  fila de abajo entera; en móvil, una columna en ese orden, con
+  `BottomNav`.
 * **Configuración de la temporada** (`ConfiguracionTemporada`): tarjeta con
   borde; `Settings` en un cuadrado `bg-club/10`, título Oswald `text-lg`,
   "Datos generales y organizadores." y, a la derecha, `SecondaryButton`
@@ -1014,6 +1013,52 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   tono para todas las categorías: el mockup colorea cada una, pero no hay
   paleta por categoría en el sistema. Al pie, «Ver todos los equipos»
   (`text-club` + `ArrowRight`). Sin equipos, `EmptyState compacta`.
+* **Competiciones de la temporada** (feature #754,
+  `BloqueCompeticionesTemporada`): misma cabecera de tarjeta con `Trophy`;
+  como en el mockup, «Gestionar competiciones» (`PrimaryButton` `h-9`) va
+  debajo del subtítulo, alineado a la derecha. Franja de cuatro `KpiCard
+  compacta` como la de Equipos (2×2 en móvil y en un tercio de pantalla,
+  `xl`, donde cuatro en fila no caben; en fila con divisores en `lg`): totales,
+  sincronizadas, pendientes y con errores (`error` y enlazada al listado
+  con `?estado=error` solo si hay alguna; el «Activas» del mockup no existe
+  en el modelo). Tras un `border-t`, «Últimas competiciones configuradas»
+  (Inter seminegrita): hasta 5 filas con borde (como el mockup), cada una un
+  botón entero: `Trophy` en un círculo `bg-club/10` (icono genérico, sin
+  logos), nombre (hasta dos líneas), `StatusBadge` `neutral` con el organizador (y «Con
+  errores» `error` si alguna fila falla), «N equipos» en `text-xs
+  text-text-secondary`, `RefreshCw` (sincroniza esa competición, todas sus
+  filas) y `ChevronRight`; la fila abre `ModalCompeticion`. A la derecha
+  del título de la lista, un `RefreshCw` solo icono «Actualizar todas las
+  competiciones» (sin botón con texto, decisión del usuario); ninguno de
+  los dos en manuales ni en una temporada cerrada. El resultado, en una
+  línea `text-success`/`text-danger` bajo el título. Al pie,
+  «Ver todas las competiciones» (`text-club` + `ArrowRight`). Sin
+  competiciones, `EmptyState compacta` (`Trophy`) con «Nueva competición».
+* **Detalle de una competición** (`ModalCompeticion`, desde la #754 con el
+  formato de los detalles de partido): `Modal ancho="lg" conCerrar` con
+  cabecera propia — `Trophy` en un cuadrado `bg-club/10`, nombre (Oswald
+  `text-lg`) y `StatusBadge` de organizador (`neutral`) y estado —; equipo
+  (o selector «Equipo» con `FormField` si la competición agrupa varios) y
+  última sincronización en dos columnas desde `sm`; el último error en un
+  aviso `border-danger/40 bg-danger/10` con `CircleAlert`; acciones
+  «Sincronizar ahora» (`RefreshCw`), «Editar» (`Pencil`) y «Borrar»
+  (`Trash2`, texto `danger`); tras un `border-t`, «Clasificación» con
+  `TablaClasificacionCompacta` (escudos y equipo propio resaltado, la de
+  Partidos), no la `DataTable` antigua. Editar y Borrar sustituyen el
+  contenido del propio modal (`ancho="md"`; borrar confirma con
+  `PrimaryButton tono="peligro"`).
+* **Listado de competiciones** (`/admin/temporadas/[id]/competiciones`,
+  feature #754, `CompeticionesExplorer`, sin mockup propio): mismo patrón
+  que el de equipos — «‹ temporada», `AdminPageHeader` (buscador + «Nueva
+  competición»), `FilterBar` (equipo, organizador, estado) y `DataTable` con
+  `DataCard compacta` en móvil. Debajo de los filtros, «Actualizar todo»
+  (`SecondaryButton` + `RefreshCw`) con una línea que explica qué hace;
+  «Actualizar catálogo» sigue dentro del formulario de alta, junto al
+  selector del catálogo, para que no se confunda con sincronizar. Por fila,
+  `RefreshCw` «Sincronizar ahora» y `ChevronRight` al detalle; el motivo de
+  un error, bajo su `StatusBadge` en `text-xs text-danger`. El resultado de
+  sincronizar, en una línea (`text-success`/`text-danger`) sobre la tabla.
+  En una temporada cerrada, solo consulta.
 * **Listado de equipos** (`/admin/temporadas/[id]/equipos`, feature #753,
   `EquiposExplorer`, sin mockup propio): patrón de Personas —
   «‹ nombre de la temporada» (`ChevronLeft`, `text-text-secondary`) encima

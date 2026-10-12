@@ -3,7 +3,7 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import FormularioCompeticion from '@/app/admin/temporadas/[id]/FormularioCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
+import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
 import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesActions'
 
 // Issue #359: alta de competición — proveedor manual (campos en texto libre,
@@ -75,6 +75,8 @@ const COMPETICION_MANUAL: CompeticionRow = {
   ultimaSincronizacionEn: null,
   ultimoError: null,
   tienePartidoFinalizado: false,
+  externalId: 'manual-1',
+  creadaEn: '2026-09-01T10:00:00.000Z',
 }
 
 const CATALOGO: CatalogoOpcion[] = [

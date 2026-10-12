@@ -328,6 +328,14 @@ sin mayúsculas, en `text-ink`, para tablas pequeñas dentro de una tarjeta);
 `FilterBar` + `DataTable`; alta y edición con `FormularioEquipo` en un
 `Modal`).
 
+Y, desde la feature #754 (competiciones de la temporada):
+`BloqueCompeticionesTemporada` (`app/admin/temporadas/[id]/`) y
+`CompeticionesExplorer` (`app/admin/temporadas/[id]/competiciones/`), que
+sustituyen a `CompeticionesDeTemporada`; `ModalCompeticion` pasa al formato
+de los detalles de partido y reutiliza `TablaClasificacionCompacta` de
+Deportista; la prop `enlaceCompeticiones` de `SelectorOrganizadores` es
+ahora una función por organizador.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -239,7 +239,7 @@ describe('ConfiguracionTemporada · Organizadores (feature #750)', () => {
 
     expect(screen.getByRole('checkbox', { name: /FMVB/ })).toBeChecked()
     expect(screen.getByRole('alert')).toHaveTextContent('Tiene 2 competiciones en esta temporada')
-    expect(screen.getByRole('link', { name: 'Ver competiciones' })).toHaveAttribute('href', '#competiciones')
+    expect(screen.getByRole('link', { name: 'Ver competiciones' })).toHaveAttribute('href', '/admin/temporadas/temporada-1/competiciones?organizador=p-fmvb')
   })
 
   it('«Editar datos» cambia los datos de un organizador habilitado', async () => {

@@ -34,7 +34,8 @@ export default function SelectorOrganizadores({
   seleccion: OrganizadorSeleccionado[]
   onCambiar?: (seleccion: OrganizadorSeleccionado[]) => void
   competiciones?: Record<string, number>
-  enlaceCompeticiones?: string
+  /** Feature #754: listado de competiciones de la temporada filtrado por ese organizador. */
+  enlaceCompeticiones?: (proveedorId: string) => string
 }) {
   const [enModal, setEnModal] = useState<OrganizadorCatalogo | null>(null)
   const [bloqueado, setBloqueado] = useState<string | null>(null)
@@ -122,7 +123,7 @@ export default function SelectorOrganizadores({
                   Tiene {numCompeticiones} {numCompeticiones === 1 ? 'competición' : 'competiciones'} en esta temporada: no se puede
                   deshabilitar.{' '}
                   {enlaceCompeticiones && (
-                    <Link href={enlaceCompeticiones} className="font-semibold text-club hover:underline">
+                    <Link href={enlaceCompeticiones(organizador.proveedorId)} className="font-semibold text-club hover:underline">
                       Ver competiciones
                     </Link>
                   )}
