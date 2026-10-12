@@ -1487,6 +1487,15 @@ organizador que no se puede deshabilitar (`?organizador=`):
   `CSVAdapter`/`ManualAdapter` solo distinguen `finalizado`. No hay backfill
   de partidos ya cargados: su estado se corrige en la siguiente
   sincronización
+- Acta irregular (feature #769, `lib/competiciones/actaIrregular.ts`): un
+  resultado `finalizado` en el que ningún equipo llega a 3 sets (visto en
+  FMVB: `finalizado` con 0-0) se guarda como `confirmado` y sin marcador
+  (borra el que hubiera), así que conserva el icono de actualizar
+  resultado; la siguiente sincronización lo finaliza cuando el organizador
+  corrige el acta. Regla común a todos los organizadores, en
+  `CompetitionService`; solo se aplica si el proveedor da los sets
+  (CSV/manual no). Genera la alerta "Acta irregular" en Operaciones (ver
+  "Operaciones")
 - Temporada completa desde el principio (feature #689): FMVB publica todas
   las jornadas pero deja sin hora (`0:00`) ni pabellón las que faltan más de
   ~2 semanas, con la fecha de referencia de la jornada. Antes
@@ -2121,7 +2130,8 @@ ningún mínimo configurable aparte) le sirve o hace falta pedir un cambio.
 Al lado, desde la feature #570, un enlace "Configurar alertas" (icono
 `Settings`) abre otro `Modal` (`ModalConfigurarAlertas.tsx`) con una casilla
 por alerta automática (Entrenamiento insuficiente / Página no encontrada /
-Invitación no aceptada — feature #585, catálogo en `lib/operaciones/configuracionAlertas.ts`). Guardar
+Invitación no aceptada — feature #585 — / Intentos de acceso repetidos — techdebt #654 — / Acta
+irregular — feature #769 —, catálogo en `lib/operaciones/configuracionAlertas.ts`). Guardar
 (`guardarConfiguracionAlertas()`, solo admin) persiste el estado en
 `configuracion_alertas`; cancelar o cerrar descarta los cambios. Una alerta
 desactivada deja de generarse: `detectarAlertasEntrenamientoInsuficiente()`,
@@ -2136,6 +2146,15 @@ la de entrenamiento insuficiente: una por persona (`persona_id`, área
 Administración) con cuenta activa creada hace 30 días o más, que nunca ha
 iniciado sesión y no está de baja — idempotente por persona, también si ya
 está resuelta.
+
+Desde la feature #769, `crearAlertasActaIrregular()`
+(`lib/competiciones/actaIrregular.ts`) genera otra alerta al sincronizar
+una competición (cron, «Actualizar resultado» o sincronización manual):
+una por partido (`partido_id` y `equipo_id`, área Administración) que el
+organizador da por terminado sin que ningún equipo haya ganado 3 sets —
+"Partido informado como terminado, pero con situación de acta irregular:
+local - visitante, fecha". Idempotente por partido, también si ya está
+resuelta. Se explica en "Criterios de alerta".
 
 Solicitud (issue #335) es el primer tipo que no crea un admin: solo
 entrenador o tutor puede enviarla (confirmado con el usuario — el análisis
