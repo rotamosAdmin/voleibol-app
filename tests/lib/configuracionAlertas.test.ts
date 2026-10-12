@@ -69,6 +69,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'pagina_no_encontrada', activa: true },
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
+      { codigo: 'acta_irregular', activa: true },
     ])
   })
 
@@ -86,6 +87,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'pagina_no_encontrada', activa: true },
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
+      { codigo: 'acta_irregular', activa: true },
     ])
   })
 

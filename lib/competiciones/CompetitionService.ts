@@ -12,6 +12,7 @@ import type {
   FixtureDTO,
 } from './proveedores/CompetitionProvider'
 import { guardarEscudosQueFaltan } from './escudosGuardados'
+import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } from './actaIrregular'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
 // desde el cron, por el camino de sistema.
@@ -190,11 +191,15 @@ export class CompetitionService {
     }
 
     try {
-      const [fixtures, resultados, clasificacion] = await Promise.all([
+      const [fixtures, resultadosProveedor, clasificacion] = await Promise.all([
         this.provider.getFixtures(ref),
         this.provider.getResults(ref),
         this.provider.getStandings(ref),
       ])
+      // Feature #769: un partido "finalizado" sin ganador (acta irregular)
+      // se guarda como no finalizado y sin marcador, y genera una alerta.
+      const externalIdsActaIrregular = resultadosProveedor.filter(esActaIrregular).map((r) => r.externalId)
+      const resultados = resultadosProveedor.map(corregirActaIrregular)
 
       const conflictos = await enTransaccion(async (client) => {
         for (const fixture of fixtures) {
@@ -323,6 +328,20 @@ export class CompetitionService {
               r.externalId,
             ]
           )
+        }
+
+        if (externalIdsActaIrregular.length > 0) {
+          // Sin marcador, aunque una sincronización anterior hubiera guardado uno.
+          await client.query(
+            `update partidos set
+               sets_favor = null, sets_contra = null,
+               set1_favor = null, set1_contra = null, set2_favor = null, set2_contra = null,
+               set3_favor = null, set3_contra = null, set4_favor = null, set4_contra = null,
+               set5_favor = null, set5_contra = null
+             where competicion_id = $1 and external_id = any($2::text[])`,
+            [competicionId, externalIdsActaIrregular]
+          )
+          await crearAlertasActaIrregular(client, competicionId, externalIdsActaIrregular)
         }
 
         await client.query('delete from clasificaciones where competicion_id = $1', [competicionId])

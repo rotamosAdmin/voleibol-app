@@ -13,6 +13,7 @@ const TODAS_ACTIVAS = [
   { codigo: 'pagina_no_encontrada', activa: true },
   { codigo: 'invitacion_no_aceptada', activa: true },
   { codigo: 'intentos_acceso_repetidos', activa: true },
+  { codigo: 'acta_irregular', activa: true },
 ] as const
 
 // Feature #570: contenido del modal "Configurar alertas" de Operaciones.
@@ -42,12 +43,14 @@ describe('ModalConfigurarAlertas', () => {
       { codigo: 'pagina_no_encontrada', activa: false },
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
+      { codigo: 'acta_irregular', activa: true },
     ])
     expect(onGuardado).toHaveBeenCalledWith([
       { codigo: 'entrenamiento_insuficiente', activa: true },
       { codigo: 'pagina_no_encontrada', activa: false },
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
+      { codigo: 'acta_irregular', activa: true },
     ])
   })
 

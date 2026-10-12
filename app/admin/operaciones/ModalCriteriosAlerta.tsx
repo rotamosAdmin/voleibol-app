@@ -3,7 +3,8 @@
  * alerta" — issue #336: "entrenamiento insuficiente en la semana"
  * (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`) y, desde la
  * feature #585, "invitación no aceptada"
- * (`lib/operaciones/detectarAlertasInvitacionNoAceptada.ts`).
+ * (`lib/operaciones/detectarAlertasInvitacionNoAceptada.ts`) y, desde la
+ * feature #769, "acta irregular" (`lib/competiciones/actaIrregular.ts`).
  * Explica en lenguaje llano, sin nombrar tablas ni funciones, cuándo salta y
  * cuándo no, para que un admin pueda decidir si el criterio le sirve o hace
  * falta pedir un cambio — no hay ningún mínimo configurable en la app aparte
@@ -51,6 +52,16 @@ export default function ModalCriteriosAlerta() {
         reenviarle la invitación, darla de baja o suprimir sus datos desde su
         ficha en Personas. Una vez resuelta, no vuelve a saltar para esa
         persona.
+      </p>
+
+      <p>
+        <strong>Acta irregular:</strong> al sincronizar una competición con
+        su federación, salta una alerta por cada partido que la federación da
+        por terminado sin que ningún equipo haya ganado 3 sets (por ejemplo,
+        0-0). Ese partido no se da por finalizado: sigue con el botón de
+        actualizar el resultado hasta que la federación corrija el acta.
+        Avísala y vuelve a cargarlo más adelante. Una vez resuelta, no vuelve
+        a saltar para ese partido.
       </p>
     </div>
   )

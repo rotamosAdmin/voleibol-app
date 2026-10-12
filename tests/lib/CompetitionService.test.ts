@@ -441,6 +441,90 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
   })
 })
 
+describe('CompetitionService.sincronizarCompeticion — acta irregular (feature #769)', () => {
+  function fixture(externalId: string, rival: string, fechaHoraISO: string): FixtureDTO {
+    return { externalId, rival, fechaHoraISO, esLocal: true, jornada: '1', lugar: null, clubIdExterno: null, rivalClubIdExterno: null }
+  }
+
+  async function alertasDeLaCompeticion(competicionId: string) {
+    const { data: partidos } = await admin.from('partidos').select('id').eq('competicion_id', competicionId)
+    const { data } = await admin
+      .from('operaciones')
+      .select('id, partido_id, area_responsable, descripcion')
+      .eq('tipo', 'alerta')
+      .in('partido_id', (partidos ?? []).map((p) => p.id as string))
+    for (const fila of data ?? []) limpieza.operacion(fila.id as string)
+    return data ?? []
+  }
+
+  it('un partido finalizado sin ganador queda confirmado y sin marcador, con una sola alerta; al corregirse el acta se finaliza', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    const externalIdIrregular = `i-${randomUUID()}`
+    const externalIdRegular = `r-${randomUUID()}`
+    const fixtures = [
+      fixture(externalIdIrregular, 'CVLEGANES.COM', '2026-10-11T18:00:00+02:00'),
+      fixture(externalIdRegular, 'Rival regular', '2026-10-04T18:00:00+02:00'),
+    ]
+    const sincronizar = (resultados: ResultadoDTO[]) =>
+      accionComo('admin', () => new CompetitionService(new ProveedorPrueba({ fixtures, resultados })).sincronizarCompeticion(competicionId))
+    const leerPartido = async (externalId: string) => {
+      const { data } = await admin
+        .from('partidos')
+        .select('estado, sets_favor, sets_contra, set1_favor')
+        .eq('competicion_id', competicionId)
+        .eq('external_id', externalId)
+        .single()
+      return data
+    }
+
+    const regular: ResultadoDTO = { externalId: externalIdRegular, estado: 'finalizado', setsFavor: 3, setsContra: 2 }
+    const irregular: ResultadoDTO = { externalId: externalIdIrregular, estado: 'finalizado', setsFavor: 0, setsContra: 0 }
+
+    expect(await sincronizar([irregular, regular])).toEqual({ ok: true })
+    expect(await leerPartido(externalIdIrregular)).toMatchObject({ estado: 'confirmado', sets_favor: null, sets_contra: null })
+    expect(await leerPartido(externalIdRegular)).toMatchObject({ estado: 'finalizado', sets_favor: 3, sets_contra: 2 })
+
+    const alertas = await alertasDeLaCompeticion(competicionId)
+    expect(alertas).toHaveLength(1)
+    expect(alertas[0].area_responsable).toBe('Administración')
+    expect(alertas[0].descripcion).toMatch(/^Partido informado como terminado, pero con situación de acta irregular: .* - CVLEGANES\.COM, 11\/10\/2026 18:00$/)
+
+    // Resincronizar con el acta todavía irregular no duplica la alerta.
+    expect(await sincronizar([irregular, regular])).toEqual({ ok: true })
+    expect(await alertasDeLaCompeticion(competicionId)).toHaveLength(1)
+
+    // La federación corrige el acta: se finaliza con su marcador.
+    expect(await sincronizar([{ ...irregular, setsFavor: 3, setsContra: 1, detalleSets: [{ favor: 25, contra: 20 }] }, regular])).toEqual({ ok: true })
+    expect(await leerPartido(externalIdIrregular)).toMatchObject({ estado: 'finalizado', sets_favor: 3, sets_contra: 1, set1_favor: 25 })
+    expect(await alertasDeLaCompeticion(competicionId)).toHaveLength(1)
+  })
+
+  it('si el acta se vuelve irregular tras un marcador válido, quita el marcador ya guardado', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+    const externalId = `i-${randomUUID()}`
+    const fixtures = [fixture(externalId, 'Rival', '2026-10-11T18:00:00+02:00')]
+    const sincronizar = (resultados: ResultadoDTO[]) =>
+      accionComo('admin', () => new CompetitionService(new ProveedorPrueba({ fixtures, resultados })).sincronizarCompeticion(competicionId))
+
+    await sincronizar([{ externalId, estado: 'finalizado', setsFavor: 3, setsContra: 0, detalleSets: [{ favor: 25, contra: 10 }] }])
+    expect(await sincronizar([{ externalId, estado: 'finalizado', setsFavor: 1, setsContra: 2 }])).toEqual({ ok: true })
+
+    const { data: partido } = await admin
+      .from('partidos')
+      .select('estado, sets_favor, sets_contra, set1_favor')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    expect(partido).toEqual({ estado: 'confirmado', sets_favor: null, sets_contra: null, set1_favor: null })
+    expect(await alertasDeLaCompeticion(competicionId)).toHaveLength(1)
+  })
+})
+
 describe('CompetitionService.sincronizarCompeticion — escudos (issue #460)', () => {
   it('persiste club_id_externo/rival_club_id_externo al crear y al actualizar un partido ya existente', async () => {
     const equipoId = await crearEquipoDePrueba()

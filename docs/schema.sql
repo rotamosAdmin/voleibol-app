@@ -2797,7 +2797,7 @@ CREATE TABLE IF NOT EXISTS "public"."configuracion_alertas" (
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "actualizado_por" "uuid",
-    CONSTRAINT "configuracion_alertas_codigo_check" CHECK (("codigo" = ANY (ARRAY['entrenamiento_insuficiente'::"text", 'pagina_no_encontrada'::"text", 'invitacion_no_aceptada'::"text", 'intentos_acceso_repetidos'::"text"])))
+    CONSTRAINT "configuracion_alertas_codigo_check" CHECK (("codigo" = ANY (ARRAY['entrenamiento_insuficiente'::"text", 'pagina_no_encontrada'::"text", 'invitacion_no_aceptada'::"text", 'intentos_acceso_repetidos'::"text", 'acta_irregular'::"text"])))
 );
 
 

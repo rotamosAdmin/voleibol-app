@@ -30,6 +30,12 @@ export const CATALOGO_ALERTAS = [
     nombre: 'Intentos de acceso repetidos',
     descripcion: 'Avisa cuando la cuenta de una persona se bloquea 3 veces en 24 horas por contraseñas incorrectas, señal de que alguien puede estar intentando adivinarla.',
   },
+  {
+    // Feature #769 (lib/competiciones/actaIrregular.ts).
+    codigo: 'acta_irregular',
+    nombre: 'Acta irregular',
+    descripcion: 'Al sincronizar una competición, avisa de cada partido que la federación da por terminado sin que ningún equipo haya ganado 3 sets, para reclamar el acta y volver a cargar el resultado.',
+  },
 ] as const
 
 export type CodigoAlerta = (typeof CATALOGO_ALERTAS)[number]['codigo']
