@@ -61,7 +61,7 @@ describe('EquiposExplorer (feature #753)', () => {
     const t = tabla()
     expect(within(t).getByText('Marta Ruiz · 2º: Pedro Gómez')).toBeInTheDocument()
     expect(within(t).getByText('Sin entrenador principal')).toBeInTheDocument()
-    expect(within(t).getByRole('link', { name: 'Federadas · Infantil Femenino' })).toHaveAttribute('href', '/admin/temporadas/t1#competiciones')
+    expect(within(t).getByRole('link', { name: 'Federadas · Infantil Femenino' })).toHaveAttribute('href', '/admin/temporadas/t1/competiciones?equipo=e1')
     expect(within(t).getByText('Sin competición')).toBeInTheDocument()
     expect(within(t).getByText('Faltan datos por rellenar')).toBeInTheDocument()
   })

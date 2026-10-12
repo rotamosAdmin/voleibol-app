@@ -8,7 +8,12 @@ import {
   crearPartido,
   comprobarConflictoHorarioPartido,
 } from '@/app/admin/temporadas/actions'
-import { crearCompeticion, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
+import {
+  actualizarCatalogoDeProveedor,
+  crearCompeticion,
+  obtenerClasificacionCompeticionAction,
+  sincronizarTemporadaAction,
+} from '@/app/admin/temporadas/competicionesActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import { accionComo } from '../setup/peticionComo'
@@ -116,7 +121,7 @@ describe('crearTemporada / actualizarTemporada · validación', () => {
   })
 })
 
-// Issue #494 (épica #486): botón "Actualizar todo" de `CompeticionesDeTemporada`
+// Issue #494 (épica #486): botón "Actualizar todo" del listado de competiciones (`CompeticionesExplorer`, #754)
 // — comprobación de permisos/temporada abierta; el detalle de qué
 // competiciones sincroniza vive en tests/lib/sincronizarCompeticionesActivas.test.ts.
 describe('sincronizarTemporadaAction', () => {
@@ -358,5 +363,89 @@ describe('comprobarConflictoHorarioPartido', () => {
     )
 
     expect(resultado).toEqual({ ok: true, conflictos: [] })
+  })
+})
+
+// Feature #754: al crear una competición solo valen los organizadores
+// habilitados en la temporada del equipo (#750), también en el servidor.
+describe('crearCompeticion · organizadores habilitados', () => {
+  async function crearEquipoEnTemporada(temporadaId: string): Promise<string> {
+    const equipoId = randomUUID()
+    const { error } = await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}`, temporada_id: temporadaId })
+    if (error) throw error
+    return limpieza.equipo(equipoId)
+  }
+
+  async function idProveedorManual(): Promise<string> {
+    const { data, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+    if (error || !data) throw new Error(`No se encontró el proveedor manual: ${error?.message}`)
+    return data.id as string
+  }
+
+  const datosManual = (equipoId: string, proveedorId: string) => ({
+    equipoId,
+    proveedorId,
+    externalId: null,
+    temporadaExterna: null,
+    categoria: 'senior',
+    genero: 'masculino',
+    division: null,
+    grupo: null,
+    nombre: 'Liga de prueba',
+    tipoCompeticion: null,
+  })
+
+  it('rechaza un organizador que no está habilitado en la temporada', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const equipoId = await crearEquipoEnTemporada(temporadaId)
+    const proveedorId = await idProveedorManual()
+
+    const resultado = await accionComo('admin', () => crearCompeticion(datosManual(equipoId, proveedorId)))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/no está habilitado/i)
+
+    const { count } = await admin.from('competiciones').select('id', { count: 'exact', head: true }).eq('equipo_id', equipoId)
+    expect(count).toBe(0)
+  })
+
+  it('acepta un organizador habilitado en la temporada', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const equipoId = await crearEquipoEnTemporada(temporadaId)
+    const proveedorId = await idProveedorManual()
+    await limpieza.organizador('manual', {}, temporadaId)
+
+    const resultado = await accionComo('admin', () => crearCompeticion(datosManual(equipoId, proveedorId)))
+    const { data } = await admin.from('competiciones').select('id').eq('equipo_id', equipoId)
+    for (const fila of data ?? []) limpieza.competicion(fila.id as string)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(data).toHaveLength(1)
+  })
+})
+
+describe('actualizarCatalogoDeProveedor · temporada cerrada', () => {
+  it('rechaza actualizar el catálogo desde una temporada cerrada', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const cerrado = await admin.from('temporadas').update({ cerrada: true, cerrada_en: new Date().toISOString() }).eq('id', temporadaId)
+    if (cerrado.error) throw cerrado.error
+    const { data: proveedor, error } = await admin.from('proveedores_competicion').select('id').eq('code', 'manual').single()
+    if (error || !proveedor) throw new Error(`No se encontró el proveedor manual: ${error?.message}`)
+
+    const resultado = await accionComo('admin', () => actualizarCatalogoDeProveedor(proveedor.id as string, temporadaId))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
+  })
+})
+
+describe('obtenerClasificacionCompeticionAction', () => {
+  it('un admin la obtiene (vacía para una competición sin clasificación)', async () => {
+    const resultado = await accionComo('admin', () => obtenerClasificacionCompeticionAction(randomUUID()))
+    expect(resultado).toEqual({ ok: true, filas: [] })
+  })
+
+  it('un entrenador (sin gestionarDeportivo) no puede', async () => {
+    const resultado = await accionComo('entrenadorPrincipal', () => obtenerClasificacionCompeticionAction(randomUUID()))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(/administrador/i)
   })
 })

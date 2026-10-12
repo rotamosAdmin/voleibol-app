@@ -1207,8 +1207,24 @@ hay listado:
   categoría, género (M/F/Mixto) y «Sin competición» en la fila, cada uno a
   su ficha. Sin equipos, `EmptyState` con «Nuevo equipo» (abre el alta del
   listado) salvo en una temporada cerrada. Ya no muestra los recuentos de
-  deportistas y entrenadores (no están en el mockup). Columna de
-  competiciones: `CompeticionesDeTemporada`, tal cual hasta la #754
+  deportistas y entrenadores (no están en el mockup). La competición de
+  cada equipo en el listado de equipos enlaza al listado de competiciones
+  filtrado por ese equipo (#754)
+- Columna «Competiciones de la temporada» (feature #754,
+  `BloqueCompeticionesTemporada`): «Gestionar competiciones» y «Ver todas
+  las competiciones» llevan al listado; KPIs Competiciones totales /
+  Sincronizadas / Pendientes / Con errores (filas de `competiciones` por
+  `estado_sync`; el «Activas» del mockup no existe en el modelo), «Con
+  errores» en rojo y enlazado al listado filtrado (`?estado=error`) solo si
+  hay alguna; «Últimas competiciones configuradas»: las 5 más recientes,
+  agrupando los equipos del club en una misma competición (mismo
+  organizador y `external_id`) con «N equipos» y «Con errores» si alguna
+  de sus filas falla; cada una abre su detalle (`ModalCompeticion`) y se
+  sincroniza con su `RefreshCw` (todas las filas de la competición); otro
+  `RefreshCw` junto al título sincroniza la temporada entera («Actualizar
+  todo»), con el resultado en una línea bajo el título. Sin
+  competiciones, `EmptyState` con «Nueva competición» (abre el alta del
+  listado) salvo en una temporada cerrada o sin equipos
 - Enlace "Temporadas" en el sidebar de Admin, icono de cabecera
   `CalendarDays` (regla de iconografía de fechas de `docs/DESIGN.md`)
 
@@ -1375,16 +1391,26 @@ de una temporada cerrada. Clasificación visible para Entrenador/Deportista/
 Familia en #363 (cierra el análisis #356) — ver sección "Clasificación
 (Entrenador/Deportista/Familia)" más abajo.
 
-Sección "Competiciones" dentro de `/admin/temporadas/[id]`
-(`CompeticionesDeTemporada`) — mismo patrón que "Partidos": sin ruta ni
-entrada de menú propia, una competición cuelga siempre de un equipo de esa
-temporada:
+Listado de competiciones de una temporada
+(`/admin/temporadas/[id]/competiciones`, `CompeticionesExplorer`, feature
+#754; antes la sección `CompeticionesDeTemporada` dentro de
+`/admin/temporadas/[id]`, issue #359) — sin entrada de menú propia, una
+competición cuelga siempre de un equipo de esa temporada. Se llega desde el
+bloque «Competiciones de la temporada», desde la competición de un equipo
+en el listado de equipos (`?equipo=`) y desde «Ver competiciones» de un
+organizador que no se puede deshabilitar (`?organizador=`):
 
 - Listado (`DataTable`/`DataCard`) de las competiciones enlazadas, con
-  filtro por equipo y por proveedor (`FilterBar`) y `StatusBadge` de
-  `estado_sync` (pendiente/sincronizado/error)
-- Alta (`FormularioCompeticion`, en un `Modal`): equipo + proveedor activo
-  (`proveedores_competicion.activo`); si el proveedor tiene catálogo (todos
+  buscador (competición o equipo), filtros por equipo, organizador y
+  estado (`FilterBar`, iniciales desde la URL: `?equipo=`, `?organizador=`,
+  `?estado=`) y `StatusBadge` de `estado_sync`
+  (pendiente/sincronizado/error); las que fallan muestran debajo el motivo
+  (`ultimo_error` sin URLs y recortado, `mensajeErrorSincronizacion`)
+- Alta (`FormularioCompeticion`, en un `Modal`; `?nuevo=1` la abre al
+  entrar): equipo + organizador habilitado en la temporada
+  (`temporada_organizadores`, #750, y `proveedores_competicion.activo`;
+  desde la #754 también lo exige `crearCompeticion` en el servidor, y
+  `actualizarCompeticion` si cambia el organizador); si el proveedor tiene catálogo (todos
   salvo "Manual"), selector sobre `catalogo_competiciones_proveedor` con
   acción "Actualizar catálogo" (`CompetitionService.actualizarCatalogo()`);
   si es "Manual", los mismos campos (categoría/género/división/grupo) en
@@ -1435,9 +1461,13 @@ temporada:
   `catalogo_competiciones_proveedor` con el mismo upsert que "Actualizar
   catálogo" — tras refrescar, el desplegable normal ya la ofrece y queda
   preseleccionada
-- Botón "Sincronizar ahora" por fila (oculto para proveedor manual) —
-  `CompetitionService.sincronizarCompeticion()`, refresca `estado_sync`/
-  `ultima_sincronizacion_en`/`ultimo_error`
+- Botón "Sincronizar ahora" por fila (`RefreshCw`; oculto para proveedor
+  manual y en una temporada cerrada) — `CompetitionService.sincronizarCompeticion()`,
+  refresca `estado_sync`/`ultima_sincronizacion_en`/`ultimo_error`; el
+  resultado (o el error) se muestra sobre la tabla
+- "Actualizar catálogo" (dentro del formulario, por organizador) solo
+  refresca la lista de competiciones que ofrece el organizador; desde la
+  #754 se rechaza también en el servidor en una temporada cerrada
 - Botón "Actualizar todo" (issue #494, épica #486; oculto si la temporada
   está cerrada o si ninguna competición tiene proveedor no manual) —
   sincroniza de una vez todas las competiciones no manuales de esta
@@ -1448,7 +1478,8 @@ temporada:
   para el cron de la issue #491 (`CompetitionService.sincronizarSinSesion()`),
   filtrado por `temporada_id` en vez de por "todas las temporadas abiertas".
   Un fallo al sincronizar una competición no impide sincronizar el resto —
-  el resumen ("N actualizadas, M con error") se muestra tras terminar
+  el resumen ("N competiciones actualizadas" o "N revisadas, M con error",
+  con la pista de filtrar por «Error») se muestra tras terminar
 - Cada sincronización también recalcula y aplica `partidos.estado` a partir
   de `ResultadoDTO.estado` (issue #391): `FMVBAdapter` deriva
   `pendiente_programacion`/`confirmado`/`finalizado`/`aplazado` de los
@@ -1483,8 +1514,18 @@ temporada:
   unión de `fixtures`+`resultados` (`CSVAdapter` solo pone en `resultados`
   los partidos jugados); se omite el borrado si esa unión sale vacía, para
   no arrasar lo ya sincronizado ante un fallo transitorio del proveedor
-- Detalle de una competición (`ModalCompeticion`): estado/último error de
-  sincronización y su tabla de Clasificación (`clasificaciones`)
+- Detalle de una competición (`ModalCompeticion`, desde la fila del
+  listado o desde «Últimas competiciones configuradas»; formato de los
+  detalles de partido desde la #754): organizador, estado, equipo, última
+  sincronización, último error en un aviso (sin URLs) y su Clasificación
+  (`TablaClasificacionCompacta`, con escudos y el equipo propio resaltado),
+  que se pide al abrir (`obtenerClasificacionCompeticionAction`). Si la
+  competición agrupa varios equipos del club, un selector «Equipo» elige a
+  cuál se aplican las acciones y de cuál se ve la clasificación. En una
+  temporada cerrada, solo consulta
+- Errores de crear/editar/borrar: los de Postgres ya no se muestran
+  crudos (nombres de tablas o restricciones); se registran en el servidor
+  y el administrador ve un mensaje genérico (#754)
 - Edición (issue #489, épica #486): botón "Editar" en `ModalCompeticion`
   (único punto de entrada, sin icono aparte por fila) que sustituye el
   detalle por `FormularioCompeticion` en modo edición — mismo formulario del
@@ -1531,7 +1572,8 @@ mismo criterio que el calendario de deportista (#328).
 
 `lib/competiciones/obtenerClasificaciones.ts` resuelve las competiciones
 enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
-consultas que ya hacía `/admin/temporadas/[id]` para `ModalCompeticion`) —
+consultas que hacía `/admin/temporadas/[id]` para `ModalCompeticion` hasta
+la #754, que la pide por competición con `obtenerFilasClasificacion`) —
 compartida por los tres roles, mismo patrón que
 `lib/calendario/obtenerSemanaEntrenamientos.ts`:
 

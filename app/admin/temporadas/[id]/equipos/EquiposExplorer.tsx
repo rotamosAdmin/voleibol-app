@@ -88,8 +88,7 @@ export default function EquiposExplorer({
     router.refresh()
   }
 
-  // Hasta la #754 (listado de competiciones filtrado por equipo), al bloque
-  // de competiciones de la temporada.
+  // Feature #754: al listado de competiciones de la temporada filtrado por el equipo.
   function competicion(equipo: EquipoTemporada) {
     if (!tieneCompeticion(equipo)) return <StatusBadge label="Sin competición" tono="advertencia" />
     return (
@@ -97,7 +96,7 @@ export default function EquiposExplorer({
         {equipo.competiciones.map((c) => (
           <Link
             key={c.id}
-            href={`${hrefTemporada}#competiciones`}
+            href={`${hrefTemporada}/competiciones?equipo=${equipo.id}`}
             onClick={(evento) => evento.stopPropagation()}
             className="text-info hover:underline"
           >

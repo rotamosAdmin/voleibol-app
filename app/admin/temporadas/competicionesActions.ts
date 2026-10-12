@@ -9,7 +9,9 @@ import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/compet
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 import { contextoDeCompeticion, contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
+import { obtenerFilasClasificacion, type FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { CompetitionProvider, ContextoOrganizador, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import type { PoolClient } from 'pg'
 
 /**
  * `enlace` (feature #751): la temporada en la que completar los datos del
@@ -30,6 +32,40 @@ function conEnlace(
 }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+const ERROR_DUPLICADA = 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
+
+/**
+ * Mensaje de un fallo de crear/editar/borrar (feature #754): los errores
+ * que lanzan estas acciones (temporada cerrada, organizador no habilitado…)
+ * se muestran tal cual; los de Postgres (con `code`) no, que llevan nombres
+ * de tablas y restricciones — se quedan en el log del servidor.
+ */
+function mensajeDeFallo(prefijo: string, error: unknown): string {
+  const pgError = error as { code?: string; message?: string }
+  if (pgError.code === '23505') return ERROR_DUPLICADA
+  if (pgError.code) {
+    console.error(prefijo, error)
+    return `${prefijo}. Inténtalo de nuevo.`
+  }
+  return `${prefijo}: ${pgError.message}`
+}
+
+/**
+ * Feature #754: solo se enlaza una competición con un organizador
+ * habilitado en la temporada del equipo (`temporada_organizadores`, #750) —
+ * el formulario ya solo ofrece esos; esto lo garantiza en el servidor.
+ */
+async function errorOrganizadorNoHabilitado(client: PoolClient, equipoId: string, proveedorId: string): Promise<string | null> {
+  const { rows } = await client.query(
+    `select 1
+       from equipos e
+       join temporada_organizadores o on o.temporada_id = e.temporada_id
+      where e.id = $1 and o.proveedor_id = $2`,
+    [equipoId, proveedorId]
+  )
+  return rows.length > 0 ? null : 'Ese organizador no está habilitado en la temporada: habilítalo en la configuración de la temporada.'
+}
 
 export type DatosCompeticion = {
   equipoId: string
@@ -72,6 +108,9 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
 
+      const errorOrganizador = await errorOrganizadorNoHabilitado(client, datos.equipoId, datos.proveedorId)
+      if (errorOrganizador) throw new Error(errorOrganizador)
+
       await client.query(
         `insert into competiciones
            (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre, tipo_competicion)
@@ -95,14 +134,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
-          : 'No se ha podido crear la competición: ' + pgError.message,
-    }
+    return { ok: false, error: mensajeDeFallo('No se ha podido crear la competición', error) }
   }
 }
 
@@ -152,6 +184,11 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
         throw new Error('Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.')
       }
 
+      if (actual.proveedor_id !== datos.proveedorId) {
+        const errorOrganizador = await errorOrganizadorNoHabilitado(client, actual.equipo_id, datos.proveedorId)
+        if (errorOrganizador) throw new Error(errorOrganizador)
+      }
+
       await client.query(
         `update competiciones
             set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
@@ -194,14 +231,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
 
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
-          : 'No se ha podido actualizar la competición: ' + pgError.message,
-    }
+    return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
   }
 }
 
@@ -257,7 +287,7 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
     if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido borrar la competición: ' + (error as Error).message }
+    return { ok: false, error: mensajeDeFallo('No se ha podido borrar la competición', error) }
   }
 }
 
@@ -281,6 +311,11 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
   try {
     const previo = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, proveedor: null, contexto: null }
+
+      // Feature #754: en una temporada cerrada no se enlaza nada, así que
+      // tampoco se descubre su catálogo.
+      const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
+      if (errorTemporada) throw new Error(errorTemporada)
 
       const { rows } = await client.query<{ adaptador: string; nombre: string }>(
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
@@ -556,7 +591,7 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
 export type ResultadoSincronizacionTemporada = { ok: true; sincronizadas: number; errores: number } | { ok: false; error: string }
 
 /**
- * Botón "Actualizar todo" de `CompeticionesDeTemporada` (issue #494, épica
+ * Botón "Actualizar todo" del listado de competiciones (issue #494, épica
  * #486) — sincroniza de una vez todas las competiciones de proveedor no
  * manual de esta temporada, en vez de una a una con
  * `sincronizarCompeticionAction`. Comprueba `es_admin()`/temporada abierta
@@ -587,5 +622,31 @@ export async function sincronizarTemporadaAction(temporadaId: string): Promise<R
     return { ok: true, sincronizadas: resultados.length, errores }
   } catch (error) {
     return { ok: false, error: (error as Error).message }
+  }
+}
+
+export type ResultadoClasificacionCompeticion = { ok: true; filas: FilaClasificacion[] } | { ok: false; error: string }
+
+/**
+ * Clasificación de una competición para su detalle (`ModalCompeticion`,
+ * feature #754): se pide al abrirlo — o al cambiar de equipo dentro de él —
+ * en vez de cargar con la página la de todas las competiciones de la
+ * temporada. Solo lectura: se permite también en una temporada cerrada.
+ */
+export async function obtenerClasificacionCompeticionAction(competicionId: string): Promise<ResultadoClasificacionCompeticion> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const filas = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      return obtenerFilasClasificacion(client, competicionId)
+    }, usuarioId)
+
+    if (!filas) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true, filas }
+  } catch (error) {
+    console.error('No se ha podido cargar la clasificación', error)
+    return { ok: false, error: 'No se ha podido cargar la clasificación. Inténtalo de nuevo.' }
   }
 }

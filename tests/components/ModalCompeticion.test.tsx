@@ -2,9 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
-import type { CompeticionRow, ClasificacionRow, ProveedorOpcion } from '@/app/admin/temporadas/[id]/CompeticionesDeTemporada'
+import type { CompeticionRow, ProveedorOpcion } from '@/lib/temporadas/competicionesDeTemporada'
+import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { sincronizarCompeticionAction, actualizarCompeticion, borrarCompeticion } from '@/app/admin/temporadas/competicionesActions'
+import {
+  sincronizarCompeticionAction,
+  actualizarCompeticion,
+  borrarCompeticion,
+  obtenerClasificacionCompeticionAction,
+} from '@/app/admin/temporadas/competicionesActions'
 
 // DataTable (Clasificación) llama a useRouter() incondicionalmente aunque no
 // se use `filaHref` aquí.
@@ -17,6 +23,7 @@ vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   actualizarCompeticion: vi.fn(),
   actualizarCatalogoDeProveedor: vi.fn(),
   borrarCompeticion: vi.fn(),
+  obtenerClasificacionCompeticionAction: vi.fn(),
 }))
 
 const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
@@ -40,6 +47,8 @@ const COMPETICION_FMVB: CompeticionRow = {
   ultimaSincronizacionEn: null,
   ultimoError: 'La API no respondió',
   tienePartidoFinalizado: false,
+  externalId: 'fmvb-1',
+  creadaEn: '2026-09-01T10:00:00.000Z',
 }
 
 const COMPETICION_MANUAL: CompeticionRow = {
@@ -52,16 +61,25 @@ const COMPETICION_MANUAL: CompeticionRow = {
   ultimoError: null,
 }
 
-const CLASIFICACION: ClasificacionRow[] = [
-  { competicionId: COMPETICION_FMVB.id, equipoNombre: 'Rival FC', equipoId: null, posicion: 1, puntos: 10, partidosJugados: 5, partidosGanados: 5, partidosPerdidos: 0 },
+const CLASIFICACION: FilaClasificacion[] = [
+  { equipoNombre: 'Rival FC', equipoId: null, posicion: 1, puntos: 10, partidosJugados: 5, partidosGanados: 5, partidosPerdidos: 0, clubIdExterno: null, proveedorCode: null },
 ]
+
+// Feature #754: una competición con dos equipos del club (mismo organizador y external_id).
+const COMPETICION_FMVB_B: CompeticionRow = {
+  ...COMPETICION_FMVB,
+  id: 'comp-3',
+  equipoId: 'equipo-2',
+  equipoNombre: 'Infantil B',
+  estadoSync: 'sincronizado',
+  ultimoError: null,
+}
 
 function renderModal(props: Partial<React.ComponentProps<typeof ModalCompeticion>> = {}) {
   return render(
     <ModalCompeticion
       temporadaId="temporada-1"
-      competicion={COMPETICION_FMVB}
-      clasificacion={[]}
+      competiciones={[COMPETICION_FMVB]}
       equipos={[EQUIPO]}
       proveedores={[PROVEEDOR_MANUAL, PROVEEDOR_FMVB]}
       catalogo={[]}
@@ -76,6 +94,8 @@ function renderModal(props: Partial<React.ComponentProps<typeof ModalCompeticion
 
 describe('ModalCompeticion (issue #359)', () => {
   beforeEach(() => {
+    vi.mocked(obtenerClasificacionCompeticionAction).mockReset()
+    vi.mocked(obtenerClasificacionCompeticionAction).mockResolvedValue({ ok: true, filas: [] })
     vi.mocked(sincronizarCompeticionAction).mockReset()
     vi.mocked(actualizarCompeticion).mockReset()
     vi.mocked(borrarCompeticion).mockReset()
@@ -84,24 +104,58 @@ describe('ModalCompeticion (issue #359)', () => {
   it('muestra el último error de sincronización', () => {
     renderModal()
 
-    expect(screen.getByText('La API no respondió')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('La API no respondió')
   })
 
-  it('sin clasificación, muestra el estado vacío', () => {
+  it('sin clasificación, muestra el estado vacío', async () => {
     renderModal()
 
-    expect(screen.getByText('Sin clasificación')).toBeInTheDocument()
+    expect(await screen.findByText('Sin clasificación')).toBeInTheDocument()
+    expect(obtenerClasificacionCompeticionAction).toHaveBeenCalledWith(COMPETICION_FMVB.id)
   })
 
-  it('con clasificación, la muestra en la tabla', () => {
-    renderModal({ clasificacion: CLASIFICACION })
+  it('con clasificación, la muestra en la tabla', async () => {
+    vi.mocked(obtenerClasificacionCompeticionAction).mockResolvedValue({ ok: true, filas: CLASIFICACION })
+    renderModal()
 
-    expect(screen.getByText('Rival FC')).toBeInTheDocument()
+    expect(await screen.findByText('Rival FC')).toBeInTheDocument()
     expect(screen.getByText('10')).toBeInTheDocument()
   })
 
+  it('feature #754: si no se puede cargar la clasificación, lo dice', async () => {
+    vi.mocked(obtenerClasificacionCompeticionAction).mockResolvedValue({ ok: false, error: 'No se ha podido cargar la clasificación.' })
+    renderModal()
+
+    expect(await screen.findByText('No se ha podido cargar la clasificación.')).toBeInTheDocument()
+  })
+
+  it('feature #754: quita las URLs del último error', () => {
+    renderModal({ competiciones: [{ ...COMPETICION_FMVB, ultimoError: 'HTTP 500 en https://api.example.org/x?token=abc' }] })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('HTTP 500 en el organizador')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('token')
+  })
+
+  it('feature #754: con varios equipos, el selector elige a cuál se aplican las acciones y su clasificación', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(sincronizarCompeticionAction).mockResolvedValue({ ok: true })
+    renderModal({ competiciones: [COMPETICION_FMVB, COMPETICION_FMVB_B], inicialId: COMPETICION_FMVB_B.id })
+
+    const selector = screen.getByLabelText('Equipo') as HTMLSelectElement
+    expect(selector.value).toBe(COMPETICION_FMVB_B.id)
+    await waitFor(() => expect(obtenerClasificacionCompeticionAction).toHaveBeenCalledWith(COMPETICION_FMVB_B.id))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await usuario.selectOptions(selector, COMPETICION_FMVB.id)
+    await waitFor(() => expect(obtenerClasificacionCompeticionAction).toHaveBeenCalledWith(COMPETICION_FMVB.id))
+    expect(screen.getByRole('alert')).toHaveTextContent('La API no respondió')
+
+    await usuario.click(screen.getByRole('button', { name: /Sincronizar ahora/i }))
+    expect(sincronizarCompeticionAction).toHaveBeenCalledWith(COMPETICION_FMVB.id)
+  })
+
   it('oculta "Sincronizar ahora" para proveedor manual', () => {
-    renderModal({ competicion: COMPETICION_MANUAL })
+    renderModal({ competiciones: [COMPETICION_MANUAL] })
 
     expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
   })
@@ -142,7 +196,7 @@ describe('ModalCompeticion (issue #359)', () => {
   // algún partido finalizado bajo ella (en ese caso solo se puede borrar,
   // issue #490).
   it('issue #489: "Editar" deshabilitado y con aviso si ya hay un partido finalizado', () => {
-    renderModal({ competicion: { ...COMPETICION_FMVB, tienePartidoFinalizado: true } })
+    renderModal({ competiciones: [{ ...COMPETICION_FMVB, tienePartidoFinalizado: true }] })
 
     expect(screen.getByRole('button', { name: /Editar/i })).toBeDisabled()
     expect(screen.getByText(/solo se puede borrar, no editar/i)).toBeInTheDocument()
@@ -163,7 +217,7 @@ describe('ModalCompeticion (issue #359)', () => {
     const usuario = userEvent.setup()
     const onSincronizado = vi.fn()
     vi.mocked(actualizarCompeticion).mockResolvedValue({ ok: true })
-    renderModal({ competicion: COMPETICION_MANUAL, onSincronizado })
+    renderModal({ competiciones: [COMPETICION_MANUAL], onSincronizado })
 
     await usuario.click(screen.getByRole('button', { name: /Editar/i }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
@@ -194,7 +248,7 @@ describe('ModalCompeticion (issue #359)', () => {
     await usuario.click(screen.getByRole('button', { name: /Borrar/i }))
     await usuario.click(screen.getByRole('button', { name: 'Volver' }))
 
-    expect(screen.getByText('Detalle de competición')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Detalle de competición' })).toBeInTheDocument()
     expect(borrarCompeticion).not.toHaveBeenCalled()
   })
 

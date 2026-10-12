@@ -186,7 +186,7 @@ describe('sincronizarCompeticionesActivas', () => {
   })
 })
 
-// Issue #494 (épica #486): botón "Actualizar todo" de `CompeticionesDeTemporada`
+// Issue #494 (épica #486): botón "Actualizar todo" del listado de competiciones (`CompeticionesExplorer`, #754)
 // — misma lógica de sincronización que el cron (#491), pero limitada a una
 // temporada concreta en vez de a todas las abiertas.
 describe('sincronizarCompeticionesDeTemporada', () => {

@@ -48,7 +48,7 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
 /**
  * Misma sincronización que `sincronizarCompeticionesActivas()`, pero
  * limitada a las competiciones de una temporada concreta (issue #494,
- * botón "Actualizar todo" de `CompeticionesDeTemporada`) en vez de a todas
+ * botón "Actualizar todo" del listado de competiciones de la temporada) en vez de a todas
  * las temporadas abiertas — el llamante (`sincronizarTemporadaAction`) ya
  * comprueba `es_admin()`/temporada abierta antes de invocarla.
  */

@@ -187,7 +187,7 @@ export default function ConfiguracionTemporada({
             seleccion={seleccionVisible}
             onCambiar={editando ? setSeleccion : undefined}
             competiciones={competicionesPorOrganizador}
-            enlaceCompeticiones="#competiciones"
+            enlaceCompeticiones={(proveedorId) => `/admin/temporadas/${temporada.id}/competiciones?organizador=${proveedorId}`}
           />
         </div>
 

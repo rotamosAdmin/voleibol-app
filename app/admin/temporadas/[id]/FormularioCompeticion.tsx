@@ -10,7 +10,7 @@ import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor,
 import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
 import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from './CompeticionesDeTemporada'
+import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
 
 const PROVEEDOR_MANUAL = 'manual'
 const SIN_SELECCION = ''

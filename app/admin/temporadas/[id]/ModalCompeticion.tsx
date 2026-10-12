@@ -1,25 +1,36 @@
 'use client'
 
-import { useState } from 'react'
-import { Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CircleAlert, Pencil, RefreshCw, Trash2, Trophy } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SecondaryButton from '@/components/ui/SecondaryButton'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import EmptyState from '@/components/ui/EmptyState'
-import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
-import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import FormField from '@/components/ui/FormField'
+import { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { sincronizarCompeticionAction, borrarCompeticion } from '../competicionesActions'
+import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
+import {
+  ETIQUETA_ESTADO_SYNC,
+  TONO_ESTADO_SYNC,
+  esSincronizable,
+  mensajeErrorSincronizacion,
+  type CatalogoOpcion,
+  type CompeticionRow,
+  type ProveedorOpcion,
+} from '@/lib/temporadas/competicionesDeTemporada'
+import { sincronizarCompeticionAction, borrarCompeticion, obtenerClasificacionCompeticionAction } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
-import type { CompeticionRow, ClasificacionRow, ProveedorOpcion, CatalogoOpcion } from './CompeticionesDeTemporada'
-import { ETIQUETA_ESTADO_SYNC, TONO_ESTADO_SYNC } from './CompeticionesDeTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 
 type ModalCompeticionProps = {
   temporadaId: string
-  competicion: CompeticionRow
-  clasificacion: ClasificacionRow[]
+  /** Filas de la misma competición (una por equipo del club, `grupoDe`); al menos una. */
+  competiciones: CompeticionRow[]
+  /** Equipo con el que se abre (la fila pulsada en el listado); por defecto, la primera. */
+  inicialId?: string
   equipos: EquipoOpcion[]
   proveedores: ProveedorOpcion[]
   catalogo: CatalogoOpcion[]
@@ -29,26 +40,55 @@ type ModalCompeticionProps = {
   onBorrado: () => void
 }
 
+type EstadoClasificacion = { competicionId: string; filas: FilaClasificacion[] } | { competicionId: string; error: string }
+
 /**
- * Detalle de una competición (issue #359): datos de enlace, estado/último
- * error de sincronización y su tabla de Clasificación — mismo criterio que
- * `ModalPartido` (un único sitio para ver+actuar), pero de solo lectura salvo
- * "Sincronizar ahora" (oculto para proveedor manual), "Editar" (issue #489,
- * deshabilitado + aviso si ya hay algún partido finalizado bajo esta
- * competición — en ese caso solo se puede borrar) y "Borrar" (issue #490,
- * `Trash2`, docs/DESIGN.md). Editar sustituye esta vista de detalle por
- * `FormularioCompeticion` en modo edición y Borrar por un aviso de
- * confirmación — mismo patrón de swap dentro del propio modal, sin necesidad
- * de una entrada aparte por fila en `CompeticionesDeTemporada` ni de apilar
- * un segundo `Modal` (mismo criterio de confirmación explícita que
- * `ModalCerrarTemporada`/`BotonCancelarCuadrante`).
+ * Detalle de una competición (issue #359; feature #754 lo pasa al formato
+ * de los detalles de partido): cabecera con `Trophy`, nombre, organizador y
+ * estado; equipo y última sincronización; el último error en un aviso; las
+ * acciones «Sincronizar ahora» (no en manuales), «Editar» (issue #489,
+ * deshabilitado si ya hay partidos finalizados) y «Borrar» (issue #490,
+ * `Trash2`); y la clasificación con la tabla compacta de Partidos, con
+ * escudos y el equipo propio resaltado.
+ *
+ * Feature #754: una competición con varios equipos del club son varias
+ * filas (`competiciones`); con más de una, un selector «Equipo» elige a
+ * cuál se aplican las acciones y de cuál se ve la clasificación. La
+ * clasificación se pide al abrir (`obtenerClasificacionCompeticionAction`).
+ * Editar y Borrar sustituyen esta vista dentro del propio modal, sin apilar
+ * otro `Modal`.
  */
-export default function ModalCompeticion({ temporadaId, competicion, clasificacion, equipos, proveedores, catalogo, temporadaCerrada, onCerrar, onSincronizado, onBorrado }: ModalCompeticionProps) {
+export default function ModalCompeticion({
+  temporadaId,
+  competiciones,
+  inicialId,
+  equipos,
+  proveedores,
+  catalogo,
+  temporadaCerrada,
+  onCerrar,
+  onSincronizado,
+  onBorrado,
+}: ModalCompeticionProps) {
+  const [seleccionId, setSeleccionId] = useState(inicialId ?? competiciones[0].id)
+  const competicion = competiciones.find((c) => c.id === seleccionId) ?? competiciones[0]
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
   const [borrando, setBorrando] = useState(false)
+  const [clasificacion, setClasificacion] = useState<EstadoClasificacion | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    obtenerClasificacionCompeticionAction(competicion.id).then((resultado) => {
+      if (!vigente) return
+      setClasificacion(resultado.ok ? { competicionId: competicion.id, filas: resultado.filas } : { competicionId: competicion.id, error: resultado.error })
+    })
+    return () => {
+      vigente = false
+    }
+  }, [competicion.id])
 
   async function sincronizar() {
     setSincronizando(true)
@@ -78,15 +118,22 @@ export default function ModalCompeticion({ temporadaId, competicion, clasificaci
 
   if (editando) {
     return (
-      <Modal titulo="Editar competición" onCerrar={onCerrar}>
-        <FormularioCompeticion temporadaId={temporadaId} equipos={equipos} proveedores={proveedores} catalogo={catalogo} competicion={competicion} onCreado={onSincronizado} />
+      <Modal titulo="Editar competición" onCerrar={onCerrar} ancho="md">
+        <FormularioCompeticion
+          temporadaId={temporadaId}
+          equipos={equipos}
+          proveedores={proveedores}
+          catalogo={catalogo}
+          competicion={competicion}
+          onCreado={onSincronizado}
+        />
       </Modal>
     )
   }
 
   if (confirmandoBorrado) {
     return (
-      <Modal titulo="Borrar competición" onCerrar={onCerrar}>
+      <Modal titulo="Borrar competición" onCerrar={onCerrar} ancho="md">
         <div className="flex flex-col gap-3">
           <p className="text-sm font-body text-text-secondary">
             Vas a borrar <strong className="text-ink">{etiquetaCompeticion(competicion)}</strong> de{' '}
@@ -98,96 +145,129 @@ export default function ModalCompeticion({ temporadaId, competicion, clasificaci
             <SecondaryButton type="button" onClick={() => setConfirmandoBorrado(false)} disabled={borrando}>
               Volver
             </SecondaryButton>
-            <button
-              type="button"
-              onClick={borrar}
-              disabled={borrando}
-              className="h-11 rounded-lg bg-danger px-4 font-medium font-body text-white transition-colors hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <PrimaryButton type="button" tono="peligro" onClick={borrar} disabled={borrando}>
               {borrando ? 'Borrando…' : 'Borrar competición'}
-            </button>
+            </PrimaryButton>
           </div>
         </div>
       </Modal>
     )
   }
 
-  const columnas: DataTableColumna<ClasificacionRow>[] = [
-    { id: 'posicion', etiqueta: '#', render: (c) => c.posicion ?? '—' },
-    { id: 'equipo', etiqueta: 'Equipo', render: (c) => <span className="font-medium text-ink">{c.equipoNombre}</span> },
-    { id: 'puntos', etiqueta: 'Puntos', render: (c) => c.puntos ?? '—' },
-    { id: 'pj', etiqueta: 'PJ', render: (c) => c.partidosJugados ?? '—' },
-    { id: 'pg', etiqueta: 'PG', render: (c) => c.partidosGanados ?? '—' },
-    { id: 'pp', etiqueta: 'PP', render: (c) => c.partidosPerdidos ?? '—' },
-  ]
+  const etiqueta = etiquetaCompeticion(competicion)
+  const errorVisible = mensajeErrorSincronizacion(competicion.ultimoError)
+  const clasificacionActual = clasificacion?.competicionId === competicion.id ? clasificacion : null
+
+  const cabecera = (
+    <div className="mb-4 flex items-start gap-3 pr-8">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-club/10 text-club" aria-hidden="true">
+        <Trophy size={24} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-lg font-bold uppercase leading-tight text-ink">{etiqueta}</h2>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <StatusBadge label={competicion.proveedorNombre} tono="neutral" />
+          <StatusBadge label={ETIQUETA_ESTADO_SYNC[competicion.estadoSync] ?? competicion.estadoSync} tono={TONO_ESTADO_SYNC[competicion.estadoSync] ?? 'neutral'} />
+        </div>
+      </div>
+    </div>
+  )
 
   return (
-    <Modal titulo="Detalle de competición" onCerrar={onCerrar}>
-      <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
-        <div className="flex flex-col gap-1 border-b border-line pb-4">
-          <p className="font-display text-base font-bold uppercase text-ink">{competicion.equipoNombre}</p>
-          <p className="font-body text-sm text-text-secondary">{etiquetaCompeticion(competicion)}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <StatusBadge label={ETIQUETA_ESTADO_SYNC[competicion.estadoSync] ?? competicion.estadoSync} tono={TONO_ESTADO_SYNC[competicion.estadoSync] ?? 'neutral'} />
-            <span className="font-body text-xs text-text-secondary">Proveedor: {competicion.proveedorNombre}</span>
-            {competicion.ultimaSincronizacionEn && (
-              <span className="font-body text-xs text-text-secondary">Última sincronización: {formatoFecha(competicion.ultimaSincronizacionEn)}</span>
+    <Modal titulo="Detalle de competición" onCerrar={onCerrar} conCerrar ancho="lg" cabecera={cabecera}>
+      <div className="flex flex-col gap-4">
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
+            {competiciones.length > 1 ? (
+              <FormField label="Equipo" htmlFor="detalle-competicion-equipo">
+                <select
+                  id="detalle-competicion-equipo"
+                  value={competicion.id}
+                  onChange={(e) => {
+                    setSeleccionId(e.target.value)
+                    setError(null)
+                  }}
+                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
+                >
+                  {competiciones.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.equipoNombre}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            ) : (
+              <>
+                <dt className="font-body text-xs text-text-secondary">Equipo</dt>
+                <dd className="font-body text-sm font-medium text-ink">{competicion.equipoNombre}</dd>
+              </>
             )}
           </div>
-          {competicion.ultimoError && <p className="mt-1 text-sm font-body text-danger">{competicion.ultimoError}</p>}
+          <div className="min-w-0">
+            <dt className="font-body text-xs text-text-secondary">Última sincronización</dt>
+            <dd className="font-body text-sm font-medium text-ink">
+              {competicion.ultimaSincronizacionEn ? formatoFecha(competicion.ultimaSincronizacionEn) : esSincronizable(competicion) ? 'Nunca' : 'No se sincroniza (manual)'}
+            </dd>
+          </div>
+        </dl>
 
-          {!temporadaCerrada && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <SecondaryButton
-                type="button"
-                onClick={() => setEditando(true)}
-                disabled={competicion.tienePartidoFinalizado}
-                className="flex w-fit items-center gap-2"
-                title={competicion.tienePartidoFinalizado ? 'Ya hay partidos finalizados: solo se puede borrar, no editar.' : undefined}
-              >
-                <Pencil size={16} aria-hidden="true" />
-                Editar
-              </SecondaryButton>
-              {competicion.proveedorCode !== 'manual' && (
-                <SecondaryButton type="button" onClick={sincronizar} disabled={sincronizando} className="flex w-fit items-center gap-2">
-                  <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''} aria-hidden="true" />
-                  {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
-                </SecondaryButton>
-              )}
-              <button
-                type="button"
-                onClick={() => setConfirmandoBorrado(true)}
-                className="flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-surface px-4 font-body font-medium text-danger transition-colors hover:bg-marfil"
-              >
-                <Trash2 size={16} aria-hidden="true" />
-                Borrar
-              </button>
-            </div>
-          )}
-          {competicion.tienePartidoFinalizado && (
-            <p className="mt-1 text-sm font-body text-text-secondary">
-              Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.
+        {errorVisible && (
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 p-3 font-body text-sm text-danger">
+            <CircleAlert size={18} className="mt-px shrink-0" aria-hidden="true" />
+            <p className="min-w-0">
+              <span className="font-semibold">No se pudo sincronizar.</span> {errorVisible}
             </p>
-          )}
-          {error && <p className="text-sm font-body text-danger">{error}</p>}
-        </div>
+          </div>
+        )}
 
-        <div>
-          <h3 className="mb-2 font-display text-sm font-bold uppercase text-ink">Clasificación</h3>
-          {clasificacion.length === 0 ? (
+        {!temporadaCerrada && (
+          <div className="flex flex-wrap items-center gap-2">
+            {esSincronizable(competicion) && (
+              <SecondaryButton type="button" onClick={sincronizar} disabled={sincronizando} className="flex w-fit items-center gap-2">
+                <RefreshCw size={16} className={sincronizando ? 'animate-spin' : ''} aria-hidden="true" />
+                {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
+              </SecondaryButton>
+            )}
+            <SecondaryButton
+              type="button"
+              onClick={() => setEditando(true)}
+              disabled={competicion.tienePartidoFinalizado}
+              className="flex w-fit items-center gap-2"
+              title={competicion.tienePartidoFinalizado ? 'Ya hay partidos finalizados: solo se puede borrar, no editar.' : undefined}
+            >
+              <Pencil size={16} aria-hidden="true" />
+              Editar
+            </SecondaryButton>
+            <button
+              type="button"
+              onClick={() => setConfirmandoBorrado(true)}
+              className="flex h-11 w-fit items-center gap-2 rounded-lg border border-line bg-surface px-4 font-body font-medium text-danger transition-colors hover:bg-marfil"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              Borrar
+            </button>
+          </div>
+        )}
+        {competicion.tienePartidoFinalizado && !temporadaCerrada && (
+          <p className="text-sm font-body text-text-secondary">Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.</p>
+        )}
+        {error && <p className="text-sm font-body text-danger">{error}</p>}
+
+        <div className="flex flex-col gap-3 border-t border-line pt-4">
+          <h3 className="font-body text-sm font-semibold text-ink">Clasificación</h3>
+          {!clasificacionActual ? (
+            <p className="font-body text-sm text-text-secondary">Cargando clasificación…</p>
+          ) : 'error' in clasificacionActual ? (
+            <p className="font-body text-sm text-danger">{clasificacionActual.error}</p>
+          ) : clasificacionActual.filas.length === 0 ? (
             <EmptyState
               compacta
-              icono={<VolleyballIcon size={32} className="text-club" />}
+              icono={<Trophy size={32} className="text-club" />}
               titulo="Sin clasificación"
               descripcion="Todavía no hay datos de clasificación para esta competición."
             />
           ) : (
-            <DataTable
-              columnas={columnas}
-              filas={clasificacion}
-              claveFila={(c) => `${c.competicionId}-${c.equipoNombre}`}
-              estadoVacio={<p className="text-sm font-body text-text-secondary">Sin clasificación.</p>}
-            />
+            <TablaClasificacionCompacta filas={clasificacionActual.filas} equipoPropioId={competicion.equipoId} />
           )}
         </div>
       </div>
