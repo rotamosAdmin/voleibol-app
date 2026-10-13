@@ -244,6 +244,15 @@ pasada de la suite.
   que escribe (ver `tests/lib/sincronizarCompeticionesActivas.test.ts`).
   Acotar por hora es seguro porque los ficheros de integración corren en
   serie (`maxWorkers: 1`).
+- El club piloto (techdebt #784) tampoco se borra: `tests/setup/clubPiloto.ts`
+  (primer paso del `globalSetup`, antes que los usuarios de prueba, que
+  acusan la política vigente) rellena los datos del responsable del
+  tratamiento y publica la política de privacidad desde la plantilla de
+  `compliance/03` solo si faltan. Las migraciones ya no los siembran: en
+  la base nueva de CI los pone este paso; en la local, migrada antes, no
+  hace nada. Los tests que los leen (`tests/lib/club.test.ts`,
+  `tests/lib/textosLegales.test.ts`, el email de invitación de
+  `tests/api/entrenadores.test.ts`) valen para las dos.
 - Las sesiones que abren `clienteComo()`/`peticionComo()`/`accionComo()`
   y `crearSesion()` se borran solas al final de la pasada (teardown de
   `tests/setup/globalSetup.ts`); los intentos de acceso bloqueado de un

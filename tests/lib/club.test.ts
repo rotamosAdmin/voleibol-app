@@ -23,8 +23,9 @@ describe('obtenerClubActual', () => {
   })
 })
 
-// Feature #575 (épica #572): datos del responsable del tratamiento sembrados
-// por la migración 575-datos-responsable-club para el club piloto.
+// Feature #575 (épica #572): datos del responsable del tratamiento del club
+// piloto — en la base local, de la migración 575-datos-responsable-club; en
+// una base nueva (CI), de tests/setup/clubPiloto.ts (techdebt #784).
 describe('obtenerResponsableTratamiento', () => {
   it('devuelve los datos del club piloto, sin DPD', async () => {
     const responsable = await obtenerResponsableTratamiento()

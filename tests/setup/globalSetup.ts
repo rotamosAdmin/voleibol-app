@@ -1,5 +1,6 @@
 import { Client } from 'pg'
 import { crearUsuariosDePrueba } from './seedUsuarios'
+import { prepararClubPiloto } from './clubPiloto'
 import { DATABASE_URL_PROPIETARIO } from './config'
 
 /** Conexión de dueño de un solo uso: el pool de conTransaccionPropietario dejaría conexiones vivas al acabar la pasada. */
@@ -14,6 +15,9 @@ async function consultarPropietario<T extends Record<string, unknown>>(sql: stri
 }
 
 export default async function globalSetup() {
+  // Antes que los usuarios: crearUsuariosDePrueba() registra su acuse de la
+  // política vigente, que en una base nueva publica prepararClubPiloto().
+  await prepararClubPiloto()
   await crearUsuariosDePrueba()
   const [{ inicio }] = await consultarPropietario<{ inicio: string }>('select now()::text as inicio')
 

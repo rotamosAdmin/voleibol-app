@@ -5,22 +5,31 @@ name: Tests
 # ejecución — las rutas cuentan desde la raíz del repo, así que
 # `compliance/**` no incluye `lib/compliance/` (código). Revisar esta lista
 # si algún día la app o un test empieza a leer un `.md`.
+#
+# Techdebt #784: salvo la plantilla de la política de privacidad, que lee
+# lib/compliance/plantillaPoliticaPrivacidad.ts (base de los tests). Por eso
+# `paths` con exclusiones (`!`) en vez de `paths-ignore`: decide el último
+# patrón que coincide, y la plantilla vuelve a entrar al final.
 on:
   pull_request:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'compliance/**'
-      - 'public/Mocks/**'
-      - '**/*.md'
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!compliance/**'
+      - '!public/Mocks/**'
+      - '!**/*.md'
+      - 'compliance/03-plantilla-politica-privacidad.md'
   # Misma lista que en pull_request: mantener ambas iguales.
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - 'compliance/**'
-      - 'public/Mocks/**'
-      - '**/*.md'
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!compliance/**'
+      - '!public/Mocks/**'
+      - '!**/*.md'
+      - 'compliance/03-plantilla-politica-privacidad.md'
 
 # Si llega un nuevo commit al mismo PR mientras los tests anteriores
 # siguen ejecutándose, cancela la ejecución anterior.
