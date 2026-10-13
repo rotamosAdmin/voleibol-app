@@ -85,7 +85,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [entrenador.persona_id])).has(entrenador.persona_id),
       },
       equipos: equipos.map((e) => ({ id: e.id, nombre: e.nombre, temporadaId: e.temporada_id })),
-      historial: historial.map((h: any) => ({
+      historial: historial.map((h) => ({
         id: h.id as string,
         fechaHora: h.fecha_hora as string,
         equipoNombre: h.equipo_nombre as string | null,

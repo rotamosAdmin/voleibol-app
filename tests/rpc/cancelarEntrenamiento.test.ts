@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -105,7 +106,7 @@ describe('cancelar_entrenamiento', () => {
     // Regresión directa del bug "motivo en blanco": no basta con que el
     // estado cambie, motivo_cancelacion tiene que quedar relleno también.
     expect(sesion?.estado).toBe('cancelada')
-    expect((sesion?.eventos as any)?.motivo_cancelacion).toBe('faltan_jugadores')
+    expect(relacionUna<{ motivo_cancelacion: string | null }>(sesion?.eventos)?.motivo_cancelacion).toBe('faltan_jugadores')
   })
 
   it('un entrenador sin relación con el equipo NO puede cancelarla', async () => {

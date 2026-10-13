@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -138,7 +139,7 @@ describe('deshacer_cancelacion_entrenamiento', () => {
       .eq('id', sesionId)
       .single()
     expect(sesion?.estado).toBe('pendiente')
-    expect((sesion?.eventos as any)?.motivo_cancelacion).toBeNull()
+    expect(relacionUna<{ motivo_cancelacion: string | null }>(sesion?.eventos)?.motivo_cancelacion).toBeNull()
 
     const { data: historial } = await admin
       .from('historial_cancelaciones')

@@ -8,6 +8,7 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { borrarFamiliaDePrueba as borrarFamiliaYAuditoria, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 
 const limpieza = registroDeLimpieza()
@@ -25,7 +26,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 }))
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 beforeEach(() => {
   sendMail.mockClear()
@@ -90,7 +91,7 @@ describe('POST /api/familias/[id]/tutores', () => {
       .eq('email', email)
       .maybeSingle()
     expect(perfil).not.toBeNull()
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['tutor'])
+    expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['tutor'])
 
     const { data: vinculo } = await admin
       .from('familia_tutores')

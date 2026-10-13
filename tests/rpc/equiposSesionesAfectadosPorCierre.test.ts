@@ -89,13 +89,13 @@ describe('equipos_sesiones_afectados_por_cierre', () => {
     await crearSesionDePrueba({ equipoId: equipoPuntual, canchaId: canchaB, fechaHora: inicioFuturo })
 
     const { data, error } = await ejecutarComo(adminId, async (client) => {
-      const { rows } = await client.query('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
+      const { rows } = await client.query<{ equipo_id: string; origen: string }>('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
       return rows
     })
 
     expect(error).toBeNull()
-    expect(data?.some((f: any) => f.equipo_id === equipoPlanificado && f.origen === 'planificado')).toBe(true)
-    expect(data?.some((f: any) => f.equipo_id === equipoPuntual && f.origen === 'puntual')).toBe(true)
+    expect(data?.some((f) => f.equipo_id === equipoPlanificado && f.origen === 'planificado')).toBe(true)
+    expect(data?.some((f) => f.equipo_id === equipoPuntual && f.origen === 'puntual')).toBe(true)
   })
 
   it('un cierre de una cancha concreta no incluye equipos de otras canchas del mismo pabellón', async () => {
@@ -132,7 +132,7 @@ describe('equipos_sesiones_afectados_por_cierre', () => {
     await crearSesionDePrueba({ equipoId: equipoPasado, canchaId: canchaA, fechaHora: pasado, estado: 'finalizada' })
 
     const { data, error: errorRpc } = await ejecutarComo(adminId, async (client) => {
-      const { rows } = await client.query('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
+      const { rows } = await client.query<{ equipo_id: string; origen: string }>('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
       return rows
     })
 
@@ -145,7 +145,7 @@ describe('equipos_sesiones_afectados_por_cierre', () => {
     const { pabellonId } = await crearPabellonConCanchas(1)
 
     const { data, error } = await ejecutarComo(principalId, async (client) => {
-      const { rows } = await client.query('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
+      const { rows } = await client.query<{ equipo_id: string; origen: string }>('select * from equipos_sesiones_afectados_por_cierre($1, null)', [pabellonId])
       return rows
     })
 

@@ -59,6 +59,17 @@ describe('ExploradorCatalogoCompleto (issue #524)', () => {
     expect(screen.queryByLabelText('Competición')).not.toBeInTheDocument()
   })
 
+  it('muestra "Cargando…" mientras llegan los tipos y lo quita al recibirlos (techdebt #760)', async () => {
+    let responder: (valor: { ok: true; opciones: typeof TIPOS }) => void = () => {}
+    vi.mocked(explorarCatalogoAction).mockReturnValueOnce(new Promise((resolve) => { responder = resolve }))
+    render(<ExploradorCatalogoCompleto proveedorId={PROVEEDOR_ID} onEncontrada={vi.fn()} onCancelar={vi.fn()} />)
+
+    expect(screen.getByText('Cargando…')).toBeInTheDocument()
+    responder({ ok: true, opciones: TIPOS })
+    expect(await screen.findByRole('option', { name: 'Federadas' })).toBeInTheDocument()
+    expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
+  })
+
   it('cada nivel se revela y se carga solo tras elegir el anterior, hasta llegar a Grupo', async () => {
     const usuario = userEvent.setup()
     mockearNiveles()

@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -84,7 +85,7 @@ function renderPantalla({
 } = {}) {
   return render(
     <PantallaSesion
-      sesion={sesion as any}
+      sesion={sesion as ComponentProps<typeof PantallaSesion>['sesion']}
       entrenadores={ENTRENADORES}
       usuarioId={usuarioId}
       puedeCancelar={puedeCancelar}

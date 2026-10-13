@@ -16,5 +16,6 @@ export default function EscudoClub({ url, tamano }: EscudoClubProps) {
   if (!url) {
     return <Shield size={Math.round(tamano * 0.6)} strokeWidth={1.75} className="text-club" aria-label="Club sin escudo" />
   }
+  // eslint-disable-next-line @next/next/no-img-element -- escudo del club (URL de Storage), también en la web pública estática
   return <img src={url} alt="Escudo del club" width={tamano} height={tamano} className="object-contain" />
 }

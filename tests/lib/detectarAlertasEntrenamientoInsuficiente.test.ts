@@ -56,7 +56,7 @@ async function detectar(): Promise<void> {
 async function alertasDelEquipo(equipoId: string): Promise<{ id: string; descripcion: string; area_responsable: string; creador_id: string | null }[]> {
   const { data } = await admin.from('operaciones').select('id, descripcion, area_responsable, creador_id').eq('equipo_id', equipoId).eq('tipo', 'alerta')
   for (const fila of data ?? []) limpieza.operacion(fila.id as string)
-  return (data ?? []) as any
+  return data ?? []
 }
 
 describe('detectarAlertasEntrenamientoInsuficiente', () => {

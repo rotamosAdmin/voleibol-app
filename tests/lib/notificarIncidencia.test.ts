@@ -5,6 +5,7 @@ import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 import {
   notificarIncidencia,
   notificarConflictoResuelto,
@@ -29,7 +30,7 @@ vi.mock('nodemailer', () => ({
 // por encima de los imports), así que el spy se conecta aquí, una vez
 // importado el módulo ya mockeado.
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 // Storage mockeado: el aviso de incidencia descarga la foto del bucket
 // privado para adjuntarla (techdebt #590) — lo que se prueba es cómo se
@@ -50,7 +51,7 @@ afterAll(() => limpieza.limpiar())
 async function perfilPorEmail(email: string): Promise<{ id: string; nombre: string }> {
   const { data, error } = await admin.from('usuarios').select('id, personas(nombre)').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
-  return { id: (data as any).id, nombre: (data as any).personas.nombre }
+  return { id: data.id, nombre: relacionUna<{ nombre: string }>(data.personas)!.nombre }
 }
 
 async function crearCanchaDePrueba(): Promise<string> {

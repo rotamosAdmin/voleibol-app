@@ -13,7 +13,7 @@ async function consultarPropietario<T extends Record<string, unknown>>(sql: stri
   }
 }
 
-export default async function () {
+export default async function globalSetup() {
   await crearUsuariosDePrueba()
   const [{ inicio }] = await consultarPropietario<{ inicio: string }>('select now()::text as inicio')
 

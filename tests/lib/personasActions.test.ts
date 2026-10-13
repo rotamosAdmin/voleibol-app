@@ -16,6 +16,7 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 // afterEach (no afterAll): varios tests de este fichero reutilizan el mismo
 // nombre literal ("Nombre sin cambios") — con limpieza diferida al final del
@@ -37,7 +38,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 }))
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 beforeEach(() => {
   sendMail.mockClear()
@@ -83,8 +84,8 @@ describe('actualizarDatosPersona', () => {
 
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin.from('usuarios').select('personas(nombre, telefono)').eq('id', id).single()
-    expect((perfil as any)?.personas?.nombre).toBe(`${nuevoNombre} Prueba`)
-    expect((perfil as any)?.personas?.telefono).toBe('600123123')
+    expect(relacionUna<{ nombre: string | null }>(perfil?.personas)?.nombre).toBe(`${nuevoNombre} Prueba`)
+    expect(relacionUna<{ telefono: string | null }>(perfil?.personas)?.telefono).toBe('600123123')
   })
 
   // Feature #144: el usuario no se edita — lo recalcula la base de datos al
@@ -121,7 +122,7 @@ describe('actualizarDatosPersona', () => {
 
     expect(resultado).toEqual({ ok: false, error: 'El primer apellido es obligatorio' })
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
-    expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
+    expect(relacionUna<{ nombre: string | null }>(despues?.personas)?.nombre).toBe(relacionUna<{ nombre: string | null }>(antes?.personas)?.nombre)
   })
 
   it('un admin puede cambiar el dni, el email de contacto y la dirección de otra persona', async () => {
@@ -147,8 +148,8 @@ describe('actualizarDatosPersona', () => {
       .eq('id', id)
       .single()
     expect(await dniGuardado(personaId)).toBe('12345678A')
-    expect((perfil as any)?.personas?.email).toBe('contacto@email.com')
-    expect((perfil as any)?.personas?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
+    expect(relacionUna<{ email: string | null }>(perfil?.personas)?.email).toBe('contacto@email.com')
+    expect(relacionUna<{ direccion: string | null }>(perfil?.personas)?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
   })
 
   it('un admin puede cambiar el email de login de otra persona (issue #297)', async () => {
@@ -204,7 +205,7 @@ describe('actualizarDatosPersona', () => {
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
     const { data: despues } = await admin.from('usuarios').select('personas(nombre)').eq('id', id).single()
-    expect((despues as any)?.personas?.nombre).toBe((antes as any)?.personas?.nombre)
+    expect(relacionUna<{ nombre: string | null }>(despues?.personas)?.nombre).toBe(relacionUna<{ nombre: string | null }>(antes?.personas)?.nombre)
   })
 
   // Feature #579: un deportista menor de 14 no tiene cuenta, así que la
@@ -452,7 +453,7 @@ describe('secretaria', () => {
 
     expect(resultado).toEqual({ ok: true })
     const { data: perfil } = await admin.from('usuarios').select('personas(telefono)').eq('id', id).single()
-    expect((perfil as any)?.personas?.telefono).toBe('600999999')
+    expect(relacionUna<{ telefono: string | null }>(perfil?.personas)?.telefono).toBe('600999999')
   })
 
   it.each(['admin', 'secretaria'] as const)('NO puede editar ni desactivar a un %s', async (rol) => {

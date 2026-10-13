@@ -148,7 +148,7 @@ export default function FilaHorarioEquipo({
     const inicioNuevo = aMinutos(hora)
     const finNuevo = inicioNuevo + duracionNum
 
-    const conflictos = (existentes ?? []).filter((h: any) => {
+    const conflictos = (existentes ?? []).filter((h) => {
       const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
       if (!activo) return false
       const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
@@ -156,10 +156,10 @@ export default function FilaHorarioEquipo({
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
-    const conflictosCancha = conflictos.filter((c: any) => c.motivo === 'cancha')
+    const conflictosCancha = conflictos.filter((c) => c.motivo === 'cancha')
     if (conflictosCancha.length > 0) {
       setProcesando(false)
-      const lista = conflictosCancha.map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+      const lista = conflictosCancha.map((c) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
       setError(`No se puede guardar: se solapa con ${lista} en esa misma cancha.`)
       return
     }
@@ -174,8 +174,8 @@ export default function FilaHorarioEquipo({
     // absurdo. Por defecto se conserva la fusión existente tal cual
     // (`dividirHorarioEquipo` es la única vía para deshacerla).
     const conflictosEquipo = conflictos
-      .filter((c: any) => c.motivo === 'equipo')
-      .filter((c: any) => c.id !== horario.fusionado_con_id)
+      .filter((c) => c.motivo === 'equipo')
+      .filter((c) => c.id !== horario.fusionado_con_id)
     let fusionarConId: string | null = horario.fusionado_con_id
     let entrenadorIdFinal = entrenadorId
     if (conflictosEquipo.length === 1) {
@@ -189,7 +189,7 @@ export default function FilaHorarioEquipo({
         entrenadorIdFinal = decision.entrenadorId
       }
     } else if (conflictosEquipo.length > 1) {
-      const lista = conflictosEquipo.map((c: any) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
+      const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
       const seguro = confirm(
         `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`
       )

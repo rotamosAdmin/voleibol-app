@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 // Regresión de la techdebt #150: comprobar_conflicto_al_generar_sesion()
 // (trigger AFTER INSERT ON sesiones, solo si horario_planificado_id IS NOT
@@ -77,7 +78,7 @@ async function crearEventoDePrueba(datos: {
 /** Lee conflicto_aviso (issue #325: ahora vive en eventos) de una sesión por su id. */
 async function conflictoAvisoDeSesion(sesionId: string): Promise<string | null> {
   const { data } = await admin.from('sesiones').select('eventos(conflicto_aviso)').eq('id', sesionId).single()
-  return (data?.eventos as any)?.conflicto_aviso ?? null
+  return relacionUna<{ conflicto_aviso: string | null }>(data?.eventos)?.conflicto_aviso ?? null
 }
 
 async function crearHorarioRecurrenteDePrueba(datos: { equipoId: string; entrenadorHabitualId: string }): Promise<string> {

@@ -52,6 +52,7 @@ export default function BloqueImagenClub({
         <div className="flex flex-wrap items-center gap-4 xl:flex-nowrap">
           <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-marfil">
             {vistaPrevia ? (
+              // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) o imagen ya guardada en Storage
               <img
                 src={vistaPrevia}
                 alt={`Vista previa: ${etiqueta.toLowerCase()}`}

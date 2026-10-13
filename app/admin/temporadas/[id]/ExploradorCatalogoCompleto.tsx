@@ -71,7 +71,8 @@ export default function ExploradorCatalogoCompleto({ proveedorId, onEncontrada, 
   const [faseId, setFaseId] = useState('')
   const [grupoId, setGrupoId] = useState('')
 
-  const [cargando, setCargando] = useState(false)
+  // Arranca cargando: al montar se piden los tipos (efecto de abajo).
+  const [cargando, setCargando] = useState(true)
   const [aplicando, setAplicando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -87,18 +88,22 @@ export default function ExploradorCatalogoCompleto({ proveedorId, onEncontrada, 
     return resultado.opciones
   }
 
+  // Solo al montar — proveedorId no cambia mientras este componente vive
+  // (FormularioCompeticion lo desmonta al cerrar el explorador). El estado
+  // se actualiza solo en la respuesta, no de forma síncrona en el efecto
+  // (techdebt #760, react-hooks/set-state-in-effect).
   useEffect(() => {
     let cancelado = false
-    cargarOpciones('tipos', '').then((opciones) => {
-      if (!cancelado) setTipos(opciones)
+    explorarCatalogoAction(proveedorId, 'tipos', '').then((resultado) => {
+      if (cancelado) return
+      setCargando(false)
+      if (resultado.ok) setTipos(resultado.opciones)
+      else setError(resultado.error)
     })
     return () => {
       cancelado = true
     }
-    // Solo al montar — proveedorId no cambia mientras este componente vive
-    // (FormularioCompeticion lo desmonta al cerrar el explorador).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [proveedorId])
 
   async function elegirTipo(id: string) {
     setTipoId(id)

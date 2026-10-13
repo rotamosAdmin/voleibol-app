@@ -204,6 +204,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
         >
           {previsualizacion ? (
             <div className="relative inline-block">
+              {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob) de la foto antes de enviarla */}
               <img src={previsualizacion} alt="Previsualización de la foto de la incidencia" className="h-28 rounded-lg border border-line" />
               <button
                 type="button"

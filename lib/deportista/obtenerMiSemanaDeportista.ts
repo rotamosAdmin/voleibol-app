@@ -133,14 +133,14 @@ async function obtenerRespuestasPorEvento(
   if (idsUnicos.length === 0 || !usuarioId) return new Map()
 
   return conTransaccion(async (client) => {
-    const { rows } = await client.query(
+    const { rows } = await client.query<{ evento_id: string; estado: 'confirmado' | 'rechazado'; motivo: string | null }>(
       `select evento_id, estado, motivo
          from asistencias_evento
         where evento_id = any($1::uuid[]) and deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
           and estado <> 'pendiente'`,
       [idsUnicos, usuarioId, personaDeportistaId ?? null]
     )
-    return new Map(rows.map((r: any) => [r.evento_id, { estado: r.estado, motivo: r.motivo }]))
+    return new Map(rows.map((r) => [r.evento_id, { estado: r.estado, motivo: r.motivo }]))
   }, usuarioId)
 }
 

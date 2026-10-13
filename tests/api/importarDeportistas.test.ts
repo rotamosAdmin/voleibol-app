@@ -35,7 +35,7 @@ vi.mock('@/lib/db/equipoDeportistas', async (importOriginal) => {
 })
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 beforeEach(() => {
   sendMail.mockClear()
@@ -76,9 +76,9 @@ async function personaCreada(nombre: string) {
     .eq('nombre_pila', nombre)
     .maybeSingle()
   if (!data) return null
-  for (const u of (data as any).usuarios ?? []) limpieza.usuario(u.id)
+  for (const u of data.usuarios ?? []) limpieza.usuario(u.id)
   limpieza.persona(data.id)
-  return data as any
+  return data
 }
 
 async function crearEquipo(opciones: { temporadaCerrada?: boolean } = {}) {
@@ -141,9 +141,9 @@ describe('POST /api/importar-deportistas', () => {
     expect(status).toBe(200)
     expect(datos).toMatchObject({ total: 1, ok: 1, errores: 0 })
     const persona = await personaCreada(nombre)
-    expect(persona.persona_roles.map((r: any) => r.rol)).toEqual(['deportista'])
-    expect(persona.usuarios).toEqual([])
-    const { data: altas } = await admin.from('equipo_deportistas').select('id').eq('persona_id', persona.id)
+    expect(persona!.persona_roles.map((r) => r.rol)).toEqual(['deportista'])
+    expect(persona!.usuarios).toEqual([])
+    const { data: altas } = await admin.from('equipo_deportistas').select('id').eq('persona_id', persona!.id)
     expect(altas).toEqual([])
   })
 
@@ -188,8 +188,8 @@ describe('POST /api/importar-deportistas', () => {
     )
 
     expect(datos).toMatchObject({ total: 2, ok: 2, errores: 0 })
-    const cuentaEmail = (await personaCreada(conEmail)).usuarios
-    const cuentaUsuario = (await personaCreada(conUsuario)).usuarios
+    const cuentaEmail = (await personaCreada(conEmail))!.usuarios
+    const cuentaUsuario = (await personaCreada(conUsuario))!.usuarios
     expect(cuentaEmail).toEqual([expect.objectContaining({ email, username: expect.stringMatching(/\.pergom\d*$/) })])
     expect(cuentaUsuario).toEqual([expect.objectContaining({ email: null, username: expect.stringMatching(/\.pergom\d*$/) })])
     const username = cuentaUsuario[0].username
@@ -237,10 +237,10 @@ describe('POST /api/importar-deportistas', () => {
     const { data: altas } = await admin
       .from('equipo_deportistas')
       .select('equipo_id, dorsal_camiseta, fecha_baja, equipo_deportista_posiciones(posicion, es_principal)')
-      .eq('persona_id', persona.id)
+      .eq('persona_id', persona!.id)
     expect(altas).toHaveLength(1)
     expect(altas![0]).toMatchObject({ equipo_id: equipo.id, dorsal_camiseta: 7, fecha_baja: null })
-    expect((altas![0] as any).equipo_deportista_posiciones).toEqual(
+    expect(altas![0].equipo_deportista_posiciones).toEqual(
       expect.arrayContaining([
         { posicion: 'colocador', es_principal: true },
         { posicion: 'libero', es_principal: false },
@@ -271,7 +271,7 @@ describe('POST /api/importar-deportistas', () => {
     )
 
     expect(datos).toMatchObject({ total: 10, ok: 0, errores: 10 })
-    const mensajes = datos.resultados.map((r: any) => r.mensaje)
+    const mensajes = datos.resultados.map((r: { mensaje: string }) => r.mensaje)
     expect(mensajes[0]).toMatch(/No existe ningún equipo/)
     expect(mensajes[1]).toMatch(/no es una posición válida/)
     expect(mensajes[2]).toMatch(/solo se pueden indicar junto con un equipo/)

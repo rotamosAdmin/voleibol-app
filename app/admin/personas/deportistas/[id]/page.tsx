@@ -56,7 +56,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       [personaId]
     )
 
-    const idsEquipoDeportista = Array.from(new Set([...activosRows, ...historialRows].map((r: any) => r.equipo_deportista_id as string)))
+    const idsEquipoDeportista = Array.from(new Set([...activosRows, ...historialRows].map((r) => r.equipo_deportista_id as string)))
     const { rows: posicionesRows } =
       idsEquipoDeportista.length > 0
         ? await client.query<{ equipo_deportista_id: string; posicion: string; es_principal: boolean }>(
@@ -147,12 +147,12 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
           }
         : null,
       equiposTemporadaActiva: equiposTemporadaRows,
-      equiposActivos: activosRows.map((r: any) => ({
+      equiposActivos: activosRows.map((r) => ({
         id: r.equipo_id as string,
         nombre: r.equipo_nombre as string,
         temporadaId: r.temporada_id as string,
       })),
-      historial: historialRows.map((r: any) => ({
+      historial: historialRows.map((r) => ({
         id: r.equipo_deportista_id as string,
         equipoNombre: r.equipo_nombre as string,
         categoria: r.categoria as string | null,

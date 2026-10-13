@@ -11,6 +11,8 @@ import FilaEntrenamientoPuntual from './FilaEntrenamientoPuntual'
 import DeportistasEquipo from './DeportistasEquipo'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
+import type { Capitania } from '@/lib/capitaniaEquipo'
+import type { Deportista, PersonaDeportista } from './DeportistasEquipo'
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -21,6 +23,69 @@ function minutosAHora(totalMinutos: number): string {
   const horas = Math.floor(minutosEnDia / 60)
   const minutos = minutosEnDia % 60
   return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
+}
+
+type FilaEquipo = {
+  id: string
+  nombre: string
+  tipo_liga: string
+  categoria: string
+  genero: string
+  entrenador_principal_id: string | null
+  entrenador_secundario_id: string | null
+  entrenador_principal_nombre: string | null
+  entrenador_secundario_nombre: string | null
+}
+
+type FilaHorario = {
+  id: string
+  dia_semana: number
+  hora_inicio: string
+  duracion_minutos: number
+  cancha_id: string
+  entrenador_habitual_id: string | null
+  fusionado_con_id: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  entrenador_nombre: string | null
+}
+
+type HorarioEquipo = Omit<FilaHorario, 'cancha_nombre' | 'pabellon_nombre' | 'entrenador_nombre'> & {
+  canchas: { nombre: string | null; pabellones: { nombre: string | null } }
+  perfiles: { nombre: string } | null
+}
+
+// fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
+type FilaPuntual = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  estado: string
+  balones_perdidos: number | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+  entrenador_real_nombre: string | null
+}
+
+type EntrenamientoPuntual = Omit<FilaPuntual, 'cancha_nombre' | 'pabellon_nombre' | 'entrenador_real_nombre'> & {
+  canchas: { nombre: string | null; pabellones: { nombre: string | null } }
+  entrenador_real: { nombre: string } | null
+  incidencias: { id: string; estado: string }[]
+}
+
+type FilaIncidencia = { sesion_id: string; id: string; estado: string }
+type Cancha = { id: string; nombre: string; pabellon_id: string }
+type PabellonConCanchas = { id: string; nombre: string; canchas: Cancha[] }
+type Entrenador = { id: string; nombre: string }
+
+type FilaDeportista = {
+  id: string
+  persona_id: string
+  fecha_alta: string
+  fecha_baja: string | null
+  dorsal_camiseta: number | null
+  capitania: Capitania | null
+  nombre: string
 }
 
 const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
@@ -39,12 +104,13 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
   const { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles } = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
       return {
-        equipo: null, horarios: [] as any[], puntuales: [] as any[], pabellones: [] as any[], entrenadores: [] as any[],
-        deportistas: [] as any[], deportistasDisponibles: [] as any[],
+        equipo: null, horarios: [] as HorarioEquipo[], puntuales: [] as EntrenamientoPuntual[],
+        pabellones: [] as PabellonConCanchas[], entrenadores: [] as Entrenador[],
+        deportistas: [] as Deportista[], deportistasDisponibles: [] as PersonaDeportista[],
       }
     }
 
-    const { rows: equipoRows } = await client.query(
+    const { rows: equipoRows } = await client.query<FilaEquipo>(
       `select
          eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
          eq.entrenador_principal_id, eq.entrenador_secundario_id,
@@ -72,7 +138,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         }
       : null
 
-    const { rows: horariosRows } = await client.query(
+    const { rows: horariosRows } = await client.query<FilaHorario>(
       `select
          h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id, h.fusionado_con_id,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pep.nombre as entrenador_nombre
@@ -85,7 +151,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
        order by h.dia_semana`,
       [id]
     )
-    const horarios = horariosRows.map((h: any) => ({
+    const horarios = horariosRows.map((h): HorarioEquipo => ({
       id: h.id,
       dia_semana: h.dia_semana,
       hora_inicio: h.hora_inicio,
@@ -97,7 +163,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
     }))
 
-    const { rows: puntualesRows } = await client.query(
+    const { rows: puntualesRows } = await client.query<FilaPuntual>(
       `select
          s.id, e.fecha_hora, e.duracion_minutos, s.estado, s.balones_perdidos,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, prp.nombre as entrenador_real_nombre
@@ -112,14 +178,14 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
        limit 30`,
       [id]
     )
-    const idsSesiones = puntualesRows.map((s: any) => s.id)
+    const idsSesiones = puntualesRows.map((s) => s.id)
     const { rows: incidenciasRows } = idsSesiones.length > 0
-      ? await client.query(
+      ? await client.query<FilaIncidencia>(
           'select sesion_id, id, estado from incidencias where sesion_id = any($1::uuid[])',
           [idsSesiones]
         )
-      : { rows: [] as any[] }
-    const puntuales = puntualesRows.map((s: any) => ({
+      : { rows: [] as FilaIncidencia[] }
+    const puntuales = puntualesRows.map((s): EntrenamientoPuntual => ({
       id: s.id,
       fecha_hora: s.fecha_hora,
       duracion_minutos: s.duracion_minutos,
@@ -127,14 +193,14 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       balones_perdidos: s.balones_perdidos,
       canchas: { nombre: s.cancha_nombre, pabellones: { nombre: s.pabellon_nombre } },
       entrenador_real: s.entrenador_real_nombre ? { nombre: s.entrenador_real_nombre } : null,
-      incidencias: incidenciasRows.filter((i: any) => i.sesion_id === s.id).map((i: any) => ({ id: i.id, estado: i.estado })),
+      incidencias: incidenciasRows.filter((i) => i.sesion_id === s.id).map((i) => ({ id: i.id, estado: i.estado })),
     }))
 
-    const { rows: pabellonesRows } = await client.query('select id, nombre from pabellones order by nombre')
-    const { rows: canchasRows } = await client.query('select id, nombre, pabellon_id from canchas')
-    const pabellones = pabellonesRows.map((p: any) => ({ ...p, canchas: canchasRows.filter((c: any) => c.pabellon_id === p.id) }))
+    const { rows: pabellonesRows } = await client.query<{ id: string; nombre: string }>('select id, nombre from pabellones order by nombre')
+    const { rows: canchasRows } = await client.query<Cancha>('select id, nombre, pabellon_id from canchas')
+    const pabellones = pabellonesRows.map((p): PabellonConCanchas => ({ ...p, canchas: canchasRows.filter((c) => c.pabellon_id === p.id) }))
 
-    const { rows: entrenadores } = await client.query(
+    const { rows: entrenadores } = await client.query<Entrenador>(
       `select u.id, p.nombre
          from usuarios u
          join personas p on p.id = u.persona_id
@@ -143,7 +209,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         order by p.nombre`
     )
 
-    const { rows: deportistasRows } = await client.query(
+    const { rows: deportistasRows } = await client.query<FilaDeportista>(
       `select ej.id, ej.persona_id, ej.fecha_alta, ej.fecha_baja, ej.dorsal_camiseta, ej.capitania, p.nombre
          from equipo_deportistas ej
          join personas p on p.id = ej.persona_id
@@ -151,14 +217,14 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         order by (ej.fecha_baja is null) desc, p.nombre`,
       [id]
     )
-    const idsDeportistas = deportistasRows.map((j: any) => j.id)
+    const idsDeportistas = deportistasRows.map((j) => j.id)
     const { rows: posicionesRows } = idsDeportistas.length > 0
       ? await client.query<{ equipo_deportista_id: string; posicion: string; es_principal: boolean }>(
           'select equipo_deportista_id, posicion, es_principal from equipo_deportista_posiciones where equipo_deportista_id = any($1::uuid[])',
           [idsDeportistas]
         )
-      : { rows: [] as any[] }
-    const deportistas = deportistasRows.map((j: any) => ({
+      : { rows: [] as { equipo_deportista_id: string; posicion: string; es_principal: boolean }[] }
+    const deportistas = deportistasRows.map((j): Deportista => ({
       id: j.id,
       personaId: j.persona_id,
       nombre: j.nombre,
@@ -174,7 +240,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     // Personas con rol deportista sin alta activa en ningún equipo de la
     // temporada de este (feature #638: un solo equipo por temporada) — sí
     // pueden tenerla en otra temporada, o haber causado baja de este mismo.
-    const { rows: deportistasDisponibles } = await client.query(
+    const { rows: deportistasDisponibles } = await client.query<PersonaDeportista>(
       `select p.id, p.nombre
          from personas p
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
@@ -210,9 +276,9 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
       <div className="mb-6">
         <p className="text-sm text-text-secondary">
-          Entrenador principal: <span className="font-medium">{(equipo as any).entrenador_principal?.nombre ?? 'Sin asignar'}</span>
-          {(equipo as any).entrenador_secundario?.nombre && (
-            <> · Segundo: <span className="font-medium">{(equipo as any).entrenador_secundario.nombre}</span></>
+          Entrenador principal: <span className="font-medium">{equipo.entrenador_principal?.nombre ?? 'Sin asignar'}</span>
+          {equipo.entrenador_secundario?.nombre && (
+            <> · Segundo: <span className="font-medium">{equipo.entrenador_secundario.nombre}</span></>
           )}
         </p>
         <div className="mt-2">
@@ -239,9 +305,9 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
             única fila — el horario con el id "menor" hace de principal
             (editable) y la pareja solo aporta el nombre de su cancha. */}
         {horarios
-          ?.filter((h: any) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
-          .map((h: any) => {
-            const pareja = h.fusionado_con_id ? horarios.find((otro: any) => otro.id === h.fusionado_con_id) : null
+          ?.filter((h) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+          .map((h) => {
+            const pareja = h.fusionado_con_id ? horarios.find((otro) => otro.id === h.fusionado_con_id) : null
             return (
               <FilaHorarioEquipo
                 key={h.id}
@@ -251,7 +317,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
                   entrenador_principal_id: equipo.entrenador_principal_id,
                   entrenador_secundario_id: equipo.entrenador_secundario_id,
                 }}
-                pabellones={pabellonesOrdenados as any}
+                pabellones={pabellonesOrdenados}
                 entrenadores={entrenadores ?? []}
                 nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}
                 nombreCancha={h.canchas?.nombre ?? ''}
@@ -265,7 +331,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <div className="mb-8">
         <FormularioHorarioEquipo
           equipoId={equipo.id}
-          pabellones={pabellonesOrdenados as any}
+          pabellones={pabellonesOrdenados}
           entrenadores={entrenadores ?? []}
           entrenadorPrincipalId={equipo.entrenador_principal_id}
           entrenadorSecundarioId={equipo.entrenador_secundario_id}
@@ -281,7 +347,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         {(!puntuales || puntuales.length === 0) && (
           <p className="p-4 text-sm text-text-secondary">No hay entrenamientos puntuales registrados para este equipo.</p>
         )}
-        {puntuales?.map((s: any) => {
+        {puntuales?.map((s) => {
           const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-line/40 text-text-secondary' }
           const fechaHora = new Date(s.fecha_hora)
           const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
@@ -292,7 +358,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
             fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' }) +
             ` ${horaInicioTexto}${horaFinTexto ? `–${horaFinTexto}` : ''}`
           const nombreUbicacion = `${s.canchas?.pabellones?.nombre ?? ''}${s.canchas?.nombre ? ` · ${s.canchas.nombre}` : ''}`
-          const incidenciasAbiertas = (s.incidencias ?? []).filter((i: any) => i.estado === 'abierta').length
+          const incidenciasAbiertas = (s.incidencias ?? []).filter((i) => i.estado === 'abierta').length
           return (
             <FilaEntrenamientoPuntual
               key={s.id}

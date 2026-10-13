@@ -298,6 +298,15 @@ comprobó con los 5 últimos PR antes de la #734 (`git merge-tree
 No se usa la regla de protección "Require branches to be up to date
 before merging": no está disponible en repos privados con GitHub Free.
 
+### Lint (techdebt #760)
+
+`tests.yml` tiene un job `lint` (`npm run lint -- --max-warnings 0`) en
+paralelo con los de componentes e integración y con la misma condición
+(`decidir`): sin errores ni avisos. Antes ningún workflow ejecutaba el lint
+y llegó a acumular 144 errores y ~3.800 avisos (la mayoría, salidas de build
+de la web pública analizadas: `.next-web-publica/` y `dist-web-publica/`
+están ahora en los `globalIgnores` de `eslint.config.mjs`).
+
 ---
 
 ## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)

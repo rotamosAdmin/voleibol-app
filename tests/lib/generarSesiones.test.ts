@@ -4,6 +4,7 @@ import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 const limpieza = registroDeLimpieza()
 
@@ -102,12 +103,12 @@ describe('asegurarSesionesDeHoy', () => {
       .eq('eventos.horario_planificado_id', horarioId)
     expect(trasPrimera?.length).toBe(1)
 
-    const nuestraSesion: any = primeraLlamada.find((s: any) => s.horario_planificado_id === horarioId)
+    const nuestraSesion = primeraLlamada.find((s) => s.horario_planificado_id === horarioId)
     expect(nuestraSesion).toBeTruthy()
-    expect(nuestraSesion.equipos.nombre).toMatch(/Equipo de prueba/)
-    expect(nuestraSesion.canchas.nombre).toMatch(/Cancha de prueba/)
-    expect(nuestraSesion.entrenador_real?.nombre).toBeTruthy()
-    expect(nuestraSesion.estado).toBe('pendiente')
+    expect(nuestraSesion!.equipos.nombre).toMatch(/Equipo de prueba/)
+    expect(nuestraSesion!.canchas.nombre).toMatch(/Cancha de prueba/)
+    expect(nuestraSesion!.entrenador_real?.nombre).toBeTruthy()
+    expect(nuestraSesion!.estado).toBe('pendiente')
 
     await asegurarSesionesDeHoy(idEntrenador)
 
@@ -138,7 +139,7 @@ describe('asegurarSesionesDeHoy', () => {
       .eq('eventos.horario_planificado_id', horarioId)
       .single()
     expect(sesion?.estado).toBe('cancelada')
-    expect((sesion?.eventos as any)?.motivo_cancelacion).toBe('problema_pabellon')
+    expect(relacionUna<{ motivo_cancelacion: string | null }>(sesion?.eventos)?.motivo_cancelacion).toBe('problema_pabellon')
 
     const { data: overrideSigueAhi } = await admin
       .from('horarios_ocurrencias_canceladas')
@@ -179,7 +180,7 @@ describe('asegurarSesionesDeHoy', () => {
       .select('id, eventos!inner(horario_planificado_id, conflicto_aviso)')
       .eq('eventos.horario_planificado_id', horarioId)
       .single()
-    expect((sesionGenerada?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(sesionGenerada?.eventos)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencia } = await admin
       .from('incidencias')
