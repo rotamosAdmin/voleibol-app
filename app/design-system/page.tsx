@@ -679,7 +679,7 @@ export default function PaginaDesignSystem() {
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">KpiCard</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard icono={<Users size={20} />} titulo="Equipos activos" valor={27} subtitulo="en la temporada actual" href="#" />
-            <KpiCard icono={<CalendarDays size={20} />} titulo="Entrenamientos hoy" valor={18} subtitulo="sesiones programadas" href="#" />
+            <KpiCard icono={<CalendarDays size={20} />} titulo="Actividad hoy" valor={18} subtitulo="15 entrenamientos · 3 partidos" href="#" />
             <KpiCard icono={<MapPin size={20} />} titulo="Pabellones utilizados hoy" valor={5} subtitulo="con actividad del club" href="#" />
             <KpiCard
               icono={<TriangleAlert size={20} />}

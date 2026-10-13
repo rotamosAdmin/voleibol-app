@@ -1499,7 +1499,7 @@ Bloque reutilizable para mostrar información estructurada dentro de las fichas 
 
 Tarjeta de indicador (KPI) para paneles de tipo dashboard — su primer uso
 es la fila de indicadores de la nueva pantalla Resumen de Administración
-(Equipos activos, Entrenamientos hoy, Pabellones utilizados hoy,
+(Equipos activos, Actividad hoy, Pabellones utilizados hoy,
 Operaciones abiertas).
 
 ### Estructura
@@ -1737,14 +1737,19 @@ la primera pintura donde el contenido puede verse sin recortar, antes de
 que el efecto mida y ajuste.
 
 Hrefs de los 4 `KpiCard` (issue #385, ninguno crea ruta nueva): Equipos
-activos → `/admin/temporadas`; Entrenamientos hoy → `/admin/cuadrante`
+activos → `/admin/temporadas`; Actividad hoy → `/admin/cuadrante`
 (resuelve a la semana y "Hoy" actuales por defecto, sin parámetro);
 Pabellones utilizados hoy → `/admin/pabellones`; Operaciones abiertas →
 `/admin/operaciones` (por defecto ya filtra a `estado = 'abierta'`).
-"Entrenamientos hoy" y "Pabellones utilizados hoy" se calculan a partir de
-la misma agenda de `obtenerAgendaHoy` que pinta `BloqueHoyEnElClub` (mismo
-total que su badge "N sesiones"; pabellones cuenta distintos `pabellonId`
-entre las entradas no canceladas), en vez de lanzar consultas propias.
+"Actividad hoy" y "Pabellones utilizados hoy" se calculan a partir de la
+misma agenda de `obtenerAgendaHoy` que pinta `BloqueHoyEnElClub`, en vez de
+lanzar consultas propias (`calcularKpisAgendaHoy`, bugfix #730): actividad
+= entrenamientos + partidos no cancelados, con subtítulo "N entrenamientos
+· M partidos" (antes "Entrenamientos hoy · sesiones programadas", que
+contaba partidos y cancelados como entrenamientos); pabellones = distintos
+`pabellonId` o, en un partido local sincronizado sin cancha, su `lugar`
+normalizado, entre las entradas no canceladas — los partidos de visitante
+no cuentan.
 
 * public/components/kpis.png (KpiCard, issue #379)
 * public/components/hoyEnElClub.png (BloqueHoyEnElClub, issue #380): cabecera

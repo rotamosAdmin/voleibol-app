@@ -15,6 +15,14 @@ export type AgendaHoyEntrada = {
   equipoNombre: string
   lugar: string | null
   pabellonId: string | null
+  /**
+   * Bugfix #730: solo en un partido de local sin cancha propia (sincronizado,
+   * feature #634), el `lugar` que trae el proveedor — para que el KPI
+   * "Pabellones utilizados hoy" cuente también ese pabellón. `null` en un
+   * visitante (se juega en el pabellón del rival y no cuenta) o con cancha
+   * propia (cuenta por `pabellonId`).
+   */
+  lugarLocal?: string | null
   tipo: AgendaHoyTipo
   detalle: string
   /**
@@ -102,7 +110,9 @@ function minutosAHora(totalMinutos: number): string {
  *
  * `pabellonId` (issue #385) se añadió para que el Resumen derive el KPI
  * "Pabellones utilizados hoy" contando distintos a partir de esta misma
- * agenda ya construida, en vez de duplicar esta consulta.
+ * agenda ya construida, en vez de duplicar esta consulta. Bugfix #730: y
+ * `lugarLocal`, el pabellón (texto del proveedor) de un partido local sin
+ * cancha propia — ver `calcularKpisAgendaHoy`.
  *
  * Issue #615: cada entrada de partido lleva además `partido` (datos de
  * `obtenerPartidosCalendarioPorIds`, la misma consulta que el calendario de
@@ -266,7 +276,9 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       equipoNombre: p.equipo_nombre,
       // Feature #634: "Local · …" y también el lugar de un visitante.
       lugar: textoLugarPartido({ esLocal: p.es_local, pabellonNombre: p.pabellon_nombre, canchaNombre: p.cancha_nombre, lugar: p.lugar }),
-      pabellonId: p.pabellon_id ?? null,
+      // Bugfix #730: un visitante no ocupa pabellón del club.
+      pabellonId: p.es_local ? (p.pabellon_id ?? null) : null,
+      lugarLocal: p.es_local && !p.pabellon_id ? p.lugar?.trim() || null : null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
       detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
       partido: detallePorPartido.get(p.id),
