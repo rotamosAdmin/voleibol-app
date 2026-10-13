@@ -11,10 +11,12 @@ import FormField from '@/components/ui/FormField'
 import { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
+import { ETIQUETA_MODALIDAD, etiquetaSets, fechaFinLegible } from '@/lib/competiciones/reglasCompeticion'
 import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import {
   ETIQUETA_ESTADO_SYNC,
   TONO_ESTADO_SYNC,
+  PROVEEDOR_MANUAL,
   esSincronizable,
   mensajeErrorSincronizacion,
   type CatalogoOpcion,
@@ -35,6 +37,8 @@ type ModalCompeticionProps = {
   proveedores: ProveedorOpcion[]
   catalogo: CatalogoOpcion[]
   temporadaCerrada: boolean
+  /** Feature #764: se abre directamente en la confirmación de borrado (`Trash2` de la fila del listado). */
+  inicialBorrado?: boolean
   onCerrar: () => void
   onSincronizado: () => void
   onBorrado: () => void
@@ -46,9 +50,9 @@ type EstadoClasificacion = { competicionId: string; filas: FilaClasificacion[] }
  * Detalle de una competición (issue #359; feature #754 lo pasa al formato
  * de los detalles de partido): cabecera con `Trophy`, nombre, organizador y
  * estado; equipo y última sincronización; el último error en un aviso; las
- * acciones «Sincronizar ahora» (no en manuales), «Editar» (issue #489,
- * deshabilitado si ya hay partidos finalizados) y «Borrar» (issue #490,
- * `Trash2`); y la clasificación con la tabla compacta de Partidos, con
+ * acciones «Sincronizar ahora» (no en manuales), «Editar» (issue #489;
+ * con partidos finalizados, solo modalidad, sets y fecha de fin — feature
+ * #764) y «Borrar» (issue #490, `Trash2`); y la clasificación con la tabla compacta de Partidos, con
  * escudos y el equipo propio resaltado.
  *
  * Feature #754: una competición con varios equipos del club son varias
@@ -57,6 +61,9 @@ type EstadoClasificacion = { competicionId: string; filas: FilaClasificacion[] }
  * clasificación se pide al abrir (`obtenerClasificacionCompeticionAction`).
  * Editar y Borrar sustituyen esta vista dentro del propio modal, sin apilar
  * otro `Modal`.
+ *
+ * Feature #764: modalidad, sets por partido y fecha de fin; pasada esa
+ * fecha, badge «Terminada» y sin «Sincronizar ahora».
  */
 export default function ModalCompeticion({
   temporadaId,
@@ -66,6 +73,7 @@ export default function ModalCompeticion({
   proveedores,
   catalogo,
   temporadaCerrada,
+  inicialBorrado = false,
   onCerrar,
   onSincronizado,
   onBorrado,
@@ -75,7 +83,7 @@ export default function ModalCompeticion({
   const [error, setError] = useState<string | null>(null)
   const [sincronizando, setSincronizando] = useState(false)
   const [editando, setEditando] = useState(false)
-  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(inicialBorrado && !temporadaCerrada)
   const [borrando, setBorrando] = useState(false)
   const [clasificacion, setClasificacion] = useState<EstadoClasificacion | null>(null)
 
@@ -142,8 +150,8 @@ export default function ModalCompeticion({
           </p>
           {error && <p className="text-sm font-body text-danger">{error}</p>}
           <div className="flex justify-end gap-2">
-            <SecondaryButton type="button" onClick={() => setConfirmandoBorrado(false)} disabled={borrando}>
-              Volver
+            <SecondaryButton type="button" onClick={inicialBorrado ? onCerrar : () => setConfirmandoBorrado(false)} disabled={borrando}>
+              {inicialBorrado ? 'Cancelar' : 'Volver'}
             </SecondaryButton>
             <PrimaryButton type="button" tono="peligro" onClick={borrar} disabled={borrando}>
               {borrando ? 'Borrando…' : 'Borrar competición'}
@@ -168,6 +176,7 @@ export default function ModalCompeticion({
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <StatusBadge label={competicion.proveedorNombre} tono="neutral" />
           <StatusBadge label={ETIQUETA_ESTADO_SYNC[competicion.estadoSync] ?? competicion.estadoSync} tono={TONO_ESTADO_SYNC[competicion.estadoSync] ?? 'neutral'} />
+          {competicion.terminada && <StatusBadge label="Terminada" tono="neutral" />}
         </div>
       </div>
     </div>
@@ -206,7 +215,25 @@ export default function ModalCompeticion({
           <div className="min-w-0">
             <dt className="font-body text-xs text-text-secondary">Última sincronización</dt>
             <dd className="font-body text-sm font-medium text-ink">
-              {competicion.ultimaSincronizacionEn ? formatoFecha(competicion.ultimaSincronizacionEn) : esSincronizable(competicion) ? 'Nunca' : 'No se sincroniza (manual)'}
+              {competicion.ultimaSincronizacionEn
+                ? formatoFecha(competicion.ultimaSincronizacionEn)
+                : competicion.proveedorCode === PROVEEDOR_MANUAL
+                  ? 'No se sincroniza (manual)'
+                  : 'Nunca'}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="font-body text-xs text-text-secondary">Modalidad</dt>
+            <dd className="font-body text-sm font-medium text-ink">
+              {ETIQUETA_MODALIDAD[competicion.modalidad]} · {etiquetaSets(competicion.setsPorPartido)}
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="font-body text-xs text-text-secondary">Fecha de fin</dt>
+            <dd className="font-body text-sm font-medium text-ink">
+              {competicion.fechaFin
+                ? `${fechaFinLegible(competicion.fechaFin)}${competicion.terminada ? ' · ya no se sincroniza' : ''}`
+                : 'Sin fecha de fin'}
             </dd>
           </div>
         </dl>
@@ -228,13 +255,7 @@ export default function ModalCompeticion({
                 {sincronizando ? 'Sincronizando…' : 'Sincronizar ahora'}
               </SecondaryButton>
             )}
-            <SecondaryButton
-              type="button"
-              onClick={() => setEditando(true)}
-              disabled={competicion.tienePartidoFinalizado}
-              className="flex w-fit items-center gap-2"
-              title={competicion.tienePartidoFinalizado ? 'Ya hay partidos finalizados: solo se puede borrar, no editar.' : undefined}
-            >
+            <SecondaryButton type="button" onClick={() => setEditando(true)} className="flex w-fit items-center gap-2">
               <Pencil size={16} aria-hidden="true" />
               Editar
             </SecondaryButton>
@@ -247,9 +268,6 @@ export default function ModalCompeticion({
               Borrar
             </button>
           </div>
-        )}
-        {competicion.tienePartidoFinalizado && !temporadaCerrada && (
-          <p className="text-sm font-body text-text-secondary">Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.</p>
         )}
         {error && <p className="text-sm font-body text-danger">{error}</p>}
 

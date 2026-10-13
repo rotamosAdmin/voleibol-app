@@ -2783,7 +2783,13 @@ CREATE TABLE IF NOT EXISTS "public"."competiciones" (
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "tipo_competicion" "text",
-    CONSTRAINT "competiciones_estado_sync_check" CHECK (("estado_sync" = ANY (ARRAY['pendiente'::"text", 'sincronizado'::"text", 'error'::"text"])))
+    "fecha_fin" "date",
+    "modalidad" "text" DEFAULT 'pista'::"text" NOT NULL,
+    "sets_por_partido" smallint DEFAULT 5,
+    CONSTRAINT "competiciones_estado_sync_check" CHECK (("estado_sync" = ANY (ARRAY['pendiente'::"text", 'sincronizado'::"text", 'error'::"text"]))),
+    CONSTRAINT "competiciones_modalidad_check" CHECK (("modalidad" = ANY (ARRAY['pista'::"text", 'playa'::"text"]))),
+    CONSTRAINT "competiciones_sets_playa_check" CHECK ((("modalidad" <> 'playa'::"text") OR ("sets_por_partido" IS DISTINCT FROM 5))),
+    CONSTRAINT "competiciones_sets_por_partido_check" CHECK ((("sets_por_partido" IS NULL) OR ("sets_por_partido" = ANY (ARRAY[3, 5]))))
 );
 
 

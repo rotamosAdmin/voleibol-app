@@ -4,6 +4,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
 
 export type PartidoAdmin = PartidoCalendarioDeportista & {
   /**
@@ -146,7 +147,7 @@ async function consultarPartidos(
        c.nombre as competicion_nombre, c.categoria as competicion_categoria, c.genero as competicion_genero,
        c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
        c.id is not null as tiene_competicion,
-       coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable,
+       coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual' and ${sqlCompeticionVigente('c')}, false) as resultado_sincronizable,
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
        per.nombre as entrenador_nombre,
        p.entrenador_id as entrenador_asignado_id,

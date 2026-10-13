@@ -3,6 +3,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -174,7 +175,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
          p.id, p.rival, p.estado, p.es_local, p.lugar, e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre,
-         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual', false) as resultado_sincronizable
+         coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual' and ${sqlCompeticionVigente('c')}, false) as resultado_sincronizable
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id

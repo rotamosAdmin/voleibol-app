@@ -11,6 +11,7 @@ import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincron
 import { contextoDeCompeticion, contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 import { obtenerFilasClasificacion, type FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { CompetitionProvider, ContextoOrganizador, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { errorReglasCompeticion, type ReglasCompeticion } from '@/lib/competiciones/reglasCompeticion'
 import type { PoolClient } from 'pg'
 
 /**
@@ -80,7 +81,7 @@ export type DatosCompeticion = {
   nombre: string | null
   /** Tipo de competición del proveedor (issue #501), p. ej. "Federadas"/"Copa CAM" en FMVB — `null` para manual. */
   tipoCompeticion: string | null
-}
+} & ReglasCompeticion
 
 /**
  * Alta de competición (issue #359, pantalla dentro de `/admin/temporadas/[id]`)
@@ -98,6 +99,8 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
   if (!datos.equipoId) return { ok: false, error: 'Selecciona el equipo.' }
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
+  const errorReglas = errorReglasCompeticion(datos)
+  if (errorReglas) return { ok: false, error: errorReglas }
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
 
@@ -113,8 +116,9 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
       await client.query(
         `insert into competiciones
-           (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre, tipo_competicion)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+           (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre, tipo_competicion,
+            modalidad, sets_por_partido, fecha_fin)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           datos.equipoId,
           datos.proveedorId,
@@ -126,6 +130,9 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
           datos.grupo?.trim() || null,
           datos.nombre?.trim() || null,
           datos.tipoCompeticion?.trim() || null,
+          datos.modalidad,
+          datos.setsPorPartido,
+          datos.fechaFin,
         ]
       )
       return true
@@ -144,7 +151,8 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
  * `equipo_id` nunca se toca aquí (cambiarlo equivale a borrar y crear otro
  * enlace, issue #490) y se bloquea por completo si ya hay algún
  * `partidos.estado = 'finalizado'` bajo esta competición — en ese caso solo
- * queda borrarla (#490). Si el proveedor o el `external_id` resultan
+ * queda borrarla (#490) o cambiar sus reglas (`actualizarReglasCompeticion`,
+ * feature #764). Si el proveedor o el `external_id` resultan
  * distintos a los que tenía, dispara `CompetitionService.sincronizarCompeticion()`
  * justo después de guardar: los partidos ya sincronizados con el vínculo
  * anterior se limpian solos ahí (mismo mecanismo que ya usa esa
@@ -159,6 +167,8 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
+  const errorReglas = errorReglasCompeticion(datos)
+  if (errorReglas) return { ok: false, error: errorReglas }
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
 
@@ -181,7 +191,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
         [competicionId]
       )
       if (partidoFinalizadoRows.length > 0) {
-        throw new Error('Ya hay partidos finalizados bajo esta competición: solo se puede borrar, no editar.')
+        throw new Error('Ya hay partidos finalizados bajo esta competición: solo se pueden cambiar la modalidad, los sets y la fecha de fin.')
       }
 
       if (actual.proveedor_id !== datos.proveedorId) {
@@ -192,8 +202,9 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       await client.query(
         `update competiciones
             set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
-                division = $6, grupo = $7, nombre = $8, tipo_competicion = $9, updated_at = now()
-          where id = $10`,
+                division = $6, grupo = $7, nombre = $8, tipo_competicion = $9,
+                modalidad = $10, sets_por_partido = $11, fecha_fin = $12, updated_at = now()
+          where id = $13`,
         [
           datos.proveedorId,
           externalId,
@@ -204,6 +215,9 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
           datos.grupo?.trim() || null,
           datos.nombre?.trim() || null,
           datos.tipoCompeticion?.trim() || null,
+          datos.modalidad,
+          datos.setsPorPartido,
+          datos.fechaFin,
           competicionId,
         ]
       )
@@ -229,6 +243,46 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       await servicio.sincronizarCompeticion(competicionId)
     }
 
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
+  }
+}
+
+/**
+ * Feature #764: modalidad, sets por partido y fecha de fin de una
+ * competición, también cuando ya tiene partidos finalizados — entonces el
+ * enlace con el organizador no se puede editar (`actualizarCompeticion`,
+ * #489), pero estas reglas sí: la fecha de fin se suele poner justo al
+ * acabar la competición. No dispara ninguna sincronización.
+ */
+export async function actualizarReglasCompeticion(competicionId: string, reglas: ReglasCompeticion): Promise<ResultadoCompeticiones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const errorReglas = errorReglasCompeticion(reglas)
+  if (errorReglas) return { ok: false, error: errorReglas }
+
+  try {
+    const esAdmin = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
+
+      const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from competiciones where id = $1', [competicionId])
+      if (!rows[0]) throw new Error('La competición no existe.')
+
+      const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
+      if (errorTemporada) throw new Error(errorTemporada)
+
+      await client.query(
+        `update competiciones
+            set modalidad = $1, sets_por_partido = $2, fecha_fin = $3, updated_at = now()
+          where id = $4`,
+        [reglas.modalidad, reglas.setsPorPartido, reglas.fechaFin, competicionId]
+      )
+      return true
+    }, usuarioId)
+
+    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }

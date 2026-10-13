@@ -13,6 +13,7 @@ import type {
 } from './proveedores/CompetitionProvider'
 import { guardarEscudosQueFaltan } from './escudosGuardados'
 import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } from './actaIrregular'
+import { competicionTerminada, errorCompeticionTerminada, type SetsPorPartido } from './reglasCompeticion'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
 // desde el cron, por el camino de sistema.
@@ -29,7 +30,13 @@ type FilaCompeticion = {
   proveedor_id: string
   external_id: string
   temporada_externa: string | null
+  /** Feature #764. */
+  sets_por_partido: SetsPorPartido
+  fecha_fin: string | null
 }
+
+const SELECT_COMPETICION =
+  'select id, equipo_id, proveedor_id, external_id, temporada_externa, sets_por_partido, fecha_fin from competiciones where id = $1'
 
 /**
  * Única capa de integración con proveedores de competición (issue #358,
@@ -147,10 +154,7 @@ export class CompetitionService {
     const previo = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, competicion: null }
 
-      const { rows } = await client.query<FilaCompeticion>(
-        'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
-        [competicionId]
-      )
+      const { rows } = await client.query<FilaCompeticion>(SELECT_COMPETICION, [competicionId])
       return { esAdmin: true as const, competicion: rows[0] ?? null }
     }, usuarioId)
 
@@ -170,10 +174,7 @@ export class CompetitionService {
    */
   async sincronizarSinSesion(competicionId: string): Promise<ResultadoCompetitionService> {
     const competicion = await conTransaccionSistema(async (client) => {
-      const { rows } = await client.query<FilaCompeticion>(
-        'select id, equipo_id, proveedor_id, external_id, temporada_externa from competiciones where id = $1',
-        [competicionId]
-      )
+      const { rows } = await client.query<FilaCompeticion>(SELECT_COMPETICION, [competicionId])
       return rows[0]
     })
     if (!competicion) return { ok: false, error: 'La competición no existe.' }
@@ -184,6 +185,14 @@ export class CompetitionService {
     competicion: FilaCompeticion,
     enTransaccion: EjecutorTransaccion
   ): Promise<ResultadoCompetitionService> {
+    // Feature #764: pasada su fecha de fin una competición ya no se
+    // sincroniza por ninguna vía (cron, temporada, «Sincronizar ahora»,
+    // «Actualizar resultado», edición del enlace). No es un fallo de
+    // sincronización: no toca `estado_sync` ni el historial.
+    if (competicionTerminada(competicion.fecha_fin)) {
+      return { ok: false, error: errorCompeticionTerminada(competicion.fecha_fin!) }
+    }
+
     const competicionId = competicion.id
     const ref: CompetitionRef = {
       externalId: competicion.external_id,
@@ -198,8 +207,10 @@ export class CompetitionService {
       ])
       // Feature #769: un partido "finalizado" sin ganador (acta irregular)
       // se guarda como no finalizado y sin marcador, y genera una alerta.
-      const externalIdsActaIrregular = resultadosProveedor.filter(esActaIrregular).map((r) => r.externalId)
-      const resultados = resultadosProveedor.map(corregirActaIrregular)
+      // Feature #764: según los sets por partido de la competición.
+      const sets = competicion.sets_por_partido
+      const externalIdsActaIrregular = resultadosProveedor.filter((r) => esActaIrregular(r, sets)).map((r) => r.externalId)
+      const resultados = resultadosProveedor.map((r) => corregirActaIrregular(r, sets))
 
       const conflictos = await enTransaccion(async (client) => {
         for (const fixture of fixtures) {
