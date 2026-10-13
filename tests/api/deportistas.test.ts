@@ -8,6 +8,7 @@ import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 
 const limpieza = registroDeLimpieza()
@@ -25,7 +26,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 }))
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 function tokenDelUltimoEmail(): string {
   const enlace = sendMail.mock.calls.at(-1)?.[0]?.text as string
@@ -70,8 +71,8 @@ describe('POST /api/deportistas', () => {
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
-    expect((perfil as any)?.personas?.club_id).toBeTruthy()
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['deportista'])
+    expect(relacionUna<{ club_id: string | null }>(perfil?.personas)?.club_id).toBeTruthy()
+    expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['deportista'])
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
@@ -139,8 +140,8 @@ describe('POST /api/deportistas', () => {
       .single()
     expect(persona?.fecha_nacimiento).toBe('2015-12-31')
     expect(persona?.fecha_nacimiento_solo_anio).toBe(true)
-    expect((persona as any)?.persona_roles?.map((r: any) => r.rol)).toEqual(['deportista'])
-    expect((persona as any)?.usuarios).toEqual([])
+    expect(persona?.persona_roles?.map((r) => r.rol)).toEqual(['deportista'])
+    expect(persona?.usuarios).toEqual([])
     expect(sendMail).not.toHaveBeenCalled()
   })
 

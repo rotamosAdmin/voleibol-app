@@ -17,6 +17,7 @@ const SRC_LOGO = typeof logoRotamos === 'string' ? logoRotamos : logoRotamos.src
 export default function PoweredByRotamos() {
   return (
     <a href={`mailto:${EMAIL_ROTAMOS}`} title={`Rotamos · ${EMAIL_ROTAMOS}`} className="flex items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element -- web pública estática (output: "export"), sin optimizador de next/image */}
       <img src={SRC_LOGO} alt="Rotamos" width={50} height={40} className="h-10 w-auto" />
     </a>
   )

@@ -5,6 +5,7 @@ import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 
 const limpieza = registroDeLimpieza()
@@ -22,7 +23,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 }))
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 beforeEach(() => {
   sendMail.mockClear()
@@ -47,9 +48,9 @@ describe('POST /api/entrenadores', () => {
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
-    expect((perfil as any)?.personas?.club_id).toBeTruthy()
+    expect(relacionUna<{ club_id: string | null }>(perfil?.personas)?.club_id).toBeTruthy()
     // Feature #144: también con email lleva usuario nominal.
-    expect((perfil as any)?.username).toMatch(/\.pru\d*$/)
+    expect(perfil?.username).toMatch(/\.pru\d*$/)
     // Con email no hay contraseña temporal: la fija la persona con la invitación.
     expect((await response.json()).contrasenaTemporal).toBeNull()
 
@@ -117,7 +118,7 @@ describe('POST /api/entrenadores', () => {
       .eq('email', email)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['admin'])
+    expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['admin'])
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].text).toMatch(/administrador/i)

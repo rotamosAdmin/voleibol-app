@@ -9,6 +9,7 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 
 // Las familias que crea la API y las personas sin usuario se registran justo
@@ -29,7 +30,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 }))
 
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 function tokenDelUltimoEmail(): string {
   const enlace = sendMail.mock.calls.at(-1)?.[0]?.text as string
@@ -70,7 +71,7 @@ describe('POST /api/familias', () => {
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
     expect(perfil?.password_hash).toBeNull()
-    expect((perfil as any)?.personas?.persona_roles?.map((r: any) => r.rol)).toEqual(['tutor'])
+    expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['tutor'])
 
     const { data: tutorLink } = await admin
       .from('familia_tutores')

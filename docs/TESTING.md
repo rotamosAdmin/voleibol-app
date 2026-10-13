@@ -78,6 +78,16 @@ aún no tienen commit— y los propios tests nuevos o modificados. Con
 más (nunca de menos); de ahí el `git fetch`. Referencia (feature #743): 211
 tests en 29 s, frente a ~2.370 en ~4,5 min de la suite completa.
 
+Y el lint, que GitHub Actions exige sin errores ni avisos (techdebt #760,
+ver `docs/CI.md` §"Lint"):
+
+npm run lint -- --max-warnings 0
+
+En los tests, una relación embebida de supabase-js muchos-a-uno
+(`select('..., eventos(...)')`) se lee con `relacionUna<T>()`
+(`tests/setup/relacionUna.ts`), no con `as any`: sin los tipos generados
+de la base, supabase-js la tipa como array aunque llegue como un objeto.
+
 La suite completa (`npm run test`) en local solo hace falta cuando el
 análisis de imports no basta:
 

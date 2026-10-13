@@ -130,7 +130,7 @@ export default function FormularioHorarioEquipo({
     const inicioNuevo = aMinutos(hora)
     const finNuevo = inicioNuevo + duracionNum
 
-    const conflictos = (existentes ?? []).filter((h: any) => {
+    const conflictos = (existentes ?? []).filter((h) => {
       const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
       if (!activo) return false
       const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
@@ -138,11 +138,11 @@ export default function FormularioHorarioEquipo({
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
-    const conflictosCancha = conflictos.filter((c: any) => c.motivo === 'cancha')
+    const conflictosCancha = conflictos.filter((c) => c.motivo === 'cancha')
     if (conflictosCancha.length > 0) {
       setGuardando(false)
       const lista = conflictosCancha
-        .map((c: any) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) de ${c.hora_inicio.slice(0, 5)} a ${
+        .map((c) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) de ${c.hora_inicio.slice(0, 5)} a ${
           minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
         }`)
         .join(', ')
@@ -157,7 +157,7 @@ export default function FormularioHorarioEquipo({
     // pistas a propósito). Issue #259: si es exactamente un conflicto, se
     // pregunta si es en realidad un único entrenamiento fusionado en dos
     // pistas; con más de uno la fusión sería ambigua y se mantiene el aviso.
-    const conflictosEquipo = conflictos.filter((c: any) => c.motivo === 'equipo')
+    const conflictosEquipo = conflictos.filter((c) => c.motivo === 'equipo')
     let fusionarConId: string | null = null
     let entrenadorIdFinal = entrenadorId
     if (conflictosEquipo.length === 1) {
@@ -172,7 +172,7 @@ export default function FormularioHorarioEquipo({
       }
     } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo
-        .map((c: any) => `${nombreDia(c.dia_semana)} de ${c.hora_inicio.slice(0, 5)} a ${
+        .map((c) => `${nombreDia(c.dia_semana)} de ${c.hora_inicio.slice(0, 5)} a ${
           minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
         }`)
         .join(', ')

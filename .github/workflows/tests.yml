@@ -102,6 +102,36 @@ jobs:
           ejecutar "El árbol $arbol_actual no coincide con ninguno probado en el PR #$pr (main cambió entre sus tests y el merge)"
 
   # ============================================================
+  # Lint (techdebt #760)
+  #
+  # `npm run lint` sin errores ni avisos (`--max-warnings 0`): antes
+  # ningún workflow lo ejecutaba y llegó a acumular más de cien errores.
+  # Job propio, en paralelo con los tests, para que un fallo de lint no
+  # impida ver el resultado de la suite.
+  # ============================================================
+  lint:
+    name: Lint
+    needs: decidir
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Correr el lint
+        run: npm run lint -- --max-warnings 0
+
+  # ============================================================
   # Tests de componentes
   #
   # Estos tests utilizan React + jsdom y mockean Supabase.

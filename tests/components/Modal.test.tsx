@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Modal from '@/components/ui/Modal'
 
@@ -53,6 +54,44 @@ describe('Modal', () => {
     )
 
     await usuario.keyboard('{Escape}')
+    expect(onCerrar).toHaveBeenCalledTimes(1)
+  })
+
+  // Techdebt #760: abierto por una actualización fuera de act() (p. ej. tras
+  // un fetch, como la pregunta de WebPublicaClub), el diálogo ya está en el
+  // DOM antes de que React ejecute los useEffect. Un Escape en ese hueco se
+  // perdía: el test de WebPublicaClub fallaba de forma intermitente con el
+  // equipo cargado. El MutationObserver pulsa Escape justo al insertarse.
+  it('cierra con un Escape pulsado nada más aparecer el diálogo', async () => {
+    const onCerrar = vi.fn()
+    let abrir = () => {}
+    function Abridor() {
+      const [abierto, setAbierto] = useState(false)
+      abrir = () => setAbierto(true)
+      return abierto ? <Modal titulo="Prueba" onCerrar={onCerrar}><p>Contenido</p></Modal> : null
+    }
+    render(<Abridor />)
+
+    // Como dentro de waitFor/findBy: React programa el render por su cuenta.
+    const entorno = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const actAnterior = entorno.IS_REACT_ACT_ENVIRONMENT
+    entorno.IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      const pulsado = new Promise<void>((resolve) => {
+        const observador = new MutationObserver(() => {
+          if (!document.querySelector('[role="dialog"]')) return
+          observador.disconnect()
+          fireEvent.keyDown(document, { key: 'Escape' })
+          resolve()
+        })
+        observador.observe(document.body, { childList: true, subtree: true })
+      })
+      abrir()
+      await pulsado
+    } finally {
+      entorno.IS_REACT_ACT_ENVIRONMENT = actAnterior
+    }
+
     expect(onCerrar).toHaveBeenCalledTimes(1)
   })
 

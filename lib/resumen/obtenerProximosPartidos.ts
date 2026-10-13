@@ -4,6 +4,20 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
+// fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
+type FilaProximoPartido = {
+  id: string
+  rival: string
+  es_local: boolean
+  lugar: string | null
+  fecha_por_confirmar: boolean
+  fecha_hora: string
+  equipo_nombre: string
+  tipo_liga: string | null
+  cancha_nombre: string | null
+  pabellon_nombre: string | null
+}
+
 export type ProximoPartido = {
   id: string
   diaSemanaCorta: string
@@ -39,10 +53,10 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
-      return { filas: [] as any[], error: 'Solo un administrador puede ver esto' }
+      return { filas: [] as FilaProximoPartido[], error: 'Solo un administrador puede ver esto' }
     }
 
-    const { rows: filas } = await client.query(
+    const { rows: filas } = await client.query<FilaProximoPartido>(
       `select
          p.id, p.rival, p.es_local, p.lugar, p.fecha_por_confirmar,
          e.fecha_hora,
@@ -65,7 +79,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
     return { partidos: [], error: datos.error }
   }
 
-  const partidos: ProximoPartido[] = datos.filas.map((p: any) => {
+  const partidos: ProximoPartido[] = datos.filas.map((p) => {
     const fecha = new Date(p.fecha_hora)
     // Feature #689/#743: sin programar, la caja muestra la fecha de su
     // jornada y la hora es "Fecha y hora por confirmar".

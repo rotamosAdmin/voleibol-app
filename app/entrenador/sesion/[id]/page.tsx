@@ -4,6 +4,41 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PantallaSesion from './PantallaSesion'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 
+// fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
+type FilaSesion = {
+  id: string
+  fecha_hora: string
+  duracion_minutos: number | null
+  balones_recibidos: number | null
+  balones_recibidos_confirmado: boolean
+  balones_perdidos: number
+  estado: string
+  cancha_id: string | null
+  tipo_balon: string
+  nota_horario_real: string | null
+  conflicto_aviso: string | null
+  motivo_cancelacion: string | null
+  entrenador_asignado_id: string | null
+  entrenador_real_id: string | null
+  horario_planificado_id: string | null
+  horario_fusionado_con_id: string | null
+  equipo_nombre: string
+  equipo_tipo_liga: string | null
+  equipo_entrenador_principal_id: string | null
+  equipo_entrenador_secundario_id: string | null
+  cancha_nombre: string
+  pabellon_nombre: string
+  pabellon_direccion: string | null
+  entrenador_real_nombre: string | null
+  entrenador_asignado_nombre: string | null
+  comentario_cierre_automatico: string | null
+}
+
+type FilaSesionPareja = Pick<
+  FilaSesion,
+  'id' | 'balones_recibidos' | 'balones_recibidos_confirmado' | 'balones_perdidos' | 'estado' | 'cancha_id' | 'tipo_balon' | 'cancha_nombre'
+>
+
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
 
@@ -25,7 +60,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       // sesión está fusionado (issue #259) con otro — de ahí se busca la
       // sesión "pareja" de hoy más abajo, para presentarlas como una única
       // sesión.
-      const { rows } = await client.query(
+      const { rows } = await client.query<FilaSesion>(
         `select
            s.id, e.fecha_hora, e.duracion_minutos, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
            s.estado, e.cancha_id, s.tipo_balon, s.nota_horario_real, e.conflicto_aviso, e.motivo_cancelacion,
@@ -62,9 +97,9 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       // para el mismo día — puede no existir todavía si el otro horario no
       // se ha materializado (se generan de forma perezosa); en ese caso se
       // trata como una sesión normal, sin fusión visible.
-      let filaPareja: typeof fila | null = null
+      let filaPareja: FilaSesionPareja | null = null
       if (fila.horario_fusionado_con_id) {
-        const { rows: filasPareja } = await client.query(
+        const { rows: filasPareja } = await client.query<FilaSesionPareja>(
           `select s.id, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
                   s.estado, e.cancha_id, s.tipo_balon, ca.nombre as cancha_nombre
              from sesiones s
@@ -121,8 +156,8 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     sesion_pareja_id: filaPareja?.id ?? null,
   }
 
-  const esPrincipalDelEquipo = (sesion.equipos as any)?.entrenador_principal_id === usuarioId
-  const esSegundoDelEquipo = (sesion.equipos as any)?.entrenador_secundario_id === usuarioId
+  const esPrincipalDelEquipo = sesion.equipos.entrenador_principal_id === usuarioId
+  const esSegundoDelEquipo = sesion.equipos.entrenador_secundario_id === usuarioId
   // Bugfix #146: un entrenamiento terminado se queda como esté — ni
   // cancelar ni deshacer (PantallaSesion usa puedeCancelar para los dos).
   const puedeCancelar = (esPrincipalDelEquipo || esSegundoDelEquipo
@@ -189,7 +224,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
   // principal siguen siendo los que absorben los deltas +1/-1 (ver
   // actions.ts), ya con el auto-ajuste anterior aplicado a cada lado.
   sesion.balones_recibidos = (sesion.balones_recibidos ?? 0) + (filaPareja?.balones_recibidos ?? 0)
-  ;(sesion as any).balones_perdidos = (filaPrincipal.balones_perdidos ?? 0) + (filaPareja?.balones_perdidos ?? 0)
+  sesion.balones_perdidos = (filaPrincipal.balones_perdidos ?? 0) + (filaPareja?.balones_perdidos ?? 0)
 
   let huecoLibre = false
   if (sesion.estado === 'cancelada') {
@@ -202,7 +237,7 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
 
   return (
     <PantallaSesion
-      sesion={sesion as any}
+      sesion={sesion}
       entrenadores={entrenadores ?? []}
       usuarioId={usuarioId}
       puedeCancelar={puedeCancelar}

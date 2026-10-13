@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { relacionUna } from '../setup/relacionUna'
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -80,8 +81,8 @@ describe('crear_entrenamiento_puntual', () => {
 
     expect(sesion?.entrenador_asignado_id).toBe(principalId)
     expect(sesion?.entrenador_real_id).toBe(principalId)
-    expect((sesion?.eventos as any)?.equipo_id).toBe(equipoId)
-    expect((sesion?.eventos as any)?.cancha_id).toBe(canchaId)
+    expect(relacionUna<{ equipo_id: string | null }>(sesion?.eventos)?.equipo_id).toBe(equipoId)
+    expect(relacionUna<{ cancha_id: string | null }>(sesion?.eventos)?.cancha_id).toBe(canchaId)
     expect(sesion?.estado).toBe('pendiente')
   })
 
@@ -135,8 +136,8 @@ describe('crear_entrenamiento_puntual', () => {
       .eq('id', sesionNuevaId as string)
       .single()
 
-    expect((existente?.eventos as any)?.conflicto_aviso).not.toBeNull()
-    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(existente?.eventos)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencias } = await admin
       .from('incidencias')
@@ -192,7 +193,7 @@ describe('crear_entrenamiento_puntual', () => {
       .eq('id', sesionId as string)
       .single()
 
-    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
   })
 
   it('issue #164: si el propio equipo ya tiene otra sesión a la vez en OTRA cancha, marca conflicto_aviso en ambas y crea incidencia — sin bloquear', async () => {
@@ -244,14 +245,14 @@ describe('crear_entrenamiento_puntual', () => {
       .select('eventos(conflicto_aviso)')
       .eq('id', sesionExistente!.id)
       .single()
-    expect((existente?.eventos as any)?.conflicto_aviso).toContain('otra cancha')
+    expect(relacionUna<{ conflicto_aviso: string | null }>(existente?.eventos)?.conflicto_aviso).toContain('otra cancha')
 
     const { data: nueva } = await admin
       .from('sesiones')
       .select('eventos(conflicto_aviso)')
       .eq('id', sesionNuevaId as string)
       .single()
-    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencias } = await admin
       .from('incidencias')
@@ -305,7 +306,7 @@ describe('crear_entrenamiento_puntual', () => {
       .eq('id', sesionId as string)
       .single()
 
-    expect((nueva?.eventos as any)?.conflicto_aviso).toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).toBeNull()
   })
 
   it('issue #416: a diferencia del trigger comprobar_conflicto_al_generar_sesion(), NO excluye un par de horarios fusionados entre sí — el aviso salta igual (comportamiento intencional: el entrenador puede no saber que ya tiene un horario ahí, o querer fusionar canchas también para el puntual)', async () => {
@@ -363,7 +364,7 @@ describe('crear_entrenamiento_puntual', () => {
       .eq('id', sesionId as string)
       .single()
 
-    expect((nueva?.eventos as any)?.conflicto_aviso).not.toBeNull()
+    expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
     const { data: incidencias } = await admin
       .from('incidencias')

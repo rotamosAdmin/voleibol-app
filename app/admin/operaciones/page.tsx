@@ -8,6 +8,35 @@ import { filtroOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 import OperacionesExplorer, { type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
 
+// fecha_hora/resuelta_en (timestamptz) llegan como texto — lib/db/pool.ts.
+type FilaOperacion = {
+  id: string
+  tipo: OperacionRow['tipo']
+  estado: OperacionRow['estado']
+  prioridad: string | null
+  area_responsable: string
+  responsable_id: string | null
+  fecha_hora: string
+  descripcion: string | null
+  resuelta_en: string | null
+  responsable_nombre: string | null
+  creador_nombre: string | null
+  resuelta_por_nombre: string | null
+  persona_nombre: string | null
+  equipo_nombre: string | null
+  sesion_equipo_nombre: string | null
+  sesion_cancha_nombre: string | null
+  sesion_pabellon_nombre: string | null
+  partido_rival: string | null
+  partido_equipo_nombre: string | null
+  general_pabellon_nombre: string | null
+  general_cancha_nombre: string | null
+  incidencia_subtipo: string | null
+  tiene_foto: boolean | null
+  foto_error: string | null
+  es_solicitud_restablecimiento: boolean | null
+}
+
 /**
  * Bandeja central de Operaciones (issue #333, Fase 4 del análisis #239) —
  * unifica incidencia/tarea/alerta/solicitud sobre la cabecera "operaciones"
@@ -45,7 +74,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
         await detectarAlertasInvitacionNoAceptada(client)
         const configuracionAlertas = await obtenerConfiguracionAlertas(client)
 
-        const { rows } = await client.query(
+        const { rows } = await client.query<FilaOperacion>(
           `select
              o.id, o.tipo, o.estado, o.prioridad, o.area_responsable, o.responsable_id, o.fecha_hora, o.descripcion,
              o.resuelta_en,
@@ -87,7 +116,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
            order by o.fecha_hora desc`
         )
 
-        const operaciones: OperacionRow[] = rows.map((fila: any) => {
+        const operaciones: OperacionRow[] = rows.map((fila) => {
           let contexto = '—'
           if (fila.persona_nombre) {
             contexto = fila.persona_nombre

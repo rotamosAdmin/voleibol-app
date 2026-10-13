@@ -327,7 +327,15 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
   return conTransaccion(async (client) => {
     if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return []
 
-    const { rows } = await client.query(
+    const { rows } = await client.query<{
+      id: string
+      area_anterior: string | null
+      area_nueva: string | null
+      fecha_hora: string
+      responsable_anterior_nombre: string | null
+      responsable_nuevo_nombre: string | null
+      cambiado_por_nombre: string | null
+    }>(
       `select
          hor.id, hor.area_anterior, hor.area_nueva, hor.fecha_hora,
          antp.nombre as responsable_anterior_nombre,
@@ -345,7 +353,7 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
       [operacionId]
     )
 
-    return rows.map((fila: any) => ({
+    return rows.map((fila) => ({
       id: fila.id,
       areaAnterior: fila.area_anterior,
       areaNueva: fila.area_nueva,

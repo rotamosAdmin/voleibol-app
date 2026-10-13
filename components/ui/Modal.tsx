@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode, useEffect, useSyncExternalStore } from 'react'
+import { ReactNode, useLayoutEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -52,7 +52,12 @@ const ANCHO_CLASE: Record<'sm' | 'md' | 'lg', string> = {
  * de componentes, de ahí los `stopPropagation`.
  */
 export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posicion = 'centro', cabecera, conCerrar = false }: ModalProps) {
-  useEffect(() => {
+  // Techdebt #760: useLayoutEffect, no useEffect — se ejecuta en el mismo
+  // commit que inserta el diálogo, así que no hay ningún momento en que se
+  // vea el diálogo sin que Escape lo cierre. Con useEffect, si se abría por
+  // una actualización fuera de un evento (p. ej. tras un fetch), un Escape
+  // inmediato se perdía.
+  useLayoutEffect(() => {
     function alPulsarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape') onCerrar()
     }

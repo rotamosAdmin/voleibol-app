@@ -52,6 +52,7 @@ export function EscudoMiEquipo({ escudoUrl, tamano }: { escudoUrl: string | null
   }
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- escudo de una URL externa, sin optimizador de next/image
     <img
       src={escudoUrl}
       alt=""

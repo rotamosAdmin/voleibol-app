@@ -248,6 +248,7 @@ export function EscudoEquipo({
   }
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- escudo de /api/escudos o de la web pública estática (output: "export"), sin optimizador de next/image
     <img
       src={urlEscudo(proveedorCode, clubIdExterno)}
       alt=""

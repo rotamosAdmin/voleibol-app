@@ -24,7 +24,18 @@ function escaparHtml(texto: string): string {
     .replace(/>/g, '&gt;')
 }
 
-function construirContexto(incidencia: any): string {
+type NombreUbicacion = { nombre: string | null }
+
+// Forma anidada que reconstruyen notificarIncidencia() y
+// notificarConflictoResuelto() a partir de su fila.
+type ContextoIncidencia = {
+  sesiones: { equipos: NombreUbicacion | null; canchas: NombreUbicacion & { pabellones: NombreUbicacion | null } | null } | null
+  partidos: { rival: string | null; equipos: NombreUbicacion | null; canchas: NombreUbicacion & { pabellones: NombreUbicacion | null } | null } | null
+  pabellones: NombreUbicacion | null
+  canchas: NombreUbicacion | null
+}
+
+function construirContexto(incidencia: ContextoIncidencia): string {
   if (incidencia.sesiones) {
     const s = incidencia.sesiones
     return `${s.equipos?.nombre ?? '—'} · ${s.canchas?.pabellones?.nombre ?? ''} ${s.canchas?.nombre ?? ''} (entrenamiento)`
@@ -112,7 +123,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
 
   // Reconstruye la misma forma anidada que devolvía CONSULTA_INCIDENCIA vía
   // PostgREST, para poder seguir usando construirContexto() sin duplicarla.
-  const inc: any = {
+  const inc = {
     tipo: fila.tipo,
     descripcion: fila.descripcion,
     foto_ruta: fila.foto_ruta,
@@ -217,8 +228,8 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
           ]
         : undefined,
     })
-  } catch (e: any) {
-    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  } catch (e) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
   }
 
   return { ok: true }
@@ -273,7 +284,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
 
   // Reconstruye la misma forma anidada que devolvía CONSULTA_INCIDENCIA vía
   // PostgREST, para poder seguir usando construirContexto() sin duplicarla.
-  const inc: any = {
+  const inc = {
     tipo: fila.tipo,
     descripcion: fila.descripcion,
     fecha_hora: fila.fecha_hora,
@@ -357,8 +368,8 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
       text: textoPlano,
       html: htmlContenido,
     })
-  } catch (e: any) {
-    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  } catch (e) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
   }
 
   return { ok: true }
@@ -466,8 +477,8 @@ export async function notificarCambioEntrenadorSesion(datos: {
       text: textoPlano,
       html: htmlContenido,
     })
-  } catch (e: any) {
-    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  } catch (e) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
   }
 
   return { ok: true }
@@ -549,8 +560,8 @@ export async function notificarHuecoLiberado(datos: {
       text: textoPlano,
       html: htmlContenido,
     })
-  } catch (e: any) {
-    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  } catch (e) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
   }
 
   return { ok: true }
@@ -615,8 +626,8 @@ export async function notificarHuecoOcupado(datos: {
       text: textoPlano,
       html: htmlContenido,
     })
-  } catch (e: any) {
-    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + e.message }
+  } catch (e) {
+    return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
   }
 
   return { ok: true }

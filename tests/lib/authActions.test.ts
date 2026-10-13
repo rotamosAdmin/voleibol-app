@@ -47,7 +47,7 @@ vi.mock('@/lib/origenPeticion', () => ({
 // por encima de los imports), así que el spy se conecta aquí, una vez
 // importado el módulo ya mockeado (mismo patrón que tests/lib/notificarIncidencia.test.ts).
 const sendMail = vi.fn().mockResolvedValue(undefined)
-vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as any)
+vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never)
 
 const ERROR_CREDENCIALES = 'Email/usuario o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
