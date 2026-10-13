@@ -32,6 +32,15 @@ describe('AuthLayout', () => {
     expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad')
   })
 
+  // Feature #733: el nombre de la aplicación, discreto, junto a la política.
+  it('muestra "Rotamos" en el pie, junto al enlace de privacidad', () => {
+    render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
+
+    const pie = screen.getByRole('link', { name: 'Política de privacidad' }).closest('p')
+    expect(pie).toHaveTextContent('Política de privacidad · Rotamos')
+    expect(pie).toHaveClass('text-text-secondary')
+  })
+
   // Feature #672: escudo e imagen del panel foto salen de Ajustes › Identidad.
   it('usa el escudo y la imagen de login del club', () => {
     const { container } = render(<AuthLayout club={CLUB}>contenido</AuthLayout>)

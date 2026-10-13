@@ -33,7 +33,7 @@ Ambas partes se reconocen capacidad para firmar este contrato y
 ## Exponen
 
 1. Que la Encargada presta al Responsable el servicio de una aplicación web
-   de gestión deportiva (en adelante, **la Aplicación**). Para prestarlo
+   de gestión deportiva, Rotamos (en adelante, **la Aplicación**). Para prestarlo
    necesita tratar datos personales de los que el Responsable es
    responsable.
 2. Que, en cumplimiento del art. 28.3 del Reglamento (UE) 2016/679 (RGPD)

@@ -2,6 +2,7 @@ import { crearTransportador, remitente } from './email/transportador'
 import { conTransaccionSistema } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
 import { obtenerColoresEmail } from './email/coloresEmail'
+import { pieEmail } from './email/pieEmail'
 import { descargarFotoIncidencia } from './fotoIncidencia'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
@@ -180,6 +181,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
 
   // Versión en HTML, con la foto incrustada (adjunto referenciado por cid:)
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
       <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">Nueva incidencia (${escaparHtml(tipoLegible)})</h2>
@@ -215,8 +217,8 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
       from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Nueva incidencia (${tipoLegible}) — ${contexto}`,
-      text: textoPlano,
-      html: htmlContenido,
+      text: textoPlano + pie.text,
+      html: htmlContenido + pie.html,
       attachments: foto?.ok
         ? [
             {
@@ -339,6 +341,7 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
   ].filter(Boolean).join('\n')
 
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
       <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">✅ Conflicto de horario resuelto</h2>
@@ -365,8 +368,8 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
       from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Conflicto de horario resuelto — ${contexto}`,
-      text: textoPlano,
-      html: htmlContenido,
+      text: textoPlano + pie.text,
+      html: htmlContenido + pie.html,
     })
   } catch (e) {
     return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
@@ -455,6 +458,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
   ].join('\n')
 
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
       <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">🔄 Cambio de entrenador para hoy</h2>
@@ -474,8 +478,8 @@ export async function notificarCambioEntrenadorSesion(datos: {
       from: remitente(club.nombre),
       ...destinatariosParaEnvio([destinatario]),
       subject: `Ya no llevas el entrenamiento de hoy — ${contexto}`,
-      text: textoPlano,
-      html: htmlContenido,
+      text: textoPlano + pie.text,
+      html: htmlContenido + pie.html,
     })
   } catch (e) {
     return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
@@ -535,6 +539,7 @@ export async function notificarHuecoLiberado(datos: {
   ].join('\n')
 
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
       <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">📅 Hueco de entrenamiento libre</h2>
@@ -557,8 +562,8 @@ export async function notificarHuecoLiberado(datos: {
       from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento libre — ${contexto}`,
-      text: textoPlano,
-      html: htmlContenido,
+      text: textoPlano + pie.text,
+      html: htmlContenido + pie.html,
     })
   } catch (e) {
     return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }
@@ -601,6 +606,7 @@ export async function notificarHuecoOcupado(datos: {
   ].join('\n')
 
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const htmlContenido = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
       <h2 style="color:${colores.primario}; margin:0 0 4px; font-size:18px;">🔒 Hueco de entrenamiento ya no disponible</h2>
@@ -623,8 +629,8 @@ export async function notificarHuecoOcupado(datos: {
       from: remitente(club.nombre),
       ...destinatariosParaEnvio(destinatarios),
       subject: `Hueco de entrenamiento ya no disponible — ${contexto}`,
-      text: textoPlano,
-      html: htmlContenido,
+      text: textoPlano + pie.text,
+      html: htmlContenido + pie.html,
     })
   } catch (e) {
     return { ok: false, status: 500, error: 'No se ha podido enviar el email: ' + (e as Error).message }

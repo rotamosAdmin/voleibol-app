@@ -14,7 +14,15 @@
 
 # Objetivo
 
-Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gestionar entrenamientos, material deportivo, entrenadores, incidencias y estadísticas desde una única plataforma web.
+Rotamos es una aplicación web multi-club para gestionar entrenamientos, partidos, material deportivo, entrenadores, incidencias y estadísticas. Hoy la usa un único club piloto, el Club de Voleibol Collado Villalba.
+
+El club es la identidad principal de cada pantalla (nombre, escudo y colores de Ajustes › Identidad y Apariencia). Rotamos aparece solo como marca discreta del producto (feature #733):
+- en la pestaña del navegador, "{club} · Rotamos";
+- en el pie de las 4 pantallas previas al login, junto a "Política de privacidad";
+- al final de todos los emails, "Enviado con Rotamos". El remitente es solo "{club}", sin "Gestión";
+- en los textos legales: plantillas de `compliance/` y política de privacidad v3.
+
+Los nombres técnicos (paquete, Supabase, formato de configuración portable y repositorio) no cambian hasta confirmar dominio y marca.
 
 ---
 
@@ -103,7 +111,9 @@ Gestión Club es la aplicación del Club de Voleibol Collado Villalba para gesti
   la plantilla de `compliance/03` tal cual (decisión de la usuaria, ver
   `docs/TODO.md`). Versión 2 (feature #675): añade al §3 la confirmación
   de un cambio de email de la cuenta; vuelve a pedir el acuse a todos y
-  mantiene la excepción de los DPA pendientes.
+  mantiene la excepción de los DPA pendientes. Versión 3 (feature #733):
+  el §1 nombra la aplicación, Rotamos; igual que la 2, vuelve a pedir el
+  acuse a todos y mantiene esa excepción.
 - Página pública `/privacidad` (con o sin sesión): versión vigente,
   "Última actualización · Versión N". Enlazada desde las 4 pantallas
   previas al login (`AuthLayout`), el sidebar y "Más" de Admin y

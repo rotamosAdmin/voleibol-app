@@ -39,9 +39,11 @@ describe('textos_legales — versión vigente sembrada', () => {
     const texto = await obtenerTextoLegalVigente('privacidad')
 
     expect(texto).not.toBeNull()
-    // Versión 2 (feature #675, migración 675-politica-privacidad-v2).
-    expect(texto!.version).toBe(2)
+    // Versión 3 (feature #733, migración 733-politica-privacidad-v3): la de
+    // la 2 (#675) más el nombre de la aplicación en el §1.
+    expect(texto!.version).toBe(3)
     expect(texto!.contenido).toContain('confirmación de un cambio de email de la cuenta')
+    expect(texto!.contenido).toContain('La aplicación, **Rotamos**, la desarrolla y mantiene')
     expect(texto!.contenido).toMatch(/^## Información básica sobre protección de datos/)
     expect(texto!.contenido).toContain('CIF G80696065')
     expect(texto!.contenido).toContain('Calle las Águedas, 295, 28400 Collado Villalba, Madrid')

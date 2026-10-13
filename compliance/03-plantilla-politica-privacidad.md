@@ -8,6 +8,8 @@
 > `577-textos-legales`, desde "Información básica" hasta el final.
 > **Versión 2:** migración `675-politica-privacidad-v2` (feature #675:
 > confirmación de un cambio de email entre las comunicaciones del §3).
+> **Versión 3:** migración `733-politica-privacidad-v3` (feature #733: el
+> §1 nombra la aplicación, Rotamos).
 > Orientativo: revisar con un profesional de protección de datos antes de
 > publicarlo.
 >
@@ -40,7 +42,8 @@
 >   tal cual, con #579 y #581 todavía abiertas y los DPA sin aceptar, por
 >   decisión de la usuaria, asumiendo que no habrá datos reales hasta que
 >   estén cerradas. Ver `docs/TODO.md`. **La versión 2 (#675) la mantiene**
->   solo para los DPA (§5): #579 y #581 ya están cerradas.
+>   solo para los DPA (§5): #579 y #581 ya están cerradas. **La versión 3
+>   (#733) también.**
 
 ---
 
@@ -69,9 +72,9 @@
 - **Contacto de protección de datos:** `{{email_proteccion_datos}}`
 - **Delegado de protección de datos:** `{{dpd_contacto}}`
 
-La aplicación la desarrolla y mantiene una encargada del tratamiento que
-trata los datos solo por cuenta del club y según sus instrucciones, con un
-contrato firmado (art. 28 RGPD).
+La aplicación, **Rotamos**, la desarrolla y mantiene una encargada del
+tratamiento que trata los datos solo por cuenta del club y según sus
+instrucciones, con un contrato firmado (art. 28 RGPD).
 
 ## 2. ¿Qué datos tratamos?
 

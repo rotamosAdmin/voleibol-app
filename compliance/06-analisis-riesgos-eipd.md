@@ -6,7 +6,8 @@
 
 ## 1. Descripción del tratamiento
 
-Aplicación web de gestión deportiva para clubs de voleibol aficionados.
+Rotamos, aplicación web de gestión deportiva para clubs de voleibol
+aficionados.
 Trata datos de deportistas (muchos de ellos **menores**), de sus tutores y
 del personal técnico: los descritos en el
 [registro de actividades](01-registro-actividades-responsable.md).

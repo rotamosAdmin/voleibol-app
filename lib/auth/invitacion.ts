@@ -2,6 +2,7 @@ import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail, type ColoresEmail } from '@/lib/email/coloresEmail'
+import { pieEmail } from '@/lib/email/pieEmail'
 import { extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { crearToken } from './tokens'
 
@@ -37,20 +38,22 @@ export async function enviarInvitacion(
   const club = await obtenerClubActual()
   const colores = await obtenerColoresEmail()
   const privacidad = await informacionBasicaPrivacidad(colores)
+  const pie = pieEmail(colores)
 
   await crearTransportador().sendMail({
     from: remitente(club.nombre),
     to: email,
-    subject: `Te han invitado a Gestión ${club.nombre}`,
-    text: `Hola ${nombre},\n\nTe han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):\n\n${enlace}\n\n${privacidad.text}Si no esperabas este email, ignóralo.`,
+    subject: `Te han invitado a ${club.nombre}`,
+    text: `Hola ${nombre},\n\nTe han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):\n\n${enlace}\n\n${privacidad.text}Si no esperabas este email, ignóralo.${pie.text}`,
     html: `
       <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
-        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Te han invitado a Gestión ${club.nombre}</h2>
+        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Te han invitado a ${club.nombre}</h2>
         <p style="margin:0 0 16px; font-size:14px;">Hola ${nombre}, te han dado de alta como ${rolTexto}. Para crear tu contraseña y entrar, abre este enlace (caduca en 7 días):</p>
         <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
         ${privacidad.html}
         <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si no esperabas este email, ignóralo.</p>
       </div>
+      ${pie.html}
     `,
   })
 }

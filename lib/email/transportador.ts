@@ -29,7 +29,9 @@ export function crearTransportador() {
 
 // Cabecera `from` de todo email saliente. Con un proveedor SMTP real, el
 // usuario de acceso (SMTP_USER) no es la dirección remitente: SMTP_FROM es
-// la dirección verificada en el proveedor.
+// la dirección verificada en el proveedor. El nombre visible es solo el del
+// club (feature #733: antes "Gestión {club}"); Rotamos va en el pie
+// (pieEmail.ts).
 export function remitente(nombreClub: string): string {
-  return `"Gestión ${nombreClub}" <${variableObligatoria('SMTP_FROM')}>`
+  return `"${nombreClub}" <${variableObligatoria('SMTP_FROM')}>`
 }

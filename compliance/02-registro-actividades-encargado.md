@@ -26,8 +26,8 @@ Una fila por club con contrato de encargo firmado
 
 ## Categorías de tratamientos que realiza por cuenta de cada club
 
-Todas se prestan a través de la misma aplicación web, y los datos de cada
-club se separan por `club_id`.
+Todas se prestan a través de la misma aplicación web, **Rotamos**, y los
+datos de cada club se separan por `club_id`.
 
 1. **Alojamiento y mantenimiento de la aplicación**: base de datos,
    copias de seguridad, despliegue y corrección de errores. Abarca todas
