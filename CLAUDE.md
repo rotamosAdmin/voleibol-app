@@ -441,6 +441,7 @@ apuntaba a local y en realidad aplicó el rename directamente en Producción.)
 | docs/CURRENT_STATE.md | Funcionalidades actualmente implementadas |
 | docs/DATABASE.md | Esquema SQL, RLS y funciones |
 | docs/TODO.md | Backlog pendiente |
+| docs/INSTALACION_CLUB.md | Dar de alta un club nuevo y mantener todos los clubes al día con cada migración |
 | docs/PROJECT_HISTORY.md | Solo cuando el contexto histórico sea relevante |
 | compliance/README.md | Protección de datos (RGPD): registro de actividades, política de privacidad, contratos, conservación — al tocar datos personales, proveedores o permisos |
 
