@@ -24,6 +24,7 @@ ser un club más (p. ej. `.env.local.desa`, con las URLs de `127.0.0.1`).
 | `npm run migrate:club -- <club> down` | revierte la última migración en ese club |
 | `npm run migrate:clubes -- --dry-run` | lo pendiente en todos los clubes (solo `--dry-run`) |
 | `npm run esquema:club -- <club> [--dry-run]` | esquema en la base vacía de un club nuevo (ver "La migración baseline en una base nueva") |
+| `npm run club:instalar -- <club>` | después de `esquema:club`: datos del club, política de privacidad v1 y primer administrador (ver "Instalar un club nuevo") |
 
 Antes de conectar, cada comando (`scripts/club/entornoClub.ts`) muestra a qué
 club y proyecto va y aborta si:
@@ -54,9 +55,37 @@ Antes de aplicar nada, `--dry-run` lista lo pendiente sin tocar la base —
 usarlo siempre para confirmar qué club se va a tocar de verdad.
 
 **Claude Code nunca ejecuta estos comandos** (ni `migrate:club`, ni `down`,
-ni `esquema:club`, contra ningún club) — ver "Ejecución de SQL y
+ni `esquema:club`, ni `club:instalar`, contra ningún club) — ver "Ejecución de SQL y
 migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración,
 y usar `--dry-run` solo para informar. El usuario aplica los cambios.
+
+### Instalar un club nuevo (feature #786)
+
+En una base recién montada con `esquema:club` nadie puede entrar: todas las
+altas se hacen desde la app con alguien ya logueado.
+`npm run club:instalar -- <club>` (`scripts/club/instalar.ts`, lógica en
+`scripts/club/instalarClub.ts`) lo resuelve desde la consola:
+
+1. Muestra el proyecto de destino (misma comprobación de coherencia que el
+   resto) y pide confirmación. Conecta con `DATABASE_URL` (dueño).
+2. Se niega si quedan migraciones pendientes, si `clubes` no tiene
+   exactamente una fila, si ya hay algún administrador o si ya hay política
+   de privacidad publicada: no sobrescribe un club en uso.
+3. Pide y valida (mismas reglas que la app) nombre y nombre corto, los datos
+   del responsable del tratamiento (razón social, CIF, domicilio, email de
+   protección de datos, DPD opcional) y el administrador (nombre, apellidos,
+   email opcional).
+4. Muestra el resumen y la política tal como se publicará y vuelve a pedir
+   confirmación: `textos_legales` es inmutable.
+5. En una transacción: actualiza la fila genérica de `clubes`, publica la
+   versión 1 de la política (`lib/compliance/plantillaPoliticaPrivacidad.ts`,
+   mismo texto que la migración `733-politica-privacidad-v3`) y crea el
+   administrador con contraseña temporal y `debe_cambiar_contrasena`, aunque
+   tenga email (desde la consola no se envían invitaciones). El usuario y la
+   contraseña se muestran una sola vez.
+
+Lo demás (identidad completa, escudo, imagen de login, paleta, temporada y
+organizadores) se configura después desde la app.
 
 Cuando una tarea modifica SQL:
 

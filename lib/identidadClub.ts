@@ -119,6 +119,11 @@ export function urlPerfilRed(red: RedSocial, usuario: string): string {
 }
 
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Misma comprobación que el email de contacto; la usa también el instalador de club (feature #786). */
+export function esEmailValido(email: string): boolean {
+  return RE_EMAIL.test(email)
+}
 const RE_USUARIO_RED = /^[A-Za-z0-9._-]+$/
 // Dígitos, espacios, guiones, puntos, paréntesis y un `+` inicial: el
 // teléfono se guarda tal cual lo escribe el admin (solo se compactan los
@@ -206,7 +211,7 @@ export function validarIdentidadClub(entrada: unknown): ResultadoValidacionIdent
 
   if (datos.emailContacto) {
     datos.emailContacto = datos.emailContacto.toLowerCase()
-    if (!RE_EMAIL.test(datos.emailContacto)) errores.emailContacto ??= 'Email no válido.'
+    if (!esEmailValido(datos.emailContacto)) errores.emailContacto ??= 'Email no válido.'
   }
   if (datos.telefono && !RE_TELEFONO.test(datos.telefono)) {
     errores.telefono ??= 'Teléfono no válido: solo números, espacios, guiones y un + inicial.'

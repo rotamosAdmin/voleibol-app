@@ -20,7 +20,8 @@
     "migrate:down": "node -e \"console.error('npm run migrate:down ya no existe: usa npm run migrate:club -- <club> down (docs/CI.md)'); process.exit(1)\"",
     "migrate:club": "tsx scripts/club/migrar.ts",
     "migrate:clubes": "tsx scripts/club/migrar.ts --todos",
-    "esquema:club": "tsx scripts/club/esquemaInicial.ts"
+    "esquema:club": "tsx scripts/club/esquemaInicial.ts",
+    "club:instalar": "tsx scripts/club/instalar.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",
