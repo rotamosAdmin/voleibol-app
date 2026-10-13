@@ -859,6 +859,77 @@ describe('CompetitionService.sincronizarCompeticion — clasificaciones', () => 
     expect(filas!.find((f) => f.club_id_externo === '21')).toMatchObject({ equipo_id: equipoId })
     expect(filas!.find((f) => f.club_id_externo === '30')).toMatchObject({ equipo_id: null })
   })
+
+  // Feature #742: el desglose de la clasificación completa se guarda tal
+  // cual; un proveedor que no lo da (Manual/CSV) lo deja a null.
+  it('persiste el desglose de la clasificación completa, null si el proveedor no lo da', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+
+    await accionComo('admin', () =>
+      new CompetitionService(
+        new ProveedorPrueba({
+          clasificacion: [
+            {
+              equipoNombre: 'Con desglose',
+              posicion: 1,
+              puntos: 13,
+              partidosJugados: 5,
+              partidosGanados: 4,
+              partidosPerdidos: 1,
+              partidosGanados3: 3,
+              partidosGanados2: 1,
+              partidosPerdidos1: 1,
+              partidosPerdidos0: 0,
+              setsFavor: 14,
+              setsContra: 7,
+              puntosFavor: 480,
+              puntosContra: 410,
+              clubIdExterno: null,
+              esEquipoPropio: false,
+            },
+            {
+              equipoNombre: 'Sin desglose',
+              posicion: 2,
+              puntos: 8,
+              partidosJugados: 5,
+              partidosGanados: 3,
+              partidosPerdidos: 2,
+              clubIdExterno: null,
+              esEquipoPropio: false,
+            },
+          ],
+        })
+      ).sincronizarCompeticion(competicionId)
+    )
+
+    const columnas =
+      'equipo_nombre, partidos_ganados_3, partidos_ganados_2, partidos_perdidos_1, partidos_perdidos_0, sets_favor, sets_contra, puntos_favor, puntos_contra'
+    const { data: filas } = await admin.from('clasificaciones').select(columnas).eq('competicion_id', competicionId)
+    expect(filas!.find((f) => f.equipo_nombre === 'Con desglose')).toEqual({
+      equipo_nombre: 'Con desglose',
+      partidos_ganados_3: 3,
+      partidos_ganados_2: 1,
+      partidos_perdidos_1: 1,
+      partidos_perdidos_0: 0,
+      sets_favor: 14,
+      sets_contra: 7,
+      puntos_favor: 480,
+      puntos_contra: 410,
+    })
+    expect(filas!.find((f) => f.equipo_nombre === 'Sin desglose')).toEqual({
+      equipo_nombre: 'Sin desglose',
+      partidos_ganados_3: null,
+      partidos_ganados_2: null,
+      partidos_perdidos_1: null,
+      partidos_perdidos_0: null,
+      sets_favor: null,
+      sets_contra: null,
+      puntos_favor: null,
+      puntos_contra: null,
+    })
+  })
 })
 
 describe('CompetitionService.sincronizarCompeticion — auditoría', () => {

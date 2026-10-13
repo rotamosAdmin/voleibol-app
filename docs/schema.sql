@@ -2749,7 +2749,15 @@ CREATE TABLE IF NOT EXISTS "public"."clasificaciones" (
     "partidos_ganados" integer,
     "partidos_perdidos" integer,
     "actualizado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "club_id_externo" "text"
+    "club_id_externo" "text",
+    "partidos_ganados_3" integer,
+    "partidos_ganados_2" integer,
+    "partidos_perdidos_1" integer,
+    "partidos_perdidos_0" integer,
+    "sets_favor" integer,
+    "sets_contra" integer,
+    "puntos_favor" integer,
+    "puntos_contra" integer
 );
 
 
@@ -3518,7 +3526,15 @@ CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
     "cf"."partidos_jugados",
     "cf"."partidos_ganados",
     "cf"."partidos_perdidos",
-    "cf"."club_id_externo"
+    "cf"."club_id_externo",
+    "cf"."partidos_ganados_3",
+    "cf"."partidos_ganados_2",
+    "cf"."partidos_perdidos_1",
+    "cf"."partidos_perdidos_0",
+    "cf"."sets_favor",
+    "cf"."sets_contra",
+    "cf"."puntos_favor",
+    "cf"."puntos_contra"
    FROM (((("public"."competiciones" "c"
      JOIN "public"."proveedores_competicion" "pc" ON (("pc"."id" = "c"."proveedor_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "c"."equipo_id")))

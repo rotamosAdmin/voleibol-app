@@ -68,8 +68,8 @@ export default function DetalleClasificacionModal({
 
   if (!seleccionada) {
     return (
-      <Modal onCerrar={onCerrar} ancho="lg">
-        {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
+      <Modal onCerrar={onCerrar} ancho="lg" conCerrar>
+        {selectorEquipo ? <div className="mb-4 flex flex-col pr-8">{selectorEquipo}</div> : <div className="h-8" aria-hidden="true" />}
         <EmptyState
           compacta
           icono={<BarChart3 size={32} className="text-club" aria-hidden="true" />}
@@ -83,23 +83,29 @@ export default function DetalleClasificacionModal({
   const resultadosSeleccionados = resultados.find((r) => r.competicionId === seleccionada.competicionId)
 
   return (
-    <Modal onCerrar={onCerrar} ancho="lg">
-      {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
-      {clasificaciones.length > 1 ? (
-        <select
-          value={seleccionada.competicionId}
-          onChange={(e) => setCompeticionId(e.target.value)}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm font-medium text-ink focus:border-club focus:outline-none"
-        >
-          {clasificaciones.map((c) => (
-            <option key={c.competicionId} value={c.competicionId}>
-              {c.competicionEtiqueta}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <p className="font-body text-sm font-medium text-ink">{seleccionada.competicionEtiqueta}</p>
-      )}
+    // Feature #742: `xl` para la clasificación expandida (en móvil, scroll
+    // horizontal de los números) y `X` de cerrar en la esquina, como los
+    // detalles de partido: en móvil el panel ocupa casi toda la pantalla.
+    // `pr-8` deja hueco a la `X` en las dos primeras filas.
+    <Modal onCerrar={onCerrar} ancho="xl" conCerrar>
+      <div className="pr-8">
+        {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
+        {clasificaciones.length > 1 ? (
+          <select
+            value={seleccionada.competicionId}
+            onChange={(e) => setCompeticionId(e.target.value)}
+            className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm font-medium text-ink focus:border-club focus:outline-none"
+          >
+            {clasificaciones.map((c) => (
+              <option key={c.competicionId} value={c.competicionId}>
+                {c.competicionEtiqueta}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="flex min-h-11 items-center font-body text-sm font-medium text-ink">{seleccionada.competicionEtiqueta}</p>
+        )}
+      </div>
 
       <div className="mt-4">
         <SegmentTabs opciones={PESTANAS} activa={pestanaActiva} onCambiar={setPestanaActiva} variante="subrayado" />
@@ -107,7 +113,7 @@ export default function DetalleClasificacionModal({
 
       <div className="mt-4 max-h-96 overflow-y-auto">
         {pestanaActiva === 'clasificacion' ? (
-          <TablaClasificacionCompacta filas={seleccionada.filas} equipoPropioId={seleccionada.equipoId} />
+          <TablaClasificacionCompacta filas={seleccionada.filas} equipoPropioId={seleccionada.equipoId} expandida />
         ) : (
           <ListaResultadosCompacta partidos={resultadosSeleccionados?.partidos ?? []} />
         )}

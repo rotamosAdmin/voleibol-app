@@ -255,6 +255,37 @@ móvil apenas queda fondo que pulsar. Quien lo usa deja `pr-8` en su primera
 fila. Primer uso: los detalles de partido (`DetallePartidoJugadoModal` y
 `DetalleProximoPartidoModal`, en móvil y escritorio); la `X` pasa por el
 mismo cierre que Escape o el fondo (con el aviso de respuesta sin guardar).
+Prop `ancho="xl"` (`max-w-3xl`, feature #742): la clasificación expandida
+de «Ver completa». Con un modal abierto sobre otro (la leyenda de la
+clasificación), Escape cierra solo el de arriba.
+
+## Clasificación compacta y expandida (feature #742)
+
+Una sola tabla, `TablaClasificacionCompacta`
+(`components/deportista/ClasificacionCard.tsx`), sin `DataTable`:
+
+* **Compacta** (por defecto): Pos · Equipo · Pts · PJ · PG · PP. Tarjetas
+  Clasificación de los dashboards de Deportista y Entrenador y columna
+  derecha de Partidos (no hay sitio para más).
+* **Expandida** (`expandida`): Pos · Equipo · Pts · PJ · PG · G3 · G2 · PP ·
+  P1 · P0 · SF · SC · PF · PC (rótulos coherentes con la compacta, no los de
+  la federación). Pestaña Clasificación (Admin y web pública), modal «Ver
+  completa», detalle de competición de Temporadas y Familia.
+  * Números `w-10` a la derecha (PF/PC `w-12`, llegan a 4 cifras); ancho
+    mínimo de la tabla 42rem (45rem desde `md`), así Equipo tiene al menos
+    9rem (12rem).
+  * Si no cabe, scroll horizontal solo en los números: Pos y Equipo son
+    `sticky` con fondo `bg-surface` (y el tinte `club/10` del equipo propio
+    como degradado encima, porque `bg-club/10` es translúcido). Sin borde
+    separador.
+  * Debajo, enlace «Leyenda» (`Info` 14 px, `text-xs` `text-club`), que abre
+    un `Modal` «Leyenda» con `conCerrar`: abreviatura en negrita `text-ink`
+    y significado en `text-text-secondary`. Las cabeceras llevan además el
+    significado como `title`.
+  * Sin desglose (Manual/CSV, filas anteriores a la #742): «—».
+* El modal «Ver completa» (`DetalleClasificacionModal`) lleva `conCerrar`
+  (`X` en la esquina, como los detalles de partido), con `pr-8` en el
+  selector de equipo y el de competición.
 
 ---
 
@@ -1217,8 +1248,8 @@ el club. De arriba abajo:
     líneas de 1 px. La primera está marcada de entrada. En escritorio, la
     tarjeta es `sticky` y la lista hace scroll a partir de 32rem;
   * a la derecha, una tarjeta por competición marcada con la
-    clasificación completa (`TablaClasificacionCompacta`), a dos columnas
-    desde `2xl`;
+    clasificación completa (`TablaClasificacionCompacta expandida`, ver
+    §"Clasificación compacta y expandida"), en una sola columna;
   * en móvil (`<768px`, feature #743), en vez de la tarjeta "Equipos", la
     barra plegada de los filtros de Partidos (`BarraFiltrosMovil`):
     `Funnel` + "Equipos (n de m)" + `ChevronDown`. Abre la misma tarjeta
@@ -2108,12 +2139,12 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   texto libre sin id ni imagen, a diferencia de `equipos`/`clubes`): no se
   inventan colores ni iconos decorativos por fila que el mockup muestra
   pero el modelo de datos no respalda — la tabla (`TablaClasificacionCompacta`,
-  exportada desde `ClasificacionCard.tsx` y reutilizada por el modal) solo
-  pinta Pos/Equipo/Pts/PJ, con la fila del equipo propio resaltada en verde
-  (`bg-club/10`, texto `text-club` en negrita) — distinta de
-  `components/competiciones/TablaClasificacion.tsx` (issue #363, sobre
-  `DataTable`, con cabecera marfil y columnas PJ/PG/PP): ningún mockup de
-  esta issue reproduce ese estilo de tabla administrativa. La tarjeta
+  exportada desde `ClasificacionCard.tsx` y reutilizada por el modal) pinta
+  Pos/Equipo/Pts/PJ/PG/PP (expandida en el modal desde la feature #742, ver
+  §"Clasificación compacta y expandida"), con la fila del equipo propio
+  resaltada en verde (`bg-club/10`, texto `text-club` en negrita), sin
+  `DataTable`: ningún mockup de esta issue reproduce ese estilo de tabla
+  administrativa. La tarjeta
   recorta a los primeros por posición y añade el equipo propio al final
   si queda fuera de ese recorte (sin mockup para ese caso, pero necesario
   para cumplir el criterio de aceptación "Resaltar el equipo del jugador"

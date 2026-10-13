@@ -336,6 +336,15 @@ de los detalles de partido y reutiliza `TablaClasificacionCompacta` de
 Deportista; la prop `enlaceCompeticiones` de `SelectorOrganizadores` es
 ahora una función por organizador.
 
+Y, desde la feature #742 (clasificación completa): la prop `expandida` de
+`TablaClasificacionCompacta` (`components/deportista/ClasificacionCard.tsx`,
+todas las columnas con Pos y Equipo fijos al hacer scroll y enlace
+«Leyenda») donde hay sitio — pestaña Clasificación, web pública, «Ver
+completa», detalle de competición y Familia; compacta en las tarjetas de
+los dashboards y la columna derecha de Partidos —; `ancho="xl"` de `Modal`
+(Escape cierra solo el modal de arriba). `TablaClasificacion` (sobre
+`DataTable`, solo Familia) desaparece.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

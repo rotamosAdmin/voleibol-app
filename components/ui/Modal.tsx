@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode, useLayoutEffect, useSyncExternalStore } from 'react'
+import { ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -8,8 +8,8 @@ type ModalProps = {
   titulo?: string
   onCerrar: () => void
   children: ReactNode
-  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. */
-  ancho?: 'sm' | 'md' | 'lg'
+  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. Feature #742: `"xl"` (`max-w-3xl`) para la clasificación expandida. */
+  ancho?: 'sm' | 'md' | 'lg' | 'xl'
   /**
    * Feature #741 (filtros de Partidos en móvil, mockup
    * `public/Mocks/matches/FiltroPartidos_Expanded_Mobile.png`): `"centro"`
@@ -29,14 +29,22 @@ type ModalProps = {
   conCerrar?: boolean
 }
 
+/**
+ * Feature #742: modales abiertos, del de más abajo al de más arriba. Escape
+ * cierra solo el de arriba (p. ej. la leyenda de la clasificación abierta
+ * desde «Ver completa»), no todos los que escuchan la tecla a la vez.
+ */
+const pilaModales: symbol[] = []
+
 function suscripcionVacia() {
   return () => {}
 }
 
-const ANCHO_CLASE: Record<'sm' | 'md' | 'lg', string> = {
+const ANCHO_CLASE: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
+  xl: 'max-w-3xl',
 }
 
 /**
@@ -57,13 +65,25 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
   // vea el diálogo sin que Escape lo cierre. Con useEffect, si se abría por
   // una actualización fuera de un evento (p. ej. tras un fetch), un Escape
   // inmediato se perdía.
+  //
+  // Se registra una sola vez (con la última `onCerrar` en una ref): volver a
+  // registrarse al cambiar `onCerrar` lo subiría a lo alto de la pila.
+  const onCerrarRef = useRef(onCerrar)
   useLayoutEffect(() => {
+    onCerrarRef.current = onCerrar
+  })
+  useLayoutEffect(() => {
+    const yo = Symbol('modal')
+    pilaModales.push(yo)
     function alPulsarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') onCerrar()
+      if (evento.key === 'Escape' && pilaModales[pilaModales.length - 1] === yo) onCerrarRef.current()
     }
     document.addEventListener('keydown', alPulsarTecla)
-    return () => document.removeEventListener('keydown', alPulsarTecla)
-  }, [onCerrar])
+    return () => {
+      document.removeEventListener('keydown', alPulsarTecla)
+      pilaModales.splice(pilaModales.indexOf(yo), 1)
+    }
+  }, [])
 
   // Solo en el cliente: en el servidor no hay `document`, y montar el portal
   // ya en la hidratación no coincidiría con el HTML del servidor.

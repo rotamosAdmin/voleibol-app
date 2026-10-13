@@ -7,7 +7,7 @@ import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamien
 import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import MiSemanaNavegable from '@/components/deportista/MiSemanaNavegable'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
-import TablaClasificacion from '@/components/competiciones/TablaClasificacion'
+import { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerHijosFamilia, type HijoFamilia } from '@/lib/familia/obtenerHijosFamilia'
@@ -102,12 +102,7 @@ async function bloqueClasificacionHijo(hijo: HijoFamilia, usuarioId: string) {
             <Trophy size={14} className="text-club" aria-hidden="true" />
             {c.competicionEtiqueta}
           </p>
-          <TablaClasificacion
-            filas={c.filas}
-            equipoPropioId={c.equipoId}
-            claveFilaPrefix={c.competicionId}
-            simplificada
-          />
+          <TablaClasificacionCompacta filas={c.filas} equipoPropioId={c.equipoId} expandida />
         </div>
       ))}
     </div>

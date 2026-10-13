@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { BarChart3, ChevronRight, Shield } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { BarChart3, ChevronRight, Info, Shield } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
+import Modal from '@/components/ui/Modal'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
@@ -154,66 +155,162 @@ export function filasDestacadas(filas: FilaClasificacion[], equipoPropioId: stri
 }
 
 /**
+ * Columnas numéricas de la clasificación (feature #742): rótulo, significado
+ * (leyenda) y valor de cada una, en el orden de la vista expandida. La
+ * compacta solo usa `COLUMNAS_COMPACTA`. Un valor ausente (`undefined`: un
+ * `datos.json` de la web pública anterior a la #742) se pinta como «—».
+ */
+type ColumnaClasificacion = {
+  id: string
+  rotulo: string
+  significado: string
+  valor: (fila: FilaClasificacion) => number | null | undefined
+  /** Puntos a favor/en contra llegan a 4 cifras: más ancho que el resto (`w-10`). */
+  ancho?: string
+}
+
+export const COLUMNAS_CLASIFICACION: ColumnaClasificacion[] = [
+  { id: 'pts', rotulo: 'Pts', significado: 'Puntos en la clasificación', valor: (f) => f.puntos },
+  { id: 'pj', rotulo: 'PJ', significado: 'Partidos jugados', valor: (f) => f.partidosJugados },
+  { id: 'pg', rotulo: 'PG', significado: 'Partidos ganados', valor: (f) => f.partidosGanados },
+  { id: 'g3', rotulo: 'G3', significado: 'Ganados 3-0 o 3-1 (3 puntos)', valor: (f) => f.partidosGanados3 },
+  { id: 'g2', rotulo: 'G2', significado: 'Ganados 3-2 (2 puntos)', valor: (f) => f.partidosGanados2 },
+  { id: 'pp', rotulo: 'PP', significado: 'Partidos perdidos', valor: (f) => f.partidosPerdidos },
+  { id: 'p1', rotulo: 'P1', significado: 'Perdidos 2-3 (1 punto)', valor: (f) => f.partidosPerdidos1 },
+  { id: 'p0', rotulo: 'P0', significado: 'Perdidos 0-3 o 1-3 (0 puntos)', valor: (f) => f.partidosPerdidos0 },
+  { id: 'sf', rotulo: 'SF', significado: 'Sets a favor', valor: (f) => f.setsFavor },
+  { id: 'sc', rotulo: 'SC', significado: 'Sets en contra', valor: (f) => f.setsContra },
+  { id: 'pf', rotulo: 'PF', significado: 'Puntos a favor (suma de todos los sets)', valor: (f) => f.puntosFavor, ancho: 'w-12' },
+  { id: 'pc', rotulo: 'PC', significado: 'Puntos en contra (suma de todos los sets)', valor: (f) => f.puntosContra, ancho: 'w-12' },
+]
+
+const IDS_COMPACTA = ['pts', 'pj', 'pg', 'pp']
+const COLUMNAS_COMPACTA = COLUMNAS_CLASIFICACION.filter((c) => IDS_COMPACTA.includes(c.id))
+
+/**
  * Tabla compacta Pos/Equipo/Pts/PJ/PG/PP — mockups `clasificacion.png`/
  * `detalleClasificacion.png` (issue #442) más las columnas PG/PP que
  * añadió la #518 (ningún mockup las incluye, ampliación deliberada a
- * petición del usuario). Distinta de
- * `components/competiciones/TablaClasificacion.tsx` (issue #363, sobre
- * `DataTable`, con las mismas columnas PJ/PG/PP pero cabecera marfil):
- * ningún mockup de esta issue reproduce ese estilo de tabla administrativa,
- * así que se construye a mano, mismo criterio que
- * `MiEquipoCard`/`DetalleMiEquipoModal` con sus propias listas. Reutilizada
- * tal cual por `DetalleClasificacionModal` (lista completa, sin recorte de
- * filas).
+ * petición del usuario). Construida a mano, no sobre `DataTable`: ningún
+ * mockup de esta issue reproduce ese estilo de tabla administrativa, mismo
+ * criterio que `MiEquipoCard`/`DetalleMiEquipoModal` con sus propias
+ * listas.
+ *
+ * `expandida` (feature #742): todas las columnas de `COLUMNAS_CLASIFICACION`
+ * y, debajo, el enlace «Leyenda». Donde no caben, la tabla hace scroll
+ * horizontal y Pos y Equipo quedan fijos a la izquierda (`sticky`, con
+ * fondo opaco para que los números pasen por debajo). Se usa donde hay
+ * sitio (pestaña Clasificación, web pública, «Ver completa», detalle de
+ * competición, Familia); las tarjetas de los dashboards y la columna
+ * derecha de Partidos siguen compactas.
  */
-export function TablaClasificacionCompacta({ filas, equipoPropioId }: { filas: FilaClasificacion[]; equipoPropioId: string }) {
+export function TablaClasificacionCompacta({
+  filas,
+  equipoPropioId,
+  expandida = false,
+}: {
+  filas: FilaClasificacion[]
+  equipoPropioId: string
+  expandida?: boolean
+}) {
   if (filas.length === 0) {
     return <p className="font-body text-sm text-text-secondary">Sin clasificación.</p>
   }
 
-  return (
+  const columnas = expandida ? COLUMNAS_CLASIFICACION : COLUMNAS_COMPACTA
+  // Fijas en la expandida: fondo de la tarjeta (y el tinte del equipo propio
+  // como degradado encima, porque `bg-club/10` es translúcido).
+  const fija = expandida ? 'sticky z-10 bg-surface' : ''
+
+  const tabla = (
     // table-fixed: con ancho automático, `truncate` no recorta y un nombre
     // largo ensancha la columna Equipo hasta desbordar la tarjeta en móvil
-    // (detectado al montar el dashboard de Entrenador, issue #525).
-    <table className="w-full table-fixed text-left font-body text-sm">
+    // (detectado al montar el dashboard de Entrenador, issue #525). En la
+    // expandida, el ancho mínimo deja a Equipo 9rem (12rem desde `md`).
+    <table className={`w-full table-fixed text-left font-body text-sm ${expandida ? 'min-w-[42rem] md:min-w-[45rem]' : ''}`}>
       <thead>
         <tr className="font-body text-xs text-text-secondary">
-          <th className="w-8 py-1.5 font-normal">Pos</th>
-          <th className="py-1.5 font-normal">Equipo</th>
-          <th className="w-10 py-1.5 text-right font-normal">Pts</th>
-          <th className="w-10 py-1.5 text-right font-normal">PJ</th>
-          <th className="w-10 py-1.5 text-right font-normal">PG</th>
-          <th className="w-10 py-1.5 text-right font-normal">PP</th>
+          <th className={`left-0 w-8 py-1.5 font-normal ${fija}`}>Pos</th>
+          <th className={`left-8 py-1.5 font-normal ${fija}`}>Equipo</th>
+          {columnas.map((c) => (
+            <th key={c.id} className={`${c.ancho ?? 'w-10'} py-1.5 text-right font-normal`}>
+              <abbr title={c.significado} className="no-underline">
+                {c.rotulo}
+              </abbr>
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
         {filas.map((fila, indice) => {
           const esPropio = fila.equipoId === equipoPropioId
           const claseTexto = esPropio ? 'font-bold text-club' : 'text-ink'
+          const fijaFila = expandida && esPropio ? `${fija} bg-linear-to-r from-club/10 to-club/10` : fija
           return (
             <tr key={`${fila.equipoNombre}-${indice}`} className={esPropio ? 'bg-club/10' : ''}>
-              <td className={`rounded-l-lg py-2 pl-2 ${claseTexto}`}>{fila.posicion ?? '—'}</td>
-              <td className={`py-2 ${claseTexto}`}>
+              <td className={`left-0 rounded-l-lg py-2 pl-2 ${claseTexto} ${fijaFila}`}>{fila.posicion ?? '—'}</td>
+              <td className={`left-8 py-2 ${expandida ? 'pr-2' : ''} ${claseTexto} ${fijaFila}`}>
                 <span className="flex min-w-0 items-center gap-2">
                   <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} />
                   <span className="truncate">{fila.equipoNombre}</span>
                 </span>
               </td>
-              <td className={`py-2 text-right ${claseTexto}`}>{fila.puntos ?? '—'}</td>
-              <td className={`py-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
-                {fila.partidosJugados ?? '—'}
-              </td>
-              <td className={`py-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
-                {fila.partidosGanados ?? '—'}
-              </td>
-              <td className={`rounded-r-lg py-2 pr-2 text-right ${esPropio ? claseTexto : 'text-text-secondary'}`}>
-                {fila.partidosPerdidos ?? '—'}
-              </td>
+              {columnas.map((c, i) => (
+                <td
+                  key={c.id}
+                  className={`py-2 text-right ${c.id === 'pts' || esPropio ? claseTexto : 'text-text-secondary'} ${
+                    i === columnas.length - 1 ? 'rounded-r-lg pr-2' : ''
+                  }`}
+                >
+                  {c.valor(fila) ?? '—'}
+                </td>
+              ))}
             </tr>
           )
         })}
       </tbody>
     </table>
+  )
+
+  if (!expandida) return tabla
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="overflow-x-auto">{tabla}</div>
+      <LeyendaClasificacion />
+    </div>
+  )
+}
+
+/** Enlace «Leyenda» de la clasificación expandida (feature #742): abre un `Modal` con cada abreviatura y su significado. */
+function LeyendaClasificacion() {
+  const [abierta, setAbierta] = useState(false)
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierta(true)}
+        className="flex items-center gap-1 self-start font-body text-xs font-medium text-club hover:underline"
+      >
+        <Info size={14} strokeWidth={1.75} aria-hidden="true" />
+        Leyenda
+      </button>
+      {abierta && (
+        <Modal titulo="Leyenda" onCerrar={() => setAbierta(false)} conCerrar>
+          <dl className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 gap-y-2 font-body text-sm">
+            <dt className="font-bold text-ink">Pos</dt>
+            <dd className="text-text-secondary">Posición en la clasificación</dd>
+            {COLUMNAS_CLASIFICACION.map((c) => (
+              <Fragment key={c.id}>
+                <dt className="font-bold text-ink">{c.rotulo}</dt>
+                <dd className="text-text-secondary">{c.significado}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </Modal>
+      )}
+    </>
   )
 }
 

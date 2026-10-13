@@ -26,7 +26,8 @@ type ListaClasificacionesProps = {
  * Ninguno" en la cabecera; el primero marcado de entrada. A la derecha, una
  * tarjeta por competición marcada con su clasificación completa (todas las
  * filas, con escudo) en `TablaClasificacionCompacta`, la tabla de
- * Deportista; dos columnas en pantallas muy anchas.
+ * Deportista, `expandida` (feature #742: todas las columnas y leyenda; ya
+ * no va a dos columnas en pantallas muy anchas, no cabrían).
  *
  * En móvil (feature #743), en vez de la tarjeta "Equipos", la barra
  * plegada "Equipos (k de N)" de los filtros de Partidos (#741), que abre la
@@ -76,7 +77,7 @@ export default function ListaClasificaciones({ clasificaciones, equipos, descrip
           />
         </div>
       ) : (
-        <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-2">
+        <div className="grid min-w-0 items-start gap-6">
           {visibles.map((c) => (
             <section key={c.competicionId} className="min-w-0 rounded-lg border border-line bg-surface p-4 md:p-6">
               <div className="flex items-center gap-3 pb-4">
@@ -87,7 +88,7 @@ export default function ListaClasificaciones({ clasificaciones, equipos, descrip
                   {c.competicionEtiqueta}
                 </h2>
               </div>
-              <TablaClasificacionCompacta filas={c.filas} equipoPropioId={c.equipoId} />
+              <TablaClasificacionCompacta filas={c.filas} equipoPropioId={c.equipoId} expandida />
             </section>
           ))}
         </div>

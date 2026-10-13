@@ -1,8 +1,10 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { etiquetaCompeticion } from './etiquetaCompeticion'
+import type { DesgloseClasificacion } from './proveedores/CompetitionProvider'
+import { COLUMNAS_DESGLOSE_CLASIFICACION, desgloseDeFilaBD, type DesgloseClasificacionBD } from './desgloseClasificacion'
 
-export type FilaClasificacion = {
+export type FilaClasificacion = DesgloseClasificacion & {
   equipoNombre: string
   equipoId: string | null
   posicion: number | null
@@ -57,7 +59,8 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
     if (competiciones.length === 0) return []
 
     const idsCompeticiones = competiciones.map((c) => c.id)
-    const { rows: clasificaciones } = await client.query<{
+    const { rows: clasificaciones } = await client.query<
+      DesgloseClasificacionBD & {
       competicion_id: string
       equipo_nombre: string
       equipo_id: string | null
@@ -68,7 +71,8 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
       partidos_perdidos: number | null
       club_id_externo: string | null
     }>(
-      `select competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo
+      `select competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo,
+              ${COLUMNAS_DESGLOSE_CLASIFICACION}
          from clasificaciones
         where competicion_id = any($1::uuid[])
         order by competicion_id, posicion`,
@@ -90,6 +94,7 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
             partidosJugados: f.partidos_jugados,
             partidosGanados: f.partidos_ganados,
             partidosPerdidos: f.partidos_perdidos,
+            ...desgloseDeFilaBD(f),
             clubIdExterno: f.club_id_externo,
             proveedorCode: c.proveedor_code,
           })),
@@ -105,7 +110,8 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
  * el permiso lo comprueba quien llama.
  */
 export async function obtenerFilasClasificacion(client: PoolClient, competicionId: string): Promise<FilaClasificacion[]> {
-  const { rows } = await client.query<{
+  const { rows } = await client.query<
+    DesgloseClasificacionBD & {
     equipo_nombre: string
     equipo_id: string | null
     posicion: number | null
@@ -117,7 +123,8 @@ export async function obtenerFilasClasificacion(client: PoolClient, competicionI
     proveedor_code: string
   }>(
     `select cl.equipo_nombre, cl.equipo_id, cl.posicion, cl.puntos, cl.partidos_jugados, cl.partidos_ganados,
-            cl.partidos_perdidos, cl.club_id_externo, pc.code as proveedor_code
+            cl.partidos_perdidos, cl.club_id_externo, pc.code as proveedor_code,
+            ${COLUMNAS_DESGLOSE_CLASIFICACION}
        from clasificaciones cl
        join competiciones c on c.id = cl.competicion_id
        join proveedores_competicion pc on pc.id = c.proveedor_id
@@ -133,6 +140,7 @@ export async function obtenerFilasClasificacion(client: PoolClient, competicionI
     partidosJugados: f.partidos_jugados,
     partidosGanados: f.partidos_ganados,
     partidosPerdidos: f.partidos_perdidos,
+    ...desgloseDeFilaBD(f),
     clubIdExterno: f.club_id_externo,
     proveedorCode: f.proveedor_code,
   }))
