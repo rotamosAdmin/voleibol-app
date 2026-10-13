@@ -19,7 +19,7 @@
 import { createInterface, type Interface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Pool } from 'pg'
-import { cargarClub, describirClub, ejecutar, ErrorEntornoClub, ocultarContrasena } from './entornoClub'
+import { cargarClub, describirClub, ejecutar, ErrorEntornoClub, errorDeConexion, ocultarContrasena } from './entornoClub'
 import {
   comprobarPrecondiciones,
   ETIQUETA_CAMPO_INSTALACION,
@@ -89,7 +89,9 @@ ejecutar(async () => {
       return 1
     }
 
-    const client = await pool.connect()
+    const client = await pool.connect().catch((error: unknown) => {
+      throw errorDeConexion(club.nombre, 'DATABASE_URL', club.variables.DATABASE_URL, error)
+    })
     try {
       const problemas = await comprobarPrecondiciones(client)
       if (problemas.length > 0) throw new ErrorEntornoClub(`No se puede instalar:\n  ${problemas.join('\n  ')}`)

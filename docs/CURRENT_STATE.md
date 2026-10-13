@@ -125,6 +125,30 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 
 ---
 
+## Publicación de la web pública por club (feature #793)
+
+**Estado:** Implementado (consola, sin pantalla)
+
+### Incluye
+
+- Cada `.env.local.<club>` declara su web pública con `WEB_PUBLICA_SLUG` y
+  `WEB_PUBLICA_DATABASE_URL` (rol `web_publica.<ref>`), las dos o ninguna.
+- `npm run web-publica:clubes` valida todos los clubes (slug válido y sin
+  repetir; URL del mismo proyecto, no local y con el usuario
+  `web_publica`) y muestra, leído en solo lectura con `web_publica`, qué se
+  publicaría de cada uno. Si alguno falla, no sube nada.
+- Con `-- --subir`, tras confirmar, reescribe entero el secreto
+  `WEB_PUBLICA_CLUBES` con `gh secret set` (sin mostrar contraseñas) y
+  ofrece lanzar «Publicar web pública» con «estructura». Lo ejecuta el
+  usuario, nunca Claude Code.
+
+### Archivos principales
+
+- `scripts/club/publicarWebPublica.ts`
+- `scripts/club/webPublica.ts`
+
+---
+
 ## Privacidad (feature #577, épica #572)
 
 **Estado:** Implementado

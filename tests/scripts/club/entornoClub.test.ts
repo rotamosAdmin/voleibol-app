@@ -7,6 +7,7 @@ import {
   codificarCredenciales,
   comprobarCoherencia,
   entornoProceso,
+  errorDeConexion,
   ErrorEntornoClub,
   listarClubes,
   ocultarContrasena,
@@ -209,5 +210,27 @@ describe('ficheros del club', () => {
       if (anterior === undefined) delete process.env.DATABASE_URL
       else process.env.DATABASE_URL = anterior
     }
+  })
+})
+
+describe('errorDeConexion', () => {
+  // Pendiente de la feature #786: sin esto, un ENOTFOUND puntual del pooler
+  // salía como la traza completa de Node.
+  it('resume el error de red sin la contraseña', () => {
+    const fallo = Object.assign(new Error('getaddrinfo ENOTFOUND aws-1-eu-central-1.pooler.supabase.com'), {
+      code: 'ENOTFOUND',
+    })
+    const error = errorDeConexion('dragons', 'DATABASE_URL', pooler('postgres', REF), fallo)
+    expect(error).toBeInstanceOf(ErrorEntornoClub)
+    expect(error.message).toMatch('No se puede conectar con la base de «dragons» (getaddrinfo ENOTFOUND')
+    expect(error.message).toMatch(`DATABASE_URL: postgresql://postgres.${REF}:***@`)
+    expect(error.message).not.toMatch('s3creta')
+  })
+
+  it('añade el código cuando el mensaje no lo lleva', () => {
+    const fallo = Object.assign(new Error('password authentication failed for user "web_publica"'), { code: '28P01' })
+    expect(errorDeConexion('d', 'WEB_PUBLICA_DATABASE_URL', pooler('web_publica', REF), fallo).message).toMatch(
+      '(28P01: password authentication failed',
+    )
   })
 })

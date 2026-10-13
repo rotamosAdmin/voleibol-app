@@ -127,6 +127,23 @@ export function ocultarContrasena(url: string): string {
 }
 
 /**
+ * Un fallo al conectar (`pool.connect()`/`client.connect()`) como mensaje
+ * legible en vez de la traza de Node (pendiente de la feature #786): p. ej.
+ * `ENOTFOUND` del pooler por un fallo puntual de DNS, o una contraseña que
+ * no coincide.
+ */
+export function errorDeConexion(club: string, variable: string, url: string, error: unknown): ErrorEntornoClub {
+  const { code, message } = error as { code?: string; message?: string }
+  // `getaddrinfo ENOTFOUND …` ya lleva el código; `password authentication failed …`, no.
+  const detalle = (code && message && !message.includes(code) ? `${code}: ${message}` : message || code) || String(error)
+  return new ErrorEntornoClub(
+    `No se puede conectar con la base de «${club}» (${detalle}).` +
+      `\n  ${variable}: ${ocultarContrasena(url)}` +
+      `\n  Revisa la red y ${variable} (usuario, contraseña y host del pooler).`,
+  )
+}
+
+/**
  * Comprueba que las tres URLs son del mismo proyecto y devuelve su `<ref>`.
  * `DATABASE_URL_APP` solo es obligatoria para arrancar la app (`requerirApp`):
  * para migrar no se usa, y en un club nuevo el rol `app_voleibol` aún no
