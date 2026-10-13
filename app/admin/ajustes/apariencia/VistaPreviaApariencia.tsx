@@ -80,7 +80,7 @@ export default function VistaPreviaApariencia({ paleta, club, nombreUsuario }: V
           </div>
           <div className="grid grid-cols-2 gap-4">
             <KpiCard icono={<Users size={20} />} titulo="Equipos activos" valor={27} subtitulo="en la temporada actual" />
-            <KpiCard icono={<CalendarDays size={20} />} titulo="Entrenamientos hoy" valor={18} subtitulo="sesiones programadas" />
+            <KpiCard icono={<CalendarDays size={20} />} titulo="Actividad hoy" valor={18} subtitulo="15 entrenamientos · 3 partidos" />
           </div>
           <BloqueHoyEnElClub fechaLarga="Lunes, 22 de septiembre" entradas={AGENDA_EJEMPLO} hrefCuadrante="/admin/cuadrante" />
         </div>

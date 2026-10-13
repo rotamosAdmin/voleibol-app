@@ -1015,12 +1015,18 @@ duración usada para posicionar la tarjeta es una estimación fija
 - `/admin` (página de aterrizaje de Administración): cabecera con saludo
   dinámico por franja horaria (`lib/saludoPorHora.ts`) + fecha larga de hoy.
 - Fila de 4 `KpiCard` (issue #379): Equipos activos (equipos de la
-  temporada activa, → `/admin/temporadas`), Entrenamientos hoy (→
+  temporada activa, → `/admin/temporadas`), Actividad hoy (→
   `/admin/cuadrante`), Pabellones utilizados hoy (→ `/admin/pabellones`) y
   Operaciones abiertas (→ `/admin/operaciones`, ya filtra a `abierta` por
-  defecto). "Entrenamientos hoy" y "Pabellones utilizados hoy" se derivan
-  de la misma agenda del día que pinta "Hoy en el club" — no son consultas
-  aparte.
+  defecto). "Actividad hoy" y "Pabellones utilizados hoy" se derivan de la
+  misma agenda del día que pinta "Hoy en el club" — no son consultas aparte
+  (`lib/resumen/kpisAgendaHoy.ts`). Bugfix #730: "Actividad hoy" (antes
+  "Entrenamientos hoy", que contaba también partidos y cancelados) suma
+  entrenamientos y partidos no cancelados, con el desglose en el subtítulo
+  ("N entrenamientos · M partidos"); los pabellones son los de actividad de
+  local — propios por `pabellonId` y, en un partido local sincronizado sin
+  cancha, por el `lugar` del proveedor normalizado —; los partidos de
+  visitante no cuentan.
 - "Hoy en el club" (issue #380): agenda del día (entrenamientos, partidos y
   cancelaciones) con CTA final a `/admin/cuadrante`. Issue #615: un partido
   finalizado muestra su resultado en sets (o "—" si no lo hay) y el badge

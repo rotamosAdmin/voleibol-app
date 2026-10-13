@@ -177,6 +177,34 @@ describe('obtenerAgendaHoy', () => {
     expect(entradas.find((e) => e.equipoNombre === nombreVisitante)?.lugar).toBe('Pabellón rival')
   })
 
+  it('el pabellón de un partido solo cuenta de local: lugarLocal sin cancha, pabellonId con ella, nada de visitante (bugfix #730)', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: localSinCancha, nombre: nombreLocalSinCancha } = await crearEquipoDePrueba()
+    const { id: localConCancha, nombre: nombreLocalConCancha } = await crearEquipoDePrueba()
+    const { id: visitante, nombre: nombreVisitante } = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    for (const [equipoId, esLocal, cancha, lugar] of [
+      [localSinCancha, true, null, '  PABELLON KIKE BLANCO  '],
+      [localConCancha, true, canchaId, 'Texto del proveedor'],
+      [visitante, false, canchaId, 'Pabellón rival'],
+    ] as const) {
+      const { data: evento } = await admin
+        .from('eventos')
+        .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: cancha, fecha_hora: construirFechaHora(hoy, '07:10') })
+        .select('id')
+        .single()
+      await admin.from('partidos').insert({ evento_id: evento!.id, es_local: esLocal, lugar, rival: 'Rival' })
+    }
+
+    const { entradas } = await obtenerAgendaHoy(idAdmin)
+
+    expect(entradas.find((e) => e.equipoNombre === nombreLocalSinCancha)).toMatchObject({ pabellonId: null, lugarLocal: 'PABELLON KIKE BLANCO' })
+    expect(entradas.find((e) => e.equipoNombre === nombreLocalConCancha)?.pabellonId).toBeTruthy()
+    expect(entradas.find((e) => e.equipoNombre === nombreLocalConCancha)?.lugarLocal).toBeNull()
+    expect(entradas.find((e) => e.equipoNombre === nombreVisitante)).toMatchObject({ pabellonId: null, lugarLocal: null })
+  })
+
   it('un partido con fecha por confirmar no aparece aunque su fecha de referencia sea hoy (feature #689)', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()

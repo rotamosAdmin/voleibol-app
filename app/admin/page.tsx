@@ -9,6 +9,7 @@ import { obtenerOperacionesPendientes } from '@/lib/resumen/obtenerOperacionesPe
 import { obtenerProximosPartidos } from '@/lib/resumen/obtenerProximosPartidos'
 import { obtenerResumenSemanal } from '@/lib/resumen/obtenerResumenSemanal'
 import { obtenerEquiposActivos } from '@/lib/resumen/obtenerEquiposActivos'
+import { calcularKpisAgendaHoy } from '@/lib/resumen/kpisAgendaHoy'
 import KpiCard from '@/components/ui/KpiCard'
 import ResumenGridPrincipal from '@/components/resumen/ResumenGridPrincipal'
 import BloqueOperacionesPendientes from '@/components/resumen/BloqueOperacionesPendientes'
@@ -52,6 +53,12 @@ function fechaHoyCorta(): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+// Desglose de la tarjeta "Actividad hoy" (bugfix #730): "3 entrenamientos ·
+// 1 partido".
+function subtituloActividad(entrenamientos: number, partidos: number): string {
+  return `${entrenamientos} ${entrenamientos === 1 ? 'entrenamiento' : 'entrenamientos'} · ${partidos} ${partidos === 1 ? 'partido' : 'partidos'}`
+}
+
 /**
  * Resumen de Administración (issue #385, épica #377) — integra los 5
  * bloques construidos de forma aislada en `app/design-system` (issues
@@ -83,16 +90,13 @@ export default async function PaginaResumen() {
     obtenerEquiposActivos(usuarioId ?? undefined),
   ])
 
-  // KPIs "Entrenamientos hoy"/"Pabellones utilizados hoy" (issue #385) se
+  // KPIs "Actividad hoy"/"Pabellones utilizados hoy" (issue #385) se
   // derivan de la misma agenda que ya pinta BloqueHoyEnElClub, en vez de
-  // lanzar consultas propias: mismo total que el badge "N sesiones" de ese
-  // bloque, y mismo criterio "cancelado no cuenta como actividad" que
-  // `obtenerResumenSemanal`/`obtenerProximosPartidos` aplican a lo
-  // cancelado.
-  const entrenamientosHoy = entradas.length
-  const pabellonesUtilizadosHoy = new Set(
-    entradas.filter((e) => e.tipo !== 'cancelado' && e.pabellonId).map((e) => e.pabellonId)
-  ).size
+  // lanzar consultas propias, con el mismo criterio "cancelado no cuenta
+  // como actividad" que `obtenerResumenSemanal`/`obtenerProximosPartidos`.
+  // Bugfix #730: entrenamientos y partidos por separado, y los pabellones
+  // de los partidos locales sincronizados (ver `calcularKpisAgendaHoy`).
+  const kpisHoy = calcularKpisAgendaHoy(entradas)
   const operacionesAbiertas = Object.values(conteo).reduce((suma, n) => suma + n, 0)
 
   return (
@@ -124,15 +128,15 @@ export default async function PaginaResumen() {
         />
         <KpiCard
           icono={<CalendarDays size={20} />}
-          titulo="Entrenamientos hoy"
-          valor={entrenamientosHoy}
-          subtitulo="sesiones programadas"
+          titulo="Actividad hoy"
+          valor={kpisHoy.entrenamientos + kpisHoy.partidos}
+          subtitulo={subtituloActividad(kpisHoy.entrenamientos, kpisHoy.partidos)}
           href="/admin/cuadrante"
         />
         <KpiCard
           icono={<MapPin size={20} />}
           titulo="Pabellones utilizados hoy"
-          valor={pabellonesUtilizadosHoy}
+          valor={kpisHoy.pabellones}
           subtitulo="con actividad del club"
           href="/admin/pabellones"
         />
