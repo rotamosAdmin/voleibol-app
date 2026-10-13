@@ -62,6 +62,20 @@ pandoc compliance/04-plantilla-contrato-encargo.md -o contrato-encargo.pdf
 
 Los PDF son derivados del Markdown y no se versionan (`.gitignore`).
 
+## Qué se repite por club
+
+Al dar de alta un club nuevo (`docs/INSTALACION_CLUB.md`, paso 10):
+
+| Documento | Por club | Qué hacer |
+|-----------|----------|-----------|
+| 01 Registro del responsable | Sí | Generarlo con los datos del club y entregárselo |
+| 02 Registro del encargado | Una fila | Añadir el club a la tabla de responsables, con la fecha del contrato |
+| 03 Política de privacidad | Sí, automática | La publica `npm run club:instalar` (versión 1) con los datos del responsable |
+| 04 Contrato de encargo | Sí | Firmarlo con el club antes de meter datos reales; guardarlo fuera del repositorio |
+| 05 Proveedores | No | Los DPA son por cuenta de proveedor. Solo comprobar que el proyecto Supabase nuevo está en la UE |
+| 06-09 Riesgos y procedimientos | No | Comunes a todos los clubes |
+| 10 Confidencialidad | No | Por persona con acceso a los datos, no por club |
+
 ## Documentos firmados: fuera del repositorio
 
 Los documentos firmados (contrato de encargo, compromisos de

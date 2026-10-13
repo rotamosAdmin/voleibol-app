@@ -1,0 +1,306 @@
+# Instalar un club nuevo
+
+Procedimiento completo y repetible para dar de alta un club nuevo **en
+local** (feature #787, análisis #777), y rutina para mantener todos los
+clubes al día. Cada club es un proyecto Supabase propio: la app es monoclub.
+
+Fuera de alcance: el despliegue (Vercel, crons, `APP_URL` y credenciales de
+Google por club) queda para la tarea "Desplegar la aplicación en
+producción" de `docs/TODO.md`.
+
+Los detalles técnicos de cada comando están en `docs/CI.md`
+§"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
+
+> **Claude Code no ejecuta ninguno de estos comandos** contra ningún club
+> (`esquema:club`, `migrate:club`, `club:instalar`, SQL Editor…): los
+> ejecuta el usuario. Ver "Ejecución de SQL y migraciones" en `CLAUDE.md`.
+
+En los ejemplos, `<club>` es el nombre corto del entorno (minúsculas,
+números y guiones: `dragons`) y `<ref>` el id del proyecto Supabase.
+
+**Requisitos:** el repositorio con `npm install` hecho. No hace falta
+Docker ni el CLI global de Supabase: los scripts usan el de
+`node_modules`.
+
+---
+
+## 1. Crear el proyecto en Supabase
+
+1. En la organización de Supabase de la encargada del tratamiento, "New
+   project". Las cuentas de los proveedores están a su nombre
+   (`compliance/README.md`, "Papeles en el tratamiento").
+2. **Región en la UE**, la misma que el resto (`eu-west-1`, Irlanda), por
+   RGPD: `compliance/05-proveedores-subencargados.md`.
+3. Contraseña de la base: generarla y guardarla aparte. Es la del usuario
+   `postgres` (dueño) y solo se usa para migrar.
+
+## 2. Dónde sacar cada valor
+
+| Valor | Dónde |
+|-------|-------|
+| `<ref>` | Project Settings → General → Project ID (es el subdominio de todas las URLs) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API: `https://<ref>.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API Keys → `service_role` (secreta) |
+| `DATABASE_URL` | Botón **«Connect»** → **Session pooler** (`postgres.<ref>@aws-1-<region>.pooler.supabase.com:5432`), con la contraseña de la base del paso 1 |
+
+Usar siempre el **Session pooler**, nunca la "Direct connection"
+(`db.<ref>.supabase.co`): esa solo tiene DNS IPv6 y falla con `ENOTFOUND`
+en redes sin salida IPv6. Tampoco el pooler de transacciones (puerto 6543):
+no sirve para migrar.
+
+## 3. Crear `.env.local.<club>`
+
+Copiar `.env.club.example` como `.env.local.<club>` y rellenarlo. La
+plantilla explica cada variable. Este fichero nunca se versiona.
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `DATABASE_URL`:
+  los del paso 2.
+- `DATABASE_URL_APP`: **dejarla vacía** por ahora. El rol `app_voleibol`
+  no existe hasta aplicar las migraciones (paso 5).
+- SMTP: los datos del proveedor de email del club (hoy Brevo). Sin ellos
+  la app arranca, pero no envía invitaciones ni enlaces de recuperación.
+- Google (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`): opcional. Las
+  credenciales de desarrollo solo cubren `localhost`.
+- Federaciones: dejar las URLs de la plantilla. El id del club en cada
+  federación no va aquí, va en la temporada (paso 8).
+
+Las tres URLs (`NEXT_PUBLIC_SUPABASE_URL`, `DATABASE_URL` y
+`DATABASE_URL_APP`) deben ser del mismo `<ref>`: si no, todos los comandos
+abortan antes de conectar.
+
+## 4. Montar el esquema en la base vacía
+
+Siempre primero con `--dry-run`, que no aplica nada:
+
+```
+npm run esquema:club -- <club> --dry-run
+npm run esquema:club -- <club>
+```
+
+Comprobar en la cabecera que muestra que el club y el proyecto (`<ref>`)
+son los esperados. `esquema:club` se niega si la base ya tiene tablas en
+`public`; para ponerla al día se usa `migrate:club` (paso 11). Qué hace por
+dentro: `docs/CI.md` §"La migración baseline en una base nueva".
+
+Al terminar, la base tiene un club genérico ("Club nuevo", sin
+responsable del tratamiento ni política: techdebt #784), la temporada
+`2026/2027` activa (sin organizadores marcados), los organizadores
+disponibles (FMVB, RFEVB y Manual) y los buckets de Storage que usa la app
+(`club`, `escudos`, `incidencias`). También crea `personas`, vacío y sin
+uso desde la feature #574: se puede borrar desde el dashboard.
+
+## 5. Roles de la base y Data API
+
+Las migraciones crean los roles `app_voleibol` (la app) y `web_publica`
+(la web pública) **sin login ni contraseña**: nunca van en una migración.
+
+1. En el **SQL Editor** del proyecto:
+
+   ```sql
+   ALTER ROLE app_voleibol WITH LOGIN PASSWORD '<secreta>';
+   ```
+
+   Contraseña **solo alfanumérica** (o codificada con `encodeURIComponent`
+   al ponerla en la URL): `@`, `:`, `/`, `#`, `?` o `%` rompen la URL de
+   conexión.
+2. En `.env.local.<club>`, `DATABASE_URL_APP` = la misma URL del pooler de
+   `DATABASE_URL`, cambiando el usuario por `app_voleibol.<ref>` y la
+   contraseña por la nueva:
+
+   ```
+   DATABASE_URL_APP=postgresql://app_voleibol.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres
+   ```
+
+   Nunca con el usuario `postgres`: la app iría sin RLS y `dev:club`
+   aborta.
+3. Solo si el club va a tener web pública (paso 9): lo mismo con
+   `web_publica` (`ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`).
+4. **Desactivar la Data API** (Project Settings → Data API): la app no usa
+   PostgREST.
+
+Detalles: `docs/CI.md` §"Rol de la aplicación `app_voleibol`" y §"Rol de la
+web pública `web_publica`".
+
+## 6. Instalar el club
+
+```
+npm run club:instalar -- <club>
+```
+
+1. Muestra el proyecto de destino: confirmar solo si es el correcto.
+2. Pide el nombre del club y el nombre corto, los datos del responsable
+   del tratamiento (razón social, CIF, domicilio, email de protección de
+   datos y, si lo hay, DPD) y el primer administrador (nombre, apellidos y
+   email opcional).
+3. Muestra el resumen y la **política de privacidad tal como se
+   publicará**. Revisarla bien antes de confirmar: es la versión 1 y no se
+   puede modificar (`textos_legales` es inmutable).
+4. Muestra **una sola vez** el usuario y la contraseña temporal del
+   administrador. Copiarlos.
+
+Se niega si quedan migraciones pendientes o si el club ya está en uso (ya
+tiene administrador o política publicada). Detalles: `docs/CI.md`
+§"Instalar un club nuevo".
+
+## 7. Arrancar y primer acceso
+
+```
+npm run dev:club -- <club>
+```
+
+1. Abrir `http://localhost:3000` y entrar con el usuario y la contraseña
+   temporal del paso 6.
+2. La app obliga a cambiar la contraseña (`/cambiar-contrasena-inicial`).
+3. Si el administrador tiene email y el SMTP está configurado: Ajustes ›
+   Administrador permite confirmar el correo y, desde ahí, recuperar la
+   contraseña por email.
+
+## 8. Configuración dentro de la app
+
+Todo desde la cuenta del administrador.
+
+1. **Ajustes › Identidad**: datos del club, escudo e imagen del login.
+2. **Ajustes › Apariencia**: paleta de colores (o dejar la de por defecto).
+3. **Ajustes › General**: duración por defecto de los entrenamientos.
+   Atajo: "Importar configuración" (pie de Identidad) carga el fichero que
+   genera "Exportar configuración" en otro club (identidad, imágenes,
+   paleta y duración). Revisar el modal de cambios antes de confirmar:
+   también trae el nombre del club de origen.
+4. **Temporadas**: revisar la temporada activa (nombre y fechas) o crear la
+   que toque y activarla.
+5. **Organizadores** (misma pantalla, «Editar»): marcar los que use el club
+   y meter sus datos al marcarlos: FMVB, el id del club; RFEVB, el id del
+   club y los ids de grupo (feature #750). Sin organizador marcado no se
+   pueden dar de alta competiciones de esa federación.
+6. **Pabellones**: alta de los pabellones y canchas del club (la dirección
+   se puede importar desde la federación).
+7. **Equipos** de la temporada, competiciones, horarios y personas (alta
+   una a una o "Importar CSV" en Personas).
+
+## 9. Opcional: web pública
+
+Web estática de partidos y clasificación del club, sin usuario, en
+`https://rotamos.github.io/<slug>/`. La publica el workflow «Publicar web
+pública» para todos los clubes a la vez, leyendo cada base con el rol
+`web_publica`. El repositorio `Rotamos/rotamos.github.io` y su clave de
+despliegue (`WEB_PUBLICA_DEPLOY_KEY`) son comunes: no se tocan por club.
+
+1. **Contenido**: la web muestra los partidos y clasificaciones de los
+   equipos de la temporada activa, así que antes tiene que estar hecho el
+   paso 8 (organizadores, equipos y competiciones), o saldrá vacía.
+2. **Rol**: `web_publica` con contraseña alfanumérica (paso 5.3).
+3. **Slug**: el tramo de la URL (`rotamos.github.io/<slug>/`). Minúsculas,
+   números y guiones, p. ej. `cv-dragons`. No cambiarlo después: cambiaría
+   la URL que el club haya difundido.
+4. **Secreto `WEB_PUBLICA_CLUBES`** (`voleibol-app` → Settings → Secrets
+   and variables → Actions → «Update secret»). Es un array JSON con
+   **todos** los clubes publicados. GitHub no deja leer un secreto, solo
+   reescribirlo: hay que pegar el array completo, con las entradas que ya
+   había (las de Collado Villalba incluidas) más la nueva. Un club que
+   falte deja de publicarse. Guardar el valor completo fuera del
+   repositorio (gestor de contraseñas) para la próxima vez.
+
+   ```json
+   [
+     {"slug": "cv-collado-villalba", "databaseUrl": "<la que ya había>"},
+     {"slug": "<slug>", "databaseUrl": "postgresql://web_publica.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres"}
+   ]
+   ```
+
+   `databaseUrl`: el mismo pooler en modo sesión (puerto 5432) que
+   `DATABASE_URL`, con el usuario `web_publica.<ref>`.
+5. **Primera publicación**: GitHub → Actions → «Publicar web pública» →
+   «Run workflow», **marcando «estructura»**. La página de un club nuevo
+   es estructura, no solo datos: las ejecuciones programadas solo
+   recompilan la estructura si cambia el código, así que sin esto el club
+   no tendría página.
+6. **Comprobar**: que el workflow acaba en verde y que
+   `https://rotamos.github.io/<slug>/` muestra el nombre, el escudo y los
+   colores del club y sus partidos (GitHub Pages tarda un par de minutos
+   en servir lo nuevo). Los demás clubes deben seguir publicados.
+
+A partir de ahí se actualiza sola: cada hora de sábado y domingo y cada 12
+horas el resto de la semana. Detalles: `docs/CI.md` §"Web pública de
+partidos".
+
+## 10. Compliance del club
+
+Qué se repite por club (`compliance/README.md`, "Qué se repite por club"):
+
+- **Política de privacidad** (03): la publica `club:instalar` con los datos
+  del paso 6. Nada que hacer a mano.
+- **Registro de actividades del responsable** (01): uno por club, generado
+  desde la plantilla con sus datos. Se le entrega al club.
+- **Contrato de encargo** (04): uno por club, firmado por el club y la
+  encargada antes de meter datos reales. Firmado, se guarda **fuera del
+  repositorio**.
+- **Registro del encargado** (02): una fila más en la tabla de clubes, con
+  la fecha del contrato.
+- **Proveedores** (05): los DPA son por cuenta de proveedor, no por club;
+  un proyecto nuevo en la misma organización de Supabase no exige otro. Sí
+  hay que revisar la región (paso 1).
+- **Confidencialidad** (10): por persona con acceso a los datos, no por
+  club.
+
+## 11. Rutina para cada migración nueva
+
+Cada migración se aplica club a club. Orden:
+
+1. **Local** (`npm run migrate:club -- desa`, o el club que apunte a
+   `127.0.0.1`) y tests en verde.
+2. **Ver dónde falta**, sin tocar nada:
+
+   ```
+   npm run migrate:clubes -- --dry-run
+   ```
+
+3. **Club a club**, siempre con `--dry-run` primero, empezando por los de
+   prueba (p. ej. Dragons) y acabando por los que tienen datos reales
+   (Collado Villalba):
+
+   ```
+   npm run migrate:club -- <club> --dry-run
+   npm run migrate:club -- <club>
+   ```
+
+4. Si la migración crea un rol o algo que no puede ir en ella (una
+   contraseña), repetir el paso manual en cada club.
+
+Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
+
+---
+
+## Lista de comprobación final
+
+- [ ] `npm run migrate:club -- <club> --dry-run` no muestra nada pendiente.
+- [ ] Login con el administrador y cambio de contraseña hechos.
+- [ ] La cabecera muestra el nombre (y el escudo) del club nuevo.
+- [ ] `/privacidad` muestra la política del club, con su razón social y CIF.
+- [ ] Ninguna referencia a Collado Villalba: cabecera, login, pestaña del
+      navegador («<club> · Rotamos»), política y Ajustes.
+- [ ] Ajustes › Identidad, «Versión de la aplicación»: la última migración
+      coincide con la de local.
+- [ ] Storage del proyecto: existen los buckets `club`, `escudos` e
+      `incidencias`.
+- [ ] Data API desactivada.
+- [ ] Temporada activa con los organizadores del club marcados y sin
+      «Faltan datos».
+
+## Problemas frecuentes
+
+| Síntoma | Causa | Solución |
+|---------|-------|----------|
+| `ENOTFOUND db.<ref>.supabase.co` | Conexión directa (solo IPv6) | Usar la URL del **Session pooler** (paso 2) |
+| `ENOTFOUND …pooler.supabase.com` | Fallo de red o DNS puntual | Reintentar; revisar la red y la URL |
+| El comando aborta: URLs de proyectos distintos | Alguna URL copiada de otro club (típico: `DATABASE_URL_APP`) | Las tres con el mismo `<ref>` (paso 3) |
+| `dev:club` aborta: `DATABASE_URL_APP` con `postgres` | Se usó el usuario dueño | Usuario `app_voleibol.<ref>` (paso 5) |
+| `password authentication failed for user "app_voleibol"` | Falta el `ALTER ROLE`, o la contraseña no coincide | Repetir el paso 5.1 y copiar la misma contraseña |
+| Error al interpretar la URL de conexión | Contraseña con `@`, `:`, `/`, `#`, `?` o `%` | Contraseña alfanumérica o codificada (paso 5) |
+| `esquema:club` se niega: la base tiene tablas | No es una base vacía | `migrate:club` para ponerla al día |
+| `club:instalar` se niega: migraciones pendientes | Falta aplicar alguna | `npm run migrate:club -- <club>` y repetir |
+| `club:instalar` se niega: club en uso | Ya tiene administrador o política | Ya está instalado: entrar con ese administrador |
+| La web pública del club nuevo da 404 | Se publicó sin «estructura» | Relanzar el workflow marcando «estructura» (paso 9.5) |
+| Otro club ha desaparecido de la web pública | `WEB_PUBLICA_CLUBES` reescrito sin su entrada | Volver a pegar el array completo (paso 9.4) |
+| El workflow falla al leer la base del club | `web_publica` sin contraseña, o `databaseUrl` mal formada | Paso 5.3 y la URL del pooler con `web_publica.<ref>` |
+| No llegan los emails | SMTP sin configurar en `.env.local.<club>` | Rellenar el bloque de email (paso 3) |
+| El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver la tarea de despliegue en `docs/TODO.md` |

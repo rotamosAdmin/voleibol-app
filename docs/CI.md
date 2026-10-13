@@ -10,6 +10,10 @@ Cada club es un proyecto Supabase propio (la app es monoclub), así que cada
 migración se aplica club a club. La base local de los tests es la de
 `.env.test` (`127.0.0.1:54322`).
 
+Procedimiento paso a paso para dar de alta un club nuevo y rutina de cada
+migración en todos los clubes: `docs/INSTALACION_CLUB.md` (feature #787).
+Esta sección explica qué hace cada comando por dentro.
+
 ### Un entorno por club (feature #785)
 
 Las variables de cada club van en `.env.local.<club>` (minúsculas, números y
@@ -267,7 +271,8 @@ cada entorno (lo ejecuta el usuario, no Claude Code):
   `.env.local.<club>` y, al desplegar, en Vercel) con la URL del pooler
   cambiando el usuario por `app_voleibol.<ref-del-proyecto>` y la
   contraseña nueva — nunca el usuario `postgres`: `dev:club` aborta. Desactivar la Data API (Project Settings → Data API): la
-  app no usa PostgREST.
+  app no usa PostgREST. En un club nuevo es el paso 5 de
+  `docs/INSTALACION_CLUB.md`.
 
 En local la Data API sigue activa: los tests siembran con el cliente
 `service_role` (`admin.from(...)`).
