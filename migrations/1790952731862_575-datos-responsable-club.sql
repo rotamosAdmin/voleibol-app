@@ -16,16 +16,10 @@ ALTER TABLE "public"."clubes"
   ADD COLUMN "email_proteccion_datos" "text",
   ADD COLUMN "dpd_contacto" "text";
 
--- Club piloto (único club hoy, sembrado por la migración de la techdebt
--- #240). El email de protección de datos es provisional (ver docs/TODO.md);
--- sin DPD por ahora.
-UPDATE "public"."clubes"
-SET
-  "razon_social" = 'Club Voleibol Collado Villalba',
-  "cif" = 'G80696065',
-  "domicilio" = 'Calle las Águedas, 295, 28400 Collado Villalba, Madrid',
-  "email_proteccion_datos" = 'oruizmo@gmail.com'
-WHERE "nombre" = 'Club Voleibol Collado Villalba';
+-- Techdebt #784: esta migración ya no rellena los datos del club piloto
+-- (los tiene su base desde que se aplicó); en una base nueva quedan vacíos
+-- hasta la instalación del club. La base de los tests los recibe de
+-- tests/setup/clubPiloto.ts.
 
 -- Down Migration
 

@@ -2,8 +2,15 @@
 
 -- Techdebt #240 (Fase 0 del análisis funcional #239): introduce Club como
 -- entidad raíz del modelo de datos. No es multi-tenant real todavía — sigue
--- existiendo un único club (Collado Villalba), sembrado en esta misma
--- migración — y no cambia ningún comportamiento visible de la aplicación.
+-- existiendo un único club, sembrado en esta misma migración — y no cambia
+-- ningún comportamiento visible de la aplicación.
+--
+-- Techdebt #784: el club sembrado es genérico ("Club nuevo"), no el club
+-- piloto. Cada club es una base de datos propia (instalación monoclub), así
+-- que lo que siembra esta migración es lo que ve cualquier club nuevo; sus
+-- datos los pone después la instalación. La fila tiene que existir: las
+-- migraciones posteriores siembran con DEFAULT club_unico_id(). Las bases ya
+-- migradas (Producción del piloto, local) conservan su fila.
 -- El resto de tablas (canchas, horarios_planificados, sesiones, partidos,
 -- incidencias, historiales) heredan el club transitivamente a través de
 -- perfiles/equipos/pabellones, sin duplicar la FK.
@@ -17,7 +24,7 @@ CREATE TABLE "public"."clubes" (
 
 ALTER TABLE "public"."clubes" OWNER TO "postgres";
 
-INSERT INTO "public"."clubes" ("nombre") VALUES ('Club Voleibol Collado Villalba');
+INSERT INTO "public"."clubes" ("nombre") VALUES ('Club nuevo');
 
 -- Mientras solo exista un club, cualquier INSERT en perfiles/equipos/
 -- pabellones que no indique club_id lo recibe automáticamente de aquí —

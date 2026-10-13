@@ -34,14 +34,17 @@ async function insertarVersion(client: PoolClient, version: number, vigenteDesde
   )
 }
 
-describe('textos_legales — versión vigente sembrada', () => {
+// Techdebt #784: en la base local, la versión 3 sembrada por la migración
+// 733-politica-privacidad-v3; en la de CI (nueva, migraciones sin datos del
+// club piloto), la versión 1 que publica tests/setup/clubPiloto.ts con la
+// misma plantilla. El contenido es el mismo en las dos.
+describe('textos_legales — versión vigente del club piloto', () => {
   it('el club piloto tiene publicada la política, rellena con sus datos y sin marcadores', async () => {
     const texto = await obtenerTextoLegalVigente('privacidad')
 
     expect(texto).not.toBeNull()
-    // Versión 3 (feature #733, migración 733-politica-privacidad-v3): la de
-    // la 2 (#675) más el nombre de la aplicación en el §1.
-    expect(texto!.version).toBe(3)
+    // Texto de la versión 3 (feature #733): el de la 2 (#675) más el nombre
+    // de la aplicación en el §1.
     expect(texto!.contenido).toContain('confirmación de un cambio de email de la cuenta')
     expect(texto!.contenido).toContain('La aplicación, **Rotamos**, la desarrolla y mantiene')
     expect(texto!.contenido).toMatch(/^## Información básica sobre protección de datos/)
@@ -59,9 +62,11 @@ describe('textos_legales — versión vigente sembrada', () => {
     expect(texto!.contenido).not.toContain('Delegado de protección de datos')
   })
 
-  it('sin retornos de carro: se sembró desde una migración con saltos LF, como Producción', async () => {
+  it('sin retornos de carro: con saltos LF, como Producción', async () => {
     // Techdebt #664: una copia de trabajo de Windows con CRLF sembraba `\r\n`
-    // (docs/CI.md, "Saltos de línea en las migraciones").
+    // (docs/CI.md, "Saltos de línea en las migraciones"). Desde la #784
+    // también vale para la que publica la base de los tests desde la
+    // plantilla .md.
     const texto = await obtenerTextoLegalVigente('privacidad')
 
     expect(texto!.contenido).not.toContain('\r')

@@ -97,6 +97,26 @@ de datos local reproduciendo solo `supabase/migrations/*` (congelado en la
 techdebt #157) — después de usarlo hay que ejecutar `npm run migrate` para
 volver a aplicar cualquier migración de `migrations/` posterior a esa fecha.
 
+### Una base nueva arranca con un club genérico (techdebt #784)
+
+Cada club es una base de datos propia (la app es monoclub), así que lo que
+siembran las migraciones es lo que ve cualquier club nuevo. Desde la #784
+no siembran nada del club piloto: la fila de `clubes` se llama "Club nuevo",
+sin datos del responsable del tratamiento, sin escudo ni imagen de login,
+y por tanto sin política de privacidad publicada (las migraciones de
+`textos_legales` solo publican para clubes con el responsable completo).
+Los datos de cada club los pone su instalación (análisis #777).
+
+Las bases migradas antes (Producción del club piloto y la local) no
+cambian: `node-pg-migrate` solo comprueba el nombre y el orden de las
+migraciones ya ejecutadas, no su contenido, y no las vuelve a ejecutar.
+
+La base de los tests sí cuenta con los datos del club piloto: el
+`globalSetup` de vitest (`tests/setup/clubPiloto.ts`) rellena el
+responsable y publica la política desde
+`compliance/03-plantilla-politica-privacidad.md` si faltan — en CI,
+siempre; en local, nunca (ya los tiene). Ver `docs/TESTING.md`.
+
 ### Saltos de línea en las migraciones (techdebt #664)
 
 `node-pg-migrate` lee cada `.sql` tal cual está en disco. Con
@@ -285,11 +305,15 @@ Ahora:
   verde, artefacto caducado —se guarda 5 días, el máximo de los ajustes
   del repo— o borrado por `limpiar-actions.yml`, error de la API),
   también ejecuta la suite completa.
-- **Solo documentación** (`paths-ignore`: `docs/**`, `compliance/**`,
-  `public/Mocks/**`, `**/*.md`): ni el PR ni `main` lanzan la suite.
-  Ningún test ni la app leen esos ficheros en ejecución. Si algún día la
-  app o un test empieza a leer un `.md`, hay que sacarlo de la lista.
+- **Solo documentación** (`docs/**`, `compliance/**`, `public/Mocks/**`,
+  `**/*.md`): ni el PR ni `main` lanzan la suite. Ningún test ni la app
+  leen esos ficheros en ejecución. Si algún día la app o un test empieza a
+  leer un `.md`, hay que sacarlo de la lista.
   `compliance/**` se cuenta desde la raíz: no incluye `lib/compliance/`.
+  Excepción (techdebt #784): `compliance/03-plantilla-politica-privacidad.md`
+  sí lanza la suite, porque la base de los tests publica la política del
+  club piloto desde ella. Por eso el filtro es `paths` con exclusiones
+  (`!`, decide el último patrón que coincide) y no `paths-ignore`.
 
 Que el árbol del squash sea el mismo que el del commit de merge probado se
 comprobó con los 5 últimos PR antes de la #734 (`git merge-tree

@@ -23,8 +23,11 @@ ALTER TABLE "public"."clubes"
 
 -- Valores iniciales sin pisar nada: el nombre corto sale de la misma regla
 -- que aplicaba hasta ahora lib/partirNombreClub.ts (las 2 primeras palabras
--- son el genérico, el resto el nombre propio), y las imágenes apuntan a las
--- que ya sirve public/ — así la app se ve igual que antes de la migración.
+-- son el genérico, el resto el nombre propio).
+--
+-- Techdebt #784: las imágenes quedan vacías (`NULL` = sin imagen: escudo
+-- `Shield` y login con fondo `bg-club`). Antes apuntaban a /escudo.png y
+-- /login-hero.png de public/, que son del club piloto; su base las conserva.
 UPDATE "public"."clubes" c
    SET "nombre_corto" = CASE
          WHEN array_length(p.palabras, 1) <= 2 THEN btrim(c."nombre")
@@ -32,9 +35,6 @@ UPDATE "public"."clubes" c
        END
   FROM (SELECT "id", regexp_split_to_array(btrim("nombre"), '\s+') AS palabras FROM "public"."clubes") p
  WHERE p."id" = c."id";
-
-UPDATE "public"."clubes" SET "escudo_url" = '/escudo.png' WHERE "escudo_url" IS NULL;
-UPDATE "public"."clubes" SET "login_imagen_url" = '/login-hero.png';
 
 ALTER TABLE "public"."clubes" ALTER COLUMN "nombre_corto" SET NOT NULL;
 

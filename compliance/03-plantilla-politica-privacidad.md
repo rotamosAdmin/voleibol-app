@@ -21,6 +21,12 @@
 >   de acuse (#578).
 > - **Segunda capa**: el resto, en la página de privacidad.
 > - Si `{{dpd_contacto}}` está vacío, se omite la línea del DPD.
+> - La base de los tests sí lee este fichero (techdebt #784,
+>   `lib/compliance/plantillaPoliticaPrivacidad.ts`): publica con él la
+>   política del club piloto, que una base nueva ya no recibe de las
+>   migraciones. Un test comprueba que, rellena con los datos del club,
+>   coincide con la versión vigente sembrada — al cambiar el texto, hay que
+>   publicar la versión nueva en la misma rama.
 > - Cada cambio de texto, **o de los datos del club que lleva dentro**, es
 >   una **versión nueva** en `textos_legales` (migración nueva con el texto
 >   completo; la tabla rechaza UPDATE y DELETE) y obliga a volver a pedir
