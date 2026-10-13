@@ -188,6 +188,13 @@ export interface CompetitionProvider {
    * feature #751).
    */
   readonly camposConfiguracion?: readonly CampoConfiguracionOrganizador[]
+  /**
+   * Logo del organizador (feature #762): ruta en `public/organizadores/`. Es
+   * de la federación y el mismo para todos los clubes, así que viaja con el
+   * código, no en la base de datos ni editable. Sin él (Manual, CSV), el
+   * bloque «Organizadores» de Temporadas pinta el icono genérico.
+   */
+  readonly escudoOrganizador?: string
 
   listCompetitions(temporadaExterna: string): Promise<CompeticionCatalogoDTO[]>
   getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]>

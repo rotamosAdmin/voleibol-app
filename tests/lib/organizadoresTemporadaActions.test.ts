@@ -174,7 +174,12 @@ describe('organizadores de la temporada (feature #750)', () => {
     expect(propuesta.ok).toBe(true)
     if (!propuesta.ok) return
     expect(propuesta.catalogo.map((o) => o.code)).toEqual(expect.arrayContaining(['fmvb', 'rfevb', 'manual']))
-    expect(propuesta.catalogo.find((o) => o.code === 'fmvb')).toMatchObject({ nombre: 'FMVB', descripcion: 'Federación Madrileña de Voleibol' })
+    expect(propuesta.catalogo.find((o) => o.code === 'fmvb')).toMatchObject({
+      nombre: 'FMVB',
+      descripcion: 'Federación Madrileña de Voleibol',
+      escudoUrl: '/organizadores/fmvb.png',
+    })
+    expect(propuesta.catalogo.find((o) => o.code === 'manual')?.escudoUrl).toBeNull()
     expect(propuesta.catalogo.find((o) => o.code === 'rfevb')?.campos.map((c) => c.clave)).toEqual(['clubId', 'gruposIds'])
     expect(propuesta.catalogo.find((o) => o.code === 'manual')?.campos).toEqual([])
     expect(propuesta.propuesta).toEqual(

@@ -282,6 +282,7 @@ export class FMVBAdapter implements CompetitionProvider {
   // construirse. Sin contexto (exploración del catálogo, campos de la
   // pantalla de Temporadas) solo fallan los métodos que piden el id del club.
   readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [CAMPO_CLUB_ID]
+  readonly escudoOrganizador = '/organizadores/fmvb.png'
 
   constructor(private readonly contexto?: ContextoOrganizador) {}
 

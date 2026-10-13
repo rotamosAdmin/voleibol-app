@@ -42,6 +42,12 @@ export function camposConfiguracionDelAdaptador(adaptador: string): CampoConfigu
   return [...(construirAdaptador(adaptador).camposConfiguracion ?? [])]
 }
 
+/** Logo que declara el adaptador (feature #762), o `null` — mismo criterio que `camposConfiguracionDelAdaptador`. */
+export function escudoOrganizadorDelAdaptador(adaptador: string): string | null {
+  if (adaptador !== 'manual' && adaptador !== 'fmvb' && adaptador !== 'rfevb') return null
+  return construirAdaptador(adaptador).escudoOrganizador ?? null
+}
+
 /**
  * Resuelve la función de escudo del proveedor a partir de
  * `proveedores_competicion.code` (issue #505, generaliza `/api/escudos/[clubIdExterno]`

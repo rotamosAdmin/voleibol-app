@@ -66,6 +66,7 @@ const COMPETICION_MANUAL: CompeticionRow = {
   proveedorId: PROVEEDOR_MANUAL.id,
   proveedorNombre: PROVEEDOR_MANUAL.nombre,
   proveedorCode: PROVEEDOR_MANUAL.code,
+  proveedorEscudo: null,
   categoria: 'Infantil',
   genero: 'Femenino',
   division: null,

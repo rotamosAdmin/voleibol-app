@@ -281,6 +281,7 @@ export class RFEVBAdapter implements CompetitionProvider {
   // Feature #750: datos del club por temporada; feature #751: los recibe al
   // construirse, igual que FMVBAdapter.
   readonly camposConfiguracion: readonly CampoConfiguracionOrganizador[] = [CAMPO_CLUB_ID, CAMPO_GRUPOS_IDS]
+  readonly escudoOrganizador = '/organizadores/rfevb.png'
 
   constructor(private readonly contexto?: ContextoOrganizador) {}
 

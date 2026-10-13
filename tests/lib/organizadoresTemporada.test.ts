@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   faltanDatosOrganizador,
@@ -6,7 +8,7 @@ import {
   textosDeConfiguracion,
   validarConfiguracionOrganizador,
 } from '@/lib/temporadas/organizadoresTemporada'
-import { camposConfiguracionDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { camposConfiguracionDelAdaptador, escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { CampoConfiguracionOrganizador } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 const CAMPOS: CampoConfiguracionOrganizador[] = [
@@ -25,6 +27,19 @@ describe('camposConfiguracionDelAdaptador (feature #750)', () => {
     expect(camposConfiguracionDelAdaptador('manual')).toEqual([])
     expect(camposConfiguracionDelAdaptador('csv')).toEqual([])
     expect(camposConfiguracionDelAdaptador('inventado')).toEqual([])
+  })
+})
+
+describe('escudoOrganizadorDelAdaptador (feature #762)', () => {
+  it('FMVB y RFEVB declaran su logo, que existe en public/; manual y csv ninguno', () => {
+    for (const adaptador of ['fmvb', 'rfevb']) {
+      const escudo = escudoOrganizadorDelAdaptador(adaptador)
+      expect(escudo).toBe(`/organizadores/${adaptador}.png`)
+      expect(existsSync(path.join(process.cwd(), 'public', escudo!))).toBe(true)
+    }
+    expect(escudoOrganizadorDelAdaptador('manual')).toBeNull()
+    expect(escudoOrganizadorDelAdaptador('csv')).toBeNull()
+    expect(escudoOrganizadorDelAdaptador('inventado')).toBeNull()
   })
 })
 

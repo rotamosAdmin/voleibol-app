@@ -16,7 +16,8 @@ import ModalDatosOrganizador from './ModalDatosOrganizador'
 /**
  * Bloque «Organizadores» (feature #750, mockup
  * `public/Mocks/seasons/Temporadas_Desktop.png`): todos los proveedores
- * activos con nombre, descripción, icono genérico y casilla, y la nota al
+ * activos con nombre, descripción, logo (feature #762; icono genérico sin
+ * él) y casilla, y la nota al
  * pie. Controlado: sin `onCambiar`, solo lectura (fuera de «Editar» o con la
  * temporada cerrada). Al marcar uno que pide datos del club se piden en
  * `ModalDatosOrganizador`; si se cancela, queda sin marcar. Uno con
@@ -82,9 +83,14 @@ export default function SelectorOrganizadores({
           return (
             <li key={organizador.proveedorId} className="flex flex-col gap-2 px-3 py-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-                  <Landmark size={18} strokeWidth={1.75} />
-                </span>
+                {organizador.escudoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- logo estático de public/organizadores/
+                  <img src={organizador.escudoUrl} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                ) : (
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+                    <Landmark size={18} strokeWidth={1.75} />
+                  </span>
+                )}
                 <label htmlFor={idCasilla} className="min-w-0 flex-1 cursor-pointer">
                   <span className="block font-body text-sm font-semibold text-ink">{organizador.nombre}</span>
                   {organizador.descripcion && (

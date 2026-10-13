@@ -31,6 +31,7 @@ function competicion(id: string, datos: Partial<CompeticionRow> = {}): Competici
     proveedorId: 'prov-fmvb',
     proveedorNombre: 'FMVB',
     proveedorCode: 'fmvb',
+    proveedorEscudo: '/organizadores/fmvb.png',
     externalId: `ext-${id}`,
     categoria: null,
     genero: null,
@@ -156,6 +157,15 @@ describe('BloqueCompeticionesTemporada (feature #754)', () => {
 
     expect(sincronizarTemporadaAction).toHaveBeenCalledWith('t1')
     expect(await screen.findByRole('status')).toHaveTextContent('3 competiciones revisadas, 1 con error.')
+  })
+
+  it('cada competición lleva el logo de su organizador; sin él, la copa (feature #762)', () => {
+    renderBloque([competicion('a'), competicion('b', { proveedorCode: 'manual', proveedorId: 'prov-manual', proveedorEscudo: null })])
+
+    const [conLogo, sinLogo] = screen.getAllByRole('listitem')
+    expect(conLogo.querySelector('img')).toHaveAttribute('src', '/organizadores/fmvb.png')
+    expect(sinLogo.querySelector('img')).toBeNull()
+    expect(sinLogo.querySelector('svg.lucide-trophy')).not.toBeNull()
   })
 
   it('sin RefreshCw para competiciones manuales ni en una temporada cerrada', () => {
