@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
+import { escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { competicionTerminada, type Modalidad, type SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
 
@@ -21,6 +22,8 @@ export type CompeticionRow = {
   proveedorId: string
   proveedorNombre: string
   proveedorCode: string
+  /** Feature #762: logo que declara el adaptador del organizador; `null` (Manual, CSV) = icono genérico. */
+  proveedorEscudo: string | null
   /** Id de la competición en el organizador; sintético (`manual-…`) en las manuales, que así nunca se agrupan. */
   externalId: string
   categoria: string | null
@@ -88,6 +91,7 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     proveedor_id: string
     proveedor_nombre: string
     proveedor_code: string
+    proveedor_adaptador: string
     external_id: string
     categoria: string | null
     genero: string | null
@@ -106,7 +110,8 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
   }>(
     `select
        c.id, c.equipo_id, eq.nombre as equipo_nombre,
-       c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code, c.external_id,
+       c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code,
+       pc.adaptador as proveedor_adaptador, c.external_id,
        c.categoria, c.genero, c.division, c.grupo, c.nombre, c.tipo_competicion,
        c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error, c.created_at,
        c.modalidad, c.sets_por_partido, c.fecha_fin,
@@ -125,6 +130,7 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     proveedorId: c.proveedor_id,
     proveedorNombre: c.proveedor_nombre,
     proveedorCode: c.proveedor_code,
+    proveedorEscudo: escudoOrganizadorDelAdaptador(c.proveedor_adaptador),
     externalId: c.external_id,
     categoria: c.categoria,
     genero: c.genero,
@@ -213,6 +219,7 @@ export type GrupoCompeticion = {
   clave: string
   etiqueta: string
   proveedorNombre: string
+  proveedorEscudo: string | null
   /** Filas de la competición, una por equipo del club, por nombre de equipo. */
   competiciones: CompeticionRow[]
   conError: boolean
@@ -243,6 +250,7 @@ export function agruparCompeticiones(competiciones: CompeticionRow[]): GrupoComp
         clave,
         etiqueta: etiquetaCompeticion(ordenadas[0]),
         proveedorNombre: ordenadas[0].proveedorNombre,
+        proveedorEscudo: ordenadas[0].proveedorEscudo,
         competiciones: ordenadas,
         conError: ordenadas.some((c) => c.estadoSync === 'error'),
       }

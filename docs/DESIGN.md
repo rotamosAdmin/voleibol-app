@@ -1016,9 +1016,11 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
 * **Organizadores** (feature #750, `SelectorOrganizadores`, debajo de
   "Datos generales" tras un `border-t`, mismo «Editar»): "Organizadores"
   (Inter seminegrita) y "Selecciona los organizadores…" (`text-xs
-  text-club`, como el mockup); lista con borde y divisores: icono genérico
-  `Landmark` en un círculo `bg-club/10` (no hay logos en BD: el mockup los
-  muestra a modo ilustrativo; escudo editable por organizador en la #762), nombre (seminegrita) y descripción
+  text-club`, como el mockup); lista con borde y divisores: logo del
+  organizador (feature #762, 36 px, `object-contain`, sin recortar en
+  círculo: el de la FMVB tiene texto hasta el borde) o, sin él (Manual,
+  CSV), icono genérico `Landmark` en un círculo `bg-club/10`; nombre
+  (seminegrita) y descripción
   (`text-xs text-text-secondary`) y la casilla a la derecha (`accent-club`,
   deshabilitada fuera de «Editar»). Con datos del club, una línea más
   sangrada bajo la descripción: "Etiqueta: valor · …" o `StatusBadge`
@@ -1054,8 +1056,9 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   con `?estado=error` solo si hay alguna; el «Activas» del mockup no existe
   en el modelo). Tras un `border-t`, «Últimas competiciones configuradas»
   (Inter seminegrita): hasta 5 filas con borde (como el mockup), cada una un
-  botón entero: `Trophy` en un círculo `bg-club/10` (icono genérico, sin
-  logos), nombre (hasta dos líneas), `StatusBadge` `neutral` con el organizador (y «Con
+  botón entero: logo del organizador (feature #762, 40 px, `object-contain`,
+  sin borde ni círculo) o, sin él (Manual, CSV), `Trophy` en un círculo
+  `bg-club/10`; nombre (hasta dos líneas), `StatusBadge` `neutral` con el organizador (y «Con
   errores» `error` si alguna fila falla), «N equipos» en `text-xs
   text-text-secondary`, `RefreshCw` (sincroniza esa competición, todas sus
   filas) y `ChevronRight`; la fila abre `ModalCompeticion`. A la derecha

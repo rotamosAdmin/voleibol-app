@@ -39,6 +39,7 @@ const COMPETICION_FMVB: CompeticionRow = {
   proveedorId: 'prov-fmvb',
   proveedorNombre: 'FMVB',
   proveedorCode: 'fmvb',
+  proveedorEscudo: '/organizadores/fmvb.png',
   categoria: 'Infantil',
   genero: 'Femenino',
   division: 'Primera',
@@ -63,6 +64,7 @@ const COMPETICION_MANUAL: CompeticionRow = {
   proveedorId: 'prov-manual',
   proveedorNombre: 'Manual',
   proveedorCode: 'manual',
+  proveedorEscudo: null,
   estadoSync: 'pendiente',
   ultimoError: null,
 }

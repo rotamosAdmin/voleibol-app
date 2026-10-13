@@ -20,6 +20,8 @@ export type OrganizadorCatalogo = {
   code: string
   nombre: string
   descripcion: string | null
+  /** Feature #762: logo que declara su adaptador (`public/organizadores/`); `null` = icono genérico. */
+  escudoUrl: string | null
   campos: CampoConfiguracionOrganizador[]
 }
 

@@ -176,9 +176,15 @@ export default function BloqueCompeticionesTemporada({
                     onClick={() => setAbierta(grupo.competiciones)}
                     className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-                      <Trophy size={20} />
-                    </span>
+                    {grupo.proveedorEscudo ? (
+                      // Feature #762: el logo del organizador en lugar de la copa.
+                      // eslint-disable-next-line @next/next/no-img-element -- logo estático de public/organizadores/
+                      <img src={grupo.proveedorEscudo} alt="" className="h-10 w-10 shrink-0 object-contain" />
+                    ) : (
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
+                        <Trophy size={20} />
+                      </span>
+                    )}
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 font-body text-sm font-medium text-ink">{grupo.etiqueta}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">

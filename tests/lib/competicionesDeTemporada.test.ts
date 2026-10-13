@@ -20,6 +20,7 @@ function competicion(id: string, datos: Partial<CompeticionRow> = {}): Competici
     proveedorId: 'prov-fmvb',
     proveedorNombre: 'FMVB',
     proveedorCode: 'fmvb',
+    proveedorEscudo: '/organizadores/fmvb.png',
     externalId: `ext-${id}`,
     categoria: null,
     genero: null,

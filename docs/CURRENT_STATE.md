@@ -1244,7 +1244,8 @@ hay listado:
   `actualizarTemporada` repiten en servidor
 - Organizadores (feature #750, misma tarjeta y mismo «Editar»): todos los
   proveedores activos de `proveedores_competicion` (también Manual), con
-  nombre, descripción, icono genérico y casilla; la selección se guarda en
+  nombre, descripción, logo (feature #762; icono genérico en Manual/CSV) y
+  casilla; la selección se guarda en
   `temporada_organizadores` con los datos generales. Al marcar uno cuyo
   adaptador pide datos del club (FMVB: id del club; RFEVB: id del club e
   ids de grupo) se piden en un `Modal`, validados (obligatorios, solo
@@ -1256,7 +1257,11 @@ hay listado:
   no se puede desmarcar: avisa de cuántas y enlaza al bloque de
   competiciones (y el servidor lo rechaza). «Nueva temporada» propone los
   organizadores y datos de la temporada más reciente, editables antes de
-  crearla. Temporada cerrada: solo lectura, también en servidor. Desde la
+  crearla. Temporada cerrada: solo lectura, también en servidor.
+  Feature #762: el logo de cada federación es el mismo para todos los
+  clubes, así que no es un dato del club: viaja con el código
+  (`public/organizadores/<code>.png`, declarado por cada adaptador), sin
+  columna en la base de datos ni pantalla para cambiarlo. Desde la
   feature #751 son los datos con los que los adaptadores FMVB y RFEVB
   sincronizan, actualizan el catálogo, distinguen local/visitante, buscan
   los pabellones del club (los de la temporada activa) y resuelven el
@@ -1287,6 +1292,7 @@ hay listado:
   `estado_sync`; el «Activas» del mockup no existe en el modelo), «Con
   errores» en rojo y enlazado al listado filtrado (`?estado=error`) solo si
   hay alguna; «Últimas competiciones configuradas»: las 5 más recientes,
+  cada una con el logo de su organizador (feature #762; la copa en Manual),
   agrupando los equipos del club en una misma competición (mismo
   organizador y `external_id`) con «N equipos» y «Con errores» si alguna
   de sus filas falla; cada una abre su detalle (`ModalCompeticion`) y se

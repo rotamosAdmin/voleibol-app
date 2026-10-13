@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { camposConfiguracionDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { camposConfiguracionDelAdaptador, escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import {
   mismaConfiguracion,
   textosDeConfiguracion,
@@ -21,7 +21,8 @@ export type OrganizadorDeTemporada = OrganizadorSeleccionado & { competiciones: 
 
 /**
  * Todos los proveedores activos (también Manual y CSV si tienen fila), con
- * los campos que pide su adaptador. Federaciones primero, luego por nombre.
+ * los campos que pide su adaptador y su logo (feature #762). Federaciones
+ * primero, luego por nombre.
  */
 export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<OrganizadorCatalogo[]> {
   const { rows } = await client.query<{ id: string; code: string; nombre: string; descripcion: string | null; adaptador: string }>(
@@ -35,6 +36,7 @@ export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<
     code: p.code,
     nombre: p.nombre,
     descripcion: p.descripcion,
+    escudoUrl: escudoOrganizadorDelAdaptador(p.adaptador),
     campos: camposConfiguracionDelAdaptador(p.adaptador),
   }))
 }
