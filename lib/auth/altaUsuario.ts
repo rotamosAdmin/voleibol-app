@@ -20,13 +20,18 @@ export function validarEmailCuenta(email: unknown): string | null {
  * con una contraseña temporal aleatoria (feature #647) forzada a cambiar en
  * el primer login, y se devuelve en claro para que quien da el alta la vea
  * una sola vez y se la haga llegar por otro medio junto con el usuario.
+ *
+ * `contrasenaTemporal: true` da la contraseña temporal aunque haya email, sin
+ * invitación: el instalador de club (feature #786) crea el primer admin
+ * desde la consola, donde no hay envío de emails.
  */
 export async function crearUsuario(
   client: PoolClient,
   personaId: string,
-  emailTrim: string | null
+  emailTrim: string | null,
+  { contrasenaTemporal: forzarContrasenaTemporal = false }: { contrasenaTemporal?: boolean } = {}
 ): Promise<{ id: string; username: string; requiereInvitacion: boolean; contrasenaTemporal: string | null }> {
-  const requiereInvitacion = emailTrim !== null
+  const requiereInvitacion = emailTrim !== null && !forzarContrasenaTemporal
   const contrasenaTemporal = requiereInvitacion ? null : generarContrasenaTemporal()
   const passwordHash = contrasenaTemporal === null ? null : hashContrasena(contrasenaTemporal)
 

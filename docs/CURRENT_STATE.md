@@ -98,6 +98,33 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 
 ---
 
+## Instalación de un club nuevo (feature #786, análisis #777)
+
+**Estado:** Implementado (consola, sin pantalla)
+
+### Incluye
+
+- `npm run club:instalar -- <club>`, sobre una base recién montada con
+  `npm run esquema:club`: pide confirmación del proyecto Supabase de
+  destino, se niega si hay migraciones pendientes o el club ya está en uso
+  (administrador o política publicada), pide y valida los datos del club y
+  del responsable del tratamiento y los del primer administrador, muestra
+  el resumen y la política, y tras una segunda confirmación, en una sola
+  transacción, actualiza el club, publica la política de privacidad v1 y
+  crea el administrador con contraseña temporal (se muestra una vez; se
+  cambia en el primer acceso). Lo ejecuta el usuario, nunca Claude Code.
+- El resto (identidad completa, escudo, imagen de login, paleta, temporada
+  y organizadores) se configura después desde la app.
+
+### Archivos principales
+
+- `scripts/club/instalar.ts`
+- `scripts/club/instalarClub.ts`
+- `lib/auth/altaUsuario.ts` (`crearUsuario`, opción `contrasenaTemporal`)
+- `lib/compliance/plantillaPoliticaPrivacidad.ts`
+
+---
+
 ## Privacidad (feature #577, épica #572)
 
 **Estado:** Implementado
@@ -113,7 +140,10 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   de un cambio de email de la cuenta; vuelve a pedir el acuse a todos y
   mantiene la excepción de los DPA pendientes. Versión 3 (feature #733):
   el §1 nombra la aplicación, Rotamos; igual que la 2, vuelve a pedir el
-  acuse a todos y mantiene esa excepción.
+  acuse a todos y mantiene esa excepción. Desde la techdebt #784 las
+  migraciones ya no siembran la política: en un club nuevo, la versión 1
+  la publica `npm run club:instalar` (feature #786) con los datos de ese
+  club.
 - Página pública `/privacidad` (con o sin sesión): versión vigente,
   "Última actualización · Versión N". Enlazada desde las 4 pantallas
   previas al login (`AuthLayout`), el sidebar y "Más" de Admin y
