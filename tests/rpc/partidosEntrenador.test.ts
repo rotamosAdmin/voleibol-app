@@ -50,17 +50,22 @@ async function crearEquipo(opciones: { principalId?: string | null; secundarioId
 async function crearPartido(
   equipoId: string,
   fechaHora: string,
-  opciones: { entrenadorId?: string | null; estado?: string; canchaId?: string; fechaPorConfirmar?: boolean } = {}
+  opciones: { entrenadorId?: string | null; estado?: string; canchaId?: string; lugar?: string | null; fechaPorConfirmar?: boolean } = {}
 ): Promise<string> {
+  // Sin `canchaId`, de visitante en un pabellón propio de este partido: el
+  // solape solo es conflicto entre lugares distintos (feature #756), así que
+  // por defecto cada partido se juega en un sitio diferente.
+  const esLocal = opciones.canchaId !== undefined
+  const lugar = opciones.lugar !== undefined ? opciones.lugar : esLocal ? null : `Pabellón rival ${randomUUID()}`
   return conTransaccionPropietario(async (client) => {
     const { rows: eventos } = await client.query<{ id: string }>(
       `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora) values ('partido', $1, $2, $3) returning id`,
-      [equipoId, opciones.canchaId ?? CANCHA_SEED_ID, fechaHora]
+      [equipoId, opciones.canchaId ?? null, fechaHora]
     )
     const { rows } = await client.query<{ id: string }>(
-      `insert into partidos (evento_id, rival, es_local, entrenador_id, estado, fecha_por_confirmar)
-       values ($1, $2, true, $3, $4, $5) returning id`,
-      [eventos[0].id, `Rival ${randomUUID()}`, opciones.entrenadorId ?? null, opciones.estado ?? 'confirmado', opciones.fechaPorConfirmar ?? false]
+      `insert into partidos (evento_id, rival, es_local, lugar, entrenador_id, estado, fecha_por_confirmar)
+       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+      [eventos[0].id, `Rival ${randomUUID()}`, esLocal, lugar, opciones.entrenadorId ?? null, opciones.estado ?? 'confirmado', opciones.fechaPorConfirmar ?? false]
     )
     return rows[0].id
   })
@@ -372,6 +377,95 @@ describe('solape de partidos de un mismo entrenador', () => {
     await sql('update partidos set fecha_por_confirmar = false where id = $1', [partidoB])
     expect(await conflictos(partidoA)).toEqual(['abierta'])
     expect(await conflictos(partidoB)).toEqual(['abierta'])
+  })
+})
+
+describe('solape de partidos en el mismo lugar (feature #756)', () => {
+  // Pabellón propio con dos canchas, solo para este test.
+  async function crearPabellonConDosCanchas(): Promise<{ nombre: string; canchas: [string, string] }> {
+    const pabellonId = randomUUID()
+    const nombre = `Pabellón 756 ${pabellonId}`
+    const { error } = await admin.from('pabellones').insert({ id: pabellonId, nombre })
+    if (error) throw error
+    limpieza.pabellon(pabellonId)
+    const canchas: [string, string] = [randomUUID(), randomUUID()]
+    const { error: errorCanchas } = await admin.from('canchas').insert([
+      { id: canchas[0], pabellon_id: pabellonId, nombre: 'Pista 1' },
+      { id: canchas[1], pabellon_id: pabellonId, nombre: 'Pista 2' },
+    ])
+    if (errorCanchas) throw errorCanchas
+    return { nombre, canchas }
+  }
+
+  async function dosEquiposDelMismoEntrenador(): Promise<[string, string]> {
+    const principal = await crearEntrenador()
+    return [await crearEquipo({ principalId: principal }), await crearEquipo({ principalId: principal })]
+  }
+
+  it('dos partidos en canchas del mismo pabellón no abren conflicto', async () => {
+    const { canchas } = await crearPabellonConDosCanchas()
+    const [equipoA, equipoB] = await dosEquiposDelMismoEntrenador()
+
+    const partidoA = await crearPartido(equipoA, FUTURO, { canchaId: canchas[0] })
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H, { canchaId: canchas[1] })
+
+    expect(await conflictos(partidoA)).toEqual([])
+    expect(await conflictos(partidoB)).toEqual([])
+  })
+
+  it('dos partidos de visitante con el mismo lugar (sin importar tildes, mayúsculas ni espacios) no abren conflicto', async () => {
+    const [equipoA, equipoB] = await dosEquiposDelMismoEntrenador()
+    const sufijo = randomUUID()
+
+    const partidoA = await crearPartido(equipoA, FUTURO, { lugar: `Polideportivo Municipal ${sufijo}` })
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H, { lugar: `  POLIDEPORTIVO   MUNICIPAL ${sufijo.toUpperCase()}` })
+
+    expect(await conflictos(partidoA)).toEqual([])
+    expect(await conflictos(partidoB)).toEqual([])
+  })
+
+  it('un partido en un pabellón propio y uno sincronizado cuyo lugar es ese pabellón cuentan como el mismo sitio', async () => {
+    const { nombre, canchas } = await crearPabellonConDosCanchas()
+    const [equipoA, equipoB] = await dosEquiposDelMismoEntrenador()
+
+    const partidoA = await crearPartido(equipoA, FUTURO, { canchaId: canchas[0] })
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H, { lugar: nombre.replace('Pabellón', 'PABELLON') })
+
+    expect(await conflictos(partidoA)).toEqual([])
+    expect(await conflictos(partidoB)).toEqual([])
+  })
+
+  it('si no se sabe dónde se juega uno de los dos, sí hay conflicto', async () => {
+    const [equipoA, equipoB] = await dosEquiposDelMismoEntrenador()
+
+    const partidoA = await crearPartido(equipoA, FUTURO, { canchaId: CANCHA_SEED_ID })
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H, { lugar: null })
+
+    expect(await conflictos(partidoA)).toEqual(['abierta'])
+    expect(await conflictos(partidoB)).toEqual(['abierta'])
+  })
+
+  it('cambiar el lugar o la cancha de un partido abre o resuelve el conflicto', async () => {
+    const { nombre, canchas } = await crearPabellonConDosCanchas()
+    const [equipoA, equipoB] = await dosEquiposDelMismoEntrenador()
+    const partidoA = await crearPartido(equipoA, FUTURO, { canchaId: canchas[0] })
+    const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H)
+    expect(await conflictos(partidoA)).toEqual(['abierta'])
+
+    // El visitante pasa a jugarse en el mismo pabellón → se resuelve.
+    await sql('update partidos set lugar = $1 where id = $2', [nombre, partidoB])
+    expect(await conflictos(partidoA)).toEqual(['resuelta'])
+    expect(await conflictos(partidoB)).toEqual(['resuelta'])
+
+    // El local se muda a una cancha de otro pabellón → vuelve a abrirse.
+    await sql('update eventos set cancha_id = $1 where id = (select evento_id from partidos where id = $2)', [CANCHA_SEED_ID, partidoA])
+    expect(await conflictos(partidoA)).toEqual(['resuelta', 'abierta'])
+    expect(await conflictos(partidoB)).toEqual(['resuelta', 'abierta'])
+
+    // Y vuelve a la otra cancha del mismo pabellón → se resuelve otra vez.
+    await sql('update eventos set cancha_id = $1 where id = (select evento_id from partidos where id = $2)', [canchas[1], partidoA])
+    expect(await conflictos(partidoA)).toEqual(['resuelta', 'resuelta'])
+    expect(await conflictos(partidoB)).toEqual(['resuelta', 'resuelta'])
   })
 })
 

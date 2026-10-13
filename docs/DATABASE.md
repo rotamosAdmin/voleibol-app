@@ -814,7 +814,8 @@ permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 | reasignar_partido | Cambiar quién lleva un partido (o deshacerlo) |
 | balones_disponibles_pabellon | Inventario disponible de todo un pabellón |
 | recalcular_conflicto_partido / recalcular_conflictos_partidos_entrenador | Abrir/resolver la incidencia de solape de un partido / de todos los de un entrenador |
-| partido_en_conflicto_entrenador | Partido que se solapa con otro del mismo responsable |
+| partido_en_conflicto_entrenador | Partido que se solapa con otro del mismo responsable en otro lugar |
+| lugar_partido_normalizado | Lugar de un partido para compararlo (feature #756): nombre del pabellón propio o `lugar`, normalizado |
 
 Mismo modelo que `sesiones.entrenador_asignado_id`/`entrenador_real_id`:
 `partidos.entrenador_id` es el asignado y `partidos.entrenador_real_id` quién
@@ -829,9 +830,10 @@ lo lleva tras una reasignación (`NULL` = el asignado). Triggers:
   entrenador) pasan al nuevo; uno elegido a mano por el admin no se toca.
 - `al_cambiar_partido_recalcular_conflictos` (`partidos`: alta, borrado y
   cambios de `entrenador_id`/`entrenador_real_id`/`estado`/
-  `fecha_por_confirmar` — esta última desde la feature #689) y
-  `al_mover_evento_partido_recalcular_conflictos` (`eventos.fecha_hora` de un
-  partido): recalculan los solapes del responsable anterior y del nuevo.
+  `fecha_por_confirmar` — esta última desde la feature #689 — y `lugar`,
+  desde la #756) y `al_mover_evento_partido_recalcular_conflictos`
+  (`eventos.fecha_hora` de un partido y, desde la #756, `cancha_id`/
+  `pabellon_id`): recalculan los solapes del responsable anterior y del nuevo.
 
 Solape = dos partidos en `pendiente_programacion`/`confirmado`/
 `solicitud_aplazamiento` del mismo responsable efectivo cuyas franjas de
@@ -840,7 +842,15 @@ Solape = dos partidos en `pendiente_programacion`/`confirmado`/
 no intervienen. Desde la feature #689 un partido con
 `fecha_por_confirmar = true` no entra en el solape (ni como uno ni como
 otro): su `fecha_hora` es solo la fecha de referencia de la jornada a las
-00:00, no una hora real. Cada partido en solape tiene una incidencia
+00:00, no una hora real. Desde la feature #756 tampoco hay solape entre
+dos partidos del mismo lugar (el entrenador ya está allí):
+`lugar_partido_normalizado()` toma el nombre del pabellón propio (el de su
+cancha, o `eventos.pabellon_id`) o, sin él (visitante, local sincronizado),
+`partidos.lugar`, sin tildes, mayúsculas, espacios ni signos (con dígitos)
+— comparar por nombre hace que un local manual y uno sincronizado cuyo
+`lugar` es ese pabellón cuenten como el mismo sitio. Dos canchas del mismo
+pabellón son el mismo lugar. Si alguno de los dos no tiene lugar conocido
+(`NULL`), sigue siendo solape. Cada partido en solape tiene una incidencia
 `conflicto_horario` abierta con `partido_id` (solo se abren para partidos
 futuros; desde la feature #617 la descripción nombra al responsable
 (`personas.nombre`) y da fecha y hora de ambos partidos); al desaparecer el

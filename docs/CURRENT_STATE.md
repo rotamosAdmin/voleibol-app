@@ -1719,7 +1719,9 @@ por cada hijo cuando la familia tiene varios.
   quien lo lleva (o el admin), y "Balones entregados" arranca con el total
   disponible del pabellón (`balones_disponibles_pabellon()`, cancha
   completa) hasta que alguien lo toque. Si dos partidos que lleva el mismo
-  entrenador se solapan (franja de 2 h), cada uno queda con una incidencia
+  entrenador se solapan (franja de 2 h) en lugares distintos — desde la
+  feature #756, dos partidos en el mismo pabellón (o con el mismo lugar de
+  visitante) no cuentan: el entrenador ya está allí —, cada uno queda con una incidencia
   `conflicto_horario` (email a los admins) cuya descripción nombra al
   entrenador y da fecha y hora de ambos partidos (feature #617), y que se
   resuelve sola al desaparecer el solape — ver docs/DATABASE.md "Partidos (feature #587)".

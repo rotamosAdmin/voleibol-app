@@ -1593,6 +1593,29 @@ $_$;
 ALTER FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select nullif(regexp_replace(
+    lower(translate(
+      coalesce(pa.nombre, p.lugar, ''),
+      'ÁÀÄÂÃÅÉÈËÊÍÌÏÎÓÒÖÔÕÚÙÜÛÑÇÝáàäâãåéèëêíìïîóòöôõúùüûñçý',
+      'AAAAAAEEEEIIIIOOOOOUUUUNCYaaaaaaeeeeiiiiooooouuuuncy'
+    )),
+    '[^a-z0-9]', '', 'g'
+  ), '')
+  from partidos p
+  join eventos e on e.id = p.evento_id
+  left join canchas c on c.id = e.cancha_id
+  left join pabellones pa on pa.id = coalesce(c.pabellon_id, e.pabellon_id)
+  where p.id = p_partido_id;
+$$;
+
+
+ALTER FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) RETURNS TABLE("id" "uuid", "nombre" "text")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1625,6 +1648,7 @@ CREATE OR REPLACE FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido
     and not p.fecha_por_confirmar
     and eo.fecha_hora < e.fecha_hora + interval '120 minutes'
     and e.fecha_hora < eo.fecha_hora + interval '120 minutes'
+    and not coalesce(lugar_partido_normalizado(otro.id) = lugar_partido_normalizado(p.id), false)
   order by eo.fecha_hora
   limit 1;
 $$;
@@ -4122,7 +4146,7 @@ CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "publi
 
 
 
-CREATE OR REPLACE TRIGGER "al_cambiar_partido_recalcular_conflictos" AFTER INSERT OR DELETE OR UPDATE OF "entrenador_id", "entrenador_real_id", "estado", "fecha_por_confirmar" ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"();
+CREATE OR REPLACE TRIGGER "al_cambiar_partido_recalcular_conflictos" AFTER INSERT OR DELETE OR UPDATE OF "entrenador_id", "entrenador_real_id", "estado", "fecha_por_confirmar", "lugar" ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"();
 
 
 
@@ -4142,7 +4166,7 @@ CREATE OR REPLACE TRIGGER "al_generar_sesion_planificada_comprobar_conflicto" AF
 
 
 
-CREATE OR REPLACE TRIGGER "al_mover_evento_partido_recalcular_conflictos" AFTER UPDATE OF "fecha_hora" ON "public"."eventos" FOR EACH ROW WHEN ((("new"."tipo" = 'partido'::"text") AND ("new"."fecha_hora" IS DISTINCT FROM "old"."fecha_hora"))) EXECUTE FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"();
+CREATE OR REPLACE TRIGGER "al_mover_evento_partido_recalcular_conflictos" AFTER UPDATE OF "fecha_hora", "cancha_id", "pabellon_id" ON "public"."eventos" FOR EACH ROW WHEN ((("new"."tipo" = 'partido'::"text") AND (("new"."fecha_hora" IS DISTINCT FROM "old"."fecha_hora") OR ("new"."cancha_id" IS DISTINCT FROM "old"."cancha_id") OR ("new"."pabellon_id" IS DISTINCT FROM "old"."pabellon_id")))) EXECUTE FUNCTION "public"."al_mover_evento_partido_recalcular_conflictos"();
 
 
 
@@ -5588,6 +5612,12 @@ GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") TO "app_voleibol";
 
 
 
