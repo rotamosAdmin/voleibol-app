@@ -114,7 +114,9 @@ Las migraciones crean los roles `app_voleibol` (la app) y `web_publica`
    Nunca con el usuario `postgres`: la app iría sin RLS y `dev:club`
    aborta.
 3. Solo si el club va a tener web pública (paso 9): lo mismo con
-   `web_publica` (`ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`).
+   `web_publica` (`ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`),
+   con otra contraseña distinta. Su URL va en `WEB_PUBLICA_DATABASE_URL` de
+   `.env.local.<club>` (usuario `web_publica.<ref>`): ver paso 9.
 4. **Desactivar la Data API** (Project Settings → Data API): la app no usa
    PostgREST.
 
@@ -185,42 +187,78 @@ pública» para todos los clubes a la vez, leyendo cada base con el rol
 `web_publica`. El repositorio `Rotamos/rotamos.github.io` y su clave de
 despliegue (`WEB_PUBLICA_DEPLOY_KEY`) son comunes: no se tocan por club.
 
+El workflow lee la lista de clubes del secreto `WEB_PUBLICA_CLUBES` de
+GitHub, que lleva **todos** los clubes publicados (slug y conexión de
+cada uno). GitHub no deja leer un secreto, solo reescribirlo entero: por
+eso no se edita a mano. Cada club guarda su parte en su
+`.env.local.<club>` y `npm run web-publica:clubes` monta el secreto con
+todos ellos (feature #793).
+
 1. **Contenido**: la web muestra los partidos y clasificaciones de los
    equipos de la temporada activa, así que antes tiene que estar hecho el
    paso 8 (organizadores, equipos y competiciones), o saldrá vacía.
 2. **Rol**: `web_publica` con contraseña alfanumérica (paso 5.3).
-3. **Slug**: el tramo de la URL (`rotamos.github.io/<slug>/`). Minúsculas,
-   números y guiones, p. ej. `cv-dragons`. No cambiarlo después: cambiaría
-   la URL que el club haya difundido.
-4. **Secreto `WEB_PUBLICA_CLUBES`** (`voleibol-app` → Settings → Secrets
-   and variables → Actions → «Update secret»). Es un array JSON con
-   **todos** los clubes publicados. GitHub no deja leer un secreto, solo
-   reescribirlo: hay que pegar el array completo, con las entradas que ya
-   había (las de Collado Villalba incluidas) más la nueva. Un club que
-   falte deja de publicarse. Guardar el valor completo fuera del
-   repositorio (gestor de contraseñas) para la próxima vez.
+3. **Variables del club** en `.env.local.<club>` (bloque «Web pública» de
+   `.env.club.example`):
 
-   ```json
-   [
-     {"slug": "cv-collado-villalba", "databaseUrl": "<la que ya había>"},
-     {"slug": "<slug>", "databaseUrl": "postgresql://web_publica.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres"}
-   ]
+   ```
+   WEB_PUBLICA_SLUG=<slug>
+   WEB_PUBLICA_DATABASE_URL=postgresql://web_publica.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres
    ```
 
-   `databaseUrl`: el mismo pooler en modo sesión (puerto 5432) que
-   `DATABASE_URL`, con el usuario `web_publica.<ref>`.
-5. **Primera publicación**: GitHub → Actions → «Publicar web pública» →
-   «Run workflow», **marcando «estructura»**. La página de un club nuevo
-   es estructura, no solo datos: las ejecuciones programadas solo
-   recompilan la estructura si cambia el código, así que sin esto el club
-   no tendría página.
-6. **Comprobar**: que el workflow acaba en verde y que
-   `https://rotamos.github.io/<slug>/` muestra el nombre, el escudo y los
-   colores del club y sus partidos (GitHub Pages tarda un par de minutos
-   en servir lo nuevo). Los demás clubes deben seguir publicados.
+   - **Slug**: el tramo de la URL (`rotamos.github.io/<slug>/`).
+     Minúsculas, números y guiones, p. ej. `dragons-moralzarzal`. No
+     cambiarlo después: cambiaría la URL que el club haya difundido.
+   - **URL**: el mismo pooler en modo sesión (puerto 5432) que
+     `DATABASE_URL`, con el usuario `web_publica.<ref>` y la contraseña del
+     paso 2.
+4. **Los demás clubes publicados**, solo la primera vez: cada club que ya
+   tenga web tiene que tener también estas dos variables en su
+   `.env.local.<club>`, o el comando lo dejará fuera del secreto y dejará de
+   publicarse. Collado Villalba (`.env.local.collado`) se publicaba antes de
+   este comando:
+
+   - `WEB_PUBLICA_SLUG=cv-collado-villalba`;
+   - `WEB_PUBLICA_DATABASE_URL`: la `databaseUrl` que se pegó en el secreto
+     (si se guardó en el gestor de contraseñas). Si no se conserva, fijar
+     una contraseña nueva en el SQL Editor de **su** proyecto (`ALTER ROLE
+     web_publica WITH LOGIN PASSWORD '<nueva>'`) y usar esa. Desde ese
+     momento, su web deja de actualizarse (el secreto aún tiene la
+     contraseña antigua) hasta el paso 6: hacerlos seguidos.
+5. **Comprobar** (no sube nada):
+
+   ```
+   npm run web-publica:clubes
+   ```
+
+   Lista los clubes con y sin web y, de cada uno con web, lo que se
+   publicaría (club, temporada, equipos, partidos y clasificaciones),
+   leído con `web_publica` como lo leerá el workflow. Aborta si a algún
+   club le falta una de las dos variables, tiene un slug no válido o
+   repetido, o su URL es de otro proyecto, de la base local o de un usuario
+   que no es `web_publica`, o si no puede conectar.
+6. **Subir el secreto y publicar**:
+
+   ```
+   npm run web-publica:clubes -- --subir
+   ```
+
+   Hace lo mismo que el paso 5 y, tras confirmar, reescribe
+   `WEB_PUBLICA_CLUBES` con `gh secret set` (GitHub CLI con `gh auth
+   login` hecho; las contraseñas no salen por pantalla). Después ofrece
+   lanzar «Publicar web pública» con **«estructura»**: confirmar. La
+   página de un club nuevo es estructura, no solo datos, y las ejecuciones
+   programadas solo recompilan la estructura si cambia el código: sin esto
+   el club daría 404. (Sin `gh`, a mano: GitHub → Actions → «Publicar web
+   pública» → «Run workflow», marcando «estructura».)
+7. **Comprobar la web**: que el workflow acaba en verde (GitHub → Actions)
+   y que `https://rotamos.github.io/<slug>/` muestra el nombre, el escudo y
+   los colores del club y sus partidos (GitHub Pages tarda un par de
+   minutos en servir lo nuevo). Los demás clubes deben seguir publicados.
 
 A partir de ahí se actualiza sola: cada hora de sábado y domingo y cada 12
-horas el resto de la semana. Detalles: `docs/CI.md` §"Web pública de
+horas el resto de la semana. Para dar de baja la web de un club: quitar sus
+dos variables y repetir el paso 6. Detalles: `docs/CI.md` §"Web pública de
 partidos".
 
 ## 10. Compliance del club
@@ -285,6 +323,8 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 - [ ] Data API desactivada.
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
+- [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para
+      todos los clubes y `https://rotamos.github.io/<slug>/` con sus datos.
 
 ## Problemas frecuentes
 
@@ -299,8 +339,10 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 | `esquema:club` se niega: la base tiene tablas | No es una base vacía | `migrate:club` para ponerla al día |
 | `club:instalar` se niega: migraciones pendientes | Falta aplicar alguna | `npm run migrate:club -- <club>` y repetir |
 | `club:instalar` se niega: club en uso | Ya tiene administrador o política | Ya está instalado: entrar con ese administrador |
-| La web pública del club nuevo da 404 | Se publicó sin «estructura» | Relanzar el workflow marcando «estructura» (paso 9.5) |
-| Otro club ha desaparecido de la web pública | `WEB_PUBLICA_CLUBES` reescrito sin su entrada | Volver a pegar el array completo (paso 9.4) |
-| El workflow falla al leer la base del club | `web_publica` sin contraseña, o `databaseUrl` mal formada | Paso 5.3 y la URL del pooler con `web_publica.<ref>` |
+| La web pública del club nuevo da 404 | Se publicó sin «estructura» | Relanzar el workflow marcando «estructura» (paso 9.6) |
+| Otro club ha desaparecido de la web pública | Su `.env.local.<club>` no tiene las variables `WEB_PUBLICA_*` cuando se subió el secreto | Añadírselas y repetir `web-publica:clubes -- --subir` (paso 9.4) |
+| `web-publica:clubes` no puede leer la base de un club | `web_publica` sin contraseña, o no coincide con la de `WEB_PUBLICA_DATABASE_URL` | Paso 5.3 y la URL del pooler con `web_publica.<ref>` (paso 9.3) |
+| `web-publica:clubes -- --subir`: no se encuentra `gh` o falla | GitHub CLI sin instalar o sin `gh auth login` | Instalarlo e iniciar sesión, o subir el secreto a mano (`docs/CI.md`) |
+| El workflow falla al leer la base del club | Contraseña de `web_publica` cambiada después de subir el secreto | Repetir `web-publica:clubes -- --subir` (paso 9.6) |
 | No llegan los emails | SMTP sin configurar en `.env.local.<club>` | Rellenar el bloque de email (paso 3) |
 | El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver la tarea de despliegue en `docs/TODO.md` |

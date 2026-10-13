@@ -26,6 +26,7 @@ import {
   ejecutar,
   entornoProceso,
   ErrorEntornoClub,
+  errorDeConexion,
   lanzarNode,
   ocultarContrasena,
 } from './entornoClub'
@@ -33,9 +34,11 @@ import {
 const BASELINE = '1788816471901_baseline-esquema-actual'
 const BIN_SUPABASE = path.join('supabase', 'dist', 'supabase.js')
 
-async function tablasEnPublic(databaseUrl: string): Promise<string[]> {
+async function tablasEnPublic(club: string, databaseUrl: string): Promise<string[]> {
   const cliente = new Client({ connectionString: databaseUrl })
-  await cliente.connect()
+  await cliente.connect().catch((error: unknown) => {
+    throw errorDeConexion(club, 'DATABASE_URL', databaseUrl, error)
+  })
   try {
     const { rows } = await cliente.query<{ tablename: string }>(
       `select tablename from pg_tables where schemaname = 'public' order by tablename`,
@@ -62,7 +65,7 @@ ejecutar(async () => {
   console.log(describirClub(club))
   console.log(`  DATABASE_URL: ${ocultarContrasena(databaseUrl)}`)
 
-  const tablas = await tablasEnPublic(databaseUrl)
+  const tablas = await tablasEnPublic(club.nombre, databaseUrl)
   if (tablas.length > 0) {
     const muestra = tablas.slice(0, 5).join(', ') + (tablas.length > 5 ? ', …' : '')
     throw new ErrorEntornoClub(

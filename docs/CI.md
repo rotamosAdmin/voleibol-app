@@ -29,6 +29,7 @@ ser un club más (p. ej. `.env.local.desa`, con las URLs de `127.0.0.1`).
 | `npm run migrate:clubes -- --dry-run` | lo pendiente en todos los clubes (solo `--dry-run`) |
 | `npm run esquema:club -- <club> [--dry-run]` | esquema en la base vacía de un club nuevo (ver "La migración baseline en una base nueva") |
 | `npm run club:instalar -- <club>` | después de `esquema:club`: datos del club, política de privacidad v1 y primer administrador (ver "Instalar un club nuevo") |
+| `npm run web-publica:clubes [-- --subir]` | web pública de todos los clubes: comprueba `WEB_PUBLICA_SLUG`/`WEB_PUBLICA_DATABASE_URL` de cada uno y, con `--subir`, reescribe el secreto `WEB_PUBLICA_CLUBES` (ver "Web pública de partidos") |
 
 Antes de conectar, cada comando (`scripts/club/entornoClub.ts`) muestra a qué
 club y proyecto va y aborta si:
@@ -59,7 +60,7 @@ Antes de aplicar nada, `--dry-run` lista lo pendiente sin tocar la base —
 usarlo siempre para confirmar qué club se va a tocar de verdad.
 
 **Claude Code nunca ejecuta estos comandos** (ni `migrate:club`, ni `down`,
-ni `esquema:club`, ni `club:instalar`, contra ningún club) — ver "Ejecución de SQL y
+ni `esquema:club`, ni `club:instalar`, ni `web-publica:clubes -- --subir`, contra ningún club) — ver "Ejecución de SQL y
 migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración,
 y usar `--dry-run` solo para informar. El usuario aplica los cambios.
 
@@ -299,7 +300,8 @@ usuario, no Claude Code):
   `ALTER ROLE` sobre la base efímera.
 - **Producción**: `ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`
   desde el SQL Editor de Supabase. La URL del pooler, con el usuario
-  `web_publica.<ref-del-proyecto>` y esa contraseña, va en el secreto
+  `web_publica.<ref-del-proyecto>` y esa contraseña, va en
+  `WEB_PUBLICA_DATABASE_URL` de `.env.local.<club>`, y de ahí al secreto
   `WEB_PUBLICA_CLUBES` de GitHub Actions (ver "Web pública de partidos").
 
 ---
@@ -340,8 +342,29 @@ Actions):
 
 | Nombre | Tipo | Valor |
 |--------|------|-------|
-| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`. Un club nuevo es una entrada más (`clubId` solo si esa base de datos tiene varios clubes) |
+| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`, con **todos** los clubes publicados. No se edita a mano: lo reescribe entero `npm run web-publica:clubes -- --subir` (abajo) |
 | `WEB_PUBLICA_DEPLOY_KEY` | Secreto | Clave SSH privada. La pública va como *deploy key* con escritura ("Allow write access") en `Rotamos/rotamos.github.io` |
+
+### Secreto de los clubes (feature #793)
+
+GitHub no deja leer un secreto, solo reescribirlo entero, y un club que
+falte en `WEB_PUBLICA_CLUBES` deja de publicarse. Por eso cada club guarda
+su parte en su `.env.local.<club>` (`WEB_PUBLICA_SLUG`,
+`WEB_PUBLICA_DATABASE_URL`; ver `.env.club.example`) y
+`npm run web-publica:clubes` (`scripts/club/publicarWebPublica.ts`, lógica
+en `scripts/club/webPublica.ts`) monta el secreto con todos ellos:
+
+- valida cada club: las dos variables o ninguna, slug `[a-z0-9-]` sin
+  repetir, URL del mismo proyecto que el resto del entorno, no local
+  (GitHub Actions no la alcanza) y con el usuario `web_publica`;
+- lee de cada base, en solo lectura y con `web_publica` (como el
+  workflow), un resumen de lo que se publicaría;
+- con `-- --subir`, tras confirmar, `gh secret set WEB_PUBLICA_CLUBES`
+  (el JSON por la entrada estándar, sin mostrar contraseñas) y, si se
+  confirma, `gh workflow run publicar-web-publica.yml -f estructura=true`.
+
+Si algún club falla, no sube nada. Pasos completos al dar de alta un club:
+`docs/INSTALACION_CLUB.md` §9.
 
 En local, para probarla:
 
