@@ -6,7 +6,23 @@ import { RefreshCw } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor, type DatosCompeticion } from '../competicionesActions'
+import {
+  crearCompeticion,
+  actualizarCompeticion,
+  actualizarReglasCompeticion,
+  actualizarCatalogoDeProveedor,
+  type DatosCompeticion,
+} from '../competicionesActions'
+import {
+  ETIQUETA_MODALIDAD,
+  MODALIDADES,
+  etiquetaSets,
+  opcionesSets,
+  setsPorDefecto,
+  type Modalidad,
+  type ReglasCompeticion,
+  type SetsPorPartido,
+} from '@/lib/competiciones/reglasCompeticion'
 import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
 import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
@@ -14,6 +30,18 @@ import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temp
 
 const PROVEEDOR_MANUAL = 'manual'
 const SIN_SELECCION = ''
+const SIN_NUMERO_FIJO = 'sin-numero-fijo'
+
+const CLASE_SELECT =
+  'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50'
+
+function valorSets(sets: SetsPorPartido): string {
+  return sets === null ? SIN_NUMERO_FIJO : String(sets)
+}
+
+function setsDeValor(valor: string): SetsPorPartido {
+  return valor === SIN_NUMERO_FIJO ? null : (Number(valor) as 5 | 3)
+}
 
 function claveCatalogo(opcion: { temporadaExterna: string; externalId: string }): string {
   return `${opcion.temporadaExterna}||${opcion.externalId}`
@@ -51,6 +79,11 @@ type FormularioCompeticionProps = {
  * tiene catálogo, no se preselecciona ninguna entrada: se obliga a
  * reelegirla explícitamente (la propia issue #489 lo pide así), sin asumir
  * que la entrada original siga existiendo tal cual en el catálogo cacheado.
+ *
+ * Feature #764: modalidad, sets por partido (playa solo a 3) y fecha de fin
+ * opcional. Si la competición ya tiene partidos finalizados, el enlace no se
+ * puede editar (#489) y el formulario muestra solo esos tres campos
+ * (`actualizarReglasCompeticion`).
  */
 export default function FormularioCompeticion({ temporadaId, equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
   const router = useRouter()
@@ -63,6 +96,10 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
   const [division, setDivision] = useState(competicion?.division ?? '')
   const [grupo, setGrupo] = useState(competicion?.grupo ?? '')
   const [nombre, setNombre] = useState(competicion?.nombre ?? '')
+  const [modalidad, setModalidad] = useState<Modalidad>(competicion?.modalidad ?? 'pista')
+  const [setsPorPartido, setSetsPorPartido] = useState<SetsPorPartido>(competicion ? competicion.setsPorPartido : 5)
+  const [fechaFin, setFechaFin] = useState(competicion?.fechaFin ?? '')
+  const soloReglas = !!competicion?.tienePartidoFinalizado
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [actualizandoCatalogo, setActualizandoCatalogo] = useState(false)
@@ -112,8 +149,30 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
     router.refresh()
   }
 
+  function cambiarModalidad(nueva: Modalidad) {
+    setModalidad(nueva)
+    // Cada modalidad arranca con sus sets por defecto (pista 5, playa 3);
+    // «sin número fijo» se respeta, existe en las dos.
+    if (setsPorPartido !== null) setSetsPorPartido(setsPorDefecto(nueva))
+  }
+
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
+
+    const reglas: ReglasCompeticion = { modalidad, setsPorPartido, fechaFin: fechaFin || null }
+
+    if (competicion && soloReglas) {
+      setError(null)
+      setGuardando(true)
+      const resultado = await actualizarReglasCompeticion(competicion.id, reglas)
+      setGuardando(false)
+      if (!resultado.ok) {
+        setError(resultado.error)
+        return
+      }
+      onCreado()
+      return
+    }
 
     if (!equipoId || !proveedorId) {
       setError('Selecciona el equipo y el proveedor.')
@@ -145,6 +204,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
           grupo: grupo.trim() || null,
           nombre: nombre.trim() || null,
           tipoCompeticion: null,
+          ...reglas,
         }
       : {
           equipoId,
@@ -157,6 +217,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
           grupo: elegida?.grupo ?? null,
           nombre: nombre.trim() || null,
           tipoCompeticion: elegida?.tipoCompeticion ?? null,
+          ...reglas,
         }
 
     const resultado = competicion ? await actualizarCompeticion(competicion.id, datos) : await crearCompeticion(datos)
@@ -167,6 +228,75 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
       return
     }
     onCreado()
+  }
+
+  const camposReglas = (
+    <>
+      <div className="flex gap-3">
+        <div className="min-w-0 flex-1">
+          <FormField label="Modalidad" htmlFor="competicion-modalidad">
+            <select
+              id="competicion-modalidad"
+              value={modalidad}
+              onChange={(e) => cambiarModalidad(e.target.value as Modalidad)}
+              className={CLASE_SELECT}
+            >
+              {MODALIDADES.map((m) => (
+                <option key={m} value={m}>
+                  {ETIQUETA_MODALIDAD[m]}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+        <div className="min-w-0 flex-1">
+          <FormField label="Sets por partido" htmlFor="competicion-sets">
+            <select
+              id="competicion-sets"
+              value={valorSets(setsPorPartido)}
+              onChange={(e) => setSetsPorPartido(setsDeValor(e.target.value))}
+              className={CLASE_SELECT}
+            >
+              {opcionesSets(modalidad).map((sets) => (
+                <option key={valorSets(sets)} value={valorSets(sets)}>
+                  {etiquetaSets(sets)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+      </div>
+
+      <FormField
+        label="Fecha de fin"
+        htmlFor="competicion-fecha-fin"
+        helper="Opcional. Desde el día siguiente la competición ya no se sincroniza con el organizador."
+      >
+        <input
+          id="competicion-fecha-fin"
+          type="date"
+          value={fechaFin}
+          onChange={(e) => setFechaFin(e.target.value)}
+          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+        />
+      </FormField>
+    </>
+  )
+
+  if (soloReglas) {
+    return (
+      <form onSubmit={crear} className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto pr-1">
+        <p className="font-body text-sm text-text-secondary">
+          Ya hay partidos finalizados bajo esta competición: el enlace con el organizador no se puede cambiar, solo la
+          modalidad, los sets y la fecha de fin.
+        </p>
+        {camposReglas}
+        {error && <p className="text-sm font-body text-danger">{error}</p>}
+        <PrimaryButton type="submit" tono="accion" disabled={guardando} className="self-end">
+          {guardando ? 'Guardando…' : 'Guardar cambios'}
+        </PrimaryButton>
+      </form>
+    )
   }
 
   return (
@@ -355,6 +485,8 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
           className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
         />
       </FormField>
+
+      {camposReglas}
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
 

@@ -184,6 +184,7 @@ export default function BloqueCompeticionesTemporada({
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
                         <StatusBadge label={grupo.proveedorNombre} tono="neutral" />
                         {grupo.conError && <StatusBadge label="Con errores" tono="error" />}
+                        {grupo.competiciones.every((c) => c.terminada) && <StatusBadge label="Terminada" tono="neutral" />}
                       </span>
                     </span>
                     <span className="shrink-0 font-body text-xs text-text-secondary">

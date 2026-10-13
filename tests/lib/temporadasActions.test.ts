@@ -10,9 +10,12 @@ import {
 } from '@/app/admin/temporadas/actions'
 import {
   actualizarCatalogoDeProveedor,
+  actualizarCompeticion,
+  actualizarReglasCompeticion,
   crearCompeticion,
   obtenerClasificacionCompeticionAction,
   sincronizarTemporadaAction,
+  type DatosCompeticion,
 } from '@/app/admin/temporadas/competicionesActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
 import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
@@ -338,6 +341,9 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
         grupo: null,
         nombre: null,
         tipoCompeticion: null,
+        modalidad: 'pista',
+        setsPorPartido: 5,
+        fechaFin: null,
       })
     )
     expect(resultado.ok).toBe(false)
@@ -382,7 +388,7 @@ describe('crearCompeticion · organizadores habilitados', () => {
     return data.id as string
   }
 
-  const datosManual = (equipoId: string, proveedorId: string) => ({
+  const datosManual = (equipoId: string, proveedorId: string): DatosCompeticion => ({
     equipoId,
     proveedorId,
     externalId: null,
@@ -393,6 +399,9 @@ describe('crearCompeticion · organizadores habilitados', () => {
     grupo: null,
     nombre: 'Liga de prueba',
     tipoCompeticion: null,
+    modalidad: 'pista',
+    setsPorPartido: 5,
+    fechaFin: null,
   })
 
   it('rechaza un organizador que no está habilitado en la temporada', async () => {
@@ -420,6 +429,71 @@ describe('crearCompeticion · organizadores habilitados', () => {
 
     expect(resultado).toEqual({ ok: true })
     expect(data).toHaveLength(1)
+  })
+
+  // Feature #764: modalidad, sets por partido y fecha de fin.
+  it('feature #764: guarda modalidad, sets y fecha de fin', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const equipoId = await crearEquipoEnTemporada(temporadaId)
+    const proveedorId = await idProveedorManual()
+    await limpieza.organizador('manual', {}, temporadaId)
+
+    const resultado = await accionComo('admin', () =>
+      crearCompeticion({ ...datosManual(equipoId, proveedorId), modalidad: 'playa', setsPorPartido: 3, fechaFin: '2031-05-31' })
+    )
+    const { data } = await admin.from('competiciones').select('id, modalidad, sets_por_partido, fecha_fin').eq('equipo_id', equipoId)
+    for (const fila of data ?? []) limpieza.competicion(fila.id as string)
+
+    expect(resultado).toEqual({ ok: true })
+    expect(data?.[0]).toMatchObject({ modalidad: 'playa', sets_por_partido: 3, fecha_fin: '2031-05-31' })
+  })
+
+  it('feature #764: rechaza voleibol playa a 5 sets antes de tocar la base de datos', async () => {
+    const resultado = await accionComo('admin', () =>
+      crearCompeticion({ ...datosManual(randomUUID(), randomUUID()), modalidad: 'playa', setsPorPartido: 5 })
+    )
+    expect(resultado).toEqual({ ok: false, error: expect.stringMatching(/playa/) })
+  })
+
+  it('feature #764: con partidos finalizados, el enlace no se edita pero modalidad, sets y fecha de fin sí', async () => {
+    const { id: temporadaId } = await crearTemporadaDePrueba()
+    const equipoId = await crearEquipoEnTemporada(temporadaId)
+    const proveedorId = await idProveedorManual()
+    const { data: competicion, error } = await admin
+      .from('competiciones')
+      .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: `manual-${randomUUID()}` })
+      .select('id')
+      .single()
+    if (error || !competicion) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
+    const competicionId = limpieza.competicion(competicion.id as string)
+    // El evento cae con el equipo (limpieza.equipo borra sus eventos, y los partidos en cascada).
+    const { data: evento, error: errorEvento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: '2030-10-11T16:00:00Z', estado: 'pendiente' })
+      .select('id')
+      .single()
+    if (errorEvento || !evento) throw new Error(`No se pudo crear el evento de prueba: ${errorEvento?.message}`)
+    const { error: errorPartido } = await admin
+      .from('partidos')
+      .insert({ evento_id: evento.id, rival: 'Rival', es_local: true, competicion_id: competicionId, estado: 'finalizado' })
+    if (errorPartido) throw errorPartido
+
+    const edicion = await accionComo('admin', () => actualizarCompeticion(competicionId, { ...datosManual(equipoId, proveedorId), nombre: 'Otro nombre' }))
+    expect(edicion).toEqual({ ok: false, error: expect.stringMatching(/solo se pueden cambiar la modalidad, los sets y la fecha de fin/) })
+
+    const reglas = await accionComo('admin', () =>
+      actualizarReglasCompeticion(competicionId, { modalidad: 'pista', setsPorPartido: null, fechaFin: '2031-05-31' })
+    )
+    expect(reglas).toEqual({ ok: true })
+    const { data: fila } = await admin.from('competiciones').select('nombre, sets_por_partido, fecha_fin').eq('id', competicionId).single()
+    expect(fila).toEqual({ nombre: null, sets_por_partido: null, fecha_fin: '2031-05-31' })
+  })
+
+  it('feature #764: un entrenador no puede cambiar las reglas de una competición', async () => {
+    const resultado = await accionComo('entrenadorPrincipal', () =>
+      actualizarReglasCompeticion(randomUUID(), { modalidad: 'pista', setsPorPartido: 5, fechaFin: null })
+    )
+    expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
   })
 })
 

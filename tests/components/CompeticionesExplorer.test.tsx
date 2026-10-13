@@ -17,9 +17,10 @@ vi.mock('next/navigation', () => ({
 // arrastrarla aquí; el modal pinta las filas que recibe.
 vi.mock('@/app/admin/temporadas/[id]/FormularioCompeticion', () => ({ default: () => <p>formulario-nueva-competicion</p> }))
 vi.mock('@/app/admin/temporadas/[id]/ModalCompeticion', () => ({
-  default: ({ competiciones, inicialId }: { competiciones: CompeticionRow[]; inicialId?: string }) => (
+  default: ({ competiciones, inicialId, inicialBorrado }: { competiciones: CompeticionRow[]; inicialId?: string; inicialBorrado?: boolean }) => (
     <p>
       modal-competicion {competiciones.map((c) => c.id).join(',')} inicial {inicialId}
+      {inicialBorrado ? ' borrar' : ''}
     </p>
   ),
 }))
@@ -63,6 +64,10 @@ const COMPETICION_MANUAL: CompeticionRow = {
   ultimoError: null,
   tienePartidoFinalizado: false,
   creadaEn: '2026-09-01T10:00:00.000Z',
+  modalidad: 'pista',
+  setsPorPartido: 5,
+  fechaFin: null,
+  terminada: false,
 }
 
 const COMPETICION_FMVB: CompeticionRow = {
@@ -115,6 +120,30 @@ describe('CompeticionesExplorer (feature #754)', () => {
     expect(screen.getByText(/todavía no hay ninguna competición enlazada/i)).toBeInTheDocument()
     await usuario.click(screen.getAllByRole('button', { name: /Nueva competición/i })[0])
     expect(screen.getByText('formulario-nueva-competicion')).toBeInTheDocument()
+  })
+
+  // Feature #764: borrar desde la fila y competiciones terminadas.
+  it('feature #764: «Borrar» de la fila abre el detalle en la confirmación de borrado', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+
+    await usuario.click(screen.getAllByRole('button', { name: `Borrar ${EQUIPO_B.nombre}` })[0])
+
+    expect(screen.getByText(`modal-competicion ${COMPETICION_FMVB.id} inicial ${COMPETICION_FMVB.id} borrar`)).toBeInTheDocument()
+  })
+
+  it('feature #764: temporada cerrada, sin «Borrar» en la fila', () => {
+    renderExplorer({ temporada: { ...TEMPORADA, cerrada: true } })
+
+    expect(screen.queryByRole('button', { name: /^Borrar/ })).not.toBeInTheDocument()
+  })
+
+  it('feature #764: una competición terminada muestra la fecha y no ofrece sincronizarla', () => {
+    renderExplorer({ competiciones: [{ ...COMPETICION_FMVB, fechaFin: '2026-05-31', terminada: true }] })
+
+    expect(screen.getAllByText('Terminada el 31/05/2026').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Sincronizar ahora/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Actualizar todo/ })).not.toBeInTheDocument()
   })
 
   it('?nuevo=1 abre el alta al entrar', () => {

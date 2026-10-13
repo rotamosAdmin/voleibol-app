@@ -8,6 +8,7 @@ import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import {
   sincronizarCompeticionAction,
   actualizarCompeticion,
+  actualizarReglasCompeticion,
   borrarCompeticion,
   obtenerClasificacionCompeticionAction,
 } from '@/app/admin/temporadas/competicionesActions'
@@ -21,6 +22,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
   actualizarCompeticion: vi.fn(),
+  actualizarReglasCompeticion: vi.fn(),
   actualizarCatalogoDeProveedor: vi.fn(),
   borrarCompeticion: vi.fn(),
   obtenerClasificacionCompeticionAction: vi.fn(),
@@ -49,6 +51,10 @@ const COMPETICION_FMVB: CompeticionRow = {
   tienePartidoFinalizado: false,
   externalId: 'fmvb-1',
   creadaEn: '2026-09-01T10:00:00.000Z',
+  modalidad: 'pista',
+  setsPorPartido: 5,
+  fechaFin: null,
+  terminada: false,
 }
 
 const COMPETICION_MANUAL: CompeticionRow = {
@@ -192,14 +198,56 @@ describe('ModalCompeticion (issue #359)', () => {
     expect(onSincronizado).not.toHaveBeenCalled()
   })
 
-  // Issue #489: edición de competición ya enlazada, bloqueada si ya hay
-  // algún partido finalizado bajo ella (en ese caso solo se puede borrar,
-  // issue #490).
-  it('issue #489: "Editar" deshabilitado y con aviso si ya hay un partido finalizado', () => {
-    renderModal({ competiciones: [{ ...COMPETICION_FMVB, tienePartidoFinalizado: true }] })
+  // Issue #489: con algún partido finalizado el enlace no se puede editar;
+  // feature #764: «Editar» abre solo modalidad, sets y fecha de fin.
+  it('feature #764: con un partido finalizado, "Editar" abre solo modalidad, sets y fecha de fin', async () => {
+    const usuario = userEvent.setup()
+    const onSincronizado = vi.fn()
+    vi.mocked(actualizarReglasCompeticion).mockResolvedValue({ ok: true })
+    renderModal({ competiciones: [{ ...COMPETICION_FMVB, tienePartidoFinalizado: true }], onSincronizado })
 
-    expect(screen.getByRole('button', { name: /Editar/i })).toBeDisabled()
-    expect(screen.getByText(/solo se puede borrar, no editar/i)).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: /Editar/i }))
+
+    expect(screen.queryByLabelText('Proveedor')).not.toBeInTheDocument()
+    expect(screen.getByText(/el enlace con el organizador no se puede cambiar/i)).toBeInTheDocument()
+    await usuario.selectOptions(screen.getByLabelText('Sets por partido'), 'A 3 sets')
+    await usuario.type(screen.getByLabelText('Fecha de fin'), '2027-05-31')
+    await usuario.click(screen.getByRole('button', { name: /Guardar cambios/i }))
+
+    await waitFor(() =>
+      expect(actualizarReglasCompeticion).toHaveBeenCalledWith(COMPETICION_FMVB.id, {
+        modalidad: 'pista',
+        setsPorPartido: 3,
+        fechaFin: '2027-05-31',
+      })
+    )
+    expect(actualizarCompeticion).not.toHaveBeenCalled()
+    expect(onSincronizado).toHaveBeenCalled()
+  })
+
+  it('feature #764: muestra modalidad, sets y fecha de fin', () => {
+    renderModal({ competiciones: [{ ...COMPETICION_FMVB, modalidad: 'playa', setsPorPartido: 3, fechaFin: '2027-05-31' }] })
+
+    expect(screen.getByText('Voleibol playa · A 3 sets')).toBeInTheDocument()
+    expect(screen.getByText('31/05/2027')).toBeInTheDocument()
+  })
+
+  it('feature #764: una competición terminada se marca y no ofrece "Sincronizar ahora"', () => {
+    renderModal({ competiciones: [{ ...COMPETICION_FMVB, fechaFin: '2026-05-31', terminada: true }] })
+
+    expect(screen.getByText('Terminada')).toBeInTheDocument()
+    expect(screen.getByText('31/05/2026 · ya no se sincroniza')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Sincronizar ahora/i })).not.toBeInTheDocument()
+  })
+
+  it('feature #764: con inicialBorrado abre la confirmación de borrado y «Cancelar» cierra', async () => {
+    const usuario = userEvent.setup()
+    const onCerrar = vi.fn()
+    renderModal({ inicialBorrado: true, onCerrar })
+
+    expect(screen.getByRole('button', { name: 'Borrar competición' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onCerrar).toHaveBeenCalled()
   })
 
   it('issue #489: "Editar" abre el formulario en modo edición con el equipo fijo', async () => {

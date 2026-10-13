@@ -113,10 +113,15 @@ async function crearTemporadaCerradaDePrueba(): Promise<string> {
   return id
 }
 
-async function crearCompeticionDePrueba(equipoId: string, proveedorId: string, externalId: string): Promise<string> {
+async function crearCompeticionDePrueba(
+  equipoId: string,
+  proveedorId: string,
+  externalId: string,
+  extra: Record<string, unknown> = {}
+): Promise<string> {
   const { data, error } = await admin
     .from('competiciones')
-    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: externalId, temporada_externa: '2025-2026' })
+    .insert({ equipo_id: equipoId, proveedor_id: proveedorId, external_id: externalId, temporada_externa: '2025-2026', ...extra })
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear la competición de prueba: ${error?.message}`)
@@ -154,6 +159,8 @@ describe('sincronizarCompeticionesActivas', () => {
       const competicionTemporadaCerrada = await crearCompeticionDePrueba(equipoTemporadaCerrada, proveedorFmvbId, `grp-${randomUUID()}`)
       const competicionProveedorInactivo = await crearCompeticionDePrueba(equipoAbierto, idProveedorInactivo, `grp-${randomUUID()}`)
       const competicionIncluida = await crearCompeticionDePrueba(equipoAbierto, proveedorFmvbId, externalIdIncluida)
+      // Feature #764: pasada su fecha de fin ya no se sincroniza.
+      const competicionTerminada = await crearCompeticionDePrueba(equipoAbierto, proveedorFmvbId, `grp-${randomUUID()}`, { fecha_fin: '2020-01-31' })
 
       mockFetchFMVB({
         [`competiciones/getJornadasGrupo?grupoId=${externalIdIncluida}`]: [],
@@ -167,6 +174,7 @@ describe('sincronizarCompeticionesActivas', () => {
       expect(idsResultado).not.toContain(competicionManual)
       expect(idsResultado).not.toContain(competicionTemporadaCerrada)
       expect(idsResultado).not.toContain(competicionProveedorInactivo)
+      expect(idsResultado).not.toContain(competicionTerminada)
 
       const resultadoIncluida = resultados.find((r) => r.competicionId === competicionIncluida)
       expect(resultadoIncluida?.resultado.ok).toBe(true)
@@ -205,6 +213,7 @@ describe('sincronizarCompeticionesDeTemporada', () => {
     const competicionManual = await crearCompeticionDePrueba(equipoObjetivo, proveedorManualId, `grp-${randomUUID()}`)
     const competicionOtraTemporada = await crearCompeticionDePrueba(equipoOtraTemporada, proveedorFmvbId, `grp-${randomUUID()}`)
     const competicionIncluida = await crearCompeticionDePrueba(equipoObjetivo, proveedorFmvbId, externalIdIncluida)
+    const competicionTerminada = await crearCompeticionDePrueba(equipoObjetivo, proveedorFmvbId, `grp-${randomUUID()}`, { fecha_fin: '2020-01-31' })
 
     mockFetchFMVB({
       [`competiciones/getJornadasGrupo?grupoId=${externalIdIncluida}`]: [],
@@ -217,6 +226,7 @@ describe('sincronizarCompeticionesDeTemporada', () => {
     expect(idsResultado).toContain(competicionIncluida)
     expect(idsResultado).not.toContain(competicionManual)
     expect(idsResultado).not.toContain(competicionOtraTemporada)
+    expect(idsResultado).not.toContain(competicionTerminada)
 
     const resultadoIncluida = resultados.find((r) => r.competicionId === competicionIncluida)
     expect(resultadoIncluida?.resultado.ok).toBe(true)

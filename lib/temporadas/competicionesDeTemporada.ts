@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
+import { competicionTerminada, type Modalidad, type SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
 
 /**
  * Competiciones de una temporada (feature #754): lo que comparten el bloque
@@ -35,6 +36,12 @@ export type CompeticionRow = {
   /** Issue #489: bloquea la edición (solo permite borrar, #490) si ya hay algún `partidos.estado = 'finalizado'` bajo esta competición. */
   tienePartidoFinalizado: boolean
   creadaEn: string
+  /** Feature #764: modalidad, sets por partido (`null` = sin número fijo) y fecha de fin (`YYYY-MM-DD`, inclusiva). */
+  modalidad: Modalidad
+  setsPorPartido: SetsPorPartido
+  fechaFin: string | null
+  /** Pasada la fecha de fin (hora del club): ya no se sincroniza. */
+  terminada: boolean
 }
 
 export type ProveedorOpcion = { id: string; nombre: string; code: string; tipo: string }
@@ -68,8 +75,9 @@ export const TONO_ESTADO_SYNC: Record<string, 'neutral' | 'exito' | 'error'> = {
 
 export const PROVEEDOR_MANUAL = 'manual'
 
-export function esSincronizable(competicion: Pick<CompeticionRow, 'proveedorCode'>): boolean {
-  return competicion.proveedorCode !== PROVEEDOR_MANUAL
+/** Se ofrece sincronizarla: organizador con sincronización real (no manual) y sin fecha de fin pasada (feature #764). */
+export function esSincronizable(competicion: Pick<CompeticionRow, 'proveedorCode' | 'terminada'>): boolean {
+  return competicion.proveedorCode !== PROVEEDOR_MANUAL && !competicion.terminada
 }
 
 export async function obtenerCompeticionesDeTemporada(client: PoolClient, temporadaId: string): Promise<CompeticionRow[]> {
@@ -92,12 +100,16 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     ultimo_error: string | null
     tiene_partido_finalizado: boolean
     created_at: string
+    modalidad: Modalidad
+    sets_por_partido: SetsPorPartido
+    fecha_fin: string | null
   }>(
     `select
        c.id, c.equipo_id, eq.nombre as equipo_nombre,
        c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code, c.external_id,
        c.categoria, c.genero, c.division, c.grupo, c.nombre, c.tipo_competicion,
        c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error, c.created_at,
+       c.modalidad, c.sets_por_partido, c.fecha_fin,
        exists(select 1 from partidos p where p.competicion_id = c.id and p.estado = 'finalizado') as tiene_partido_finalizado
      from competiciones c
      join equipos eq on eq.id = c.equipo_id
@@ -125,6 +137,10 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     ultimoError: c.ultimo_error,
     tienePartidoFinalizado: c.tiene_partido_finalizado,
     creadaEn: new Date(c.created_at).toISOString(),
+    modalidad: c.modalidad,
+    setsPorPartido: c.sets_por_partido,
+    fechaFin: c.fecha_fin,
+    terminada: competicionTerminada(c.fecha_fin),
   }))
 }
 

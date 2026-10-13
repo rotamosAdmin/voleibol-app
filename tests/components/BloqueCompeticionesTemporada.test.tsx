@@ -43,6 +43,10 @@ function competicion(id: string, datos: Partial<CompeticionRow> = {}): Competici
     ultimoError: null,
     tienePartidoFinalizado: false,
     creadaEn: '2026-09-01T10:00:00.000Z',
+    modalidad: 'pista',
+    setsPorPartido: 5,
+    fechaFin: null,
+    terminada: false,
     ...datos,
   }
 }

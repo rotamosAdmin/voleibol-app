@@ -1492,8 +1492,27 @@ organizador que no se puede deshabilitar (`?organizador=`):
   `CSVAdapter`/`ManualAdapter` solo distinguen `finalizado`. No hay backfill
   de partidos ya cargados: su estado se corrige en la siguiente
   sincronización
+- Modalidad, sets por partido y fecha de fin (feature #764,
+  `lib/competiciones/reglasCompeticion.ts`): en el alta y la edición
+  (`FormularioCompeticion`), «Modalidad» (pista/playa), «Sets por partido»
+  (pista a 5 por defecto o a 3; playa a 3; ambas «Sin número fijo
+  (amistosos)») y «Fecha de fin» opcional. Con partidos finalizados el
+  enlace sigue sin poder editarse (#489), pero «Editar» abre solo esos
+  tres campos (`actualizarReglasCompeticion`). La fecha de fin es
+  inclusiva: desde el día siguiente la competición está «Terminada»
+  (badge en el detalle y el bloque de la temporada, «Terminada el …» en el
+  listado) y no se sincroniza por ninguna vía — cron, «Actualizar todo»,
+  «Sincronizar ahora», «Actualizar resultado» de un partido (oculto en Hoy
+  y Partidos) ni la sincronización tras editar el enlace —; se comprueba en
+  `CompetitionService` sin tocar `estado_sync` ni el historial. Para
+  reabrirla basta con quitar o retrasar la fecha
+- Borrado desde el listado (feature #764): `Trash2` en cada fila de
+  `CompeticionesExplorer` (no en temporada cerrada) que abre el detalle
+  directamente en la confirmación de borrado (`borrarCompeticion`, #490)
 - Acta irregular (feature #769, `lib/competiciones/actaIrregular.ts`): un
-  resultado `finalizado` en el que ningún equipo llega a 3 sets (visto en
+  resultado `finalizado` en el que ningún equipo llega a los sets
+  necesarios — 3 a 5 sets, 2 a 3 sets, según `competiciones.sets_por_partido`
+  desde la feature #764; sin número fijo no se valida — (visto en
   FMVB: `finalizado` con 0-0) se guarda como `confirmado` y sin marcador
   (borra el que hubiera), así que conserva el icono de actualizar
   resultado; la siguiente sincronización lo finaliza cuando el organizador

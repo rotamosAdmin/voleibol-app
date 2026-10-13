@@ -2,6 +2,7 @@ import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { CompetitionService, type ResultadoCompetitionService } from './CompetitionService'
 import { construirAdaptador } from './proveedores/construirAdaptador'
 import { contextoDeCompeticion } from './contextoOrganizador'
+import { sqlCompeticionVigente } from './reglasCompeticion'
 
 export type ResultadoSincronizacionMasiva = {
   competicionId: string
@@ -17,8 +18,9 @@ type FilaCompeticionActiva = { id: string; adaptador: string }
  * para invocarse desde un cron.
  *
  * "Activa" = proveedor con sincronización real (`activo` y distinto de
- * 'manual', que no tiene nada que sincronizar) y temporada del equipo
- * todavía abierta (`temporadas.cerrada = false`).
+ * 'manual', que no tiene nada que sincronizar), temporada del equipo
+ * todavía abierta (`temporadas.cerrada = false`) y sin fecha de fin pasada
+ * (feature #764).
  *
  * Un fallo al sincronizar una competición (incluido que su adaptador no
  * esté implementado todavía, ver `construirAdaptador`) no debe impedir
@@ -38,7 +40,8 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
        join temporadas t on t.id = e.temporada_id
       where pc.activo = true
         and pc.adaptador <> 'manual'
-        and t.cerrada = false`
+        and t.cerrada = false
+        and ${sqlCompeticionVigente('c')}`
     )
   )
 
@@ -49,7 +52,7 @@ export async function sincronizarCompeticionesActivas(): Promise<ResultadoSincro
  * Misma sincronización que `sincronizarCompeticionesActivas()`, pero
  * limitada a las competiciones de una temporada concreta (issue #494,
  * botón "Actualizar todo" del listado de competiciones de la temporada) en vez de a todas
- * las temporadas abiertas — el llamante (`sincronizarTemporadaAction`) ya
+ * las temporadas abiertas (y también sin las terminadas, feature #764) — el llamante (`sincronizarTemporadaAction`) ya
  * comprueba `es_admin()`/temporada abierta antes de invocarla.
  */
 export async function sincronizarCompeticionesDeTemporada(temporadaId: string): Promise<ResultadoSincronizacionMasiva[]> {
@@ -61,7 +64,8 @@ export async function sincronizarCompeticionesDeTemporada(temporadaId: string): 
        join equipos e on e.id = c.equipo_id
       where e.temporada_id = $1
         and pc.activo = true
-        and pc.adaptador <> 'manual'`,
+        and pc.adaptador <> 'manual'
+        and ${sqlCompeticionVigente('c')}`,
       [temporadaId]
     )
   )

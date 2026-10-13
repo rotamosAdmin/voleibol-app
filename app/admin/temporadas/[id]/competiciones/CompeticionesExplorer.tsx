@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, CircleAlert, RefreshCw, Trophy, Users } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, RefreshCw, Trash2, Trophy, Users } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import FilterBar from '@/components/ui/FilterBar'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
@@ -13,6 +13,7 @@ import Modal from '@/components/ui/Modal'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
+import { fechaFinLegible } from '@/lib/competiciones/reglasCompeticion'
 import {
   ESTADOS_SYNC,
   ETIQUETA_ESTADO_SYNC,
@@ -45,6 +46,10 @@ type Aviso = { tono: 'exito' | 'error'; texto: string }
  * sus mismas acciones: «Actualizar todo» (la temporada entera, #494),
  * «Sincronizar ahora» por fila (`RefreshCw`) y el detalle (`ChevronRight`
  * → `ModalCompeticion`). En una temporada cerrada, solo consulta.
+ *
+ * Feature #764: `Trash2` por fila (misma confirmación que el detalle, como
+ * en Equipos) y «Terminada» en el estado de las competiciones con la fecha
+ * de fin pasada, que ya no se sincronizan.
  */
 export default function CompeticionesExplorer({
   temporada,
@@ -72,7 +77,7 @@ export default function CompeticionesExplorer({
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<FiltrosBarra>(filtrosIniciales)
   const [modalAlta, setModalAlta] = useState(abrirAlta && puedeCrear)
-  const [detalle, setDetalle] = useState<CompeticionRow | null>(null)
+  const [detalle, setDetalle] = useState<{ competicion: CompeticionRow; borrar: boolean } | null>(null)
   const [sincronizandoId, setSincronizandoId] = useState<string | null>(null)
   const [sincronizandoTodo, setSincronizandoTodo] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -120,6 +125,7 @@ export default function CompeticionesExplorer({
       <span className="flex flex-col items-start gap-0.5">
         <StatusBadge label={ETIQUETA_ESTADO_SYNC[c.estadoSync] ?? c.estadoSync} tono={TONO_ESTADO_SYNC[c.estadoSync] ?? 'neutral'} />
         {c.estadoSync === 'error' && error && <span className="line-clamp-2 font-body text-xs text-danger">{error}</span>}
+        {c.terminada && c.fechaFin && <span className="font-body text-xs text-text-secondary">Terminada el {fechaFinLegible(c.fechaFin)}</span>}
       </span>
     )
   }
@@ -152,9 +158,20 @@ export default function CompeticionesExplorer({
             <RefreshCw size={16} className={sincronizandoId === competicion.id ? 'animate-spin' : ''} />
           </button>
         )}
+        {!temporada.cerrada && (
+          <button
+            type="button"
+            onClick={() => setDetalle({ competicion, borrar: true })}
+            className="rounded-lg p-1.5 text-danger hover:bg-marfil"
+            aria-label={`Borrar ${competicion.equipoNombre}`}
+            title="Borrar"
+          >
+            <Trash2 size={16} />
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setDetalle(competicion)}
+          onClick={() => setDetalle({ competicion, borrar: false })}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-club"
           aria-label={`Ver detalle ${competicion.equipoNombre}`}
           title="Ver detalle y clasificación"
@@ -172,6 +189,9 @@ export default function CompeticionesExplorer({
     ]
     const error = competicion.estadoSync === 'error' ? mensajeErrorSincronizacion(competicion.ultimoError) : null
     if (error) datos.push({ icono: <CircleAlert size={16} />, etiqueta: 'Motivo', valor: error })
+    if (competicion.terminada && competicion.fechaFin) {
+      datos.push({ icono: <CalendarDays size={16} />, etiqueta: 'Terminada', valor: fechaFinLegible(competicion.fechaFin) })
+    }
 
     return (
       <DataCard
@@ -281,8 +301,9 @@ export default function CompeticionesExplorer({
       {detalle && (
         <ModalCompeticion
           temporadaId={temporada.id}
-          competiciones={grupoDe(competiciones, detalle)}
-          inicialId={detalle.id}
+          competiciones={grupoDe(competiciones, detalle.competicion)}
+          inicialId={detalle.competicion.id}
+          inicialBorrado={detalle.borrar}
           equipos={equipos}
           proveedores={proveedores}
           catalogo={catalogo}

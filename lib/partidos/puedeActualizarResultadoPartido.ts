@@ -2,7 +2,7 @@
  * Issue #620: un partido ofrece "Actualizar resultado" solo si ya ha
  * empezado, no está finalizado ni cancelado y su competición es
  * sincronizable (`resultadoSincronizable`: origen sincronizado, proveedor
- * activo, no `manual`) — misma condición que vuelve a comprobar
+ * activo, no `manual`, sin fecha de fin pasada — feature #764) — misma condición que vuelve a comprobar
  * `actualizarResultadoPartidoAction` en servidor. Extraída de
  * `BloqueHoyEnElClub` para compartirla con la pantalla de Partidos de
  * Administración (feature #632), donde también vale para partidos de días

@@ -23,6 +23,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
   crearCompeticion: vi.fn(),
   actualizarCompeticion: vi.fn(),
+  actualizarReglasCompeticion: vi.fn(),
   actualizarCatalogoDeProveedor: vi.fn(),
 }))
 
@@ -77,6 +78,10 @@ const COMPETICION_MANUAL: CompeticionRow = {
   tienePartidoFinalizado: false,
   externalId: 'manual-1',
   creadaEn: '2026-09-01T10:00:00.000Z',
+  modalidad: 'pista',
+  setsPorPartido: 5,
+  fechaFin: null,
+  terminada: false,
 }
 
 const CATALOGO: CatalogoOpcion[] = [
@@ -149,6 +154,88 @@ describe('FormularioCompeticion (issue #359)', () => {
         genero: 'Femenino',
       })
     )
+  })
+
+  // Feature #764: modalidad, sets por partido y fecha de fin.
+  describe('feature #764: modalidad, sets y fecha de fin', () => {
+    function renderAlta(onCreado = vi.fn()) {
+      return render(
+        <FormularioCompeticion temporadaId={TEMPORADA_ID} equipos={[EQUIPO]} proveedores={[PROVEEDOR_MANUAL]} catalogo={[]} onCreado={onCreado} />
+      )
+    }
+
+    it('por defecto, pista a 5 sets y sin fecha de fin', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(crearCompeticion).mockResolvedValue({ ok: true })
+      renderAlta()
+
+      await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
+
+      await waitFor(() =>
+        expect(crearCompeticion).toHaveBeenCalledWith(expect.objectContaining({ modalidad: 'pista', setsPorPartido: 5, fechaFin: null }))
+      )
+    })
+
+    it('en playa solo se ofrecen 3 sets o sin número fijo, y pasa a 3', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(crearCompeticion).mockResolvedValue({ ok: true })
+      renderAlta()
+
+      await usuario.selectOptions(screen.getByLabelText('Modalidad'), 'playa')
+
+      const sets = screen.getByLabelText('Sets por partido')
+      expect(within(sets).getAllByRole('option').map((o) => o.textContent)).toEqual(['A 3 sets', 'Sin número fijo (amistosos)'])
+      expect(sets).toHaveDisplayValue('A 3 sets')
+
+      await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
+      await waitFor(() => expect(crearCompeticion).toHaveBeenCalledWith(expect.objectContaining({ modalidad: 'playa', setsPorPartido: 3 })))
+    })
+
+    it('al volver a pista vuelve a 5 sets; «sin número fijo» se mantiene', async () => {
+      const usuario = userEvent.setup()
+      renderAlta()
+      const modalidad = screen.getByLabelText('Modalidad')
+      const sets = screen.getByLabelText('Sets por partido')
+
+      await usuario.selectOptions(modalidad, 'playa')
+      await usuario.selectOptions(modalidad, 'pista')
+      expect(sets).toHaveDisplayValue('A 5 sets')
+
+      await usuario.selectOptions(sets, 'Sin número fijo (amistosos)')
+      await usuario.selectOptions(modalidad, 'playa')
+      expect(sets).toHaveDisplayValue('Sin número fijo (amistosos)')
+    })
+
+    it('envía la fecha de fin y «sin número fijo» como null', async () => {
+      const usuario = userEvent.setup()
+      vi.mocked(crearCompeticion).mockResolvedValue({ ok: true })
+      renderAlta()
+
+      await usuario.selectOptions(screen.getByLabelText('Sets por partido'), 'Sin número fijo (amistosos)')
+      fireEvent.change(screen.getByLabelText('Fecha de fin'), { target: { value: '2027-05-31' } })
+      await usuario.click(screen.getByRole('button', { name: 'Crear competición' }))
+
+      await waitFor(() =>
+        expect(crearCompeticion).toHaveBeenCalledWith(expect.objectContaining({ setsPorPartido: null, fechaFin: '2027-05-31' }))
+      )
+    })
+
+    it('en edición precarga modalidad, sets y fecha de fin', () => {
+      render(
+        <FormularioCompeticion
+          temporadaId={TEMPORADA_ID}
+          equipos={[EQUIPO]}
+          proveedores={[PROVEEDOR_MANUAL]}
+          catalogo={[]}
+          competicion={{ ...COMPETICION_MANUAL, modalidad: 'playa', setsPorPartido: 3, fechaFin: '2027-05-31' }}
+          onCreado={vi.fn()}
+        />
+      )
+
+      expect(screen.getByLabelText('Modalidad')).toHaveDisplayValue('Voleibol playa')
+      expect(screen.getByLabelText('Sets por partido')).toHaveDisplayValue('A 3 sets')
+      expect(screen.getByLabelText('Fecha de fin')).toHaveValue('2027-05-31')
+    })
   })
 
   it('proveedor con catálogo: exige seleccionar una competición antes de crear', async () => {

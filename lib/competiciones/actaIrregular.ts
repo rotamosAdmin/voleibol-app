@@ -1,9 +1,7 @@
 import type { PoolClient } from 'pg'
 import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
 import type { ResultadoDTO } from './proveedores/CompetitionProvider'
-
-/** Sets que hay que ganar para llevarse un partido (al mejor de 5). */
-export const SETS_PARA_GANAR = 3
+import { setsParaGanar, type SetsPorPartido } from './reglasCompeticion'
 
 // Marcador fijo al principio de la descripción: mismo criterio que
 // detectarAlertasInvitacionNoAceptada (no hay columna de "subtipo" de
@@ -13,14 +11,19 @@ const AREA_RESPONSABLE = 'Administración'
 
 /**
  * Feature #769: el organizador da el partido como `finalizado` pero ningún
- * equipo ha llegado a `SETS_PARA_GANAR` sets (visto en FMVB: `finalizado`
- * con 0-0). Solo si el proveedor da el marcador en sets: CSVAdapter y
+ * equipo ha ganado los sets necesarios (visto en FMVB: `finalizado` con
+ * 0-0). Solo si el proveedor da el marcador en sets: CSVAdapter y
  * ManualAdapter solo distinguen "jugado o no" y nunca entran aquí.
+ *
+ * Feature #764: los sets necesarios salen de `competiciones.sets_por_partido`
+ * (3 a 5 sets, 2 a 3 sets); sin número fijo (amistosos) no se valida.
  */
-export function esActaIrregular(resultado: ResultadoDTO): boolean {
+export function esActaIrregular(resultado: ResultadoDTO, setsPorPartido: SetsPorPartido): boolean {
+  const necesarios = setsParaGanar(setsPorPartido)
+  if (necesarios === null) return false
   if (resultado.estado !== 'finalizado') return false
   if (resultado.setsFavor == null || resultado.setsContra == null) return false
-  return Math.max(resultado.setsFavor, resultado.setsContra) < SETS_PARA_GANAR
+  return Math.max(resultado.setsFavor, resultado.setsContra) < necesarios
 }
 
 /**
@@ -29,8 +32,8 @@ export function esActaIrregular(resultado: ResultadoDTO): boolean {
  * ofreciendo "Actualizar resultado" y la siguiente sincronización lo
  * finaliza en cuanto el organizador corrija el acta.
  */
-export function corregirActaIrregular(resultado: ResultadoDTO): ResultadoDTO {
-  return esActaIrregular(resultado) ? { externalId: resultado.externalId, estado: 'confirmado' } : resultado
+export function corregirActaIrregular(resultado: ResultadoDTO, setsPorPartido: SetsPorPartido): ResultadoDTO {
+  return esActaIrregular(resultado, setsPorPartido) ? { externalId: resultado.externalId, estado: 'confirmado' } : resultado
 }
 
 /**
