@@ -411,12 +411,13 @@ Referencia visual obligatoria: public/Mocks/users/components/`F055_EmptyState.pn
 ## Ejecución de SQL y migraciones
 
 Regla dura, sin excepciones implícitas: **Claude Code NUNCA ejecuta scripts SQL ni
-comandos de migración** (`npm run migrate`, `npm run migrate:down`,
-`node-pg-migrate` directo, `psql`, o cualquier otra vía que aplique cambios sobre
-una base de datos — local, `.env.test`, o Producción). El usuario los ejecuta
-personalmente. Esto incluye explícitamente `npm run migrate` "en local": pese a lo
-que sugiere `docs/CI.md`, por defecto ese comando apunta a Producción (ver
-`.env.local` vs `.env.test` en `docs/CI.md`) — no asumas que "en local" es seguro.
+comandos de migración** (`npm run migrate:club`, `npm run esquema:club`,
+`supabase db push`, `node-pg-migrate` directo, `psql`, o cualquier otra vía que
+aplique cambios sobre una base de datos — local, `.env.test`, o la de cualquier
+club). El usuario los ejecuta personalmente. Esto incluye explícitamente el club
+"local" (`.env.local.desa`): no asumas que "en local" es seguro. Desde la
+feature #785, `npm run migrate`/`migrate:down` a secas ya no existen (abortan):
+aplicaban en lo que apuntara `.env.local`, normalmente Producción.
 
 Claude Code SÍ puede: crear el archivo de migración con `node-pg-migrate create`,
 escribir su contenido (`-- Up Migration` / `-- Down Migration`), y hacer

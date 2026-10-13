@@ -148,6 +148,7 @@ voleibol-app/
 │   ├── partidos/            # Feature #587 (entrenador responsable de un partido): conflictosPartido.ts recoge las incidencias de solape de partidos que los triggers de BD abren/resuelven en la transacción (por now()) y envía los emails tras el COMMIT (notificarIncidencia/notificarConflictoResuelto); entrenadorPorDefecto.ts prellena "Entrenador" con el principal del equipo en FormularioPartido/ModalPartido.
 │   └── db/                    # Infraestructura del driver PostgreSQL: pool de conexiones (rol app_voleibol, sujeto a RLS — feature #583) y transacciones: conTransaccion(fn, usuarioId) para un usuario con sesión, conTransaccionSistema(fn) para procesos sin usuario.
 ├── migrations/                 # Migraciones gestionadas mediante node-pg-migrate.
+├── scripts/club/               # Feature #785: un entorno por club (`.env.local.<club>`, plantilla `.env.club.example`). entornoClub.ts lee el fichero del club y comprueba que NEXT_PUBLIC_SUPABASE_URL, DATABASE_URL y DATABASE_URL_APP son del mismo proyecto Supabase (y que la app no conecta como dueño); dev.ts (`npm run dev:club`, next dev con las variables del club y vacías las de `.env.local` que el club no define), migrar.ts (`migrate:club`, `migrate:clubes -- --dry-run`) y esquemaInicial.ts (`esquema:club`, esquema en la base vacía de un club nuevo). Ver docs/CI.md, "Un entorno por club".
 ├── lib/design/useHrefActivo.ts # Hook `usePathname()` + "href más específico que encaje" — issue #228, extraído de TopTabs para que TopTabs y BottomNav compartan la misma lógica de ruta activa (docs/DESIGN.md §21) sin duplicarla. Único archivo real en lib/design/ (techdebt #405: colors.ts/radius.ts/spacing.ts/typography.ts se eliminaron por no tener consumidores — la fuente única de verdad de los tokens es @theme en app/globals.css, documentada en docs/DESIGN.md §2).
 ├── components/ui/               # Librería de componentes del Design System V2 (AppHeader, TopTabs, BottomNav, PageHeader, PrimaryButton, SecondaryButton, StatusBadge, FormField, WeekSelector, TrainingCard, WeekGridDesktop, WeekGrid, WeekGridMobile, DiaColumnaCuadrante, Modal, ActionRow, CounterField, TrainingSessionHeader, VolleyballIcon, AdminPageHeader, SegmentTabs, FilterBar, DataTable) — épica #72 (issues #96, #203, #219, #224, #228) y épica #24 (issue #276, que construyó AdminPageHeader/SegmentTabs/FilterBar/DataTable antes de lo previsto en la Fase 4.5 de la épica #72). Presentacionales, sin lógica de negocio; usados desde las 4 pantallas de autenticación desde la issue #202 (Fase 4.1), desde la issue #203 (Fase 4.2) en app/entrenador/layout.tsx/app/admin/layout.tsx y las 3 pantallas de cuadrante, y desde la issue #276 en app/admin/personas — el resto de app/admin y app/entrenador sigue sin migrar (llega con el resto de las Fases 4.x de la épica #72).
 ├── components/ui/BottomNav.tsx # Navegación inferior fija de móvil (issue #228, docs/DESIGN.md §21) — sustituye a TopTabs por debajo de md en Entrenador; mismas rutas, etiqueta corta e icono por acceso (Home/CalendarDays/Zap/TriangleAlert). Usa lib/design/useHrefActivo.ts, igual que TopTabs.
@@ -414,7 +415,7 @@ pestaña tenga cambios sin guardar.
 | `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
 | `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
 | `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | ^16 / ^14 / ^7 / — | Tests funcionales de componentes (techdebt #68) |
-| `tsx` | ^4 (dev) | Ejecutar scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` (feature #728) |
+| `tsx` | ^4 (dev) | Ejecutar scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` (feature #728) y los scripts por club de `scripts/club/` (feature #785) |
 
 No hay `sharp` instalado — por eso el proyecto usa `<img>` nativo en vez de
 `next/image` en todas las imágenes (escudo, fotos de incidencias).
@@ -1191,8 +1192,11 @@ con `personas`), no en `personas`.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
+Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
+(`npm run dev:club -- <club>`); la plantilla comentada es `.env.club.example`.
+
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ningún código la lee: la app no tiene cliente de Supabase en el navegador)
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SMTP_HOST` (techdebt #586 — servidor SMTP del proveedor de email; Brevo: `smtp-relay.brevo.com`)
 - `SMTP_PORT` (techdebt #586 — `587`, STARTTLS)
@@ -1215,7 +1219,7 @@ adaptadores los reciben al construirse (`ContextoOrganizador`, ver
 (`FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL`) siguen siendo variables de
 entorno: no son datos del club.
 
-No existe `.env.example` en el repositorio — No encontrado.
+`.env.club.example` (feature #785) es la plantilla versionada de un club, con el origen de cada variable; excepción explícita al `.env*` de `.gitignore`.
 
 Los tests fijan valores ficticios de `SMTP_*` en `tests/setup/config.ts` (nodemailer está mockeado, nunca se conecta).
 
