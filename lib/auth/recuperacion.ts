@@ -4,6 +4,7 @@ import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
+import { pieEmail } from '@/lib/email/pieEmail'
 import {
   MARCADOR_SOLICITUD_RESTABLECIMIENTO,
   condicionSolicitudRestablecimiento,
@@ -106,6 +107,7 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
   const enlace = `${await origenActual()}/restablecer-contrasena?token=${token}`
   const club = await obtenerClubActual()
   const colores = await obtenerColoresEmail()
+  const pie = pieEmail(colores)
   const usuario = cuenta.username ? ` (usuario ${cuenta.username})` : ''
   const deQuien = destino.tipo === 'tutores' ? `de la cuenta de ${cuenta.nombre}${usuario}` : `de tu cuenta${usuario}`
   const transportador = crearTransportador()
@@ -115,7 +117,7 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
       from: remitente(club.nombre),
       to: email,
       subject: 'Restablece tu contraseña',
-      text: `Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi nadie ha solicitado esto, ignora este email.`,
+      text: `Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi nadie ha solicitado esto, ignora este email.${pie.text}`,
       html: `
       <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
         <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Restablece tu contraseña</h2>
@@ -123,6 +125,7 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
         <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
         <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si nadie ha solicitado esto, ignora este email.</p>
       </div>
+      ${pie.html}
     `,
     })
   }

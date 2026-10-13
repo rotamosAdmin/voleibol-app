@@ -3,6 +3,7 @@ import { Oswald, Inter } from 'next/font/google'
 import { obtenerClubActual, obtenerPaletaClub } from '@/lib/club'
 import { cssPaleta } from '@/lib/paletaClub'
 import { versionIconoClub } from '@/lib/imagenesClub'
+import { NOMBRE_PRODUCTO } from '@/lib/producto'
 import './globals.css'
 
 const oswald = Oswald({
@@ -21,11 +22,13 @@ const inter = Inter({
 // El título antes usaba "CV Collado Villalba" (abreviatura solo del title,
 // la description ya usaba el nombre completo) — issue #241 unifica ambos al
 // nombre completo del club en vez de mantener una segunda abreviatura ad hoc.
+// Feature #733: el club primero y el nombre de la aplicación detrás (antes
+// "Gestión Club · {club}").
 export async function generateMetadata(): Promise<Metadata> {
   const club = await obtenerClubActual()
   return {
-    title: `Gestión Club · ${club.nombre}`,
-    description: `Control de balones, entrenamientos e incidencias del ${club.nombre}`,
+    title: `${club.nombre} · ${NOMBRE_PRODUCTO}`,
+    description: `Equipos, entrenamientos, partidos e incidencias del ${club.nombre}, con ${NOMBRE_PRODUCTO}`,
     // Feature #672: el favicon sale del escudo de Ajustes › Identidad (antes,
     // app/favicon.ico e app/icon.png fijos). Sin escudo, ningún icono.
     icons: club.escudoUrl

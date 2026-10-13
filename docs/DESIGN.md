@@ -1309,7 +1309,10 @@ ni sombras (`ContenidoTextoLegal`). Sin versión publicada se muestra un
 `EnlacePrivacidad` (Inter `text-xs`, `text-text-secondary`) es el enlace
 discreto donde no hay menú en el que ponerlo:
 
-* bajo el formulario de `AuthLayout`;
+* bajo el formulario de `AuthLayout`, en una línea con el nombre de la
+  aplicación como texto plano, mismo tamaño y color: "Política de
+  privacidad · Rotamos" (feature #733). Es la única pantalla con "Rotamos":
+  la cabecera, el sidebar y el resto de la app son solo del club;
 * en el `pie` de `AppLayout` de Deportista y Familia, separado del
   contenido por una línea `border-line`.
 

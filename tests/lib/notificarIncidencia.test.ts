@@ -112,6 +112,14 @@ function destinatariosDelUltimoEnvio(): string[] {
   return crudo.split(',').map((s: string) => s.trim()).filter(Boolean)
 }
 
+// Feature #733: todo email termina con "Enviado con Rotamos", en el color de
+// texto secundario de la paleta del club.
+async function esperarPieRotamos(enviado: { text: string; html: string }) {
+  const { textoSecundario } = await obtenerColoresEmail()
+  expect(enviado.text).toMatch(/Enviado con Rotamos$/)
+  expect(enviado.html).toContain(`color:${textoSecundario};">Enviado con Rotamos</p>`)
+}
+
 describe('notificarIncidencia', () => {
   it('avisa al admin de una incidencia de sesión, con destinatario y contenido correctos', async () => {
     const principal = await perfilPorEmail('principal@test.local')
@@ -138,6 +146,7 @@ describe('notificarIncidencia', () => {
     expect(enviado.html).toContain(`color:${colores.primario};`)
     expect(enviado.html).toContain(`color: ${colores.texto};`)
     expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    await esperarPieRotamos(enviado)
     // Sin foto: ni descarga ni adjunto.
     expect(storageDownload).not.toHaveBeenCalled()
     expect(enviado.attachments).toBeUndefined()
@@ -220,6 +229,7 @@ describe('notificarConflictoResuelto', () => {
     expect(enviado.html).toContain('Detalle del conflicto')
     expect(enviado.text).toContain(`${perfilAdmin.nombre} (admin)`)
     expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    await esperarPieRotamos(enviado)
   })
 })
 
@@ -241,6 +251,7 @@ describe('notificarCambioEntrenadorSesion', () => {
     const enviado = sendMail.mock.calls[0][0]
     expect(enviado.html).toContain('Otro Entrenador')
     expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    await esperarPieRotamos(enviado)
   })
 
   it('sin email configurado para el entrenador saliente, no envía nada', async () => {
@@ -282,6 +293,7 @@ describe('notificarHuecoLiberado', () => {
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
     expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    await esperarPieRotamos(sendMail.mock.calls[0][0])
   })
 })
 
@@ -306,5 +318,6 @@ describe('notificarHuecoOcupado', () => {
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
     expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    await esperarPieRotamos(sendMail.mock.calls[0][0])
   })
 })

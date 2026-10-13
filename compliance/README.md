@@ -1,7 +1,7 @@
 # Compliance RGPD / LOPDGDD
 
-Documentación de protección de datos de la aplicación (issue #576, épica
-#572). Las fuentes están en Markdown; los PDF se generan a partir de ellas.
+Documentación de protección de datos de la aplicación, **Rotamos** (issue
+#576, épica #572; nombre desde la feature #733). Las fuentes están en Markdown; los PDF se generan a partir de ellas.
 
 > **Aviso.** Todos los textos de esta carpeta son **orientativos**. Antes de
 > usarlos con datos reales, conviene que los revise un profesional de

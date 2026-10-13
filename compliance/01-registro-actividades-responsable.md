@@ -13,7 +13,7 @@
 | Domicilio | `{{domicilio}}` |
 | Contacto de protección de datos | `{{email_proteccion_datos}}` |
 | Delegado de protección de datos (DPD) | `{{dpd_contacto}}` (si no hay, "No designado": un club deportivo aficionado no está obligado por el art. 34 LOPDGDD) |
-| Encargada del tratamiento | `{{encargada_nombre}}`, desarrolladora de la aplicación (ver [02](02-registro-actividades-encargado.md) y [04](04-plantilla-contrato-encargo.md)) |
+| Encargada del tratamiento | `{{encargada_nombre}}`, desarrolladora de la aplicación Rotamos (ver [02](02-registro-actividades-encargado.md) y [04](04-plantilla-contrato-encargo.md)) |
 
 Versión del registro: `{{fecha}}`.
 

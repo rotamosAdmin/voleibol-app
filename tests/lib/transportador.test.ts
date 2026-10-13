@@ -52,10 +52,11 @@ describe('crearTransportador', () => {
 })
 
 describe('remitente', () => {
-  it('usa SMTP_FROM, no SMTP_USER', () => {
+  // Feature #733: el nombre visible es solo el del club, sin "Gestión".
+  it('usa SMTP_FROM, no SMTP_USER, con el nombre del club', () => {
     process.env.SMTP_USER = 'login@smtp-brevo.com'
     process.env.SMTP_FROM = 'avisos@club.es'
-    expect(remitente('Club de prueba')).toBe('"Gestión Club de prueba" <avisos@club.es>')
+    expect(remitente('Club de prueba')).toBe('"Club de prueba" <avisos@club.es>')
   })
 
   it('falla con un error claro si falta SMTP_FROM', () => {
