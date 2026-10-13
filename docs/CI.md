@@ -1,48 +1,78 @@
 # Base de datos y CI
 
-## Sincronización con Producción
+## Sincronización con cada club
 
 Cambios de esquema (tablas, funciones, RLS, triggers) se versionan con
 `node-pg-migrate`, no con el CLI de Supabase (`supabase/migrations/` no
 recibe ficheros nuevos desde la techdebt #157 — solo queda como historial).
 
-### `.env.local` apunta a Producción, no a local (trampa conocida)
+Cada club es un proyecto Supabase propio (la app es monoclub), así que cada
+migración se aplica club a club. La base local de los tests es la de
+`.env.test` (`127.0.0.1:54322`).
 
-El script `migrate` de `package.json` es `node-pg-migrate --envPath .env.local
-up`, y `.env.local` tiene su `DATABASE_URL` apuntando al pooler remoto de
-Supabase (Producción) en reposo — es su estado normal, no una configuración
-rota. La base local de verdad es la de `.env.test` (`127.0.0.1:54322`). Por
-tanto **`npm run migrate` a secas aplica en Producción**, no en local, pese a
-lo que pueda sugerir el nombre del script. Para aplicar en local sin tocar
-`.env.local`, hay que forzar la variable en línea (dotenv no sobrescribe una
-env var ya definida):
+### Un entorno por club (feature #785)
 
-```
-DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres \
-  npx node-pg-migrate up --envPath .env.local
-```
+Las variables de cada club van en `.env.local.<club>` (minúsculas, números y
+guiones; ignorado por git), a partir de la plantilla versionada
+`.env.club.example`, que explica de dónde sale cada una. La base local puede
+ser un club más (p. ej. `.env.local.desa`, con las URLs de `127.0.0.1`).
 
-Antes de aplicar nada, `npx node-pg-migrate up --envPath <env> --dry-run` lista
-lo pendiente sin tocar la base — usarlo siempre para confirmar qué entorno se
-va a tocar de verdad.
+| Comando | Qué hace |
+|---------|----------|
+| `npm run dev:club -- <club> [opciones de next dev]` | `next dev` contra ese club |
+| `npm run migrate:club -- <club> [--dry-run]` | `node-pg-migrate up` en ese club |
+| `npm run migrate:club -- <club> down` | revierte la última migración en ese club |
+| `npm run migrate:clubes -- --dry-run` | lo pendiente en todos los clubes (solo `--dry-run`) |
+| `npm run esquema:club -- <club> [--dry-run]` | esquema en la base vacía de un club nuevo (ver "La migración baseline en una base nueva") |
 
-**Claude Code nunca ejecuta estos comandos** (ni el `dry-run` de aplicación real,
-ni `migrate`, ni `migrate:down`, contra ningún entorno) — ver "Ejecución de SQL y
-migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración, y
-usar `--dry-run` solo para informar. El usuario aplica los cambios.
+Antes de conectar, cada comando (`scripts/club/entornoClub.ts`) muestra a qué
+club y proyecto va y aborta si:
+
+- `NEXT_PUBLIC_SUPABASE_URL`, `DATABASE_URL` y `DATABASE_URL_APP` no son del
+  mismo proyecto (mismo `<ref>`: `https://<ref>.supabase.co`,
+  `<usuario>.<ref>@…pooler.supabase.com`, `db.<ref>.supabase.co`; `127.0.0.1`
+  cuenta como local). Caso real del análisis #777: un club nuevo con la
+  `DATABASE_URL_APP` de Producción de otro habría leído los datos de ese otro;
+- `DATABASE_URL_APP` conecta como `postgres` (dueño): la app iría sin RLS
+  (feature #583). Solo en `dev:club`: migrar no usa esa conexión;
+- falta alguna de las tres. `DATABASE_URL_APP` solo es obligatoria para
+  `dev:club`: para migrar no se usa, y en un club nuevo el rol `app_voleibol`
+  no tiene contraseña hasta después de las migraciones.
+
+`dev:club` se apoya en que Next.js no pisa una variable ya definida en el
+proceso: ganan las del club sobre `.env.local`. Las claves de `.env.local`
+(y del resto de `.env` que carga `next dev`) que el club no define se pasan
+vacías, para que ninguna llegue de otro club. Los comandos de migración pasan
+`DATABASE_URL` del club al proceso aunque la shell tenga otra exportada.
+
+`npm run migrate` y `npm run migrate:down` ya no existen (abortan con un
+mensaje): aplicaban sobre lo que apuntara `.env.local`, normalmente
+Producción del club piloto, y esa trampa provocó el incidente de la
+techdebt #31. `.env.local` solo lo sigue leyendo `npm run dev` a secas.
+
+Antes de aplicar nada, `--dry-run` lista lo pendiente sin tocar la base —
+usarlo siempre para confirmar qué club se va a tocar de verdad.
+
+**Claude Code nunca ejecuta estos comandos** (ni `migrate:club`, ni `down`,
+ni `esquema:club`, contra ningún club) — ver "Ejecución de SQL y
+migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración,
+y usar `--dry-run` solo para informar. El usuario aplica los cambios.
 
 Cuando una tarea modifica SQL:
 
 1. Crear la migración: `npx node-pg-migrate create <nombre> -j sql`
 2. Escribir el cambio en `migrations/<timestamp>_<nombre>.sql` (secciones
    `-- Up Migration` / `-- Down Migration`)
-3. El usuario aplica en local (override de `DATABASE_URL` de arriba)
+3. El usuario aplica en local (`npm run migrate:club -- desa`, o el club que
+   apunte a `127.0.0.1`)
 4. Ejecutar tests
-5. El usuario aplica en Producción, como paso deliberado y separado
+5. El usuario aplica en cada club (`npm run migrate:clubes -- --dry-run` para
+   ver dónde falta; después `npm run migrate:club -- <club>` uno a uno), como
+   paso deliberado y separado
 6. Actualizar docs/schema.sql
 
-Para deshacer la última migración en local: `npm run migrate:down` (con el mismo
-override de `DATABASE_URL`) — lo ejecuta el usuario, no Claude Code.
+Para deshacer la última migración: `npm run migrate:club -- <club> down` — lo
+ejecuta el usuario, no Claude Code.
 
 Supabase local (`supabase start`) se sigue usando para Auth, Storage y el
 resto de servicios de la plataforma — solo el versionado del esquema de
@@ -86,15 +116,42 @@ objetos que ya existen):
 npx node-pg-migrate up 1788816471901_baseline-esquema-actual --fake
 ```
 
-Después, `npm run migrate` (o `npx node-pg-migrate up` sin más) aplica de
-verdad cualquier migración posterior a la baseline. GitHub Actions hace
-estos dos pasos en cada corrida (`.github/workflows/tests.yml`), porque su
-base es siempre nueva — nunca acumula estado entre ejecuciones como sí lo
-hace la base local persistida en Docker.
+Después, `npm run migrate:club -- <club>` (o `npx node-pg-migrate up` sin
+más) aplica de verdad cualquier migración posterior a la baseline. GitHub
+Actions hace estos dos pasos en cada corrida (`.github/workflows/tests.yml`),
+porque su base es siempre nueva — nunca acumula estado entre ejecuciones como
+sí lo hace la base local persistida en Docker.
+
+**Club nuevo (base Supabase vacía, feature #785).** La baseline tampoco se
+puede ejecutar de verdad sobre una base vacía: el volcado solo recogió
+`public`, así que le falta el trigger `al_crear_usuario` sobre `auth.users`,
+y la migración `1788871018929_retira-trigger-al-crear-usuario` lo borra con
+`DROP TRIGGER` sin `IF EXISTS` (fallaría). Además deja `search_path` vacío
+para el resto de la sesión. El camino es el mismo que el de CI, que se
+prueba en cada PR, con `supabase/migrations/*` aplicado con `supabase db
+push` en lugar de `supabase start`. Lo encapsula
+`npm run esquema:club -- <club>` (`scripts/club/esquemaInicial.ts`):
+
+1. comprueba que la base no tiene tablas en `public` (si las tiene, se niega:
+   para ponerla al día, `migrate:club`);
+2. `supabase db push --db-url <DATABASE_URL>` — `supabase/migrations/*`, sin
+   `seed.sql` (pide confirmación);
+3. `node-pg-migrate up 1788816471901_baseline-esquema-actual --fake`;
+4. `node-pg-migrate up`.
+
+Con `--dry-run` hace la comprobación y `supabase db push --dry-run`, y no
+aplica nada. `DATABASE_URL` debe ser la del pooler en modo sesión (puerto
+5432). Después, el usuario activa los roles desde el SQL Editor del club
+(`ALTER ROLE app_voleibol ...`, y `web_publica` si publica su web — ver las
+secciones de cada rol) y rellena `DATABASE_URL_APP` en `.env.local.<club>`.
+La base arranca con el club genérico de la sección siguiente.
+Probado contra un proyecto Supabase recién creado (club de prueba
+Dragons, 2026-10-13): `--dry-run`, montaje real y `dev:club` arrancando
+contra él.
 
 `npm run db:sync` (`supabase db pull && supabase db reset`) reinicia la base
 de datos local reproduciendo solo `supabase/migrations/*` (congelado en la
-techdebt #157) — después de usarlo hay que ejecutar `npm run migrate` para
+techdebt #157) — después de usarlo hay que ejecutar `npm run migrate:club -- <club local>` para
 volver a aplicar cualquier migración de `migrations/` posterior a esa fecha.
 
 ### Una base nueva arranca con un club genérico (techdebt #784)
@@ -170,16 +227,17 @@ cada entorno (lo ejecuta el usuario, no Claude Code):
   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"     -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
   ```
 
-  y en `.env.local` (para `next dev`):
+  y en el `.env.local.<club>` de la base local (para `dev:club`):
   `DATABASE_URL_APP=postgresql://app_voleibol:app_voleibol@127.0.0.1:54322/postgres`.
   Los tests derivan esa URL de `DATABASE_URL` de `.env.test` y no leen
   `DATABASE_URL_APP` de la shell, para no acabar nunca en Producción.
 - **CI** (`tests.yml`): un paso tras las migraciones hace el mismo
   `ALTER ROLE` sobre la base efímera.
-- **Producción**: `ALTER ROLE app_voleibol WITH LOGIN PASSWORD '<secreta>'`
-  desde el SQL Editor de Supabase; `DATABASE_URL_APP` en Vercel con la URL
-  del pooler cambiando el usuario por `app_voleibol.<ref-del-proyecto>` y la
-  contraseña nueva. Desactivar la Data API (Project Settings → Data API): la
+- **Producción** (cada club): `ALTER ROLE app_voleibol WITH LOGIN PASSWORD '<secreta>'`
+  desde el SQL Editor de Supabase; `DATABASE_URL_APP` (en
+  `.env.local.<club>` y, al desplegar, en Vercel) con la URL del pooler
+  cambiando el usuario por `app_voleibol.<ref-del-proyecto>` y la
+  contraseña nueva — nunca el usuario `postgres`: `dev:club` aborta. Desactivar la Data API (Project Settings → Data API): la
   app no usa PostgREST.
 
 En local la Data API sigue activa: los tests siembran con el cliente
