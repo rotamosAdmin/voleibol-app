@@ -539,6 +539,8 @@ describe('FMVBAdapter.getResults', () => {
 })
 
 describe('FMVBAdapter.getStandings', () => {
+  // Feature #742: también el desglose de la clasificación completa; sin
+  // empatados, no_presentados ni sanciones.
   it('convierte los campos numéricos de texto a number', async () => {
     mockFetchConRespuestas({
       'competiciones/getClasificacionGrupo?grupoId=33915': [
@@ -548,7 +550,18 @@ describe('FMVBAdapter.getStandings', () => {
           puntos: '15',
           jugados: '6',
           ganados: '5',
+          ganados3: '4',
+          ganados2: '1',
           perdidos: '1',
+          perdidos1: '0',
+          perdidos0: '1',
+          empatados: '0',
+          no_presentados: '0',
+          sets_a_favor: '16',
+          sets_en_contra: '6',
+          puntos_a_favor: '520',
+          puntos_en_contra: '431',
+          sanciones: '0',
           club_Id: '21',
         },
       ],
@@ -565,6 +578,14 @@ describe('FMVBAdapter.getStandings', () => {
         partidosJugados: 6,
         partidosGanados: 5,
         partidosPerdidos: 1,
+        partidosGanados3: 4,
+        partidosGanados2: 1,
+        partidosPerdidos1: 0,
+        partidosPerdidos0: 1,
+        setsFavor: 16,
+        setsContra: 6,
+        puntosFavor: 520,
+        puntosContra: 431,
         clubIdExterno: '21',
         esEquipoPropio: true,
       },

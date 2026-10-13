@@ -134,4 +134,36 @@ describe('Modal', () => {
     )
     expect(screen.queryByRole('button', { name: 'Cerrar' })).not.toBeInTheDocument()
   })
+
+  // Feature #742: la leyenda de la clasificación se abre desde otro modal
+  // («Ver completa», detalle de competición): Escape cierra solo el de arriba.
+  it('con un modal abierto sobre otro, Escape cierra solo el de arriba', async () => {
+    const usuario = userEvent.setup()
+    const onCerrarFondo = vi.fn()
+
+    function Anidados() {
+      const [encima, setEncima] = useState(false)
+      return (
+        <Modal titulo="Fondo" onCerrar={onCerrarFondo}>
+          <button type="button" onClick={() => setEncima(true)}>
+            Abrir
+          </button>
+          {encima && (
+            <Modal titulo="Encima" onCerrar={() => setEncima(false)}>
+              <p>Leyenda</p>
+            </Modal>
+          )}
+        </Modal>
+      )
+    }
+    render(<Anidados />)
+    await usuario.click(screen.getByRole('button', { name: 'Abrir' }))
+
+    await usuario.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Encima' })).not.toBeInTheDocument()
+    expect(onCerrarFondo).not.toHaveBeenCalled()
+
+    await usuario.keyboard('{Escape}')
+    expect(onCerrarFondo).toHaveBeenCalledTimes(1)
+  })
 })

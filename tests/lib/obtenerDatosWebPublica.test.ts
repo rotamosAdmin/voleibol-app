@@ -157,7 +157,25 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     const { id: equipoId, nombre, clubId } = await crearEquipo()
     const competicionId = await crearCompeticion(equipoId)
     await admin.from('clasificaciones').insert([
-      { competicion_id: competicionId, equipo_nombre: 'Rival líder', posicion: 1, puntos: 12, partidos_jugados: 4, partidos_ganados: 4, partidos_perdidos: 0, club_id_externo: '901' },
+      // Feature #742: con el desglose de la clasificación completa.
+      {
+        competicion_id: competicionId,
+        equipo_nombre: 'Rival líder',
+        posicion: 1,
+        puntos: 12,
+        partidos_jugados: 4,
+        partidos_ganados: 4,
+        partidos_perdidos: 0,
+        club_id_externo: '901',
+        partidos_ganados_3: 4,
+        partidos_ganados_2: 0,
+        partidos_perdidos_1: 0,
+        partidos_perdidos_0: 0,
+        sets_favor: 12,
+        sets_contra: 2,
+        puntos_favor: 340,
+        puntos_contra: 250,
+      },
       { competicion_id: competicionId, equipo_nombre: nombre, equipo_id: equipoId, posicion: 2, puntos: 9, partidos_jugados: 4, partidos_ganados: 3, partidos_perdidos: 1, club_id_externo: '902' },
     ])
 
@@ -165,6 +183,7 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     const { datos } = await datosWebPublica(clubId)
 
     expect(datos.clasificaciones.find((c) => c.competicionId === competicionId)).toEqual(esperada)
+    expect(esperada.filas[0]).toMatchObject({ setsFavor: 12, puntosContra: 250 })
     expect(escudosNecesarios(datos)).toEqual(
       expect.arrayContaining([
         { proveedorCode: 'fmvb', clubIdExterno: '901' },

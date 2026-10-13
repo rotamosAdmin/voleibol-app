@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
-import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerClasificaciones, obtenerFilasClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
+import { conTransaccion } from '@/lib/db/conTransaccion'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
@@ -149,5 +150,59 @@ describe('obtenerClasificaciones', () => {
     const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
 
     expect(resultado[0].filas[0].proveedorCode).toBe('manual')
+  })
+
+  // Feature #742: el desglose de la clasificación completa, en las dos
+  // lecturas; null en las filas que no lo tienen (Manual/CSV o anteriores).
+  it('expone el desglose de la clasificación completa, null donde no lo hay', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId)
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Sin desglose', posicion: 2, puntos: 8 })
+    const { error } = await admin.from('clasificaciones').insert({
+      competicion_id: competicionId,
+      equipo_nombre: 'Con desglose',
+      posicion: 1,
+      puntos: 13,
+      partidos_jugados: 5,
+      partidos_ganados: 4,
+      partidos_perdidos: 1,
+      partidos_ganados_3: 3,
+      partidos_ganados_2: 1,
+      partidos_perdidos_1: 1,
+      partidos_perdidos_0: 0,
+      sets_favor: 14,
+      sets_contra: 7,
+      puntos_favor: 480,
+      puntos_contra: 410,
+    })
+    if (error) throw new Error(error.message)
+
+    const desglose = {
+      partidosGanados3: 3,
+      partidosGanados2: 1,
+      partidosPerdidos1: 1,
+      partidosPerdidos0: 0,
+      setsFavor: 14,
+      setsContra: 7,
+      puntosFavor: 480,
+      puntosContra: 410,
+    }
+    const sinDesglose = {
+      partidosGanados3: null,
+      partidosGanados2: null,
+      partidosPerdidos1: null,
+      partidosPerdidos0: null,
+      setsFavor: null,
+      setsContra: null,
+      puntosFavor: null,
+      puntosContra: null,
+    }
+
+    const [clasificacion] = await obtenerClasificaciones([equipoId], usuarioPruebaId)
+    expect(clasificacion.filas[0]).toMatchObject({ equipoNombre: 'Con desglose', ...desglose })
+    expect(clasificacion.filas[1]).toMatchObject({ equipoNombre: 'Sin desglose', ...sinDesglose })
+
+    const filas = await conTransaccion((client) => obtenerFilasClasificacion(client, competicionId), usuarioPruebaId)
+    expect(filas).toEqual(clasificacion.filas)
   })
 })

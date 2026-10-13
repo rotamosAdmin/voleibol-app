@@ -110,6 +110,24 @@ export type ClasificacionDTO = {
   partidosPerdidos: number | null
   clubIdExterno: string | null
   esEquipoPropio: boolean
+} & DesgloseClasificacion
+
+/**
+ * Resto de la clasificación completa (feature #742): ganados 3-0/3-1
+ * (`partidosGanados3`) y 3-2 (`partidosGanados2`), perdidos 2-3
+ * (`partidosPerdidos1`) y 0-3/1-3 (`partidosPerdidos0`), sets y puntos a
+ * favor y en contra. Opcionales: solo los dan FMVB/RFEVB, y un `datos.json`
+ * de la web pública generado antes de la #742 no los trae.
+ */
+export type DesgloseClasificacion = {
+  partidosGanados3?: number | null
+  partidosGanados2?: number | null
+  partidosPerdidos1?: number | null
+  partidosPerdidos0?: number | null
+  setsFavor?: number | null
+  setsContra?: number | null
+  puntosFavor?: number | null
+  puntosContra?: number | null
 }
 
 // Un nodo de la exploración en cascada del catálogo completo del proveedor

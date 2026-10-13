@@ -374,8 +374,10 @@ export class CompetitionService {
                 : null
             await client.query(
               `insert into clasificaciones
-                 (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+                 (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo,
+                  partidos_ganados_3, partidos_ganados_2, partidos_perdidos_1, partidos_perdidos_0,
+                  sets_favor, sets_contra, puntos_favor, puntos_contra)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
               [
                 competicionId,
                 fila.equipoNombre,
@@ -386,6 +388,15 @@ export class CompetitionService {
                 fila.partidosGanados,
                 fila.partidosPerdidos,
                 fila.clubIdExterno,
+                // Feature #742: solo FMVB/RFEVB dan el desglose.
+                fila.partidosGanados3 ?? null,
+                fila.partidosGanados2 ?? null,
+                fila.partidosPerdidos1 ?? null,
+                fila.partidosPerdidos0 ?? null,
+                fila.setsFavor ?? null,
+                fila.setsContra ?? null,
+                fila.puntosFavor ?? null,
+                fila.puntosContra ?? null,
               ]
             )
           }

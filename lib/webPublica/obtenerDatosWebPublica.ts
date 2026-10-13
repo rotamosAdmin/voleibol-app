@@ -4,6 +4,7 @@ import { mapearPartidoCalendario, type FilaPartidoCalendario } from '@/lib/depor
 import { paletaDesdeBD } from '@/lib/paletaClub'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
 
 type FilaClub = {
@@ -24,7 +25,7 @@ type FilaPartidoPublico = FilaPartidoCalendario & {
   competicion_division: string | null
 }
 
-type FilaClasificacionPublica = {
+type FilaClasificacionPublica = DesgloseClasificacionBD & {
   equipo_id: string
   competicion_id: string
   competicion_nombre: string | null
@@ -137,6 +138,7 @@ export async function obtenerDatosWebPublica(
       partidosJugados: f.partidos_jugados,
       partidosGanados: f.partidos_ganados,
       partidosPerdidos: f.partidos_perdidos,
+      ...desgloseDeFilaBD(f),
       clubIdExterno: f.club_id_externo,
       proveedorCode: f.proveedor_code,
     })

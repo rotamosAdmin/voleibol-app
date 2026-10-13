@@ -107,6 +107,17 @@ type ClasificacionFilaFMVB = {
   jugados: string
   ganados: string
   perdidos: string
+  // Feature #742: desglose de la clasificación completa. La API también da
+  // empatados, no_presentados y sanciones, que no se guardan (no aplican
+  // en voleibol / no interesan).
+  ganados3?: string
+  ganados2?: string
+  perdidos1?: string
+  perdidos0?: string
+  sets_a_favor?: string
+  sets_en_contra?: string
+  puntos_a_favor?: string
+  puntos_en_contra?: string
   club_Id: string
 }
 
@@ -453,6 +464,14 @@ export class FMVBAdapter implements CompetitionProvider {
         partidosJugados: numeroONulo(f.jugados),
         partidosGanados: numeroONulo(f.ganados),
         partidosPerdidos: numeroONulo(f.perdidos),
+        partidosGanados3: numeroONulo(f.ganados3),
+        partidosGanados2: numeroONulo(f.ganados2),
+        partidosPerdidos1: numeroONulo(f.perdidos1),
+        partidosPerdidos0: numeroONulo(f.perdidos0),
+        setsFavor: numeroONulo(f.sets_a_favor),
+        setsContra: numeroONulo(f.sets_en_contra),
+        puntosFavor: numeroONulo(f.puntos_a_favor),
+        puntosContra: numeroONulo(f.puntos_en_contra),
         // Issue #477: id de club de FMVB por fila, para el escudo y para
         // identificar el equipo propio comparando ids (como ya hace esLocal
         // en getFixtures) en vez de por nombre.

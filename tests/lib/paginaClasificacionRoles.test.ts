@@ -165,7 +165,7 @@ describe('PaginaDeportista — bloque Posición', () => {
   })
 })
 
-describe('PaginaFamilia — bloque Clasificación simplificada', () => {
+describe('PaginaFamilia — bloque Clasificación', () => {
   it('un hijo sin competición enlazada no muestra ningún bloque de clasificación', async () => {
     const email = `tutor-${randomUUID()}@test.local`
     const tutorUsuarioId = await crearPerfilDePrueba(email, { rol: 'tutor' })
@@ -194,7 +194,7 @@ describe('PaginaFamilia — bloque Clasificación simplificada', () => {
     expect(contieneTexto(elemento, 'Sin clasificación')).toBe(false)
   })
 
-  it('con clasificación sincronizada, muestra el bloque simplificado (solo posición y puntos)', async () => {
+  it('con clasificación sincronizada, muestra el bloque (expandido desde la feature #742)', async () => {
     const email = `tutor-${randomUUID()}@test.local`
     const tutorUsuarioId = await crearPerfilDePrueba(email, { rol: 'tutor' })
     usuariosCreados.push(tutorUsuarioId)

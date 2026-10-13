@@ -285,7 +285,7 @@ export default function ModalCompeticion({
               descripcion="Todavía no hay datos de clasificación para esta competición."
             />
           ) : (
-            <TablaClasificacionCompacta filas={clasificacionActual.filas} equipoPropioId={competicion.equipoId} />
+            <TablaClasificacionCompacta filas={clasificacionActual.filas} equipoPropioId={competicion.equipoId} expandida />
           )}
         </div>
       </div>

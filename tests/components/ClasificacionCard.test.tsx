@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import ClasificacionCard from '@/components/deportista/ClasificacionCard'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import ClasificacionCard, { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 
 afterEach(() => {
@@ -132,5 +133,79 @@ describe('ClasificacionCard', () => {
 
     expect(screen.getByText('Cadete Negro')).toBeInTheDocument()
     expect(screen.getAllByRole('row')).toHaveLength(1 + 4) // cabecera + top 3 + el propio añadido
+  })
+})
+
+// Feature #742: vista compacta (dashboards, columna derecha de Partidos) y
+// expandida (donde hay sitio), con leyenda.
+describe('TablaClasificacionCompacta', () => {
+  const ROTULOS_EXPANDIDA = ['Pos', 'Equipo', 'Pts', 'PJ', 'PG', 'G3', 'G2', 'PP', 'P1', 'P0', 'SF', 'SC', 'PF', 'PC']
+  const CON_DESGLOSE: FilaClasificacion = {
+    ...CLASIFICACION.filas[0],
+    partidosGanados3: 2,
+    partidosGanados2: 1,
+    partidosPerdidos1: 0,
+    partidosPerdidos0: 0,
+    setsFavor: 9,
+    setsContra: 3,
+    puntosFavor: 287,
+    puntosContra: 230,
+  }
+
+  it('compacta: solo Pos, Equipo, Pts, PJ, PG y PP, sin leyenda', () => {
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" />)
+
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Pos', 'Equipo', 'Pts', 'PJ', 'PG', 'PP'])
+    expect(screen.queryByRole('button', { name: 'Leyenda' })).not.toBeInTheDocument()
+  })
+
+  it('expandida: todas las columnas en orden, con sus valores; «—» donde falta el desglose', () => {
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE, CLASIFICACION.filas[1]]} equipoPropioId="eq1" expandida />)
+
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(ROTULOS_EXPANDIDA)
+    const [, conDesglose, sinDesglose] = screen.getAllByRole('row')
+    expect(within(conDesglose).getAllByRole('cell').map((td) => td.textContent)).toEqual([
+      '1', 'Cadete Negro', '10', '3', '3', '2', '1', '0', '0', '0', '9', '3', '287', '230',
+    ])
+    expect(within(sinDesglose).getAllByRole('cell').slice(5).map((td) => td.textContent)).toEqual(['—', '—', '1', '—', '—', '—', '—', '—', '—'])
+  })
+
+  it('expandida: Pos y Equipo quedan fijos y el resto hace scroll horizontal', () => {
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" expandida />)
+
+    const [pos, equipo, puntos] = screen.getAllByRole('columnheader')
+    expect(pos).toHaveClass('sticky')
+    expect(equipo).toHaveClass('sticky')
+    expect(puntos).not.toHaveClass('sticky')
+    expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto')
+  })
+
+  it('expandida: «Leyenda» abre un modal con el significado de cada abreviatura', async () => {
+    const usuario = userEvent.setup()
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" expandida />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Leyenda' }))
+
+    const leyenda = screen.getByRole('dialog', { name: 'Leyenda' })
+    expect(within(leyenda).getByText('Ganados 3-0 o 3-1 (3 puntos)')).toBeInTheDocument()
+    expect(within(leyenda).getByText('Perdidos 2-3 (1 punto)')).toBeInTheDocument()
+    expect(within(leyenda).getByText('Sets a favor')).toBeInTheDocument()
+    expect(within(leyenda).getAllByRole('term').map((dt) => dt.textContent)).toEqual(ROTULOS_EXPANDIDA.filter((r) => r !== 'Equipo'))
+  })
+})
+
+// Feature #742: «Ver completa» lleva la `X` de cerrar en la esquina (en móvil
+// el panel ocupa casi toda la pantalla y apenas queda fondo que pulsar).
+describe('ClasificacionCard — «Ver completa»', () => {
+  it('abre el detalle con la clasificación expandida y la `X` lo cierra', async () => {
+    const usuario = userEvent.setup()
+    render(<ClasificacionCard clasificaciones={[CLASIFICACION]} resultados={[]} />)
+
+    await usuario.click(screen.getByRole('button', { name: /Ver completa/ }))
+    const detalle = screen.getByRole('dialog')
+    expect(within(detalle).getByRole('button', { name: 'Leyenda' })).toBeInTheDocument()
+
+    await usuario.click(within(detalle).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

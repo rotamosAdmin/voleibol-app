@@ -34,7 +34,7 @@ import ProximoPartidoCard from '@/components/deportista/ProximoPartidoCard'
 import MiSemanaCard from '@/components/deportista/MiSemanaCard'
 import MensajeEntrenadorCard from '@/components/deportista/MensajeEntrenadorCard'
 import MiEquipoCard from '@/components/deportista/MiEquipoCard'
-import ClasificacionCard from '@/components/deportista/ClasificacionCard'
+import ClasificacionCard, { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { CalendarDays, History, Shield, FileText, User, TriangleAlert, UserSearch, Filter, Plus, Users, MapPin, Trophy } from 'lucide-react'
@@ -171,20 +171,25 @@ const DIAS_MI_SEMANA_DEMO: DiaMiSemana[] = [
 // top 5 visible en la tarjeta) para reproducir el mockup tal cual. La
 // segunda competición demuestra el desplegable del modal (más de una
 // clasificación disponible) y el caso del equipo propio fuera del top 5.
+// Feature #742: desglose de la clasificación completa (vista expandida).
+function desgloseDemo(g3: number, g2: number, p1: number, p0: number, sf: number, sc: number, pf: number, pc: number) {
+  return { partidosGanados3: g3, partidosGanados2: g2, partidosPerdidos1: p1, partidosPerdidos0: p0, setsFavor: sf, setsContra: sc, puntosFavor: pf, puntosContra: pc }
+}
+
 const CLASIFICACION_DEMO: ClasificacionDeEquipo[] = [
   {
     equipoId: 'demo-equipo',
     competicionId: 'demo-competicion-1',
     competicionEtiqueta: 'Federadas · Cadete · Grupo A',
     filas: [
-      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 3, puntos: 24, partidosJugados: 10, partidosGanados: 7, partidosPerdidos: 3, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Leganés', equipoId: 'demo-rival-3', posicion: 4, puntos: 20, partidosJugados: 10, partidosGanados: 6, partidosPerdidos: 4, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 5, puntos: 18, partidosJugados: 10, partidosGanados: 5, partidosPerdidos: 5, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 6, puntos: 16, partidosJugados: 10, partidosGanados: 4, partidosPerdidos: 6, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Alcorcón', equipoId: 'demo-rival-6', posicion: 7, puntos: 12, partidosJugados: 10, partidosGanados: 2, partidosPerdidos: 8, clubIdExterno: null, proveedorCode: null },
-      { equipoNombre: 'Vallecas', equipoId: 'demo-rival-7', posicion: 8, puntos: 10, partidosJugados: 10, partidosGanados: 1, partidosPerdidos: 9, clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'A. Sanse', equipoId: 'demo-rival-1', posicion: 1, puntos: 28, partidosJugados: 10, partidosGanados: 9, partidosPerdidos: 1, ...desgloseDemo(9, 0, 1, 0, 29, 5, 780, 560), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Rivas', equipoId: 'demo-rival-2', posicion: 2, puntos: 26, partidosJugados: 10, partidosGanados: 8, partidosPerdidos: 2, ...desgloseDemo(8, 0, 2, 0, 28, 8, 790, 640), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Cadete Negro', equipoId: 'demo-equipo', posicion: 3, puntos: 24, partidosJugados: 10, partidosGanados: 7, partidosPerdidos: 3, ...desgloseDemo(7, 0, 3, 0, 27, 11, 800, 700), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Leganés', equipoId: 'demo-rival-3', posicion: 4, puntos: 20, partidosJugados: 10, partidosGanados: 6, partidosPerdidos: 4, ...desgloseDemo(6, 0, 2, 2, 22, 14, 760, 720), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Torrejón', equipoId: 'demo-rival-4', posicion: 5, puntos: 18, partidosJugados: 10, partidosGanados: 5, partidosPerdidos: 5, ...desgloseDemo(5, 0, 3, 2, 21, 17, 770, 760), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Getafe', equipoId: 'demo-rival-5', posicion: 6, puntos: 16, partidosJugados: 10, partidosGanados: 4, partidosPerdidos: 6, ...desgloseDemo(4, 0, 4, 2, 20, 20, 780, 790), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Alcorcón', equipoId: 'demo-rival-6', posicion: 7, puntos: 12, partidosJugados: 10, partidosGanados: 2, partidosPerdidos: 8, ...desgloseDemo(2, 0, 6, 2, 18, 24, 760, 830), clubIdExterno: null, proveedorCode: null },
+      { equipoNombre: 'Vallecas', equipoId: 'demo-rival-7', posicion: 8, puntos: 10, partidosJugados: 10, partidosGanados: 1, partidosPerdidos: 9, ...desgloseDemo(1, 0, 7, 2, 17, 26, 750, 850), clubIdExterno: null, proveedorCode: null },
     ],
   },
   {
@@ -1141,6 +1146,10 @@ export default function PaginaDesignSystem() {
             <div className="max-w-sm">
               <ClasificacionCard clasificaciones={[]} resultados={[]} />
             </div>
+          </div>
+          <p className="font-body text-sm text-text-secondary">Expandida (feature #742): todas las columnas, Pos y Equipo fijos al hacer scroll, y leyenda.</p>
+          <div className="max-w-3xl rounded-lg border border-line bg-surface p-4">
+            <TablaClasificacionCompacta filas={CLASIFICACION_DEMO[0].filas} equipoPropioId="demo-equipo" expandida />
           </div>
         </section>
 

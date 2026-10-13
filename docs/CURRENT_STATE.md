@@ -1614,11 +1614,22 @@ enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
 consultas que hacía `/admin/temporadas/[id]` para `ModalCompeticion` hasta
 la #754, que la pide por competición con `obtenerFilasClasificacion`) —
 compartida por los tres roles, mismo patrón que
-`lib/calendario/obtenerSemanaEntrenamientos.ts`:
+`lib/calendario/obtenerSemanaEntrenamientos.ts`.
+
+Dos vistas de la misma tabla (`TablaClasificacionCompacta`, feature #742):
+**compacta** (Pos · Equipo · Pts · PJ · PG · PP) en las tarjetas
+Clasificación de los dashboards de Deportista y Entrenador y en la columna
+derecha de Partidos; **expandida** (además G3 · G2 · P1 · P0 · SF · SC ·
+PF · PC: ganados 3-0/3-1 y 3-2, perdidos 2-3 y 0-3/1-3, sets y puntos a
+favor y en contra) en la pestaña Clasificación de Admin, la web pública,
+el modal «Ver completa», el detalle de competición de Temporadas y
+Familia. La expandida hace scroll horizontal solo en los números (Pos y
+Equipo fijos) y lleva un enlace «Leyenda» que abre un `Modal` con el
+significado de cada abreviatura. El desglose solo lo dan FMVB/RFEVB; sin
+él, «—».
 
 - **Entrenador**: columna derecha de `/entrenador/partido`
-  (`PanelClasificacionPartidos`, desde la feature #704; antes era un bloque
-  encima del listado, sobre `TablaClasificacion`). Muestra la clasificación
+  (`PanelClasificacionPartidos`, desde la feature #704). Muestra la clasificación
   completa con escudos (`TablaClasificacionCompacta`) de un equipo cada vez.
   Admin tiene la misma columna en `/admin/partidos` y, además, la pestaña
   `/admin/partidos/clasificacion` con selección múltiple
@@ -1630,7 +1641,7 @@ compartida por los tres roles, mismo patrón que
   (`components/deportista/`, issue #442/#467/#477/#516, ver más arriba) en
   el Dashboard — reemplazó al bloque "Posición" original de esta issue
   #363. Columnas Pos/Equipo/Pts/PJ desde el rediseño #442; la #518 añadió
-  PG/PP (mismo orden y etiquetas que `TablaClasificacion`) tanto en la
+  PG/PP tanto en la
   tarjeta como en el modal de detalle, y `Modal` ganó la opción de ancho
   `"lg"` para que la tabla ampliada quepa sin apretarse. La misma #518
   corrigió dos usos de `etiquetaCompeticion` que llevaban desde la #363 sin
@@ -1641,8 +1652,8 @@ compartida por los tres roles, mismo patrón que
   del modal antepone "Jornada N · " a "vs"/"@ rival" cuando se conoce,
   mismo criterio que `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`
   (issue #488).
-- **Familia**: bloque "Clasificación" simplificado (solo # y Puntos, sin
-  PJ/PG/PP) debajo de los equipos de cada hijo en `/familia` — un bloque por
+- **Familia**: bloque "Clasificación" expandido (feature #742; antes solo #
+  y Puntos) debajo de los equipos de cada hijo en `/familia` — un bloque por
   competición con datos, sin bloque para un hijo sin clasificación
   sincronizada todavía.
 
