@@ -9,6 +9,7 @@ import CabeceraDetallePartido, { type PartidoCabeceraDetalle } from '@/component
 import StatusBadge from '@/components/ui/StatusBadge'
 import CounterField from '@/components/ui/CounterField'
 import AccionesPartidoEntrenador, { type ReasignacionPartido } from '@/components/entrenador/AccionesPartidoEntrenador'
+import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
 import { actualizarBalonesEntregados, actualizarDevolucionBalones } from './actions'
 
 type Partido = {
@@ -35,6 +36,8 @@ type PantallaPartidoProps = {
   /** Admin o principal/segundo del equipo: siguen pudiendo entrar aunque reasignen el partido a un tercero. */
   accesoPermanente: boolean
   esAdmin: boolean
+  /** Feature #807: para la descripción del evento de «Guardar en calendario». */
+  nombreClub?: string
 }
 
 /**
@@ -51,7 +54,7 @@ type PantallaPartidoProps = {
  * (o el admin); "Balones entregados" arranca con el total del pabellón
  * (los partidos se juegan a cancha completa) hasta que alguien lo toque.
  */
-export default function PantallaPartido({ partido, entrenadores, usuarioId, accesoPermanente, esAdmin }: PantallaPartidoProps) {
+export default function PantallaPartido({ partido, entrenadores, usuarioId, accesoPermanente, esAdmin, nombreClub }: PantallaPartidoProps) {
   const router = useRouter()
 
   const [estado, setEstado] = useState(partido.estado)
@@ -135,6 +138,8 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
             partido={partido.cabecera}
             estadoBadge={<StatusBadge label={badge.texto} tono={badge.tono} solido />}
             sinComoLlegar={cancelado}
+            conCalendario={puedeGuardarEnCalendario({ ...partido.cabecera, estado })}
+            nombreClub={nombreClub}
           />
 
           <hr className="my-4 border-line" />

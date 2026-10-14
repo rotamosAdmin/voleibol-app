@@ -1,27 +1,36 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CalendarDays, RotateCcw } from 'lucide-react'
 import PanelFiltrosMovil, { BarraFiltrosMovil } from '@/components/ui/PanelFiltrosMovil'
 import WeekSelector from '@/components/ui/WeekSelector'
 import { CampoFilterBar, CLASE_SELECT_FILTRO_BLOQUE } from '@/components/ui/FilterBar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
 import { INTERVALO_POR_DEFECTO, resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 
 const TODOS = 'todos'
 
 type FiltroMovil = { id: string; etiqueta: string; opciones: readonly { value: string; label: string }[] }
 
-/** Lo que se aplica al pulsar "Aplicar": intervalo, su inicio (YYYY-MM-DD, `null` en Temporada) y los filtros. */
+/** Lo que se aplica al pulsar "Aplicar": intervalo, su inicio (YYYY-MM-DD, `null` en Temporada y Jornada) y los filtros. */
 export type FiltrosPartidosAplicados = { intervalo: IntervaloPartidos; inicio: string | null; valores: Record<string, string> }
 
 type FiltrosPartidosMovilProps = {
   opcionesIntervalo: readonly { id: IntervaloPartidos; etiqueta: string }[]
   intervalo: IntervaloPartidos
-  /** Inicio (YYYY-MM-DD) de la semana o el mes mostrados; `null` en Temporada. */
+  /** Inicio (YYYY-MM-DD) de la semana o el mes mostrados; `null` en Temporada y Jornada. */
   inicio: string | null
+  /**
+   * Feature #807: con el periodo Jornada ya cargado, la jornada por defecto
+   * (`actual`) y la que se ve (`vista`), para `‹ Jornada N ›`. `null` en los
+   * demás periodos: si en el panel se elige Jornada, se ve «Jornada actual»
+   * (o la del filtro) sin flechas hasta aplicar, porque aún no están
+   * cargados los partidos de toda la temporada.
+   */
+  jornada: { lista: string[]; actual: string | null } | null
   temporadaNombre: string | null
-  /** Los mismos filtros que la `FilterBar` de escritorio (vacío sin temporada activa). */
+  /** Los mismos filtros que la `FilterBar` de escritorio, con Jornada (se oculta aquí con el periodo Jornada); vacío sin temporada activa. */
   filtros: readonly FiltroMovil[]
   valores: Record<string, string>
   resultados?: number
@@ -43,6 +52,7 @@ export default function FiltrosPartidosMovil({
   opcionesIntervalo,
   intervalo,
   inicio,
+  jornada,
   temporadaNombre,
   filtros,
   valores,
@@ -50,7 +60,9 @@ export default function FiltrosPartidosMovil({
   onAplicar,
 }: FiltrosPartidosMovilProps) {
   const [borrador, setBorrador] = useState<FiltrosPartidosAplicados | null>(null)
-  const activos = filtros.filter((f) => (valores[f.id] ?? TODOS) !== TODOS).length
+  // Con Jornada, la jornada vista no es un filtro (feature #807).
+  const visibles = (enIntervalo: IntervaloPartidos) => filtros.filter((f) => !(f.id === 'jornada' && enIntervalo === 'jornada'))
+  const activos = visibles(intervalo).filter((f) => (valores[f.id] ?? TODOS) !== TODOS).length
 
   function abrir() {
     setBorrador({ intervalo, inicio, valores: { ...valores } })
@@ -67,9 +79,26 @@ export default function FiltrosPartidosMovil({
     // Inicio ya resuelto (lunes o día 1): "Limpiar filtros" deja `null`
     // ("hoy") y no debe contar como cambio si ya se ve el mes actual.
     if (borrador && intervaloBorrador) {
-      onAplicar({ ...borrador, inicio: intervaloBorrador.intervalo === 'temporada' ? null : intervaloBorrador.inicio })
+      onAplicar({ ...borrador, inicio: 'inicio' in intervaloBorrador ? intervaloBorrador.inicio : null })
     }
     setBorrador(null)
+  }
+
+  // Vecinas de la jornada del borrador: solo con Jornada ya cargada (ver `jornada`).
+  const jornadaBorrador = useMemo(() => {
+    if (!borrador || !jornada || borrador.intervalo !== 'jornada') return null
+    const elegida = borrador.valores.jornada ?? TODOS
+    return jornadasVecinas(jornada.lista, elegida === TODOS ? jornada.actual : elegida)
+  }, [borrador, jornada])
+
+  function textoJornada(elegida: string): string {
+    if (elegida !== TODOS) return `Jornada ${elegida}`
+    if (jornada) return jornada.actual ? `Jornada ${jornada.actual}` : 'Sin jornadas'
+    return 'Jornada actual'
+  }
+
+  function cambiarJornada(nueva: string) {
+    if (borrador) setBorrador({ ...borrador, valores: { ...borrador.valores, jornada: nueva } })
   }
 
   function limpiar() {
@@ -100,8 +129,13 @@ export default function FiltrosPartidosMovil({
               <select
                 aria-label="Periodo"
                 value={borrador.intervalo}
-                // Como en escritorio: cambiar de periodo vuelve al de hoy.
-                onChange={(e) => setBorrador({ ...borrador, intervalo: e.target.value as IntervaloPartidos, inicio: null })}
+                // Como en escritorio: cambiar de periodo vuelve al de hoy y,
+                // al salir de Jornada, el filtro Jornada vuelve a «Todas».
+                onChange={(e) => {
+                  const nuevo = e.target.value as IntervaloPartidos
+                  const valoresNuevos = borrador.intervalo === 'jornada' && nuevo !== 'jornada' ? { ...borrador.valores, jornada: TODOS } : borrador.valores
+                  setBorrador({ ...borrador, intervalo: nuevo, inicio: null, valores: valoresNuevos })
+                }}
                 className={CLASE_SELECT_FILTRO_BLOQUE}
               >
                 {opcionesIntervalo.map((opcion) => (
@@ -112,7 +146,24 @@ export default function FiltrosPartidosMovil({
               </select>
             </CampoFilterBar>
 
-            {intervaloBorrador.intervalo !== 'temporada' ? (
+            {intervaloBorrador.intervalo === 'jornada' ? (
+              temporadaNombre ? (
+                <CampoFilterBar etiqueta="Jornada">
+                  <WeekSelector
+                    rangoTexto={textoJornada(borrador.valores.jornada ?? TODOS)}
+                    onAnterior={() => jornadaBorrador?.anterior && cambiarJornada(jornadaBorrador.anterior)}
+                    onSiguiente={() => jornadaBorrador?.siguiente && cambiarJornada(jornadaBorrador.siguiente)}
+                    sinAnterior={!jornadaBorrador?.anterior}
+                    sinSiguiente={!jornadaBorrador?.siguiente}
+                    unidad="Jornada"
+                    variante="campo"
+                    fluido
+                  />
+                </CampoFilterBar>
+              ) : (
+                <div />
+              )
+            ) : 'inicio' in intervaloBorrador ? (
               <CampoFilterBar etiqueta={intervaloBorrador.intervalo === 'mes' ? 'Mes' : 'Semana'}>
                 <WeekSelector
                   rangoTexto={textoIntervaloPartidos(intervaloBorrador, true)}
@@ -135,8 +186,8 @@ export default function FiltrosPartidosMovil({
             )}
 
             {/* Con Temporada sin temporada activa no hay filtros: solo Periodo. */}
-            {(intervaloBorrador.intervalo !== 'temporada' || temporadaNombre) &&
-              filtros.map((filtro) => (
+            {('inicio' in intervaloBorrador || temporadaNombre) &&
+              visibles(intervaloBorrador.intervalo).map((filtro) => (
                 <CampoFilterBar key={filtro.id} etiqueta={filtro.etiqueta}>
                   <select
                     aria-label={filtro.etiqueta}

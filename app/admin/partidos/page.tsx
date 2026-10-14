@@ -4,7 +4,16 @@ import NuevoPartido from '@/components/partidos/NuevoPartido'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { exigirPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { cookies } from 'next/headers'
+import { obtenerClubActual } from '@/lib/club'
+import {
+  COOKIE_INTERVALO_PARTIDOS,
+  claveIntervalo,
+  intervaloPreferido,
+  navegacionDelIntervalo,
+  rangoDelIntervalo,
+  resolverIntervaloPartidos,
+} from '@/lib/partidos/intervaloPartidos'
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
 import { obtenerOpcionesGestionPartidos } from '@/lib/partidos/obtenerOpcionesGestionPartidos'
@@ -28,7 +37,7 @@ const ACCIONES_GESTION: AccionesGestionPartidos = {
   quitarResultado: quitarResultadoPartido,
 }
 
-type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string }
+type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string; jugados?: string }
 
 /**
  * Pantalla de Partidos de Administración (feature #632): todos los partidos
@@ -50,12 +59,14 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
   const sp = await searchParams
 
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
-  const intervalo = resolverIntervaloPartidos(sp.intervalo, sp.inicio, hoy)
+  // Feature #807: sin `?intervalo=`, el último periodo elegido en este navegador.
+  const preferido = intervaloPreferido((await cookies()).get(COOKIE_INTERVALO_PARTIDOS)?.value)
+  const intervalo = resolverIntervaloPartidos(sp.intervalo ?? preferido, sp.inicio, hoy)
 
   const [{ partidos, equipos, entrenadores, temporada, error }, clasificacion, opcionesGestion] = await Promise.all([
     obtenerPartidosAdmin(
       usuarioId,
-      intervalo.intervalo === 'temporada' ? 'temporada' : { desde: intervalo.inicio, hasta: intervalo.fin }
+      rangoDelIntervalo(intervalo)
     ),
     obtenerClasificacionesPartidos(usuarioId, null),
     obtenerOpcionesGestionPartidos(usuarioId),
@@ -78,7 +89,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
       <PartidosExplorer
         // Remonta el explorador al cambiar de intervalo: así un "Actualizar
         // resultado" en curso o su error no se arrastran a otra semana.
-        key={intervalo.intervalo === 'temporada' ? 'temporada' : `${intervalo.intervalo}-${intervalo.inicio}`}
+        key={claveIntervalo(intervalo)}
         modo="admin"
         actualizarResultado={actualizarResultadoPartidoAction}
         gestion={{ acciones: ACCIONES_GESTION, opciones: opcionesGestion }}
@@ -90,13 +101,10 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         equiposClasificacion={clasificacion.equipos}
         hrefClasificacionCompleta="/admin/partidos/clasificacion"
         intervalo={intervalo.intervalo}
-        navegacion={
-          intervalo.intervalo === 'temporada'
-            ? null
-            : { rangoTexto: textoIntervaloPartidos(intervalo), inicioAnterior: intervalo.inicioAnterior, inicioSiguiente: intervalo.inicioSiguiente }
-        }
+        navegacion={navegacionDelIntervalo(intervalo)}
         temporadaNombre={temporada?.nombre ?? null}
-        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: sp.entrenador || 'todos' }}
+        nombreClub={(await obtenerClubActual()).nombre}
+        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: sp.entrenador || 'todos', jugados: sp.jugados }}
       />
     </div>
   )

@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import {
+  INTERVALOS_PARTIDOS,
+  claveIntervalo,
+  intervaloPreferido,
+  navegacionDelIntervalo,
+  rangoDelIntervalo,
+  resolverIntervaloPartidos,
+  textoIntervaloPartidos,
+} from '@/lib/partidos/intervaloPartidos'
 
 const HOY = '2026-10-07' // miércoles
 
@@ -51,7 +59,7 @@ describe('textoIntervaloPartidos', () => {
   it('semana: rango de días; mes: nombre del mes', () => {
     const semana = resolverIntervaloPartidos('semana', undefined, HOY)
     const mes = resolverIntervaloPartidos('mes', undefined, HOY)
-    if (semana.intervalo === 'temporada' || mes.intervalo === 'temporada') throw new Error('inesperado')
+    if (!('inicio' in semana) || !('inicio' in mes)) throw new Error('inesperado')
     expect(textoIntervaloPartidos(semana)).toBe('5 oct – 11 oct')
     expect(textoIntervaloPartidos(mes)).toBe('octubre de 2026')
   })
@@ -59,8 +67,36 @@ describe('textoIntervaloPartidos', () => {
   it('corto (feature #741, panel móvil): el mes abreviado; la semana, igual', () => {
     const semana = resolverIntervaloPartidos('semana', undefined, HOY)
     const mes = resolverIntervaloPartidos('mes', undefined, HOY)
-    if (semana.intervalo === 'temporada' || mes.intervalo === 'temporada') throw new Error('inesperado')
+    if (!('inicio' in semana) || !('inicio' in mes)) throw new Error('inesperado')
     expect(textoIntervaloPartidos(semana, true)).toBe('5 oct – 11 oct')
     expect(textoIntervaloPartidos(mes, true)).toBe('oct 2026')
+  })
+})
+
+describe('periodo Jornada y preferencia (feature #807)', () => {
+  it('jornada no tiene fechas: carga, como temporada, toda la temporada', () => {
+    const jornada = resolverIntervaloPartidos('jornada', '2026-10-01', HOY)
+    expect(jornada).toEqual({ intervalo: 'jornada' })
+    expect(rangoDelIntervalo(jornada)).toBe('temporada')
+    expect(navegacionDelIntervalo(jornada)).toBeNull()
+    expect(claveIntervalo(jornada)).toBe('jornada')
+  })
+
+  it('el desplegable va en el orden Jornada · Semana · Mes · Temporada', () => {
+    expect(INTERVALOS_PARTIDOS).toEqual(['jornada', 'semana', 'mes', 'temporada'])
+  })
+
+  it('semana y mes: rango, navegación y clave a partir de sus fechas', () => {
+    const mes = resolverIntervaloPartidos('mes', undefined, HOY)
+    expect(rangoDelIntervalo(mes)).toEqual({ desde: '2026-10-01', hasta: '2026-10-31' })
+    expect(navegacionDelIntervalo(mes)).toEqual({ rangoTexto: 'octubre de 2026', inicioAnterior: '2026-09-01', inicioSiguiente: '2026-11-01' })
+    expect(claveIntervalo(mes)).toBe('mes-2026-10-01')
+  })
+
+  it('la cookie solo vale si es un periodo válido; si no, el de por defecto', () => {
+    expect(intervaloPreferido('jornada')).toBe('jornada')
+    expect(intervaloPreferido('anio')).toBeUndefined()
+    expect(intervaloPreferido(undefined)).toBeUndefined()
+    expect(resolverIntervaloPartidos(intervaloPreferido('anio'), undefined, HOY)).toMatchObject({ intervalo: 'mes' })
   })
 })

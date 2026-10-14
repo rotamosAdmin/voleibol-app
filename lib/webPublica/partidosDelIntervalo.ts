@@ -7,10 +7,11 @@ import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
  * criterio que `obtenerPartidosAdmin` en el servidor (`fecha_hora >= inicio
  * 00:00` y `< día siguiente al fin 00:00`, en Europe/Madrid — CLAUDE.md
  * §"Rangos de fecha"), pero en el navegador, sobre los partidos de la
- * temporada activa que trae `datos.json`. "Temporada", todos.
+ * temporada activa que trae `datos.json`. "Temporada" y "Jornada" (feature
+ * #807), todos.
  */
 export function partidosDelIntervalo(partidos: PartidoAdmin[], intervalo: IntervaloResuelto): PartidoAdmin[] {
-  if (intervalo.intervalo === 'temporada') return partidos
+  if (!('inicio' in intervalo)) return partidos
   const desde = new Date(construirFechaHora(intervalo.inicio, '00:00')).getTime()
   const hasta = new Date(construirFechaHora(sumarDias(intervalo.fin, 1), '00:00')).getTime()
   return partidos.filter((p) => {

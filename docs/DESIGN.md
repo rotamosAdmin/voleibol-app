@@ -1208,13 +1208,18 @@ el club. De arriba abajo:
   anatomía que los filtros (`CampoFilterBar`: rótulo encima, campo de
   44 px con borde de 1 px y radio de 8 px; nada de píldoras, decisión de la
   usuaria):
-  * el desplegable "Periodo" (Semana / Mes / Temporada; Mes por defecto
-    desde la feature #758);
+  * el desplegable "Periodo" (Jornada / Semana / Mes / Temporada; Mes
+    por defecto desde la feature #758, Jornada desde la #807);
   * el campo "Semana" o "Mes": `WeekSelector variante="campo"`, con
     `‹ | CalendarDays + rango | ›` en una sola caja y el enlace "Hoy" a
     la derecha del rótulo;
   * o, en Temporada, el campo "Temporada" con `CalendarDays` y su nombre,
-    sin flechas.
+    sin flechas;
+  * o, en Jornada (feature #807), el campo "Jornada": el mismo
+    `WeekSelector variante="campo"` con "Jornada N", `unidad="Jornada"` y
+    "Hoy" (un botón con el estilo del enlace) a la derecha del rótulo; la
+    flecha de la primera o la última jornada, deshabilitada
+    (`sinAnterior`/`sinSiguiente`, opacidad 40 %). Sin el filtro Jornada.
 
   A la derecha los filtros Equipo, Jornada y Sede
   (Admin también Entrenador) y el contador. No hay búsqueda ni filtro de
@@ -1310,6 +1315,32 @@ el club. De arriba abajo:
     en un `PanelFiltrosMovil` titulado "Equipos", solo con "Aplicar" al
     pie ("Todos · Ninguno" ya hace de "Limpiar filtros"); la selección es
     provisional hasta "Aplicar".
+
+## Jornada, jugados y calendario en Partidos (feature #807)
+
+Sin mockup: se reutilizan los componentes del módulo Partidos.
+
+* **Jornada en la fila** (`FilaPartidoModulo`): `EQUIPO · Jornada N ·
+  competición`; «Jornada N» en `text-ink` `font-medium`, antes de la
+  competición para que el «…» no la recorte.
+* **«Ocultar partidos jugados»**: casilla nativa `accent-club` (como las
+  de `ListaClasificaciones`) + texto Inter `text-sm` `text-ink`, a la
+  derecha del título «Partidos» de la tarjeta de la lista (alto mínimo
+  44 px); en móvil baja bajo el título si no cabe. Fuera de la
+  `FilterBar` para que la barra no crezca.
+* **Guardar en calendario** (`GuardarEnCalendario`, `components/partidos/`):
+  * en la fila, `CalendarPlus` 16 px en un botón de 44 px
+    `text-text-secondary` (hover `bg-marfil` `text-club`), en el hueco de
+    acciones (el de `RefreshCw` en Admin; nunca coinciden). Ese hueco se
+    reserva ahora en todos los modos;
+  * en el detalle, `SecondaryButton` a todo el ancho con `CalendarPlus` +
+    «Guardar en calendario», debajo de «Ver en Google Maps» (el detalle es
+    un `Modal` estrecho: lado a lado, el texto partía en dos líneas);
+  * al pulsarlo, `Modal` «Guardar en calendario»: «Voleibol: Local vs Visitante» en
+    `text-text-secondary` y una lista con borde de 1 px y separadores:
+    Google Calendar (`LogoGoogle`), Outlook (`CalendarDays` `text-club`) y
+    Apple Calendar (`Download` `text-club`, «Descarga un archivo .ics»),
+    cada una con `ChevronRight`.
 
 ## Información adicional del partido (feature #799)
 
