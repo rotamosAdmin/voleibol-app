@@ -299,6 +299,9 @@ Una sola tabla, `TablaClasificacionCompacta`
     y significado en `text-text-secondary`. Las cabeceras llevan además el
     significado como `title`.
   * Sin desglose (Manual/CSV, filas anteriores a la #742): «—».
+* Nombre del equipo recortado (feature #797, compacta y expandida):
+  `TextoRecortado` (ver §10) — al pasar el ratón o al tocarlo se ve entero
+  en un popover. Solo si de verdad está recortado.
 * El modal «Ver completa» (`DetalleClasificacionModal`) lleva `conCerrar`
   (`X` en la esquina, como los detalles de partido), con `pr-8` en el
   selector de equipo y el de competición.
@@ -1623,6 +1626,26 @@ celda se tiñe `bg-club/10` al pasar por encima.
 * No cambiar el orden icono → título → valor → subtítulo.
 
 ---
+
+## TextoRecortado
+
+Texto de una línea con `truncate` (`components/ui/TextoRecortado.tsx`,
+feature #797; primer uso: el nombre del equipo en la clasificación). Solo
+cuando el texto no cabe (se mide en el navegador y se vuelve a medir al
+cambiar el ancho) muestra el texto completo en un popover con el mismo
+estilo que el de `TrainingCard` en el Cuadrante: `bg-ink`, texto blanco
+Inter `text-xs`, `border-line`, `rounded-lg`, `shadow-md`, máximo 14rem,
+debajo del texto.
+
+* Se abre al pasar el ratón (solo ratón), al pulsar/tocar o con
+  Enter/Espacio (es enfocable y `role="button"`); se cierra al salir el
+  ratón, al volver a pulsar, al pulsar fuera, al perder el foco o al hacer
+  scroll.
+* Si cabe entero es un `span` normal: ni cursor de pulsable ni popover.
+* El popover va a `document.body` con un portal y `position: fixed` (como
+  `Modal`, bugfix #687): así no lo recortan el scroll horizontal de una
+  tabla ni la tarjeta o el modal que la contienen.
+* No usar un `title` nativo para esto: no funciona al tocar en móvil.
 
 ## EmptyState
 

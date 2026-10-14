@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { BarChart3, ChevronRight, Info, Shield } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
+import TextoRecortado from '@/components/ui/TextoRecortado'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
@@ -252,7 +253,8 @@ export function TablaClasificacionCompacta({
               <td className={`left-8 py-2 ${expandida ? 'pr-2' : ''} ${claseTexto} ${fijaFila}`}>
                 <span className="flex min-w-0 items-center gap-2">
                   <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} />
-                  <span className="truncate">{fila.equipoNombre}</span>
+                  {/* Feature #797: nombre completo en un popover cuando no cabe. */}
+                  <TextoRecortado texto={fila.equipoNombre} />
                 </span>
               </td>
               {columnas.map((c, i) => (

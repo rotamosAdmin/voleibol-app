@@ -69,6 +69,36 @@ $$;
 ALTER FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."actualizar_nombre_cuenta_propia"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_persona_id uuid := app_persona_id();
+begin
+  if v_persona_id is null then
+    return false;
+  end if;
+  if nullif(btrim(p_nombre_pila), '') is null or nullif(btrim(p_primer_apellido), '') is null then
+    raise exception 'El nombre y el primer apellido son obligatorios';
+  end if;
+
+  update personas
+     set nombre_pila = p_nombre_pila,
+         primer_apellido = p_primer_apellido,
+         segundo_apellido = nullif(btrim(p_segundo_apellido), '')
+   where id = v_persona_id
+     and (nombre_pila, primer_apellido, coalesce(segundo_apellido, ''))
+         is distinct from (p_nombre_pila, p_primer_apellido, coalesce(nullif(btrim(p_segundo_apellido), ''), ''));
+
+  return exists (select 1 from personas where id = v_persona_id);
+end;
+$$;
+
+
+ALTER FUNCTION "public"."actualizar_nombre_cuenta_propia"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."al_cambiar_partido_recalcular_conflictos"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -5407,6 +5437,12 @@ GRANT ALL ON FUNCTION "public"."aceptaciones_textos_legales_inmutable"() TO "app
 REVOKE ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "service_role";
 GRANT ALL ON FUNCTION "public"."actualizar_balones_automatico"("p_sesion_id" "uuid", "p_valor" integer) TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."actualizar_nombre_cuenta_propia"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."actualizar_nombre_cuenta_propia"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."actualizar_nombre_cuenta_propia"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text") TO "app_voleibol";
 
 
 
