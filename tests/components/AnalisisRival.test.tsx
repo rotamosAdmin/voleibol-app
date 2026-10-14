@@ -105,6 +105,16 @@ describe('EquipoDetallePartido + AnalisisRivalModal', () => {
     ).toBeInTheDocument()
   })
 
+  it('sin valoración (web pública, bugfix #805), solo los datos comparativos', async () => {
+    renderizar(vi.fn().mockResolvedValue({ ...ANALISIS, valoracion: null, pocosDatos: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver análisis de CV Leganés' }))
+    const modal = screen.getByRole('dialog', { name: 'Análisis de CV Leganés' })
+    expect(await within(modal).findByRole('table', { name: 'Balance' })).toBeInTheDocument()
+    expect(within(modal).getByRole('table', { name: 'Contundencia' })).toBeInTheDocument()
+    expect(within(modal).queryByText('Rival más fuerte')).not.toBeInTheDocument()
+    expect(within(modal).queryByText(/Orientativa/)).not.toBeInTheDocument()
+  })
+
   it('antes de la primera jornada y sin enfrentamientos', async () => {
     renderizar(vi.fn().mockResolvedValue({ ...ANALISIS, hayJornadas: false, cifrasRival: null, cifrasPropias: null, valoracion: null, enfrentamientos: [] }))
     fireEvent.click(screen.getByRole('button', { name: 'Ver análisis de CV Leganés' }))

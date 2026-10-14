@@ -1339,7 +1339,8 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
     `info`, «asequible» `exito`) y su criterio en `text-xs`; con menos de 5
     partidos jugados por alguno de los dos, debajo y con el mismo estilo,
     «Con menos de 5 partidos jugados hay pocos datos: la estimación no tiene
-    por qué ser acertada.»;
+    por qué ser acertada.»; en la web pública no hay valoración (ni badge,
+    ni criterio, ni aviso), solo los datos comparativos (bugfix #805);
   * tablas «Balance» y «Contundencia» (dato | Rival | mi equipo), filas
     con borde superior de 1 px, la cifra del rival en negrita `text-ink` y
     la propia en `text-text-secondary`; sin filas sin datos;

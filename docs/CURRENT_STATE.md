@@ -1479,7 +1479,9 @@ En la app (las cuatro áreas) y en la web pública:
   partidos del club: no se puede mostrar la racha del rival contra otros.
   En la app lo carga `obtenerAnalisisRivalAction` (`lib/actions/`), que
   cada layout pasa a `ProveedorAnalisisRival`; en la web pública se calcula
-  sobre `datos.json` (`lib/webPublica/analisisRivalWebPublica.ts`). Regla
+  sobre `datos.json` (`lib/webPublica/analisisRivalWebPublica.ts`), sin
+  la valoración ni su aviso de pocos datos — solo los datos comparativos:
+  la web es abierta y no califica a los rivales (bugfix #805). Regla
   común: `lib/partidos/analisisRival.ts`.
 - **Resultado manual.** «Gestionar partido» lleva un bloque «Resultado» en
   partidos ya empezados: sets obligatorios (validados con los sets por

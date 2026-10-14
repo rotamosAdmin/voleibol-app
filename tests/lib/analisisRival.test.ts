@@ -124,6 +124,16 @@ describe('analisisRivalWebPublica', () => {
     expect(analisis?.enfrentamientos.map((e) => e.partidoId)).toEqual(['ida'])
   })
 
+  it('sin valoración: solo los datos comparativos (bugfix #805)', () => {
+    // El rival (90 %) es claramente más fuerte que nuestro equipo (50 %): en la app saldría «más fuerte».
+    expect(calcularAnalisisRival(VUELTA, FILAS, [VUELTA]).valoracion).toBe('mas_fuerte')
+    const analisis = analisisRivalWebPublica(datos, 'vuelta')
+    expect(analisis?.valoracion).toBeNull()
+    expect(analisis?.pocosDatos).toBe(false)
+    expect(analisis?.cifrasRival).toMatchObject({ porcentajeVictorias: 90 })
+    expect(analisis?.cifrasPropias).toMatchObject({ porcentajeVictorias: 50 })
+  })
+
   it('null sin competición (o un datos.json anterior a la #799)', () => {
     expect(analisisRivalWebPublica(datos, 'amistoso')).toBeNull()
     expect(analisisRivalWebPublica(datos, 'no-existe')).toBeNull()
