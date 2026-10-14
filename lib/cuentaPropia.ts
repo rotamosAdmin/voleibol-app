@@ -4,6 +4,7 @@ import { NOMBRE_ROL, privilegiosDe } from '@/lib/auth/privilegios'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import { emailPendienteDeConfirmar } from '@/lib/auth/tokens'
 import { inicialesDe } from '@/lib/inicialesPersona'
+import { cerrarSesion } from '@/lib/actions/auth'
 
 /**
  * Una persona con (o sin) cuenta tal como la muestran "Mi cuenta" (feature
@@ -122,6 +123,12 @@ export type UsuarioCabecera = {
   rol: string
   /** "Mi cuenta" del área en la que está: `/admin/cuenta`, `/entrenador/cuenta`… */
   hrefCuenta: string
+  /**
+   * Bugfix #802: Server Action de "Cerrar sesión", pasada por prop para que
+   * `MenuUsuario` no la importe (rompería la exportación estática de la web
+   * pública, que importa `AppHeader`).
+   */
+  cerrarSesion: () => Promise<void>
 }
 
 export function usuarioCabecera(identidad: IdentidadUsuario, hrefCuenta: string): UsuarioCabecera {
@@ -131,5 +138,6 @@ export function usuarioCabecera(identidad: IdentidadUsuario, hrefCuenta: string)
     iniciales: inicialesDe(identidad.nombrePila, identidad.primerApellido),
     rol: principal ? NOMBRE_ROL[principal] : '',
     hrefCuenta,
+    cerrarSesion,
   }
 }

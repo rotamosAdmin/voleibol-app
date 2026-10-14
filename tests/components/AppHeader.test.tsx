@@ -3,7 +3,6 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import AppHeader from '@/components/ui/AppHeader'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
-vi.mock('@/lib/actions/auth', () => ({ cerrarSesion: vi.fn() }))
 
 const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png' }
 const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahonda', escudoUrl: '/escudo.png' }
@@ -15,7 +14,7 @@ const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahon
 describe('AppHeader', () => {
   // Feature #723: avatar con iniciales, nombre y rol (MenuUsuario) en vez de "Hola, {nombre}".
   it('con usuario, muestra su avatar en lugar del saludo', () => {
-    render(<AppHeader club={CLUB} usuario={{ nombre: 'Ana Ortiz', iniciales: 'AO', rol: 'Administrador', hrefCuenta: '/admin/cuenta' }} />)
+    render(<AppHeader club={CLUB} usuario={{ nombre: 'Ana Ortiz', iniciales: 'AO', rol: 'Administrador', hrefCuenta: '/admin/cuenta', cerrarSesion: async () => {} }} />)
 
     expect(screen.getByRole('button', { name: /Ana Ortiz, Administrador/ })).toHaveTextContent('AO')
     expect(screen.queryByText(/Hola,/)).not.toBeInTheDocument()

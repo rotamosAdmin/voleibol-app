@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, LogOut, User } from 'lucide-react'
-import { cerrarSesion } from '@/lib/actions/auth'
 import type { UsuarioCabecera } from '@/lib/cuentaPropia'
 
 /**
@@ -15,6 +14,13 @@ import type { UsuarioCabecera } from '@/lib/cuentaPropia'
  * y "Cerrar sesión". Se cierra con Escape (devolviendo el foco al botón),
  * con un clic fuera, con Tab y al elegir una opción; las flechas, Inicio y
  * Fin recorren las opciones. Popover: única excepción con sombra (§Reglas).
+ *
+ * Bugfix #802: la Server Action de cerrar sesión llega en
+ * `usuario.cerrarSesion`, no se importa aquí. `AppHeader` importa este
+ * componente y la web pública (`output: "export"`) importa `AppHeader`:
+ * una Server Action en ese árbol impide la exportación estática aunque el
+ * menú no se pinte (mismo motivo que `actualizarResultado` de
+ * `PartidosExplorer`, #728).
  */
 export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
   const router = useRouter()
@@ -82,7 +88,7 @@ export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
 
   async function salir() {
     setSaliendo(true)
-    await cerrarSesion()
+    await usuario.cerrarSesion()
     setAbierto(false)
     router.push('/login')
     router.refresh()

@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MenuUsuario from '@/components/ui/MenuUsuario'
-import { cerrarSesion } from '@/lib/actions/auth'
 
 // Feature #723: avatar de la cabecera con "Mi cuenta" y "Cerrar sesión".
 
@@ -13,18 +12,17 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
 }))
 
-vi.mock('@/lib/actions/auth', () => ({
-  cerrarSesion: vi.fn(),
-}))
+// Bugfix #802: la Server Action llega por `usuario.cerrarSesion`, no se importa.
+const cerrarSesion = vi.fn<() => Promise<void>>()
 
-const USUARIO = { nombre: 'Lucía Ruiz', iniciales: 'LR', rol: 'Deportista', hrefCuenta: '/deportista/cuenta' }
+const USUARIO = { nombre: 'Lucía Ruiz', iniciales: 'LR', rol: 'Deportista', hrefCuenta: '/deportista/cuenta', cerrarSesion }
 
 const boton = () => screen.getByRole('button', { name: /Lucía Ruiz, Deportista/ })
 
 beforeEach(() => {
   routerPush.mockClear()
   routerRefresh.mockClear()
-  vi.mocked(cerrarSesion).mockReset().mockResolvedValue(undefined)
+  cerrarSesion.mockReset().mockResolvedValue(undefined)
 })
 
 describe('MenuUsuario', () => {
