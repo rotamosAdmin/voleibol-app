@@ -240,35 +240,35 @@ describe('PartidosExplorer', () => {
     renderizar({ modo: 'entrenador', ruta: '/entrenador/partido', entrenadores: [], filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
 
     expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Semana siguiente' })[0])
     expect(push).toHaveBeenLastCalledWith('/entrenador/partido?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete&jugados=mostrar')
   })
 
   it('cambiar de semana o de intervalo conserva los filtros', () => {
     renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Semana siguiente' })[0])
     expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete&jugados=mostrar')
 
     // Mes es el periodo por defecto (feature #758): no se escribe en la URL.
-    fireEvent.change(screen.getByRole('combobox', { name: 'Periodo' }), { target: { value: 'mes' } })
+    fireEvent.change(screen.getAllByRole('combobox', { name: 'Periodo' })[0], { target: { value: 'mes' } })
     expect(push).toHaveBeenLastCalledWith('/admin/partidos?equipo=eq-cadete&jugados=mostrar')
   })
 
   it('Periodo es un desplegable y la semana un campo con rótulo y "Hoy", como el resto de filtros (feature #704)', () => {
     renderizar()
 
-    expect(screen.getByRole('combobox', { name: 'Periodo' })).toHaveValue('semana')
+    expect(screen.getAllByRole('combobox', { name: 'Periodo' })[0]).toHaveValue('semana')
     expect(screen.queryByRole('button', { name: 'Mes' })).not.toBeInTheDocument()
-    expect(screen.getByText('6 oct – 12 oct')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('href', '/admin/partidos?intervalo=semana&jugados=mostrar')
+    expect(screen.getAllByText('6 oct – 12 oct')[0]).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Hoy' })[0]).toHaveAttribute('href', '/admin/partidos?intervalo=semana&jugados=mostrar')
   })
 
   it('temporada: sin selector de semana, con el nombre de la temporada', () => {
     renderizar({ intervalo: 'temporada', navegacion: null })
 
     expect(screen.queryByRole('button', { name: 'Semana siguiente' })).not.toBeInTheDocument()
-    expect(screen.getByText('Temporada 2031-2032', { exact: false })).toBeInTheDocument()
+    expect(screen.getAllByText('Temporada 2031-2032', { exact: false })[0]).toBeInTheDocument()
   })
 
   it('estados vacíos: sin temporada activa, sin partidos y sin coincidencias', () => {
@@ -401,8 +401,10 @@ describe('PartidosExplorer', () => {
 
       expect(screen.getByRole('button', { name: 'Filtros (2)' })).toBeInTheDocument()
       const panel = abrirPanel()
-      expect(within(panel).getByRole('combobox', { name: 'Periodo' })).toHaveValue('semana')
-      expect(within(panel).getByText('6 oct – 12 oct')).toBeInTheDocument()
+      // Feature #810: el periodo y su navegación van fuera del panel.
+      expect(within(panel).queryByRole('combobox', { name: 'Periodo' })).not.toBeInTheDocument()
+      expect(within(panel).queryByText('6 oct – 12 oct')).not.toBeInTheDocument()
+      expect(within(panel).queryByRole('button', { name: 'Semana siguiente' })).not.toBeInTheDocument()
       expect(within(panel).getByRole('combobox', { name: 'Equipo' })).toHaveValue('eq-cadete')
       expect(within(panel).getByRole('combobox', { name: 'Jornada' })).toHaveValue('todos')
       expect(within(panel).getByRole('combobox', { name: 'Sede' })).toHaveValue('local')
@@ -442,25 +444,44 @@ describe('PartidosExplorer', () => {
       expect(within(panel).getByRole('combobox', { name: 'Sede' })).toHaveValue('todos')
     })
 
-    it('cambiar de semana o de periodo en el panel carga el nuevo intervalo al aplicar, con los filtros', () => {
-      renderizar()
-      let panel = abrirPanel()
-      fireEvent.click(within(panel).getByRole('button', { name: 'Semana siguiente' }))
-      expect(within(panel).getByText('13 oct – 19 oct')).toBeInTheDocument()
-      expect(push).not.toHaveBeenCalled()
-      cambiarEnPanel(panel, 'Equipo', 'eq-cadete')
-      fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
-      expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete&jugados=mostrar')
+    describe('periodo fuera del panel (feature #810)', () => {
+      /** Control de la versión móvil: el segundo en el DOM (el primero es la `FilterBar` de escritorio). */
+      function movil<T>(elementos: T[]): T {
+        expect(elementos).toHaveLength(2)
+        return elementos[1]
+      }
 
-      // `push` está simulado: no remonta con el nuevo intervalo ni sus filtros.
-      panel = abrirPanel()
-      cambiarEnPanel(panel, 'Periodo', 'temporada')
-      expect(within(panel).getByText('Temporada 2031-2032')).toBeInTheDocument()
-      fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
-      expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=temporada&jugados=mostrar')
+      it('el selector de periodo cambia de periodo al momento (el actual), con los filtros, y no cuenta como filtro', () => {
+        renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
+        expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument()
+        const periodo = movil(screen.getAllByRole('combobox', { name: 'Periodo' }))
+        expect(periodo).toHaveValue('semana')
+
+        fireEvent.change(periodo, { target: { value: 'temporada' } })
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=temporada&equipo=eq-cadete&jugados=mostrar')
+      })
+
+      it('las flechas y «Hoy» de la semana navegan al momento, sin abrir el panel, con los filtros', () => {
+        renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete' } })
+        expect(movil(screen.getAllByText('6 oct – 12 oct'))).toBeInTheDocument()
+
+        fireEvent.click(movil(screen.getAllByRole('button', { name: 'Semana siguiente' })))
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&equipo=eq-cadete&jugados=mostrar')
+        fireEvent.click(movil(screen.getAllByRole('button', { name: 'Semana anterior' })))
+        expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-09-29&equipo=eq-cadete&jugados=mostrar')
+        expect(movil(screen.getAllByRole('link', { name: 'Hoy' }))).toHaveAttribute('href', '/admin/partidos?intervalo=semana&equipo=eq-cadete&jugados=mostrar')
+      })
+
+      it('con Temporada, el nombre de la temporada sin flechas', () => {
+        renderizar({ intervalo: 'temporada', navegacion: null })
+        expect(movil(screen.getAllByText('Temporada 2031-2032'))).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Semana siguiente' })).not.toBeInTheDocument()
+      })
     })
 
-    it('"Limpiar filtros" vuelve a Mes (feature #758), el mes actual y todo en "Todos" al aplicar', () => {
+    it('"Limpiar filtros" deja todo en "Todos" al aplicar, sin cambiar el periodo (feature #810)', () => {
       renderizar({ filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-cadete', entrenador: 'ent-ana' } })
       const panel = abrirPanel()
 
@@ -469,8 +490,9 @@ describe('PartidosExplorer', () => {
       expect(within(panel).getByRole('combobox', { name: 'Entrenador' })).toHaveValue('todos')
       fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
 
-      // Semana de 2031: carga el mes de hoy, sin filtros.
-      expect(push).toHaveBeenLastCalledWith(`/admin/partidos?inicio=${MES_ACTUAL.inicio}&jugados=mostrar`)
+      expect(push).not.toHaveBeenCalled()
+      expect(window.location.search).toBe('?intervalo=semana&jugados=mostrar')
+      expect(screen.getByRole('button', { name: 'Filtros (0)' })).toBeInTheDocument()
     })
 
     it('"Limpiar filtros" en el mes actual, fuera de Admin, solo filtra y vuelve a mostrarlo todo', () => {
@@ -485,11 +507,10 @@ describe('PartidosExplorer', () => {
       expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
     })
 
-    it('sin temporada activa, el panel solo tiene Periodo', () => {
+    it('sin temporada activa, solo el selector de periodo (sin barra de filtros)', () => {
       renderizar({ intervalo: 'temporada', navegacion: null, temporadaNombre: null, partidos: [] })
-      const panel = abrirPanel()
-      expect(within(panel).getByRole('combobox', { name: 'Periodo' })).toHaveValue('temporada')
-      expect(within(panel).queryByRole('combobox', { name: 'Equipo' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Filtros/ })).not.toBeInTheDocument()
+      expect(screen.getAllByRole('combobox', { name: 'Periodo' })[1]).toHaveValue('temporada')
     })
   })
 
@@ -505,7 +526,7 @@ describe('PartidosExplorer', () => {
 
       expect(screen.queryByText('Entrenador', { selector: 'span' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Actualizar resultado' })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+      fireEvent.click(screen.getAllByRole('button', { name: 'Semana siguiente' })[0])
       expect(push).toHaveBeenLastCalledWith('/cv-collado-villalba/?intervalo=semana&inicio=2031-10-13&jugados=mostrar')
     })
 
@@ -803,7 +824,7 @@ describe('PartidosExplorer', () => {
       it('desmarcada, se conserva al cambiar de semana', () => {
         renderizar({ filtrosIniciales: AL_ENTRAR })
         fireEvent.click(casilla())
-        fireEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }))
+        fireEvent.click(screen.getAllByRole('button', { name: 'Semana siguiente' })[0])
         expect(push).toHaveBeenLastCalledWith('/admin/partidos?intervalo=semana&inicio=2031-10-13&jugados=mostrar')
       })
 
@@ -841,20 +862,20 @@ describe('PartidosExplorer', () => {
         // «Todas» solo es opción del desplegable Jornada.
         expect(screen.queryByRole('option', { name: 'Todas' })).not.toBeInTheDocument()
         // Infantil (jornada 4) juega antes que Cadete (jornada 3).
-        expect(screen.getByRole('button', { name: 'Jornada anterior' }).nextElementSibling).toHaveTextContent('Jornada 4')
+        expect(screen.getAllByRole('button', { name: 'Jornada anterior' })[0].nextElementSibling).toHaveTextContent('Jornada 4')
         expect(ordenLista()).toEqual(['Infantil Verde'])
-        expect(screen.getByRole('button', { name: 'Jornada siguiente' })).toBeDisabled()
+        expect(screen.getAllByRole('button', { name: 'Jornada siguiente' })[0]).toBeDisabled()
       })
 
       it('las flechas cambian de jornada sin recargar y «Hoy» vuelve a la del próximo partido', () => {
         renderizar({ ...EN_JORNADA, filtrosIniciales: AL_ENTRAR })
-        fireEvent.click(screen.getByRole('button', { name: 'Jornada anterior' }))
+        fireEvent.click(screen.getAllByRole('button', { name: 'Jornada anterior' })[0])
         expect(ordenLista()).toEqual(['Cadete Negro'])
         expect(window.location.search).toBe('?intervalo=jornada&jornada=3')
-        expect(screen.getByRole('button', { name: 'Jornada anterior' })).toBeDisabled()
+        expect(screen.getAllByRole('button', { name: 'Jornada anterior' })[0]).toBeDisabled()
         expect(push).not.toHaveBeenCalled()
 
-        fireEvent.click(screen.getByRole('button', { name: 'Hoy' }))
+        fireEvent.click(screen.getAllByRole('button', { name: 'Hoy' })[0])
         expect(ordenLista()).toEqual(['Infantil Verde'])
         expect(window.location.search).toBe('?intervalo=jornada')
       })
@@ -871,17 +892,20 @@ describe('PartidosExplorer', () => {
         expect(screen.getByText('Sin temporada activa')).toBeInTheDocument()
       })
 
-      it('en el panel móvil, Jornada sustituye al desplegable y se aplica sin recargar', () => {
+      it('en móvil, sin desplegable Jornada en el panel y ‹ Jornada N › fuera, que navega sin abrirlo (feature #810)', () => {
         renderizar({ ...EN_JORNADA, filtrosIniciales: AL_ENTRAR })
         fireEvent.click(screen.getByRole('button', { name: /^Filtros \(\d+\)$/ }))
         const panel = screen.getByRole('dialog', { name: 'Filtros' })
         expect(within(panel).queryByRole('combobox', { name: 'Jornada' })).not.toBeInTheDocument()
-        expect(within(panel).getByText('Jornada 4')).toBeInTheDocument()
-        fireEvent.click(within(panel).getByRole('button', { name: 'Jornada anterior' }))
-        expect(within(panel).getByText('Jornada 3')).toBeInTheDocument()
-        fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
+        expect(within(panel).queryByRole('button', { name: 'Jornada anterior' })).not.toBeInTheDocument()
+        fireEvent.click(within(panel).getByRole('button', { name: 'Cerrar' }))
+
+        const [, anteriorMovil] = screen.getAllByRole('button', { name: 'Jornada anterior' })
+        expect(anteriorMovil.nextElementSibling).toHaveTextContent('Jornada 4')
+        fireEvent.click(anteriorMovil)
         expect(push).not.toHaveBeenCalled()
         expect(ordenLista()).toEqual(['Cadete Negro'])
+        expect(window.location.search).toBe('?intervalo=jornada&jornada=3')
       })
     })
 

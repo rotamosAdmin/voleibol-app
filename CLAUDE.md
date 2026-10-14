@@ -379,6 +379,13 @@ detalle de un partido pendiente (prop `conCalendario` de
 `unidad="Jornada"`, `sinAnterior` y `sinSiguiente` de `WeekSelector`
 (selector `‹ Jornada N ›`).
 
+Y, desde la feature #810 (favicon de la web pública y periodo fuera del
+panel de filtros en móvil): `iconoClub()` (`lib/iconoClub.ts`, escudo →
+icono cuadrado, compartido por `/api/club/icono` y la web pública), la
+prop `periodo` de `FiltrosPartidosMovil` (selector de periodo como rótulo
+y navegación bajo la barra, fuera del panel) y `fluido` de
+`SelectorSemanaCuadrante`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

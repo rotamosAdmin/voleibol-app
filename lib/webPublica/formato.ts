@@ -17,6 +17,15 @@ export const FICHERO_DATOS_WEB_PUBLICA = 'datos.json'
 /** Escudo del club en su carpeta de la web pública (PNG, lo convierte el script de datos). */
 export const FICHERO_ESCUDO_CLUB_WEB_PUBLICA = 'escudo-club.png'
 
+/**
+ * Favicon (32 px) e icono de Apple (180 px) del club, junto al escudo
+ * (feature #810): los genera el script de datos con `iconoClub`, como
+ * `/api/club/icono` en la app, y los enlaza `app/[club]/layout.publica.tsx`.
+ * Sin escudo no existen y el navegador muestra su icono genérico.
+ */
+export const FICHERO_FAVICON_WEB_PUBLICA = 'favicon.png'
+export const FICHERO_ICONO_APPLE_WEB_PUBLICA = 'apple-touch-icon.png'
+
 export type DatosWebPublica = {
   version: typeof VERSION_FORMATO_WEB_PUBLICA
   /** Momento de la generación (ISO, UTC): "Actualizado el …". */

@@ -9,7 +9,9 @@
  *     techdebt #738) — nunca de la federación. Solo se copian los que aún
  *     no están en `<salida>` (la web ya publicada): un escudo guardado no
  *     cambia;
- *   - `escudo-club.png`, el escudo de Ajustes › Identidad.
+ *   - `escudo-club.png`, el escudo de Ajustes › Identidad, y con él el
+ *     favicon (`favicon.png`) y el icono de Apple (`apple-touch-icon.png`)
+ *     de la web (feature #810).
  *
  * Uso: `npm run datos:web-publica -- <salida>` (por defecto
  * `dist-web-publica`). Sin compilar la app: es lo que ejecuta cada
@@ -29,7 +31,13 @@ import path from 'node:path'
 import { Client } from 'pg'
 import { normalizarEscudo } from '@/lib/competiciones/normalizarEscudo'
 import { nombreFicheroEscudo } from '@/lib/competiciones/urlEscudo'
-import { FICHERO_DATOS_WEB_PUBLICA, FICHERO_ESCUDO_CLUB_WEB_PUBLICA } from '@/lib/webPublica/formato'
+import { iconoClub, LADO_FAVICON, LADO_ICONO_APPLE } from '@/lib/iconoClub'
+import {
+  FICHERO_DATOS_WEB_PUBLICA,
+  FICHERO_ESCUDO_CLUB_WEB_PUBLICA,
+  FICHERO_FAVICON_WEB_PUBLICA,
+  FICHERO_ICONO_APPLE_WEB_PUBLICA,
+} from '@/lib/webPublica/formato'
 import {
   escudosGuardadosWebPublica,
   escudosNecesarios,
@@ -103,13 +111,20 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
     }
   }
 
+  // Feature #810: los iconos salen del mismo escudo; sin él, ninguno.
+  const iconos = [
+    { fichero: FICHERO_FAVICON_WEB_PUBLICA, lado: LADO_FAVICON },
+    { fichero: FICHERO_ICONO_APPLE_WEB_PUBLICA, lado: LADO_ICONO_APPLE },
+  ]
   const ficheroEscudoClub = path.join(carpeta, FICHERO_ESCUDO_CLUB_WEB_PUBLICA)
   await rm(ficheroEscudoClub, { force: true })
+  for (const { fichero } of iconos) await rm(path.join(carpeta, fichero), { force: true })
   if (escudoClubOrigen) {
     try {
       const contenido = await leerEscudoClub(escudoClubOrigen)
       if (contenido) {
         await writeFile(ficheroEscudoClub, await normalizarEscudo(contenido))
+        for (const { fichero, lado } of iconos) await writeFile(path.join(carpeta, fichero), await iconoClub(contenido, lado))
         datos.club.escudoUrl = FICHERO_ESCUDO_CLUB_WEB_PUBLICA
       }
     } catch (error) {
