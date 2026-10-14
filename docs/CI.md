@@ -125,8 +125,12 @@ según su propia ayuda, solo "from data-only dump" — no sirve para quitar el
 incluye la tabla de control de `node-pg-migrate` (vive en `public`, pero es
 metadato de la herramienta, no esquema de la app — techdebt #414) y hay que
 quitarla a mano del `docs/schema.sql` resultante: buscar `pgmigrations` y
-borrar su `CREATE TABLE` (con la `PRIMARY KEY` y el `ALTER TABLE ... OWNER`
-asociados). Usar siempre `npx supabase` (o `npm run db:sync`), no el
+borrar todos sus objetos — `CREATE TABLE` y su `ALTER TABLE ... OWNER`, la
+secuencia `pgmigrations_id_seq` (`CREATE SEQUENCE`, `OWNER` y `OWNED BY`), el
+`SET DEFAULT nextval(...)`, la `PRIMARY KEY`, la policy «Sin acceso vía
+PostgREST», el `ENABLE ROW LEVEL SECURITY` y los `GRANT` de tabla y
+secuencia (techdebt #800). Las menciones a `public.pgmigrations` dentro del
+cuerpo de una función se quedan: son código de la app. Usar siempre `npx supabase` (o `npm run db:sync`), no el
 `supabase` global: el proyecto fija su propia versión del CLI como
 devDependency (`package.json`), y puede no coincidir con la que haya
 instalada globalmente — igual que con `node-pg-migrate`, el nombre del
