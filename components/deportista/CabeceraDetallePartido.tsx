@@ -8,6 +8,7 @@ import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartid
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
+import GuardarEnCalendario from '@/components/partidos/GuardarEnCalendario'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
@@ -45,6 +46,14 @@ type CabeceraDetallePartidoProps = {
   sinComoLlegar?: boolean
   /** Feature #741: hueco a la derecha de la primera fila para la `X` de `Modal` (`conCerrar`). */
   huecoCerrar?: boolean
+  /**
+   * Feature #807: «Guardar en calendario» junto a «Ver en Google Maps». Lo
+   * decide quien la monta (`puedeGuardarEnCalendario`: la cabecera no
+   * conoce el estado del partido).
+   */
+  conCalendario?: boolean
+  /** Feature #807: nombre del club para la descripción del evento de «Guardar en calendario». */
+  nombreClub?: string
 }
 
 /**
@@ -56,7 +65,7 @@ type CabeceraDetallePartidoProps = {
  * Ver en `DetalleProximoPartidoModal` el porqué del badge de tipo, los
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
-export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar }: CabeceraDetallePartidoProps) {
+export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar, conCalendario, nombreClub }: CabeceraDetallePartidoProps) {
   // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
   // timestamptz real, a diferencia de la fecha-sin-hora que usa
@@ -149,16 +158,22 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
         />
       </div>
 
-      {enlaceMaps && (
-        <a
-          href={enlaceMaps}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 flex h-11 items-center justify-center gap-1.5 rounded-lg bg-club font-body text-sm font-medium text-white transition-colors hover:bg-club/90"
-        >
-          <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
-          Ver en Google Maps
-        </a>
+      {(enlaceMaps || conCalendario) && (
+        // Feature #807: uno encima del otro (el detalle es un `Modal` estrecho: lado a lado, «Guardar en calendario» partía en dos líneas).
+        <div className="mt-3 flex flex-col gap-2">
+          {enlaceMaps && (
+            <a
+              href={enlaceMaps}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-club font-body text-sm font-medium text-white transition-colors hover:bg-club/90"
+            >
+              <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
+              Ver en Google Maps
+            </a>
+          )}
+          {conCalendario && <GuardarEnCalendario partido={{ ...partido, nombreClub, competicion: [etiquetaTipo, categoria].filter(Boolean).join(' · ') }} />}
+        </div>
       )}
 
       <hr className="my-4 border-line" />

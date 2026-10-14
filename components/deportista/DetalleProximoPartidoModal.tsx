@@ -23,6 +23,9 @@ type DetalleProximoPartidoModalProps = {
   deportistaId?: string
   /** Feature #546: contenido bajo la cabecera cuando se abre `sinAsistencia` — la convocatoria del entrenador (`ConvocatoriaPartidoEntrenador`). */
   pie?: ReactNode
+  /** Feature #807: «Guardar en calendario» en la cabecera (ver `CabeceraDetallePartido#conCalendario`). */
+  conCalendario?: boolean
+  nombreClub?: string
 }
 
 /**
@@ -89,6 +92,8 @@ export default function DetalleProximoPartidoModal({
   sinAsistencia,
   deportistaId,
   pie,
+  conCalendario,
+  nombreClub,
 }: DetalleProximoPartidoModalProps) {
   const fueraDeConvocatoria = partido.convocatoria === 'fuera_convocatoria'
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
@@ -133,7 +138,7 @@ export default function DetalleProximoPartidoModal({
 
   return (
     <Modal onCerrar={cerrar} conCerrar>
-      <CabeceraDetallePartido partido={partido} huecoCerrar />
+      <CabeceraDetallePartido partido={partido} huecoCerrar conCalendario={conCalendario} nombreClub={nombreClub} />
 
       {sinAsistencia && pie}
 

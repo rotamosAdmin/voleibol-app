@@ -166,6 +166,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
                   equipos={equipos}
                   clasificaciones={clasificaciones}
                   temporadaNombre={datos.temporadaNombre}
+                  nombreClub={datos.club.nombre}
                 />
               </Suspense>
             ) : (

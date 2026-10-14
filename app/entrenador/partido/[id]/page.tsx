@@ -1,6 +1,7 @@
 import { redirect, notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerClubActual } from '@/lib/club'
 import PantallaPartido from './PantallaPartido'
 
 export default async function PaginaPartido({ params }: { params: Promise<{ id: string }> }) {
@@ -109,6 +110,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
         fila.es_admin || fila.entrenador_principal_id === usuarioId || fila.entrenador_secundario_id === usuarioId
       }
       esAdmin={fila.es_admin}
+      nombreClub={(await obtenerClubActual()).nombre}
     />
   )
 }

@@ -4,11 +4,20 @@ import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
 import PartidosExplorer from '@/components/partidos/PartidosExplorer'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { resolverIntervaloPartidos, textoIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
+import { cookies } from 'next/headers'
+import { obtenerClubActual } from '@/lib/club'
+import {
+  COOKIE_INTERVALO_PARTIDOS,
+  claveIntervalo,
+  intervaloPreferido,
+  navegacionDelIntervalo,
+  rangoDelIntervalo,
+  resolverIntervaloPartidos,
+} from '@/lib/partidos/intervaloPartidos'
 import { obtenerPartidosEntrenador } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
 
-type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string }
+type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; jugados?: string }
 
 /**
  * Partidos del entrenador (issue #347; rehecha en la feature #704, épica
@@ -26,12 +35,14 @@ export default async function PaginaPartidosEntrenador({ searchParams }: { searc
   const sp = await searchParams
 
   const { fechaISO: hoy } = fechaHoyEnZonaClub()
-  const intervalo = resolverIntervaloPartidos(sp.intervalo, sp.inicio, hoy)
+  // Feature #807: sin `?intervalo=`, el último periodo elegido en este navegador.
+  const preferido = intervaloPreferido((await cookies()).get(COOKIE_INTERVALO_PARTIDOS)?.value)
+  const intervalo = resolverIntervaloPartidos(sp.intervalo ?? preferido, sp.inicio, hoy)
 
   const [{ partidos, equipos, temporada }, clasificacion] = await Promise.all([
     obtenerPartidosEntrenador(
       usuarioId,
-      intervalo.intervalo === 'temporada' ? 'temporada' : { desde: intervalo.inicio, hasta: intervalo.fin }
+      rangoDelIntervalo(intervalo)
     ),
     obtenerClasificacionesPartidos(usuarioId, usuarioId),
   ])
@@ -46,7 +57,7 @@ export default async function PaginaPartidosEntrenador({ searchParams }: { searc
       />
 
       <PartidosExplorer
-        key={intervalo.intervalo === 'temporada' ? 'temporada' : `${intervalo.intervalo}-${intervalo.inicio}`}
+        key={claveIntervalo(intervalo)}
         modo="entrenador"
         ruta="/entrenador/partido"
         partidos={partidos}
@@ -55,13 +66,10 @@ export default async function PaginaPartidosEntrenador({ searchParams }: { searc
         clasificaciones={clasificacion.clasificaciones}
         equiposClasificacion={clasificacion.equipos}
         intervalo={intervalo.intervalo}
-        navegacion={
-          intervalo.intervalo === 'temporada'
-            ? null
-            : { rangoTexto: textoIntervaloPartidos(intervalo), inicioAnterior: intervalo.inicioAnterior, inicioSiguiente: intervalo.inicioSiguiente }
-        }
+        navegacion={navegacionDelIntervalo(intervalo)}
         temporadaNombre={temporada?.nombre ?? null}
-        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: 'todos' }}
+        nombreClub={(await obtenerClubActual()).nombre}
+        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: 'todos', jugados: sp.jugados }}
       />
     </div>
   )

@@ -371,6 +371,14 @@ pública con `ProveedorAnalisisRivalWebPublica`), `BloqueResultadoManual`
 (bloque «Resultado» de `ModalPartido`) y la prop `conPosicion` de
 `FilaPartidoModulo`.
 
+Y, desde la feature #807 (Jornada, jugados y calendario en Partidos):
+`GuardarEnCalendario` (`components/partidos/`, `variante` `boton`/`icono`
+— pregunta Google Calendar / Outlook / Apple `.ics`), en las filas y el
+detalle de un partido pendiente (prop `conCalendario` de
+`CabeceraDetallePartido` y `DetalleProximoPartidoModal`); las props
+`unidad="Jornada"`, `sinAnterior` y `sinSiguiente` de `WeekSelector`
+(selector `‹ Jornada N ›`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

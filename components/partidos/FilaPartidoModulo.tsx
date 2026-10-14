@@ -39,7 +39,8 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
  * para próximos y disputados:
  *
  * - casilla de fecha rellena (`bg-club/10`, como `CalendarioPartidosCard`);
- * - "EQUIPO · competición" y, debajo, los dos equipos con su escudo en el
+ * - "EQUIPO · Jornada N · competición" (la jornada, feature #807, antes
+ *   de la competición: así no la recorta el «…») y, debajo, los dos equipos con su escudo en el
  *   orden local–visitante (el propio en negrita), separados por "-" o, si
  *   ya se jugó, por el marcador en sets visto desde el local — centrado
  *   entre ambos: el local se alinea a la derecha (nombre · escudo) y el
@@ -150,6 +151,12 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
         <div className="min-w-0 flex-1">
           <p className="truncate font-body text-xs text-text-secondary">
             <span className="font-semibold uppercase text-ink">{partido.equipoNombre}</span>
+            {partido.jornada && (
+              <>
+                {' · '}
+                <span className="font-medium text-ink">Jornada {partido.jornada}</span>
+              </>
+            )}
             {partido.competicionEtiqueta && ` · ${partido.competicionEtiqueta}`}
           </p>
           {/*

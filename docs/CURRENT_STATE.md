@@ -1383,11 +1383,13 @@ los equipos de la temporada activa, y se pueden marcar varios equipos a la
 vez.
 
 - Todos los partidos del club, en cualquier estado:
+  - de una jornada (feature #807, ver "Jornada, partidos jugados y
+    calendario");
   - del mes (por defecto desde la feature #758; antes, la semana);
   - de la semana (lunes-domingo);
   - o de los equipos de la temporada activa.
 - Selector `‹ Hoy ›` como el del Cuadrante (por semanas o por meses). El
-  intervalo va en la URL (`?intervalo=semana|mes|temporada&inicio=…`).
+  intervalo va en la URL (`?intervalo=jornada|semana|mes|temporada&inicio=…`).
 - Filtros de equipo, jornada, sede (local/visitante) y entrenador
   responsable ("Sin asignar" incluido; feature #636). Se aplican en el
   navegador y se guardan en la URL, así se conservan al cambiar de semana o
@@ -1452,6 +1454,42 @@ CSV guardan ya el pabellón del feed en `partidos.lugar` también de local, y
 visitantes muestran su lugar como antes, y ahora también en "Hoy en el
 club". El texto y el enlace salen de `lib/partidos/lugarPartido.ts`. Los
 partidos ya sincronizados se corrigen en la siguiente sincronización.
+
+### Jornada, partidos jugados y calendario (feature #807)
+
+En Partidos de Administración, de Entrenador y de la web pública (mismo
+`PartidosExplorer`):
+
+- **Periodo Jornada.** El desplegable Periodo es Jornada · Semana · Mes ·
+  Temporada. Con Jornada se cargan los partidos de la temporada activa y el
+  campo `‹ Jornada N ›` (con «Hoy») recorre las jornadas que tienen algún
+  partido con los filtros Equipo/Sede/Entrenador (la jornada N de todas las
+  competiciones a la vez). Se entra en la jornada del próximo partido
+  pendiente (ni finalizado ni cancelado, desde hoy); si ya no queda
+  ninguno, en la última. Las flechas no recargan: la jornada vista va en
+  `?jornada=`. El desplegable Jornada desaparece y, al volver a otro
+  periodo, reaparece en «Todas». En móvil, lo mismo en el panel «Filtros».
+- **Periodo recordado.** El último periodo elegido se guarda en la cookie
+  `partidos_intervalo` de ese navegador (un año): la app la lee en el
+  servidor al entrar sin `?intervalo=` y la web pública en el navegador.
+  Sin cookie, Mes.
+- **Jornada en cada fila**: `EQUIPO · Jornada N · competición`.
+- **«Ocultar partidos jugados»**: casilla en la cabecera de la lista,
+  marcada al entrar, que oculta los finalizados (aplazados, cancelados y
+  pendientes de resultado siguen). Desmarcada queda en la URL
+  (`?jugados=mostrar`) mientras se navega. Si solo quedan jugados, el
+  estado vacío «Sin partidos pendientes» con «Mostrar jugados».
+- **Guardar en calendario** (`GuardarEnCalendario`): en cada fila de un
+  partido que aún no ha empezado, no cancelado y con fecha confirmada
+  (`CalendarPlus`, en el hueco de «Actualizar resultado»), en su detalle
+  (Admin y web pública) y en `/entrenador/partido/[id]`. Pregunta en cuál:
+  Google Calendar y Outlook (outlook.com / Microsoft 365) abren su
+  pantalla de nuevo evento con los datos; Apple Calendar descarga un
+  `.ics`. Evento «Voleibol: Local vs Visitante» (el deporte, para
+  distinguirlo de otros eventos deportivos), 2 horas, instalación y
+  dirección y, en la descripción, nombre del club, competición y jornada
+  (`lib/partidos/eventoCalendario.ts`; el club llega por la prop
+  `nombreClub` desde cada página).
 
 ### Información adicional del partido (feature #799)
 
@@ -1909,7 +1947,7 @@ la app: `https://rotamos.github.io/<slug>/` (Collado Villalba:
 ### Incluye
 
 - La misma vista que Administración › Partidos (`PartidosExplorer`,
-  `modo="publico"`): Mes (por defecto, feature #758)/Semana/Temporada con `‹ Hoy ›`, filtros
+  `modo="publico"`): Jornada (feature #807)/Semana/Mes (por defecto, feature #758)/Temporada con `‹ Hoy ›`, filtros
   Equipo/Jornada/Sede, todos los partidos de la temporada activa (federados
   y manuales, "Fecha y hora por confirmar" incluidos), detalle de solo
   lectura y clasificación a la derecha. Pestaña Clasificación como
