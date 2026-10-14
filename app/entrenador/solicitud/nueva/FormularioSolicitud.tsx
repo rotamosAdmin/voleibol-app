@@ -18,8 +18,7 @@ type FormularioSolicitudProps = {
  * vuelta, confirmación tras enviar), pero sin foto ni contexto: el área
  * responsable es fija (lib/operaciones/crearSolicitud.ts) y no hay ningún
  * objeto relacionado que seleccionar. Compartido entre entrenador y tutor
- * — app/familia/solicitud/nueva reimporta este mismo fichero, mismo patrón
- * que BotonCerrarSesion.
+ * — app/familia/solicitud/nueva reimporta este mismo fichero.
  */
 export default function FormularioSolicitud({ volverHref, volverEtiqueta }: FormularioSolicitudProps) {
   const [descripcion, setDescripcion] = useState('')

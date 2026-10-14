@@ -2,12 +2,19 @@ import { ReactNode } from 'react'
 import { Bell, Menu } from 'lucide-react'
 import { partirNombreClub } from '@/lib/partirNombreClub'
 import type { Club } from '@/lib/club'
+import type { UsuarioCabecera } from '@/lib/cuentaPropia'
 import EscudoClub from './EscudoClub'
+import MenuUsuario from './MenuUsuario'
 
 type AppHeaderProps = {
   /** Nombre, nombre corto y escudo, editables en Ajustes › Identidad (feature #672). */
   club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'>
-  nombre?: string
+  /**
+   * Persona de la sesión: avatar con iniciales, nombre y rol que abre "Mi
+   * cuenta" / "Cerrar sesión" (`MenuUsuario`, feature #723). Sin él (login,
+   * privacidad, 404), la cabecera no muestra perfil.
+   */
+  usuario?: UsuarioCabecera
   acciones?: ReactNode
   /**
    * No hay ninguna funcionalidad de notificaciones implementada todavía —
@@ -29,7 +36,7 @@ type AppHeaderProps = {
  * Escudo + nombre del club + usuario + notificaciones — ver docs/DESIGN.md
  * §8. Fondo verde oscuro, altura ~72px, sin degradados.
  */
-export default function AppHeader({ club, nombre, acciones, onNotificaciones, onToggleSidebar }: AppHeaderProps) {
+export default function AppHeader({ club, usuario, acciones, onNotificaciones, onToggleSidebar }: AppHeaderProps) {
   const { generico, propio } = partirNombreClub(club.nombre, club.nombreCorto)
   return (
     <header className="flex h-[72px] items-center gap-3 bg-club px-4 md:px-6">
@@ -60,8 +67,7 @@ export default function AppHeader({ club, nombre, acciones, onNotificaciones, on
         </button>
       )}
 
-      <div className="flex flex-1 items-center justify-end gap-3">
-        {nombre && <span className="hidden text-sm font-body text-white sm:block">Hola, {nombre}</span>}
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
         {onNotificaciones && (
           <button
             type="button"
@@ -73,6 +79,7 @@ export default function AppHeader({ club, nombre, acciones, onNotificaciones, on
           </button>
         )}
         {acciones}
+        {usuario && <MenuUsuario usuario={usuario} />}
       </div>
     </header>
   )

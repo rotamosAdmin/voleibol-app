@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText } from 'lucide-react'
+import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText, User } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 
 // Incidencia, Solicitud, Partidos y (desde la issue #440) Mensaje al
@@ -38,6 +38,13 @@ const ENLACES = [
     icon: <MessageSquare size={20} strokeWidth={1.75} />,
   },
   {
+    // Feature #723: la cuenta propia, también desde el avatar de la cabecera.
+    href: '/entrenador/cuenta',
+    titulo: 'Mi cuenta',
+    descripcion: 'Tus datos de acceso: nombre, correo y contraseña',
+    icon: <User size={20} strokeWidth={1.75} />,
+  },
+  {
     href: '/privacidad',
     titulo: 'Privacidad',
     descripcion: 'Política de privacidad del club',
@@ -49,9 +56,10 @@ const ENLACES = [
  * Pantalla "Más" de Entrenador en móvil (issue #335) — mismo patrón que
  * /admin/mas (issue #321): fila icono+título+descripción+`ChevronRight`,
  * sin componente canónico propio, primera vez que Entrenador la necesita.
- * Sin fila de "Cerrar sesión" (a diferencia de /admin/mas): BotonCerrarSesion
- * ya está en la cabecera y no se oculta en móvil (components/ui/AppHeader.tsx),
- * así que duplicarla aquí no aporta nada sin un mockup que lo pida.
+ * Sin fila de "Cerrar sesión" (a diferencia de /admin/mas): está en el menú
+ * del avatar de la cabecera (`MenuUsuario`, feature #723), que no se oculta
+ * en móvil, así que duplicarla aquí no aporta nada sin un mockup que lo pida.
+ * "Mi cuenta" sí tiene fila (feature #723), como en Admin.
  */
 export default function PaginaMasEntrenador() {
   return (

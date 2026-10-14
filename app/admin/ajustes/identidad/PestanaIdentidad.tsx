@@ -38,7 +38,7 @@ import BloqueImagenClub from './BloqueImagenClub'
 import ModalDatosClub from './ModalDatosClub'
 import BloqueVersionAplicacion from './BloqueVersionAplicacion'
 import BloqueConfiguracionPortable from './BloqueConfiguracionPortable'
-import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
+import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Identidad. ¿Salir y descartarlos?'
 

@@ -14,10 +14,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh, push: routerPush }),
 }))
 
-const guardarDatosAdministrador = vi.fn()
+const guardarDatosCuentaPropia = vi.fn()
 const enviarEnlaceCambioContrasena = vi.fn()
-vi.mock('@/app/admin/ajustes/administrador/actions', () => ({
-  guardarDatosAdministrador: (entrada: unknown) => guardarDatosAdministrador(entrada),
+vi.mock('@/lib/actions/cuentaPropia', () => ({
+  guardarDatosCuentaPropia: (entrada: unknown) => guardarDatosCuentaPropia(entrada),
   enviarEnlaceCambioContrasena: () => enviarEnlaceCambioContrasena(),
 }))
 // Las acciones de Personas que importan el modal y la llave reutilizados.
@@ -71,7 +71,7 @@ const resumen = () => screen.getByRole('complementary', { name: 'Resumen' })
 const guardar = () => screen.getByRole('button', { name: /Guardar cambios/ })
 
 beforeEach(() => {
-  guardarDatosAdministrador.mockReset()
+  guardarDatosCuentaPropia.mockReset()
   enviarEnlaceCambioContrasena.mockReset()
   routerRefresh.mockReset()
   routerPush.mockReset()
@@ -116,7 +116,7 @@ describe('PestanaAdministrador', () => {
   })
 
   it('guarda el nombre y avisa de que el correo nuevo queda pendiente de confirmar', async () => {
-    guardarDatosAdministrador.mockResolvedValue({ ok: true, emailPendiente: 'nueva@club.test' })
+    guardarDatosCuentaPropia.mockResolvedValue({ ok: true, emailPendiente: 'nueva@club.test' })
     montar()
 
     fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Ana María' } })
@@ -125,7 +125,7 @@ describe('PestanaAdministrador', () => {
     fireEvent.click(guardar())
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/enlace a nueva@club\.test/))
-    expect(guardarDatosAdministrador).toHaveBeenCalledWith({
+    expect(guardarDatosCuentaPropia).toHaveBeenCalledWith({
       nombre: 'Ana María',
       primerApellido: 'Ortiz',
       segundoApellido: '',
@@ -139,7 +139,7 @@ describe('PestanaAdministrador', () => {
   })
 
   it('muestra el error del correo bajo el campo', async () => {
-    guardarDatosAdministrador.mockResolvedValue({
+    guardarDatosCuentaPropia.mockResolvedValue({
       ok: false,
       error: 'El nombre se ha guardado, pero el correo no.',
       errorEmail: 'Ya existe otra cuenta con ese correo. Elige uno distinto.',

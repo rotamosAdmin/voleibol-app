@@ -20,7 +20,7 @@ const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
 function identidadCon(roles: Rol[]): IdentidadUsuario {
-  return { usuarioId: 'u', personaId: 'p', nombre: 'Prueba', email: null, username: null, roles }
+  return { usuarioId: 'u', personaId: 'p', nombre: 'Prueba', nombrePila: 'Prueba', primerApellido: '', email: null, username: null, roles }
 }
 
 describe('matriz de permisos (feature #581)', () => {

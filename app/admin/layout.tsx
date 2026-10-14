@@ -8,7 +8,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede, type Permiso } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
-import BotonCerrarSesionAdmin from './BotonCerrarSesionAdmin'
+import { usuarioCabecera } from '@/lib/cuentaPropia'
 
 // Iconos: mismos que ya identifican cada módulo en el resto de la app
 // (docs/DESIGN.md §6 AdminSidebar, issue #321) — Reasignaciones es el
@@ -79,7 +79,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   const identidad = await obtenerIdentidad(usuarioId)
 
-  if (!puede(identidad, 'accederAdmin')) redirect('/')
+  if (!identidad || !puede(identidad, 'accederAdmin')) redirect('/')
 
   const visibles = (enlaces: Enlace[]) =>
     enlaces
@@ -90,7 +90,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   return (
     <AppLayout
       club={club}
-      acciones={<BotonCerrarSesionAdmin />}
+      usuario={usuarioCabecera(identidad, '/admin/cuenta')}
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}
       // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:

@@ -345,6 +345,16 @@ los dashboards y la columna derecha de Partidos —; `ancho="xl"` de `Modal`
 (Escape cierra solo el modal de arriba). `TablaClasificacion` (sobre
 `DataTable`, solo Familia) desaparece.
 
+Y, desde la feature #723 ("Mi cuenta" desde el avatar): `MenuUsuario`
+(`components/ui/`, perfil de `AppHeader` — iniciales, nombre, rol y menú
+"Mi cuenta"/"Cerrar sesión" — por la prop `usuario` de `AppHeader`/
+`AppLayout`, que sustituye a `nombre`; desaparecen `BotonCerrarSesion` y
+`BotonCerrarSesionAdmin`); y `components/cuenta/` (`useCuentaPropia`,
+`DatosCuentaPropia`, `CambiarContrasenaCuenta`, `ResumenCuenta`,
+`GuardarCuentaPropia`, `MiCuenta`, `PaginaMiCuenta`; "No puede" del
+Resumen solo para el administrador), extraídos de `PestanaAdministrador` y
+reutilizados tal cual en "Mi cuenta" de las cuatro áreas.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

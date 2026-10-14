@@ -10,7 +10,7 @@ import {
   validarDuracionEntrenamiento,
 } from '@/lib/duracionEntrenamiento'
 import { guardarAjustesGenerales } from './actions'
-import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
+import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en General. ¿Salir y descartarlos?'
 
