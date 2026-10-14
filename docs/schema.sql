@@ -3345,32 +3345,6 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 ALTER TABLE "public"."personas" OWNER TO "postgres";
 
 
-CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
-    "id" integer NOT NULL,
-    "name" character varying(255) NOT NULL,
-    "run_on" timestamp without time zone NOT NULL
-);
-
-
-ALTER TABLE "public"."pgmigrations" OWNER TO "postgres";
-
-
-CREATE SEQUENCE IF NOT EXISTS "public"."pgmigrations_id_seq"
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
-ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNER TO "postgres";
-
-
-ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNED BY "public"."pgmigrations"."id";
-
-
-
 CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "code" "text" NOT NULL,
@@ -3639,9 +3613,6 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
 ALTER VIEW "public"."web_publica_partidos" OWNER TO "postgres";
 
 
-ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"('"public"."pgmigrations_id_seq"'::"regclass");
-
-
 
 ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
     ADD CONSTRAINT "aceptaciones_textos_legales_pkey" PRIMARY KEY ("id");
@@ -3890,11 +3861,6 @@ ALTER TABLE ONLY "public"."persona_roles"
 
 ALTER TABLE ONLY "public"."personas"
     ADD CONSTRAINT "personas_pkey" PRIMARY KEY ("id");
-
-
-
-ALTER TABLE ONLY "public"."pgmigrations"
-    ADD CONSTRAINT "pgmigrations_pkey" PRIMARY KEY ("id");
 
 
 
@@ -5101,10 +5067,6 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas"
 
 
 
-CREATE POLICY "Sin acceso vía PostgREST" ON "public"."pgmigrations" TO "authenticated", "anon" USING (false);
-
-
-
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."proveedores_competicion" TO "authenticated", "anon" USING (false);
 
 
@@ -5360,9 +5322,6 @@ ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE "public"."pgmigrations" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
@@ -5990,14 +5949,6 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_vole
 
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
-
-
-
-GRANT ALL ON TABLE "public"."pgmigrations" TO "service_role";
-
-
-
-GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "service_role";
 
 
 
