@@ -20,6 +20,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
       `select
          p.id, p.rival, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado, p.origen,
          p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
+         p.competicion_id, p.posicion_propia, p.posicion_rival,
          p.balones_entregados, p.todos_devueltos, p.balones_no_devueltos,
          p.entrenador_id, p.entrenador_real_id,
          e.fecha_hora,
@@ -73,6 +74,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
         entrenadorRealId: fila.entrenador_real_id,
         entrenadorRealNombre: fila.entrenador_real_nombre,
         cabecera: {
+          id: fila.id,
           fechaHora: fila.fecha_hora,
           fechaPorConfirmar: fila.fecha_por_confirmar,
           equipoNombre: fila.equipo_nombre,
@@ -94,6 +96,9 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
           clubIdExterno: fila.club_id_externo,
           rivalClubIdExterno: fila.rival_club_id_externo,
           proveedorCode: fila.proveedor_code,
+          competicionId: fila.competicion_id,
+          posicionPropia: fila.posicion_propia,
+          posicionRival: fila.posicion_rival,
         },
       }}
       entrenadores={entrenadores}

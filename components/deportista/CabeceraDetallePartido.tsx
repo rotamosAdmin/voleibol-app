@@ -1,16 +1,18 @@
 'use client'
 
-import { ReactNode, useState } from 'react'
+import { ReactNode } from 'react'
 import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
+import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
   ProximoPartidoDeportista,
+  | 'id'
   | 'fechaHora'
   | 'fechaPorConfirmar'
   | 'equipoNombre'
@@ -30,6 +32,9 @@ export type PartidoCabeceraDetalle = Pick<
   | 'clubIdExterno'
   | 'rivalClubIdExterno'
   | 'proveedorCode'
+  | 'competicionId'
+  | 'posicionPropia'
+  | 'posicionRival'
 >
 
 type CabeceraDetallePartidoProps = {
@@ -52,9 +57,6 @@ type CabeceraDetallePartidoProps = {
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
 export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar }: CabeceraDetallePartidoProps) {
-  const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
-  const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
-
   // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
   // timestamptz real, a diferencia de la fecha-sin-hora que usa
@@ -128,41 +130,23 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
        * arriba, con el "vs" en su propia caja de la altura del escudo.
        */}
       <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoPropioSrc && !escudoPropioFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoPropioSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoPropioFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
-        </div>
+        <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
         <div className="flex h-12 shrink-0 items-center">
           <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
         </div>
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoRivalSrc && !escudoRivalFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoRivalSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoRivalFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.rival}</span>
-        </div>
+        <EquipoDetallePartido
+          nombre={partido.rival}
+          escudoSrc={escudoRivalSrc}
+          propio={false}
+          posicion={partido.posicionRival}
+          analisis={{
+            partidoId: partido.id,
+            competicionId: partido.competicionId,
+            rivalClubIdExterno: partido.rivalClubIdExterno,
+            proveedorCode: partido.proveedorCode,
+            equipoNombre: partido.equipoNombre,
+          }}
+        />
       </div>
 
       {enlaceMaps && (

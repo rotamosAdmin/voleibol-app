@@ -11,6 +11,8 @@ const PARTIDO_FEDERADO: ProximoPartido = {
   hora: '18:00',
   equipoNombre: 'Cadete Negro',
   rival: 'Leganés',
+  posicionPropia: null,
+  posicionRival: null,
   instalacion: 'Príncipe de Asturias',
   tipoLiga: 'federado',
   fecha: '2031-10-12',
@@ -24,6 +26,8 @@ const PARTIDO_SIN_TIPO: ProximoPartido = {
   hora: '12:30',
   equipoNombre: 'Juvenil Verde',
   rival: 'Torrejón',
+  posicionPropia: null,
+  posicionRival: null,
   instalacion: null,
   tipoLiga: null,
   fecha: '2031-10-19',
@@ -40,6 +44,12 @@ describe('BloqueProximosPartidos', () => {
     expect(screen.getByText('18:00')).toBeInTheDocument()
     expect(screen.getByText('Príncipe de Asturias')).toBeInTheDocument()
     expect(screen.getByText('Federado')).toBeInTheDocument()
+  })
+
+  it('feature #799: con la posición de cada equipo al comenzar el partido', () => {
+    render(<BloqueProximosPartidos partidos={[{ ...PARTIDO_FEDERADO, posicionPropia: 3, posicionRival: 5 }]} hrefVerTodos="/admin/temporadas" />)
+
+    expect(screen.getByText('Cadete Negro (3º) vs Leganés (5º)')).toBeInTheDocument()
   })
 
   it('sin instalación (partido de visitante sin lugar) no muestra esa línea', () => {

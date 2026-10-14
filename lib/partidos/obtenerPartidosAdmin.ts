@@ -38,6 +38,8 @@ export type DatosEdicionPartido = {
   canchaId: string | null
   /** Texto libre `partidos.competicion`. */
   competicionLibre: string | null
+  /** Feature #799: sets por partido de la competición (validación del resultado manual); `null` sin competición o sin número fijo. */
+  setsPorPartido: number | null
 }
 
 export type EquipoFiltroPartidos = { id: string; nombre: string }
@@ -72,6 +74,7 @@ type FilaPartido = {
   entrenador_nombre: string | null
   entrenador_asignado_id: string | null
   cancha_id: string | null
+  sets_por_partido: number | null
 }
 
 /**
@@ -151,7 +154,8 @@ async function consultarPartidos(
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
        per.nombre as entrenador_nombre,
        p.entrenador_id as entrenador_asignado_id,
-       e.cancha_id
+       e.cancha_id,
+       c.sets_por_partido
      from partidos p
      join eventos e on e.id = p.evento_id
      join equipos eq on eq.id = e.equipo_id
@@ -185,7 +189,14 @@ async function consultarPartidos(
       entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
       ...(entrenadorId
         ? {}
-        : { edicion: { entrenadorAsignadoId: fila.entrenador_asignado_id, canchaId: fila.cancha_id, competicionLibre: fila.competicion_libre } }),
+        : {
+            edicion: {
+              entrenadorAsignadoId: fila.entrenador_asignado_id,
+              canchaId: fila.cancha_id,
+              competicionLibre: fila.competicion_libre,
+              setsPorPartido: fila.sets_por_partido,
+            },
+          }),
     }
   })
 

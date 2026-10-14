@@ -1311,6 +1311,55 @@ el club. De arriba abajo:
     pie ("Todos · Ninguno" ya hace de "Limpiar filtros"); la selección es
     provisional hasta "Aplicar".
 
+## Información adicional del partido (feature #799)
+
+Sin mockup: se reutilizan los componentes de los detalles de partido.
+
+* **Posición** («3º», Inter `text-xs` `font-medium` `text-text-secondary`,
+  `title` «Posición en la clasificación al comenzar el partido»):
+  * `FilaPartidoModulo` con `conPosicion` (la pasa `PartidosExplorer` si
+    algún partido visible tiene posición): casilla de ancho fijo `w-7`
+    junto al escudo, del lado del marcador (`nombre · escudo · 3º | 3-1 |
+    5º · escudo · nombre`); por debajo de `lg`, delante del escudo. Una
+    fila sin posición deja la casilla vacía para que todo quede alineado.
+  * Detalles de partido: «3º en la tabla» bajo el nombre de cada equipo
+    (`EquipoDetallePartido`, `components/partidos/`, extraído de los dos
+    bloques de escudos de `CabeceraDetallePartido` y
+    `DetallePartidoJugadoModal`).
+  * Listas compactas: «Equipo (3º) vs Rival (5º)» (`textoEnfrentamiento`,
+    `lib/partidos/posicionEquipo.ts`).
+* **Rival pulsable**: con un `ProveedorAnalisisRival` por encima y
+  competición sincronizada, escudo y nombre del rival son un botón; el
+  nombre va en `text-club` con subrayado punteado. Abre
+  `AnalisisRivalModal` (`Modal ancho="md"`, `conCerrar`, encima del
+  detalle; Escape cierra solo ese):
+  * cabecera: `EscudoEquipo grande` + «Análisis de {rival}» (Inter
+    `text-base` negrita) y «1º de 12 · 27 puntos»;
+  * valoración: `StatusBadge` («Rival más fuerte» `advertencia`, «parejo»
+    `info`, «asequible» `exito`) y su criterio en `text-xs`; con menos de 5
+    partidos jugados por alguno de los dos, debajo y con el mismo estilo,
+    «Con menos de 5 partidos jugados hay pocos datos: la estimación no tiene
+    por qué ser acertada.»;
+  * tablas «Balance» y «Contundencia» (dato | Rival | mi equipo), filas
+    con borde superior de 1 px, la cifra del rival en negrita `text-ink` y
+    la propia en `text-text-secondary`; sin filas sin datos;
+  * «Enfrentamientos previos»: fecha, Local/Visitante, marcador en Oswald
+    (`text-club` si se ganó, `text-danger` si no), parciales y, si lo es,
+    «Resultado manual».
+* **Resultado manual**: `StatusBadge` neutro «Resultado manual» bajo los
+  parciales de la fila y del detalle disputado; «· manual» en
+  `text-text-secondary` tras el marcador de las listas compactas.
+* **Bloque «Resultado» de `ModalPartido`** (`BloqueResultadoManual`, entre
+  el estado y el formulario, solo con el partido empezado): rejilla de dos
+  filas (nuestro equipo y el rival) con «Sets» y «Set 1»…«Set 5», campos
+  numéricos de 44 px con borde de 1 px; nota en `text-xs`; «Quitar
+  resultado» (si lo tiene) y «Guardar resultado» como `SecondaryButton`,
+  igual que «Cambiar estado».
+* **Clasificación**: «*» tras el nombre (`TextoRecortado`) de las filas con
+  `faltaResultadoManual` y la nota «* Falta sumar al menos un resultado
+  añadido manualmente.» (`text-xs` `text-text-secondary`) bajo la tabla,
+  compacta y expandida.
+
 ## Web pública de partidos (feature #728)
 
 `rotamos.github.io/<slug>/`, sin usuario. Sin mockup propio: es la vista de

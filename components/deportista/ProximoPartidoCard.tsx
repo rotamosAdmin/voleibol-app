@@ -7,6 +7,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
+import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 
 type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
@@ -89,7 +90,7 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="font-body text-sm font-bold text-ink">
-            {partido.equipoNombre} vs {partido.rival}
+            {textoEnfrentamiento(partido)}
           </p>
           {partido.convocatoria && (
             <StatusBadge

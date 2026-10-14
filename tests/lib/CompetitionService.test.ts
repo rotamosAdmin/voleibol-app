@@ -1006,3 +1006,83 @@ describe('CompetitionService — permisos', () => {
     expect(resultadoCatalogo.ok).toBe(false)
   })
 })
+
+describe('CompetitionService.sincronizarCompeticion — posición y resultado manual (feature #799)', () => {
+  function fixture(externalId: string, rival: string, fechaHoraISO: string): FixtureDTO {
+    return { externalId, rival, fechaHoraISO, esLocal: true, jornada: '1', lugar: null, clubIdExterno: null, rivalClubIdExterno: null }
+  }
+
+  function filaClasificacion(equipoNombre: string, posicion: number, partidosJugados: number, esEquipoPropio = false): ClasificacionDTO {
+    return {
+      equipoNombre,
+      posicion,
+      puntos: 0,
+      partidosJugados,
+      partidosGanados: 0,
+      partidosPerdidos: partidosJugados,
+      clubIdExterno: null,
+      esEquipoPropio,
+    }
+  }
+
+  async function leerPartido(competicionId: string, externalId: string) {
+    const { data } = await admin
+      .from('partidos')
+      .select('id, estado, sets_favor, sets_contra, set1_favor, resultado_manual, posicion_propia, posicion_rival')
+      .eq('competicion_id', competicionId)
+      .eq('external_id', externalId)
+      .single()
+    return data!
+  }
+
+  it('guarda la posición de ambos equipos solo en los partidos que aún no han empezado, y sin jornadas disputadas la deja vacía', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+    const futuro = `f-${randomUUID()}`
+    const pasado = `p-${randomUUID()}`
+    const fixtures = [fixture(futuro, 'CV Leganés', '2099-10-11T18:00:00+02:00'), fixture(pasado, 'CV Leganés', '2020-10-11T18:00:00+02:00')]
+    const sincronizar = (clasificacion: ClasificacionDTO[]) =>
+      accionComo('admin', () => new CompetitionService(new ProveedorPrueba({ fixtures, clasificacion })).sincronizarCompeticion(competicionId))
+
+    expect(await sincronizar([filaClasificacion('Nosotros', 3, 2, true), filaClasificacion('CV LEGANÉS', 5, 2)])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, futuro)).toMatchObject({ posicion_propia: 3, posicion_rival: 5 })
+    expect(await leerPartido(competicionId, pasado)).toMatchObject({ posicion_propia: null, posicion_rival: null })
+
+    // Cada sincronización la actualiza mientras no empiece; un rival que no está, sin posición.
+    expect(await sincronizar([filaClasificacion('Nosotros', 2, 3, true), filaClasificacion('Otro', 6, 3)])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, futuro)).toMatchObject({ posicion_propia: 2, posicion_rival: null })
+
+    expect(await sincronizar([filaClasificacion('Nosotros', 1, 0, true), filaClasificacion('CV Leganés', 2, 0)])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, futuro)).toMatchObject({ posicion_propia: null, posicion_rival: null })
+  })
+
+  it('respeta un resultado manual hasta que el organizador publica uno válido, que lo sustituye y quita la marca', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+    const externalId = `m-${randomUUID()}`
+    const fixtures = [fixture(externalId, 'Rival', '2026-10-11T18:00:00+02:00')]
+    const sincronizar = (resultados: ResultadoDTO[]) =>
+      accionComo('admin', () => new CompetitionService(new ProveedorPrueba({ fixtures, resultados })).sincronizarCompeticion(competicionId))
+
+    expect(await sincronizar([{ externalId, estado: 'confirmado' }])).toEqual({ ok: true })
+    const { id } = await leerPartido(competicionId, externalId)
+    await admin
+      .from('partidos')
+      .update({ estado: 'finalizado', resultado_manual: true, sets_favor: 3, sets_contra: 1, set1_favor: 25, set1_contra: 20 })
+      .eq('id', id)
+
+    // Sin resultado todavía, o con acta irregular: se mantiene el manual.
+    expect(await sincronizar([{ externalId, estado: 'confirmado' }])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: true, sets_favor: 3, set1_favor: 25 })
+    expect(await sincronizar([{ externalId, estado: 'finalizado', setsFavor: 0, setsContra: 0 }])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: true, sets_favor: 3, sets_contra: 1 })
+    const { data: alertas } = await admin.from('operaciones').select('id').eq('tipo', 'alerta').eq('partido_id', id)
+    for (const fila of alertas ?? []) limpieza.operacion(fila.id as string)
+
+    // El oficial sustituye al manual.
+    expect(await sincronizar([{ externalId, estado: 'finalizado', setsFavor: 3, setsContra: 2, detalleSets: [{ favor: 20, contra: 25 }] }])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: false, sets_favor: 3, sets_contra: 2, set1_favor: 20 })
+  })
+})

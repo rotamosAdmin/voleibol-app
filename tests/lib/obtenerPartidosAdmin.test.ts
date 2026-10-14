@@ -196,6 +196,8 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
       entrenadorAsignadoId: idPrincipal,
       canchaId: null,
       competicionLibre: 'Copa de prueba',
+      // Feature #799: sin competición enlazada, sin número de sets.
+      setsPorPartido: null,
     })
 
     // Ni el entrenador los recibe (no puede gestionar partidos desde el módulo).

@@ -38,6 +38,11 @@ export type ProximoPartidoDeportista = {
   rivalClubIdExterno: string | null
   /** `proveedores_competicion.code` de la competición enlazada (issue #505, `/api/escudos/[proveedor]/[clubIdExterno]`) — `null` sin competición enlazada, igual que `competicionGrupo`. */
   proveedorCode: string | null
+  /** Feature #799: competición sincronizada enlazada (`partidos.competicion_id`), para el análisis del rival. Opcional: `undefined` equivale a `null` (partido de otra consulta o `datos.json` anterior). */
+  competicionId?: string | null
+  /** Feature #799: posición de nuestro equipo y del rival en la clasificación al comenzar el partido (`partidos.posicion_propia`/`posicion_rival`, ver `lib/partidos/posicionEquipo.ts`). */
+  posicionPropia?: number | null
+  posicionRival?: number | null
   /**
    * Respuesta de asistencia ya guardada por el propio deportista para este
    * partido (issue #437), si la hay — mismo criterio que
@@ -93,6 +98,7 @@ export async function obtenerProximoPartidoDeportista(
       `select
          p.id, p.evento_id, p.rival, p.es_local, p.lugar, p.direccion, p.estado, p.jornada,
          p.origen, p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
+         p.competicion_id, p.posicion_propia, p.posicion_rival,
          e.fecha_hora, e.duracion_minutos,
          eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo, c.tipo_competicion,
@@ -155,6 +161,9 @@ export async function obtenerProximoPartidoDeportista(
       clubIdExterno: p.club_id_externo,
       rivalClubIdExterno: p.rival_club_id_externo,
       proveedorCode: p.proveedor_code,
+      competicionId: p.competicion_id,
+      posicionPropia: p.posicion_propia,
+      posicionRival: p.posicion_rival,
       respuestaActual,
       convocatoria: p.convocatoria,
     }

@@ -579,11 +579,18 @@ describe('PartidosExplorer', () => {
   })
 
   describe('Gestionar partido (feature #755)', () => {
-    const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: 'Liga local' }
+    const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: 'Liga local', setsPorPartido: 5 }
     const CADETE_EDITABLE = partido({ edicion: EDICION })
     const FINALIZADO_EDITABLE = { ...ALEVIN_FINALIZADO, edicion: { ...EDICION, canchaId: null } }
     const GESTION = {
-      acciones: { crear: vi.fn(), actualizar: vi.fn(), cambiarEstado: vi.fn(), comprobarConflicto: vi.fn() },
+      acciones: {
+        crear: vi.fn(),
+        actualizar: vi.fn(),
+        cambiarEstado: vi.fn(),
+        comprobarConflicto: vi.fn(),
+        guardarResultado: vi.fn(),
+        quitarResultado: vi.fn(),
+      },
       opciones: {
         equipos: [
           { id: 'eq-cadete', nombre: 'Cadete Negro', entrenadorPrincipalId: 'ent-ana' },
@@ -649,4 +656,118 @@ describe('PartidosExplorer', () => {
       expect(screen.queryByRole('button', { name: 'Gestionar partido' })).not.toBeInTheDocument()
     })
   })
+
+  describe('información adicional del partido (feature #799)', () => {
+    const JUGADO = partido({
+      id: 'jugado',
+      fechaHora: construirFechaHora('2026-10-03', '18:00'),
+      estado: 'finalizado',
+      origen: 'sincronizado',
+      competicionId: 'c-cadete',
+      setsFavor: 3,
+      setsContra: 1,
+      resultadoManual: true,
+      posicionPropia: 3,
+      posicionRival: 5,
+    })
+
+    it('posición de cada equipo junto a su escudo, alineada en todas las filas', () => {
+      renderizar({ partidos: [JUGADO, INFANTIL] })
+      expect(within(filaDe('Cadete Negro')).getByText('3º')).toBeInTheDocument()
+      expect(within(filaDe('Cadete Negro')).getByText('5º')).toBeInTheDocument()
+      // La fila sin posición reserva la casilla vacía.
+      expect(within(filaDe('Infantil Verde')).getAllByTitle('Posición en la clasificación al comenzar el partido')).toHaveLength(2)
+    })
+
+    it('sin ninguna posición en la lista, no hay casilla', () => {
+      renderizar({ partidos: [INFANTIL] })
+      expect(screen.queryByTitle('Posición en la clasificación al comenzar el partido')).not.toBeInTheDocument()
+    })
+
+    it('«Resultado manual» en la fila y en el detalle', () => {
+      renderizar({ partidos: [JUGADO] })
+      // Bajo los equipos en móvil y en la columna de la derecha en escritorio.
+      expect(within(filaDe('Cadete Negro')).getAllByText('Resultado manual')).toHaveLength(2)
+      fireEvent.click(within(filaDe('Cadete Negro')).getAllByRole('button')[0])
+      expect(within(screen.getByRole('dialog')).getByText('Resultado manual')).toBeInTheDocument()
+      expect(within(screen.getByRole('dialog')).getByText('3º en la tabla')).toBeInTheDocument()
+    })
+
+    it('Admin: «Actualizar resultado» también en un partido con resultado manual', () => {
+      renderizar({ partidos: [{ ...JUGADO, resultadoSincronizable: true }] })
+      expect(within(filaDe('Cadete Negro')).getByRole('button', { name: 'Actualizar resultado' })).toBeInTheDocument()
+    })
+
+    describe('bloque «Resultado» de «Gestionar partido»', () => {
+      const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: null, setsPorPartido: 5 }
+      const guardarResultado = vi.fn()
+      const quitarResultado = vi.fn()
+      const GESTION = {
+        acciones: { crear: vi.fn(), actualizar: vi.fn(), cambiarEstado: vi.fn(), comprobarConflicto: vi.fn(), guardarResultado, quitarResultado },
+        opciones: {
+          equipos: [{ id: 'eq-cadete', nombre: 'Cadete Negro', entrenadorPrincipalId: 'ent-ana' }],
+          entrenadores: ENTRENADORES,
+          pabellones: [{ id: 'pab-1', nombre: 'Príncipe de Asturias', canchas: [{ id: 'cancha-1', nombre: 'Cancha 1' }] }],
+        },
+      }
+
+      function abrirGestion(p: PartidoAdmin) {
+        renderizar({ partidos: [p], gestion: GESTION })
+        fireEvent.click(within(filaDe('Cadete Negro')).getAllByRole('button')[0])
+        fireEvent.click(screen.getByRole('button', { name: 'Gestionar partido' }))
+        return screen.getByRole('dialog')
+      }
+
+      beforeEach(() => {
+        guardarResultado.mockReset()
+        quitarResultado.mockReset()
+      })
+
+      it('no aparece en un partido que aún no ha empezado', () => {
+        const modal = abrirGestion(partido({ edicion: EDICION }))
+        expect(within(modal).queryByRole('group', { name: 'Resultado del partido' })).not.toBeInTheDocument()
+      })
+
+      it('valida los sets con los de la competición antes de guardar', () => {
+        const modal = abrirGestion(partido({ fechaHora: construirFechaHora('2026-10-03', '18:00'), edicion: EDICION }))
+        fireEvent.change(within(modal).getByLabelText('Sets de Cadete Negro'), { target: { value: '2' } })
+        fireEvent.change(within(modal).getByLabelText('Sets de Leganés'), { target: { value: '1' } })
+        fireEvent.click(within(modal).getByRole('button', { name: 'Guardar resultado' }))
+        expect(within(modal).getByText('En esta competición gana quien llega a 3 sets.')).toBeInTheDocument()
+        expect(guardarResultado).not.toHaveBeenCalled()
+      })
+
+      it('guarda sets y parciales y recarga', async () => {
+        guardarResultado.mockResolvedValue({ ok: true })
+        const modal = abrirGestion(partido({ fechaHora: construirFechaHora('2026-10-03', '18:00'), edicion: EDICION }))
+        fireEvent.change(within(modal).getByLabelText('Sets de Cadete Negro'), { target: { value: '3' } })
+        fireEvent.change(within(modal).getByLabelText('Sets de Leganés'), { target: { value: '0' } })
+        for (const set of [1, 2, 3]) {
+          fireEvent.change(within(modal).getByLabelText(`Puntos de Cadete Negro en el set ${set}`), { target: { value: '25' } })
+          fireEvent.change(within(modal).getByLabelText(`Puntos de Leganés en el set ${set}`), { target: { value: String(15 + set) } })
+        }
+        fireEvent.click(within(modal).getByRole('button', { name: 'Guardar resultado' }))
+
+        await waitFor(() => expect(refresh).toHaveBeenCalled())
+        expect(guardarResultado).toHaveBeenCalledWith('p1', {
+          setsFavor: 3,
+          setsContra: 0,
+          parciales: [
+            { favor: 25, contra: 16 },
+            { favor: 25, contra: 17 },
+            { favor: 25, contra: 18 },
+          ],
+        })
+      })
+
+      it('«Quitar resultado» solo si ya tiene uno', async () => {
+        quitarResultado.mockResolvedValue({ ok: true })
+        const modal = abrirGestion({ ...JUGADO, id: 'p1', edicion: EDICION })
+        expect(within(modal).getByLabelText('Sets de Cadete Negro')).toHaveValue(3)
+        fireEvent.click(within(modal).getByRole('button', { name: 'Quitar resultado' }))
+        await waitFor(() => expect(quitarResultado).toHaveBeenCalledWith('p1'))
+      })
+    })
+  })
 })
+

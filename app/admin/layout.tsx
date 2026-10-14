@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
@@ -9,6 +10,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede, type Permiso } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
+import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 
 // Iconos: mismos que ya identifican cada módulo en el resto de la app
 // (docs/DESIGN.md §6 AdminSidebar, issue #321) — Reasignaciones es el
@@ -97,7 +99,8 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       // mismo pie que Deportista/Familia (feature #577).
       pie={puede(identidad, 'gestionarDeportivo') ? undefined : <EnlacePrivacidad />}
     >
-      {children}
+      {/* Feature #799: análisis del rival en los detalles de partido. */}
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

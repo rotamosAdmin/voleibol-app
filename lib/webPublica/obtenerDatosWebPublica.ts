@@ -6,6 +6,7 @@ import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
+import { marcarResultadosManuales } from '@/lib/competiciones/filaRivalClasificacion'
 
 type FilaClub = {
   id: string
@@ -157,7 +158,14 @@ export async function obtenerDatosWebPublica(
       temporadaNombre: club.temporada_nombre,
       equipos: [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
       partidos,
-      clasificaciones: [...porCompeticion.values()],
+      // Feature #799: asterisco de resultados manuales, como en la app.
+      clasificaciones: [...porCompeticion.values()].map((c) => ({
+        ...c,
+        filas: marcarResultadosManuales(
+          c.filas,
+          partidos.filter((p) => p.resultadoManual && p.competicionId === c.competicionId)
+        ),
+      })),
     },
     escudoClubOrigen: club.escudo_url,
   }

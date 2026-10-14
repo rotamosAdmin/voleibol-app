@@ -1,12 +1,14 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
+import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
 // public/Mocks/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
@@ -77,7 +79,8 @@ export default async function LayoutEntrenador({ children }: { children: React.R
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >
-      {children}
+      {/* Feature #799: análisis del rival en los detalles de partido. */}
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

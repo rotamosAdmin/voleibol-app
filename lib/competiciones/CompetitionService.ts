@@ -14,6 +14,7 @@ import type {
 import { guardarEscudosQueFaltan } from './escudosGuardados'
 import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } from './actaIrregular'
 import { competicionTerminada, errorCompeticionTerminada, type SetsPorPartido } from './reglasCompeticion'
+import { buscarFilaEquipo, hayJornadasDisputadas } from './filaRivalClasificacion'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
 // desde el cron, por el camino de sistema.
@@ -23,6 +24,61 @@ export type ResultadoCompetitionService = { ok: true } | { ok: false; error: str
 export type ResultadoBusquedaCatalogo = { ok: true; competicion: CompeticionCatalogoDTO } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
+
+/**
+ * Issue #477: si el proveedor distingue id de club (FMVBAdapter), prevalece
+ * sobre la comparación por nombre — más fiable ante cualquier variación de
+ * formato (tildes, mayúsculas, sufijos). ManualAdapter/CSVAdapter, sin id
+ * de club, siguen resolviéndose por nombre como hasta ahora.
+ */
+function esFilaPropia(fila: ClasificacionDTO, nombreEquipoPropio: string | undefined): boolean {
+  return fila.esEquipoPropio || (!!nombreEquipoPropio && fila.equipoNombre.trim().toLowerCase() === nombreEquipoPropio)
+}
+
+function posicionValida(posicion: number | null | undefined): number | null {
+  return posicion != null && posicion > 0 ? posicion : null
+}
+
+/**
+ * Feature #799: posición con la que nuestro equipo y el rival llegan a cada
+ * partido. Se actualiza solo en los partidos que aún no han empezado, así
+ * que, una vez empieza, queda la de la última sincronización anterior (la
+ * clasificación se reescribe entera y no guarda histórico). Sin jornadas
+ * disputadas, sin posición.
+ */
+async function guardarPosicionesAlComenzar(
+  client: PoolClient,
+  competicionId: string,
+  clasificacion: ClasificacionDTO[],
+  equipoId: string
+): Promise<void> {
+  const { rows: partidos } = await client.query<{ id: string; rival: string; rival_club_id_externo: string | null }>(
+    `select p.id, p.rival, p.rival_club_id_externo
+       from partidos p
+       join eventos e on e.id = p.evento_id
+      where p.competicion_id = $1 and e.fecha_hora > now()`,
+    [competicionId]
+  )
+  if (partidos.length === 0) return
+
+  const conJornadas = hayJornadasDisputadas(clasificacion)
+  let posicionPropia: number | null = null
+  if (conJornadas) {
+    const { rows: equipoRows } = await client.query<{ nombre: string }>('select nombre from equipos where id = $1', [equipoId])
+    const nombreEquipoPropio = equipoRows[0]?.nombre.trim().toLowerCase()
+    posicionPropia = posicionValida(clasificacion.find((f) => esFilaPropia(f, nombreEquipoPropio))?.posicion)
+  }
+  for (const partido of partidos) {
+    const posicionRival = conJornadas
+      ? posicionValida(buscarFilaEquipo(clasificacion, partido.rival, partido.rival_club_id_externo)?.posicion)
+      : null
+    await client.query('update partidos set posicion_propia = $1, posicion_rival = $2 where id = $3', [
+      posicionPropia,
+      posicionRival,
+      partido.id,
+    ])
+  }
+}
 
 type FilaCompeticion = {
   id: string
@@ -290,8 +346,29 @@ export class CompetitionService {
         // devuelve el proveedor para cada partido (no solo 'finalizado') —
         // no hace falta backfill de los partidos ya cargados, su estado se
         // corrige solo en la siguiente sincronización.
+        // Feature #799: un resultado puesto a mano no se pisa hasta que el
+        // organizador da el partido por finalizado con un marcador válido
+        // (el acta irregular ya llega aquí como no finalizado): entonces
+        // manda el suyo y la marca desaparece.
+        const { rows: filasManuales } = await client.query<{ external_id: string }>(
+          'select external_id from partidos where competicion_id = $1 and resultado_manual and external_id is not null',
+          [competicionId]
+        )
+        const externalIdsManuales = new Set(filasManuales.map((f) => f.external_id))
+        const externalIdsOficiales = resultados
+          .filter((r) => externalIdsManuales.has(r.externalId) && r.estado === 'finalizado' && r.setsFavor != null && r.setsContra != null)
+          .map((r) => r.externalId)
+        if (externalIdsOficiales.length > 0) {
+          await client.query(
+            'update partidos set resultado_manual = false where competicion_id = $1 and external_id = any($2::text[])',
+            [competicionId, externalIdsOficiales]
+          )
+        }
+        const externalIdsProtegidos = new Set([...externalIdsManuales].filter((id) => !externalIdsOficiales.includes(id)))
+        const resultadosAplicables = resultados.filter((r) => !externalIdsProtegidos.has(r.externalId))
+
         const externalIdsPorEstado = new Map<EstadoPartido, string[]>()
-        for (const r of resultados) {
+        for (const r of resultadosAplicables) {
           const lista = externalIdsPorEstado.get(r.estado) ?? []
           lista.push(r.externalId)
           externalIdsPorEstado.set(r.estado, lista)
@@ -310,7 +387,7 @@ export class CompetitionService {
         // orden/perspectiva) en las 5 parejas de columnas fijas de
         // `partidos` — `null` en las que no aplican (set no jugado, o
         // proveedor sin este desglose).
-        for (const r of resultados) {
+        for (const r of resultadosAplicables) {
           if (r.setsFavor == null && r.setsContra == null) continue
           const sets = r.detalleSets ?? []
           await client.query(
@@ -342,14 +419,15 @@ export class CompetitionService {
         }
 
         if (externalIdsActaIrregular.length > 0) {
-          // Sin marcador, aunque una sincronización anterior hubiera guardado uno.
+          // Sin marcador, aunque una sincronización anterior hubiera guardado
+          // uno — salvo un resultado manual (feature #799), que se mantiene.
           await client.query(
             `update partidos set
                sets_favor = null, sets_contra = null,
                set1_favor = null, set1_contra = null, set2_favor = null, set2_contra = null,
                set3_favor = null, set3_contra = null, set4_favor = null, set4_contra = null,
                set5_favor = null, set5_contra = null
-             where competicion_id = $1 and external_id = any($2::text[])`,
+             where competicion_id = $1 and external_id = any($2::text[]) and not resultado_manual`,
             [competicionId, externalIdsActaIrregular]
           )
           await crearAlertasActaIrregular(client, competicionId, externalIdsActaIrregular)
@@ -362,16 +440,7 @@ export class CompetitionService {
           ])
           const nombreEquipoPropio = equipoRows[0]?.nombre.trim().toLowerCase()
           for (const fila of clasificacion) {
-            // Issue #477: si el proveedor distingue id de club (FMVBAdapter),
-            // prevalece sobre la comparación por nombre — más fiable ante
-            // cualquier variación de formato (tildes, mayúsculas, sufijos).
-            // ManualAdapter/CSVAdapter, sin id de club, siguen resolviéndose
-            // por nombre como hasta ahora.
-            const equipoIdPropio = fila.esEquipoPropio
-              ? competicion.equipo_id
-              : nombreEquipoPropio && fila.equipoNombre.trim().toLowerCase() === nombreEquipoPropio
-                ? competicion.equipo_id
-                : null
+            const equipoIdPropio = esFilaPropia(fila, nombreEquipoPropio) ? competicion.equipo_id : null
             await client.query(
               `insert into clasificaciones
                  (competicion_id, equipo_nombre, equipo_id, posicion, puntos, partidos_jugados, partidos_ganados, partidos_perdidos, club_id_externo,
@@ -401,6 +470,8 @@ export class CompetitionService {
             )
           }
         }
+
+        await guardarPosicionesAlComenzar(client, competicionId, clasificacion, competicion.equipo_id)
 
         await client.query(
           `update competiciones

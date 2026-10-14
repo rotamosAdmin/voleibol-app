@@ -12,6 +12,7 @@ import {
   obtenerPropuestaOrganizadores,
 } from '@/lib/temporadas/organizadoresDeTemporada'
 import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
+import { validarResultadoManual, type DatosResultadoManual } from '@/lib/partidos/resultadoManual'
 
 export type ResultadoTemporadas = { ok: true } | { ok: false; error: string }
 
@@ -444,5 +445,113 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
   } catch (error) {
     const pgError = error as { message?: string }
     return { ok: false, error: 'No se ha podido cambiar el estado: ' + pgError.message }
+  }
+}
+
+/**
+ * Feature #799: resultado puesto a mano desde «Gestionar partido» — sets
+ * obligatorios y parciales opcionales (`validarResultadoManual`, con los
+ * sets por partido de la competición). Deja el partido `finalizado`. En un
+ * partido sincronizado lo marca como `resultado_manual`: la sincronización
+ * lo respeta hasta que la federación publique el suyo, y su clasificación
+ * lleva asterisco mientras tanto.
+ */
+export async function guardarResultadoPartido(partidoId: string, datos: DatosResultadoManual): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+
+      const { rows } = await client.query<{ equipo_id: string; empezado: boolean; sets_por_partido: number | null }>(
+        `select e.equipo_id, e.fecha_hora <= now() as empezado, c.sets_por_partido
+           from partidos p
+           join eventos e on e.id = p.evento_id
+           left join competiciones c on c.id = p.competicion_id
+          where p.id = $1`,
+        [partidoId]
+      )
+      const partido = rows[0]
+      if (!partido) return null
+
+      const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id)
+      if (errorTemporada) throw new ErrorValidacion(errorTemporada)
+      if (!partido.empezado) throw new ErrorValidacion('El partido todavía no ha empezado.')
+      const errorResultado = validarResultadoManual(datos, partido.sets_por_partido)
+      if (errorResultado) throw new ErrorValidacion(errorResultado)
+
+      const set = (i: number) => datos.parciales[i] ?? { favor: null, contra: null }
+      await client.query(
+        `update partidos set
+           estado = 'finalizado', resultado_manual = (origen = 'sincronizado'),
+           sets_favor = $1, sets_contra = $2,
+           set1_favor = $3, set1_contra = $4, set2_favor = $5, set2_contra = $6,
+           set3_favor = $7, set3_contra = $8, set4_favor = $9, set4_contra = $10,
+           set5_favor = $11, set5_contra = $12
+         where id = $13`,
+        [
+          datos.setsFavor,
+          datos.setsContra,
+          ...[0, 1, 2, 3, 4].flatMap((i) => [set(i).favor, set(i).contra]),
+          partidoId,
+        ]
+      )
+      // Feature #587: el cambio de estado recalcula los solapes de entrenador.
+      return conflictosPartidoDeEstaTransaccion(client)
+    }, usuarioId)
+
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
+    return { ok: true }
+  } catch (error) {
+    if (error instanceof ErrorValidacion) return { ok: false, error: error.message }
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido guardar el resultado: ' + pgError.message }
+  }
+}
+
+/**
+ * Feature #799: «Quitar resultado» — borra el marcador, quita la marca de
+ * resultado manual y devuelve el partido a `confirmado`, a la espera del
+ * resultado de la federación o de uno nuevo.
+ */
+export async function quitarResultadoPartido(partidoId: string): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const conflictos = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+
+      const { rows } = await client.query<{ equipo_id: string }>(
+        `select e.equipo_id from partidos p join eventos e on e.id = p.evento_id where p.id = $1`,
+        [partidoId]
+      )
+      if (rows.length === 0) return null
+
+      const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
+      if (errorTemporada) throw new ErrorValidacion(errorTemporada)
+
+      await client.query(
+        `update partidos set
+           estado = 'confirmado', resultado_manual = false,
+           sets_favor = null, sets_contra = null,
+           set1_favor = null, set1_contra = null, set2_favor = null, set2_contra = null,
+           set3_favor = null, set3_contra = null, set4_favor = null, set4_contra = null,
+           set5_favor = null, set5_contra = null
+         where id = $1`,
+        [partidoId]
+      )
+      return conflictosPartidoDeEstaTransaccion(client)
+    }, usuarioId)
+
+    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
+    notificarConflictosPartido(conflictos)
+    return { ok: true }
+  } catch (error) {
+    if (error instanceof ErrorValidacion) return { ok: false, error: error.message }
+    const pgError = error as { message?: string }
+    return { ok: false, error: 'No se ha podido quitar el resultado: ' + pgError.message }
   }
 }

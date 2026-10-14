@@ -3329,8 +3329,13 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "convocatoria_generada_en" timestamp with time zone,
     "convocatoria_generada_por" "uuid",
     "fecha_por_confirmar" boolean DEFAULT false NOT NULL,
+    "resultado_manual" boolean DEFAULT false NOT NULL,
+    "posicion_propia" integer,
+    "posicion_rival" integer,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
+    CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
+    CONSTRAINT "partidos_posicion_rival_check" CHECK (("posicion_rival" > 0)),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -3629,7 +3634,11 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
     "pc"."code" AS "proveedor_code",
     "ca"."nombre" AS "cancha_nombre",
     "pa"."nombre" AS "pabellon_nombre",
-    "pa"."direccion" AS "pabellon_direccion"
+    "pa"."direccion" AS "pabellon_direccion",
+    "p"."competicion_id",
+    "p"."resultado_manual",
+    "p"."posicion_propia",
+    "p"."posicion_rival"
    FROM ((((((("public"."partidos" "p"
      JOIN "public"."eventos" "e" ON (("e"."id" = "p"."evento_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))

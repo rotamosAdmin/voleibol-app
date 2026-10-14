@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode, useState } from 'react'
+import { ReactNode } from 'react'
 import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
@@ -8,6 +8,9 @@ import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
+import StatusBadge from '@/components/ui/StatusBadge'
+import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
+import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
@@ -52,8 +55,6 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
   const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
-  const [escudoPropioFallo, setEscudoPropioFallo] = useState(false)
-  const [escudoRivalFallo, setEscudoRivalFallo] = useState(false)
   const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
   const escudoPropioSrc =
     esSincronizado && partido.clubIdExterno ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno) : null
@@ -98,22 +99,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
        * espacio disponible.
        */}
       <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoPropioSrc && !escudoPropioFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoPropioSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoPropioFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.equipoNombre}</span>
-        </div>
+        <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
         <div className="flex h-12 shrink-0 items-center">
           {haySets ? (
             <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
@@ -123,25 +109,27 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
             <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
           )}
         </div>
-        <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-          {escudoRivalSrc && !escudoRivalFallo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={escudoRivalSrc}
-              alt=""
-              className="h-12 w-12 rounded-full border border-line object-contain"
-              onError={() => setEscudoRivalFallo(true)}
-            />
-          ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/40 text-text-secondary" aria-hidden="true">
-              <Shield size={22} strokeWidth={1.75} />
-            </span>
-          )}
-          <span className="text-center font-body text-xs font-medium text-ink">{partido.rival}</span>
-        </div>
+        <EquipoDetallePartido
+          nombre={partido.rival}
+          escudoSrc={escudoRivalSrc}
+          propio={false}
+          posicion={partido.posicionRival}
+          analisis={{
+            partidoId: partido.id,
+            competicionId: partido.competicionId,
+            rivalClubIdExterno: partido.rivalClubIdExterno,
+            proveedorCode: partido.proveedorCode,
+            equipoNombre: partido.equipoNombre,
+          }}
+        />
       </div>
 
       {detalleSetsTexto && <p className="mt-2 text-center font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
+      {partido.resultadoManual && (
+        <div className="mt-2 flex justify-center">
+          <StatusBadge label={ETIQUETA_RESULTADO_MANUAL} tono="neutral" />
+        </div>
+      )}
 
       <hr className="my-4 border-line" />
 

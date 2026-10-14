@@ -24,6 +24,9 @@ export type PartidoHoyEntrenador = {
   entrenador_real_nombre: string | null
   /** Feature #599: es principal o segundo del equipo del partido — solo entonces puede ver/editar su convocatoria. */
   entrena_equipo: boolean
+  /** Feature #799: posición de cada equipo al comenzar el partido. */
+  posicion_propia: number | null
+  posicion_rival: number | null
   /**
    * Feature #599: solo en partidos visitantes, los mismos datos que
    * `obtenerCalendarioPartidosDeportista` — para mostrar el resultado en la
@@ -74,7 +77,7 @@ export type EventosHoyEntrenador = {
 }
 
 const COLUMNAS_PARTIDO_HOY = `
-  p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado,
+  p.id, p.rival, p.es_local, p.lugar, p.jornada, p.competicion, p.estado, p.posicion_propia, p.posicion_rival,
   e.fecha_hora, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
   ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
   p.entrenador_id, p.entrenador_real_id,

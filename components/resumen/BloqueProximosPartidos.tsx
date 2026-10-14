@@ -3,6 +3,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { etiquetaDe, claseTipoLiga, TIPOS_LIGA } from '@/lib/clasificacionEquipos'
 import type { ProximoPartido } from '@/lib/resumen/obtenerProximosPartidos'
+import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 
 type BloqueProximosPartidosProps = {
   partidos: ProximoPartido[]
@@ -74,7 +75,7 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
 
               <div className="min-w-0 flex-1">
                 <p className="truncate font-body text-sm font-semibold text-ink">
-                  {partido.equipoNombre} vs {partido.rival}
+                  {textoEnfrentamiento(partido)}
                 </p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-body text-xs text-text-secondary">
                   <span className="flex items-center gap-1">

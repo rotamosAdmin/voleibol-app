@@ -16,6 +16,8 @@ type FilaProximoPartido = {
   tipo_liga: string | null
   cancha_nombre: string | null
   pabellon_nombre: string | null
+  posicion_propia: number | null
+  posicion_rival: number | null
 }
 
 export type ProximoPartido = {
@@ -26,6 +28,9 @@ export type ProximoPartido = {
   hora: string
   equipoNombre: string
   rival: string
+  /** Feature #799: posición de cada equipo al comenzar el partido (`textoEnfrentamiento`). */
+  posicionPropia: number | null
+  posicionRival: number | null
   instalacion: string | null
   tipoLiga: string | null
   /**
@@ -58,7 +63,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
 
     const { rows: filas } = await client.query<FilaProximoPartido>(
       `select
-         p.id, p.rival, p.es_local, p.lugar, p.fecha_por_confirmar,
+         p.id, p.rival, p.es_local, p.lugar, p.fecha_por_confirmar, p.posicion_propia, p.posicion_rival,
          e.fecha_hora,
          eq.nombre as equipo_nombre, eq.tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
@@ -104,6 +109,8 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
       hora,
       equipoNombre: p.equipo_nombre,
       rival: p.rival,
+      posicionPropia: p.posicion_propia,
+      posicionRival: p.posicion_rival,
       instalacion,
       tipoLiga: p.tipo_liga,
       fecha: fechaHoyEnZonaClub(fecha).fechaISO,

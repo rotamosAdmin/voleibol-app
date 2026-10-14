@@ -546,6 +546,7 @@ const MINUTOS_ESPERA_ACTUALIZAR_RESULTADO = 5
 type FilaPartidoActualizable = {
   estado: string
   origen: string
+  resultado_manual: boolean
   empezado: boolean
   competicion_id: string | null
   equipo_id: string | null
@@ -572,6 +573,9 @@ type FilaPartidoActualizable = {
  * "Confirmado"), así que ya no exige que el partido sea de hoy — basta con
  * que haya empezado. La temporada cerrada y la espera mínima siguen
  * acotando su uso.
+ *
+ * Feature #799: también en un partido finalizado con resultado manual, para
+ * traer el oficial en cuanto la federación lo publique.
  */
 export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
@@ -583,7 +587,7 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
 
       const { rows } = await client.query<FilaPartidoActualizable>(
         `select
-           p.estado, p.origen,
+           p.estado, p.origen, p.resultado_manual,
            e.fecha_hora <= now() as empezado,
            c.id as competicion_id, c.equipo_id,
            pc.adaptador, pc.activo as proveedor_activo,
@@ -610,7 +614,8 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
       ) {
         throw new Error('El resultado de este partido no se sincroniza con ninguna federación.')
       }
-      if (partido.estado === 'finalizado' || partido.estado === 'cancelado') {
+      // Feature #799: con un resultado manual sigue pudiendo pedirse el oficial.
+      if ((partido.estado === 'finalizado' && !partido.resultado_manual) || partido.estado === 'cancelado') {
         throw new Error('Este partido ya está finalizado o cancelado.')
       }
       if (!partido.empezado) {
