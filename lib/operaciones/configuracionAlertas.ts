@@ -36,6 +36,12 @@ export const CATALOGO_ALERTAS = [
     nombre: 'Acta irregular',
     descripcion: 'Al sincronizar una competición, avisa de cada partido que la federación da por terminado sin que ningún equipo haya ganado 3 sets, para reclamar el acta y volver a cargar el resultado.',
   },
+  {
+    // Feature #601 (lib/competiciones/actualizarPartidosJugados.ts).
+    codigo: 'partido_sin_resultado',
+    nombre: 'Partido sin resultado',
+    descripcion: 'Avisa de cada partido sincronizado que, 3 horas después de empezar y tras 3 intentos de actualización automática, sigue sin resultado, para pedirlo a mano.',
+  },
 ] as const
 
 export type CodigoAlerta = (typeof CATALOGO_ALERTAS)[number]['codigo']

@@ -1,0 +1,37 @@
+name: Actualizar partidos jugados
+
+# Disparador programado de la actualización automática del resultado de
+# cada partido (feature #601) — un workflow más entre varios cron HTTP
+# posibles, ver app/api/actualizar-partidos-jugados/route.ts: no contiene
+# lógica de negocio, solo invoca el endpoint. La pauta (intentos a los 120,
+# 150 y 180 minutos de empezar y alerta después) vive en el endpoint, que
+# solo necesita que lo llamen a menudo: cada intento ocurre como mucho un
+# intervalo del cron después de su hora (más el retraso que añada GitHub,
+# que no garantiza la puntualidad de "schedule"). Sustituirlo por otra
+# herramienta de cron más puntual no requiere tocar ningún fichero de la app.
+#
+# El trigger "schedule" está retirado a propósito hasta el despliegue a
+# Producción (ver "Desplegar la aplicación en producción" en docs/TODO.md),
+# mismo motivo que .github/workflows/cerrar-sesiones-vencidas.yml (issue
+# #32): sin vars.APP_URL configurado, dispararía contra una URL inexistente.
+# Al activarlo, cada 10 minutos (en UTC; en el minuto 3, no en el 0, por la
+# carga del inicio de cada hora — bugfix #766) en las horas en que puede
+# haber partidos terminando:
+#
+#   schedule:
+#     - cron: '3-59/10 8-23 * * 6,0'
+#     - cron: '3-59/10 16-23 * * 1-5'
+#
+# Mientras tanto, "workflow_dispatch" permite lanzarlo a mano.
+on:
+  workflow_dispatch:
+
+jobs:
+  actualizar-partidos-jugados:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invocar el endpoint de actualización
+        run: |
+          curl --fail --silent --show-error \
+            -X POST "${{ vars.APP_URL }}/api/actualizar-partidos-jugados" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

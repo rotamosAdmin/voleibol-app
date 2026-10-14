@@ -14,6 +14,7 @@ const TODAS_ACTIVAS = [
   { codigo: 'invitacion_no_aceptada', activa: true },
   { codigo: 'intentos_acceso_repetidos', activa: true },
   { codigo: 'acta_irregular', activa: true },
+  { codigo: 'partido_sin_resultado', activa: true },
 ] as const
 
 // Feature #570: contenido del modal "Configurar alertas" de Operaciones.
@@ -44,6 +45,7 @@ describe('ModalConfigurarAlertas', () => {
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
       { codigo: 'acta_irregular', activa: true },
+      { codigo: 'partido_sin_resultado', activa: true },
     ])
     expect(onGuardado).toHaveBeenCalledWith([
       { codigo: 'entrenamiento_insuficiente', activa: true },
@@ -51,6 +53,7 @@ describe('ModalConfigurarAlertas', () => {
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
       { codigo: 'acta_irregular', activa: true },
+      { codigo: 'partido_sin_resultado', activa: true },
     ])
   })
 

@@ -70,6 +70,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
       { codigo: 'acta_irregular', activa: true },
+      { codigo: 'partido_sin_resultado', activa: true },
     ])
   })
 
@@ -88,6 +89,7 @@ describe('configuración de alertas (feature #570)', () => {
       { codigo: 'invitacion_no_aceptada', activa: true },
       { codigo: 'intentos_acceso_repetidos', activa: true },
       { codigo: 'acta_irregular', activa: true },
+      { codigo: 'partido_sin_resultado', activa: true },
     ])
   })
 

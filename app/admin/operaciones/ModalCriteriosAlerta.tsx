@@ -4,7 +4,9 @@
  * (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`) y, desde la
  * feature #585, "invitación no aceptada"
  * (`lib/operaciones/detectarAlertasInvitacionNoAceptada.ts`) y, desde la
- * feature #769, "acta irregular" (`lib/competiciones/actaIrregular.ts`).
+ * feature #769, "acta irregular" (`lib/competiciones/actaIrregular.ts`) y,
+ * desde la feature #601, "partido sin resultado"
+ * (`lib/competiciones/actualizarPartidosJugados.ts`).
  * Explica en lenguaje llano, sin nombrar tablas ni funciones, cuándo salta y
  * cuándo no, para que un admin pueda decidir si el criterio le sirve o hace
  * falta pedir un cambio — no hay ningún mínimo configurable en la app aparte
@@ -61,6 +63,16 @@ export default function ModalCriteriosAlerta() {
         0-0). Ese partido no se da por finalizado: sigue con el botón de
         actualizar el resultado hasta que la federación corrija el acta.
         Avísala y vuelve a cargarlo más adelante. Una vez resuelta, no vuelve
+        a saltar para ese partido.
+      </p>
+
+      <p>
+        <strong>Partido sin resultado:</strong> tras cada partido que se
+        sincroniza con una federación, la aplicación busca su resultado sola
+        a las 2 horas de empezar, a las 2 horas y media y a las 3 horas. Si
+        después del último intento sigue sin resultado (la federación aún no
+        lo ha publicado), salta una alerta para que lo actualices a mano más
+        tarde desde Partidos o «Hoy en el club». Una vez resuelta, no vuelve
         a saltar para ese partido.
       </p>
     </div>
