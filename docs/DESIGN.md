@@ -177,7 +177,11 @@ Contiene:
   sigue en sidebar, "Más" y pie. Menú accesible: se cierra con Escape
   (foco de vuelta al botón), clic fuera, Tab y al elegir; flechas,
   Inicio y Fin recorren las opciones. Login, privacidad y 404 no pasan
-  usuario: sin perfil.
+  usuario: sin perfil. La Server Action de cerrar sesión llega en
+  `usuario.cerrarSesion` (la pone `usuarioCabecera()`), nunca importada en
+  `MenuUsuario`: la web pública importa `AppHeader` y su exportación
+  estática no admite Server Actions en el árbol (bugfix #802, test
+  `tests/lib/webPublicaSinServerActions.test.ts`).
 * Botón hamburguesa (`Menu`, junto al escudo) — en Administración y, desde
   la issue #565, en Entrenador; solo desktop/tablet: pliega/expande
   `AdminSidebar` (ver más abajo). No aparece en móvil (ahí no hay sidebar)
