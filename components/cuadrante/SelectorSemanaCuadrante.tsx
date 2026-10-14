@@ -12,6 +12,8 @@ type SelectorSemanaCuadranteProps = {
   unidad?: 'Semana' | 'Mes'
   /** Feature #704 (Partidos): ver `WeekSelector#variante`. Por defecto `completa`, como en Cuadrante. */
   variante?: 'completa' | 'campo'
+  /** Feature #810 (navegación del periodo de Partidos en móvil): ver `WeekSelector#fluido`. */
+  fluido?: boolean
 }
 
 /**
@@ -28,6 +30,7 @@ export default function SelectorSemanaCuadrante({
   hrefHoy,
   unidad,
   variante,
+  fluido,
 }: SelectorSemanaCuadranteProps) {
   const router = useRouter()
 
@@ -39,6 +42,7 @@ export default function SelectorSemanaCuadrante({
       onHoy={() => router.push(hrefHoy)}
       unidad={unidad}
       variante={variante}
+      fluido={fluido}
     />
   )
 }

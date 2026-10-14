@@ -1243,6 +1243,13 @@ el club. De arriba abajo:
     izquierda y `PrimaryButton` `Funnel` + "Aplicar" a la derecha;
   * los cambios son provisionales hasta "Aplicar" (un intervalo nuevo se
     carga como en escritorio); `X`, Escape o pulsar fuera los descartan.
+  * **Feature #810 (sustituye a lo anterior en Periodo y semana):** el
+    panel solo lleva filtros (2 columnas iguales). Periodo y navegación
+    van fuera, bajo la barra: el selector de periodo es el rótulo
+    (`select` sin borde, Inter 15 px semibold `text-ink`, `ChevronDown`
+    `text-club`, 44 px de alto, ancho al contenido) con «Hoy» a la derecha,
+    y debajo el campo (`WeekSelector variante="campo" fluido`) o «Temporada
+    X». Navegan al momento sin abrir el panel;
   * barra y panel son `BarraFiltrosMovil`/`PanelFiltrosMovil`
     (`components/ui/`, extraídos en la feature #743 para reutilizarlos en
     la pestaña Clasificación).

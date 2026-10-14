@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { CalendarDays, RefreshCw } from 'lucide-react'
+import { CalendarDays, ChevronDown, RefreshCw } from 'lucide-react'
 import FilterBar, { CampoFilterBar, CLASE_SELECT_FILTRO } from '@/components/ui/FilterBar'
 import WeekSelector from '@/components/ui/WeekSelector'
 import EmptyState from '@/components/ui/EmptyState'
@@ -17,7 +17,6 @@ import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarR
 import {
   INTERVALO_POR_DEFECTO,
   guardarIntervaloPreferido,
-  resolverIntervaloPartidos,
   type IntervaloPartidos,
 } from '@/lib/partidos/intervaloPartidos'
 import { compararJornadas, jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
@@ -28,7 +27,7 @@ import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasifica
 import type { AccionesGestionPartidos, OpcionesGestionPartidos, PartidoEditable } from '@/lib/partidos/gestionPartidos'
 import FilaPartidoModulo from './FilaPartidoModulo'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
-import FiltrosPartidosMovil, { type FiltrosPartidosAplicados } from './FiltrosPartidosMovil'
+import FiltrosPartidosMovil from './FiltrosPartidosMovil'
 import ModalPartido from './ModalPartido'
 import GuardarEnCalendario from './GuardarEnCalendario'
 
@@ -134,8 +133,9 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  * `ModalPartido` para editarlo o cambiar su estado (ver `gestion`).
  *
  * En móvil (feature #741), en vez de la `FilterBar`, `FiltrosPartidosMovil`:
- * barra plegada "Filtros (n)" con los mismos controles en un panel, que se
- * aplican de una vez con "Aplicar".
+ * barra plegada "Filtros (n)" con los filtros en un panel, que se aplican
+ * de una vez con "Aplicar"; el periodo y su navegación van fuera del panel,
+ * bajo la barra (`periodoMovil`, feature #810).
  */
 export default function PartidosExplorer({
   modo,
@@ -212,19 +212,6 @@ export default function PartidosExplorer({
     setFilasVisibles(FILAS_POR_TANDA)
     const inicio = new URLSearchParams(window.location.search).get('inicio')
     window.history.replaceState(null, '', href({ inicio }, nuevos))
-  }
-
-  /** "Aplicar" del panel móvil (feature #741): un intervalo distinto se carga como en escritorio; si no, solo filtra. */
-  function aplicarMovil(aplicados: FiltrosPartidosAplicados) {
-    if (aplicados.intervalo !== intervalo) {
-      cambiarIntervalo(aplicados.intervalo, aplicados.inicio, aplicados.valores)
-      return
-    }
-    if (aplicados.inicio !== inicioActual) {
-      router.push(href({ inicio: aplicados.inicio }, aplicados.valores))
-      return
-    }
-    aplicarFiltros(aplicados.valores)
   }
 
   async function actualizarResultado(partidoId: string) {
@@ -398,87 +385,141 @@ export default function PartidosExplorer({
 
   const sinTemporada = (intervalo === 'temporada' || enJornada) && !temporadaNombre
 
-  // Inicio de la semana o el mes mostrados (el panel móvil parte de él):
-  // el siguiente al anterior, sin depender de `?inicio=` en la URL.
-  const intervaloAnterior = navegacion ? resolverIntervaloPartidos(intervalo, navegacion.inicioAnterior, fechaHoyEnZonaClub().fechaISO) : null
-  const inicioActual = intervaloAnterior && 'inicioSiguiente' in intervaloAnterior ? intervaloAnterior.inicioSiguiente : null
-
   // Feature #704: Periodo y semana/mes con la misma anatomía que los
   // filtros (rótulo + campo de 44 px con borde), no píldoras.
-  const controlesIntervalo = (
-    <>
-      <CampoFilterBar etiqueta="Periodo">
-        <select
-          aria-label="Periodo"
-          value={intervalo}
-          onChange={(e) => cambiarIntervalo(e.target.value as IntervaloPartidos)}
-          className={CLASE_SELECT_FILTRO}
-        >
-          {OPCIONES_INTERVALO.map((opcion) => (
-            <option key={opcion.id} value={opcion.id}>
-              {opcion.etiqueta}
-            </option>
-          ))}
-        </select>
-      </CampoFilterBar>
+  const selectorPeriodo = (
+    <CampoFilterBar etiqueta="Periodo">
+      <select
+        aria-label="Periodo"
+        value={intervalo}
+        onChange={(e) => cambiarIntervalo(e.target.value as IntervaloPartidos)}
+        className={CLASE_SELECT_FILTRO}
+      >
+        {OPCIONES_INTERVALO.map((opcion) => (
+          <option key={opcion.id} value={opcion.id}>
+            {opcion.etiqueta}
+          </option>
+        ))}
+      </select>
+    </CampoFilterBar>
+  )
 
-      {navegacion ? (
-        <CampoFilterBar
-          etiqueta={intervalo === 'mes' ? 'Mes' : 'Semana'}
-          accion={
-            <Link href={href({})} className="font-body text-xs font-medium text-club hover:underline">
-              Hoy
-            </Link>
-          }
-        >
+  /**
+   * Navegación del periodo mostrado: rótulo («Semana», «Mes», «Jornada» o
+   * «Temporada»), «Hoy» y campo (`‹ Semana ›`/`‹ Mes ›`/`‹ Jornada N ›`, o
+   * «Temporada X» sin flechas). En escritorio va junto a Periodo en la
+   * `FilterBar`; en móvil (feature #810), fuera del panel «Filtros», con el
+   * rótulo convertido en el selector de periodo. `null` sin temporada activa
+   * (Temporada y Jornada).
+   */
+  function navegacionPeriodo(): {
+    etiqueta: string
+    hoy: ((clase: string) => ReactNode) | null
+    campo: (fluido: boolean) => ReactNode
+  } | null {
+    if (navegacion) {
+      const unidad = intervalo === 'mes' ? 'Mes' : 'Semana'
+      return {
+        etiqueta: unidad,
+        hoy: (clase) => (
+          <Link href={href({})} className={clase}>
+            Hoy
+          </Link>
+        ),
+        campo: (fluido) => (
           <SelectorSemanaCuadrante
             rangoTexto={navegacion.rangoTexto}
             hrefAnterior={href({ inicio: navegacion.inicioAnterior })}
             hrefSiguiente={href({ inicio: navegacion.inicioSiguiente })}
             hrefHoy={href({})}
-            unidad={intervalo === 'mes' ? 'Mes' : 'Semana'}
+            unidad={unidad}
             variante="campo"
+            fluido={fluido}
           />
-        </CampoFilterBar>
-      ) : navegacionJornada ? (
-        temporadaNombre && (
-          <CampoFilterBar
-            etiqueta="Jornada"
-            accion={
-              <button type="button" onClick={() => cambiarFiltro('jornada', TODOS)} className="font-body text-xs font-medium text-club hover:underline">
-                Hoy
-              </button>
-            }
+        ),
+      }
+    }
+    if (!temporadaNombre) return null
+    if (navegacionJornada) {
+      return {
+        etiqueta: 'Jornada',
+        hoy: (clase) => (
+          <button type="button" onClick={() => cambiarFiltro('jornada', TODOS)} className={clase}>
+            Hoy
+          </button>
+        ),
+        campo: (fluido) => (
+          <WeekSelector
+            rangoTexto={navegacionJornada.vista ? `Jornada ${navegacionJornada.vista}` : 'Sin jornadas'}
+            onAnterior={() => navegacionJornada.anterior && cambiarFiltro('jornada', navegacionJornada.anterior)}
+            onSiguiente={() => navegacionJornada.siguiente && cambiarFiltro('jornada', navegacionJornada.siguiente)}
+            sinAnterior={!navegacionJornada.anterior}
+            sinSiguiente={!navegacionJornada.siguiente}
+            unidad="Jornada"
+            variante="campo"
+            fluido={fluido}
+          />
+        ),
+      }
+    }
+    return {
+      etiqueta: 'Temporada',
+      hoy: null,
+      campo: () => (
+        <span className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink">
+          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+          <span className="truncate">Temporada {temporadaNombre}</span>
+        </span>
+      ),
+    }
+  }
+
+  const periodo = navegacionPeriodo()
+
+  /**
+   * Periodo en móvil (feature #810): fuera del panel «Filtros», que solo
+   * cuenta y aplica filtros. El rótulo del campo de navegación es el propio
+   * selector de periodo («Semana ▾», más visible que un rótulo y sin un
+   * desplegable más), con «Hoy» a la derecha y el campo debajo.
+   */
+  const periodoMovil = (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center">
+        <span className="relative flex items-center">
+          <select
+            aria-label="Periodo"
+            value={intervalo}
+            onChange={(e) => cambiarIntervalo(e.target.value as IntervaloPartidos)}
+            className="h-11 cursor-pointer appearance-none bg-transparent pr-6 [field-sizing:content] font-body text-[15px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-club"
           >
-            <WeekSelector
-              rangoTexto={navegacionJornada.vista ? `Jornada ${navegacionJornada.vista}` : 'Sin jornadas'}
-              onAnterior={() => navegacionJornada.anterior && cambiarFiltro('jornada', navegacionJornada.anterior)}
-              onSiguiente={() => navegacionJornada.siguiente && cambiarFiltro('jornada', navegacionJornada.siguiente)}
-              sinAnterior={!navegacionJornada.anterior}
-              sinSiguiente={!navegacionJornada.siguiente}
-              unidad="Jornada"
-              variante="campo"
-            />
-          </CampoFilterBar>
-        )
-      ) : (
-        temporadaNombre && (
-          <CampoFilterBar etiqueta="Temporada">
-            <span className="flex h-11 items-center gap-2 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink">
-              <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-              Temporada {temporadaNombre}
-            </span>
-          </CampoFilterBar>
-        )
-      )}
-    </>
+            {OPCIONES_INTERVALO.map((opcion) => (
+              <option key={opcion.id} value={opcion.id}>
+                {opcion.etiqueta}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={18} strokeWidth={1.75} className="pointer-events-none absolute right-0 text-club" aria-hidden="true" />
+        </span>
+        {periodo?.hoy && <span className="ml-auto pl-3">{periodo.hoy('flex h-11 items-center font-body text-sm font-medium text-club hover:underline')}</span>}
+      </div>
+      {periodo?.campo(true)}
+    </div>
   )
 
   return (
     <div className="flex flex-col gap-6">
       <div className="hidden md:block">
         <FilterBar
-          inicio={controlesIntervalo}
+          inicio={
+            <>
+              {selectorPeriodo}
+              {periodo && (
+                <CampoFilterBar etiqueta={periodo.etiqueta} accion={periodo.hoy?.('font-body text-xs font-medium text-club hover:underline')}>
+                  {periodo.campo(false)}
+                </CampoFilterBar>
+              )}
+            </>
+          }
           filtros={sinTemporada ? [] : filtrosBarra}
           valores={filtros}
           onCambiar={cambiarFiltro}
@@ -488,15 +529,12 @@ export default function PartidosExplorer({
 
       <div className="md:hidden">
         <FiltrosPartidosMovil
-          opcionesIntervalo={OPCIONES_INTERVALO}
           intervalo={intervalo}
-          inicio={inicioActual}
-          jornada={navegacionJornada}
-          temporadaNombre={temporadaNombre}
-          filtros={filtrosConJornada}
+          periodo={periodoMovil}
+          filtros={sinTemporada ? [] : filtrosConJornada}
           valores={filtros}
           resultados={sinTemporada ? undefined : partidosVisibles.length}
-          onAplicar={aplicarMovil}
+          onAplicar={aplicarFiltros}
         />
       </div>
 

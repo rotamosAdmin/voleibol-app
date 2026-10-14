@@ -1421,6 +1421,12 @@ vez.
   filtros" (vuelve al mes actual, feature #758) y "Aplicar". Los cambios no se aplican hasta "Aplicar"; cerrar
   los descarta. Igual en Entrenador y en la web pública (mismo
   `PartidosExplorer`, `components/partidos/FiltrosPartidosMovil.tsx`).
+  Feature #810: el periodo y su navegación salen del panel. Bajo la barra,
+  el selector de periodo hace de rótulo («Semana ▾», con «Hoy» a la
+  derecha) y debajo el campo `‹ semana/mes/Jornada N ›` (o «Temporada X»),
+  que navegan al momento sin abrir el panel. El panel solo tiene filtros
+  (n cuenta solo filtros) y «Limpiar filtros» ya no cambia el periodo; sin
+  temporada activa no hay barra.
   Los detalles de un partido (disputado o pendiente) llevan además una `X`
   de cerrar en la esquina superior derecha, en móvil y escritorio, en
   todas las pantallas que los abren.
@@ -1943,6 +1949,10 @@ Web sin usuario ni contraseña, de solo consulta, para que familias y
 deportistas vean resultados, próximos partidos y clasificación sin entrar en
 la app: `https://rotamos.github.io/<slug>/` (Collado Villalba:
 `cv-collado-villalba`). GitHub Pages, gratuito; no indexada (`noindex`).
+Favicon e icono de Apple: el escudo del club (feature #810), generados por
+el script de datos (`favicon.png`, `apple-touch-icon.png`, con
+`lib/iconoClub.ts`, la misma conversión que `/api/club/icono`) y enlazados
+por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
 
 ### Incluye
 
