@@ -365,7 +365,8 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   una por persona con cuenta de hace 30 días o más que nunca ha entrado;
   no borra nada. Activable y desactivable como el resto.
 - Los endpoints de cron (`/api/cerrar-sesiones-vencidas`,
-  `/api/actualizar-competiciones`, `/api/purgar-datos-vencidos`) son rutas
+  `/api/actualizar-competiciones`, `/api/purgar-datos-vencidos` y, desde la
+  feature #601, `/api/actualizar-partidos-jugados`) son rutas
   públicas en `proxy.ts`: sin eso, el cron sin sesión recibía una
   redirección a `/login`.
 
@@ -1640,6 +1641,21 @@ organizador que no se puede deshabilitar (`?organizador=`):
   `CompetitionService`; solo se aplica si el proveedor da los sets
   (CSV/manual no). Genera la alerta "Acta irregular" en Operaciones (ver
   "Operaciones")
+- Actualización automática del resultado (feature #601,
+  `lib/competiciones/actualizarPartidosJugados.ts`, `POST
+  /api/actualizar-partidos-jugados` con `CRON_SECRET`): tras cada partido
+  sincronizado (de proveedor real y activo, temporada abierta, competición
+  vigente, con hora programada y ni finalizado, ni cancelado ni aplazado),
+  sincroniza su competición a los 120, 150 y 180 minutos de empezar mientras
+  siga sin finalizar. Cada intento cuenta como hecho si la competición ya
+  se sincronizó después por cualquier vía (también «Actualizar resultado»);
+  con el cron retrasado solo se lanza el último intento vencido, y una vez
+  por competición. Más de 24 horas después de empezar ya no se reintenta
+  solo. Si tras el intento de los 180 minutos sigue sin finalizar, alerta
+  "Partido sin resultado" en Operaciones (ver "Operaciones"). El workflow
+  `.github/workflows/actualizar-partidos-jugados.yml` solo tiene
+  `workflow_dispatch` hasta el despliegue (docs/TODO.md); cada ~10 minutos
+  al activarlo
 - Temporada completa desde el principio (feature #689): FMVB publica todas
   las jornadas pero deja sin hora (`0:00`) ni pabellón las que faltan más de
   ~2 semanas, con la fecha de referencia de la jornada. Antes
@@ -2314,6 +2330,16 @@ organizador da por terminado sin que ningún equipo haya ganado 3 sets —
 "Partido informado como terminado, pero con situación de acta irregular:
 local - visitante, fecha". Idempotente por partido, también si ya está
 resuelta. Se explica en "Criterios de alerta".
+
+Desde la feature #601, la actualización automática del resultado
+(`lib/competiciones/actualizarPartidosJugados.ts`) genera la alerta
+"Partido sin resultado" (`partido_sin_resultado`): una por partido
+sincronizado (`partido_id` y `equipo_id`, área Administración) que sigue
+sin finalizar tras el último intento, a los 180 minutos de empezar —
+"Partido sin resultado tras la actualización automática: local -
+visitante, fecha". Idempotente por partido, también si ya está resuelta, y
+no se resuelve sola si el resultado llega después. Se explica en
+"Criterios de alerta".
 
 Solicitud (issue #335) es el primer tipo que no crea un admin: solo
 entrenador o tutor puede enviarla (confirmado con el usuario — el análisis

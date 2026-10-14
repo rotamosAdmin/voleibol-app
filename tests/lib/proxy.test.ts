@@ -75,7 +75,7 @@ describe('proxy — rutas públicas', () => {
   })
 
   // Feature #585: el cron no tiene sesión; cada endpoint comprueba CRON_SECRET.
-  it.each(['/api/cerrar-sesiones-vencidas', '/api/actualizar-competiciones', '/api/purgar-datos-vencidos'])(
+  it.each(['/api/cerrar-sesiones-vencidas', '/api/actualizar-competiciones', '/api/purgar-datos-vencidos', '/api/actualizar-partidos-jugados'])(
     'deja pasar el endpoint de cron %s sin sesión',
     async (ruta) => {
       const response = await proxy(new NextRequest(`http://localhost${ruta}`, { method: 'POST' }))

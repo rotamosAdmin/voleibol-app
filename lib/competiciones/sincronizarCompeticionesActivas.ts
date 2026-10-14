@@ -9,7 +9,7 @@ export type ResultadoSincronizacionMasiva = {
   resultado: ResultadoCompetitionService
 }
 
-type FilaCompeticionActiva = { id: string; adaptador: string }
+export type FilaCompeticionActiva = { id: string; adaptador: string }
 
 /**
  * Sincroniza todas las competiciones activas sin depender de una sesión de
@@ -73,7 +73,12 @@ export async function sincronizarCompeticionesDeTemporada(temporadaId: string): 
   return sincronizarFilas(rows)
 }
 
-async function sincronizarFilas(rows: FilaCompeticionActiva[]): Promise<ResultadoSincronizacionMasiva[]> {
+/**
+ * Sincroniza una a una las competiciones dadas por el camino de sistema. La
+ * comparten los dos crons anteriores y la actualización automática tras
+ * cada partido (feature #601, `actualizarPartidosJugados`).
+ */
+export async function sincronizarFilas(rows: FilaCompeticionActiva[]): Promise<ResultadoSincronizacionMasiva[]> {
   const resultados: ResultadoSincronizacionMasiva[] = []
 
   for (const fila of rows) {
