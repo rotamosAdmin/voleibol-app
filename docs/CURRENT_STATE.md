@@ -1696,7 +1696,9 @@ el modal «Ver completa», el detalle de competición de Temporadas y
 Familia. La expandida hace scroll horizontal solo en los números (Pos y
 Equipo fijos) y lleva un enlace «Leyenda» que abre un `Modal` con el
 significado de cada abreviatura. El desglose solo lo dan FMVB/RFEVB; sin
-él, «—».
+él, «—». En ambas, un nombre de equipo que no cabe y queda recortado con
+«…» se lee entero en un popover al pasar el ratón o al tocarlo en el móvil
+(`TextoRecortado`, feature #797); si cabe, no hay popover.
 
 - **Entrenador**: columna derecha de `/entrenador/partido`
   (`PanelClasificacionPartidos`, desde la feature #704). Muestra la clasificación

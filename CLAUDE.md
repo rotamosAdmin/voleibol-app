@@ -355,6 +355,12 @@ Y, desde la feature #723 ("Mi cuenta" desde el avatar): `MenuUsuario`
 Resumen solo para el administrador), extraídos de `PestanaAdministrador` y
 reutilizados tal cual en "Mi cuenta" de las cuatro áreas.
 
+Y, desde la feature #797 (nombre de equipo en la clasificación):
+`TextoRecortado` (`components/ui/`) — texto con «…» que, solo si no cabe,
+se lee entero en un popover (estilo del de `TrainingCard`) al pasar el
+ratón o al tocarlo; primer uso, el nombre del equipo en
+`TablaClasificacionCompacta`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

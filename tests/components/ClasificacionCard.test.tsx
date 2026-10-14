@@ -180,6 +180,17 @@ describe('TablaClasificacionCompacta', () => {
     expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto')
   })
 
+  it('nombre de equipo recortado: al tocarlo se ve entero en un popover (feature #797)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(300)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120)
+    const usuario = userEvent.setup()
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" expandida />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Cadete Negro' }))
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Cadete Negro')
+  })
+
   it('expandida: «Leyenda» abre un modal con el significado de cada abreviatura', async () => {
     const usuario = userEvent.setup()
     render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" expandida />)
