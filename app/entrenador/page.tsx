@@ -33,6 +33,7 @@ import {
 import { guardarMensajeMultiequipo } from './mensaje/actions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
+import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -298,7 +299,12 @@ export default async function PaginaEntrenador({
       tipoEtiqueta: 'Partido',
       horaInicio: hora,
       horaFin: hora,
-      equipoNombre: `${partido.equipo_nombre} vs ${partido.rival}`,
+      equipoNombre: textoEnfrentamiento({
+        equipoNombre: partido.equipo_nombre,
+        rival: partido.rival,
+        posicionPropia: partido.posicion_propia,
+        posicionRival: partido.posicion_rival,
+      }),
       pabellonNombre: null,
       canchaNombre:
         textoLugarPartido({ esLocal: partido.es_local, pabellonNombre: partido.pabellon_nombre, canchaNombre: partido.cancha_nombre, lugar: partido.lugar }) ??

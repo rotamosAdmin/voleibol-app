@@ -11,6 +11,7 @@ import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
+import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -248,12 +249,13 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
       <div className="min-w-0 flex-1">
         <p className="truncate font-body text-sm font-semibold text-ink">
           {haySets && partido.jornada && <span className="font-normal text-text-secondary">Jornada {partido.jornada} · </span>}
-          {partido.equipoNombre} vs {partido.rival}
+          {textoEnfrentamiento(partido)}
         </p>
         {haySets ? (
           <>
             <p className={`mt-0.5 font-body text-xs font-bold ${gano ? 'text-club' : 'text-danger'}`}>
               {partido.setsFavor} - {partido.setsContra}
+              {partido.resultadoManual && <span className="font-normal text-text-secondary"> · manual</span>}
             </p>
             {detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
           </>

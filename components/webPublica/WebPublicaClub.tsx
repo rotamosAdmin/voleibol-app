@@ -14,6 +14,7 @@ import { guardarSeleccionEquipos, idsVisibles, leerSeleccionEquipos, type Selecc
 import ModalElegirEquipos from './ModalElegirEquipos'
 import PartidosWebPublica from './PartidosWebPublica'
 import PoweredByRotamos from './PoweredByRotamos'
+import ProveedorAnalisisRivalWebPublica from './ProveedorAnalisisRivalWebPublica'
 
 type WebPublicaClubProps = {
   slug: string
@@ -156,23 +157,25 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
             icono={<VolleyballIcon size={40} className="text-club" />}
           />
 
-          {pagina === 'partidos' ? (
-            <Suspense>
-              <PartidosWebPublica
-                slug={slug}
-                partidos={partidos}
-                equipos={equipos}
+          <ProveedorAnalisisRivalWebPublica datos={datos}>
+            {pagina === 'partidos' ? (
+              <Suspense>
+                <PartidosWebPublica
+                  slug={slug}
+                  partidos={partidos}
+                  equipos={equipos}
+                  clasificaciones={clasificaciones}
+                  temporadaNombre={datos.temporadaNombre}
+                />
+              </Suspense>
+            ) : (
+              <ListaClasificaciones
                 clasificaciones={clasificaciones}
-                temporadaNombre={datos.temporadaNombre}
+                equipos={equipos}
+                descripcionVacia="Todavía no hay datos de clasificación para estos equipos."
               />
-            </Suspense>
-          ) : (
-            <ListaClasificaciones
-              clasificaciones={clasificaciones}
-              equipos={equipos}
-              descripcionVacia="Todavía no hay datos de clasificación para estos equipos."
-            />
-          )}
+            )}
+          </ProveedorAnalisisRivalWebPublica>
         </div>
       </AppLayout>
 

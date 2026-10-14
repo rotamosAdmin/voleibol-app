@@ -361,6 +361,16 @@ se lee entero en un popover (estilo del de `TrainingCard`) al pasar el
 ratón o al tocarlo; primer uso, el nombre del equipo en
 `TablaClasificacionCompacta`.
 
+Y, desde la feature #799 (información adicional del partido):
+`EquipoDetallePartido` (`components/partidos/`, escudo + nombre + «3º en
+la tabla» de cada equipo en los detalles de partido, extraído de
+`CabeceraDetallePartido` y `DetallePartidoJugadoModal`; el rival abre
+`AnalisisRivalModal`), `ProveedorAnalisisRival` (de dónde sale el
+análisis: Server Action en los layouts de la app, `datos.json` en la web
+pública con `ProveedorAnalisisRivalWebPublica`), `BloqueResultadoManual`
+(bloque «Resultado» de `ModalPartido`) y la prop `conPosicion` de
+`FilaPartidoModulo`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

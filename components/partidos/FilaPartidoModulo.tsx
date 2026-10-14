@@ -9,6 +9,8 @@ import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import { textoPosicion } from '@/lib/partidos/posicionEquipo'
+import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 
 type FilaPartidoModuloProps = {
   partido: PartidoAdmin
@@ -21,9 +23,15 @@ type FilaPartidoModuloProps = {
    * en todas las filas de la lista (Admin, donde solo algunas lo llevan).
    */
   huecoAcciones?: boolean
+  /**
+   * Feature #799: reserva la casilla de la posición en la clasificación
+   * junto a cada escudo. La pasa la lista si alguno de sus partidos tiene
+   * posición, para que los equipos queden alineados en todas las filas.
+   */
+  conPosicion?: boolean
 }
 
-type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean }
+type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; posicion: number | null | undefined }
 
 /**
  * Fila de un partido del módulo Partidos (feature #704, épica #703 ·
@@ -40,6 +48,11 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean }
  *   está finalizado (también desde el local);
  * - [acciones del rol] · estado (`StatusBadge`) · `ChevronRight`.
  *
+ * Feature #799: con `conPosicion`, la posición con la que cada equipo llegó
+ * al partido («3º») en una casilla de ancho fijo junto al escudo, del lado
+ * del marcador (por debajo de `lg`, delante del escudo); y «Resultado
+ * manual» bajo los parciales si el marcador lo puso un administrador.
+ *
  * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
  * resultado. Por debajo de `lg` (móvil y tablet, sin mockup propio): la
  * columna de hora/lugar o parciales baja bajo los equipos, los dos equipos
@@ -48,7 +61,7 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean }
  * de ese bloque y del marcador dejaban sin sitio los nombres (feature #728:
  * la web pública se consulta sobre todo desde el móvil).
  */
-export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcciones = false }: FilaPartidoModuloProps) {
+export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcciones = false, conPosicion = false }: FilaPartidoModuloProps) {
   const fecha = new Date(partido.fechaHora)
   const porConfirmar = !!partido.fechaPorConfirmar
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
@@ -56,8 +69,8 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
   const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 
-  const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true }
-  const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false }
+  const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true, posicion: partido.posicionPropia }
+  const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false, posicion: partido.posicionRival }
   const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
 
   const finalizado = partido.estado === 'finalizado'
@@ -86,13 +99,26 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
         alLado === 'izquierda' ? 'row-start-1 lg:flex-row-reverse lg:justify-start lg:text-right' : 'row-start-2 lg:col-start-3 lg:row-start-1'
       }`}
     >
+      {conPosicion && (
+        <span
+          title="Posición en la clasificación al comenzar el partido"
+          className="w-7 shrink-0 text-center font-body text-xs font-medium text-text-secondary"
+        >
+          {textoPosicion(lado.posicion)}
+        </span>
+      )}
       <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
       <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
     </span>
   )
 
   const detalle = finalizado ? (
-    parciales && <p className="font-body text-xs text-text-secondary">{parciales}</p>
+    (parciales || partido.resultadoManual) && (
+      <div className="flex flex-col items-start gap-1">
+        {parciales && <p className="font-body text-xs text-text-secondary">{parciales}</p>}
+        {partido.resultadoManual && <StatusBadge label={ETIQUETA_RESULTADO_MANUAL} tono="neutral" />}
+      </div>
+    )
   ) : (
     <div className="flex flex-col gap-0.5 font-body text-xs text-text-secondary">
       <span className="flex items-center gap-1.5">

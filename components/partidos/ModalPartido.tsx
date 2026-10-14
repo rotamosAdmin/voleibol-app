@@ -7,6 +7,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
+import BloqueResultadoManual from './BloqueResultadoManual'
 import { usePabellonCancha } from '@/lib/pabellonCancha'
 import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
@@ -36,7 +37,7 @@ function fechaHoraLocal(iso: string) {
 type ModalPartidoProps = {
   partido: PartidoEditable
   /** Feature #755: por props, ver `AccionesGestionPartidos`. */
-  acciones: Pick<AccionesGestionPartidos, 'actualizar' | 'cambiarEstado' | 'comprobarConflicto'>
+  acciones: Pick<AccionesGestionPartidos, 'actualizar' | 'cambiarEstado' | 'comprobarConflicto' | 'guardarResultado' | 'quitarResultado'>
   equipos: EquipoOpcion[]
   entrenadores: EntrenadorOpcion[]
   pabellones: PabellonOpcion[]
@@ -50,7 +51,9 @@ type ModalPartidoProps = {
  * estado (incluida la gestión de aplazamiento) como acción separada de la
  * edición de campos, cada una con su propio guardado. Feature #755: se abre
  * desde «Gestionar partido» del detalle de un partido en el módulo Partidos
- * de Administración (antes, desde la ficha de la temporada).
+ * de Administración (antes, desde la ficha de la temporada). Feature #799:
+ * con el bloque «Resultado» (`BloqueResultadoManual`) en partidos ya
+ * empezados.
  */
 export default function ModalPartido({ partido, acciones, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
   const inicial = fechaHoraLocal(partido.fechaHora)
@@ -68,6 +71,9 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
   const [entrenadorId, setEntrenadorId] = useState(partido.entrenadorId ?? SIN_ENTRENADOR)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+
+  // Feature #799: el bloque «Resultado», solo si el partido ya ha empezado.
+  const [empezado] = useState(() => new Date(partido.fechaHora).getTime() <= Date.now())
 
   const [nuevoEstado, setNuevoEstado] = useState(partido.estado)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
@@ -197,6 +203,15 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
             {cambiandoEstado ? 'Cambiando…' : 'Cambiar estado'}
           </SecondaryButton>
         </div>
+
+        {empezado && (
+          <BloqueResultadoManual
+            partido={partido}
+            equipoNombre={equipos.find((e) => e.id === partido.equipoId)?.nombre ?? 'Mi equipo'}
+            acciones={acciones}
+            onGuardado={onGuardado}
+          />
+        )}
 
         <form onSubmit={guardar} className="flex flex-col gap-3">
           <FormField label="Equipo" htmlFor="editar-partido-equipo">

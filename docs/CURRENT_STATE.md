@@ -1452,6 +1452,48 @@ visitantes muestran su lugar como antes, y ahora también en "Hoy en el
 club". El texto y el enlace salen de `lib/partidos/lugarPartido.ts`. Los
 partidos ya sincronizados se corrigen en la siguiente sincronización.
 
+### Información adicional del partido (feature #799)
+
+En la app (las cuatro áreas) y en la web pública:
+
+- **Posición al comenzar el partido.** Cada sincronización de una
+  competición guarda en sus partidos que aún no han empezado la posición de
+  nuestro equipo y la del rival (`partidos.posicion_propia`/
+  `posicion_rival`); al empezar quedan fijas. Solo si ya se ha disputado al
+  menos una jornada. Se ve como «3º» junto al escudo en las filas de
+  Partidos (Admin, Entrenador y web pública, en una casilla fija para que
+  quede alineada), «3º en la tabla» bajo cada equipo en los detalles de
+  partido, y «Equipo (3º) vs Rival (5º)» en Hoy en el club, Hoy del
+  Entrenador, Próximo partido, Próximos partidos (Resumen y Entrenador),
+  Últimos resultados y calendarios de Deportista/Familia. Partidos manuales
+  y jugados antes de la #799: sin posición.
+- **Análisis del rival.** En el detalle de un partido de una competición
+  sincronizada, el escudo y el nombre del rival abren «Análisis de
+  {rival}» (`AnalisisRivalModal`, encima del detalle): balance (posición,
+  puntos, victorias/PJ y %, sets y puntos a favor/en contra) y contundencia
+  (3-0/3-1, 3-2, 2-3, 0-3/1-3) frente a los de nuestro equipo, una
+  valoración orientativa («más fuerte / parejo / asequible», ±15 puntos de
+  % de victorias; si alguno de los dos ha jugado menos de 5 partidos,
+  avisa de que hay pocos datos y la estimación puede no ser acertada) y los
+  enfrentamientos previos en la competición. Solo hay
+  partidos del club: no se puede mostrar la racha del rival contra otros.
+  En la app lo carga `obtenerAnalisisRivalAction` (`lib/actions/`), que
+  cada layout pasa a `ProveedorAnalisisRival`; en la web pública se calcula
+  sobre `datos.json` (`lib/webPublica/analisisRivalWebPublica.ts`). Regla
+  común: `lib/partidos/analisisRival.ts`.
+- **Resultado manual.** «Gestionar partido» lleva un bloque «Resultado» en
+  partidos ya empezados: sets obligatorios (validados con los sets por
+  partido de la competición) y puntos por set opcionales
+  (`lib/partidos/resultadoManual.ts`); «Guardar resultado» lo finaliza y
+  «Quitar resultado» lo devuelve a «Confirmado». En un partido
+  sincronizado queda marcado (`partidos.resultado_manual`): la
+  sincronización lo respeta hasta que la federación lo da por finalizado
+  con un marcador válido, y entonces lo sustituye. «Actualizar resultado»
+  sigue disponible mientras tanto. Se ve «Resultado manual» en la fila y el
+  detalle, y «· manual» en las listas compactas. La clasificación de esa
+  competición lleva asterisco en nuestro equipo y en el rival, con la nota
+  «* Falta sumar al menos un resultado añadido manualmente.».
+
 ---
 
 ## Competiciones (administración)

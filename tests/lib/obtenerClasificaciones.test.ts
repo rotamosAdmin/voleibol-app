@@ -81,6 +81,36 @@ describe('obtenerClasificaciones', () => {
     expect(await obtenerClasificaciones([equipoId], usuarioPruebaId)).toEqual([])
   })
 
+  it('feature #799: marca nuestra fila y la del rival de cada partido con resultado manual', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const competicionId = await crearCompeticionDePrueba(equipoId)
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Nosotros', equipoId, posicion: 1, puntos: 10 })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'CV Leganés', posicion: 2, puntos: 8 })
+    await insertarFilaClasificacion(competicionId, { equipoNombre: 'Otro', posicion: 3, puntos: 5 })
+    const { data: evento } = await admin
+      .from('eventos')
+      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: '2026-10-11T18:00:00+02:00', estado: 'pendiente' })
+      .select('id')
+      .single()
+    await admin.from('partidos').insert({
+      evento_id: evento!.id,
+      rival: 'cv leganes',
+      es_local: true,
+      competicion_id: competicionId,
+      origen: 'sincronizado',
+      external_id: `m-${randomUUID()}`,
+      estado: 'finalizado',
+      resultado_manual: true,
+    })
+
+    const marcadas = (filas: { equipoNombre: string; faltaResultadoManual?: boolean }[]) =>
+      filas.filter((f) => f.faltaResultadoManual).map((f) => f.equipoNombre)
+    const [clasificacion] = await obtenerClasificaciones([equipoId], usuarioPruebaId)
+    expect(marcadas(clasificacion.filas)).toEqual(['Nosotros', 'CV Leganés'])
+    const filas = await conTransaccion((client) => obtenerFilasClasificacion(client, competicionId), usuarioPruebaId)
+    expect(marcadas(filas)).toEqual(['Nosotros', 'CV Leganés'])
+  })
+
   it('devuelve las filas ordenadas por posición, con la etiqueta de la competición', async () => {
     const equipoId = await crearEquipoDePrueba()
     const competicionId = await crearCompeticionDePrueba(equipoId, { nombre: 'Liga de prueba' })

@@ -3,6 +3,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { etiquetaCompeticion } from './etiquetaCompeticion'
 import type { DesgloseClasificacion } from './proveedores/CompetitionProvider'
 import { COLUMNAS_DESGLOSE_CLASIFICACION, desgloseDeFilaBD, type DesgloseClasificacionBD } from './desgloseClasificacion'
+import { marcarResultadosManuales } from './filaRivalClasificacion'
 
 export type FilaClasificacion = DesgloseClasificacion & {
   equipoNombre: string
@@ -16,6 +17,8 @@ export type FilaClasificacion = DesgloseClasificacion & {
   clubIdExterno: string | null
   /** `proveedores_competicion.code` de la competición (issue #505) — junto a `clubIdExterno`, resuelve qué proveedor de escudo consultar. `null` si `clubIdExterno` también lo es. */
   proveedorCode: string | null
+  /** Feature #799: a esta fila le falta sumar al menos un resultado añadido a mano (`partidos.resultado_manual`): asterisco. Opcional (`datos.json` anterior). */
+  faltaResultadoManual?: boolean
 }
 
 export type ClasificacionDeEquipo = {
@@ -79,25 +82,30 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
       [idsCompeticiones]
     )
 
+    const manuales = await partidosConResultadoManual(client, idsCompeticiones)
+
     return competiciones
       .map((c): ClasificacionDeEquipo => ({
         equipoId: c.equipo_id,
         competicionId: c.id,
         competicionEtiqueta: etiquetaCompeticion({ ...c, tipoCompeticion: c.tipo_competicion }),
-        filas: clasificaciones
-          .filter((f) => f.competicion_id === c.id)
-          .map((f) => ({
-            equipoNombre: f.equipo_nombre,
-            equipoId: f.equipo_id,
-            posicion: f.posicion,
-            puntos: f.puntos,
-            partidosJugados: f.partidos_jugados,
-            partidosGanados: f.partidos_ganados,
-            partidosPerdidos: f.partidos_perdidos,
-            ...desgloseDeFilaBD(f),
-            clubIdExterno: f.club_id_externo,
-            proveedorCode: c.proveedor_code,
-          })),
+        filas: marcarResultadosManuales(
+          clasificaciones
+            .filter((f) => f.competicion_id === c.id)
+            .map((f) => ({
+              equipoNombre: f.equipo_nombre,
+              equipoId: f.equipo_id,
+              posicion: f.posicion,
+              puntos: f.puntos,
+              partidosJugados: f.partidos_jugados,
+              partidosGanados: f.partidos_ganados,
+              partidosPerdidos: f.partidos_perdidos,
+              ...desgloseDeFilaBD(f),
+              clubIdExterno: f.club_id_externo,
+              proveedorCode: c.proveedor_code,
+            })),
+          manuales.filter((m) => m.competicionId === c.id)
+        ),
       }))
       .filter((c) => c.filas.length > 0)
   }, usuarioId)
@@ -132,7 +140,7 @@ export async function obtenerFilasClasificacion(client: PoolClient, competicionI
       order by cl.posicion`,
     [competicionId]
   )
-  return rows.map((f) => ({
+  const filas = rows.map((f) => ({
     equipoNombre: f.equipo_nombre,
     equipoId: f.equipo_id,
     posicion: f.posicion,
@@ -144,4 +152,19 @@ export async function obtenerFilasClasificacion(client: PoolClient, competicionI
     clubIdExterno: f.club_id_externo,
     proveedorCode: f.proveedor_code,
   }))
+  return marcarResultadosManuales(filas, await partidosConResultadoManual(client, [competicionId]))
+}
+
+/** Feature #799: partidos con resultado manual de estas competiciones (asterisco en su clasificación). */
+async function partidosConResultadoManual(
+  client: PoolClient,
+  competicionIds: string[]
+): Promise<{ competicionId: string; rival: string; rivalClubIdExterno: string | null }[]> {
+  const { rows } = await client.query<{ competicion_id: string; rival: string; rival_club_id_externo: string | null }>(
+    `select competicion_id, rival, rival_club_id_externo
+       from partidos
+      where competicion_id = any($1::uuid[]) and resultado_manual`,
+    [competicionIds]
+  )
+  return rows.map((r) => ({ competicionId: r.competicion_id, rival: r.rival, rivalClubIdExterno: r.rival_club_id_externo }))
 }

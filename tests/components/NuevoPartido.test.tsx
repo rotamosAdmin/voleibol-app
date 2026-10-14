@@ -8,7 +8,14 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }))
 
-const ACCIONES = { crear: vi.fn(), actualizar: vi.fn(), cambiarEstado: vi.fn(), comprobarConflicto: vi.fn() }
+const ACCIONES = {
+  crear: vi.fn(),
+  actualizar: vi.fn(),
+  cambiarEstado: vi.fn(),
+  comprobarConflicto: vi.fn(),
+  guardarResultado: vi.fn(),
+  quitarResultado: vi.fn(),
+}
 const EQUIPO = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }
 
 describe('NuevoPartido', () => {

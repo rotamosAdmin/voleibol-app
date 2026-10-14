@@ -9,7 +9,14 @@ import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
 import { obtenerOpcionesGestionPartidos } from '@/lib/partidos/obtenerOpcionesGestionPartidos'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
-import { actualizarPartido, cambiarEstadoPartido, comprobarConflictoHorarioPartido, crearPartido } from '@/app/admin/temporadas/actions'
+import {
+  actualizarPartido,
+  cambiarEstadoPartido,
+  comprobarConflictoHorarioPartido,
+  crearPartido,
+  guardarResultadoPartido,
+  quitarResultadoPartido,
+} from '@/app/admin/temporadas/actions'
 import type { AccionesGestionPartidos } from '@/lib/partidos/gestionPartidos'
 
 const ACCIONES_GESTION: AccionesGestionPartidos = {
@@ -17,6 +24,8 @@ const ACCIONES_GESTION: AccionesGestionPartidos = {
   actualizar: actualizarPartido,
   cambiarEstado: cambiarEstadoPartido,
   comprobarConflicto: comprobarConflictoHorarioPartido,
+  guardarResultado: guardarResultadoPartido,
+  quitarResultado: quitarResultadoPartido,
 }
 
 type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string }

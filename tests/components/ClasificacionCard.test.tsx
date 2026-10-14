@@ -152,6 +152,18 @@ describe('TablaClasificacionCompacta', () => {
     puntosContra: 230,
   }
 
+  it('feature #799: asterisco en las filas a las que les falta un resultado manual, y la nota', () => {
+    const { unmount } = render(
+      <TablaClasificacionCompacta filas={[{ ...CON_DESGLOSE, faltaResultadoManual: true }, CLASIFICACION.filas[1]]} equipoPropioId="eq1" />
+    )
+    expect(screen.getAllByLabelText('falta sumar un resultado manual')).toHaveLength(1)
+    expect(screen.getByText('* Falta sumar al menos un resultado añadido manualmente.')).toBeInTheDocument()
+    unmount()
+
+    render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" expandida />)
+    expect(screen.queryByText(/Falta sumar/)).not.toBeInTheDocument()
+  })
+
   it('compacta: solo Pos, Equipo, Pts, PJ, PG y PP, sin leyenda', () => {
     render(<TablaClasificacionCompacta filas={[CON_DESGLOSE]} equipoPropioId="eq1" />)
 

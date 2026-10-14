@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { crearPartido, actualizarPartido, cambiarEstadoPartido, type DatosPartido } from '@/app/admin/temporadas/actions'
+import {
+  crearPartido,
+  actualizarPartido,
+  cambiarEstadoPartido,
+  guardarResultadoPartido,
+  quitarResultadoPartido,
+  type DatosPartido,
+} from '@/app/admin/temporadas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -206,5 +213,84 @@ describe('actualizarPartido / cambiarEstadoPartido', () => {
 
     const { data: partido } = await admin.from('partidos').select('estado').eq('id', partidoId).single()
     expect(partido?.estado).toBe('pendiente_programacion')
+  })
+})
+
+describe('guardarResultadoPartido / quitarResultadoPartido (feature #799)', () => {
+  async function crearPartidoJugado(equipoId: string, fechaHoraISO = '2024-10-05T18:00:00+02:00'): Promise<string> {
+    const resultado = await accionComo('admin', () => crearPartido({ ...datosVisitante(equipoId), fechaHoraISO }))
+    if (!resultado.ok) throw new Error('No se pudo crear el partido de prueba: ' + resultado.error)
+    const { data } = await admin.from('eventos').select('id').eq('equipo_id', equipoId).single()
+    const { data: partido } = await admin.from('partidos').select('id').eq('evento_id', data!.id).single()
+    return partido!.id as string
+  }
+
+  const leer = async (partidoId: string) =>
+    (
+      await admin
+        .from('partidos')
+        .select('estado, resultado_manual, sets_favor, sets_contra, set1_favor, set1_contra, set4_favor, set5_favor')
+        .eq('id', partidoId)
+        .single()
+    ).data
+
+  const RESULTADO = {
+    setsFavor: 3,
+    setsContra: 1,
+    parciales: [
+      { favor: 25, contra: 20 },
+      { favor: 22, contra: 25 },
+      { favor: 25, contra: 18 },
+      { favor: 25, contra: 23 },
+    ],
+  }
+
+  it('en un partido manual deja el marcador y lo finaliza, sin marca de resultado manual', async () => {
+    const partidoId = await crearPartidoJugado(await crearEquipoDePrueba())
+
+    expect(await accionComo('admin', () => guardarResultadoPartido(partidoId, RESULTADO))).toEqual({ ok: true })
+    expect(await leer(partidoId)).toEqual({
+      estado: 'finalizado',
+      resultado_manual: false,
+      sets_favor: 3,
+      sets_contra: 1,
+      set1_favor: 25,
+      set1_contra: 20,
+      set4_favor: 25,
+      set5_favor: null,
+    })
+  })
+
+  it('en un partido sincronizado lo marca como resultado manual; «Quitar resultado» lo deja como estaba', async () => {
+    const partidoId = await crearPartidoJugado(await crearEquipoDePrueba())
+    await admin.from('partidos').update({ origen: 'sincronizado', external_id: `x-${randomUUID()}` }).eq('id', partidoId)
+
+    expect(await accionComo('admin', () => guardarResultadoPartido(partidoId, { setsFavor: 0, setsContra: 3, parciales: [] }))).toEqual({ ok: true })
+    expect(await leer(partidoId)).toMatchObject({ estado: 'finalizado', resultado_manual: true, sets_favor: 0, sets_contra: 3, set1_favor: null })
+
+    expect(await accionComo('admin', () => quitarResultadoPartido(partidoId))).toEqual({ ok: true })
+    expect(await leer(partidoId)).toMatchObject({ estado: 'confirmado', resultado_manual: false, sets_favor: null, sets_contra: null })
+  })
+
+  it('rechaza un resultado no válido o de un partido que aún no ha empezado', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const partidoId = await crearPartidoJugado(equipoId)
+    expect(await accionComo('admin', () => guardarResultadoPartido(partidoId, { setsFavor: 2, setsContra: 2, parciales: [] }))).toEqual({
+      ok: false,
+      error: 'Un partido de voleibol no puede terminar en empate.',
+    })
+
+    const futuroId = await crearPartidoJugado(await crearEquipoDePrueba(), '2099-10-05T18:00:00+02:00')
+    expect(await accionComo('admin', () => guardarResultadoPartido(futuroId, RESULTADO))).toEqual({ ok: false, error: 'El partido todavía no ha empezado.' })
+    expect(await leer(futuroId)).toMatchObject({ sets_favor: null })
+  })
+
+  it('un entrenador (no admin) no puede poner ni quitar el resultado', async () => {
+    const partidoId = await crearPartidoJugado(await crearEquipoDePrueba())
+    const guardar = await accionComo('entrenadorPrincipal', () => guardarResultadoPartido(partidoId, RESULTADO))
+    const quitar = await accionComo('entrenadorPrincipal', () => quitarResultadoPartido(partidoId))
+    expect(guardar.ok).toBe(false)
+    expect(quitar.ok).toBe(false)
+    expect(await leer(partidoId)).toMatchObject({ sets_favor: null })
   })
 })

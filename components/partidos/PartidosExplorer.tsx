@@ -220,6 +220,12 @@ export default function PartidosExplorer({
       competicion: partido.edicion.competicionLibre,
       entrenadorId: partido.edicion.entrenadorAsignadoId,
       estado: partido.estado,
+      setsFavor: partido.setsFavor,
+      setsContra: partido.setsContra,
+      detalleSets: partido.detalleSets,
+      setsPorPartido: partido.edicion.setsPorPartido,
+      resultadoManual: partido.resultadoManual ?? false,
+      sincronizado: partido.origen === 'sincronizado',
     }
   }
 
@@ -271,6 +277,8 @@ export default function PartidosExplorer({
         .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime()),
     [partidos, filtros]
   )
+  // Feature #799: casilla de posición en todas las filas si alguna la tiene, para que los equipos queden alineados.
+  const conPosicion = partidosVisibles.some((p) => p.posicionPropia != null || p.posicionRival != null)
 
   const filtrosBarra = [
     { id: 'equipo', etiqueta: 'Equipo', opciones: [{ value: TODOS, label: 'Todos' }, ...opcionesEquipo.map((e) => ({ value: e.id, label: e.nombre }))] },
@@ -446,7 +454,13 @@ export default function PartidosExplorer({
               <ul>
                 {partidosVisibles.slice(0, filasVisibles).map((partido) => (
                   <li key={partido.id} className="border-b border-line last:border-b-0">
-                    <FilaPartidoModulo partido={partido} onAbrir={() => abrir(partido)} acciones={accionesAdmin(partido)} huecoAcciones={esAdmin} />
+                    <FilaPartidoModulo
+                      partido={partido}
+                      onAbrir={() => abrir(partido)}
+                      acciones={accionesAdmin(partido)}
+                      huecoAcciones={esAdmin}
+                      conPosicion={conPosicion}
+                    />
                   </li>
                 ))}
               </ul>

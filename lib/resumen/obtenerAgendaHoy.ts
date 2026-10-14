@@ -4,6 +4,7 @@ import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHor
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
+import { nombreConPosicion } from '@/lib/partidos/posicionEquipo'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -263,6 +264,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   const detallePorPartido = new Map(datos.detallesPartidos.map((d) => [d.id, d]))
 
   const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p) => {
+    const detallePartido = detallePorPartido.get(p.id)
     const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
     const duracionMin = p.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
@@ -273,15 +275,16 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       inicioMinutos: aMinutos(inicio),
       horaInicio: inicio,
       horaFin: fin,
-      equipoNombre: p.equipo_nombre,
+      // Feature #799: con la posición de cada equipo al comenzar el partido.
+      equipoNombre: nombreConPosicion(p.equipo_nombre, detallePartido?.posicionPropia),
       // Feature #634: "Local · …" y también el lugar de un visitante.
       lugar: textoLugarPartido({ esLocal: p.es_local, pabellonNombre: p.pabellon_nombre, canchaNombre: p.cancha_nombre, lugar: p.lugar }),
       // Bugfix #730: un visitante no ocupa pabellón del club.
       pabellonId: p.es_local ? (p.pabellon_id ?? null) : null,
       lugarLocal: p.es_local && !p.pabellon_id ? p.lugar?.trim() || null : null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
-      detalle: cancelado ? 'Partido cancelado' : `Partido vs ${p.rival}`,
-      partido: detallePorPartido.get(p.id),
+      detalle: cancelado ? 'Partido cancelado' : `Partido vs ${nombreConPosicion(p.rival, detallePartido?.posicionRival)}`,
+      partido: detallePartido,
       resultadoSincronizable: p.resultado_sincronizable,
     }
   })

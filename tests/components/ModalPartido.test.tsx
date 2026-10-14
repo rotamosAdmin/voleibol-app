@@ -20,7 +20,13 @@ const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorP
 const PABELLON = { id: 'pab-1', nombre: 'Benlliure', canchas: [{ id: 'cancha-1', nombre: 'Pista 1' }] }
 
 // Feature #755: las acciones llegan por props; se pasan las mismas funciones mockeadas.
-const ACCIONES = { actualizar: actualizarPartido, cambiarEstado: cambiarEstadoPartido, comprobarConflicto: comprobarConflictoHorarioPartido }
+const ACCIONES = {
+  actualizar: actualizarPartido,
+  cambiarEstado: cambiarEstadoPartido,
+  comprobarConflicto: comprobarConflictoHorarioPartido,
+  guardarResultado: vi.fn(),
+  quitarResultado: vi.fn(),
+}
 
 const PARTIDO: PartidoEditable = {
   id: 'partido-1',
@@ -36,6 +42,12 @@ const PARTIDO: PartidoEditable = {
   competicion: null,
   entrenadorId: null,
   estado: 'confirmado',
+  setsFavor: null,
+  setsContra: null,
+  detalleSets: null,
+  setsPorPartido: null,
+  resultadoManual: false,
+  sincronizado: false,
 }
 
 describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {

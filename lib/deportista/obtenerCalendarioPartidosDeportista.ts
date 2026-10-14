@@ -10,6 +10,8 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   setsContra: number | null
   /** Puntos de cada set jugado (issue #488, `partidos.set1_favor`/`set1_contra` … `set5_favor`/`set5_contra`), mismo criterio/disponibilidad que `setsFavor`/`setsContra` — `null` si el proveedor no dio este desglose. */
   detalleSets: { favor: number; contra: number }[] | null
+  /** Feature #799: el marcador lo puso a mano un administrador y el organizador aún no ha publicado el suyo (`partidos.resultado_manual`). */
+  resultadoManual?: boolean
 }
 
 /**
@@ -115,6 +117,11 @@ export type FilaPartidoCalendario = {
   cancha_nombre: string | null
   pabellon_nombre: string | null
   pabellon_direccion: string | null
+  /** Feature #799. Opcionales en la vista pública: un `datos.json` anterior no los trae. */
+  competicion_id?: string | null
+  resultado_manual?: boolean
+  posicion_propia?: number | null
+  posicion_rival?: number | null
 }
 
 const CONDICION_FILTRO = {
@@ -143,6 +150,7 @@ async function consultarPartidosCalendario(
        p.sets_favor, p.sets_contra,
        p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
        p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
+       p.competicion_id, p.resultado_manual, p.posicion_propia, p.posicion_rival,
        e.fecha_hora, e.duracion_minutos,
        eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
        c.grupo as competicion_grupo, c.tipo_competicion,
@@ -207,6 +215,10 @@ export function mapearPartidoCalendario(p: FilaPartidoCalendario): Omit<PartidoC
     setsFavor: p.sets_favor,
     setsContra: p.sets_contra,
     detalleSets: construirDetalleSets(p),
+    competicionId: p.competicion_id ?? null,
+    resultadoManual: p.resultado_manual ?? false,
+    posicionPropia: p.posicion_propia ?? null,
+    posicionRival: p.posicion_rival ?? null,
   }
 }
 

@@ -24,4 +24,10 @@ describe('puedeActualizarResultadoPartido (issue #620, extraída en la feature #
     expect(puedeActualizarResultadoPartido({ estado: 'cancelado', fechaHora }, true, AHORA)).toBe(false)
     expect(puedeActualizarResultadoPartido({ estado: 'confirmado', fechaHora }, false, AHORA)).toBe(false)
   })
+
+  it('sí: finalizado con resultado manual, para traer el oficial (feature #799)', () => {
+    const fechaHora = construirFechaHora('2026-10-07', '17:00')
+    expect(puedeActualizarResultadoPartido({ estado: 'finalizado', fechaHora, resultadoManual: true }, true, AHORA)).toBe(true)
+    expect(puedeActualizarResultadoPartido({ estado: 'finalizado', fechaHora, resultadoManual: true }, false, AHORA)).toBe(false)
+  })
 })

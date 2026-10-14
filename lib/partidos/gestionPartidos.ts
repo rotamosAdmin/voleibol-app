@@ -1,4 +1,5 @@
 import type { ConflictoHorarioPartido, DatosPartido, ResultadoTemporadas } from '@/app/admin/temporadas/actions'
+import type { DatosResultadoManual } from '@/lib/partidos/resultadoManual'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
@@ -28,6 +29,14 @@ export type PartidoEditable = {
   competicion: string | null
   entrenadorId: string | null
   estado: string
+  /** Feature #799: marcador actual (bloque «Resultado»), los sets por partido de su competición y si es un resultado manual. */
+  setsFavor: number | null
+  setsContra: number | null
+  detalleSets: { favor: number; contra: number }[] | null
+  setsPorPartido: number | null
+  resultadoManual: boolean
+  /** Origen sincronizado: el resultado manual se marca y se puede volver a pedir el oficial. */
+  sincronizado: boolean
 }
 
 /**
@@ -47,6 +56,9 @@ export type AccionesGestionPartidos = {
     duracionMinutos: number,
     equipoId: string
   ) => Promise<{ ok: true; conflictos: ConflictoHorarioPartido[] } | { ok: false; error: string }>
+  /** Feature #799: resultado manual (`BloqueResultadoManual`). */
+  guardarResultado: (partidoId: string, datos: DatosResultadoManual) => Promise<ResultadoTemporadas>
+  quitarResultado: (partidoId: string) => Promise<ResultadoTemporadas>
 }
 
 /** Opciones de los formularios de partido: equipos de la temporada activa (vacío si está cerrada), entrenadores y pabellones con sus canchas. */

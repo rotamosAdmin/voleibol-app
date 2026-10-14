@@ -204,6 +204,9 @@ const COLUMNAS_COMPACTA = COLUMNAS_CLASIFICACION.filter((c) => IDS_COMPACTA.incl
  * sitio (pestaña Clasificación, web pública, «Ver completa», detalle de
  * competición, Familia); las tarjetas de los dashboards y la columna
  * derecha de Partidos siguen compactas.
+ *
+ * Feature #799: asterisco tras el nombre de los equipos a los que les falta
+ * sumar un resultado manual (`faltaResultadoManual`) y la nota debajo.
  */
 export function TablaClasificacionCompacta({
   filas,
@@ -255,6 +258,12 @@ export function TablaClasificacionCompacta({
                   <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} />
                   {/* Feature #797: nombre completo en un popover cuando no cabe. */}
                   <TextoRecortado texto={fila.equipoNombre} />
+                  {/* Feature #799: le falta sumar un resultado manual. */}
+                  {fila.faltaResultadoManual && (
+                    <span className="-ml-1.5 shrink-0" aria-label="falta sumar un resultado manual" title={NOTA_RESULTADO_MANUAL}>
+                      *
+                    </span>
+                  )}
                 </span>
               </td>
               {columnas.map((c, i) => (
@@ -274,15 +283,32 @@ export function TablaClasificacionCompacta({
     </table>
   )
 
-  if (!expandida) return tabla
+  const nota = filas.some((f) => f.faltaResultadoManual) && (
+    <p className="font-body text-xs text-text-secondary">* {NOTA_RESULTADO_MANUAL}</p>
+  )
+
+  if (!expandida) {
+    return nota ? (
+      <div className="flex flex-col gap-2">
+        {tabla}
+        {nota}
+      </div>
+    ) : (
+      tabla
+    )
+  }
 
   return (
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto">{tabla}</div>
+      {nota}
       <LeyendaClasificacion />
     </div>
   )
 }
+
+/** Feature #799: nota bajo la clasificación cuando alguna fila lleva asterisco. */
+export const NOTA_RESULTADO_MANUAL = 'Falta sumar al menos un resultado añadido manualmente.'
 
 /** Enlace «Leyenda» de la clasificación expandida (feature #742): abre un `Modal` con cada abreviatura y su significado. */
 function LeyendaClasificacion() {

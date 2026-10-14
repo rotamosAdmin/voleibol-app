@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Send } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -8,6 +9,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
+import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 
 // Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
 // solo cuando la persona tiene también rol deportista (issue #305) — deportista y
@@ -48,7 +50,8 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}
     >
-      {children}
+      {/* Feature #799: análisis del rival en los detalles de partido. */}
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

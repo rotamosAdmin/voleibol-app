@@ -13,6 +13,7 @@ import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
+import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -219,6 +220,7 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
           ) : (
             <span className={`font-body text-sm font-bold ${!haySets ? 'text-text-secondary' : gano ? 'text-club' : 'text-danger'}`}>
               {haySets ? `${partido.setsFavor} - ${partido.setsContra}` : '- - -'}
+              {haySets && partido.resultadoManual && <span className="font-normal text-text-secondary"> · manual</span>}
             </span>
           )}
           <span
@@ -229,7 +231,7 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
         </div>
         <p className="truncate font-body text-sm text-ink">
           {haySets && partido.jornada && <span className="text-text-secondary">Jornada {partido.jornada} · </span>}
-          {partido.equipoNombre} vs {partido.rival}
+          {textoEnfrentamiento(partido)}
         </p>
         {haySets && detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
         {!haySets && !cancelado && (

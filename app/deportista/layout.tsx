@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
+import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -8,6 +9,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
+import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 
 // Mi actividad/Calendario siempre visibles (issue #328; "Mi actividad",
 // antes "Mis equipos", desde la feature #694); Familia se añade
@@ -47,7 +49,8 @@ export default async function LayoutDeportista({ children }: { children: React.R
       tabsMobile={esTambienTutor ? [...TABS_MOBILE_BASE, TAB_MOBILE_FAMILIA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}
     >
-      {children}
+      {/* Feature #799: análisis del rival en los detalles de partido. */}
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }
