@@ -161,7 +161,23 @@ Contiene:
 * Escudo
 * Nombre del club
 * Notificaciones
-* Perfil
+* Perfil (`MenuUsuario`, feature #723 — mockups
+  `public/Mocks/Player/VistaJugador_Desktop.png` y
+  `public/Mocks/users/responsive/F056_Admin_Mobile_More.png`): a la
+  derecha, círculo `bg-surface` con las iniciales (nombre de pila + primer
+  apellido, Oswald `text-club`; 44 px en desktop, 36 px en móvil), nombre
+  (Inter seminegrita, blanco) y rol principal debajo (Inter 12 px,
+  `text-white/80`; el primero según `NOMBRE_ROL`) y `ChevronDown`. Nombre y
+  rol se truncan (7rem en móvil, 12rem desde `sm`). Sustituye a "Hola,
+  {nombre}" y al botón "Cerrar sesión" de la cabecera, en las cuatro áreas
+  y también en móvil. Abre un popover (`border-line`, `bg-surface`,
+  `shadow-md`, alineado a la derecha) con dos filas Inter 14 px e icono 18
+  px `text-club`: "Mi cuenta" (`User`, enlace a `/<área>/cuenta`) y "Cerrar
+  sesión" (`LogOut`, separada por un borde). "Privacidad" no está aquí:
+  sigue en sidebar, "Más" y pie. Menú accesible: se cierra con Escape
+  (foco de vuelta al botón), clic fuera, Tab y al elegir; flechas,
+  Inicio y Fin recorren las opciones. Login, privacidad y 404 no pasan
+  usuario: sin perfil.
 * Botón hamburguesa (`Menu`, junto al escudo) — en Administración y, desde
   la issue #565, en Entrenador; solo desktop/tablet: pliega/expande
   `AdminSidebar` (ver más abajo). No aparece en móvil (ahí no hay sidebar)
@@ -845,9 +861,11 @@ Fila: icono en círculo verde suave + título + descripción + `ChevronRight`.
 Solo módulos reales de la app — el mockup incluye además Configuración,
 Documentación, Comunicaciones, Material, Instalaciones y Ayuda, sin tabla
 ni funcionalidad detrás (delimitado en el análisis #320): esos quedan
-fuera hasta que exista el módulo real que representen. "Cerrar sesión"
-cierra la lista, misma fila sin `ChevronRight` (ejecuta la acción, no
-entra en una pantalla).
+fuera hasta que exista el módulo real que representen. "Mi cuenta"
+(`User`, feature #723) va antes de "Privacidad", en Admin y en Entrenador.
+"Cerrar sesión" cierra la lista, misma fila sin `ChevronRight` (ejecuta la
+acción, no entra en una pantalla); Entrenador no la tiene (está en el menú
+del avatar).
 
 ## Ajustes (feature #670)
 
@@ -970,6 +988,32 @@ texto del mockup y el resultado del guardado; pie con borde superior y,
 a la derecha, `StatusBadge` advertencia "Cambios sin guardar" (solo con
 cambios) + `PrimaryButton` "Guardar cambios" (`Save`). Sin "Descartar":
 el mockup no lo tiene.
+
+### Administrador (feature #675) y Mi cuenta (feature #723)
+
+Mockup `public/Mocks/adjustments/Administrador_Desktop.png`. La cuenta
+propia se compone con piezas compartidas de `components/cuenta/`
+(`useCuentaPropia`, `DatosCuentaPropia`, `CambiarContrasenaCuenta`,
+`ResumenCuenta`, `AvisoCambiosCuenta` + `BotonesGuardarCuenta`), nunca
+duplicadas. Panel `rounded-lg border` con dos columnas en `lg` (datos |
+Resumen de 22rem) y el pie Descartar/Guardar a todo el ancho; en móvil, el
+pie tras los datos y el Resumen al final.
+
+* **Ajustes › Administrador:** tarjeta "Administrador del club" con los
+  datos, debajo "En futuras versiones" | "Cambiar contraseña" y el
+  "Equipo de administración"; Resumen "del administrador" o "del usuario"
+  seleccionado ("Ver el mío").
+* **Mi cuenta** (`/admin/cuenta`, `/entrenador/cuenta`,
+  `/deportista/cuenta`, `/familia/cuenta`, cada una en el layout de su
+  área): `PageHeader` "Mi cuenta" con `User` 40 px `text-club`, sin
+  separador, como Ajustes; tarjeta "Tus datos" con los mismos datos y, solo
+  con contraseña local, "Cambiar contraseña" en la columna derecha bajo un
+  borde. Sin "En futuras versiones" ni equipo (son del admin). Resumen "de
+  tu cuenta" con la lista "Puede"; la lista "No puede" solo la ve el
+  administrador (`gestionarClub`, prop `verNoPuede` de `ResumenCuenta`) —
+  al resto de roles solo les interesa lo que sí pueden hacer. Sin
+  privilegios de gestión, "Tu cuenta no gestiona nada del club: consultas
+  tu propia información."
 
 ## Temporadas (feature #749)
 

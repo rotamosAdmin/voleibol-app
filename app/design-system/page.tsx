@@ -538,7 +538,7 @@ export default function PaginaDesignSystem() {
   return (
     <AppLayout
       club={CLUB_DEMO}
-      nombre="Diseñador"
+      usuario={{ nombre: 'Diseñador', iniciales: 'DS', rol: 'Administrador', hrefCuenta: '/design-system' }}
       tabs={[
         { href: '/design-system', label: 'Design System' },
       ]}
@@ -549,7 +549,7 @@ export default function PaginaDesignSystem() {
         <section className="flex flex-col gap-4">
           <h2 className="font-display uppercase text-[24px] font-bold text-ink">AppHeader</h2>
           <div className="overflow-hidden rounded-lg border border-line">
-            <AppHeader club={CLUB_DEMO} nombre="Dani" />
+            <AppHeader club={CLUB_DEMO} usuario={{ nombre: 'Dani Ruiz', iniciales: 'DR', rol: 'Deportista', hrefCuenta: '/design-system' }} />
           </div>
         </section>
 

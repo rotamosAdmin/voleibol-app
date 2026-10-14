@@ -2446,10 +2446,37 @@ Incluye:
   con el lápiz (`ModalEditarDatosPersonales`) y la llave de restablecer
   contraseña de Personas. Pulsar una muestra su resumen en la columna
   derecha, con lo que puede y no puede hacer (de `PERMISOS_POR_ROL`). Sin
-  cambiar roles, altas ni bajas (siguen en Personas). Una secretaria, un
-  director técnico, etc. no pueden editar sus propios datos (no entran en
-  Ajustes): "Mi cuenta" para todos los usuarios es la issue #723.
+  cambiar roles, altas ni bajas (siguen en Personas). La cuenta propia
+  usa las mismas piezas y acciones que "Mi cuenta" (feature #723).
 - Código en `app/admin/ajustes/`.
+
+## Mi cuenta (feature #723)
+
+- **Cabecera:** en las cuatro áreas (Admin, Entrenador, Deportista,
+  Familia), desktop y móvil, a la derecha un avatar con las iniciales, el
+  nombre y el rol principal de la sesión y un `⌄` (en lugar de "Hola,
+  {nombre}" y del botón "Cerrar sesión"). Abre un menú con "Mi cuenta" y
+  "Cerrar sesión", que se cierra con Escape, con un clic fuera y al elegir,
+  y se maneja con teclado. "Privacidad" sigue en sidebar, "Más" y pie.
+- **"Más"** de Admin y Entrenador: fila "Mi cuenta".
+- **Pantalla** (`/admin/cuenta`, `/entrenador/cuenta`, `/deportista/cuenta`,
+  `/familia/cuenta`, cada una en el layout de su área): lo mismo que la
+  cuenta propia de Ajustes › Administrador, para cualquier rol y siempre la
+  cuenta de la sesión — nombre y apellidos (el usuario de acceso se
+  recalcula), correo con cambio verificado (pendiente hasta confirmar desde
+  `/confirmar-email`), métodos de acceso reales (informativos), "Cambiar
+  contraseña" (enlace de recuperación) solo con contraseña local —
+  deshabilitado con el motivo si no hay correo — y la columna Resumen con
+  lo que puede hacer (lo que no puede hacer, solo el administrador). "Descartar"/"Guardar cambios" y aviso al
+  salir. Sin teléfono, contacto, dirección, DNI ni nacimiento, ni cambiar
+  roles o darse de baja.
+- El nombre se escribe con la función SQL `actualizar_nombre_cuenta_propia`
+  (la RLS de `personas` solo deja actualizar a quien gestiona personas).
+  Las acciones rechazan una cuenta inactiva o que aún debe cambiar su
+  contraseña inicial; `proxy.ts` sigue bloqueando la pantalla en ese caso
+  y con el acuse de privacidad pendiente.
+- Código en `components/cuenta/`, `components/ui/MenuUsuario.tsx`,
+  `lib/cuentaPropia.ts` y `lib/actions/cuentaPropia.ts`.
 
 ---
 

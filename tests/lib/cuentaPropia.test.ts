@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
-import { guardarDatosAdministrador, enviarEnlaceCambioContrasena } from '@/app/admin/ajustes/administrador/actions'
+import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena } from '@/lib/actions/cuentaPropia'
+import { obtenerCuentaPropia } from '@/lib/cuentaPropia'
 import { obtenerDatosAjustesAdministrador } from '@/app/admin/ajustes/administrador/datos'
 import { confirmarCambioEmail, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
 import { crearToken } from '@/lib/auth/tokens'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { crearSesion } from '@/lib/auth/sesion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { construirCookieSesion, accionComo } from '../setup/peticionComo'
+import { construirCookieSesion } from '../setup/peticionComo'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
-// Feature #675 (Ajustes › Administrador) contra la BD local real: datos de
-// la cuenta propia, cambio verificado de email, enlace de cambio de
+// Cuenta propia — Ajustes › Administrador (feature #675) y "Mi cuenta" de
+// cualquier rol (feature #723) — contra la BD local real: datos de la cuenta
+// propia, cambio verificado de email, enlace de cambio de
 // contraseña y el equipo de administración con sus privilegios. Cada test
 // crea sus propias cuentas (nunca toca las de USUARIOS_PRUEBA, que otros
 // ficheros usan para iniciar sesión) y las registra para borrarlas.
@@ -36,7 +38,7 @@ beforeEach(() => {
   sendMail.mockClear()
 })
 
-type Rol = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador'
+type Rol = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador' | 'deportista' | 'tutor'
 
 async function crearCuenta(
   opciones: { rol?: Rol; contrasena?: boolean; google?: boolean; email?: string | null } = {}
@@ -95,12 +97,12 @@ function tokenDelEmailA(destino: string): string {
 
 const NOMBRE = { nombre: 'Lucía', primerApellido: 'Martín', segundoApellido: 'Gómez' }
 
-describe('guardarDatosAdministrador', () => {
+describe('guardarDatosCuentaPropia', () => {
   it('guarda nombre y apellidos y la base de datos recalcula el usuario', async () => {
     const cuenta = await crearCuenta()
     const antes = await leerCuenta(cuenta.usuarioId)
 
-    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: cuenta.email! }))
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: null })
     const despues = await leerCuenta(cuenta.usuarioId)
@@ -115,7 +117,7 @@ describe('guardarDatosAdministrador', () => {
     const antes = await leerCuenta(cuenta.usuarioId)
 
     const resultado = await como(cuenta.usuarioId, () =>
-      guardarDatosAdministrador({ ...NOMBRE, primerApellido: '  ', email: cuenta.email! })
+      guardarDatosCuentaPropia({ ...NOMBRE, primerApellido: '  ', email: cuenta.email! })
     )
 
     expect(resultado).toMatchObject({ ok: false })
@@ -126,7 +128,7 @@ describe('guardarDatosAdministrador', () => {
     const cuenta = await crearCuenta()
     const nuevo = `nuevo-675-${randomUUID()}@test.local`
 
-    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: `  ${nuevo} ` }))
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: `  ${nuevo} ` }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: nuevo })
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
@@ -145,7 +147,7 @@ describe('guardarDatosAdministrador', () => {
   ])('rechaza un correo %s', async (_caso, email, error) => {
     const cuenta = await crearCuenta()
 
-    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email }))
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email }))
 
     expect(resultado).toEqual({ ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: error })
     expect(sendMail).not.toHaveBeenCalled()
@@ -155,7 +157,7 @@ describe('guardarDatosAdministrador', () => {
     const cuenta = await crearCuenta()
     const otra = await crearCuenta()
 
-    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: otra.email!.toUpperCase() }))
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: otra.email!.toUpperCase() }))
 
     expect(resultado).toMatchObject({ ok: false, errorEmail: 'Ya existe otra cuenta con ese correo. Elige uno distinto.' })
     expect(sendMail).not.toHaveBeenCalled()
@@ -164,16 +166,66 @@ describe('guardarDatosAdministrador', () => {
   it('el mismo correo con otras mayúsculas no es un cambio', async () => {
     const cuenta = await crearCuenta()
 
-    const resultado = await como(cuenta.usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: cuenta.email!.toUpperCase() }))
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email!.toUpperCase() }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: null })
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it.each(['secretaria', 'directorTecnico', 'entrenadorPrincipal'] as const)('%s no puede usarla', async (usuario) => {
-    const resultado = await accionComo(usuario, () => guardarDatosAdministrador({ ...NOMBRE, email: 'x@test.local' }))
+  // Feature #723: cualquier rol se edita a sí mismo (antes solo `gestionarClub`).
+  it.each<Rol>(['secretaria', 'director_tecnico', 'responsable_material', 'entrenador', 'deportista', 'tutor'])(
+    '%s guarda su propio nombre',
+    async (rol) => {
+      const cuenta = await crearCuenta({ rol })
 
-    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para cambiar estos datos.' })
+      const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
+
+      expect(resultado).toEqual({ ok: true, emailPendiente: null })
+      expect(await leerCuenta(cuenta.usuarioId)).toMatchObject({ nombre_pila: 'Lucía', primer_apellido: 'Martín', segundo_apellido: 'Gómez' })
+    }
+  )
+
+  it('solo cambia la persona de la sesión, nunca otra', async () => {
+    const cuenta = await crearCuenta({ rol: 'entrenador' })
+    const otra = await crearCuenta({ rol: 'entrenador' })
+    const antesOtra = await leerCuenta(otra.usuarioId)
+
+    await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
+
+    expect(await leerCuenta(otra.usuarioId)).toEqual(antesOtra)
+  })
+
+  it('una cuenta que aún debe cambiar su contraseña inicial no puede usarla', async () => {
+    const cuenta = await crearCuenta({ rol: 'deportista' })
+    await conTransaccionPropietario((client) =>
+      client.query('update usuarios set debe_cambiar_contrasena = true where id = $1', [cuenta.usuarioId])
+    )
+    const antes = await leerCuenta(cuenta.usuarioId)
+
+    const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
+
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
+    expect(await leerCuenta(cuenta.usuarioId)).toEqual(antes)
+  })
+
+  it('sin sesión no hace nada', async () => {
+    expect(await guardarDatosCuentaPropia({ ...NOMBRE, email: 'x@test.local' })).toEqual({
+      ok: false,
+      error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+    })
+  })
+})
+
+describe('actualizar_nombre_cuenta_propia (SQL)', () => {
+  it('ni anon ni authenticated pueden ejecutarla', async () => {
+    const permisos = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ rol: string; puede: boolean }>(
+        `select r as rol, has_function_privilege(r, 'public.actualizar_nombre_cuenta_propia(text, text, text)', 'execute') as puede
+           from unnest(array['anon', 'authenticated', 'app_voleibol']) as r`
+      )
+      return Object.fromEntries(rows.map((f) => [f.rol, f.puede]))
+    })
+    expect(permisos).toEqual({ anon: false, authenticated: false, app_voleibol: true })
   })
 })
 
@@ -181,7 +233,7 @@ describe('confirmarCambioEmail', () => {
   async function pedirCambio(usuarioId: string): Promise<{ nuevo: string; token: string }> {
     const nuevo = `nuevo-675-${randomUUID()}@test.local`
     sendMail.mockClear()
-    await como(usuarioId, () => guardarDatosAdministrador({ ...NOMBRE, email: nuevo }))
+    await como(usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: nuevo }))
     return { nuevo, token: tokenDelEmailA(nuevo) }
   }
 
@@ -292,11 +344,11 @@ describe('enviarEnlaceCambioContrasena', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it('una secretaria no puede usarla', async () => {
-    expect(await accionComo('secretaria', () => enviarEnlaceCambioContrasena())).toEqual({
-      ok: false,
-      error: 'No tienes permiso para cambiar estos datos.',
-    })
+  it('un deportista con contraseña también la usa (feature #723)', async () => {
+    const cuenta = await crearCuenta({ rol: 'deportista' })
+
+    expect(await como(cuenta.usuarioId, () => enviarEnlaceCambioContrasena())).toEqual({ ok: true })
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: cuenta.email }))
   })
 })
 
@@ -346,5 +398,25 @@ describe('obtenerDatosAjustesAdministrador', () => {
     expect(filaSecretaria.privilegios.noPuede).toContain('Ajustes del club, pabellones y alertas')
     const filaTesorero = equipo.find((p) => p.personaId === tesoreroId)!
     expect(filaTesorero).toMatchObject({ tieneCuenta: false, email: null, roles: ['Tesorería'], privilegios: { puede: [] } })
+  })
+})
+
+describe('obtenerCuentaPropia (feature #723)', () => {
+  it('la cuenta de un deportista: sus datos, métodos reales y ningún privilegio de gestión', async () => {
+    const cuenta = await crearCuenta({ rol: 'deportista' })
+
+    const propia = await como(cuenta.usuarioId, () => obtenerCuentaPropia(cuenta.usuarioId))
+
+    expect(propia).toMatchObject({
+      nombrePila: 'Ana',
+      roles: ['Deportista'],
+      email: cuenta.email,
+      tieneContrasena: true,
+      tieneGoogle: false,
+      tieneEmailRecuperacion: true,
+      emailPendiente: null,
+    })
+    expect(propia.privilegios.puede).toEqual([])
+    expect(JSON.stringify(propia)).not.toMatch(/hash|token|\$2[aby]\$/i)
   })
 })

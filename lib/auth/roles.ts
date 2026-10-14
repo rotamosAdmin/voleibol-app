@@ -20,6 +20,9 @@ export type IdentidadUsuario = {
   usuarioId: string
   personaId: string
   nombre: string
+  /** Para las iniciales del avatar de la cabecera (feature #723). */
+  nombrePila: string
+  primerApellido: string
   email: string | null
   username: string | null
   roles: Rol[]
@@ -35,11 +38,13 @@ export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsua
     const { rows } = await client.query<{
       persona_id: string
       nombre: string
+      nombre_pila: string
+      primer_apellido: string
       email: string | null
       username: string | null
       rol: Rol | null
     }>(
-      `select p.id as persona_id, p.nombre, u.email, u.username, pr.rol
+      `select p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, u.email, u.username, pr.rol
          from usuarios u
          join personas p on p.id = u.persona_id
          left join persona_roles pr on pr.persona_id = p.id
@@ -48,10 +53,10 @@ export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsua
     )
     if (rows.length === 0) return null
 
-    const { persona_id: personaId, nombre, email, username } = rows[0]
+    const { persona_id: personaId, nombre, nombre_pila: nombrePila, primer_apellido: primerApellido, email, username } = rows[0]
     const roles = rows.map((fila) => fila.rol).filter((rol): rol is Rol => rol !== null)
 
-    return { usuarioId, personaId, nombre, email, username, roles }
+    return { usuarioId, personaId, nombre, nombrePila, primerApellido, email, username, roles }
   }, usuarioId)
 }
 

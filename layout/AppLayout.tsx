@@ -3,6 +3,7 @@
 import { ReactNode, useState } from 'react'
 import AppHeader from '@/components/ui/AppHeader'
 import type { Club } from '@/lib/club'
+import type { UsuarioCabecera } from '@/lib/cuentaPropia'
 import TopTabs from '@/components/ui/TopTabs'
 import BottomNav from '@/components/ui/BottomNav'
 
@@ -20,7 +21,8 @@ type TabMobile = {
 
 type AppLayoutProps = {
   club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'>
-  nombre?: string
+  /** Perfil de la cabecera (`MenuUsuario`, feature #723). */
+  usuario?: UsuarioCabecera
   acciones?: ReactNode
   tabs?: Tab[]
   /**
@@ -58,7 +60,7 @@ type AppLayoutProps = {
  * cabecera verde institucional, navegación horizontal, contenido marfil.
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
-export default function AppLayout({ club, nombre, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
+export default function AppLayout({ club, usuario, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const conBottomNav = !!tabsMobile && tabsMobile.length > 0
   const contenido = (
@@ -72,7 +74,7 @@ export default function AppLayout({ club, nombre, acciones, tabs, tabsMobile, si
     <div className="flex min-h-screen flex-col bg-marfil">
       <AppHeader
         club={club}
-        nombre={nombre}
+        usuario={usuario}
         acciones={acciones}
         onToggleSidebar={sidebar ? () => setSidebarColapsado((v) => !v) : undefined}
       />

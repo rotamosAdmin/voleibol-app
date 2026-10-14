@@ -7,8 +7,8 @@ import { cerrarSesion } from '@/lib/actions/auth'
 
 /**
  * Fila "Cerrar sesión" de /admin/mas (issue #321) — mismo `cerrarSesion` que
- * BotonCerrarSesionAdmin.tsx, con la fila visual de esta pantalla en vez del
- * botón de cabecera. Sin `ChevronRight`: no entra en una pantalla, ejecuta
+ * el menú del avatar de la cabecera (`MenuUsuario`, feature #723), con la
+ * fila visual de esta pantalla. Sin `ChevronRight`: no entra en una pantalla, ejecuta
  * la acción directamente (regla de iconografía de CLAUDE.md).
  */
 export default function FilaCerrarSesionMas() {

@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
-import BotonCerrarSesion from '@/app/entrenador/BotonCerrarSesion'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
+import { usuarioCabecera } from '@/lib/cuentaPropia'
 
 // Mi actividad/Calendario siempre visibles (issue #328; "Mi actividad",
 // antes "Mis equipos", desde la feature #694); Familia se añade
@@ -35,15 +35,14 @@ export default async function LayoutDeportista({ children }: { children: React.R
 
   if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
   if (puede(identidad, 'accederEntrenador')) redirect('/entrenador')
-  if (!puede(identidad, 'accederDeportista')) redirect('/')
+  if (!identidad || !puede(identidad, 'accederDeportista')) redirect('/')
 
   const esTambienTutor = puede(identidad, 'accederFamilia')
 
   return (
     <AppLayout
       club={club}
-      nombre={identidad?.nombre ?? undefined}
-      acciones={<BotonCerrarSesion />}
+      usuario={usuarioCabecera(identidad, '/deportista/cuenta')}
       tabs={esTambienTutor ? [...TABS_BASE, TAB_FAMILIA] : TABS_BASE}
       tabsMobile={esTambienTutor ? [...TABS_MOBILE_BASE, TAB_MOBILE_FAMILIA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}

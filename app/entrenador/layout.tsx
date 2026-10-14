@@ -2,11 +2,11 @@ import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import AdminSidebar from '@/components/ui/AdminSidebar'
-import BotonCerrarSesion from './BotonCerrarSesion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
+import { usuarioCabecera } from '@/lib/cuentaPropia'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
 // public/Mocks/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
@@ -47,8 +47,7 @@ const ENLACES = [
 // componente): este layout es un Server Component, y pasar un componente
 // Lucide como dato de prop a través de AppLayout hasta BottomNav
 // ('use client') revienta con "Only plain objects can be passed to Client
-// Components" — como elemento (JSX) sí es serializable, igual que
-// `acciones={<BotonCerrarSesion />}` más abajo.
+// Components" — como elemento (JSX) sí es serializable.
 const TABS_MOBILE = [
   { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
   { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
@@ -69,15 +68,12 @@ export default async function LayoutEntrenador({ children }: { children: React.R
   // Bugfix #653: tutor, secretaría, responsable de material… sin
   // accederEntrenador ni accederDeportista entraban igualmente. `/` los lleva
   // a su área (rutaInicial()), o a /sin-acceso si no tienen ninguna.
-  if (!puede(identidad, 'accederEntrenador')) redirect('/')
-
-  const nombre = identidad?.nombre ?? identidad?.email ?? null
+  if (!identidad || !puede(identidad, 'accederEntrenador')) redirect('/')
 
   return (
     <AppLayout
       club={club}
-      nombre={nombre ?? undefined}
-      acciones={<BotonCerrarSesion />}
+      usuario={usuarioCabecera(identidad, '/entrenador/cuenta')}
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >

@@ -84,6 +84,8 @@ describe('PaginaMas (admin)', () => {
       usuarioId: 'u',
       personaId: 'p',
       nombre: 'Prueba',
+      nombrePila: 'Prueba',
+      primerApellido: '',
       email: null,
       username: null,
       roles: ['admin'],

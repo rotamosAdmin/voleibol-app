@@ -1065,6 +1065,7 @@ según cuándo caiga la sesión:
 | generar_username_nominal | `SECURITY DEFINER` (la unicidad es global y RLS solo deja ver los usuarios del propio club): la base o la base + primer número libre; con `p_usuario_id`, conserva el actual si ya corresponde a la base. Bloqueo `pg_advisory_xact_lock` por base contra altas simultáneas |
 | asignar_username_nominal | Trigger `BEFORE INSERT` de `usuarios`: si `username` llega NULL, el nominal |
 | recalcular_username_nominal | Trigger `AFTER UPDATE OF nombre_pila, primer_apellido, segundo_apellido` de `personas`: recalcula el usuario de su cuenta |
+| actualizar_nombre_cuenta_propia | `SECURITY DEFINER` (feature #723, "Mi cuenta"): cualquier usuario corrige su propio nombre y apellidos. La RLS de `personas` solo deja actualizar a quien gestiona personas, y una política "su propia fila" abriría todas las columnas (DNI, nacimiento, `fecha_baja`…); la función escribe solo esas tres y solo de `app_persona_id()`. Exige nombre y primer apellido; saltan la auditoría y `recalcular_username_nominal`. Devuelve si la persona existe. `EXECUTE` solo para `app_voleibol` y `service_role` (revocado a `anon`/`authenticated`) |
 
 ---
 

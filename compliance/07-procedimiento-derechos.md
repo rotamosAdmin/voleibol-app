@@ -51,7 +51,7 @@
 | Derecho | Qué hacer | Cómo, hoy |
 |---------|-----------|-----------|
 | **Acceso** (art. 15) | Entregar copia de los datos, con las finalidades, destinatarios, plazos y derechos (la política de privacidad sirve de base). | Ficha de la persona en Administración → Personas → "Exportar datos" (JSON, #585). Queda registrado en la auditoría. |
-| **Rectificación** (art. 16) | Corregir el dato inexacto. | Desde la ficha de la persona en Administración → Personas. |
+| **Rectificación** (art. 16) | Corregir el dato inexacto. | Desde la ficha de la persona en Administración → Personas. El propio interesado con cuenta corrige su nombre, apellidos y correo (con confirmación) desde "Mi cuenta", en el avatar de la cabecera (#723); el resto de datos, a través del club. |
 | **Supresión** (art. 17) | Anonimizar y bloquear (art. 32 LOPDGDD) sin romper el histórico deportivo, salvo que haya una obligación de conservar. | Ficha de la persona → "Suprimir datos" (solo el admin, #585): anonimiza a la persona sin romper el histórico deportivo y guarda una copia bloqueada fuera del alcance de la app, que se borra a los 5 años de la baja. La baja sin supresión, con "Dar de baja". |
 | **Oposición** (art. 21) | Solo cabe sobre lo basado en interés legítimo (registros de seguridad). Valorar caso por caso. | Manual. |
 | **Limitación** (art. 18) | Marcar los datos para que solo se conserven. | Manual: desactivar la cuenta y anotarlo en el registro de solicitudes. |

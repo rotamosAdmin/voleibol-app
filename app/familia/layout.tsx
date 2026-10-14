@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Send } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
-import BotonCerrarSesion from '@/app/entrenador/BotonCerrarSesion'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
+import { usuarioCabecera } from '@/lib/cuentaPropia'
 
 // Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
 // solo cuando la persona tiene también rol deportista (issue #305) — deportista y
@@ -36,15 +36,14 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
 
   if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
   if (puede(identidad, 'accederEntrenador')) redirect('/entrenador')
-  if (!puede(identidad, 'accederFamilia')) redirect('/')
+  if (!identidad || !puede(identidad, 'accederFamilia')) redirect('/')
 
   const esTambienDeportista = puede(identidad, 'accederDeportista')
 
   return (
     <AppLayout
       club={club}
-      nombre={identidad?.nombre ?? undefined}
-      acciones={<BotonCerrarSesion />}
+      usuario={usuarioCabecera(identidad, '/familia/cuenta')}
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}

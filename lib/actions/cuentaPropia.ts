@@ -3,45 +3,51 @@
 import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { solicitarCambioEmail } from '@/lib/auth/cambioEmail'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 
-export type ResultadoGuardarAdministrador =
+export type ResultadoGuardarCuentaPropia =
   | { ok: true; emailPendiente: string | null }
   | { ok: false; error: string; errorEmail?: string }
 
 const ERROR_SESION = 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
-const ERROR_PERMISO = 'No tienes permiso para cambiar estos datos.'
 
-/** Usuario y persona de la sesión, si tiene `gestionarClub` (Ajustes es solo del admin). */
-async function cuentaAutorizada(): Promise<{ usuarioId: string; personaId: string } | { error: string }> {
+/**
+ * Usuario y persona de la sesión, de cualquier rol (feature #723: antes
+ * solo el admin, con `gestionarClub`). Una cuenta desactivada o que aún
+ * debe cambiar su contraseña inicial no puede usar estas acciones — igual
+ * que `proxy.ts` no le deja abrir "Mi cuenta".
+ */
+async function cuentaDeLaSesion(): Promise<{ usuarioId: string; personaId: string } | { error: string }> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { error: ERROR_SESION }
 
   const personaId = await conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
-    const { rows } = await client.query<{ persona_id: string }>('select persona_id from usuarios where id = $1', [usuarioId])
+    const { rows } = await client.query<{ persona_id: string }>(
+      'select persona_id from usuarios where id = $1 and activo and not debe_cambiar_contrasena',
+      [usuarioId]
+    )
     return rows[0]?.persona_id ?? null
   }, usuarioId)
-  return personaId ? { usuarioId, personaId } : { error: ERROR_PERMISO }
+  return personaId ? { usuarioId, personaId } : { error: ERROR_SESION }
 }
 
 /**
- * Guarda los datos de la cuenta propia en Ajustes › Administrador (feature
- * #675): el nombre y los apellidos se escriben ya (la base de datos
- * recalcula el nombre de usuario, feature #144); un correo distinto del
- * actual no se aplica — se pide su confirmación (`solicitarCambioEmail`) y
- * queda pendiente. Siempre la persona de la sesión, nunca otra.
+ * Guarda los datos de la cuenta propia — "Mi cuenta" (feature #723) y
+ * Ajustes › Administrador (feature #675): el nombre y los apellidos se
+ * escriben ya con `actualizar_nombre_cuenta_propia` (solo esas columnas y
+ * solo de la persona de la sesión; la base de datos recalcula el nombre de
+ * usuario, feature #144); un correo distinto del actual no se aplica — se
+ * pide su confirmación (`solicitarCambioEmail`) y queda pendiente.
  */
-export async function guardarDatosAdministrador(entrada: {
+export async function guardarDatosCuentaPropia(entrada: {
   nombre: string
   primerApellido: string
   segundoApellido: string
   email: string
-}): Promise<ResultadoGuardarAdministrador> {
-  const cuenta = await cuentaAutorizada()
+}): Promise<ResultadoGuardarCuentaPropia> {
+  const cuenta = await cuentaDeLaSesion()
   if ('error' in cuenta) return { ok: false, error: cuenta.error }
 
   const validacion = validarNombrePersona(entrada)
@@ -49,17 +55,13 @@ export async function guardarDatosAdministrador(entrada: {
   const { nombrePila, primerApellido, segundoApellido } = validacion.nombre
 
   const emailActual = await conTransaccion(async (client) => {
-    await client.query(
-      `update personas set nombre_pila = $1::text, primer_apellido = $2::text, segundo_apellido = $3::text
-        where id = $4
-          and (nombre_pila, primer_apellido, coalesce(segundo_apellido, '')) is distinct from ($1::text, $2::text, coalesce($3::text, ''))`,
-      [nombrePila, primerApellido, segundoApellido, cuenta.personaId]
-    )
+    await client.query('select actualizar_nombre_cuenta_propia($1, $2, $3)', [nombrePila, primerApellido, segundoApellido])
     const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [cuenta.usuarioId])
     return rows[0]?.email ?? null
   }, cuenta.usuarioId)
 
-  revalidatePath('/admin', 'layout')
+  // El nombre se ve en la cabecera de cualquier área.
+  revalidatePath('/', 'layout')
 
   const emailNuevo = (entrada.email ?? '').trim()
   if (emailNuevo === '' || emailNuevo.toLowerCase() === (emailActual ?? '').toLowerCase()) {
@@ -70,7 +72,7 @@ export async function guardarDatosAdministrador(entrada: {
     const cambio = await solicitarCambioEmail(cuenta.usuarioId, emailNuevo)
     if (!cambio.ok) return { ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: cambio.error }
   } catch (error) {
-    console.error('guardarDatosAdministrador:', error)
+    console.error('guardarDatosCuentaPropia:', error)
     return {
       ok: false,
       error: 'El nombre se ha guardado, pero no se ha podido enviar el enlace de confirmación del correo. Inténtalo de nuevo.',
@@ -80,13 +82,13 @@ export async function guardarDatosAdministrador(entrada: {
 }
 
 /**
- * "Cambiar contraseña" de la cuenta propia (feature #675): el mismo enlace
- * de recuperación que "¿Has olvidado tu contraseña?" (`enviarEnlaceRecuperacion`).
- * Solo para cuentas con contraseña local — con solo Google no hay ninguna
- * que cambiar.
+ * "Cambiar contraseña" de la cuenta propia (features #675 y #723): el mismo
+ * enlace de recuperación que "¿Has olvidado tu contraseña?"
+ * (`enviarEnlaceRecuperacion`). Solo para cuentas con contraseña local —
+ * con solo Google no hay ninguna que cambiar.
  */
 export async function enviarEnlaceCambioContrasena(): Promise<{ ok: true } | { ok: false; error: string }> {
-  const cuenta = await cuentaAutorizada()
+  const cuenta = await cuentaDeLaSesion()
   if ('error' in cuenta) return { ok: false, error: cuenta.error }
 
   const tieneContrasena = await conTransaccion(async (client) => {

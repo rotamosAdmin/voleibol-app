@@ -23,7 +23,7 @@ import {
 import { guardarPaletaClub } from './actions'
 import SelectorColor from './SelectorColor'
 import VistaPreviaApariencia from './VistaPreviaApariencia'
-import { useAvisoCambiosSinGuardar } from '../useAvisoCambiosSinGuardar'
+import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Apariencia. ¿Salir y descartarlos?'
 
