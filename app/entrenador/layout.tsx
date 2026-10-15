@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
+import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
+import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
 import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -76,6 +78,12 @@ export default async function LayoutEntrenador({ children }: { children: React.R
     <AppLayout
       club={club}
       usuario={usuarioCabecera(identidad, '/entrenador/cuenta')}
+      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
+      acciones={
+        <Suspense fallback={null}>
+          <PatrocinadoresCabecera />
+        </Suspense>
+      }
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >

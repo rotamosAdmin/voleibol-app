@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Globe, Handshake, Mail, MapPin, Pencil, Phone, Plus, User } from 'lucide-react'
+import { Handshake, Pencil, Plus } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import Interruptor from '@/components/ui/Interruptor'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { webVisible } from '@/lib/identidadClub'
+import LineasContactoPatrocinador from '@/components/patrocinadores/LineasContactoPatrocinador'
 import type { Patrocinador } from '@/lib/patrocinadores'
 import { cambiarActivoPatrocinador, eliminarPatrocinador, moverPatrocinador, type ResultadoPatrocinadores } from './actions'
 import MenuPatrocinador from './MenuPatrocinador'
@@ -156,16 +156,7 @@ function FilaPatrocinador({
   onMover,
   onEliminar,
 }: FilaPatrocinadorProps) {
-  const { nombre, descripcion, direccion, personaContacto, telefono, email, web, logoUrl, activo } = patrocinador
-  // Orden de las líneas del mockup (dirección, teléfono, email, web); la
-  // persona de contacto (que pide la issue y el mockup no tiene) antes del teléfono.
-  const lineas = [
-    direccion && { Icono: MapPin, texto: direccion, etiqueta: 'Dirección' },
-    personaContacto && { Icono: User, texto: personaContacto, etiqueta: 'Persona de contacto' },
-    telefono && { Icono: Phone, texto: telefono, etiqueta: 'Teléfono' },
-    email && { Icono: Mail, texto: email, etiqueta: 'Email' },
-    { Icono: Globe, texto: webVisible(web), etiqueta: 'Web' },
-  ].filter(Boolean) as { Icono: typeof MapPin; texto: string; etiqueta: string }[]
+  const { nombre, descripcion, logoUrl, activo } = patrocinador
 
   return (
     <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
@@ -177,14 +168,7 @@ function FilaPatrocinador({
       <div className="min-w-0 flex-1">
         <p className="font-body text-base font-semibold text-ink">{nombre}</p>
         {descripcion && <p className="mt-0.5 text-sm font-body text-text-secondary">{descripcion}</p>}
-        <ul className="mt-2 flex flex-col gap-1">
-          {lineas.map(({ Icono, texto, etiqueta }) => (
-            <li key={etiqueta} className="flex items-center gap-2 text-sm font-body text-text-secondary">
-              <Icono size={14} strokeWidth={1.75} className="shrink-0" aria-label={etiqueta} />
-              <span className="min-w-0 break-words">{texto}</span>
-            </li>
-          ))}
-        </ul>
+        <LineasContactoPatrocinador patrocinador={patrocinador} />
       </div>
 
       <div className="flex shrink-0 items-center gap-6">

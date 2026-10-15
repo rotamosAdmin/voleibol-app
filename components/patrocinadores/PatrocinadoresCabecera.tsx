@@ -1,0 +1,27 @@
+import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import type { PatrocinadorContacto } from '@/lib/patrocinadores'
+import BotonPatrocinadores from './BotonPatrocinadores'
+
+/**
+ * «Patrocinadores» de la cabecera de Admin, Entrenador, Deportista y Familia
+ * (feature #814): los layouts lo pasan en `acciones` de `AppLayout`, a la
+ * izquierda del usuario, dentro de su propio `<Suspense fallback={null}>`
+ * para que la cabecera no espere a esta consulta. Sin patrocinadores activos
+ * no pinta nada, y un error al cargarlos tampoco (se registra). Los cambios
+ * de Ajustes › Patrocinadores llegan con su `revalidatePath('/', 'layout')`.
+ */
+export default async function PatrocinadoresCabecera() {
+  let patrocinadores: PatrocinadorContacto[]
+  try {
+    patrocinadores = (await obtenerPatrocinadores({ soloActivos: true })).map(
+      ({ id, nombre, logoUrl, web, descripcion, direccion, personaContacto, email, telefono, destinoLogo, accionContacto }) => ({
+        id, nombre, logoUrl, web, descripcion, direccion, personaContacto, email, telefono, destinoLogo, accionContacto,
+      })
+    )
+  } catch (error) {
+    console.error('No se pudieron cargar los patrocinadores de la cabecera:', error)
+    return null
+  }
+  if (patrocinadores.length === 0) return null
+  return <BotonPatrocinadores patrocinadores={patrocinadores} />
+}
