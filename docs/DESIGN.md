@@ -1540,6 +1540,23 @@ bordes ni fondo. La monta `app/login/page.tsx` (`PatrocinadoresLogin`), no
   como `alt` y «(se abre en una pestaña nueva)» para lectores de pantalla;
   los grupos que no se ven son `inert`.
 
+## Patrocinadores en el pie (feature #815)
+
+Opción «Footer en todas las pantallas» de
+`public/Mocks/ads/Visualizacion_Patrocinadores.png` (y la «En modo móvil»
+para el número de logotipos): una franja con los logotipos, sin título,
+tarjeta ni fondo. `PatrocinadoresPie` la pinta en la prop `patrocinadores`
+de `AppLayout` de las cuatro áreas, al final de `<main>`, tras el contenido
+y antes del `pie` de privacidad: `mt-10`, línea `border-t border-line` y
+`pt-4` (como el `pie`). En el flujo de la página, nunca fija ni flotante; en
+móvil, el `pb-24` de `<main>` la deja por encima del `BottomNav`. Sin
+patrocinadores activos no pinta nada, tampoco la línea.
+
+Es `CarruselPatrocinadores` con `variante="pie"` (§"Patrocinadores en el
+login" para el comportamiento, que es el mismo): logotipos de 40 px de alto
+(48 px desde `sm`, 32 px con `max-height: 500px` — móvil en horizontal),
+96 px mínimo por logotipo, hasta 8 a la vez y 3 por debajo de `sm`.
+
 ## Patrocinadores en la cabecera (feature #814)
 
 Botón descrito en §AppHeader. La modal sigue el mockup

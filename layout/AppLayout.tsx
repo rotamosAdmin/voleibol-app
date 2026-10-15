@@ -52,6 +52,14 @@ type AppLayoutProps = {
    * deportista+tutor.
    */
   pie?: ReactNode
+  /**
+   * Franja de patrocinadores al final del contenido, antes de `pie`
+   * (feature #815): los layouts pasan `PatrocinadoresPie` en su propio
+   * `Suspense`. En el flujo de `<main>`, no fija: en móvil queda por encima
+   * del BottomNav gracias al `pb-24` de `<main>`. La línea separadora la
+   * pone el propio componente, que sin patrocinadores no pinta nada.
+   */
+  patrocinadores?: ReactNode
   children: ReactNode
 }
 
@@ -60,12 +68,13 @@ type AppLayoutProps = {
  * cabecera verde institucional, navegación horizontal, contenido marfil.
  * Ninguna pantalla debería volver a montar su propia cabecera a mano.
  */
-export default function AppLayout({ club, usuario, acciones, tabs, tabsMobile, sidebar, pie, children }: AppLayoutProps) {
+export default function AppLayout({ club, usuario, acciones, tabs, tabsMobile, sidebar, pie, patrocinadores, children }: AppLayoutProps) {
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const conBottomNav = !!tabsMobile && tabsMobile.length > 0
   const contenido = (
     <>
       {children}
+      {patrocinadores}
       {pie && <div className="mt-10 flex justify-center border-t border-line pt-4">{pie}</div>}
     </>
   )

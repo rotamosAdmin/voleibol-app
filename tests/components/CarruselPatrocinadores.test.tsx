@@ -2,10 +2,12 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import CarruselPatrocinadores, { DESLIZAMIENTO_MINIMO_PX, INTERVALO_CARRUSEL_MS } from '@/components/patrocinadores/CarruselPatrocinadores'
 import PatrocinadoresLogin from '@/components/patrocinadores/PatrocinadoresLogin'
+import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
 import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
 import type { Patrocinador, PatrocinadorVisible } from '@/lib/patrocinadores'
 
 // Feature #813: patrocinadores activos bajo el formulario de login.
+// Feature #815: la misma pieza en la franja del pie (`variante="pie"`).
 
 vi.mock('@/lib/obtenerPatrocinadores', () => ({ obtenerPatrocinadores: vi.fn() }))
 
@@ -192,6 +194,54 @@ describe('CarruselPatrocinadores', () => {
 
     expect(within(grupoVisible()).getAllByRole('img')).toHaveLength(3)
   })
+
+  it('sin variante (login), logotipos de 56 px y 80 px desde sm', () => {
+    render(<CarruselPatrocinadores patrocinadores={[patrocinador(1)]} />)
+
+    expect(screen.getByRole('link').parentElement).toHaveClass('h-14', 'sm:h-20')
+  })
+
+  describe('variante «pie» (feature #815)', () => {
+    it('logotipos más bajos: 40 px, 48 px desde sm y 32 px con poca altura de pantalla', () => {
+      render(<CarruselPatrocinadores patrocinadores={[patrocinador(1)]} variante="pie" />)
+
+      expect(screen.getByRole('link').parentElement).toHaveClass('h-10', 'sm:h-12', '[@media(max-height:500px)]:h-8')
+    })
+
+    it('en escritorio ancho, hasta ocho a la vez sin carrusel', () => {
+      simularMedios(['(min-width: 640px)'])
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+      render(<CarruselPatrocinadores patrocinadores={lista(8)} variante="pie" />)
+
+      expect(screen.getByRole('region', { name: 'Patrocinadores' })).not.toHaveAttribute('aria-roledescription')
+      expect(screen.getAllByRole('img')).toHaveLength(8)
+    })
+
+    it('con nueve, carrusel de ocho y uno', () => {
+      simularMedios(['(min-width: 640px)'])
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200)
+      render(<CarruselPatrocinadores patrocinadores={lista(9)} variante="pie" />)
+
+      expect(within(grupoVisible()).getAllByRole('img')).toHaveLength(8)
+      expect(screen.getAllByRole('button')).toHaveLength(2)
+    })
+
+    it('en móvil, como mucho tres a la vez', () => {
+      simularMedios([])
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(343)
+      render(<CarruselPatrocinadores patrocinadores={lista(4)} variante="pie" />)
+
+      expect(within(grupoVisible()).getAllByRole('img')).toHaveLength(3)
+    })
+
+    it('si el ancho no da, muestra los que quepan (96 px por logotipo)', () => {
+      simularMedios(['(min-width: 640px)'])
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+      render(<CarruselPatrocinadores patrocinadores={lista(8)} variante="pie" />)
+
+      expect(within(grupoVisible()).getAllByRole('img')).toHaveLength(5)
+    })
+  })
 })
 
 describe('PatrocinadoresLogin', () => {
@@ -224,6 +274,42 @@ describe('PatrocinadoresLogin', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(obtenerPatrocinadores).mockRejectedValue(new Error('sin conexión'))
     expect(await PatrocinadoresLogin()).toBeNull()
+    expect(console.error).toHaveBeenCalled()
+  })
+})
+
+describe('PatrocinadoresPie', () => {
+  const completo = (n: number): Patrocinador => ({
+    ...patrocinador(n),
+    descripcion: null,
+    direccion: null,
+    personaContacto: null,
+    email: null,
+    telefono: null,
+    accionContacto: 'ninguna',
+    activo: true,
+    orden: n,
+  })
+
+  it('pide solo los activos y los pinta en la franja, separada por una línea', async () => {
+    vi.mocked(obtenerPatrocinadores).mockResolvedValue([completo(1), completo(2)])
+    const { container } = render(await PatrocinadoresPie())
+
+    expect(obtenerPatrocinadores).toHaveBeenCalledWith({ soloActivos: true })
+    expect(container.firstElementChild).toHaveClass('border-t', 'border-line')
+    expect(screen.getAllByRole('img')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: /Patrocinador 1/ }).parentElement).toHaveClass('h-10')
+  })
+
+  it('sin patrocinadores activos no deja una franja vacía', async () => {
+    vi.mocked(obtenerPatrocinadores).mockResolvedValue([])
+    expect(await PatrocinadoresPie()).toBeNull()
+  })
+
+  it('un error al cargarlos no rompe la pantalla: no pinta nada', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(obtenerPatrocinadores).mockRejectedValue(new Error('sin conexión'))
+    expect(await PatrocinadoresPie()).toBeNull()
     expect(console.error).toHaveBeenCalled()
   })
 })

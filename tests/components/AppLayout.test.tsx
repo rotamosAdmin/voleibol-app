@@ -100,4 +100,26 @@ describe('AppLayout', () => {
     expect(contenido.compareDocumentPosition(pie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(pie.closest('main')).not.toBeNull()
   })
+
+  // Feature #815: franja de patrocinadores al final del contenido, antes del pie.
+  it('con patrocinadores, los pinta dentro de main, tras el contenido y antes del pie', () => {
+    render(
+      <AppLayout
+        club={CLUB}
+        tabs={TABS}
+        tabsMobile={TABS_MOBILE}
+        patrocinadores={<section aria-label="Patrocinadores" />}
+        pie={<a href="/privacidad">Política de privacidad</a>}
+      >
+        <p>Contenido</p>
+      </AppLayout>,
+    )
+
+    const contenido = screen.getByText('Contenido')
+    const franja = screen.getByRole('region', { name: 'Patrocinadores' })
+    const pie = screen.getByRole('link', { name: 'Política de privacidad' })
+    expect(franja.closest('main')).not.toBeNull()
+    expect(contenido.compareDocumentPosition(franja) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(franja.compareDocumentPosition(pie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

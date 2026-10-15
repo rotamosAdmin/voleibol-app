@@ -410,6 +410,12 @@ en las cuatro áreas, por la prop `acciones` de `AppLayout` en su propio
 de un patrocinador, extraídas de `PestanaPatrocinadores` y reutilizadas
 tal cual en la modal; `conEnlace` hace enlace de la acción de contacto).
 
+Y, desde la feature #815 (patrocinadores en el pie): `PatrocinadoresPie`
+(`components/patrocinadores/`, franja al final del contenido en las cuatro
+áreas, por la nueva prop `patrocinadores` de `AppLayout` en su propio
+`Suspense`) y la prop `variante="pie"` de `CarruselPatrocinadores`
+(logotipos más bajos y más a la vez).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
