@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings } from 'lucide-react'
+import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
+import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
 import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -93,6 +95,12 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     <AppLayout
       club={club}
       usuario={usuarioCabecera(identidad, '/admin/cuenta')}
+      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
+      acciones={
+        <Suspense fallback={null}>
+          <PatrocinadoresCabecera />
+        </Suspense>
+      }
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}
       // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:

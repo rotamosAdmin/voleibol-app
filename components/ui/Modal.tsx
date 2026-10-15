@@ -8,8 +8,8 @@ type ModalProps = {
   titulo?: string
   onCerrar: () => void
   children: ReactNode
-  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. Feature #742: `"xl"` (`max-w-3xl`) para la clasificación expandida. */
-  ancho?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. Feature #742: `"xl"` (`max-w-3xl`) para la clasificación expandida. Feature #814: `"2xl"` (`max-w-5xl`) para una rejilla de tres columnas (patrocinadores de la cabecera). */
+  ancho?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
   /**
    * Feature #741 (filtros de Partidos en móvil, mockup
    * `public/Mocks/matches/FiltroPartidos_Expanded_Mobile.png`): `"centro"`
@@ -40,11 +40,12 @@ function suscripcionVacia() {
   return () => {}
 }
 
-const ANCHO_CLASE: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
+const ANCHO_CLASE: Record<NonNullable<ModalProps['ancho']>, string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-3xl',
+  '2xl': 'max-w-5xl',
 }
 
 /**

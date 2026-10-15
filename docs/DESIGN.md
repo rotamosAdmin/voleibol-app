@@ -161,6 +161,17 @@ Contiene:
 * Escudo
 * Nombre del club
 * Notificaciones
+* Patrocinadores (feature #814 — mockups
+  `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png` y
+  `Patrocinadores_Vista_Mobile.png`): justo a la izquierda del perfil, en
+  Admin, Entrenador, Deportista y Familia (prop `acciones` de
+  `AppLayout`/`AppHeader`). `Handshake` de 22 px con «Patrocinadores»
+  debajo (Inter 12 px), blanco; en desktop/tablet ocupa el alto de la
+  cabecera, sobre el mismo fondo `bg-club` (sin bloque propio). En móvil (por debajo de `md`) solo
+  el icono, en un botón redondo de 36 px (nombre accesible
+  «Patrocinadores»): el rótulo no cabe junto al club y el perfil.
+  Sin patrocinadores activos no aparece. Abre la modal descrita en
+  §"Patrocinadores en la cabecera".
 * Perfil (`MenuUsuario`, feature #723 — mockups
   `public/Mocks/Player/VistaJugador_Desktop.png` y
   `public/Mocks/users/responsive/F056_Admin_Mobile_More.png`): a la
@@ -168,9 +179,11 @@ Contiene:
   apellido, Oswald `text-club`; 44 px en desktop, 36 px en móvil), nombre
   (Inter seminegrita, blanco) y rol principal debajo (Inter 12 px,
   `text-white/80`; el primero según `NOMBRE_ROL`) y `ChevronDown`. Nombre y
-  rol se truncan (7rem en móvil, 12rem desde `sm`). Sustituye a "Hola,
-  {nombre}" y al botón "Cerrar sesión" de la cabecera, en las cuatro áreas
-  y también en móvil. Abre un popover (`border-line`, `bg-surface`,
+  rol se truncan a 12rem. En móvil (por debajo de `md`, feature #814) solo
+  el círculo de las iniciales, sin nombre, rol ni flecha (siguen en su
+  nombre accesible): no cabían junto al club y «Patrocinadores». Sustituye
+  a "Hola, {nombre}" y al botón "Cerrar sesión" de la cabecera, en las
+  cuatro áreas y también en móvil. Abre un popover (`border-line`, `bg-surface`,
   `shadow-md`, alineado a la derecha) con dos filas Inter 14 px e icono 18
   px `text-club`: "Mi cuenta" (`User`, enlace a `/<área>/cuenta`) y "Cerrar
   sesión" (`LogOut`, separada por un borde). "Privacidad" no está aquí:
@@ -276,7 +289,8 @@ fila. Primer uso: los detalles de partido (`DetallePartidoJugadoModal` y
 `DetalleProximoPartidoModal`, en móvil y escritorio); la `X` pasa por el
 mismo cierre que Escape o el fondo (con el aviso de respuesta sin guardar).
 Prop `ancho="xl"` (`max-w-3xl`, feature #742): la clasificación expandida
-de «Ver completa». Con un modal abierto sobre otro (la leyenda de la
+de «Ver completa». Prop `ancho="2xl"` (`max-w-5xl`, feature #814): la
+modal de patrocinadores de la cabecera en tres columnas. Con un modal abierto sobre otro (la leyenda de la
 clasificación), Escape cierra solo el de arriba.
 
 ## Clasificación compacta y expandida (feature #742)
@@ -1525,6 +1539,32 @@ bordes ni fondo. La monta `app/login/page.tsx` (`PatrocinadoresLogin`), no
 * el enlace (`target="_blank" rel="noopener noreferrer"`) lleva el nombre
   como `alt` y «(se abre en una pestaña nueva)» para lectores de pantalla;
   los grupos que no se ven son `inert`.
+
+## Patrocinadores en la cabecera (feature #814)
+
+Botón descrito en §AppHeader. La modal sigue el mockup
+`public/Mocks/ads/Patrocinadores_Vista_Mobile.png`: `Modal` con
+`conCerrar` (`X`); cabecera con `Handshake` 28 px `text-club`, título
+«Patrocinadores» (Oswald mayúsculas, §3) y el subtítulo «Nuestros
+patrocinadores hacen posible el desarrollo del club.», separada por una
+línea. Los patrocinadores activos, en su orden, en una lista vertical
+como la del mockup si son hasta 3 (`ancho="md"`); de 4 a 6, en dos columnas
+(`ancho="xl"`), y desde 7 en tres (`ancho="2xl"`), filas y columnas
+separadas por 32 px y cada patrocinador con su línea inferior
+(`disposicionPatrocinadores`). En móvil siempre una columna; dos desde
+`md` y tres desde `lg`. Cada patrocinador:
+logotipo a la izquierda (caja de 96×64 px, 112 px de ancho desde `sm`,
+`object-contain`), y nombre (Inter seminegrita), descripción
+(`text-text-secondary`) y las líneas de contacto con icono 14 px
+(`LineasContactoPatrocinador`, las mismas de Ajustes: dirección, persona de
+contacto, teléfono, email y web). La línea de la «Acción de contacto»
+configurada es el enlace — `text-club`, subrayado al pasar el ratón; web en
+pestaña nueva (`rel="noopener noreferrer"`), `mailto:` o `tel:` —; el resto
+es texto, y con «Ninguna» no hay enlace. El logotipo enlaza a la web salvo
+con «Al pulsar el logotipo: Nada». Al pie, `PrimaryButton` «Cerrar» a todo
+el ancho. Se cierra con la `X`, «Cerrar», Escape o pulsando fuera; al
+abrirse el foco va al título y al cerrarse vuelve al botón. Con muchos
+patrocinadores la modal hace scroll dentro (la de siempre de `Modal`).
 
 ---
 

@@ -10,7 +10,8 @@ import type { UsuarioCabecera } from '@/lib/cuentaPropia'
  * Perfil de `AppHeader` (feature #723, mockups
  * `public/Mocks/Player/VistaJugador_Desktop.png` y
  * `public/Mocks/users/responsive/F056_Admin_Mobile_More.png`): círculo con
- * las iniciales, nombre, rol y `ChevronDown`; abre un menú con "Mi cuenta"
+ * las iniciales, nombre, rol y `ChevronDown` (en móvil, solo el círculo:
+ * feature #814); abre un menú con "Mi cuenta"
  * y "Cerrar sesión". Se cierra con Escape (devolviendo el foco al botón),
  * con un clic fuera, con Tab y al elegir una opción; las flechas, Inicio y
  * Fin recorren las opciones. Popover: única excepción con sombra (§Reglas).
@@ -105,16 +106,17 @@ export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
         aria-label={`${usuario.nombre}${usuario.rol ? `, ${usuario.rol}` : ''}: menú de la cuenta`}
         onClick={() => setAbierto((valor) => !valor)}
         onKeyDown={alTeclearBoton}
-        className="flex min-w-0 items-center gap-2 rounded-lg py-1 pl-1 pr-1 text-left text-white hover:bg-white/10 md:gap-3 md:pr-2"
+        className="flex min-w-0 items-center gap-2 rounded-full text-left text-white hover:bg-white/10 md:gap-3 md:rounded-lg md:py-1 md:pl-1 md:pr-2"
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface font-display text-sm font-bold text-club md:h-11 md:w-11 md:text-base">
           {usuario.iniciales}
         </span>
-        <span className="min-w-0 max-w-[7rem] leading-tight sm:max-w-[12rem]">
+        {/* En móvil solo el círculo: nombre, rol y flecha no caben junto al club. */}
+        <span className="hidden min-w-0 max-w-[12rem] leading-tight md:block">
           <span className="block truncate font-body text-sm font-semibold">{usuario.nombre}</span>
           {usuario.rol && <span className="block truncate font-body text-xs text-white/80">{usuario.rol}</span>}
         </span>
-        <ChevronDown size={18} className={`shrink-0 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
+        <ChevronDown size={18} className={`hidden shrink-0 transition-transform md:block ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {abierto && (

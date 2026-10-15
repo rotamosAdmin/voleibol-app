@@ -2594,11 +2594,12 @@ Incluye:
   acción guarda al momento y muestra su mensaje de guardado o error. El
   logotipo usa el mismo mecanismo que el escudo (PNG/JPG/WEBP reducido en
   el navegador, revalidado con `sharp`, PNG de 512 px en el bucket `club`).
-  Los activos se muestran en el login (feature #813, ver Autenticación);
-  la cabecera y el footer son las issues #814-#815, que leerán
-  `obtenerPatrocinadores({ soloActivos: true })` (lista vacía sin activos:
-  nada que pintar) y pueden reutilizar `CarruselPatrocinadores`. No
-  entran en «Exportar/Importar configuración».
+  Los activos se muestran en el login (feature #813, ver Autenticación) y
+  en la cabecera (feature #814, ver «Patrocinadores en la cabecera» en Mi cuenta); el footer es la issue
+  #815, que leerá `obtenerPatrocinadores({ soloActivos: true })` (lista
+  vacía sin activos: nada que pintar) y puede reutilizar
+  `CarruselPatrocinadores`. No entran en «Exportar/Importar
+  configuración».
 - Código en `app/admin/ajustes/`.
 
 ## Mi cuenta (feature #723)
@@ -2606,9 +2607,25 @@ Incluye:
 - **Cabecera:** en las cuatro áreas (Admin, Entrenador, Deportista,
   Familia), desktop y móvil, a la derecha un avatar con las iniciales, el
   nombre y el rol principal de la sesión y un `⌄` (en lugar de "Hola,
-  {nombre}" y del botón "Cerrar sesión"). Abre un menú con "Mi cuenta" y
+  {nombre}" y del botón "Cerrar sesión"); en móvil, solo el avatar con las
+  iniciales (feature #814). Abre un menú con "Mi cuenta" y
   "Cerrar sesión", que se cierra con Escape, con un clic fuera y al elegir,
   y se maneja con teclado. "Privacidad" sigue en sidebar, "Más" y pie.
+- **Patrocinadores en la cabecera** (feature #814): en las cuatro áreas,
+  desktop y móvil, «Patrocinadores» (icono de apretón de manos con el
+  rótulo debajo; en móvil solo el icono) justo a la izquierda del perfil. Abre una modal con los
+  patrocinadores activos en su orden (en escritorio, hasta 3 en lista; de 4
+  a 6 en dos columnas y desde 7 en tres, con la modal más ancha):
+  logotipo (enlazado a la web salvo
+  «Al pulsar el logotipo: Nada»), nombre, descripción y contacto
+  (dirección, persona de contacto, teléfono, email y web), con el dato de
+  la «Acción de contacto» como enlace (web en pestaña nueva, `mailto:` o
+  `tel:`; ninguno con «Ninguna»). Se cierra con la X, «Cerrar», Escape o
+  pulsando fuera, y el foco vuelve al botón. Sin patrocinadores activos, o
+  si fallan al cargarse, el botón no aparece (se carga aparte, sin retrasar
+  la cabecera); los cambios de Ajustes › Patrocinadores se ven al navegar.
+  Código en `components/patrocinadores/` (`PatrocinadoresCabecera`,
+  `BotonPatrocinadores`, `LineasContactoPatrocinador`).
 - **"Más"** de Admin y Entrenador: fila "Mi cuenta".
 - **Pantalla** (`/admin/cuenta`, `/entrenador/cuenta`, `/deportista/cuenta`,
   `/familia/cuenta`, cada una en el layout de su área): lo mismo que la

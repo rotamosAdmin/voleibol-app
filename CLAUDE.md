@@ -402,6 +402,14 @@ aparte, en su propio `Suspense`, sin bloquear el login);
 `agruparPatrocinadores()` y el tipo `PatrocinadorVisible`
 (`lib/patrocinadores.ts`).
 
+Y, desde la feature #814 (patrocinadores en la cabecera):
+`BotonPatrocinadores` + `PatrocinadoresCabecera`
+(`components/patrocinadores/`, «Patrocinadores» a la izquierda del perfil
+en las cuatro áreas, por la prop `acciones` de `AppLayout` en su propio
+`Suspense`, y su modal) y `LineasContactoPatrocinador` (líneas de contacto
+de un patrocinador, extraídas de `PestanaPatrocinadores` y reutilizadas
+tal cual en la modal; `conEnlace` hace enlace de la acción de contacto).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

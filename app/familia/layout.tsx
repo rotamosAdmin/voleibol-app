@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Send } from 'lucide-react'
+import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
+import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
 import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
@@ -46,6 +48,12 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
     <AppLayout
       club={club}
       usuario={usuarioCabecera(identidad, '/familia/cuenta')}
+      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
+      acciones={
+        <Suspense fallback={null}>
+          <PatrocinadoresCabecera />
+        </Suspense>
+      }
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}

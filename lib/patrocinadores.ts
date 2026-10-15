@@ -166,6 +166,12 @@ export function validarPatrocinador(entrada: unknown): ResultadoValidacionPatroc
 export type PatrocinadorVisible = Pick<Patrocinador, 'id' | 'nombre' | 'logoUrl' | 'web' | 'destinoLogo'>
 
 /**
+ * Lo que necesita la modal de la cabecera para pintar un patrocinador con su
+ * contacto (feature #814): todo menos el estado y el orden.
+ */
+export type PatrocinadorContacto = Omit<Patrocinador, 'activo' | 'orden'>
+
+/**
  * Reparte los patrocinadores, en su orden, en grupos de `tamano` (el último
  * puede quedar incompleto): cada grupo es una «página» del carrusel de
  * `CarruselPatrocinadores` (feature #813). `tamano` menor que 1 cuenta como 1.
