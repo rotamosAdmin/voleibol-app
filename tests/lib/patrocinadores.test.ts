@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { enlaceContactoPatrocinador, validarPatrocinador } from '@/lib/patrocinadores'
+import { agruparPatrocinadores, enlaceContactoPatrocinador, validarPatrocinador } from '@/lib/patrocinadores'
 
 // Feature #812 (Ajustes › Patrocinadores): validación compartida por el
 // formulario y las Server Actions.
@@ -94,5 +94,24 @@ describe('enlaceContactoPatrocinador', () => {
     ['ninguna', null],
   ] as const)('%s → %s', (accionContacto, esperado) => {
     expect(enlaceContactoPatrocinador({ ...base, accionContacto })).toBe(esperado)
+  })
+})
+
+// Feature #813: grupos («páginas») del carrusel de patrocinadores.
+describe('agruparPatrocinadores', () => {
+  it('reparte en su orden en grupos del tamaño pedido, con el último incompleto', () => {
+    expect(agruparPatrocinadores([1, 2, 3, 4, 5, 6], 4)).toEqual([[1, 2, 3, 4], [5, 6]])
+  })
+
+  it('si caben todos, un único grupo', () => {
+    expect(agruparPatrocinadores([1, 2, 3], 4)).toEqual([[1, 2, 3]])
+  })
+
+  it('sin patrocinadores, ningún grupo', () => {
+    expect(agruparPatrocinadores([], 4)).toEqual([])
+  })
+
+  it('un tamaño menor que 1 cuenta como 1', () => {
+    expect(agruparPatrocinadores([1, 2], 0)).toEqual([[1], [2]])
   })
 })

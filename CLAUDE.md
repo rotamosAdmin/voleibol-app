@@ -394,6 +394,14 @@ de imagen `patrocinador` en el bucket `club`); `obtenerPatrocinadores()`
 (`lib/obtenerPatrocinadores.ts`) y `enlaceContactoPatrocinador()`
 (`lib/patrocinadores.ts`) para los puntos de visualización (#813-#815).
 
+Y, desde la feature #813 (patrocinadores en el login):
+`CarruselPatrocinadores` (`components/patrocinadores/`, logotipos de los
+patrocinadores activos: fila estática si caben, carrusel por grupos si no;
+para reutilizar en el footer de la #815) y `PatrocinadoresLogin` (lo carga
+aparte, en su propio `Suspense`, sin bloquear el login);
+`agruparPatrocinadores()` y el tipo `PatrocinadorVisible`
+(`lib/patrocinadores.ts`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

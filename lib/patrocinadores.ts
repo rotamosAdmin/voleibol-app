@@ -162,6 +162,21 @@ export function validarPatrocinador(entrada: unknown): ResultadoValidacionPatroc
   }
 }
 
+/** Lo que necesita un punto de visualización para pintar un logotipo (#813-#815). */
+export type PatrocinadorVisible = Pick<Patrocinador, 'id' | 'nombre' | 'logoUrl' | 'web' | 'destinoLogo'>
+
+/**
+ * Reparte los patrocinadores, en su orden, en grupos de `tamano` (el último
+ * puede quedar incompleto): cada grupo es una «página» del carrusel de
+ * `CarruselPatrocinadores` (feature #813). `tamano` menor que 1 cuenta como 1.
+ */
+export function agruparPatrocinadores<T>(lista: readonly T[], tamano: number): T[][] {
+  const n = Math.max(1, Math.floor(tamano))
+  const grupos: T[][] = []
+  for (let i = 0; i < lista.length; i += n) grupos.push(lista.slice(i, i + n))
+  return grupos
+}
+
 /**
  * Enlace de la acción de contacto (`mailto:`, `tel:` o la web), o `null`
  * con «Ninguna». Lo usarán los puntos de visualización (#813-#815).

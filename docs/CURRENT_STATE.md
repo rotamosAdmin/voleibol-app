@@ -84,10 +84,21 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   lo mismo exista o no la cuenta. Restablecer la contraseña o aceptar una
   invitación quita el bloqueo; el tercer bloqueo en 24 horas de una cuenta
   existente genera la alerta "Intentos de acceso repetidos" en Operaciones
+- Patrocinadores en el login (feature #813): bajo el formulario, los
+  logotipos de los patrocinadores activos de Ajustes › Patrocinadores, en
+  su orden, cada uno enlazado a su web en una pestaña nueva (salvo «Al
+  pulsar el logotipo: Nada»). Hasta 4 a la vez en escritorio y 2 en móvil
+  (menos si el ancho no da); si no caben todos, carrusel por grupos cada
+  5 segundos que se pausa con el ratón encima o el foco dentro, se detiene
+  al elegir un grupo con los puntos o al tocarlo, se puede pasar de grupo
+  deslizando el dedo, y no se mueve solo con «reducir animaciones». Sin patrocinadores activos, o si fallan al
+  cargarse, no aparece nada y el login funciona igual (se cargan aparte,
+  sin retrasar el formulario)
 
 ### Archivos principales
 
 - `app/login`
+- `components/patrocinadores/` (feature #813)
 - `app/cambiar-contrasena-inicial`
 - `app/api/auth/google`
 - `app/recuperar-contrasena`
@@ -2583,9 +2594,10 @@ Incluye:
   acción guarda al momento y muestra su mensaje de guardado o error. El
   logotipo usa el mismo mecanismo que el escudo (PNG/JPG/WEBP reducido en
   el navegador, revalidado con `sharp`, PNG de 512 px en el bucket `club`).
-  Todavía no se muestran en ningún sitio: el login, la cabecera y el
-  footer son las issues #813-#815, que leerán `obtenerPatrocinadores({
-  soloActivos: true })` (lista vacía sin activos: nada que pintar). No
+  Los activos se muestran en el login (feature #813, ver Autenticación);
+  la cabecera y el footer son las issues #814-#815, que leerán
+  `obtenerPatrocinadores({ soloActivos: true })` (lista vacía sin activos:
+  nada que pintar) y pueden reutilizar `CarruselPatrocinadores`. No
   entran en «Exportar/Importar configuración».
 - Código en `app/admin/ajustes/`.
 
