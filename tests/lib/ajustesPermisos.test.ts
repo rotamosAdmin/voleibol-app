@@ -5,6 +5,7 @@ import PaginaAjustesIdentidad from '@/app/admin/ajustes/identidad/page'
 import PaginaAjustesApariencia from '@/app/admin/ajustes/apariencia/page'
 import PaginaAjustesGeneral from '@/app/admin/ajustes/general/page'
 import PaginaAjustesAdministrador from '@/app/admin/ajustes/administrador/page'
+import PaginaAjustesPatrocinadores from '@/app/admin/ajustes/patrocinadores/page'
 import { accionComo } from '../setup/peticionComo'
 
 // Feature #670: Ajustes es solo del admin (`gestionarClub`) — el layout y
@@ -28,10 +29,11 @@ const PAGINAS = [
   PaginaAjustesApariencia,
   PaginaAjustesGeneral,
   PaginaAjustesAdministrador,
+  PaginaAjustesPatrocinadores,
 ]
 
 describe('Ajustes (permisos)', () => {
-  it('un admin entra en el layout y en las cuatro pestañas', async () => {
+  it('un admin entra en el layout y en las cinco pestañas', async () => {
     await expect(accionComo('admin', () => LayoutAjustes({ children: null }))).resolves.toBeTruthy()
     for (const Pagina of PAGINAS) {
       await expect(accionComo('admin', () => Pagina())).resolves.toBeTruthy()

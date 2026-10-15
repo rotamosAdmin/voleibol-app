@@ -12,16 +12,18 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('PestanasAjustes', () => {
-  it('pinta las cuatro pestañas, en el orden del mockup, enlazando a su ruta', () => {
+  it('pinta las cinco pestañas, en el orden del mockup, enlazando a su ruta', () => {
     render(<PestanasAjustes />)
 
     const enlaces = screen.getAllByRole('link')
-    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administrador'])
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administrador', 'Patrocinadores'])
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
       '/admin/ajustes/identidad',
       '/admin/ajustes/apariencia',
       '/admin/ajustes/general',
       '/admin/ajustes/administrador',
+      // Feature #812 (public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png): la última.
+      '/admin/ajustes/patrocinadores',
     ])
     // Sin Temporadas ni Pabellones/Canchas: ya tienen su propio módulo. Sin
     // Información: el mockup no la tiene (feature #672).

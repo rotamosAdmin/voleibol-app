@@ -396,6 +396,7 @@ export function registroDeLimpieza() {
   const personas: string[] = []
   const familias: string[] = []
   const mensajes: string[] = []
+  const patrocinadores: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -416,6 +417,11 @@ export function registroDeLimpieza() {
     /** Feature #637: un mensaje sin destinatario no lo alcanza `borrarEquipoDePrueba`. */
     mensaje(id: string): string {
       mensajes.push(id)
+      return id
+    },
+    /** Feature #812: un patrocinador no cuelga de nada que se borre con otro tipo. */
+    patrocinador(id: string): string {
+      patrocinadores.push(id)
       return id
     },
     competicion(id: string): string {
@@ -460,6 +466,12 @@ export function registroDeLimpieza() {
       await borrarTemporadasDePrueba(temporadas.splice(0))
       await borrarOperacionesDePrueba(operaciones.splice(0))
       await borrarFamiliasDePrueba(familias.splice(0))
+      const patrocinadoresPendientes = patrocinadores.splice(0)
+      if (patrocinadoresPendientes.length > 0) {
+        await conTransaccionPropietario((client) =>
+          client.query('delete from patrocinadores where id = any($1::uuid[])', [patrocinadoresPendientes])
+        )
+      }
       const mensajesPendientes = mensajes.splice(0)
       if (mensajesPendientes.length > 0) {
         await conTransaccionPropietario((client) =>

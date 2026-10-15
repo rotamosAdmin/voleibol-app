@@ -9,25 +9,29 @@ import {
   FORMATOS_IMAGEN_CLUB,
   FORMATOS_IMAGEN_CLUB_ETIQUETA,
   TAMANO_MAXIMO_ORIGINAL_MB,
-  type TipoImagenClub,
+  type TipoImagenAlmacenada,
 } from '@/lib/formatoImagenClub'
 
 type BloqueImagenClubProps = {
-  tipo: TipoImagenClub
+  tipo: TipoImagenAlmacenada
   /** URL de la vista previa: la guardada o la recién elegida; `null` sin imagen. */
   vistaPrevia: string | null
   pendiente: boolean
   procesando: boolean
   error: string | null
   onElegir: (archivo: File) => void
-  onEliminar: () => void
+  /** Sin ella no hay "Eliminar" (feature #812: el logotipo de un patrocinador es obligatorio). */
+  onEliminar?: () => void
+  /** Feature #812: marca la imagen con `*` en vez de "(opcional)". */
+  obligatorio?: boolean
 }
 
 /**
  * Escudo o imagen del login en Ajustes › Identidad (feature #672, mockup
  * `public/Mocks/adjustments/Identidad_Desktop.png`): vista previa a la
  * izquierda y "Cambiar imagen" / "Eliminar" a la derecha. Elegir o eliminar
- * solo cambia la pestaña; se aplica con "Guardar cambios".
+ * solo cambia la pestaña; se aplica con "Guardar cambios". También el
+ * logotipo de un patrocinador (feature #812, `ModalPatrocinador`).
  */
 export default function BloqueImagenClub({
   tipo,
@@ -37,6 +41,7 @@ export default function BloqueImagenClub({
   error,
   onElegir,
   onEliminar,
+  obligatorio = false,
 }: BloqueImagenClubProps) {
   const entrada = useRef<HTMLInputElement>(null)
   const { etiqueta, recomendacion } = CONFIGURACION_IMAGEN[tipo]
@@ -45,7 +50,8 @@ export default function BloqueImagenClub({
   return (
     <div role="group" aria-label={etiqueta} className="flex flex-col gap-2">
       <p className="text-sm font-medium font-body text-ink">
-        {etiqueta} <span className="font-normal text-text-secondary">(opcional)</span>
+        {obligatorio ? `${etiqueta} *` : etiqueta}{' '}
+        {!obligatorio && <span className="font-normal text-text-secondary">(opcional)</span>}
         {pendiente && <span className="ml-2 text-xs font-normal text-text-secondary">· Cambio sin guardar</span>}
       </p>
       <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
@@ -56,7 +62,7 @@ export default function BloqueImagenClub({
               <img
                 src={vistaPrevia}
                 alt={`Vista previa: ${etiqueta.toLowerCase()}`}
-                className={`h-full w-full ${tipo === 'escudo' ? 'object-contain p-2' : 'object-cover'}`}
+                className={`h-full w-full ${tipo === 'login' ? 'object-cover' : 'object-contain p-2'}`}
               />
             ) : (
               <span className="flex flex-col items-center gap-1 text-text-secondary">
@@ -89,15 +95,17 @@ export default function BloqueImagenClub({
               <Upload size={16} aria-hidden="true" />
               {procesando ? 'Procesando…' : vistaPrevia ? 'Cambiar imagen' : 'Subir imagen'}
             </PrimaryButton>
-            <SecondaryButton
-              type="button"
-              disabled={!vistaPrevia || procesando}
-              onClick={onEliminar}
-              className="inline-flex items-center justify-center gap-2 text-sm"
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              Eliminar
-            </SecondaryButton>
+            {onEliminar && (
+              <SecondaryButton
+                type="button"
+                disabled={!vistaPrevia || procesando}
+                onClick={onEliminar}
+                className="inline-flex items-center justify-center gap-2 text-sm"
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                Eliminar
+              </SecondaryButton>
+            )}
           </div>
         </div>
         <p className="text-xs font-body text-text-secondary">

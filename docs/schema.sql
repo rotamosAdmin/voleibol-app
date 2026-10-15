@@ -3343,6 +3343,33 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
 ALTER TABLE "public"."partidos" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."patrocinadores" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "nombre" "text" NOT NULL,
+    "logo_url" "text" NOT NULL,
+    "web" "text" NOT NULL,
+    "descripcion" "text",
+    "direccion" "text",
+    "persona_contacto" "text",
+    "email" "text",
+    "telefono" "text",
+    "destino_logo" "text" DEFAULT 'web'::"text" NOT NULL,
+    "accion_contacto" "text" DEFAULT 'web'::"text" NOT NULL,
+    "activo" boolean DEFAULT true NOT NULL,
+    "orden" integer NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "patrocinadores_accion_con_dato" CHECK (((("accion_contacto" <> 'email'::"text") OR ("email" IS NOT NULL)) AND (("accion_contacto" <> 'telefono'::"text") OR ("telefono" IS NOT NULL)))),
+    CONSTRAINT "patrocinadores_accion_contacto_check" CHECK (("accion_contacto" = ANY (ARRAY['web'::"text", 'email'::"text", 'telefono'::"text", 'ninguna'::"text"]))),
+    CONSTRAINT "patrocinadores_destino_logo_check" CHECK (("destino_logo" = ANY (ARRAY['web'::"text", 'ninguno'::"text"]))),
+    CONSTRAINT "patrocinadores_nombre_no_vacio" CHECK (("btrim"("nombre") <> ''::"text"))
+);
+
+
+ALTER TABLE "public"."patrocinadores" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "persona_id" "uuid" NOT NULL,
@@ -3378,6 +3405,32 @@ CREATE TABLE IF NOT EXISTS "public"."personas" (
 
 
 ALTER TABLE "public"."personas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
+    "id" integer NOT NULL,
+    "name" character varying(255) NOT NULL,
+    "run_on" timestamp without time zone NOT NULL
+);
+
+
+ALTER TABLE "public"."pgmigrations" OWNER TO "postgres";
+
+
+CREATE SEQUENCE IF NOT EXISTS "public"."pgmigrations_id_seq"
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNER TO "postgres";
+
+
+ALTER SEQUENCE "public"."pgmigrations_id_seq" OWNED BY "public"."pgmigrations"."id";
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
@@ -3652,6 +3705,9 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
 ALTER VIEW "public"."web_publica_partidos" OWNER TO "postgres";
 
 
+ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"('"public"."pgmigrations_id_seq"'::"regclass");
+
+
 
 ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
     ADD CONSTRAINT "aceptaciones_textos_legales_pkey" PRIMARY KEY ("id");
@@ -3888,6 +3944,16 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
+ALTER TABLE ONLY "public"."patrocinadores"
+    ADD CONSTRAINT "patrocinadores_orden_unico" UNIQUE ("club_id", "orden") DEFERRABLE INITIALLY DEFERRED;
+
+
+
+ALTER TABLE ONLY "public"."patrocinadores"
+    ADD CONSTRAINT "patrocinadores_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."persona_roles"
     ADD CONSTRAINT "persona_roles_persona_rol_club_unico" UNIQUE ("persona_id", "rol", "club_id");
 
@@ -3900,6 +3966,11 @@ ALTER TABLE ONLY "public"."persona_roles"
 
 ALTER TABLE ONLY "public"."personas"
     ADD CONSTRAINT "personas_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."pgmigrations"
+    ADD CONSTRAINT "pgmigrations_pkey" PRIMARY KEY ("id");
 
 
 
@@ -4700,6 +4771,11 @@ ALTER TABLE ONLY "public"."partidos"
 
 
 
+ALTER TABLE ONLY "public"."patrocinadores"
+    ADD CONSTRAINT "patrocinadores_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
 ALTER TABLE ONLY "public"."persona_roles"
     ADD CONSTRAINT "persona_roles_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -4897,6 +4973,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."pabel
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."partidos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."patrocinadores" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -5103,6 +5183,14 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_destinata
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."patrocinadores" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."pgmigrations" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5357,10 +5445,16 @@ ALTER TABLE "public"."pabellones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."partidos" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."patrocinadores" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."persona_roles" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."personas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."pgmigrations" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."proveedores_competicion" ENABLE ROW LEVEL SECURITY;
@@ -5987,6 +6081,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."partidos" TO "app_voleibol"
 
 
 
+GRANT ALL ON TABLE "public"."patrocinadores" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."patrocinadores" TO "app_voleibol";
+
+
+
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_voleibol";
 
@@ -5994,6 +6093,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_vole
 
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."pgmigrations" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "service_role";
 
 
 

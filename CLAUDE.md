@@ -386,6 +386,14 @@ prop `periodo` de `FiltrosPartidosMovil` (selector de periodo como rótulo
 y navegación bajo la barra, fuera del panel) y `fluido` de
 `SelectorSemanaCuadrante`.
 
+Y, desde la feature #812 (Ajustes › Patrocinadores): `Interruptor`
+(`components/ui/`, `role="switch"`, «Activo» de cada patrocinador; actúa al
+momento) y las props `obligatorio` y `onEliminar` opcional de
+`BloqueImagenClub` (logotipo del patrocinador en `ModalPatrocinador`, tipo
+de imagen `patrocinador` en el bucket `club`); `obtenerPatrocinadores()`
+(`lib/obtenerPatrocinadores.ts`) y `enlaceContactoPatrocinador()`
+(`lib/patrocinadores.ts`) para los puntos de visualización (#813-#815).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

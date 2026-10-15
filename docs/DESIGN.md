@@ -880,10 +880,11 @@ Mockups: `public/Mocks/adjustments/*_Desktop.png`.
 
 `PageHeader` con `Settings` (40px, `text-club`), título "Ajustes" y
 subtítulo "Personaliza la configuración de tu club", sin separador; bajo él,
-las cuatro pestañas del mockup con `SegmentTabs variante="bloque"` + `href`
+las pestañas del mockup con `SegmentTabs variante="bloque"` + `href`
 (una ruta por pestaña): Identidad `Shield`, Apariencia `Palette`, General
-`Settings` y Administrador `User`. Sin "Información": el mockup no la tiene
-(retirada en la feature #672). Como en el mockup: las cuatro seguidas, sin
+`Settings`, Administrador `User` y, desde la feature #812, Patrocinadores
+`Handshake` (la última, mockup `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png`). Sin "Información": el mockup no la tiene
+(retirada en la feature #672). Como en el mockup: todas seguidas, sin
 huecos, sobre un mismo fondo verde claro (`bg-club/5`, radio de 8 px, sin
 borde) de su misma altura; la activa, bloque `bg-club` hasta el borde (no
 píldora), y las demás, icono `text-club` y texto `text-ink`. El título sigue en Oswald
@@ -1021,6 +1022,43 @@ pie tras los datos y el Resumen al final.
   al resto de roles solo les interesa lo que sí pueden hacer. Sin
   privilegios de gestión, "Tu cuenta no gestiona nada del club: consultas
   tu propia información."
+
+### Patrocinadores (feature #812)
+
+Mockup `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png` (el bloque
+«Ideas» de `Visualizacion_Patrocinadores.png` es de las issues #813-#815).
+Panel `rounded-lg border` como las demás pestañas: título «Patrocinadores»
+(Oswald mayúsculas, §3) con el subtítulo del mockup y, a la derecha,
+`PrimaryButton` «Añadir patrocinador» (`Plus`). Debajo, una lista con borde y
+divisores, una fila por patrocinador en su orden: logotipo (`object-contain`,
+caja de 9 rem × 6 rem, sin borde), nombre (Inter semibold `text-ink`),
+descripción (`text-text-secondary`) y las líneas de contacto con icono de
+14 px — `MapPin` dirección, `User` persona de contacto (pedida por la issue,
+no está en el mockup), `Phone`, `Mail`, `Globe` web —; a la derecha,
+`Interruptor` «Activo»/«Inactivo» y dos botones cuadrados de 32 px con
+borde: lápiz (`Pencil`, `text-club`) y `⋮` (`MoreVertical`). En móvil la
+fila se apila (logo, datos, acciones). Sin patrocinadores, `EmptyState`
+con `Handshake`.
+
+* **`⋮`:** menú flotante como el de Temporadas: «Subir» (`ArrowUp`, no en
+  el primero), «Bajar» (`ArrowDown`, no en el último) y «Eliminar»
+  (`Trash2`, `text-danger`), que confirma en un `Modal` con
+  `PrimaryButton tono="peligro"`. El mockup no muestra ningún control de
+  orden: va en el `⋮` para no añadir nada a la fila.
+* **Alta/edición:** `Modal` `ancho="lg"` como `ModalDatosClub`: logotipo
+  (`BloqueImagenClub` con `obligatorio`, sin «Eliminar»), secciones
+  «Patrocinador», «Contacto» y «Enlaces» (dos `select`); obligatorios con
+  `*`, opcionales con «(opcional)». Guarda al momento («Guardar»).
+* Mensaje de guardado (`text-success`) o error (`text-danger`) bajo la
+  cabecera; cada acción actúa al momento, sin «Guardar cambios» de pestaña.
+
+## Interruptor (feature #812)
+
+`components/ui/Interruptor.tsx`: `button role="switch"` con `aria-checked`,
+pista de 36 × 20 px redondeada (`bg-club` encendido, `bg-line` apagado,
+borde del mismo color) con un círculo `bg-surface`, y el texto al lado en
+Inter 14 px `text-ink`. Actúa al momento (no es un campo de formulario que
+se guarde después). `nombreAccesible` cuando hay uno por fila.
 
 ## Temporadas (feature #749)
 

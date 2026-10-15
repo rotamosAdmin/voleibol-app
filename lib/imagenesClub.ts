@@ -4,7 +4,7 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
 import type { ImagenConfiguracion } from './configuracionPortable'
-import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenClub } from './formatoImagenClub'
+import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenAlmacenada, type TipoImagenClub } from './formatoImagenClub'
 
 // Bucket público de las imágenes del club (feature #672): el escudo y la
 // imagen del login se pintan también sin sesión. Solo sube y borra la app,
@@ -29,7 +29,7 @@ export type ImagenProcesada = { contenido: Buffer; tipo: 'image/png' | 'image/jp
  */
 export async function procesarImagenClub(
   archivo: Blob,
-  tipo: TipoImagenClub,
+  tipo: TipoImagenAlmacenada,
   tamanoMaximoKB: number = TAMANO_MAXIMO_REDUCIDA_KB
 ): Promise<{ ok: true; imagen: ImagenProcesada } | { ok: false; error: string }> {
   const etiqueta = CONFIGURACION_IMAGEN[tipo].etiqueta
@@ -49,7 +49,7 @@ export async function procesarImagenClub(
  * de tamaño de entrada: también la usa la exportación de configuración
  * (feature #677) con las imágenes iniciales de `public/`, más grandes.
  */
-export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenClub): Promise<ImagenProcesada | null> {
+export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenAlmacenada): Promise<ImagenProcesada | null> {
   let formato: string | undefined
   try {
     formato = (await sharp(entrada).metadata()).format
@@ -74,7 +74,7 @@ export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenClu
 }
 
 /** Sube la imagen con un nombre nuevo (la URL cambia, así no hay caché vieja) y devuelve su URL pública. */
-export async function subirImagenClub(imagen: ImagenProcesada, tipo: TipoImagenClub): Promise<string | null> {
+export async function subirImagenClub(imagen: ImagenProcesada, tipo: TipoImagenAlmacenada): Promise<string | null> {
   const ruta = `${tipo}-${randomUUID()}.${imagen.extension}`
   const almacen = crearClienteSupabaseAdmin().storage.from(BUCKET_IMAGENES_CLUB)
   const { error } = await almacen.upload(ruta, imagen.contenido, { contentType: imagen.tipo, cacheControl: '31536000' })

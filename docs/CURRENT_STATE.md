@@ -2462,9 +2462,10 @@ Incluye:
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
 #669); Identidad (feature #672), Apariencia (feature #673), General
-(feature #674) y Administrador (feature #675) implementadas.
+(feature #674), Administrador (feature #675) y Patrocinadores (feature
+#812) implementadas.
 
-- `/admin/ajustes/{identidad,apariencia,general,administrador}` (sin
+- `/admin/ajustes/{identidad,apariencia,general,administrador,patrocinadores}` (sin
   Información, que el mockup no tiene — retirada en la feature #672),
   una ruta por pestaña (enlaces directos y "atrás" del navegador);
   `/admin/ajustes` abre Identidad.
@@ -2568,6 +2569,24 @@ Incluye:
   derecha, con lo que puede y no puede hacer (de `PERMISOS_POR_ROL`). Sin
   cambiar roles, altas ni bajas (siguen en Personas). La cuenta propia
   usa las mismas piezas y acciones que "Mi cuenta" (feature #723).
+- **Patrocinadores (feature #812):** lista de los patrocinadores del club
+  en su orden — logotipo, nombre, descripción, dirección, persona de
+  contacto, teléfono, email y web —, con «Activo» (interruptor que actúa al
+  momento: desactivado se conserva pero no se muestra), lápiz y `⋮`
+  («Subir», «Bajar» y «Eliminar», este con confirmación; borra también el
+  logotipo). «Añadir patrocinador» y el lápiz abren un `Modal`: logotipo,
+  nombre y web obligatorios (marcados con `*`); descripción, dirección,
+  persona de contacto, email y teléfono opcionales; «Al pulsar el
+  logotipo» (abrir la web o nada) y «Acción de contacto» (web, email,
+  teléfono o ninguna, solo hacia un dato rellenado). Se valida nombre,
+  web, email y teléfono en el formulario y otra vez en el servidor; cada
+  acción guarda al momento y muestra su mensaje de guardado o error. El
+  logotipo usa el mismo mecanismo que el escudo (PNG/JPG/WEBP reducido en
+  el navegador, revalidado con `sharp`, PNG de 512 px en el bucket `club`).
+  Todavía no se muestran en ningún sitio: el login, la cabecera y el
+  footer son las issues #813-#815, que leerán `obtenerPatrocinadores({
+  soloActivos: true })` (lista vacía sin activos: nada que pintar). No
+  entran en «Exportar/Importar configuración».
 - Código en `app/admin/ajustes/`.
 
 ## Mi cuenta (feature #723)
