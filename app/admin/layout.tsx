@@ -3,6 +3,7 @@ import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellips
 import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
+import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
 import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -99,6 +100,12 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       acciones={
         <Suspense fallback={null}>
           <PatrocinadoresCabecera />
+        </Suspense>
+      }
+      // Feature #815: franja de patrocinadores al final del contenido, sin que este espere a la consulta.
+      patrocinadores={
+        <Suspense fallback={null}>
+          <PatrocinadoresPie />
         </Suspense>
       }
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}

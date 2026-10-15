@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { agruparPatrocinadores, type PatrocinadorVisible } from '@/lib/patrocinadores'
 
-/** Logotipos a la vez como máximo (escritorio, si el ancho lo permite). */
-export const MAXIMO_VISIBLES = 4
-/** Máximo por debajo de `sm`: la referencia de la issue #813 para móvil. */
-export const MAXIMO_VISIBLES_MOVIL = 2
-/** Ancho mínimo legible de un logotipo, hueco incluido. */
-const ANCHO_MINIMO_LOGO_PX = 80
+/**
+ * Medidas de cada variante. `login` (feature #813): hasta 4 a la vez — 2 por
+ * debajo de `sm` —, 80 px mínimo por logotipo y 56 px de alto (80 px desde
+ * `sm`). `pie` (feature #815, franja al final de las pantallas de la app):
+ * más bajos y más a la vez — hasta 8, 3 por debajo de `sm`, 96 px mínimo —,
+ * 40 px de alto (48 px desde `sm`) y 32 px con poca altura de pantalla.
+ */
+export const VARIANTES_CARRUSEL = {
+  login: { maximo: 4, maximoMovil: 2, anchoMinimoPx: 80, alto: 'h-14 sm:h-20' },
+  pie: { maximo: 8, maximoMovil: 3, anchoMinimoPx: 96, alto: 'h-10 sm:h-12 [@media(max-height:500px)]:h-8' },
+} as const
 /** Recorrido horizontal mínimo de un dedo para que cuente como deslizar. */
 export const DESLIZAMIENTO_MINIMO_PX = 40
 /** Tiempo que se ve cada grupo antes de pasar al siguiente. */
@@ -18,15 +23,19 @@ function coincide(consulta: string): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(consulta).matches
 }
 
+export type VarianteCarrusel = keyof typeof VARIANTES_CARRUSEL
+
 type CarruselPatrocinadoresProps = {
   patrocinadores: PatrocinadorVisible[]
+  /** `login` por defecto; `pie` en la franja de `PatrocinadoresPie` (feature #815). */
+  variante?: VarianteCarrusel
 }
 
 /**
- * Logotipos de los patrocinadores activos (feature #813, login; pensado
- * también para el footer de la #815). Cuántos se ven a la vez depende del
- * ancho real del contenedor (`ResizeObserver`), hasta 4 — 2 por debajo de
- * `sm` —. Si caben todos, fila estática; si no, carrusel por grupos que
+ * Logotipos de los patrocinadores activos (feature #813, login; desde la
+ * #815, también la franja del pie con `variante="pie"`). Cuántos se ven a
+ * la vez depende del ancho real del contenedor (`ResizeObserver`), hasta el
+ * máximo de la variante (`VARIANTES_CARRUSEL`). Si caben todos, fila estática; si no, carrusel por grupos que
  * pasa de grupo cada `INTERVALO_CARRUSEL_MS` con un deslizamiento
  * horizontal dentro de una caja `overflow-hidden` (no desplaza la página).
  *
@@ -42,9 +51,10 @@ type CarruselPatrocinadoresProps = {
  * Cada logotipo enlaza a la web del patrocinador en una pestaña nueva
  * (`rel="noopener noreferrer"`) salvo con «Al pulsar el logotipo: Nada».
  */
-export default function CarruselPatrocinadores({ patrocinadores }: CarruselPatrocinadoresProps) {
+export default function CarruselPatrocinadores({ patrocinadores, variante = 'login' }: CarruselPatrocinadoresProps) {
+  const { maximo, maximoMovil, anchoMinimoPx, alto } = VARIANTES_CARRUSEL[variante]
   const ref = useRef<HTMLDivElement>(null)
-  const [capacidad, setCapacidad] = useState(MAXIMO_VISIBLES)
+  const [capacidad, setCapacidad] = useState<number>(maximo)
   const [indice, setIndice] = useState(0)
   const [pausado, setPausado] = useState(false)
   const [detenido, setDetenido] = useState(false)
@@ -59,15 +69,15 @@ export default function CarruselPatrocinadores({ patrocinadores }: CarruselPatro
 
     function medir() {
       if (!el || el.clientWidth === 0) return
-      const maximo = coincide('(min-width: 640px)') ? MAXIMO_VISIBLES : MAXIMO_VISIBLES_MOVIL
-      setCapacidad(Math.max(1, Math.min(maximo, Math.floor(el.clientWidth / ANCHO_MINIMO_LOGO_PX))))
+      const tope = coincide('(min-width: 640px)') ? maximo : maximoMovil
+      setCapacidad(Math.max(1, Math.min(tope, Math.floor(el.clientWidth / anchoMinimoPx))))
     }
 
     medir()
     const ro = new ResizeObserver(medir)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [maximo, maximoMovil, anchoMinimoPx])
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -158,7 +168,7 @@ export default function CarruselPatrocinadores({ patrocinadores }: CarruselPatro
               className="flex w-full shrink-0 items-center justify-center"
             >
               {grupo.map((p) => (
-                <Logo key={p.id} patrocinador={p} capacidad={capacidad} />
+                <Logo key={p.id} patrocinador={p} capacidad={capacidad} alto={alto} />
               ))}
             </div>
           ))}
@@ -188,14 +198,14 @@ export default function CarruselPatrocinadores({ patrocinadores }: CarruselPatro
   )
 }
 
-function Logo({ patrocinador, capacidad }: { patrocinador: PatrocinadorVisible; capacidad: number }) {
+function Logo({ patrocinador, capacidad, alto }: { patrocinador: PatrocinadorVisible; capacidad: number; alto: string }) {
   const { nombre, logoUrl, web, destinoLogo } = patrocinador
   const imagen = (
     // eslint-disable-next-line @next/next/no-img-element -- logotipo guardado en Storage
     <img src={logoUrl} alt={nombre} className="max-h-full max-w-full object-contain" />
   )
   return (
-    <div className="flex h-14 shrink-0 items-center justify-center px-1 sm:h-20" style={{ width: `${100 / capacidad}%` }}>
+    <div className={`flex shrink-0 items-center justify-center px-1 ${alto}`} style={{ width: `${100 / capacidad}%` }}>
       {destinoLogo === 'web' ? (
         <a href={web} target="_blank" rel="noopener noreferrer" className="flex h-full max-w-full items-center justify-center">
           {imagen}

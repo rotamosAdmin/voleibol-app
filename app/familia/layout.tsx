@@ -3,6 +3,7 @@ import { Home, CalendarDays, Send } from 'lucide-react'
 import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
+import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
 import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
@@ -52,6 +53,12 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       acciones={
         <Suspense fallback={null}>
           <PatrocinadoresCabecera />
+        </Suspense>
+      }
+      // Feature #815: franja de patrocinadores al final del contenido, sin que este espere a la consulta.
+      patrocinadores={
+        <Suspense fallback={null}>
+          <PatrocinadoresPie />
         </Suspense>
       }
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}

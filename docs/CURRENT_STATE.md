@@ -2595,11 +2595,9 @@ Incluye:
   logotipo usa el mismo mecanismo que el escudo (PNG/JPG/WEBP reducido en
   el navegador, revalidado con `sharp`, PNG de 512 px en el bucket `club`).
   Los activos se muestran en el login (feature #813, ver Autenticación) y
-  en la cabecera (feature #814, ver «Patrocinadores en la cabecera» en Mi cuenta); el footer es la issue
-  #815, que leerá `obtenerPatrocinadores({ soloActivos: true })` (lista
-  vacía sin activos: nada que pintar) y puede reutilizar
-  `CarruselPatrocinadores`. No entran en «Exportar/Importar
-  configuración».
+  en la cabecera (feature #814, ver «Patrocinadores en la cabecera» en Mi cuenta)
+  y en el pie (feature #815, ver «Patrocinadores en el pie» en Mi cuenta).
+  No entran en «Exportar/Importar configuración».
 - Código en `app/admin/ajustes/`.
 
 ## Mi cuenta (feature #723)
@@ -2626,6 +2624,20 @@ Incluye:
   la cabecera); los cambios de Ajustes › Patrocinadores se ven al navegar.
   Código en `components/patrocinadores/` (`PatrocinadoresCabecera`,
   `BotonPatrocinadores`, `LineasContactoPatrocinador`).
+- **Patrocinadores en el pie** (feature #815): en las cuatro áreas, al
+  final del contenido de todas las pantallas (antes del enlace de
+  privacidad, donde lo hay) y separada por una línea, una franja con los
+  logotipos de los patrocinadores activos en su orden, enlazados a su web
+  en una pestaña nueva salvo «Al pulsar el logotipo: Nada». Logotipos más
+  pequeños que en el login (40 px de alto en móvil, 48 px en escritorio y
+  32 px con poca altura de pantalla); hasta 8 a la vez en escritorio y 3 en
+  móvil, menos si el ancho no da; si no caben todos, el mismo carrusel por
+  grupos del login (5 s, puntos, pausa con ratón/foco, deslizar con el dedo,
+  quieto con «reducir animaciones»). Va en el flujo de la página, no flota:
+  en móvil queda por encima de la barra de navegación inferior. Sin
+  patrocinadores activos, o si fallan al cargarse, no aparece ni la línea
+  (se carga aparte, sin retrasar el contenido). Código en
+  `components/patrocinadores/PatrocinadoresPie.tsx`.
 - **"Más"** de Admin y Entrenador: fila "Mi cuenta".
 - **Pantalla** (`/admin/cuenta`, `/entrenador/cuenta`, `/deportista/cuenta`,
   `/familia/cuenta`, cada una en el layout de su área): lo mismo que la
