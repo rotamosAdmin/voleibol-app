@@ -27,10 +27,11 @@ if (slugs.length === 0) {
 
 /**
  * Lo que escribe `generarDatos.ts` en la carpeta de un club (datos, escudos
- * e iconos — feature #810, `FICHERO_*_WEB_PUBLICA` de
+ * e iconos — feature #810 —, logotipos de patrocinadores — bugfix #823 —;
+ * `FICHERO_*_WEB_PUBLICA` y `CARPETA_PATROCINADORES_WEB_PUBLICA` de
  * lib/webPublica/formato.ts): el empaquetado no lo toca.
  */
-const DATOS_DEL_CLUB = new Set(['datos.json', 'escudos', 'escudo-club.png', 'favicon.png', 'apple-touch-icon.png'])
+const DATOS_DEL_CLUB = new Set(['datos.json', 'escudos', 'escudo-club.png', 'favicon.png', 'apple-touch-icon.png', 'patrocinadores'])
 
 await mkdir(salida, { recursive: true })
 

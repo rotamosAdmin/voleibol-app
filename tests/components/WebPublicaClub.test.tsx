@@ -212,3 +212,48 @@ describe('WebPublicaClub', () => {
     expect(fetch).toHaveBeenCalledWith('../datos.json', { cache: 'no-cache' })
   })
 })
+
+// Bugfix #823: la franja de patrocinadores del pie de la app (#815), también
+// en la web pública, con los logotipos copiados a la carpeta del club.
+describe('WebPublicaClub · patrocinadores (bugfix #823)', () => {
+  const PATROCINADORES: NonNullable<DatosWebPublica['patrocinadores']> = [
+    { id: 'pa', nombre: 'Patrocinador A', logoUrl: 'patrocinadores/pa.png', web: 'https://a.es', destinoLogo: 'web' },
+    { id: 'pb', nombre: 'Patrocinador B', logoUrl: 'patrocinadores/pb.png', web: 'https://b.es', destinoLogo: 'ninguno' },
+  ]
+
+  beforeEach(() => {
+    window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+  })
+
+  it('pinta la franja antes de "Actualizado el …", con los logotipos de la carpeta del club, y sin botón de contacto', async () => {
+    servir({ json: async () => ({ ...DATOS, patrocinadores: PATROCINADORES }) })
+    window.history.replaceState(null, '', `/${SLUG}/clasificacion/`)
+    render(<WebPublicaClub slug={SLUG} pagina="clasificacion" />)
+
+    const franja = await screen.findByRole('region', { name: 'Patrocinadores' })
+    expect(within(franja).getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
+      '../patrocinadores/pa.png',
+      '../patrocinadores/pb.png',
+    ])
+    expect(within(franja).getByRole('link', { name: /Patrocinador A/ })).toHaveAttribute('href', 'https://a.es')
+    expect(within(franja).queryByRole('link', { name: /Patrocinador B/ })).not.toBeInTheDocument()
+    const actualizado = screen.getByText(/Actualizado el/)
+    expect(franja.compareDocumentPosition(actualizado) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Solo la franja: la modal de contacto de la cabecera (#814) no se publica.
+    expect(screen.queryByRole('button', { name: /Patrocinadores/ })).not.toBeInTheDocument()
+  })
+
+  it('sin patrocinadores, o con un datos.json anterior que no los trae, no hay franja', async () => {
+    servir({ json: async () => ({ ...DATOS, patrocinadores: [] }) })
+    const { unmount } = render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+    await screen.findByText(/Actualizado el/)
+    expect(screen.queryByRole('region', { name: 'Patrocinadores' })).not.toBeInTheDocument()
+    unmount()
+
+    servir({})
+    render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+    await screen.findByText(/Actualizado el/)
+    expect(screen.queryByRole('region', { name: 'Patrocinadores' })).not.toBeInTheDocument()
+  })
+})

@@ -2,6 +2,7 @@ import type { ClientBase } from 'pg'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { mapearPartidoCalendario, type FilaPartidoCalendario } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { paletaDesdeBD } from '@/lib/paletaClub'
+import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
@@ -15,6 +16,7 @@ type FilaClub = {
   escudo_url: string | null
   paleta: unknown
   temporada_nombre: string | null
+  patrocinadores_orden_aleatorio: boolean
 }
 
 type FilaPartidoPublico = FilaPartidoCalendario & {
@@ -50,6 +52,12 @@ export type ResultadoDatosWebPublica = {
   datos: DatosWebPublica
   /** `clubes.escudo_url` tal cual (`/escudo.png` o una URL del bucket `club`): el script lo descarga y fija `datos.club.escudoUrl`. */
   escudoClubOrigen: string | null
+  /**
+   * Patrocinadores activos en su orden (bugfix #823) con `logoUrl` tal cual
+   * (URL del bucket `club`): el script copia cada logotipo y rellena
+   * `datos.patrocinadores` solo con los que pudo copiar.
+   */
+  patrocinadoresOrigen: PatrocinadorVisible[]
 }
 
 /**
@@ -67,7 +75,7 @@ export async function obtenerDatosWebPublica(
   ahora: Date = new Date()
 ): Promise<ResultadoDatosWebPublica> {
   const { rows: clubes } = await client.query<FilaClub>(
-    `select id, nombre, nombre_corto, escudo_url, paleta, temporada_nombre
+    `select id, nombre, nombre_corto, escudo_url, paleta, temporada_nombre, patrocinadores_orden_aleatorio
        from web_publica_club
       where $1::uuid is null or id = $1::uuid`,
     [clubId]
@@ -87,6 +95,13 @@ export async function obtenerDatosWebPublica(
   )
   const { rows: filasClasificacion } = await client.query<FilaClasificacionPublica>(
     'select * from web_publica_clasificaciones where club_id = $1 order by competicion_id, posicion',
+    [club.id]
+  )
+  const { rows: patrocinadoresOrigen } = await client.query<PatrocinadorVisible>(
+    `select id, nombre, logo_url as "logoUrl", web, destino_logo as "destinoLogo"
+       from web_publica_patrocinadores
+      where club_id = $1
+      order by orden, nombre`,
     [club.id]
   )
 
@@ -154,6 +169,7 @@ export async function obtenerDatosWebPublica(
         nombreCorto: club.nombre_corto,
         escudoUrl: null,
         paleta: club.paleta === null ? null : paletaDesdeBD(club.paleta),
+        patrocinadoresOrdenAleatorio: club.patrocinadores_orden_aleatorio,
       },
       temporadaNombre: club.temporada_nombre,
       equipos: [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
@@ -166,8 +182,10 @@ export async function obtenerDatosWebPublica(
           partidos.filter((p) => p.resultadoManual && p.competicionId === c.competicionId)
         ),
       })),
+      patrocinadores: [],
     },
     escudoClubOrigen: club.escudo_url,
+    patrocinadoresOrigen,
   }
 }
 

@@ -320,7 +320,9 @@ GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
 - **Datos** (`npm run datos:web-publica -- <salida>`,
   `scripts/web-publica/generarDatos.ts`, menos de 1 minuto): por cada club,
   `<slug>/datos.json` y los escudos (`<slug>/escudos/*.png`,
-  `<slug>/escudo-club.png`), leídos de las vistas `web_publica_*`. Los
+  `<slug>/escudo-club.png`) y los logotipos de los patrocinadores activos
+  (`<slug>/patrocinadores/<id>.png`, bugfix #823, copiados del bucket `club`
+  en cada ejecución), leídos de las vistas `web_publica_*`. Los
   escudos de equipos y rivales salen del bucket `escudos` de la app
   (`web_publica_escudos`, techdebt #738), nunca de la federación, y solo se
   copian los que no estén ya en la web publicada. Se

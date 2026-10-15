@@ -1,6 +1,7 @@
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { PaletaClub } from '@/lib/paletaClub'
+import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 
 /**
  * Versión del formato de `datos.json` de la web pública (feature #728).
@@ -26,6 +27,13 @@ export const FICHERO_ESCUDO_CLUB_WEB_PUBLICA = 'escudo-club.png'
 export const FICHERO_FAVICON_WEB_PUBLICA = 'favicon.png'
 export const FICHERO_ICONO_APPLE_WEB_PUBLICA = 'apple-touch-icon.png'
 
+/**
+ * Carpeta de los logotipos de los patrocinadores en la carpeta del club
+ * (bugfix #823): `patrocinadores/<id>.png`, copiados del bucket `club` por el
+ * script de datos, como el escudo.
+ */
+export const CARPETA_PATROCINADORES_WEB_PUBLICA = 'patrocinadores'
+
 export type DatosWebPublica = {
   version: typeof VERSION_FORMATO_WEB_PUBLICA
   /** Momento de la generación (ISO, UTC): "Actualizado el …". */
@@ -37,6 +45,11 @@ export type DatosWebPublica = {
     escudoUrl: string | null
     /** `clubes.paleta` ya completada (`paletaDesdeBD`, Ajustes › Apariencia); `null` si el club no la personalizó: mandan los colores de `@theme`. */
     paleta: PaletaClub | null
+    /**
+     * «Orden aleatorio» de Ajustes › Patrocinadores (#819): la página baraja
+     * `patrocinadores` en cada carga. Opcional, como `patrocinadores`.
+     */
+    patrocinadoresOrdenAleatorio?: boolean
   }
   temporadaNombre: string | null
   /** Equipos de la temporada activa, por nombre. */
@@ -44,6 +57,13 @@ export type DatosWebPublica = {
   /** Partidos de la temporada activa, sin datos de personas (`entrenadorId`/`entrenadorNombre` siempre `null`). */
   partidos: PartidoAdmin[]
   clasificaciones: ClasificacionDeEquipo[]
+  /**
+   * Patrocinadores activos en su orden, para la franja del pie (bugfix #823;
+   * solo la franja, sin contacto). `logoUrl`, relativo a la carpeta del club
+   * (`CARPETA_PATROCINADORES_WEB_PUBLICA`). Opcional: un `datos.json` de antes
+   * no lo trae y la página no pinta la franja, sin subir la versión.
+   */
+  patrocinadores?: PatrocinadorVisible[]
 }
 
 /** `datos` es un `DatosWebPublica` de esta versión (lo justo para no romper la página con un fichero de otra versión o a medias). */
