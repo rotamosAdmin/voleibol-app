@@ -7,6 +7,12 @@
 
 export type TipoImagenClub = 'escudo' | 'login'
 
+/**
+ * Toda imagen que la app guarda en el bucket `club`: las de Identidad y el
+ * logotipo de cada patrocinador (feature #812, Ajustes › Patrocinadores).
+ */
+export type TipoImagenAlmacenada = TipoImagenClub | 'patrocinador'
+
 export const FORMATOS_IMAGEN_CLUB = ['image/png', 'image/jpeg', 'image/webp']
 export const FORMATOS_IMAGEN_CLUB_ETIQUETA = 'PNG, JPG o WEBP'
 
@@ -21,13 +27,16 @@ export const TAMANO_MAXIMO_ORIGINAL_MB = 10
 export const TAMANO_MAXIMO_REDUCIDA_KB = 450
 
 export const CONFIGURACION_IMAGEN: Record<
-  TipoImagenClub,
+  TipoImagenAlmacenada,
   { etiqueta: string; ladoMaximo: number; formatoSalida: 'image/png' | 'image/jpeg'; recomendacion: string }
 > = {
   // PNG: conserva la transparencia del escudo (círculo blanco de la
   // cabecera, favicon).
   escudo: { etiqueta: 'Escudo del club', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px' },
   login: { etiqueta: 'Imagen login', ladoMaximo: 1600, formatoSalida: 'image/jpeg', recomendacion: 'Recomendado 1600 × 1200 px' },
+  // PNG por la transparencia: el logotipo se pinta sobre fondos distintos
+  // (login, cabecera, footer).
+  patrocinador: { etiqueta: 'Logotipo', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px, fondo transparente' },
 }
 
 /** Motivo por el que el archivo elegido no se admite, o null si es válido. */

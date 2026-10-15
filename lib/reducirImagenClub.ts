@@ -1,4 +1,4 @@
-import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenClub } from './formatoImagenClub'
+import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenAlmacenada } from './formatoImagenClub'
 
 /**
  * Reduce en el navegador la imagen que elige el admin en Ajustes ›
@@ -9,7 +9,7 @@ import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenClub } 
  */
 export async function reducirImagenClub(
   archivo: File,
-  tipo: TipoImagenClub
+  tipo: TipoImagenAlmacenada
 ): Promise<{ ok: true; imagen: Blob } | { ok: false; error: string }> {
   let mapa: ImageBitmap
   try {

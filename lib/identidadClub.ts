@@ -130,6 +130,11 @@ const RE_USUARIO_RED = /^[A-Za-z0-9._-]+$/
 // espacios), sin reformatear un número legítimo.
 const RE_TELEFONO = /^\+?[0-9][0-9 ().-]*[0-9]$/
 
+/** Misma comprobación que el teléfono del club; la usan también los patrocinadores (feature #812). */
+export function esTelefonoValido(telefono: string): boolean {
+  return RE_TELEFONO.test(telefono)
+}
+
 /** Texto recortado con los espacios internos compactados, o `null` si queda vacío. */
 function texto(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
@@ -150,7 +155,8 @@ function parrafo(valor: unknown): string | null {
   return limpio === '' ? null : limpio
 }
 
-function normalizarWeb(valor: string): string {
+/** Añade `https://` si falta (también los patrocinadores, feature #812). */
+export function normalizarWeb(valor: string): string {
   return /^https?:\/\//i.test(valor) ? valor : `https://${valor}`
 }
 
@@ -239,7 +245,7 @@ function esFechaValida(valor: string): boolean {
   return !Number.isNaN(fecha.getTime()) && fecha.toISOString().slice(0, 10) === valor
 }
 
-function esUrlWeb(valor: string): boolean {
+export function esUrlWeb(valor: string): boolean {
   try {
     const url = new URL(valor)
     return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.includes('.')

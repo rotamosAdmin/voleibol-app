@@ -346,6 +346,25 @@ Que la política de conservación describa exactamente lo que hace la app
 
 ## Prioridad baja
 
+### Incluir los patrocinadores en «Exportar/Importar configuración»
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+«Exportar configuración» (feature #677) e «Importar configuración» (issue #725) solo llevan Identidad, Apariencia y General. Los patrocinadores de Ajustes › Patrocinadores (feature #812) no viajan: en otra instalación hay que darlos de alta a mano. Añadirlos al JSON portable (datos, orden, activo y logotipo como `data:` URI, igual que el escudo).
+
+**Archivos afectados**
+
+- lib/configuracionPortable.ts, lib/importarConfiguracion.ts
+- app/admin/ajustes/identidad/actions.ts, app/api/club/importar-configuracion/route.ts
+
+**Impacto**
+
+Ahorra volver a cargar los patrocinadores al montar otra instalación. Riesgo: el tamaño del fichero con varios logotipos.
+
+---
+
 ### Avisar por email al director técnico y al responsable de material de las operaciones de su área
 
 **Prioridad:** Baja
