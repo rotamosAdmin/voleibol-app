@@ -1,7 +1,7 @@
 import { connection } from 'next/server'
 import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
-import CarruselPatrocinadores from './CarruselPatrocinadores'
+import FranjaPatrocinadores from './FranjaPatrocinadores'
 
 /**
  * Franja de patrocinadores al final de las pantallas de Admin, Entrenador,
@@ -11,9 +11,9 @@ import CarruselPatrocinadores from './CarruselPatrocinadores'
  * `<Suspense fallback={null}>`, para que el contenido no espere a esta
  * consulta. Va en el flujo de la página, no flota.
  *
- * La línea que la separa del contenido es parte de este componente: sin
- * patrocinadores activos, o si fallan al cargarse (se registra), no pinta
- * nada y no queda una franja vacía. Al navegador solo le llega lo necesario
+ * La franja la pinta `FranjaPatrocinadores` (también en la web pública,
+ * bugfix #823): sin patrocinadores activos, o si fallan al cargarse (se
+ * registra), no pinta nada y no queda una franja vacía. Al navegador solo le llega lo necesario
  * para el logotipo, no el contacto.
  */
 export default async function PatrocinadoresPie() {
@@ -29,9 +29,5 @@ export default async function PatrocinadoresPie() {
     return null
   }
   if (patrocinadores.length === 0) return null
-  return (
-    <div className="mt-10 border-t border-line pt-4">
-      <CarruselPatrocinadores patrocinadores={patrocinadores} variante="pie" />
-    </div>
-  )
+  return <FranjaPatrocinadores patrocinadores={patrocinadores} />
 }

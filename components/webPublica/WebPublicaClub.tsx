@@ -5,11 +5,14 @@ import { CloudOff, RefreshCw, Users } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
 import ListaClasificaciones from '@/components/competiciones/ListaClasificaciones'
+import FranjaPatrocinadores from '@/components/patrocinadores/FranjaPatrocinadores'
 import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { cssPaleta } from '@/lib/paletaClub'
 import { prefijoWebPublica } from '@/lib/competiciones/urlEscudo'
+import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 import { FICHERO_DATOS_WEB_PUBLICA, esDatosWebPublicaValidos, type DatosWebPublica } from '@/lib/webPublica/formato'
+import { patrocinadoresWebPublica } from '@/lib/webPublica/patrocinadoresWebPublica'
 import { guardarSeleccionEquipos, idsVisibles, leerSeleccionEquipos, type SeleccionEquipos } from '@/lib/webPublica/seleccionEquipos'
 import ModalElegirEquipos from './ModalElegirEquipos'
 import PartidosWebPublica from './PartidosWebPublica'
@@ -26,7 +29,8 @@ type Estado =
   | { tipo: 'error' }
   /** `datos.json` de otra versión del formato (estructura y datos se publican por separado). */
   | { tipo: 'desactualizado' }
-  | { tipo: 'listo'; datos: DatosWebPublica }
+  /** `patrocinadores`: los de `datos`, ya barajados si el club eligió «Orden aleatorio». */
+  | { tipo: 'listo'; datos: DatosWebPublica; patrocinadores: PatrocinadorVisible[] }
 
 const FORMATO_ACTUALIZADO = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'Europe/Madrid',
@@ -72,7 +76,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
         const guardada = leerSeleccionEquipos(slug, datos.equipos.map((e) => e.id))
         setSeleccion(guardada)
         setEligiendo(!guardada)
-        setEstado({ tipo: 'listo', datos })
+        setEstado({ tipo: 'listo', datos, patrocinadores: patrocinadoresWebPublica(datos, prefijoWebPublica()) })
         document.title = `${datos.club.nombre} · Partidos`
       })
       .catch(() => {
@@ -111,7 +115,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
     )
   }
 
-  const { datos } = estado
+  const { datos, patrocinadores } = estado
   const visibles = new Set(idsVisibles(seleccion, datos.equipos.map((e) => e.id)))
   const equipos = datos.equipos.filter((e) => visibles.has(e.id))
   const partidos = datos.partidos.filter((p) => visibles.has(p.equipoId))
@@ -143,6 +147,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
             <span className="hidden sm:inline">Cambiar equipos</span>
           </button>
         }
+        patrocinadores={<FranjaPatrocinadores patrocinadores={patrocinadores} />}
         pie={
           <div className="flex flex-col items-center gap-2">
             <p className="font-body text-xs text-text-secondary">{textoActualizado(datos.generadoEn)}</p>

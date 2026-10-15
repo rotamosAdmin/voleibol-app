@@ -1552,6 +1552,12 @@ y antes del `pie` de privacidad: `mt-10`, línea `border-t border-line` y
 móvil, el `pb-24` de `<main>` la deja por encima del `BottomNav`. Sin
 patrocinadores activos no pinta nada, tampoco la línea.
 
+La franja es `FranjaPatrocinadores` (línea + carrusel), extraída de
+`PatrocinadoresPie` en el bugfix #823 y reutilizada tal cual en la web
+pública, en la misma posición (antes de "Actualizado el …" y el logo de
+Rotamos). La web pública solo tiene la franja: ni el botón de la cabecera
+ni su modal de contacto.
+
 Es `CarruselPatrocinadores` con `variante="pie"` (§"Patrocinadores en el
 login" para el comportamiento, que es el mismo): logotipos de 40 px de alto
 (48 px desde `sm`, 32 px con `max-height: 500px` — móvil en horizontal),

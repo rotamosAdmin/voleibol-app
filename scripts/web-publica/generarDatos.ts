@@ -11,7 +11,10 @@
  *     cambia;
  *   - `escudo-club.png`, el escudo de Ajustes › Identidad, y con él el
  *     favicon (`favicon.png`) y el icono de Apple (`apple-touch-icon.png`)
- *     de la web (feature #810).
+ *     de la web (feature #810);
+ *   - `patrocinadores/<id>.png`, los logotipos de los patrocinadores activos
+ *     (bugfix #823), copiados del bucket `club` en cada generación (un
+ *     logotipo editado conserva el id) y sin los que ya no salen.
  *
  * Uso: `npm run datos:web-publica -- <salida>` (por defecto
  * `dist-web-publica`). Sin compilar la app: es lo que ejecuta cada
@@ -23,8 +26,8 @@
  * (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`); en GitHub
  * Actions, la del rol `web_publica`.
  *
- * Un escudo que no se puede descargar no para nada (la web pinta `Shield`);
- * un fallo de base de datos sí: sale con error y el workflow no publica.
+ * Un escudo que no se puede descargar no para nada (la web pinta `Shield`),
+ * ni un logotipo (ese patrocinador no sale en la franja); un fallo de base de datos sí: sale con error y el workflow no publica.
  */
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -33,6 +36,7 @@ import { normalizarEscudo } from '@/lib/competiciones/normalizarEscudo'
 import { nombreFicheroEscudo } from '@/lib/competiciones/urlEscudo'
 import { iconoClub, LADO_FAVICON, LADO_ICONO_APPLE } from '@/lib/iconoClub'
 import {
+  CARPETA_PATROCINADORES_WEB_PUBLICA,
   FICHERO_DATOS_WEB_PUBLICA,
   FICHERO_ESCUDO_CLUB_WEB_PUBLICA,
   FICHERO_FAVICON_WEB_PUBLICA,
@@ -44,6 +48,7 @@ import {
   obtenerDatosWebPublica,
   type EscudoGuardadoWebPublica,
 } from '@/lib/webPublica/obtenerDatosWebPublica'
+import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 
 type ClubWebPublica = { slug: string; databaseUrl: string; clubId?: string }
 
@@ -59,8 +64,12 @@ function leerClubes(): ClubWebPublica[] {
   })
 }
 
-/** `clubes.escudo_url`: un fichero de `public/` (`/escudo.png`, valor inicial) o la URL pública del bucket `club`. */
-async function leerEscudoClub(origen: string): Promise<Buffer | null> {
+/**
+ * `clubes.escudo_url`: un fichero de `public/` (`/escudo.png`, valor inicial)
+ * o la URL pública del bucket `club`. También `patrocinadores.logo_url`
+ * (siempre del bucket).
+ */
+async function leerImagenClub(origen: string): Promise<Buffer | null> {
   if (/^\/[\w.-]+$/.test(origen)) return readFile(path.join(process.cwd(), 'public', origen)).catch(() => null)
   if (!/^https:\/\//.test(origen)) return null
   const respuesta = await fetch(origen)
@@ -83,7 +92,7 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
   } finally {
     await cliente.end()
   }
-  const { datos, escudoClubOrigen } = resultado
+  const { datos, escudoClubOrigen, patrocinadoresOrigen } = resultado
 
   const carpeta = path.join(salida, club.slug)
   const carpetaEscudos = path.join(carpeta, 'escudos')
@@ -121,7 +130,7 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
   for (const { fichero } of iconos) await rm(path.join(carpeta, fichero), { force: true })
   if (escudoClubOrigen) {
     try {
-      const contenido = await leerEscudoClub(escudoClubOrigen)
+      const contenido = await leerImagenClub(escudoClubOrigen)
       if (contenido) {
         await writeFile(ficheroEscudoClub, await normalizarEscudo(contenido))
         for (const { fichero, lado } of iconos) await writeFile(path.join(carpeta, fichero), await iconoClub(contenido, lado))
@@ -132,10 +141,30 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
     }
   }
 
+  // Bugfix #823: la franja de patrocinadores, con sus logotipos en la propia
+  // web (como el escudo), sin depender del bucket al visitarla.
+  const carpetaPatrocinadores = path.join(carpeta, CARPETA_PATROCINADORES_WEB_PUBLICA)
+  await rm(carpetaPatrocinadores, { recursive: true, force: true })
+  if (patrocinadoresOrigen.length > 0) await mkdir(carpetaPatrocinadores, { recursive: true })
+  const patrocinadores: PatrocinadorVisible[] = []
+  for (const patrocinador of patrocinadoresOrigen) {
+    const fichero = `${patrocinador.id}.png`
+    try {
+      const contenido = await leerImagenClub(patrocinador.logoUrl)
+      if (!contenido) throw new Error('sin contenido')
+      await writeFile(path.join(carpetaPatrocinadores, fichero), contenido)
+      patrocinadores.push({ ...patrocinador, logoUrl: `${CARPETA_PATROCINADORES_WEB_PUBLICA}/${fichero}` })
+    } catch (error) {
+      console.warn(`[${club.slug}] Logotipo del patrocinador ${patrocinador.nombre} no disponible: ${(error as Error).message}`)
+    }
+  }
+  datos.patrocinadores = patrocinadores
+
   await writeFile(path.join(carpeta, FICHERO_DATOS_WEB_PUBLICA), JSON.stringify(datos))
   console.log(
     `[${club.slug}] ${datos.partidos.length} partidos, ${datos.clasificaciones.length} clasificaciones, ` +
-      `${datos.equipos.length} equipos, ${guardados.length}/${pares.length} escudos (${copiados} nuevos).`
+      `${datos.equipos.length} equipos, ${guardados.length}/${pares.length} escudos (${copiados} nuevos), ` +
+      `${patrocinadores.length}/${patrocinadoresOrigen.length} patrocinadores.`
   )
 }
 

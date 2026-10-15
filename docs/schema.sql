@@ -3615,7 +3615,8 @@ CREATE OR REPLACE VIEW "public"."web_publica_club" AS
     "cl"."escudo_url",
     "cl"."paleta",
     "t"."id" AS "temporada_id",
-    "t"."nombre" AS "temporada_nombre"
+    "t"."nombre" AS "temporada_nombre",
+    "cl"."patrocinadores_orden_aleatorio"
    FROM ("public"."clubes" "cl"
      LEFT JOIN "public"."temporadas" "t" ON ((("t"."club_id" = "cl"."id") AND "t"."activa")));
 
@@ -3704,6 +3705,21 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
 
 
 ALTER VIEW "public"."web_publica_partidos" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."web_publica_patrocinadores" AS
+ SELECT "id",
+    "club_id",
+    "nombre",
+    "logo_url",
+    "web",
+    "destino_logo",
+    "orden"
+   FROM "public"."patrocinadores" "p"
+  WHERE "activo";
+
+
+ALTER VIEW "public"."web_publica_patrocinadores" OWNER TO "postgres";
 
 
 ALTER TABLE ONLY "public"."pgmigrations" ALTER COLUMN "id" SET DEFAULT "nextval"('"public"."pgmigrations_id_seq"'::"regclass");
@@ -6172,6 +6188,12 @@ GRANT SELECT ON TABLE "public"."web_publica_escudos" TO "web_publica";
 GRANT ALL ON TABLE "public"."web_publica_partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_partidos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_partidos" TO "web_publica";
+
+
+
+GRANT ALL ON TABLE "public"."web_publica_patrocinadores" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_patrocinadores" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."web_publica_patrocinadores" TO "web_publica";
 
 
 

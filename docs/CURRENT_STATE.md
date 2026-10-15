@@ -1984,6 +1984,14 @@ por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
   Apariencia); escudos de equipos y rivales como en la app; "Actualizado el
   dd/mm/aaaa a las hh:mm" al pie y, debajo (feature #743), el logo de
   Rotamos (sin texto), enlazado a `mailto:rotamos.sin.falta@gmail.com`.
+- Patrocinadores (bugfix #823): la misma franja de logotipos del pie de la
+  app (feature #815), antes de "Actualizado el …", con los activos de
+  Ajustes › Patrocinadores en su orden o, con «Orden aleatorio», barajados
+  en cada carga de página; cada logotipo enlaza a su web salvo «Al pulsar
+  el logotipo: Nada». Solo la franja: sin el botón «Patrocinadores» de la
+  cabecera ni ningún dato de contacto (la web es abierta). Los logotipos se
+  copian a la carpeta del club al regenerar; uno que no se pueda copiar
+  deja fuera a ese patrocinador. Sin activos, no aparece ni la línea.
 - Se regenera cada hora de sábado 07:00 a domingo 23:00 y cada 12 horas el
   resto de la semana: un cambio en la app aparece en la siguiente
   regeneración, no al momento. Si una regeneración falla, sigue la anterior.
@@ -1996,6 +2004,7 @@ por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
 - `scripts/web-publica/` (`compilar.mjs`, `empaquetar.mjs`, `generarDatos.ts`)
 - `.github/workflows/publicar-web-publica.yml`
 - Migración `1791665925971_728-web-publica` (rol `web_publica`, vistas `web_publica_*`)
+- Migración `1792098010386_823-patrocinadores-web-publica` (vista `web_publica_patrocinadores` y «Orden aleatorio» en `web_publica_club`)
 
 ## Personas
 
@@ -2643,7 +2652,9 @@ Incluye:
   en móvil queda por encima de la barra de navegación inferior. Sin
   patrocinadores activos, o si fallan al cargarse, no aparece ni la línea
   (se carga aparte, sin retrasar el contenido). Código en
-  `components/patrocinadores/PatrocinadoresPie.tsx`.
+  `components/patrocinadores/PatrocinadoresPie.tsx` y
+  `FranjaPatrocinadores.tsx` (la franja, reutilizada tal cual en la web
+  pública, bugfix #823).
 - **"Más"** de Admin y Entrenador: fila "Mi cuenta".
 - **Pantalla** (`/admin/cuenta`, `/entrenador/cuenta`, `/deportista/cuenta`,
   `/familia/cuenta`, cada una en el layout de su área): lo mismo que la

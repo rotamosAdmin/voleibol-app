@@ -206,11 +206,91 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
   })
 })
 
+// Bugfix #823: la franja de patrocinadores del pie, también en la web
+// pública. Solo la franja: nada de contacto.
+describe('patrocinadores de la web pública (bugfix #823)', () => {
+  /** Inserta un patrocinador al final del orden y lo registra para borrarlo. */
+  async function crearPatrocinador(nombre: string, activo: boolean): Promise<string> {
+    const id = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
+        `insert into patrocinadores (nombre, logo_url, web, destino_logo, persona_contacto, email, telefono, accion_contacto, activo, orden)
+         select $1, 'https://ejemplo.supabase.co/storage/v1/object/public/club/patrocinadores/' || $1 || '.png',
+                'https://www.prueba-patrocinio.es', 'ninguno', 'Persona de contacto web', 'contacto@prueba-patrocinio.es',
+                '600000000', 'email', $2, coalesce(max(orden), 0) + 1
+           from patrocinadores
+         returning id`,
+        [nombre, activo]
+      )
+      return rows[0].id
+    })
+    return limpieza.patrocinador(id)
+  }
+
+  it('solo los activos, en su orden, con lo justo para la franja (sin contacto) y el «Orden aleatorio» del club', async () => {
+    const { clubId } = await crearEquipo()
+    const sufijo = randomUUID().slice(0, 8)
+    // Por `orden`, no por nombre: «b» va antes que «a».
+    const primero = await crearPatrocinador(`wp-b-${sufijo}`, true)
+    const segundo = await crearPatrocinador(`wp-a-${sufijo}`, true)
+    const inactivo = await crearPatrocinador(`wp-inactivo-${sufijo}`, false)
+    const ordenAleatorioOriginal = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ aleatorio: boolean }>(
+        'select patrocinadores_orden_aleatorio as aleatorio from clubes where id = $1',
+        [clubId]
+      )
+      await client.query('update clubes set patrocinadores_orden_aleatorio = true where id = $1', [clubId])
+      return rows[0].aleatorio
+    })
+
+    try {
+      // Como el workflow: conectado como `web_publica`.
+      const cliente = new Client({ connectionString: DATABASE_URL_WEB_PUBLICA_LOCAL })
+      await cliente.connect()
+      let resultado
+      try {
+        resultado = await obtenerDatosWebPublica(cliente, clubId)
+      } finally {
+        await cliente.end()
+      }
+      const { datos, patrocinadoresOrigen } = resultado
+
+      const propios = patrocinadoresOrigen.filter((p) => [primero, segundo, inactivo].includes(p.id))
+      expect(propios).toEqual([
+        {
+          id: primero,
+          nombre: `wp-b-${sufijo}`,
+          logoUrl: `https://ejemplo.supabase.co/storage/v1/object/public/club/patrocinadores/wp-b-${sufijo}.png`,
+          web: 'https://www.prueba-patrocinio.es',
+          destinoLogo: 'ninguno',
+        },
+        expect.objectContaining({ id: segundo }),
+      ])
+      expect(JSON.stringify(patrocinadoresOrigen)).not.toMatch(/Persona de contacto web|contacto@prueba-patrocinio|600000000/)
+      // El script rellena `datos.patrocinadores` con los logotipos que copie.
+      expect(datos.patrocinadores).toEqual([])
+      expect(datos.club.patrocinadoresOrdenAleatorio).toBe(true)
+      expect(esDatosWebPublicaValidos(JSON.parse(JSON.stringify(datos)))).toBe(true)
+    } finally {
+      await conTransaccionPropietario((client) =>
+        client.query('update clubes set patrocinadores_orden_aleatorio = $2 where id = $1', [clubId, ordenAleatorioOriginal])
+      )
+    }
+  })
+})
+
 describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
   // Techdebt #738: + `web_publica_escudos` (escudos guardados por la app).
-  const VISTAS = ['web_publica_club', 'web_publica_equipos', 'web_publica_partidos', 'web_publica_clasificaciones', 'web_publica_escudos']
+  // Bugfix #823: + `web_publica_patrocinadores` (franja del pie).
+  const VISTAS = [
+    'web_publica_club',
+    'web_publica_equipos',
+    'web_publica_partidos',
+    'web_publica_clasificaciones',
+    'web_publica_escudos',
+    'web_publica_patrocinadores',
+  ]
 
-  it('web_publica solo puede leer las 5 vistas, y nada de las tablas', async () => {
+  it('web_publica solo puede leer las 6 vistas, y nada de las tablas', async () => {
     const privilegios = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ tabla: string; select: boolean; insert: boolean }>(
         `select c.relname as tabla,
