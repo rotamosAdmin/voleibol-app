@@ -1496,6 +1496,36 @@ discreto donde no hay menú en el que ponerlo:
 * en el `pie` de `AppLayout` de Deportista y Familia, separado del
   contenido por una línea `border-line`.
 
+## Patrocinadores en el login (feature #813)
+
+Mockup `public/Mocks/ads/Patrocinadores_Login.png`: los logotipos van en
+una fila justo bajo el formulario (tras «Google»), dentro de la columna
+`max-w-sm` y por encima de la línea de privacidad; sin título, tarjetas,
+bordes ni fondo. La monta `app/login/page.tsx` (`PatrocinadoresLogin`), no
+`AuthLayout`: solo el login los muestra.
+
+`CarruselPatrocinadores` (`components/patrocinadores/`):
+
+* cada logotipo ocupa una casilla de igual ancho (`100% / visibles`) y
+  56 px de alto (80 px desde `sm`, para que se lean en escritorio),
+  `object-contain` (mantiene la proporción), sin borde; con
+  menos patrocinadores que casillas, centrados;
+* visibles a la vez según el ancho real del contenedor (80 px mínimo por
+  logotipo), hasta 4, y 2 por debajo de `sm`;
+* si no caben todos, carrusel por grupos: cada 5 s desliza al siguiente
+  (`translateX`, 500 ms) dentro de una caja `overflow-hidden`, y debajo
+  los puntos (8 px, `bg-club` el actual, `bg-line` el resto, botones con
+  `aria-current`). No es una cinta continua;
+* se pausa con el ratón encima o el foco dentro, se detiene al elegir un
+  punto o al tocarlo, y con «reducir animaciones» ni avanza ni anima;
+* en pantallas táctiles, deslizar el dedo en horizontal (40 px o más) va
+  al grupo siguiente o al anterior, sin dar la vuelta; el scroll vertical
+  sigue funcionando (`touch-pan-y`) y el deslizamiento no abre el enlace
+  que haya debajo;
+* el enlace (`target="_blank" rel="noopener noreferrer"`) lleva el nombre
+  como `alt` y «(se abre en una pestaña nueva)» para lectores de pantalla;
+  los grupos que no se ven son `inert`.
+
 ---
 
 # 9. Responsive

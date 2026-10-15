@@ -66,3 +66,6 @@ docs/historico/
 # Feature #728: compilación y paquete de la web pública (npm run build:web-publica)
 /.next-web-publica/
 /dist-web-publica/
+
+# Local builds
+arranque_proyecto.bat_bk
