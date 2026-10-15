@@ -3,13 +3,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import CarruselPatrocinadores, { DESLIZAMIENTO_MINIMO_PX, INTERVALO_CARRUSEL_MS } from '@/components/patrocinadores/CarruselPatrocinadores'
 import PatrocinadoresLogin from '@/components/patrocinadores/PatrocinadoresLogin'
 import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
-import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { Patrocinador, PatrocinadorVisible } from '@/lib/patrocinadores'
 
 // Feature #813: patrocinadores activos bajo el formulario de login.
 // Feature #815: la misma pieza en la franja del pie (`variante="pie"`).
 
-vi.mock('@/lib/obtenerPatrocinadores', () => ({ obtenerPatrocinadores: vi.fn() }))
+vi.mock('@/lib/obtenerPatrocinadores', () => ({ obtenerPatrocinadoresAMostrar: vi.fn() }))
+// Feature #819: fuera de una petición de Next, connection() no aplica.
+vi.mock('next/server', () => ({ connection: vi.fn().mockResolvedValue(undefined) }))
 
 afterEach(() => {
   vi.useRealTimers()
@@ -258,21 +260,21 @@ describe('PatrocinadoresLogin', () => {
   })
 
   it('pide solo los activos y pinta sus logotipos', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([completo(1), completo(2)])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([completo(1), completo(2)])
     render(await PatrocinadoresLogin())
 
-    expect(obtenerPatrocinadores).toHaveBeenCalledWith({ soloActivos: true })
+    expect(obtenerPatrocinadoresAMostrar).toHaveBeenCalled()
     expect(screen.getAllByRole('img')).toHaveLength(2)
   })
 
   it('sin patrocinadores activos no deja una sección vacía', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([])
     expect(await PatrocinadoresLogin()).toBeNull()
   })
 
   it('un error al cargarlos no rompe el login: no pinta nada', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(obtenerPatrocinadores).mockRejectedValue(new Error('sin conexión'))
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockRejectedValue(new Error('sin conexión'))
     expect(await PatrocinadoresLogin()).toBeNull()
     expect(console.error).toHaveBeenCalled()
   })
@@ -292,23 +294,23 @@ describe('PatrocinadoresPie', () => {
   })
 
   it('pide solo los activos y los pinta en la franja, separada por una línea', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([completo(1), completo(2)])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([completo(1), completo(2)])
     const { container } = render(await PatrocinadoresPie())
 
-    expect(obtenerPatrocinadores).toHaveBeenCalledWith({ soloActivos: true })
+    expect(obtenerPatrocinadoresAMostrar).toHaveBeenCalled()
     expect(container.firstElementChild).toHaveClass('border-t', 'border-line')
     expect(screen.getAllByRole('img')).toHaveLength(2)
     expect(screen.getByRole('link', { name: /Patrocinador 1/ }).parentElement).toHaveClass('h-10')
   })
 
   it('sin patrocinadores activos no deja una franja vacía', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([])
     expect(await PatrocinadoresPie()).toBeNull()
   })
 
   it('un error al cargarlos no rompe la pantalla: no pinta nada', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(obtenerPatrocinadores).mockRejectedValue(new Error('sin conexión'))
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockRejectedValue(new Error('sin conexión'))
     expect(await PatrocinadoresPie()).toBeNull()
     expect(console.error).toHaveBeenCalled()
   })

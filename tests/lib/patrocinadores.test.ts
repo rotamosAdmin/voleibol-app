@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { agruparPatrocinadores, enlaceContactoPatrocinador, validarPatrocinador } from '@/lib/patrocinadores'
+import { agruparPatrocinadores, barajarPatrocinadores, enlaceContactoPatrocinador, validarPatrocinador } from '@/lib/patrocinadores'
 
 // Feature #812 (Ajustes › Patrocinadores): validación compartida por el
 // formulario y las Server Actions.
@@ -113,5 +113,32 @@ describe('agruparPatrocinadores', () => {
 
   it('un tamaño menor que 1 cuenta como 1', () => {
     expect(agruparPatrocinadores([1, 2], 0)).toEqual([[1], [2]])
+  })
+})
+
+describe('barajarPatrocinadores', () => {
+  it('devuelve una copia con los mismos elementos y no toca la original', () => {
+    const lista = ['A', 'B', 'C', 'D']
+    const barajada = barajarPatrocinadores(lista)
+    expect([...barajada].sort()).toEqual(lista)
+    expect(lista).toEqual(['A', 'B', 'C', 'D'])
+  })
+
+  it('el orden lo decide el generador aleatorio (Fisher-Yates)', () => {
+    // Siempre 0: cada posición desde el final se intercambia con la primera.
+    expect(barajarPatrocinadores(['A', 'B', 'C'], () => 0)).toEqual(['B', 'C', 'A'])
+    // Casi 1: cada elemento se queda donde está.
+    expect(barajarPatrocinadores(['A', 'B', 'C'], () => 0.999)).toEqual(['A', 'B', 'C'])
+  })
+
+  it('con todas las permutaciones posibles a la larga', () => {
+    const vistas = new Set<string>()
+    for (let i = 0; i < 500; i++) vistas.add(barajarPatrocinadores(['A', 'B', 'C']).join(''))
+    expect(vistas.size).toBe(6)
+  })
+
+  it('lista vacía o de uno, sin cambios', () => {
+    expect(barajarPatrocinadores([])).toEqual([])
+    expect(barajarPatrocinadores(['A'])).toEqual(['A'])
   })
 })

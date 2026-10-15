@@ -352,7 +352,7 @@ Que la política de conservación describa exactamente lo que hace la app
 
 **Objetivo**
 
-«Exportar configuración» (feature #677) e «Importar configuración» (issue #725) solo llevan Identidad, Apariencia y General. Los patrocinadores de Ajustes › Patrocinadores (feature #812) no viajan: en otra instalación hay que darlos de alta a mano. Añadirlos al JSON portable (datos, orden, activo y logotipo como `data:` URI, igual que el escudo).
+«Exportar configuración» (feature #677) e «Importar configuración» (issue #725) solo llevan Identidad, Apariencia y General. Los patrocinadores de Ajustes › Patrocinadores (feature #812) no viajan: en otra instalación hay que darlos de alta a mano. Añadirlos al JSON portable (datos, orden, activo y logotipo como `data:` URI, igual que el escudo), junto con «Orden aleatorio» (`clubes.patrocinadores_orden_aleatorio`, feature #819).
 
 **Archivos afectados**
 

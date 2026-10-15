@@ -1,4 +1,5 @@
-import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import { connection } from 'next/server'
+import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { PatrocinadorContacto } from '@/lib/patrocinadores'
 import BotonPatrocinadores from './BotonPatrocinadores'
 
@@ -11,9 +12,11 @@ import BotonPatrocinadores from './BotonPatrocinadores'
  * de Ajustes › Patrocinadores llegan con su `revalidatePath('/', 'layout')`.
  */
 export default async function PatrocinadoresCabecera() {
+  // Feature #819: con «Orden aleatorio», un orden nuevo en cada petición.
+  await connection()
   let patrocinadores: PatrocinadorContacto[]
   try {
-    patrocinadores = (await obtenerPatrocinadores({ soloActivos: true })).map(
+    patrocinadores = (await obtenerPatrocinadoresAMostrar()).map(
       ({ id, nombre, logoUrl, web, descripcion, direccion, personaContacto, email, telefono, destinoLogo, accionContacto }) => ({
         id, nombre, logoUrl, web, descripcion, direccion, personaContacto, email, telefono, destinoLogo, accionContacto,
       })

@@ -2597,7 +2597,13 @@ Incluye:
   Los activos se muestran en el login (feature #813, ver Autenticación) y
   en la cabecera (feature #814, ver «Patrocinadores en la cabecera» en Mi cuenta)
   y en el pie (feature #815, ver «Patrocinadores en el pie» en Mi cuenta).
-  No entran en «Exportar/Importar configuración».
+  Sobre la lista, el interruptor «Orden aleatorio» (feature #819, solo con
+  patrocinadores; actúa al momento): desactivado (por defecto), login,
+  cabecera y pie los muestran en el orden de la lista; activado, en un
+  orden distinto en cada carga de página (al navegar dentro de una misma
+  área, la cabecera y el pie conservan el suyo hasta recargar). La lista de
+  Ajustes y «Subir»/«Bajar» no cambian. No entran en
+  «Exportar/Importar configuración» (ni los patrocinadores ni esta opción).
 - Código en `app/admin/ajustes/`.
 
 ## Mi cuenta (feature #723)

@@ -217,3 +217,28 @@ export async function eliminarPatrocinador(id: string): Promise<ResultadoPatroci
     return { ok: false, error: 'No se ha podido eliminar el patrocinador. Inténtalo de nuevo.' }
   }
 }
+
+export type ResultadoOrdenAleatorio = { ok: true; ordenAleatorio: boolean } | { ok: false; error: string }
+
+/**
+ * «Orden aleatorio» (feature #819): activado, login, cabecera y pie muestran
+ * los activos barajados en cada carga; desactivado, en el orden de la lista.
+ * La policy "Solo admin gestiona clubes" (es_admin()) es la barrera de la
+ * base de datos; `gestionarClub`, la de la aplicación (como Ajustes › General).
+ */
+export async function cambiarOrdenAleatorioPatrocinadores(ordenAleatorio: boolean): Promise<ResultadoOrdenAleatorio> {
+  const autorizacion = await autorizar()
+  if (!autorizacion.ok) return autorizacion
+  if (typeof ordenAleatorio !== 'boolean') return { ok: false, error: ERROR_GENERICO }
+  try {
+    await conTransaccion(async (client) => {
+      const { rowCount } = await client.query(`update clubes set patrocinadores_orden_aleatorio = $1`, [ordenAleatorio])
+      if (rowCount !== 1) throw new Error('clubes: fila no actualizada')
+    }, autorizacion.usuarioId)
+  } catch (error) {
+    console.error('cambiarOrdenAleatorioPatrocinadores:', error)
+    return { ok: false, error: ERROR_GENERICO }
+  }
+  revalidar()
+  return { ok: true, ordenAleatorio }
+}

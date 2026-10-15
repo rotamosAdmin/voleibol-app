@@ -12,12 +12,14 @@ const acciones = {
   cambiarActivoPatrocinador: vi.fn(),
   moverPatrocinador: vi.fn(),
   eliminarPatrocinador: vi.fn(),
+  cambiarOrdenAleatorioPatrocinadores: vi.fn(),
 }
 vi.mock('@/app/admin/ajustes/patrocinadores/actions', () => ({
   guardarPatrocinador: (...args: unknown[]) => acciones.guardarPatrocinador(...args),
   cambiarActivoPatrocinador: (...args: unknown[]) => acciones.cambiarActivoPatrocinador(...args),
   moverPatrocinador: (...args: unknown[]) => acciones.moverPatrocinador(...args),
   eliminarPatrocinador: (...args: unknown[]) => acciones.eliminarPatrocinador(...args),
+  cambiarOrdenAleatorioPatrocinadores: (...args: unknown[]) => acciones.cambiarOrdenAleatorioPatrocinadores(...args),
 }))
 
 function patrocinador(datos: Partial<Patrocinador> & Pick<Patrocinador, 'id' | 'nombre' | 'orden'>): Patrocinador {
@@ -54,7 +56,7 @@ beforeEach(() => {
 
 describe('PestanaPatrocinadores', () => {
   it('pinta cada patrocinador como el mockup: logo, nombre, descripción, contacto y acciones', () => {
-    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} ordenAleatorio={false} />)
 
     expect(screen.getByRole('heading', { name: 'Patrocinadores' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Añadir patrocinador/ })).toBeInTheDocument()
@@ -72,7 +74,7 @@ describe('PestanaPatrocinadores', () => {
   })
 
   it('sin patrocinadores muestra el EmptyState con «Añadir patrocinador»', () => {
-    render(<PestanaPatrocinadores patrocinadores={[]} />)
+    render(<PestanaPatrocinadores patrocinadores={[]} ordenAleatorio={false} />)
 
     expect(screen.getByText('Sin patrocinadores')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -80,7 +82,7 @@ describe('PestanaPatrocinadores', () => {
 
   it('el interruptor desactiva al momento y muestra el mensaje', async () => {
     acciones.cambiarActivoPatrocinador.mockResolvedValue({ ok: true, patrocinadores: [{ ...GLOBALSPORT, activo: false }, MAHOU] })
-    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getByRole('switch', { name: 'Activo: GlobalSport' }))
 
@@ -92,7 +94,7 @@ describe('PestanaPatrocinadores', () => {
 
   it('el ⋮ ofrece Subir solo si no es el primero y Bajar solo si no es el último', async () => {
     acciones.moverPatrocinador.mockResolvedValue({ ok: true, patrocinadores: [MAHOU, GLOBALSPORT] })
-    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones de GlobalSport' }))
     expect(screen.queryByRole('menuitem', { name: 'Subir' })).not.toBeInTheDocument()
@@ -106,7 +108,7 @@ describe('PestanaPatrocinadores', () => {
 
   it('eliminar pide confirmación', async () => {
     acciones.eliminarPatrocinador.mockResolvedValue({ ok: true, patrocinadores: [MAHOU] })
-    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Más opciones de GlobalSport' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Eliminar' }))
@@ -122,7 +124,7 @@ describe('PestanaPatrocinadores', () => {
   })
 
   it('el alta marca obligatorios y no envía sin logotipo ni con datos no válidos', () => {
-    render(<PestanaPatrocinadores patrocinadores={[]} />)
+    render(<PestanaPatrocinadores patrocinadores={[]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getAllByRole('button', { name: /Añadir patrocinador/ })[0])
     const dialogo = within(screen.getByRole('dialog'))
@@ -142,7 +144,7 @@ describe('PestanaPatrocinadores', () => {
 
   it('editar sin cambiar el logotipo envía los datos y actualiza la fila', async () => {
     acciones.guardarPatrocinador.mockResolvedValue({ ok: true, patrocinadores: [{ ...MAHOU, descripcion: 'Cerveza oficial del club' }] })
-    render(<PestanaPatrocinadores patrocinadores={[MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[MAHOU]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar Mahou' }))
     const dialogo = within(screen.getByRole('dialog'))
@@ -160,11 +162,45 @@ describe('PestanaPatrocinadores', () => {
 
   it('muestra el error del servidor', async () => {
     acciones.cambiarActivoPatrocinador.mockResolvedValue({ ok: false, error: 'No tienes permiso para gestionar los patrocinadores.' })
-    render(<PestanaPatrocinadores patrocinadores={[MAHOU]} />)
+    render(<PestanaPatrocinadores patrocinadores={[MAHOU]} ordenAleatorio={false} />)
 
     fireEvent.click(screen.getByRole('switch', { name: 'Activo: Mahou' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso para gestionar los patrocinadores.')
     expect(screen.getByRole('switch', { name: 'Activo: Mahou' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('«Orden aleatorio» (feature #819) se activa al momento y explica qué cambia', async () => {
+    acciones.cambiarOrdenAleatorioPatrocinadores.mockResolvedValue({ ok: true, ordenAleatorio: true })
+    render(<PestanaPatrocinadores patrocinadores={[GLOBALSPORT, MAHOU]} ordenAleatorio={false} />)
+
+    const interruptor = screen.getByRole('switch', { name: 'Orden aleatorio' })
+    expect(interruptor).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByText('Se muestran en el orden de esta lista.')).toBeInTheDocument()
+
+    fireEvent.click(interruptor)
+
+    expect(acciones.cambiarOrdenAleatorioPatrocinadores).toHaveBeenCalledWith(true)
+    expect(await screen.findByRole('status')).toHaveTextContent('Orden aleatorio activado.')
+    expect(screen.getByRole('switch', { name: 'Orden aleatorio' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('Se muestran en un orden distinto cada vez que se carga la página.')).toBeInTheDocument()
+    // La lista de Ajustes no se baraja.
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Logotipo de GlobalSport', 'Logotipo de Mahou'])
+  })
+
+  it('«Orden aleatorio» muestra el error del servidor y no cambia', async () => {
+    acciones.cambiarOrdenAleatorioPatrocinadores.mockResolvedValue({ ok: false, error: 'No tienes permiso para gestionar los patrocinadores.' })
+    render(<PestanaPatrocinadores patrocinadores={[MAHOU]} ordenAleatorio />)
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Orden aleatorio' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso para gestionar los patrocinadores.')
+    expect(screen.getByRole('switch', { name: 'Orden aleatorio' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('sin patrocinadores no aparece «Orden aleatorio»', () => {
+    render(<PestanaPatrocinadores patrocinadores={[]} ordenAleatorio={false} />)
+
+    expect(screen.queryByRole('switch', { name: 'Orden aleatorio' })).not.toBeInTheDocument()
   })
 })

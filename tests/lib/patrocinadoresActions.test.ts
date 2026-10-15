@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vites
 import sharp from 'sharp'
 import {
   cambiarActivoPatrocinador,
+  cambiarOrdenAleatorioPatrocinadores,
   eliminarPatrocinador,
   guardarPatrocinador,
   moverPatrocinador,
 } from '@/app/admin/ajustes/patrocinadores/actions'
-import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import { obtenerAjustesPatrocinadores, obtenerPatrocinadores, obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { Patrocinador } from '@/lib/patrocinadores'
 import { accionComo } from '../setup/peticionComo'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
@@ -16,7 +17,8 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // local real. Storage se simula (como en identidadClubActions.test.ts): lo
 // que se cubre es subir → guardar → borrar lo sustituido. Cada patrocinador
 // creado se registra para borrarlo; el orden de los que ya hubiera (no de
-// prueba) se guarda antes y se restaura al terminar (docs/TESTING.md).
+// prueba) se guarda antes y se restaura al terminar (docs/TESTING.md), igual
+// que «Orden aleatorio» del club (feature #819).
 
 const URL_BUCKET = 'http://127.0.0.1:54321/storage/v1/object/public/club/'
 const storageUpload = vi.fn()
@@ -36,9 +38,11 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 const limpieza = registroDeLimpieza()
 let ordenOriginal: { id: string; orden: number }[]
+let ordenAleatorioOriginal: boolean
 
 beforeAll(async () => {
   ordenOriginal = await conTransaccionPropietario(async (client) => (await client.query('select id, orden from patrocinadores')).rows)
+  ordenAleatorioOriginal = (await obtenerAjustesPatrocinadores()).ordenAleatorio
 })
 
 afterAll(async () => {
@@ -47,6 +51,7 @@ afterAll(async () => {
     for (const { id, orden } of ordenOriginal) {
       await client.query('update patrocinadores set orden = $2 where id = $1', [id, orden])
     }
+    await client.query('update clubes set patrocinadores_orden_aleatorio = $1', [ordenAleatorioOriginal])
   })
 })
 
@@ -210,6 +215,32 @@ describe('activar, ordenar y eliminar', () => {
   })
 })
 
+describe('orden aleatorio (feature #819)', () => {
+  it('desactivado, se muestran en su orden; activado, los mismos activos barajados', async () => {
+    await crear('Aleatorio A de prueba')
+    await crear('Aleatorio B de prueba')
+    await crear('Aleatorio C de prueba')
+    const enOrden = (await obtenerPatrocinadores({ soloActivos: true })).map((p) => p.id)
+
+    expect(await accionComo('admin', () => cambiarOrdenAleatorioPatrocinadores(false))).toEqual({ ok: true, ordenAleatorio: false })
+    expect((await obtenerAjustesPatrocinadores()).ordenAleatorio).toBe(false)
+    expect((await obtenerPatrocinadoresAMostrar()).map((p) => p.id)).toEqual(enOrden)
+
+    expect(await accionComo('admin', () => cambiarOrdenAleatorioPatrocinadores(true))).toEqual({ ok: true, ordenAleatorio: true })
+    expect((await obtenerAjustesPatrocinadores()).ordenAleatorio).toBe(true)
+    const ordenes = new Set<string>()
+    for (let i = 0; i < 20; i++) {
+      const ids = (await obtenerPatrocinadoresAMostrar()).map((p) => p.id)
+      expect([...ids].sort()).toEqual([...enOrden].sort())
+      ordenes.add(ids.join())
+    }
+    // Con al menos 3 activos, 20 cargas en el mismo orden es prácticamente imposible.
+    expect(ordenes.size).toBeGreaterThan(1)
+    // La lista de Ajustes no se baraja.
+    expect((await obtenerPatrocinadores({ soloActivos: true })).map((p) => p.id)).toEqual(enOrden)
+  })
+})
+
 describe('permisos', () => {
   it.each(['secretaria', 'directorTecnico', 'entrenadorPrincipal'] as const)('%s no puede gestionar patrocinadores', async (usuario) => {
     const creado = await crear(`Permisos ${usuario} de prueba`)
@@ -219,6 +250,7 @@ describe('permisos', () => {
     expect(await accionComo(usuario, () => cambiarActivoPatrocinador(creado.id, false))).toEqual(sinPermiso)
     expect(await accionComo(usuario, () => moverPatrocinador(creado.id, 'subir'))).toEqual(sinPermiso)
     expect(await accionComo(usuario, () => eliminarPatrocinador(creado.id))).toEqual(sinPermiso)
+    expect(await accionComo(usuario, () => cambiarOrdenAleatorioPatrocinadores(true))).toEqual(sinPermiso)
     expect((await obtenerPatrocinadores({ soloActivos: true })).map((p) => p.id)).toContain(creado.id)
   })
 })

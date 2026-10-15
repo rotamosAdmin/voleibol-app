@@ -1,4 +1,5 @@
-import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import { connection } from 'next/server'
+import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 import CarruselPatrocinadores from './CarruselPatrocinadores'
 
@@ -12,9 +13,11 @@ import CarruselPatrocinadores from './CarruselPatrocinadores'
  * Al navegador solo le llega lo necesario para el logotipo, no el contacto.
  */
 export default async function PatrocinadoresLogin() {
+  // Feature #819: con «Orden aleatorio», un orden nuevo en cada petición.
+  await connection()
   let patrocinadores: PatrocinadorVisible[]
   try {
-    patrocinadores = (await obtenerPatrocinadores({ soloActivos: true })).map(
+    patrocinadores = (await obtenerPatrocinadoresAMostrar()).map(
       ({ id, nombre, logoUrl, web, destinoLogo }) => ({ id, nombre, logoUrl, web, destinoLogo })
     )
   } catch (error) {
