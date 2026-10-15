@@ -7,7 +7,13 @@ import Interruptor from '@/components/ui/Interruptor'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import LineasContactoPatrocinador from '@/components/patrocinadores/LineasContactoPatrocinador'
 import type { Patrocinador } from '@/lib/patrocinadores'
-import { cambiarActivoPatrocinador, eliminarPatrocinador, moverPatrocinador, type ResultadoPatrocinadores } from './actions'
+import {
+  cambiarActivoPatrocinador,
+  cambiarOrdenAleatorioPatrocinadores,
+  eliminarPatrocinador,
+  moverPatrocinador,
+  type ResultadoPatrocinadores,
+} from './actions'
 import MenuPatrocinador from './MenuPatrocinador'
 import ModalPatrocinador from './ModalPatrocinador'
 
@@ -22,10 +28,19 @@ type Mensaje = { ok: boolean; texto: string }
  * nombre, descripción y datos de contacto; a la derecha «Activo», el lápiz
  * (`ModalPatrocinador`) y `⋮` (`MenuPatrocinador`: subir, bajar, eliminar).
  * Cada acción se guarda al momento y la lista se sustituye por la que
- * devuelve el servidor.
+ * devuelve el servidor. Sobre la lista, «Orden aleatorio» (feature #819):
+ * activado, login, cabecera y pie barajan los activos en cada carga; la
+ * lista y «Subir»/«Bajar» no cambian (es el orden con él desactivado).
  */
-export default function PestanaPatrocinadores({ patrocinadores: iniciales }: { patrocinadores: Patrocinador[] }) {
+export default function PestanaPatrocinadores({
+  patrocinadores: iniciales,
+  ordenAleatorio: ordenAleatorioInicial,
+}: {
+  patrocinadores: Patrocinador[]
+  ordenAleatorio: boolean
+}) {
   const [patrocinadores, setPatrocinadores] = useState(iniciales)
+  const [ordenAleatorio, setOrdenAleatorio] = useState(ordenAleatorioInicial)
   // `undefined`: modal cerrado; `null`: alta.
   const [editando, setEditando] = useState<Patrocinador | null | undefined>(undefined)
   const [ocupado, setOcupado] = useState<string | null>(null)
@@ -51,6 +66,24 @@ export default function PestanaPatrocinadores({ patrocinadores: iniciales }: { p
     }
   }
 
+  async function cambiarOrdenAleatorio(activo: boolean) {
+    setOcupado('orden-aleatorio')
+    setMensaje(null)
+    try {
+      const respuesta = await cambiarOrdenAleatorioPatrocinadores(activo)
+      if (respuesta.ok) {
+        setOrdenAleatorio(respuesta.ordenAleatorio)
+        setMensaje({ ok: true, texto: activo ? 'Orden aleatorio activado.' : 'Orden aleatorio desactivado.' })
+      } else {
+        setMensaje({ ok: false, texto: respuesta.error })
+      }
+    } catch {
+      setMensaje({ ok: false, texto: ERROR_CONEXION })
+    } finally {
+      setOcupado(null)
+    }
+  }
+
   function abrirAlta() {
     setMensaje(null)
     setEditando(null)
@@ -70,6 +103,22 @@ export default function PestanaPatrocinadores({ patrocinadores: iniciales }: { p
           Añadir patrocinador
         </PrimaryButton>
       </div>
+
+      {patrocinadores.length > 0 && (
+        <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+          <Interruptor
+            activo={ordenAleatorio}
+            etiqueta="Orden aleatorio"
+            disabled={ocupado !== null}
+            onCambiar={cambiarOrdenAleatorio}
+          />
+          <p className="text-sm font-body text-text-secondary">
+            {ordenAleatorio
+              ? 'Se muestran en un orden distinto cada vez que se carga la página.'
+              : 'Se muestran en el orden de esta lista.'}
+          </p>
+        </div>
+      )}
 
       {mensaje && (
         <p

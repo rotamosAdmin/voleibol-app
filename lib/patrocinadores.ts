@@ -184,6 +184,20 @@ export function agruparPatrocinadores<T>(lista: readonly T[], tamano: number): T
 }
 
 /**
+ * Copia de la lista en un orden aleatorio (Fisher-Yates), para «Orden
+ * aleatorio» de Ajustes › Patrocinadores (feature #819). `aleatorio`
+ * devuelve un número en [0, 1); los tests lo fijan.
+ */
+export function barajarPatrocinadores<T>(lista: readonly T[], aleatorio: () => number = Math.random): T[] {
+  const copia = [...lista]
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(aleatorio() * (i + 1))
+    ;[copia[i], copia[j]] = [copia[j], copia[i]]
+  }
+  return copia
+}
+
+/**
  * Enlace de la acción de contacto (`mailto:`, `tel:` o la web), o `null`
  * con «Ninguna». Lo usarán los puntos de visualización (#813-#815).
  */

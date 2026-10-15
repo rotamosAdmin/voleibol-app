@@ -2,13 +2,15 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import BotonPatrocinadores, { disposicionPatrocinadores } from '@/components/patrocinadores/BotonPatrocinadores'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
-import { obtenerPatrocinadores } from '@/lib/obtenerPatrocinadores'
+import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
 import type { Patrocinador, PatrocinadorContacto } from '@/lib/patrocinadores'
 
 // Feature #814: «Patrocinadores» en la cabecera, con una modal de los
 // patrocinadores activos y su contacto.
 
-vi.mock('@/lib/obtenerPatrocinadores', () => ({ obtenerPatrocinadores: vi.fn() }))
+vi.mock('@/lib/obtenerPatrocinadores', () => ({ obtenerPatrocinadoresAMostrar: vi.fn() }))
+// Feature #819: fuera de una petición de Next, connection() no aplica.
+vi.mock('next/server', () => ({ connection: vi.fn().mockResolvedValue(undefined) }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -139,20 +141,20 @@ describe('PatrocinadoresCabecera', () => {
   const completo: Patrocinador = { ...patrocinador(1), activo: true, orden: 1 }
 
   it('pide solo los activos y monta el botón sin el estado ni el orden', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([completo])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([completo])
 
     const elemento = await PatrocinadoresCabecera()
-    expect(obtenerPatrocinadores).toHaveBeenCalledWith({ soloActivos: true })
+    expect(obtenerPatrocinadoresAMostrar).toHaveBeenCalled()
     expect(elemento?.props.patrocinadores).toEqual([patrocinador(1)])
   })
 
   it('sin patrocinadores activos no pinta nada', async () => {
-    vi.mocked(obtenerPatrocinadores).mockResolvedValue([])
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockResolvedValue([])
     expect(await PatrocinadoresCabecera()).toBeNull()
   })
 
   it('si falla la consulta no pinta nada y lo registra', async () => {
-    vi.mocked(obtenerPatrocinadores).mockRejectedValue(new Error('caída'))
+    vi.mocked(obtenerPatrocinadoresAMostrar).mockRejectedValue(new Error('caída'))
     const consola = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await PatrocinadoresCabecera()).toBeNull()
     expect(consola).toHaveBeenCalled()
