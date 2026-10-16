@@ -455,6 +455,32 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 * `app/admin/ligas/` — pantalla y Server Actions (`gestionarDeportivo`); el logotipo reutiliza `procesarImagenClub`/`subirImagenClub`/`borrarImagenesClub` (`lib/imagenesClub.ts`, tipo `liga` en `lib/formatoImagenClub.ts`).
 * `obtenerCatalogoOrganizadores` toma el logo de `logo_url` y, si no hay, del adaptador (`escudoOrganizadorDelAdaptador`).
 * `construirAdaptador('liga')` lanza hasta que exista `LigaAdapter` (#833), que leerá de las tablas de la liga en vez de una API externa.
+* `lib/ligas/apiPublica.ts` (puro: tipos y serializadores con lista blanca de campos), `apiPublicaDb.ts` (`obtenerDatosPublicosLiga`, lecturas como sistema reutilizando `obtenerJornadas`, `obtenerPartidosLiga` y `obtenerClasificacionEdicion`) y `respuestaApiLiga.ts` (404, caché y 500 comunes) — API pública de la #834; rutas en `app/api/ligas/[liga]/[edicion]/{jornadas,resultados,clasificacion}/route.ts`.
+
+### API pública de liga (feature #834)
+
+Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`).
+
+```jsonc
+// GET /api/ligas/<liga>/<temporada>/jornadas
+{ "liga": { "id": "…", "nombre": "Liga de Adultos" }, "temporada": { "id": "…", "nombre": "2026-2027" },
+  "reglas": { "setsPartido": 3, "puntosSet": 25, "puntosSetDecisivo": 15, "diferenciaMinima": 2, "duracionPartidoMin": 60 },
+  "jornadas": [ { "numero": 1, "fecha": "2026-11-10",
+    "pabellon": { "nombre": "Pabellón Norte", "direccion": "Calle Mayor 1" },
+    "partidos": [ { "id": "…", "hora": "10:00", "cancha": "Pista A", "estado": "finalizado",
+      "local": { "id": "…", "nombre": "Equipo A", "club": "Club A" },
+      "visitante": { "id": "…", "nombre": "Equipo B", "club": "Club B" } } ] } ] }
+
+// GET …/resultados  (mismo encabezado)
+{ "jornadas": [ { "numero": 1, "fecha": "2026-11-10", "resultados": [
+  { "id": "…", "local": { "id": "…", "nombre": "Equipo A", "club": "Club A" }, "visitante": { "id": "…", "nombre": "Equipo B", "club": "Club B" },
+    "setsLocal": 2, "setsVisitante": 0, "sets": [ { "local": 25, "visitante": 20 }, { "local": 25, "visitante": 18 } ] } ] } ] }
+
+// GET …/clasificacion  (mismo encabezado)
+{ "clasificacion": [ { "posicion": 1, "equipo": { "id": "…", "nombre": "Equipo A", "club": "Club A" },
+  "puntos": 3, "jugados": 1, "ganados": 1, "perdidos": 0, "ganados3": 1, "ganados2": 0, "perdidos1": 0, "perdidos0": 0,
+  "setsFavor": 2, "setsContra": 0, "puntosFavor": 50, "puntosContra": 38 } ] }
+```
 
 ## Tecnologías y dependencias (de `package.json`)
 
@@ -681,6 +707,9 @@ falta saltarse el RLS, `crearClienteSupabaseAdmin()` (service role key).
 | `/api/purgar-datos-vencidos` | POST | secreto compartido (`CRON_SECRET`) | Purga de los plazos de conservación de `compliance/09` (feature #585, `lib/compliance/purgarDatosVencidos.ts`: `purgar_datos_vencidos()` + fotos de incidencias en Storage). Devuelve cuántas filas ha tocado cada regla. |
 | `/api/club/importar-configuracion` | POST | `gestionarClub` | Importar configuración portable (issue #725, Ajustes › Identidad). Cuerpo JSON `{ modo: 'previsualizar' \| 'aplicar', configuracion }` (≤ 4 MB). Ruta y no Server Action porque el fichero lleva las dos imágenes en base64 y puede pasar del límite de 1 MB de las Server Actions. Ver §"Exportación de configuración portable". |
 | `/api/club/icono?tam=32` (o `180`) | GET | pública (`RUTAS_PUBLICAS` de proxy.ts) | Favicon e icono de Apple del club (feature #672): el escudo de `clubes.escudo_url` (de `public/` o del bucket `club`, nunca una URL arbitraria) en cuadrado con `sharp`; 404 sin escudo. `app/layout.tsx` lo enlaza con `?v=` según el escudo, para no quedarse con uno viejo en caché. Sustituye a `app/favicon.ico`/`app/icon.png`. |
+| `/api/ligas/[liga]/[edicion]/jornadas` | GET | pública (`RUTAS_PUBLICAS`) | API pública de liga (feature #834, cierra la analysis #826): jornadas de una edición con fecha, pabellón (nombre y dirección) y partidos (hora, cancha, local, visitante, estado, también los `no_jugado`), más las reglas de la edición. `[liga]` es `proveedores_competicion.id` y `[edicion]` el `temporadas.id`, igual que `/admin/ligas/[ligaId]/[temporadaId]`. Ver §«API pública de liga». |
+| `/api/ligas/[liga]/[edicion]/resultados` | GET | pública | Resultados por jornada (#834): solo los partidos `finalizado`, con el marcador en sets y los puntos de cada set. Las jornadas sin resultados salen con la lista vacía. |
+| `/api/ligas/[liga]/[edicion]/clasificacion` | GET | pública | Clasificación de la edición (#834), la misma de la #832 (3/2/1/0 y desempates, sorteo incluido): posición (los empatados la comparten y el siguiente salta tantas como empatados: 1, 1, 3), puntos, jugados, G/P, G3/G2/P1/P0, sets y puntos a favor y en contra. |
 | `/api/escudos/[proveedor]/[clubIdExterno]` | GET | cualquier usuario con sesión | Proxy del escudo de un club de un proveedor de competición sincronizado (issue #460; ruta generalizada a más de un proveedor en la #505, antes `/api/escudos/[clubIdExterno]` solo FMVB): `proveedor` es `proveedores_competicion.code` (`fmvb`/`rfevb`), `clubIdExterno` el id de club en ese proveedor (`partidos.club_id_externo`/`rival_club_id_externo`, `clasificaciones.club_id_externo`) — devuelve la imagen vía `construirAdaptador.obtenerEscudoDelProveedor()`, que resuelve a `FMVBAdapter.obtenerEscudoFMVB()`/`RFEVBAdapter.obtenerEscudoRFEVB()` según el proveedor, evitando hotlinkear la federación directamente desde el navegador. Usado por `DetalleProximoPartidoModal`/`DetallePartidoJugadoModal`/`ClasificacionCard` (Dashboard del Jugador). Techdebt #738: ya no descarga de la federación en cada petición — responde `302` a la URL pública del escudo guardado en el bucket `escudos` (`urlEscudoGuardado`, que lo descarga y guarda solo la primera vez), con `Cache-Control: private, max-age=2592000, immutable`; `404` si la federación no lo tiene (o no responde), y el componente pinta `Shield`. |
 
 Los endpoints de cron (`/api/cerrar-sesiones-vencidas`,

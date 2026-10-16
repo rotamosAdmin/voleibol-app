@@ -34,6 +34,10 @@ const RUTAS_PUBLICAS = [
   // Favicon del club (feature #672): el navegador lo pide en cualquier
   // pantalla, también en el login.
   '/api/club/icono',
+  // API pública de liga (feature #834): jornadas, resultados y clasificación
+  // de una edición, solo lectura y sin datos personales, para webs de otros
+  // clubes sin cuenta en la app.
+  '/api/ligas/',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'

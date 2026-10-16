@@ -74,6 +74,12 @@ describe('proxy — rutas públicas', () => {
     expect(response.headers.get('location')).toBeNull()
   })
 
+  // Feature #834: la API pública de liga la consultan webs de otros clubes.
+  it.each(['jornadas', 'resultados', 'clasificacion'])('deja pasar /api/ligas/…/%s sin sesión (feature #834)', async (dato) => {
+    const response = await proxy(new NextRequest(`http://localhost/api/ligas/${randomUUID()}/${randomUUID()}/${dato}`))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
   // Feature #585: el cron no tiene sesión; cada endpoint comprueba CRON_SECRET.
   it.each(['/api/cerrar-sesiones-vencidas', '/api/actualizar-competiciones', '/api/purgar-datos-vencidos', '/api/actualizar-partidos-jugados'])(
     'deja pasar el endpoint de cron %s sin sesión',
