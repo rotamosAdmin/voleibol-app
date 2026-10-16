@@ -102,7 +102,7 @@ describe('PestanaPatrocinadores', () => {
 
     expect(acciones.moverPatrocinador).toHaveBeenCalledWith(GLOBALSPORT.id, 'bajar')
     await waitFor(() =>
-      expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Logotipo de Mahou', 'Logotipo de GlobalSport'])
+      expect(screen.getAllByRole('img', { name: /^Logotipo de/ }).map((img) => img.getAttribute('alt'))).toEqual(['Logotipo de Mahou', 'Logotipo de GlobalSport'])
     )
   })
 
@@ -185,7 +185,7 @@ describe('PestanaPatrocinadores', () => {
     expect(screen.getByRole('switch', { name: 'Orden aleatorio' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('Se muestran en un orden distinto cada vez que se carga la página.')).toBeInTheDocument()
     // La lista de Ajustes no se baraja.
-    expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Logotipo de GlobalSport', 'Logotipo de Mahou'])
+    expect(screen.getAllByRole('img', { name: /^Logotipo de/ }).map((img) => img.getAttribute('alt'))).toEqual(['Logotipo de GlobalSport', 'Logotipo de Mahou'])
   })
 
   it('«Orden aleatorio» muestra el error del servidor y no cambia', async () => {

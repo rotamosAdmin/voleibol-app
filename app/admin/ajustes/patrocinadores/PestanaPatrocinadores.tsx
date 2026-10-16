@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import Interruptor from '@/components/ui/Interruptor'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import LineasContactoPatrocinador from '@/components/patrocinadores/LineasContactoPatrocinador'
+import LogoPatrocinador from '@/components/patrocinadores/LogoPatrocinador'
 import type { Patrocinador } from '@/lib/patrocinadores'
 import {
   cambiarActivoPatrocinador,
@@ -210,8 +211,7 @@ function FilaPatrocinador({
   return (
     <li className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
       <div className="flex h-24 w-full shrink-0 items-center justify-center sm:w-36">
-        {/* eslint-disable-next-line @next/next/no-img-element -- logotipo guardado en Storage */}
-        <img src={logoUrl} alt={`Logotipo de ${nombre}`} className="max-h-full max-w-full object-contain" />
+        <LogoPatrocinador logoUrl={logoUrl} alt={`Logotipo de ${nombre}`} textoSiFalla="Logotipo no disponible" />
       </div>
 
       <div className="min-w-0 flex-1">

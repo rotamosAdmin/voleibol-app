@@ -421,6 +421,12 @@ Y, desde el bugfix #823 (patrocinadores en la web pública):
 pie, extraída de `PatrocinadoresPie` y reutilizada tal cual en
 `WebPublicaClub`).
 
+Y, desde la feature #816 (responsive, accesibilidad y estados de
+patrocinadores): `LogoPatrocinador` (`components/patrocinadores/`,
+logotipo con texto en su lugar si el archivo no carga — el nombre, o
+«Logotipo no disponible» en Ajustes —; en el carrusel, la modal de la
+cabecera y Ajustes › Patrocinadores).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
