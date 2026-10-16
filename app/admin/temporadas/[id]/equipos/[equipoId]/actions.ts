@@ -10,6 +10,7 @@ import {
   dividirFusionHorario,
   propagarEntrenadorASesionesFuturas,
 } from '@/lib/db/fusionHorarios'
+import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
@@ -116,6 +117,10 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
 
 export type HorarioExistente = {
   id: string
+  // Feature #827: para reconocer un horario de otro equipo con el que se
+  // puede compartir entrenamiento (`parejaCompartible`).
+  equipo_id: string
+  compartido_con_id: string | null
   dia_semana: number
   hora_inicio: string
   duracion_minutos: number | null
@@ -155,6 +160,8 @@ export async function comprobarSolapamientoHorarios(
 
       const { rows } = await client.query<{
         id: string
+        equipo_id: string
+        compartido_con_id: string | null
         dia_semana: number
         hora_inicio: string
         duracion_minutos: number | null
@@ -164,7 +171,7 @@ export async function comprobarSolapamientoHorarios(
         motivo: 'cancha' | 'equipo'
         entrenador_habitual_id: string | null
       }>(
-        `select hr.id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
+        `select hr.id, hr.equipo_id, hr.compartido_con_id, hr.dia_semana, hr.hora_inicio, hr.duracion_minutos, hr.vigente_desde, hr.vigente_hasta,
                 eq.nombre as equipo_nombre, hr.entrenador_habitual_id,
                 case when hr.cancha_id = $1 then 'cancha' else 'equipo' end as motivo
            from horarios_planificados hr
@@ -177,6 +184,8 @@ export async function comprobarSolapamientoHorarios(
 
       return rows.map((fila) => ({
         id: fila.id,
+        equipo_id: fila.equipo_id,
+        compartido_con_id: fila.compartido_con_id,
         dia_semana: fila.dia_semana,
         hora_inicio: fila.hora_inicio,
         duracion_minutos: fila.duracion_minutos,
@@ -205,6 +214,9 @@ export async function crearHorarioEquipo(datos: {
   // Issue #259: id del horario planificado (mismo equipo, otra cancha del
   // mismo pabellón) con el que este se fusiona en un único entrenamiento.
   fusionarConId?: string | null
+  // Feature #827: id del horario de otro equipo (misma cancha y franja) con
+  // el que este comparte entrenamiento.
+  compartirConId?: string | null
 }): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -231,6 +243,9 @@ export async function crearHorarioEquipo(datos: {
         await sincronizarEntrenadorFusion(client, nuevo[0].id, datos.entrenadorId)
         await propagarEntrenadorASesionesFuturas(client, nuevo[0].id, datos.entrenadorId)
       }
+      if (datos.compartirConId) {
+        await actualizarComparticionHorario(client, nuevo[0].id, datos.compartirConId)
+      }
       return { esAdmin: true as const, errorDisponibilidad: null }
     }, usuarioId)
 
@@ -251,6 +266,7 @@ export async function guardarHorarioEquipo(
     canchaId: string
     entrenadorId: string
     fusionarConId?: string | null
+    compartirConId?: string | null
   }
 ): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
@@ -275,6 +291,7 @@ export async function guardarHorarioEquipo(
       )
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)
+      await actualizarComparticionHorario(client, horarioId, datos.compartirConId ?? null)
       await sincronizarEntrenadorFusion(client, horarioId, datos.entrenadorId)
       await propagarEntrenadorASesionesFuturas(client, horarioId, datos.entrenadorId)
       return { esAdmin: true as const, errorDisponibilidad: null }

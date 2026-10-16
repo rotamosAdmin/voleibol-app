@@ -45,6 +45,9 @@ type FilaHorario = {
   cancha_id: string
   entrenador_habitual_id: string | null
   fusionado_con_id: string | null
+  // Feature #827: horario de otro equipo con el que comparte entrenamiento, y su equipo.
+  compartido_con_id: string | null
+  compartido_con_equipo: string | null
   cancha_nombre: string | null
   pabellon_nombre: string | null
   entrenador_nombre: string | null
@@ -141,12 +144,15 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
     const { rows: horariosRows } = await client.query<FilaHorario>(
       `select
          h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id, h.fusionado_con_id,
+         h.compartido_con_id, eqc.nombre as compartido_con_equipo,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pep.nombre as entrenador_nombre
        from horarios_planificados h
        left join canchas ca on ca.id = h.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        left join usuarios pe on pe.id = h.entrenador_habitual_id
        left join personas pep on pep.id = pe.persona_id
+       left join horarios_planificados hc on hc.id = h.compartido_con_id
+       left join equipos eqc on eqc.id = hc.equipo_id
        where h.equipo_id = $1
        order by h.dia_semana`,
       [id]
@@ -159,6 +165,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       cancha_id: h.cancha_id,
       entrenador_habitual_id: h.entrenador_habitual_id,
       fusionado_con_id: h.fusionado_con_id,
+      compartido_con_id: h.compartido_con_id,
+      compartido_con_equipo: h.compartido_con_equipo,
       canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
       perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
     }))
@@ -323,6 +331,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
                 nombreCancha={h.canchas?.nombre ?? ''}
                 nombreEntrenador={h.perfiles?.nombre ?? 'Sin entrenador'}
                 horarioPareja={pareja ? { nombreCancha: pareja.canchas?.nombre ?? '' } : null}
+                equipoCompartido={h.compartido_con_equipo}
               />
             )
           })}

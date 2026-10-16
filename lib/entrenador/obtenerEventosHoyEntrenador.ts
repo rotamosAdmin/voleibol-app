@@ -44,6 +44,7 @@ export type SesionComoSegundoEntrenador = {
   motivo_cancelacion: string | null
   horario_planificado_id: string | null
   horario_fusionado_con_id: string | null
+  horario_compartido_con_equipo: string | null
   equipos: { nombre: string; tipo_liga: string | null }
   canchas: { nombre: string | null; pabellones: { nombre: string | null } }
   entrenador_real: { nombre: string } | null
@@ -58,6 +59,7 @@ type FilaSesionComoSegundo = {
   motivo_cancelacion: string | null
   horario_planificado_id: string | null
   horario_fusionado_con_id: string | null
+  horario_compartido_con_equipo: string | null
   equipo_nombre: string
   equipo_tipo_liga: string | null
   cancha_nombre: string | null
@@ -152,6 +154,7 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
       `select
          s.id, e.fecha_hora, e.duracion_minutos, s.estado, e.motivo_cancelacion, e.horario_planificado_id,
          h.fusionado_con_id as horario_fusionado_con_id,
+         eqc.nombre as horario_compartido_con_equipo,
          eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
          prp.nombre as entrenador_real_nombre
@@ -161,6 +164,8 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = ca.pabellon_id
        left join horarios_planificados h on h.id = e.horario_planificado_id
+       left join horarios_planificados hc on hc.id = h.compartido_con_id
+       left join equipos eqc on eqc.id = hc.equipo_id
        left join usuarios pru on pru.id = s.entrenador_real_id
        left join personas prp on prp.id = pru.persona_id
        where e.equipo_id = any($1::uuid[])
@@ -183,6 +188,7 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
       motivo_cancelacion: fila.motivo_cancelacion,
       horario_planificado_id: fila.horario_planificado_id,
       horario_fusionado_con_id: fila.horario_fusionado_con_id,
+      horario_compartido_con_equipo: fila.horario_compartido_con_equipo,
       equipos: { nombre: fila.equipo_nombre, tipo_liga: fila.equipo_tipo_liga },
       canchas: { nombre: fila.cancha_nombre, pabellones: { nombre: fila.pabellon_nombre } },
       entrenador_real: fila.entrenador_real_nombre ? { nombre: fila.entrenador_real_nombre } : null,

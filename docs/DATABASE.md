@@ -920,6 +920,24 @@ independientes que solo se presentan juntas. Solo se ofrece la fusión cuando
 hay exactamente un conflicto `'equipo'` — con más de uno se mantiene el aviso
 de solo lectura.
 
+**Feature #827 (analysis #826):** `horarios_planificados.compartido_con_id`
+(`uuid`, `REFERENCES horarios_planificados ON DELETE SET NULL`, `CHECK` sin
+autorreferencia) enlaza, en ambos sentidos, dos horarios de **equipos
+distintos** en la misma cancha, día, hora de inicio y duración — un
+entrenamiento compartido (p. ej. ADULTOS 1 y ADULTOS 2, que entrenan
+juntos). A diferencia de `fusionado_con_id`, no se presentan como un único
+entrenamiento: cada equipo conserva su sesión, entrenador, asistencia y
+cancelación. `existe_solape()` excluye a la pareja compartida en las dos
+ramas de cancha solo con `p_excluir_fusionados` (el trigger
+`comprobar_conflicto_al_generar_sesion()`), así que al generar sus sesiones
+no se marca `conflicto_aviso` ni se abre una incidencia `conflicto_horario`;
+`comprobar_conflicto_horario()` y `crear_entrenamiento_puntual()` siguen
+viendo la cancha ocupada. Lo escribe solo
+`lib/db/comparticionHorarios.ts#actualizarComparticionHorario`, que vuelve a
+comprobar la pareja (otro equipo, misma franja exacta, sin compartir ya con
+un tercero) y libera la anterior si cambia. Borrar uno de los dos deja al
+otro sin pareja (`ON DELETE SET NULL`).
+
 **Issue #348:** `comprobar_conflicto_horario` gana 2 ramas más (mismo patrón
 `UNION ALL` que las de `sesiones`/`horarios_planificados`) contra `partidos`:
 un partido local ocupando `p_cancha_id` (motivo `'cancha'`) y el propio

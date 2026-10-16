@@ -11,6 +11,9 @@ import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
+import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntrenamiento'
+import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
+import { canchaConPareja, parejaCompartible } from '@/lib/comparticionHorarios'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './actions'
 
@@ -63,11 +66,12 @@ type Horario = {
   cancha_id: string
   entrenador_habitual_id: string | null
   fusionado_con_id: string | null
+  compartido_con_id: string | null
 }
 
 export default function FilaHorarioEquipo({
   horario, equipoId, equipo, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
-  horarioPareja,
+  horarioPareja, equipoCompartido,
 }: {
   horario: Horario
   equipoId: string
@@ -82,6 +86,8 @@ export default function FilaHorarioEquipo({
   // botón "Dividir". Editar sigue operando sobre `horario` (esta mitad);
   // el entrenador se sincroniza solo si cambia (ver actions.ts).
   horarioPareja?: { nombreCancha: string } | null
+  // Feature #827: nombre del otro equipo si este horario es un entrenamiento compartido.
+  equipoCompartido?: string | null
 }) {
   const [editando, setEditando] = useState(false)
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
@@ -109,6 +115,7 @@ export default function FilaHorarioEquipo({
   const router = useRouter()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
+  const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
 
   async function guardar() {
     if (diaSemana === '' || !hora || !horaFin || !canchaId || !entrenadorId) {
@@ -157,7 +164,28 @@ export default function FilaHorarioEquipo({
     })
 
     const conflictosCancha = conflictos.filter((c) => c.motivo === 'cancha')
-    if (conflictosCancha.length > 0) {
+    // Feature #827: si sigue coincidiendo con la pareja con la que ya
+    // comparte, se conserva sin preguntar; si coincide con otro equipo, se
+    // pregunta; si ya no coincide con nadie, deja de compartir.
+    const pareja = parejaCompartible(conflictosCancha, {
+      equipoId, diaSemana: diaSemanaNum, horaInicio: hora, duracionMinutos: duracionNum, horarioId: horario.id,
+    })
+    let compartirConId: string | null = null
+    if (pareja && pareja.id === horario.compartido_con_id) {
+      compartirConId = pareja.id
+    } else if (pareja) {
+      const compartir = await pedirDecisionComparticion({
+        horarioParejaId: pareja.id,
+        equipoNombre: pareja.equipos?.nombre ?? 'Otro equipo',
+        diaSemana: pareja.dia_semana,
+        horaInicio: pareja.hora_inicio,
+      })
+      if (!compartir) {
+        setProcesando(false)
+        return
+      }
+      compartirConId = pareja.id
+    } else if (conflictosCancha.length > 0) {
       setProcesando(false)
       const lista = conflictosCancha.map((c) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
       setError(`No se puede guardar: se solapa con ${lista} en esa misma cancha.`)
@@ -221,6 +249,7 @@ export default function FilaHorarioEquipo({
       canchaId,
       entrenadorId: entrenadorIdFinal,
       fusionarConId,
+      compartirConId,
     })
 
     if (!resultado.ok) {
@@ -323,6 +352,7 @@ export default function FilaHorarioEquipo({
           <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
         )}
         {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
+        {propuestaComparticion && <ModalCompartirEntrenamiento propuesta={propuestaComparticion} onDecision={decidirComparticion} />}
         {propuestaEntrenador && (
           <ModalEntrenadorFusion
             propuesta={propuestaEntrenador}
@@ -342,9 +372,10 @@ export default function FilaHorarioEquipo({
   // "Cancha 1 + Cancha 2" deja claro que son dos pistas a la vez, sin
   // hacerlas desaparecer (siguen siendo horarios/canchas independientes por
   // debajo, ver lib/db/fusionHorarios.ts).
-  const nombreCanchaTexto = horarioPareja
-    ? `${nombreCancha} + ${horarioPareja.nombreCancha}`
-    : nombreCancha
+  const nombreCanchaTexto = canchaConPareja(
+    horarioPareja ? `${nombreCancha} + ${horarioPareja.nombreCancha}` : nombreCancha,
+    equipoCompartido ?? null
+  )
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">
