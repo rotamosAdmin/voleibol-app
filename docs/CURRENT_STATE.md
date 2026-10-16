@@ -2479,6 +2479,40 @@ Incluye:
 - Comparativas por equipo
 - Comparativas por entrenador
 
+## Torneos y Ligas (feature #828)
+
+**Estado:** Implementado el alta de la liga como organizador y su edición por
+temporada (sub-issue 2/8 de la analysis #826). Participantes, pabellones,
+jornadas, clasificación y la integración con el resto de la app llegan en
+#829-#833.
+
+Ruta `/admin/ligas` («Torneos y Ligas» en `AdminSidebar` y en «Más» de móvil),
+con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
+
+* **Liga:** nombre y logotipo (obligatorio al crear; PNG en el bucket `club`,
+  tipo de imagen `liga`, mismo tratamiento que el escudo y los patrocinadores).
+  Al crearla se da de alta su fila en `proveedores_competicion` (`tipo` y
+  `adaptador` `liga`, sin datos de configuración del club): es un organizador
+  más y aparece en el bloque «Organizadores» de la temporada (`SelectorOrganizadores`)
+  **con su logotipo**, que sale de `logo_url` y no del adaptador. Habilitarla
+  en una temporada sigue siendo un paso manual de ese bloque.
+* **Edición por temporada** (`liga_ediciones`): sets por partido (1, 3 o 5;
+  3), puntos para ganar un set (25), puntos del set de desempate (15; no más
+  que un set normal), diferencia mínima (2) y duración del partido en minutos
+  (60). Formato solo ida. Se crea desde la liga eligiendo una temporada abierta
+  sin edición de esa liga; en una temporada cerrada es de solo consulta.
+* **Sin adaptador todavía:** `construirAdaptador('liga')` rechaza el adaptador
+  hasta `LigaAdapter` (#833), así que no se pueden enlazar competiciones de la
+  liga a equipos.
+* Fuera de este alcance (anotado en `docs/TODO.md`): la liga no viaja en
+  «Exportar/Importar configuración» ni en la web pública.
+
+### Archivos principales
+
+* `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`.
+* `lib/ligas/reglasLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` (consultas y escrituras).
+* `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
+
 ## Ajustes
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica

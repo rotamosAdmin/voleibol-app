@@ -427,6 +427,12 @@ logotipo con texto en su lugar si el archivo no carga — el nombre, o
 «Logotipo no disponible» en Ajustes —; en el carrusel, la modal de la
 cabecera y Ajustes › Patrocinadores).
 
+Y, desde la feature #828 (Torneos y Ligas, analysis #826): `app/admin/ligas/`
+(`LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`) — ligas organizadas por el
+club como un organizador más; sin componentes genéricos nuevos (reutiliza
+`PageHeader`, `DataTable`, `Modal`, `EmptyState` y `BloqueImagenClub`, que
+admite el tipo de imagen `liga`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

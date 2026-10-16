@@ -2745,3 +2745,14 @@ Dashboard `app/entrenador/page.tsx` (issue #525), mockup
 * Por debajo de `xl` (tablet incluido: con el sidebar, 1024px no dan para
   3 columnas — issue #565) los bloques se apilan en el orden del DOM; el orden y
   las pantallas propias del mockup móvil son de la issue #535.
+
+## Torneos y Ligas (feature #828)
+
+Sin mockup propio: se compone con piezas ya existentes, con el mismo lenguaje
+que Temporadas y Ajustes › Patrocinadores.
+
+* `PageHeader` («Torneos y ligas») con «+ Nueva liga» (`PrimaryButton tono="accion"`: el amarillo es de competición). No lleva buscador: hay pocas ligas, así que no se usa `AdminPageHeader`.
+* Una caja por liga (`rounded-lg border border-line`, sin sombra): logotipo (48 px, `object-contain`; `Trophy` sin él), nombre en Oswald mayúsculas, lápiz (mismo botón de 32 px que en Patrocinadores) y «+ Nueva edición» (`SecondaryButton`; en móvil pasa debajo del título, a todo el ancho).
+* Dentro, `DataTable` con `cabecera="texto"` de sus ediciones (Temporada y Reglas, con un lápiz por fila); sin ediciones, `EmptyState` `compacta`. Sin ligas, `EmptyState` con «Nueva liga».
+* Alta y edición en `Modal` (`ModalLiga` con `BloqueImagenClub tipo="liga"`; `ModalEdicionLiga` con `FormField`). Mensaje de guardado en `text-success`/`text-danger` bajo la cabecera.
+* Icono: `Trophy`, ya el de «Competición» en Equipos. En móvil, entrada en «Más».

@@ -430,6 +430,20 @@ pestaña tenga cambios sin guardar.
   con la que AppHeader/AuthLayout reparten el nombre — la cabecera
   mostraría solo el nombre corto. También en vivo en `ModalDatosClub`.
 
+## Torneos y Ligas (feature #828)
+
+Una liga organizada por el propio club es un **proveedor de competición más**
+(`proveedores_competicion.tipo`/`adaptador` = `liga`), no una entidad paralela:
+el bloque «Organizadores» de Temporadas, las competiciones y la sincronización
+la tratan como a FMVB o RFEVB. Lo propio de la liga es su edición por
+temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
+
+* `lib/ligas/reglasLiga.ts` — validación pura (compartida con el cliente): reglas de la edición y nombre.
+* `lib/ligas/ligasDeClub.ts` — `obtenerLigas`, `crearLiga`, `actualizarLiga`, `crearEdicion`, `actualizarEdicion`; el permiso lo comprueba el llamante.
+* `app/admin/ligas/` — pantalla y Server Actions (`gestionarDeportivo`); el logotipo reutiliza `procesarImagenClub`/`subirImagenClub`/`borrarImagenesClub` (`lib/imagenesClub.ts`, tipo `liga` en `lib/formatoImagenClub.ts`).
+* `obtenerCatalogoOrganizadores` toma el logo de `logo_url` y, si no hay, del adaptador (`escudoOrganizadorDelAdaptador`).
+* `construirAdaptador('liga')` lanza hasta que exista `LigaAdapter` (#833), que leerá de las tablas de la liga en vez de una API externa.
+
 ## Tecnologías y dependencias (de `package.json`)
 
 | Paquete | Versión | Uso |

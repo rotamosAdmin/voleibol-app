@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings } from 'lucide-react'
+import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings, Trophy } from 'lucide-react'
 import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
@@ -42,6 +42,8 @@ const ENLACES: Enlace[] = [
   { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
   // Feature #632: mismo balón que "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
   { href: '/admin/partidos', label: 'Partidos', icon: <VolleyballIcon size={20} />, permiso: 'gestionarDeportivo' },
+  // Feature #828: ligas organizadas por el propio club; `Trophy` ya identifica las competiciones (Equipos › Competición).
+  { href: '/admin/ligas', label: 'Torneos y Ligas', icon: <Trophy size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={1.75} />, permiso: 'gestionarPersonas' },
   { href: '/admin/operaciones', label: 'Operaciones', icon: <Inbox size={20} strokeWidth={1.75} />, permiso: 'accederOperaciones' },
   { href: '/admin/reasignaciones', label: 'Reasignaciones', icon: <ArrowRight size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },

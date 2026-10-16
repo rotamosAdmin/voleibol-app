@@ -9,9 +9,10 @@ export type TipoImagenClub = 'escudo' | 'login'
 
 /**
  * Toda imagen que la app guarda en el bucket `club`: las de Identidad y el
- * logotipo de cada patrocinador (feature #812, Ajustes › Patrocinadores).
+ * logotipo de cada patrocinador (feature #812, Ajustes › Patrocinadores) y
+ * el de cada liga (feature #828, Torneos y Ligas).
  */
-export type TipoImagenAlmacenada = TipoImagenClub | 'patrocinador'
+export type TipoImagenAlmacenada = TipoImagenClub | 'patrocinador' | 'liga'
 
 export const FORMATOS_IMAGEN_CLUB = ['image/png', 'image/jpeg', 'image/webp']
 export const FORMATOS_IMAGEN_CLUB_ETIQUETA = 'PNG, JPG o WEBP'
@@ -37,6 +38,8 @@ export const CONFIGURACION_IMAGEN: Record<
   // PNG por la transparencia: el logotipo se pinta sobre fondos distintos
   // (login, cabecera, footer).
   patrocinador: { etiqueta: 'Logotipo', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px, fondo transparente' },
+  // Feature #828: logotipo de una liga del club (Torneos y Ligas), como el del patrocinador.
+  liga: { etiqueta: 'Logotipo de la liga', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px, fondo transparente' },
 }
 
 /** Motivo por el que el archivo elegido no se admite, o null si es válido. */
