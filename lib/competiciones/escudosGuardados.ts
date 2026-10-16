@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { normalizarEscudo } from './normalizarEscudo'
-import { obtenerEscudoDelProveedor, proveedorConEscudos } from './proveedores/construirAdaptador'
+import { createHash } from 'node:crypto'
+import { esProveedorLiga, obtenerEscudoDelProveedor, proveedorConEscudos } from './proveedores/construirAdaptador'
 
 // Techdebt #738: los escudos de las federaciones se descargan una sola vez
 // por club y se sirven desde el bucket público `escudos` (mismo motivo que
@@ -20,8 +21,8 @@ type FilaEscudo = { club_id_externo: string; url: string | null; pendiente: bool
 const ID_CLUB_VALIDO = /^[\w-]{1,40}$/
 
 /** Ruta del escudo dentro del bucket `escudos`. */
-export function rutaEscudoGuardado(proveedorCode: string, clubIdExterno: string): string {
-  return `${proveedorCode}/${clubIdExterno}.png`
+export function rutaEscudoGuardado(proveedorCode: string, clubIdExterno: string, version?: string): string {
+  return `${proveedorCode}/${clubIdExterno}${version ? `-${version}` : ''}.png`
 }
 
 function consultarEscudos(client: PoolClient, proveedorCode: string, clubIds: string[]) {
@@ -58,7 +59,9 @@ async function descargarYGuardar(
     const png = await normalizarEscudo(escudo.cuerpo).catch(() => null)
     if (png) {
       const almacen = crearClienteSupabaseAdmin().storage.from(BUCKET_ESCUDOS)
-      const ruta = rutaEscudoGuardado(proveedorCode, clubIdExterno)
+      // Feature #851: el escudo de una liga se edita; la versión (huella del contenido) cambia la URL y evita servir el anterior desde caché.
+      const version = esProveedorLiga(proveedorCode) ? createHash('sha1').update(png).digest('hex').slice(0, 10) : undefined
+      const ruta = rutaEscudoGuardado(proveedorCode, clubIdExterno, version)
       const { error } = await almacen.upload(ruta, png, { contentType: 'image/png', cacheControl: '31536000', upsert: true })
       if (error) throw new Error(`No se ha podido guardar el escudo: ${error.message}`)
       url = almacen.getPublicUrl(ruta).data.publicUrl
@@ -70,11 +73,12 @@ async function descargarYGuardar(
       `insert into escudos_clubes (proveedor_code, club_id_externo, url, descargado_en, intentado_en)
        values ($1, $2, $3, case when $3::text is null then null else now() end, now())
        on conflict (proveedor_code, club_id_externo) do update
-         set url = coalesce(escudos_clubes.url, excluded.url),
-             descargado_en = coalesce(escudos_clubes.descargado_en, excluded.descargado_en),
+         set url = case when $4 then coalesce(excluded.url, escudos_clubes.url) else coalesce(escudos_clubes.url, excluded.url) end,
+             descargado_en = case when $4 then coalesce(excluded.descargado_en, escudos_clubes.descargado_en)
+                                  else coalesce(escudos_clubes.descargado_en, excluded.descargado_en) end,
              intentado_en = excluded.intentado_en
        returning url`,
-      [proveedorCode, clubIdExterno, url]
+      [proveedorCode, clubIdExterno, url, esProveedorLiga(proveedorCode)]
     )
     return rows[0].url
   })
@@ -116,7 +120,8 @@ export async function guardarEscudosQueFaltan(
   if (unicos.length === 0) return
 
   const { rows } = await enTransaccion((client) => consultarEscudos(client, proveedorCode, unicos))
-  const resueltos = new Set(rows.filter((f) => f.url || !f.pendiente).map((f) => f.club_id_externo))
+  // El escudo de una liga puede haber cambiado desde la última sincronización: se revisa siempre (feature #851).
+  const resueltos = new Set(esProveedorLiga(proveedorCode) ? [] : rows.filter((f) => f.url || !f.pendiente).map((f) => f.club_id_externo))
 
   for (const clubIdExterno of unicos) {
     if (resueltos.has(clubIdExterno)) continue

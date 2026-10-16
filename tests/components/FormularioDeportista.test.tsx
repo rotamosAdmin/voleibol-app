@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioDeportista from '@/app/admin/personas/FormularioDeportista'
@@ -8,6 +8,11 @@ import FormularioDeportista from '@/app/admin/personas/FormularioDeportista'
 // opcional; sin ella, "Ha cumplido 14 años" decide si admite cuenta.
 
 const routerRefresh = vi.fn()
+const altaCompletada = vi.fn()
+
+beforeEach(() => {
+  altaCompletada.mockReset()
+})
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
@@ -21,7 +26,7 @@ describe('FormularioDeportista', () => {
   it('da de alta sin fecha de nacimiento y sin cuenta', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
     await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
@@ -35,7 +40,7 @@ describe('FormularioDeportista', () => {
   it('sin fecha, "Ha cumplido 14 años" permite crear cuenta', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
     await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
@@ -50,7 +55,7 @@ describe('FormularioDeportista', () => {
 
   it('con fecha no aparece "Ha cumplido 14 años"', async () => {
     const usuario = userEvent.setup()
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2015')
 
@@ -59,7 +64,7 @@ describe('FormularioDeportista', () => {
 
   it('un menor de 14 no puede marcar "Crear cuenta de acceso"', async () => {
     const usuario = userEvent.setup()
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Fecha de nacimiento'), '2015')
 
@@ -70,7 +75,7 @@ describe('FormularioDeportista', () => {
   it('da de alta sin cuenta, con solo el año', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true }) } as Response)
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
     await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
@@ -79,14 +84,17 @@ describe('FormularioDeportista', () => {
 
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/deportistas', expect.objectContaining({ method: 'POST' })))
     expect(cuerpoEnviado()).toMatchObject({ nombre: 'Ana', primerApellido: 'Ruiz', segundoApellido: '', fechaNacimiento: '2015', crearCuenta: false })
-    expect(await screen.findByText('Deportista dado de alta sin cuenta.')).toBeInTheDocument()
+    // Sin cuenta (menor de 14): se avisa del fin del alta sin usuario ni contraseña.
+    await waitFor(() =>
+      expect(altaCompletada).toHaveBeenCalledWith({ nombre: 'Ana Ruiz', username: null, email: null, contrasenaTemporal: null })
+    )
     expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('con 14 años cumplidos puede crear cuenta e invitar por email', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.rui' }) } as Response)
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
     await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
@@ -101,8 +109,9 @@ describe('FormularioDeportista', () => {
       crearCuenta: true,
       email: 'ana.ruiz@email.com',
     })
-    expect(await screen.findByText(/Invitación enviada\..*Su usuario es ana\.rui\./)).toBeInTheDocument()
-    expect(screen.queryByTestId('contrasena-temporal')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(altaCompletada).toHaveBeenCalledWith({ nombre: 'Ana Ruiz', username: 'ana.rui', email: 'ana.ruiz@email.com', contrasenaTemporal: null })
+    )
   })
 
   // Feature #647: ya no se crea con la contraseña fija "PASSWORD". Feature
@@ -113,7 +122,7 @@ describe('FormularioDeportista', () => {
       ok: true,
       json: async () => ({ ok: true, username: 'ana.rui', contrasenaTemporal: 'abcDEF234xyz' }),
     } as Response)
-    render(<FormularioDeportista />)
+    render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
 
     await usuario.type(screen.getByLabelText('Nombre'), 'Ana')
     await usuario.type(screen.getByLabelText('Primer apellido'), 'Ruiz')
@@ -122,8 +131,9 @@ describe('FormularioDeportista', () => {
     expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Invitar deportista' }))
 
-    expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
-    expect(screen.getByText(/Cuenta creada con el usuario ana\.rui\. Hazle llegar esta contraseña temporal/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(altaCompletada).toHaveBeenCalledWith({ nombre: 'Ana Ruiz', username: 'ana.rui', email: null, contrasenaTemporal: 'abcDEF234xyz' })
+    )
     expect(cuerpoEnviado()).toMatchObject({ crearCuenta: true, email: '' })
     expect(cuerpoEnviado()).not.toHaveProperty('username')
   })
@@ -140,7 +150,7 @@ describe('FormularioDeportista', () => {
         status: 409,
         json: async () => ({ error: 'Ya existe una persona con un nombre igual o muy parecido.', posiblesDuplicados: [ENTRENADORA] }),
       } as Response)
-      render(<FormularioDeportista />)
+      render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
       await usuario.type(screen.getByLabelText('Nombre'), 'Paula')
       await usuario.type(screen.getByLabelText('Primer apellido'), 'Carrillo')
       await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))
@@ -163,7 +173,9 @@ describe('FormularioDeportista', () => {
 
       await usuario.click(screen.getByRole('button', { name: 'Es la misma persona: añadir rol de deportista' }))
 
-      expect(await screen.findByText('Paula Carrillo Bernal ya es también deportista.')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(altaCompletada).toHaveBeenCalledWith(expect.objectContaining({ mensaje: 'Paula Carrillo Bernal ya es también deportista.', username: null }))
+      )
       expect(JSON.parse((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body as string)).toEqual({ personaExistenteId: 'persona-1' })
     })
 
@@ -173,7 +185,7 @@ describe('FormularioDeportista', () => {
 
       await usuario.click(screen.getByRole('button', { name: 'Es otra persona: crear igualmente' }))
 
-      expect(await screen.findByText('Deportista dado de alta sin cuenta.')).toBeInTheDocument()
+      await waitFor(() => expect(altaCompletada).toHaveBeenCalled())
       expect(JSON.parse((vi.mocked(fetch).mock.calls[1][1] as RequestInit).body as string)).toMatchObject({
         nombre: 'Paula',
         primerApellido: 'Carrillo',
@@ -197,7 +209,7 @@ describe('FormularioDeportista', () => {
         status: 409,
         json: async () => ({ posiblesDuplicados: [{ ...ENTRENADORA, roles: ['deportista', 'entrenador'] }] }),
       } as Response)
-      render(<FormularioDeportista />)
+      render(<FormularioDeportista onAltaCompletada={altaCompletada} />)
       await usuario.type(screen.getByLabelText('Nombre'), 'Paula')
       await usuario.type(screen.getByLabelText('Primer apellido'), 'Carrillo')
       await usuario.click(screen.getByRole('button', { name: 'Dar de alta' }))

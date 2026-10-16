@@ -458,6 +458,18 @@ leyenda: los marcadores de la liga, 2-0/2-1/1-2/0-2), y `ClasificacionLiga`
 + `ModalSorteoLiga` (`app/admin/ligas/`, pestaña Clasificación de la
 edición y sorteo manual de los empates); sin componentes genéricos nuevos.
 
+Y, desde la feature #851 (clubs participantes de la liga):
+`ClubsParticipantesLiga` y `ModalClubLiga` (`app/admin/ligas/`, pestaña
+«Clubs participantes»: una caja por club con su escudo, contacto y equipos),
+y las props `accion` y `mensajeHecho` de `ModalQuitarLiga` («Borrar» clubs,
+partidos y ligas); sin componentes genéricos nuevos.
+
+Y, como seguimiento de la #851 (fin del alta de un deportista):
+`ModalAltaCompletada` (`app/admin/personas/`) — «Alta completada» con
+usuario y/o email y, sin email, la contraseña temporal
+(`ContrasenaTemporalGenerada`); `FormularioDeportista` lo entrega con la prop
+`onAltaCompletada` y `PersonasExplorer` cierra el alta y lo muestra.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

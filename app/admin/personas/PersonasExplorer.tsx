@@ -14,6 +14,7 @@ import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { formatoFecha } from '@/lib/formatoFecha'
 import FormularioEntrenador from './FormularioEntrenador'
 import FormularioDeportista from './FormularioDeportista'
+import ModalAltaCompletada, { type AltaCompletada } from './ModalAltaCompletada'
 import FormularioFamilia from './FormularioFamilia'
 import { type PersonaVinculable } from './SelectorPersonaExistente'
 import { alternarActivoPersona, alternarActivoFamilia } from './actions'
@@ -165,6 +166,7 @@ export default function PersonasExplorer({
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
   const [modalAltaAbierto, setModalAltaAbierto] = useState(false)
+  const [altaCompletada, setAltaCompletada] = useState<AltaCompletada | null>(null)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
 
   function cambiarPestana(id: string) {
@@ -451,7 +453,14 @@ export default function PersonasExplorer({
         { id: 'equipo', etiqueta: 'Equipo', opciones: opcionesDe(deportistasIniciales.flatMap((d) => d.equipos), 'Todos') },
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES_PERSONAS },
       ],
-      formulario: <FormularioDeportista />,
+      formulario: (
+        <FormularioDeportista
+          onAltaCompletada={(alta) => {
+            setModalAltaAbierto(false)
+            setAltaCompletada(alta)
+          }}
+        />
+      ),
     },
     familias: {
       botonLabel: 'Nueva familia',
@@ -552,6 +561,7 @@ export default function PersonasExplorer({
           {actual.formulario}
         </Modal>
       )}
+      {altaCompletada && <ModalAltaCompletada alta={altaCompletada} onCerrar={() => setAltaCompletada(null)} />}
     </div>
   )
 }

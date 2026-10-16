@@ -24,6 +24,7 @@ export default function ListaJornadasLiga({
   soloConsulta,
   onResultado,
   onEliminar,
+  onEliminarPartido,
 }: {
   jornadas: JornadaVista[]
   partidosLiga: PartidoLigaVista[]
@@ -31,6 +32,8 @@ export default function ListaJornadasLiga({
   /** Abre el resultado del partido (feature #831). */
   onResultado: (partidoId: string) => void
   onEliminar: (jornada: JornadaVista) => void
+  /** Borra un partido pendiente (feature #851). */
+  onEliminarPartido: (partido: PartidoJornadaVista) => void
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -57,6 +60,17 @@ export default function ListaJornadasLiga({
                   {vista && (
                     <button type="button" onClick={() => onResultado(p.id)} className="font-body text-sm font-medium text-club hover:underline">
                       {soloConsulta ? 'Ver' : 'Resultado'}
+                    </button>
+                  )}
+                  {!soloConsulta && p.estado === 'pendiente' && (
+                    <button
+                      type="button"
+                      onClick={() => onEliminarPartido(p)}
+                      className="rounded-lg p-1.5 text-danger hover:bg-marfil"
+                      aria-label={`Borrar el partido ${p.localNombre} - ${p.visitanteNombre}`}
+                      title="Borrar partido"
+                    >
+                      <Trash2 size={16} />
                     </button>
                   )}
                 </span>

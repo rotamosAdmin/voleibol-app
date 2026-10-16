@@ -50,7 +50,14 @@ vi.mock('@/app/admin/personas/FormularioEntrenador', () => ({
   default: () => <p>formulario-entrenador</p>,
 }))
 vi.mock('@/app/admin/personas/FormularioDeportista', () => ({
-  default: () => <p>formulario-deportista</p>,
+  default: ({ onAltaCompletada }: { onAltaCompletada: (alta: unknown) => void }) => (
+    <button
+      type="button"
+      onClick={() => onAltaCompletada({ nombre: 'Ana Ruiz', username: 'ana.ruiz', email: null, contrasenaTemporal: 'abcDEF234xyz' })}
+    >
+      formulario-deportista
+    </button>
+  ),
 }))
 vi.mock('@/app/admin/personas/FormularioFamilia', () => ({
   default: () => <p>formulario-familia</p>,
@@ -248,6 +255,25 @@ describe('PersonasExplorer — alta contextual', () => {
     expect(screen.getByRole('button', { name: /Nuevo entrenador/ })).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: /Nuevo entrenador/ }))
     expect(screen.getByText('formulario-entrenador')).toBeInTheDocument()
+  })
+})
+
+describe('PersonasExplorer — fin del alta de un deportista', () => {
+  it('cierra el formulario y anuncia el alta con el usuario y la contraseña temporal', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+
+    await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
+    await usuario.click(screen.getByRole('button', { name: /Nuevo deportista/ }))
+    await usuario.click(screen.getByRole('button', { name: 'formulario-deportista' }))
+
+    expect(screen.queryByRole('button', { name: 'formulario-deportista' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Alta completada' })).toBeInTheDocument()
+    expect(screen.getByText('ana.ruiz')).toBeInTheDocument()
+    expect(screen.getByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
+
+    await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog', { name: 'Alta completada' })).not.toBeInTheDocument()
   })
 })
 

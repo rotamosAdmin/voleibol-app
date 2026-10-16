@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
-import CampoEmailCuenta, { mensajeCuentaCreada } from './CampoEmailCuenta'
+import CampoEmailCuenta from './CampoEmailCuenta'
+import type { AltaCompletada } from './ModalAltaCompletada'
 import CamposNombreApellidos, {
   NOMBRE_APELLIDOS_VACIO,
   cuerpoNombreApellidos,
@@ -29,16 +29,18 @@ import { describirPersonaNombreParecido, type PersonaNombreParecido } from '@/li
  * iguales (erratas), el servidor no crea nada y el formulario pregunta si
  * es la misma persona (se le añade el rol de deportista: una entrenadora
  * que también juega) u otra (homónimo: se crea igualmente).
+ *
+ * Al terminar el alta ya no se queda abierto con el formulario vacío: avisa
+ * con `onAltaCompletada` (usuario, email y contraseña temporal si hay cuenta)
+ * y quien lo monta cierra el alta y muestra `ModalAltaCompletada`.
  */
-export default function FormularioDeportista() {
+export default function FormularioDeportista({ onAltaCompletada }: { onAltaCompletada: (alta: AltaCompletada) => void }) {
   const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [fechaNacimiento, setFechaNacimiento] = useState('')
   const [mayorDe14, setMayorDe14] = useState(false)
   const [crearCuenta, setCrearCuenta] = useState(false)
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [exito, setExito] = useState<string | null>(null)
-  const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [posiblesDuplicados, setPosiblesDuplicados] = useState<PersonaNombreParecido[]>([])
   const router = useRouter()
@@ -54,16 +56,10 @@ export default function FormularioDeportista() {
     setPosiblesDuplicados([])
   }
 
-  function reiniciar(mensajeExito: string, contrasena: string | null) {
-    setExito(mensajeExito)
-    setContrasenaTemporal(contrasena)
+  function completar(alta: AltaCompletada) {
     setPosiblesDuplicados([])
-    setNombre(NOMBRE_APELLIDOS_VACIO)
-    setFechaNacimiento('')
-    setMayorDe14(false)
-    setCrearCuenta(false)
-    setEmail('')
     router.refresh()
+    onAltaCompletada(alta)
   }
 
   async function guardar(evento: React.FormEvent | null, confirmarHomonimo = false) {
@@ -80,8 +76,6 @@ export default function FormularioDeportista() {
     }
 
     setError(null)
-    setExito(null)
-    setContrasenaTemporal(null)
     setGuardando(true)
 
     const respuesta = await fetch('/api/deportistas', {
@@ -109,10 +103,12 @@ export default function FormularioDeportista() {
       return
     }
 
-    reiniciar(
-      !conCuenta ? 'Deportista dado de alta sin cuenta.' : mensajeCuentaCreada(resultado.username, Boolean(email.trim())),
-      resultado.contrasenaTemporal ?? null
-    )
+    completar({
+      nombre: [nombre.nombre, nombre.primerApellido, nombre.segundoApellido].map((p) => p.trim()).filter(Boolean).join(' '),
+      username: conCuenta ? (resultado.username ?? null) : null,
+      email: conCuenta && email.trim() ? email.trim() : null,
+      contrasenaTemporal: resultado.contrasenaTemporal ?? null,
+    })
   }
 
   async function añadirRol(persona: PersonaNombreParecido) {
@@ -130,7 +126,13 @@ export default function FormularioDeportista() {
       setError(resultado.error ?? 'No se ha podido añadir el rol de deportista.')
       return
     }
-    reiniciar(`${persona.nombre} ya es también deportista.`, null)
+    completar({
+      nombre: persona.nombre,
+      username: null,
+      email: null,
+      contrasenaTemporal: null,
+      mensaje: `${persona.nombre} ya es también deportista.`,
+    })
   }
 
   return (
@@ -192,8 +194,6 @@ export default function FormularioDeportista() {
       )}
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}
-      {exito && <p className="text-sm font-body text-success">{exito}</p>}
-      {contrasenaTemporal && <ContrasenaTemporalGenerada contrasena={contrasenaTemporal} />}
 
       {posiblesDuplicados.length > 0 ? (
         <div className="flex flex-col gap-3 rounded-lg border border-line bg-marfil p-3">

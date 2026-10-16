@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Pencil, Plus, Trophy } from 'lucide-react'
+import { Pencil, Plus, Trash2, Trophy } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
@@ -12,12 +12,15 @@ import type { EdicionLiga, Liga, TemporadaOpcion } from '@/lib/ligas/ligasDeClub
 import { resumenReglasLiga } from '@/lib/ligas/reglasLiga'
 import ModalEdicionLiga from './ModalEdicionLiga'
 import ModalLiga from './ModalLiga'
+import ModalQuitarLiga from './ModalQuitarLiga'
+import { eliminarLigaDeClub } from './actions'
 
 type Mensaje = { ok: boolean; texto: string }
 
 /** Modal abierto: `{ liga: null }` = alta de liga; sin `edicion` = edición nueva de esa liga. */
 type Abierto =
   | { tipo: 'liga'; liga: Liga | null }
+  | { tipo: 'borrar-liga'; liga: Liga }
   | { tipo: 'edicion'; liga: Liga; edicion: EdicionLiga | null }
 
 /**
@@ -99,6 +102,15 @@ export default function LigasExplorer({ ligas, temporadas }: { ligas: Liga[]; te
                 >
                   <Pencil size={16} aria-hidden="true" />
                 </button>
+                <button
+                  type="button"
+                  aria-label={`Borrar ${liga.nombre}`}
+                  title="Borrar liga"
+                  onClick={() => abrir({ tipo: 'borrar-liga', liga })}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-danger hover:bg-marfil"
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
               </div>
               <SecondaryButton type="button" onClick={() => abrir({ tipo: 'edicion', liga, edicion: null })} className="max-sm:w-full">
                 + Nueva edición
@@ -140,6 +152,17 @@ export default function LigasExplorer({ ligas, temporadas }: { ligas: Liga[]; te
       )}
 
       {abierto?.tipo === 'liga' && <ModalLiga liga={abierto.liga} onGuardado={alGuardar} onCerrar={() => setAbierto(null)} />}
+      {abierto?.tipo === 'borrar-liga' && (
+        <ModalQuitarLiga
+          titulo="Borrar liga"
+          pregunta={`¿Borrar la liga «${abierto.liga.nombre}»? Se borran sus ediciones, clubs, equipos, pabellones y jornadas. Solo es posible si no tiene resultados confirmados.`}
+          quitar={() => eliminarLigaDeClub(abierto.liga.id)}
+          onQuitado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+          accion="Borrar"
+          mensajeHecho="Liga borrada."
+        />
+      )}
       {abierto?.tipo === 'edicion' && (
         <ModalEdicionLiga
           liga={abierto.liga}

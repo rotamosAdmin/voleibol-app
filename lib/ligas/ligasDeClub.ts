@@ -194,3 +194,39 @@ export async function actualizarEdicion(
   )
   return { ok: true }
 }
+
+/**
+ * Borra una liga (feature #851) si ninguna de sus ediciones tiene partidos
+ * finalizados ni está configurada como organizador de una temporada. Se
+ * borran antes las ediciones (con sus participantes y partidos) para que los
+ * clubs, que los participantes referencian, queden libres. Devuelve las
+ * imágenes (logotipo y escudos) para retirarlas del bucket.
+ */
+export async function eliminarLiga(client: PoolClient, id: string): Promise<{ ok: true; imagenes: (string | null)[] } | { ok: false; error: string }> {
+  const { rows } = await client.query<{ logo_url: string | null }>(
+    `select logo_url from proveedores_competicion where id = $1 and tipo = 'liga' for update`,
+    [id]
+  )
+  if (rows.length === 0) return { ok: false, error: ERROR_NO_EXISTE }
+  const { rows: resultados } = await client.query(
+    `select 1 from liga_partidos lp join liga_ediciones e on e.id = lp.edicion_id
+      where e.proveedor_id = $1 and lp.estado = 'finalizado' limit 1`,
+    [id]
+  )
+  if (resultados.length > 0) return { ok: false, error: 'No se puede borrar una liga con resultados confirmados.' }
+  const { rows: usos } = await client.query(
+    `select 1 from temporada_organizadores where proveedor_id = $1
+     union all select 1 from competiciones where proveedor_id = $1 limit 1`,
+    [id]
+  )
+  if (usos.length > 0) return { ok: false, error: 'La liga está configurada como organizador en una temporada. Quítala de allí antes de borrarla.' }
+  const { rows: escudos } = await client.query<{ escudo_url: string | null }>('select escudo_url from liga_clubes where proveedor_id = $1', [id])
+  // Partidos y jornadas referencian a participantes y pabellones sin cascada: van antes.
+  const ediciones = 'select id from liga_ediciones where proveedor_id = $1'
+  await client.query(`delete from liga_partidos where edicion_id in (${ediciones})`, [id])
+  await client.query(`delete from liga_jornadas where edicion_id in (${ediciones})`, [id])
+  await client.query('delete from liga_ediciones where proveedor_id = $1', [id])
+  await client.query('delete from liga_clubes where proveedor_id = $1', [id])
+  await client.query('delete from proveedores_competicion where id = $1', [id])
+  return { ok: true, imagenes: [rows[0].logo_url, ...escudos.map((e) => e.escudo_url)] }
+}

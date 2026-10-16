@@ -2632,6 +2632,38 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   * Una temporada cerrada no admite altas, cambios ni bajas (pantalla de solo
     consulta; el servidor también lo rechaza). Mismos permisos que el resto de
     Torneos y Ligas (`gestionarDeportivo`).
+  * **Clubs participantes y borrado** (feature #851; migración
+    `1792210000000_851-liga-clubes-datos`). La pestaña «Participantes» pasa a
+    **«Clubs participantes»** (`?pestana=` sin valor): una caja por club de la
+    liga (escudo, nombre, «Id del club», contacto) con la tabla de sus equipos
+    en la edición. El club es de la **liga** (`liga_clubes`, vale para todas
+    sus ediciones): escudo (opcional, `BloqueImagenClub` tipo `escudo`, común a
+    todos sus equipos) y contacto opcional (persona, email validado, notas o
+    web). El equipo se crea ya dentro de su club (no se teclea el club);
+    renombrar el club actualiza el de sus equipos externos. El club propio
+    aparece el primero y es de solo lectura (escudo de Identidad; sus equipos
+    se añaden de los de la temporada). Un club solo se borra sin equipos en
+    ninguna edición; un equipo, sin partidos (hay que borrar antes sus
+    partidos **pendientes** con el icono de papelera de Jornadas; no se borra
+    uno en curso, finalizado ni no jugado). Las pestañas de la edición usan
+    `SegmentTabs variante="bloque"`, como Ajustes. En «Torneos y ligas», una
+    liga se **borra** si ninguna de sus ediciones tiene partidos finalizados
+    y no es organizador de una temporada (se borran ediciones, clubs,
+    participantes, pabellones, jornadas, logotipo y escudos).
+    **Fin del alta de un deportista** (seguimiento): el modal «Nuevo
+    deportista» ya no se queda abierto con el formulario vacío; al terminar se
+    cierra y sale «Alta completada» (`ModalAltaCompletada`) con el usuario y/o
+    el email de la cuenta y, sin email, la contraseña temporal (una vez, con
+    «Copiar»). Un deportista sin cuenta (menor de 14) solo recibe la
+    confirmación del alta; «Es la misma persona» también termina con ella.
+    **Escudos en las competiciones del club:** al sincronizar, el escudo del
+    club de cada equipo de la liga (el de `liga_clubes`, o el de Identidad en
+    un equipo propio) se guarda en el bucket `escudos` y en `escudos_clubes`
+    como los de FMVB/RFEVB (`esProveedorLiga`, `obtenerEscudoParticipanteLiga`),
+    así que lo pintan igual las filas de partido, la clasificación y la web
+    pública. A diferencia de las federaciones, se revisa en cada
+    sincronización y el fichero lleva una huella del contenido, de modo que un
+    escudo cambiado se actualiza en la siguiente.
 * **Sin adaptador todavía:** `construirAdaptador('liga')` rechaza el adaptador
   hasta `LigaAdapter` (#833), así que no se pueden enlazar competiciones de la
   liga a equipos.

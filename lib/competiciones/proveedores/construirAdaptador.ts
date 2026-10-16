@@ -2,6 +2,7 @@ import { ManualAdapter } from './ManualAdapter'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
 import { LigaAdapter } from './LigaAdapter'
+import { obtenerEscudoParticipanteLiga } from '@/lib/ligas/escudoParticipanteLiga'
 import type { CampoConfiguracionOrganizador, CompetitionProvider, ContextoOrganizador, PabellonExternoDTO } from './CompetitionProvider'
 
 /**
@@ -72,13 +73,19 @@ export function obtenerEscudoDelProveedor(
     case 'rfevb':
       return obtenerEscudoRFEVB(clubIdExterno)
     default:
-      return Promise.resolve(null)
+      // Feature #851: el «club» de una liga es un participante; su escudo es el de su club.
+      return esProveedorLiga(proveedorCode) ? obtenerEscudoParticipanteLiga(clubIdExterno) : Promise.resolve(null)
   }
 }
 
 /** Si `obtenerEscudoDelProveedor` sabe pedir escudos a ese proveedor (techdebt #738: nada que guardar de `manual`/`csv` ni de un código inventado). */
 export function proveedorConEscudos(proveedorCode: string): boolean {
-  return proveedorCode === 'fmvb' || proveedorCode === 'rfevb'
+  return proveedorCode === 'fmvb' || proveedorCode === 'rfevb' || esProveedorLiga(proveedorCode)
+}
+
+/** Una liga del club (`crearLiga` le da el código `liga-<8 hex>`): su escudo viene de la propia app (feature #851). */
+export function esProveedorLiga(proveedorCode: string): boolean {
+  return /^liga-[0-9a-f]{8}$/.test(proveedorCode)
 }
 
 /**

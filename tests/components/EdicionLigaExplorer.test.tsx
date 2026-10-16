@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import EdicionLigaExplorer from '@/app/admin/ligas/EdicionLigaExplorer'
 import type { CabeceraEdicion, PabellonClubOpcion, PabellonLiga, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
+import type { ClubLiga } from '@/lib/ligas/clubesLiga'
 import type { JornadaVista } from '@/lib/ligas/jornadasLigaDb'
 import { calcularClasificacion } from '@/lib/ligas/clasificacion'
 import type { ClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
@@ -14,6 +15,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: refrescar, push
 
 const acciones = {
   anadirParticipantePropioLiga: vi.fn(),
+  anadirEquipoDeClubLiga: vi.fn(),
+  renombrarEquipoDeClubLiga: vi.fn(),
+  guardarClubLiga: vi.fn(),
+  eliminarClubDeLiga: vi.fn(),
+  eliminarPartidoDeLiga: vi.fn(),
   guardarParticipanteExternoLiga: vi.fn(),
   quitarParticipanteLiga: vi.fn(),
   anadirPabellonDelClubLiga: vi.fn(),
@@ -26,6 +32,11 @@ const acciones = {
 }
 vi.mock('@/app/admin/ligas/actions', () => ({
   anadirParticipantePropioLiga: (...a: unknown[]) => acciones.anadirParticipantePropioLiga(...a),
+  anadirEquipoDeClubLiga: (...a: unknown[]) => acciones.anadirEquipoDeClubLiga(...a),
+  renombrarEquipoDeClubLiga: (...a: unknown[]) => acciones.renombrarEquipoDeClubLiga(...a),
+  guardarClubLiga: (...a: unknown[]) => acciones.guardarClubLiga(...a),
+  eliminarClubDeLiga: (...a: unknown[]) => acciones.eliminarClubDeLiga(...a),
+  eliminarPartidoDeLiga: (...a: unknown[]) => acciones.eliminarPartidoDeLiga(...a),
   guardarParticipanteExternoLiga: (...a: unknown[]) => acciones.guardarParticipanteExternoLiga(...a),
   quitarParticipanteLiga: (...a: unknown[]) => acciones.quitarParticipanteLiga(...a),
   anadirPabellonDelClubLiga: (...a: unknown[]) => acciones.anadirPabellonDelClubLiga(...a),
@@ -60,6 +71,11 @@ const PABELLONES_CLUB: PabellonClubOpcion[] = [
   { id: 'pab-1', nombre: 'Pabellón Municipal', canchas: [{ id: 'c-1', nombre: 'Pista A' }, { id: 'c-2', nombre: 'Pista B' }] },
 ]
 
+const CLUBES: ClubLiga[] = [
+  { id: 1, nombre: 'Club Voleibol Collado Villalba', escudoUrl: null, contactoPersona: null, contactoEmail: null, contactoNotas: null, propio: true },
+  { id: 2, nombre: 'Club X', escudoUrl: 'https://x/escudo.png', contactoPersona: 'Ana', contactoEmail: 'ana@clubx.es', contactoNotas: 'Web clubx.es', propio: false },
+]
+
 const SIN_CLASIFICACION: ClasificacionEdicion = { filas: [], partidosJugados: 0, setsPartido: 3 }
 
 /** Clasificación con A y B empatados en todo (sin partido entre ellos) y C y D igual. */
@@ -87,6 +103,7 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
     <EdicionLigaExplorer
       edicion={EDICION}
       pestana="participantes"
+      clubes={CLUBES}
       participantes={PARTICIPANTES}
       equiposDisponibles={[{ id: 'eq-2', nombre: 'ADULTOS 2' }]}
       pabellones={PABELLONES}
@@ -106,17 +123,28 @@ beforeEach(() => {
   refrescar.mockReset()
 })
 
-describe('EdicionLigaExplorer · participantes', () => {
-  it('lista propios y externos con su club y origen, y enlaza las pestañas', () => {
+describe('EdicionLigaExplorer · clubs participantes', () => {
+  it('lista cada club con su escudo, contacto, Id y equipos, y enlaza las pestañas', () => {
     pantalla()
 
     expect(screen.getByRole('heading', { name: 'Liga de adultos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Club Voleibol Collado Villalba' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Club X' })).toBeInTheDocument()
     expect(screen.getByText('ADULTOS 1')).toBeInTheDocument()
-    expect(screen.getByText('Club X')).toBeInTheDocument()
-    expect(screen.getByText('Del club')).toBeInTheDocument()
-    expect(screen.getByText('Externo')).toBeInTheDocument()
+    expect(screen.getByText('Club X 1')).toBeInTheDocument()
+    expect(screen.getByAltText('Escudo de Club X')).toHaveAttribute('src', 'https://x/escudo.png')
+    expect(screen.getByText(/Id del club: 2 · Ana · ana@clubx.es · Web clubx\.es/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Pabellones/ })).toHaveAttribute('href', '/admin/ligas/liga-1/t-1?pestana=pabellones')
     expect(screen.getByRole('link', { name: /Torneos y ligas/ })).toHaveAttribute('href', '/admin/ligas')
+  })
+
+  it('el club propio es de solo lectura; uno externo se edita y se borra', () => {
+    pantalla()
+
+    expect(screen.queryByRole('button', { name: 'Editar Club Voleibol Collado Villalba' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Borrar Club Voleibol Collado Villalba' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar Club X' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Borrar Club X' })).toBeInTheDocument()
   })
 
   it('un equipo propio solo se quita; un externo también se edita', () => {
@@ -127,34 +155,100 @@ describe('EdicionLigaExplorer · participantes', () => {
     expect(screen.getByRole('button', { name: 'Editar Club X 1' })).toBeInTheDocument()
   })
 
-  it('sin participantes muestra el estado vacío', () => {
-    pantalla({ participantes: [] })
-    expect(screen.getByText('Sin participantes')).toBeInTheDocument()
+  it('un club sin equipos lo indica', () => {
+    pantalla({ participantes: [PARTICIPANTES[0]] })
+    expect(screen.getByText('Sin equipos en esta edición.')).toBeInTheDocument()
   })
 
-  it('añade un equipo propio elegido entre los disponibles', async () => {
+  it('añade un equipo del club propio elegido entre los disponibles', async () => {
     acciones.anadirParticipantePropioLiga.mockResolvedValue({ ok: true })
     pantalla()
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Añadir participante/ })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /Añadir equipo/ })[0])
     expect(screen.getByLabelText('Equipo *')).toHaveValue('eq-2')
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(acciones.anadirParticipantePropioLiga).toHaveBeenCalledWith('e-1', 'eq-2'))
     await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByText('Participante añadido.')).toBeInTheDocument()
+    expect(screen.getByText('Equipo añadido.')).toBeInTheDocument()
   })
 
-  it('un externo sin club no se envía y avisa junto al campo', async () => {
+  it('un equipo externo se crea dentro de su club, sin teclear el club', async () => {
+    acciones.anadirEquipoDeClubLiga.mockResolvedValue({ ok: true })
     pantalla()
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Añadir participante/ })[0])
-    fireEvent.change(screen.getByLabelText('Tipo de equipo *'), { target: { value: 'externo' } })
-    fireEvent.change(screen.getByLabelText('Nombre del equipo *'), { target: { value: 'Club Z 1' } })
+    fireEvent.click(screen.getAllByRole('button', { name: /Añadir equipo/ })[1])
+    expect(screen.queryByLabelText('Club *')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('El nombre del equipo es obligatorio.')).toBeInTheDocument()
+    expect(acciones.anadirEquipoDeClubLiga).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText('Nombre del equipo *'), { target: { value: 'Club X 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => expect(acciones.anadirEquipoDeClubLiga).toHaveBeenCalledWith('e-1', 2, 'Club X 2'))
+  })
+
+  it('renombra un equipo externo', async () => {
+    acciones.renombrarEquipoDeClubLiga.mockResolvedValue({ ok: true })
+    pantalla()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Club X 1' }))
+    fireEvent.change(screen.getByLabelText('Nombre del equipo *'), { target: { value: 'Club X A' } })
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(await screen.findByText('El club es obligatorio.')).toBeInTheDocument()
-    expect(acciones.guardarParticipanteExternoLiga).not.toHaveBeenCalled()
+    await waitFor(() => expect(acciones.renombrarEquipoDeClubLiga).toHaveBeenCalledWith('e-1', 2, 'p-2', 'Club X A'))
+  })
+
+  it('«Añadir club» abre el formulario con escudo y contacto opcional, y exige solo el nombre', async () => {
+    pantalla()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Añadir club' }))
+    expect(screen.getByLabelText('Persona de contacto')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email de contacto')).toBeInTheDocument()
+    expect(screen.getByLabelText('Notas o web')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('El nombre del club es obligatorio.')).toBeInTheDocument()
+    expect(acciones.guardarClubLiga).not.toHaveBeenCalled()
+  })
+
+  it('guarda un club solo con el nombre', async () => {
+    acciones.guardarClubLiga.mockResolvedValue({ ok: true })
+    pantalla()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Añadir club' }))
+    fireEvent.change(screen.getByLabelText('Nombre del club *'), { target: { value: 'Club Z' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(acciones.guardarClubLiga).toHaveBeenCalledTimes(1))
+    const [edicionId, clubId, formData] = acciones.guardarClubLiga.mock.calls[0] as [string, number | null, FormData]
+    expect(edicionId).toBe('e-1')
+    expect(clubId).toBeNull()
+    expect(formData.get('nombre')).toBe('Club Z')
+    await waitFor(() => expect(refrescar).toHaveBeenCalled())
+  })
+
+  it('un email mal escrito avisa junto al campo', async () => {
+    pantalla()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Añadir club' }))
+    fireEvent.change(screen.getByLabelText('Nombre del club *'), { target: { value: 'Club Z' } })
+    fireEvent.change(screen.getByLabelText('Email de contacto'), { target: { value: 'no-es-email' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Introduce un email válido.')).toBeInTheDocument()
+    expect(acciones.guardarClubLiga).not.toHaveBeenCalled()
+  })
+
+  it('borra un club tras confirmar y muestra el motivo si el servidor lo rechaza', async () => {
+    acciones.eliminarClubDeLiga.mockResolvedValue({ ok: false, error: 'No se puede borrar un club con equipos en la liga. Quita antes sus equipos.' })
+    pantalla()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar Club X' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+
+    expect(await screen.findByText(/No se puede borrar un club con equipos/)).toBeInTheDocument()
+    expect(acciones.eliminarClubDeLiga).toHaveBeenCalledWith('e-1', 2)
   })
 
   it('si el servidor rechaza quitar a un participante con partidos, muestra el motivo', async () => {
@@ -172,8 +266,10 @@ describe('EdicionLigaExplorer · participantes', () => {
   it('en una temporada cerrada no hay altas ni acciones', () => {
     pantalla({ edicion: { ...EDICION, cerrada: true } })
 
-    expect(screen.queryByRole('button', { name: /Añadir participante/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Añadir club/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Añadir equipo/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Quitar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Borrar/ })).not.toBeInTheDocument()
     expect(screen.getByText(/solo consulta/)).toBeInTheDocument()
   })
 })
