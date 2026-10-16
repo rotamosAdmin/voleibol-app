@@ -13,10 +13,10 @@ vi.mock('@/app/admin/ligas/actions', () => ({
 }))
 
 const PARTICIPANTES: ParticipanteLiga[] = [
-  { id: 'p-1', nombre: 'ADULTOS 1', clubNombre: 'Club Propio', equipoId: 'eq-1', propio: true },
-  { id: 'p-2', nombre: 'Club X 1', clubNombre: 'Club X', equipoId: null, propio: false },
-  { id: 'p-3', nombre: 'Club Y 1', clubNombre: 'Club Y', equipoId: null, propio: false },
-  { id: 'p-4', nombre: 'Club Z 1', clubNombre: 'Club Z', equipoId: null, propio: false },
+  { id: 'p-1', nombre: 'ADULTOS 1', clubNombre: 'Club Propio', ligaClubId: 1, equipoId: 'eq-1', propio: true },
+  { id: 'p-2', nombre: 'Club X 1', clubNombre: 'Club X', ligaClubId: 2, equipoId: null, propio: false },
+  { id: 'p-3', nombre: 'Club Y 1', clubNombre: 'Club Y', ligaClubId: 3, equipoId: null, propio: false },
+  { id: 'p-4', nombre: 'Club Z 1', clubNombre: 'Club Z', ligaClubId: 4, equipoId: null, propio: false },
 ]
 
 const PABELLONES: PabellonLiga[] = [

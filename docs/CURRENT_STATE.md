@@ -2553,23 +2553,15 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       partido (búsqueda local con semilla); y, si no se puede dar a todos el
       número pedido (cruces agotados, número impar de equipos), propone lo mejor
       posible e indica a quién le faltan partidos.
-    * **Cuadrante:** si la jornada es en un **pabellón del club**, cada partido
-      con algún equipo propio se materializa como `eventos` + `partidos`
-      (`partidos.origen = 'liga'`, `competicion` = la liga, `jornada` = «Jornada
-      N», `eventos.liga_partido_id`): el equipo físicamente local ocupa la cancha
-      como cualquier partido local; si los dos son del club, el segundo consta
-      como visitante en ese pabellón, sin cancha propia (así el cuadrante no
-      dibuja el partido dos veces). Antes de guardar se comprueba
-      `comprobar_conflicto_horario` y los choques con entrenamientos y partidos
-      del club se **avisan sin bloquear**, igual que un partido local; los
-      solapes de entrenador los abren los triggers de siempre. En un **pabellón
-      externo** no se toca el cuadrante.
-    * **Eliminar jornada** (`Trash2`, con confirmación) borra sus partidos y su
-      huella en el cuadrante (cascada `liga_partidos` → `eventos` → `partidos`),
+    * **Cuadrante:** la liga **no escribe en `eventos` ni `partidos`** (feature
+      #833): es dueña de sus partidos (`liga_partidos`) y el club los recibe por
+      sincronización con `LigaAdapter`, como los de una federación (más abajo).
+      Antes de guardar se comprueba `comprobar_conflicto_horario` y, si la
+      jornada es en un **pabellón del club**, los choques con entrenamientos y
+      partidos del club se **avisan sin bloquear**.
+    * **Eliminar jornada** (`Trash2`, con confirmación) borra sus partidos,
       salvo que alguno esté ya `en_curso` o `finalizado`. El resultado (sets) y su
-      gestión llegan con la #831 (más abajo). Un partido de liga **no se modifica desde «Gestionar
-      partido»** del módulo Partidos (`rechazarPartidoDeLiga` en
-      `app/admin/temporadas/actions.ts`): se gestiona desde Torneos y ligas.
+      gestión llegan con la #831 (más abajo).
   * **Rol árbitro y resultados** (feature #831, sub-issue 5/8 de la analysis
     #826; migración `1792180000000_831-arbitro`). Rol nuevo `arbitro` en
     `persona_roles`: persona con cuenta, a veces de fuera del club, que se da
@@ -2603,11 +2595,6 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       ausente» lo finaliza con 25-0, 25-0 (`setsDeIncomparecencia`);
       `ausente_id` guarda quién faltó. Reabrir un anulado («Reabrir partido»)
       falla si otro partido ya ocupa su cruce.
-    * **Cuadrante:** la huella de un partido con equipo propio
-      (`eventos` + `partidos`, `origen = 'liga'`) sigue al partido: finalizado
-      lleva el marcador desde el lado del equipo propio, `no_jugado` cancela el
-      evento (libera la cancha) y volver a pendiente/en curso la restablece
-      (`sincronizarHuella`, `lib/ligas/resultadosLigaDb.ts`).
   * **Clasificación** (feature #832, sub-issue 6/8 de la analysis #826;
     migración `1792190000000_832-liga-sorteos`). Cuarta pestaña de la edición,
     «Clasificación» (`BarChart3`, `?pestana=clasificacion`): la clasificación
@@ -2650,6 +2637,35 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   liga a equipos.
 * Fuera de este alcance (anotado en `docs/TODO.md`): la liga no viaja en
   «Exportar/Importar configuración» ni en la web pública.
+
+  * **Liga integrada en competiciones** (feature #833, sub-issue 7/8 de la
+    analysis #826; migración `1792200000000_833-liga-clubes`). La app tiene dos
+    «personalidades»: la **liga** (organizador: crea los partidos, anota los
+    resultados y calcula la clasificación, y en la #834 los expondrá por API) y
+    el **club** que se conecta a ella como a cualquier otro organizador.
+    `LigaAdapter` (`lib/competiciones/proveedores/`) lee las tablas `liga_*` con
+    la forma que tendrá esa API, así que la #834 podrá cambiarlo a HTTP sin tocar
+    el resto. Cada club tiene un **id dentro de la liga** (`liga_clubes.id`, que
+    se crea por nombre al añadir un participante y se ve en la columna «Id del
+    club» de Participantes); el club lo configura en Temporadas › Organizadores
+    («Id del club en la liga», `camposConfiguracion`). El catálogo ofrece los
+    equipos de ese club que participan en las ediciones de la temporada
+    (`external_id` = participante); enlazar uno crea la `competiciones` del
+    equipo, y `CompetitionService` vuelca a `partidos` (`origen =
+    'sincronizado'`, `external_id` = id del `liga_partido`: repetir no duplica),
+    resultados con sets y la clasificación, igual que FMVB. Un partido
+    `no_jugado` deja de ser un partido del equipo (se retira al sincronizar). El
+    **derbi** (dos equipos del club) es una fila por equipo —calendario,
+    convocatoria y asistencia de cada uno— y una sola vez en Partidos
+    (Admin/Entrenador) y en Hoy (`lib/competiciones/derbisDeLiga.ts`). Se
+    **retira la huella** de la #830/#831 (`partidos.origen = 'liga'`,
+    `eventos.liga_partido_id`): un partido de liga en pabellón propio ya no
+    ocupa cancha en el cuadrante, igual que uno de federación (hoy ningún
+    partido sincronizado ocupa cancha salvo que el administrador se la asigne
+    en «Gestionar partido»; que todo partido en un pabellón del club la ocupe
+    queda para la feature #841). Los resultados
+    llegan al club en la siguiente sincronización (cron, «Sincronizar ahora» o
+    «Actualizar resultado»), no al guardarse.
 
 ### Archivos principales
 

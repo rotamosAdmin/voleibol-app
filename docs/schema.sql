@@ -3001,7 +3001,6 @@ CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "conflicto_aviso" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "liga_partido_id" "uuid",
     CONSTRAINT "eventos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "eventos_motivo_cancelacion_check" CHECK ((("motivo_cancelacion" IS NULL) OR ("motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))),
     CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text", 'reunion'::"text", 'otro'::"text"])))
@@ -3226,6 +3225,30 @@ CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
 ALTER TABLE "public"."intentos_acceso" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."liga_clubes" (
+    "id" integer NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "nombre" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_clubes_nombre_check" CHECK (("btrim"("nombre") <> ''::"text"))
+);
+
+
+ALTER TABLE "public"."liga_clubes" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."liga_clubes" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."liga_clubes_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."liga_ediciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
@@ -3305,6 +3328,7 @@ CREATE TABLE IF NOT EXISTS "public"."liga_participantes" (
     "nombre" "text",
     "club_nombre" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "liga_club_id" integer NOT NULL,
     CONSTRAINT "liga_participantes_propio_o_externo_check" CHECK (((("equipo_id" IS NOT NULL) AND ("nombre" IS NULL) AND ("club_nombre" IS NULL)) OR (("equipo_id" IS NULL) AND ("nombre" IS NOT NULL) AND ("club_nombre" IS NOT NULL) AND ("btrim"("nombre") <> ''::"text") AND ("btrim"("club_nombre") <> ''::"text"))))
 );
 
@@ -3489,7 +3513,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "posicion_propia" integer,
     "posicion_rival" integer,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
-    CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text", 'liga'::"text"]))),
+    CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
     CONSTRAINT "partidos_posicion_rival_check" CHECK (("posicion_rival" > 0)),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
@@ -4077,6 +4101,11 @@ ALTER TABLE ONLY "public"."intentos_acceso"
 
 
 
+ALTER TABLE ONLY "public"."liga_clubes"
+    ADD CONSTRAINT "liga_clubes_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_ediciones"
     ADD CONSTRAINT "liga_ediciones_pkey" PRIMARY KEY ("id");
 
@@ -4349,10 +4378,6 @@ CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("te
 
 
 
-CREATE INDEX "idx_eventos_liga_partido_id" ON "public"."eventos" USING "btree" ("liga_partido_id") WHERE ("liga_partido_id" IS NOT NULL);
-
-
-
 CREATE INDEX "idx_familiares_deportista_familia_id" ON "public"."familiares_deportista" USING "btree" ("familia_id");
 
 
@@ -4402,6 +4427,10 @@ CREATE INDEX "idx_liga_participantes_edicion_id" ON "public"."liga_participantes
 
 
 CREATE INDEX "idx_liga_participantes_equipo_id" ON "public"."liga_participantes" USING "btree" ("equipo_id") WHERE ("equipo_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_liga_participantes_liga_club_id" ON "public"."liga_participantes" USING "btree" ("liga_club_id");
 
 
 
@@ -4482,6 +4511,10 @@ CREATE INDEX "intentos_acceso_identificador_idx" ON "public"."intentos_acceso" U
 
 
 CREATE INDEX "intentos_acceso_ip_idx" ON "public"."intentos_acceso" USING "btree" ("tipo", "ip_hash", "creado_en") WHERE ("ip_hash" IS NOT NULL);
+
+
+
+CREATE UNIQUE INDEX "liga_clubes_proveedor_nombre_unico" ON "public"."liga_clubes" USING "btree" ("proveedor_id", "lower"("btrim"("nombre")));
 
 
 
@@ -4769,11 +4802,6 @@ ALTER TABLE ONLY "public"."eventos"
 
 
 ALTER TABLE ONLY "public"."eventos"
-    ADD CONSTRAINT "eventos_liga_partido_id_fkey" FOREIGN KEY ("liga_partido_id") REFERENCES "public"."liga_partidos"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."eventos"
     ADD CONSTRAINT "eventos_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE RESTRICT;
 
 
@@ -4978,6 +5006,16 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."liga_clubes"
+    ADD CONSTRAINT "liga_clubes_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_clubes"
+    ADD CONSTRAINT "liga_clubes_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."liga_ediciones"
     ADD CONSTRAINT "liga_ediciones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -5055,6 +5093,11 @@ ALTER TABLE ONLY "public"."liga_participantes"
 
 ALTER TABLE ONLY "public"."liga_participantes"
     ADD CONSTRAINT "liga_participantes_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_participantes"
+    ADD CONSTRAINT "liga_participantes_liga_club_id_fkey" FOREIGN KEY ("liga_club_id") REFERENCES "public"."liga_clubes"("id") ON DELETE RESTRICT;
 
 
 
@@ -5384,6 +5427,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."inten
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_clubes" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_ediciones" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5631,6 +5678,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizacione
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."intentos_acceso" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_clubes" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5913,6 +5964,9 @@ ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."intentos_acceso" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_clubes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_ediciones" ENABLE ROW LEVEL SECURITY;
@@ -6557,6 +6611,16 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleib
 
 GRANT ALL ON TABLE "public"."intentos_acceso" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."intentos_acceso" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_clubes" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_clubes" TO "app_voleibol";
+
+
+
+GRANT ALL ON SEQUENCE "public"."liga_clubes_id_seq" TO "service_role";
+GRANT SELECT,USAGE ON SEQUENCE "public"."liga_clubes_id_seq" TO "app_voleibol";
 
 
 

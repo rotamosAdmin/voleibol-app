@@ -8,11 +8,10 @@ import { horaDeFranja, validarPartidosJornada, type DatosJornada } from './jorna
 /**
  * Jornadas de una edición de liga y sus partidos (feature #830). El permiso
  * (`gestionarDeportivo`) lo comprueba el llamante (Server Actions de
- * app/admin/ligas/actions.ts). Confirmar una jornada en un pabellón del club
- * materializa cada partido con un equipo propio como `eventos` + `partidos`
- * (`origen = 'liga'`): así ocupa la cancha en el cuadrante y entra en la
- * detección de conflictos como cualquier partido local. En un pabellón
- * externo no se toca el cuadrante.
+ * app/admin/ligas/actions.ts). La liga es dueña de sus partidos: no escribe
+ * en `eventos` ni `partidos` (feature #833). El club los recibe por
+ * sincronización con `LigaAdapter`, como los de una federación; confirmar una
+ * jornada solo avisa de los choques con el cuadrante.
  */
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string; errores?: string[] }
@@ -268,7 +267,7 @@ async function avisosDeConflicto(
   return avisos
 }
 
-/** Confirma una jornada: la guarda con sus equipos y partidos y, en un pabellón del club, ocupa el cuadrante. */
+/** Confirma una jornada: la guarda con sus equipos y partidos y. Avisa de los choques con el cuadrante, sin escribir en él. */
 export async function confirmarJornada(
   client: PoolClient,
   edicionId: string,
@@ -293,11 +292,6 @@ export async function confirmarJornada(
 
   const participantes = await obtenerParticipantes(client, edicionId)
   const porId = new Map(participantes.map((p) => [p.id, p]))
-  const { rows: ligaRows } = await client.query<{ nombre: string }>(
-    `select p.nombre from liga_ediciones e join proveedores_competicion p on p.id = e.proveedor_id where e.id = $1`,
-    [edicionId]
-  )
-  const ligaNombre = ligaRows[0]?.nombre ?? null
 
   // Todo se calcula y se avisa antes de insertar nada: así un partido de esta
   // misma jornada nunca cuenta como conflicto de otro.
@@ -334,25 +328,11 @@ export async function confirmarJornada(
 
   try {
     for (const p of detalle) {
-      const { rows } = await client.query<{ id: string }>(
+      await client.query(
         `insert into liga_partidos (edicion_id, jornada_id, local_id, visitante_id, cancha, franja, fecha_hora)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+         values ($1, $2, $3, $4, $5, $6, $7)`,
         [edicionId, jornadaId, p.localId, p.visitanteId, p.cancha, p.franja, p.fechaHora]
       )
-      if (pabellon.pabellonId) {
-        await materializarPartido(client, {
-          ligaPartidoId: rows[0].id,
-          local: porId.get(p.localId)!,
-          visitante: porId.get(p.visitanteId)!,
-          canchaId: pabellon.canchaIds[p.cancha - 1],
-          fechaHora: p.fechaHora,
-          duracionMin: entrada.datos.duracionMin,
-          jornada: `Jornada ${numero}`,
-          competicion: ligaNombre,
-          lugar: pabellon.nombre,
-          direccion: pabellon.direccion,
-        })
-      }
     }
   } catch (error) {
     // Dos confirmaciones a la vez con el mismo cruce: lo frena el índice único.
@@ -364,49 +344,7 @@ export async function confirmarJornada(
   return { ok: true, jornadaId, avisos }
 }
 
-type ParticipanteVista = Awaited<ReturnType<typeof obtenerParticipantes>>[number]
-
-/**
- * Un `eventos` + `partidos` por cada equipo propio del partido. El primero
- * (físicamente local) ocupa la cancha; si los dos son del club, el segundo
- * consta como visitante en ese pabellón, sin cancha propia: así el cuadrante
- * no dibuja el mismo partido dos veces.
- */
-async function materializarPartido(
-  client: PoolClient,
-  datos: {
-    ligaPartidoId: string
-    local: ParticipanteVista
-    visitante: ParticipanteVista
-    canchaId: string | null
-    fechaHora: string
-    duracionMin: number
-    jornada: string
-    competicion: string | null
-    lugar: string
-    direccion: string | null
-  }
-) {
-  const propios = [
-    { equipo: datos.local, rival: datos.visitante },
-    { equipo: datos.visitante, rival: datos.local },
-  ].filter((x) => x.equipo.equipoId !== null)
-  for (const [indice, { equipo, rival }] of propios.entries()) {
-    const esLocal = indice === 0
-    const { rows } = await client.query<{ id: string }>(
-      `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado, liga_partido_id)
-       values ('partido', $1, $2, $3, $4, 'pendiente', $5) returning id`,
-      [equipo.equipoId, esLocal ? datos.canchaId : null, datos.fechaHora, datos.duracionMin, datos.ligaPartidoId]
-    )
-    await client.query(
-      `insert into partidos (evento_id, rival, es_local, lugar, direccion, jornada, competicion, origen)
-       values ($1, $2, $3, $4, $5, $6, $7, 'liga')`,
-      [rows[0].id, rival.nombre, esLocal, esLocal ? null : datos.lugar, esLocal ? null : datos.direccion, datos.jornada, datos.competicion]
-    )
-  }
-}
-
-/** Elimina una jornada con sus partidos (y su huella en el cuadrante), salvo que alguno ya esté en curso o finalizado. */
+/** Elimina una jornada con sus partidos salvo que alguno ya esté en curso o finalizado. */
 export async function eliminarJornada(client: PoolClient, jornadaId: string): Promise<Resultado> {
   const { rows } = await client.query<{ edicion_id: string }>('select edicion_id from liga_jornadas where id = $1', [jornadaId])
   if (rows.length === 0) return { ok: false, error: 'La jornada ya no existe. Recarga la página.' }

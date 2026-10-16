@@ -17,9 +17,9 @@ import {
  * Resultados de los partidos de liga (feature #831). Los permisos
  * (`introducirResultadosLiga`; `gestionarDeportivo` para anular un no
  * presentado) los comprueba el llamante (Server Actions de
- * app/arbitro/actions.ts). Aquí vive el estado del partido, su marcador por
- * sets y la huella en el cuadrante (`eventos` + `partidos`, `origen =
- * 'liga'`) de los partidos con algún equipo propio.
+ * app/arbitro/actions.ts). Aquí vive el estado del partido y su marcador por
+ * sets. La liga no escribe en `partidos`: el club lo recibe al sincronizar
+ * (`LigaAdapter`, feature #833).
  */
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string }
@@ -191,7 +191,7 @@ type CambiosResultado = {
   ausenteId: string | null
 }
 
-/** Escribe estado, marcador y ausente de un partido y deja la huella del cuadrante al día. */
+/** Escribe estado, marcador y ausente de un partido de liga. El club lo recibe al sincronizar con `LigaAdapter`. */
 async function escribirResultado(client: PoolClient, partido: PartidoLigaVista, cambios: CambiosResultado): Promise<void> {
   const sets = [0, 1, 2, 3, 4].flatMap((i) => [cambios.sets[i]?.local ?? null, cambios.sets[i]?.visitante ?? null])
   await client.query(`update liga_partidos set ${ASIGNACION_RESULTADO} where id = $${COLUMNAS_RESULTADO.length + 1}`, [
@@ -202,54 +202,6 @@ async function escribirResultado(client: PoolClient, partido: PartidoLigaVista, 
     cambios.ausenteId,
     partido.id,
   ])
-  await sincronizarHuella(client, partido.id, cambios.estado, cambios.sets, cambios.marcador)
-}
-
-/**
- * La huella del cuadrante (un `eventos` + `partidos` por equipo propio) sigue
- * al partido de liga: finalizado lleva el marcador desde el equipo propio; no
- * jugado se cancela (y libera la cancha); cualquier otro estado la deja
- * como al crearla. Un partido sin equipos propios no tiene huella.
- */
-async function sincronizarHuella(
-  client: PoolClient,
-  ligaPartidoId: string,
-  estado: EstadoPartidoLiga,
-  sets: readonly SetLiga[],
-  marcador: { setsLocal: number; setsVisitante: number } | null
-): Promise<void> {
-  const { rows } = await client.query<{ partido_id: string; evento_id: string; equipo_id: string; local_equipo_id: string | null }>(
-    `select p.id as partido_id, e.id as evento_id, e.equipo_id, pl.equipo_id as local_equipo_id
-       from eventos e
-       join partidos p on p.evento_id = e.id
-       join liga_partidos lpa on lpa.id = e.liga_partido_id
-       join liga_participantes pl on pl.id = lpa.local_id
-      where e.liga_partido_id = $1`,
-    [ligaPartidoId]
-  )
-  for (const fila of rows) {
-    // Desde el equipo propio: si es el local del partido de liga, sus sets son los del local.
-    const propioEsLocal = fila.equipo_id === fila.local_equipo_id
-    const desdePropio = sets.map((s) => (propioEsLocal ? { favor: s.local, contra: s.visitante } : { favor: s.visitante, contra: s.local }))
-    const finalizado = estado === 'finalizado' && marcador !== null
-    const estadoPartido = finalizado ? 'finalizado' : estado === 'no_jugado' ? 'cancelado' : 'pendiente_programacion'
-    const columnas = [0, 1, 2, 3, 4].flatMap((i) => (finalizado ? [desdePropio[i]?.favor ?? null, desdePropio[i]?.contra ?? null] : [null, null]))
-    await client.query(
-      `update partidos set estado = $1, sets_favor = $2, sets_contra = $3,
-              set1_favor = $4, set1_contra = $5, set2_favor = $6, set2_contra = $7,
-              set3_favor = $8, set3_contra = $9, set4_favor = $10, set4_contra = $11,
-              set5_favor = $12, set5_contra = $13
-        where id = $14`,
-      [
-        estadoPartido,
-        finalizado ? (propioEsLocal ? marcador.setsLocal : marcador.setsVisitante) : null,
-        finalizado ? (propioEsLocal ? marcador.setsVisitante : marcador.setsLocal) : null,
-        ...columnas,
-        fila.partido_id,
-      ]
-    )
-    await client.query('update eventos set estado = $1 where id = $2', [estado === 'no_jugado' ? 'cancelado' : 'pendiente', fila.evento_id])
-  }
 }
 
 function errorIndiceUnico(error: unknown): boolean {
