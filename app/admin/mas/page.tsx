@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings, User } from 'lucide-react'
+import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings, Trophy, User } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
@@ -40,6 +40,13 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     titulo: 'Partidos',
     descripcion: 'Todos los partidos del club, por semana, mes o temporada',
     icon: <VolleyballIcon size={20} />,
+  },
+  {
+    // Feature #828.
+    href: '/admin/ligas',
+    titulo: 'Torneos y Ligas',
+    descripcion: 'Ligas organizadas por el club y sus ediciones por temporada',
+    icon: <Trophy size={20} strokeWidth={1.75} />,
   },
   {
     href: '/admin/reasignaciones',

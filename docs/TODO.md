@@ -365,6 +365,25 @@ Ahorra volver a cargar los patrocinadores al montar otra instalación. Riesgo: e
 
 ---
 
+### Incluir las ligas del club en «Exportar/Importar configuración» y en la web pública
+
+**Prioridad:** Baja
+
+**Objetivo**
+
+Las ligas de Torneos y Ligas (feature #828: `proveedores_competicion` con `tipo = 'liga'`, su logotipo y `liga_ediciones`) no viajan en «Exportar/Importar configuración» (solo Identidad, Apariencia y General) ni se publican en la web pública. En otra instalación hay que darlas de alta a mano. Decidir qué parte es configuración portable (la liga y su logotipo) y qué es de temporada (las ediciones).
+
+**Archivos afectados**
+
+- lib/configuracionPortable.ts, lib/importarConfiguracion.ts
+- lib/ligas/ligasDeClub.ts
+
+**Impacto**
+
+Ahorra volver a crear las ligas al montar otra instalación.
+
+---
+
 ### Avisar por email al director técnico y al responsable de material de las operaciones de su área
 
 **Prioridad:** Baja

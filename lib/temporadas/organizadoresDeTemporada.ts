@@ -21,12 +21,19 @@ export type OrganizadorDeTemporada = OrganizadorSeleccionado & { competiciones: 
 
 /**
  * Todos los proveedores activos (también Manual y CSV si tienen fila), con
- * los campos que pide su adaptador y su logo (feature #762). Federaciones
- * primero, luego por nombre.
+ * los campos que pide su adaptador y su logo (feature #762; el de una liga,
+ * feature #828, sale de la base de datos). Federaciones primero, luego por nombre.
  */
 export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<OrganizadorCatalogo[]> {
-  const { rows } = await client.query<{ id: string; code: string; nombre: string; descripcion: string | null; adaptador: string }>(
-    `select id, code, nombre, descripcion, adaptador
+  const { rows } = await client.query<{
+    id: string
+    code: string
+    nombre: string
+    descripcion: string | null
+    adaptador: string
+    logo_url: string | null
+  }>(
+    `select id, code, nombre, descripcion, adaptador, logo_url
        from proveedores_competicion
       where activo = true
       order by (tipo <> 'federacion'), nombre`
@@ -36,7 +43,8 @@ export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<
     code: p.code,
     nombre: p.nombre,
     descripcion: p.descripcion,
-    escudoUrl: escudoOrganizadorDelAdaptador(p.adaptador),
+    // Feature #828: el logo de una liga es suyo (`logo_url`, editable); el de una federación, el estático de su adaptador.
+    escudoUrl: p.logo_url ?? escudoOrganizadorDelAdaptador(p.adaptador),
     campos: camposConfiguracionDelAdaptador(p.adaptador),
   }))
 }

@@ -397,6 +397,7 @@ export function registroDeLimpieza() {
   const familias: string[] = []
   const mensajes: string[] = []
   const patrocinadores: string[] = []
+  const ligas: string[] = []
   return {
     equipo(id: string): string {
       equipos.push(id)
@@ -422,6 +423,11 @@ export function registroDeLimpieza() {
     /** Feature #812: un patrocinador no cuelga de nada que se borre con otro tipo. */
     patrocinador(id: string): string {
       patrocinadores.push(id)
+      return id
+    },
+    /** Feature #828: una liga es una fila de `proveedores_competicion` (sus ediciones caen en cascada). */
+    liga(id: string): string {
+      ligas.push(id)
       return id
     },
     competicion(id: string): string {
@@ -465,6 +471,13 @@ export function registroDeLimpieza() {
       await borrarPabellonesDePrueba(pabellones.splice(0))
       await borrarTemporadasDePrueba(temporadas.splice(0))
       await borrarOperacionesDePrueba(operaciones.splice(0))
+      const ligasPendientes = ligas.splice(0)
+      if (ligasPendientes.length > 0) {
+        // Tras las temporadas de prueba: `temporada_organizadores` (RESTRICT sobre el proveedor) cae con ellas.
+        await conTransaccionPropietario((client) =>
+          client.query('delete from proveedores_competicion where id = any($1::uuid[]) and tipo = $2', [ligasPendientes, 'liga'])
+        )
+      }
       await borrarFamiliasDePrueba(familias.splice(0))
       const patrocinadoresPendientes = patrocinadores.splice(0)
       if (patrocinadoresPendientes.length > 0) {

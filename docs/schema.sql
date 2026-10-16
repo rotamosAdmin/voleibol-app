@@ -3225,6 +3225,29 @@ CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
 ALTER TABLE "public"."intentos_acceso" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."liga_ediciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "proveedor_id" "uuid" NOT NULL,
+    "temporada_id" "uuid" NOT NULL,
+    "sets_partido" integer DEFAULT 3 NOT NULL,
+    "puntos_set" integer DEFAULT 25 NOT NULL,
+    "puntos_set_decisivo" integer DEFAULT 15 NOT NULL,
+    "diferencia_minima" integer DEFAULT 2 NOT NULL,
+    "duracion_partido_min" integer DEFAULT 60 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_ediciones_diferencia_minima_check" CHECK ((("diferencia_minima" >= 1) AND ("diferencia_minima" <= 10))),
+    CONSTRAINT "liga_ediciones_duracion_partido_check" CHECK ((("duracion_partido_min" >= 10) AND ("duracion_partido_min" <= 300))),
+    CONSTRAINT "liga_ediciones_puntos_set_check" CHECK ((("puntos_set" >= 1) AND ("puntos_set" <= 99))),
+    CONSTRAINT "liga_ediciones_puntos_set_decisivo_check" CHECK ((("puntos_set_decisivo" >= 1) AND ("puntos_set_decisivo" <= 99))),
+    CONSTRAINT "liga_ediciones_sets_partido_check" CHECK (("sets_partido" = ANY (ARRAY[1, 3, 5])))
+);
+
+
+ALTER TABLE "public"."liga_ediciones" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "entrenador_id" "uuid",
@@ -3463,8 +3486,9 @@ CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "descripcion" "text",
-    CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text"]))),
-    CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text"])))
+    "logo_url" "text",
+    CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text", 'liga'::"text"]))),
+    CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text", 'liga'::"text"])))
 );
 
 
@@ -3940,6 +3964,16 @@ ALTER TABLE ONLY "public"."intentos_acceso"
 
 
 
+ALTER TABLE ONLY "public"."liga_ediciones"
+    ADD CONSTRAINT "liga_ediciones_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_ediciones"
+    ADD CONSTRAINT "liga_ediciones_proveedor_temporada_key" UNIQUE ("proveedor_id", "temporada_id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_pkey" PRIMARY KEY ("equipo_id");
 
@@ -4175,6 +4209,14 @@ CREATE INDEX "idx_historial_sincronizaciones_competicion_competicion_id" ON "pub
 
 
 CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "public"."historial_sincronizaciones_competicion" USING "btree" ("proveedor_id");
+
+
+
+CREATE INDEX "idx_liga_ediciones_club_id" ON "public"."liga_ediciones" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_liga_ediciones_temporada_id" ON "public"."liga_ediciones" USING "btree" ("temporada_id");
 
 
 
@@ -4702,6 +4744,21 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."liga_ediciones"
+    ADD CONSTRAINT "liga_ediciones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_ediciones"
+    ADD CONSTRAINT "liga_ediciones_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_ediciones"
+    ADD CONSTRAINT "liga_ediciones_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE CASCADE;
 
@@ -4993,6 +5050,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."inten
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_ediciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5212,6 +5273,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizacione
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."intentos_acceso" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_ediciones" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5466,6 +5531,9 @@ ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."intentos_acceso" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_ediciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
@@ -6089,6 +6157,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleib
 
 GRANT ALL ON TABLE "public"."intentos_acceso" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."intentos_acceso" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_ediciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_ediciones" TO "app_voleibol";
 
 
 
