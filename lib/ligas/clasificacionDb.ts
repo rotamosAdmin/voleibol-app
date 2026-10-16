@@ -78,12 +78,11 @@ export async function obtenerClasificacionEdicion(
   edicionId: string,
   opciones: { ignorarSorteos?: boolean } = {}
 ): Promise<ClasificacionEdicion> {
-  const [participantes, partidos, sorteosGuardados, reglas] = await Promise.all([
-    obtenerParticipantes(client, edicionId),
-    obtenerPartidosFinalizados(client, edicionId),
-    obtenerSorteos(client, edicionId),
-    client.query<{ sets_partido: number }>('select sets_partido from liga_ediciones where id = $1', [edicionId]),
-  ])
+  // En secuencia: un mismo cliente de pg no admite consultas concurrentes.
+  const participantes = await obtenerParticipantes(client, edicionId)
+  const partidos = await obtenerPartidosFinalizados(client, edicionId)
+  const sorteosGuardados = await obtenerSorteos(client, edicionId)
+  const reglas = await client.query<{ sets_partido: number }>('select sets_partido from liga_ediciones where id = $1', [edicionId])
   const sorteos = opciones.ignorarSorteos ? [] : sorteosGuardados
   // Orden de entrada estable por nombre, para que un empate sin resolver no cambie de sitio.
   const ordenados = [...participantes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))

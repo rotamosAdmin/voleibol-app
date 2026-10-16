@@ -98,11 +98,10 @@ export async function obtenerDatosPublicosLiga(
       return serializarClasificacion(edicion, filas, equipos)
     }
 
-    const [jornadas, pabellones, partidos] = await Promise.all([
-      obtenerJornadas(client, fila.id),
-      obtenerPabellonesLiga(client, fila.id),
-      obtenerPartidosLiga(client, fila.id),
-    ])
+    // En secuencia: un mismo cliente de pg no admite consultas concurrentes.
+    const jornadas = await obtenerJornadas(client, fila.id)
+    const pabellones = await obtenerPabellonesLiga(client, fila.id)
+    const partidos = await obtenerPartidosLiga(client, fila.id)
     const direccionDe = new Map(pabellones.map((p) => [p.id, p.direccion]))
     const marcadorDe = new Map(partidos.map((p) => [p.id, p]))
 
