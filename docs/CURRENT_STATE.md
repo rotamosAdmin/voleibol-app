@@ -2608,6 +2608,40 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       lleva el marcador desde el lado del equipo propio, `no_jugado` cancela el
       evento (libera la cancha) y volver a pendiente/en curso la restablece
       (`sincronizarHuella`, `lib/ligas/resultadosLigaDb.ts`).
+  * **Clasificación** (feature #832, sub-issue 6/8 de la analysis #826;
+    migración `1792190000000_832-liga-sorteos`). Cuarta pestaña de la edición,
+    «Clasificación» (`BarChart3`, `?pestana=clasificacion`): la clasificación
+    **provisional** tras cada jornada, calculada solo con los partidos
+    `finalizado` (los `no_jugado` y los que siguen por jugar no cuentan; un 0-2
+    por incomparecencia, 25-0 y 25-0, cuenta como un 2-0). Tabla
+    `TablaClasificacionCompacta` con `expandida` (mismas columnas que la
+    clasificación completa de la #742: Pos, Pts, PJ, PG, G3, G2, PP, P1, P0, SF,
+    SC, PF, PC), con la leyenda de la liga (`significadosColumnasLiga`:
+    2-0 / 2-1 / 1-2 / 0-2 a 3 sets). Sin partidos finalizados, `EmptyState`.
+    * **Puntuación:** ganador 2-0 → 3, ganador 2-1 → 2, perdedor 1-2 → 1,
+      perdedor 0-2 → 0 (a 5 sets, 3-0 y 3-1 dan 3/0 y 3-2 da 2/1; a 1 set,
+      3/0).
+    * **Orden:** puntos y, en empate, en este orden: victorias − derrotas, sets
+      a favor − en contra, puntos a favor − en contra, victorias de 3 puntos −
+      victorias de 2, enfrentamiento directo (**solo si el empate es entre 2** y
+      se han enfrentado; con 3 o más, o sin partido entre ellos, pasa al
+      sorteo) y sorteo. Cada criterio solo parte los grupos que siguen
+      empatados.
+    * **Sorteo manual:** lo fija el organizador (`gestionarDeportivo`) con
+      «Fijar sorteo» en `ModalSorteoLiga` (ordena a mano los empatados con
+      subir/bajar) y se guarda en `liga_sorteos` (`orden uuid[]`, de primero a
+      último). Se aplica **solo mientras persista exactamente ese mismo empate**
+      (mismo conjunto de participantes tras los criterios): si el empate cambia
+      o lo resuelve un criterio, se ignora sin borrarse. El servidor
+      (`fijarSorteo`) comprueba que el empate sigue pendiente. Sin sorteo, los
+      empatados **comparten posición** («2.º, 2.º») y la pestaña avisa
+      («Empate sin resolver en la posición N: …»); al inicio, sin partidos
+      jugados, no hay aviso. En una temporada cerrada se avisa pero no se
+      sortea.
+    * **Cálculo puro** en `lib/ligas/clasificacion.ts` (`calcularClasificacion`,
+      `empatesPendientes`, `aFilaClasificacion`), pensado para que lo reutilicen
+      el adaptador (#833) y la API (#834); lecturas y escritura en
+      `lib/ligas/clasificacionDb.ts`.
   * Una temporada cerrada no admite altas, cambios ni bajas (pantalla de solo
     consulta; el servidor también lo rechaza). Mismos permisos que el resto de
     Torneos y Ligas (`gestionarDeportivo`).
@@ -2622,6 +2656,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 * `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`; y, desde la #830, `ModalJornadaLiga` y `ListaJornadasLiga`.
 * `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
 * `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga`) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
+* `app/admin/ligas/ClasificacionLiga.tsx` y `ModalSorteoLiga.tsx`, `lib/ligas/clasificacion.ts` (cálculo puro) y `clasificacionDb.ts` (lecturas y sorteo) — clasificación de la edición (#832).
 * `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).
 * `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
 

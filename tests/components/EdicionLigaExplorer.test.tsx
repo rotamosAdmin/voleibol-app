@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import EdicionLigaExplorer from '@/app/admin/ligas/EdicionLigaExplorer'
 import type { CabeceraEdicion, PabellonClubOpcion, PabellonLiga, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 import type { JornadaVista } from '@/lib/ligas/jornadasLigaDb'
+import { calcularClasificacion } from '@/lib/ligas/clasificacion'
+import type { ClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 
 // Feature #829: pantalla de una edición de liga (participantes y pabellones).
 // Las Server Actions y el router se simulan.
@@ -20,6 +22,7 @@ const acciones = {
   eliminarJornadaLiga: vi.fn(),
   proponerJornadaLiga: vi.fn(),
   confirmarJornadaLiga: vi.fn(),
+  fijarSorteoLiga: vi.fn(),
 }
 vi.mock('@/app/admin/ligas/actions', () => ({
   anadirParticipantePropioLiga: (...a: unknown[]) => acciones.anadirParticipantePropioLiga(...a),
@@ -31,6 +34,7 @@ vi.mock('@/app/admin/ligas/actions', () => ({
   eliminarJornadaLiga: (...a: unknown[]) => acciones.eliminarJornadaLiga(...a),
   proponerJornadaLiga: (...a: unknown[]) => acciones.proponerJornadaLiga(...a),
   confirmarJornadaLiga: (...a: unknown[]) => acciones.confirmarJornadaLiga(...a),
+  fijarSorteoLiga: (...a: unknown[]) => acciones.fijarSorteoLiga(...a),
 }))
 
 const EDICION: CabeceraEdicion = {
@@ -56,6 +60,28 @@ const PABELLONES_CLUB: PabellonClubOpcion[] = [
   { id: 'pab-1', nombre: 'Pabellón Municipal', canchas: [{ id: 'c-1', nombre: 'Pista A' }, { id: 'c-2', nombre: 'Pista B' }] },
 ]
 
+const SIN_CLASIFICACION: ClasificacionEdicion = { filas: [], partidosJugados: 0, setsPartido: 3 }
+
+/** Clasificación con A y B empatados en todo (sin partido entre ellos) y C y D igual. */
+function clasificacionConEmpate(): ClasificacionEdicion {
+  const sets = [
+    { local: 25, visitante: 20 },
+    { local: 25, visitante: 20 },
+  ]
+  const partidos = [
+    { localId: 'p-1', visitanteId: 'p-3', setsLocal: 2, setsVisitante: 0, sets },
+    { localId: 'p-2', visitanteId: 'p-4', setsLocal: 2, setsVisitante: 0, sets },
+  ]
+  const nombres: Record<string, string> = { 'p-1': 'ADULTOS 1', 'p-2': 'Club X 1', 'p-3': 'Club Y 1', 'p-4': 'Club Z 1' }
+  const filas = calcularClasificacion(Object.keys(nombres), partidos).map((f) => ({
+    ...f,
+    nombre: nombres[f.participanteId],
+    clubNombre: 'Club',
+    propio: f.participanteId === 'p-1',
+  }))
+  return { filas, partidosJugados: 2, setsPartido: 3 }
+}
+
 function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}) {
   return render(
     <EdicionLigaExplorer
@@ -69,6 +95,7 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
       partidosLiga={[]}
       yaCruzados={[]}
       duracionPartidoMin={60}
+      clasificacion={SIN_CLASIFICACION}
       {...props}
     />
   )
@@ -277,5 +304,57 @@ describe('EdicionLigaExplorer · jornadas', () => {
 
     expect(screen.queryByRole('button', { name: /Añadir jornada/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar la jornada 1' })).not.toBeInTheDocument()
+  })
+})
+
+describe('EdicionLigaExplorer · clasificación', () => {
+  it('sin partidos finalizados muestra el estado vacío y enlaza la pestaña', () => {
+    pantalla({ pestana: 'clasificacion' })
+
+    expect(screen.getByText('Sin clasificación')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Clasificación/ })).toHaveAttribute('href', '/admin/ligas/liga-1/t-1?pestana=clasificacion')
+    expect(screen.queryByRole('button', { name: /Añadir/ })).not.toBeInTheDocument()
+  })
+
+  it('pinta la tabla con la leyenda de la liga y avisa de los empates sin resolver', () => {
+    pantalla({ pestana: 'clasificacion', clasificacion: clasificacionConEmpate() })
+
+    expect(screen.getByRole('heading', { name: 'Clasificación' })).toBeInTheDocument()
+    expect(screen.getByText(/Provisional · 2 partidos finalizados/)).toBeInTheDocument()
+    expect(screen.getByText('ADULTOS 1')).toBeInTheDocument()
+    expect(screen.getByText(/Empate sin resolver en la posición 1: ADULTOS 1, Club X 1\./)).toBeInTheDocument()
+    expect(screen.getByText(/Empate sin resolver en la posición 3: Club Y 1, Club Z 1\./)).toBeInTheDocument()
+    expect(screen.getByTitle('Ganados 2-0 (3 puntos)')).toBeInTheDocument()
+  })
+
+  it('fija el sorteo de un empate en el orden elegido', async () => {
+    acciones.fijarSorteoLiga.mockResolvedValue({ ok: true })
+    pantalla({ pestana: 'clasificacion', clasificacion: clasificacionConEmpate() })
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fijar sorteo' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Club X 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar sorteo' }))
+
+    await waitFor(() => expect(acciones.fijarSorteoLiga).toHaveBeenCalledWith('e-1', ['p-2', 'p-1']))
+    await waitFor(() => expect(refrescar).toHaveBeenCalled())
+    expect(screen.getByText('Sorteo guardado.')).toBeInTheDocument()
+  })
+
+  it('muestra el motivo si el servidor rechaza el sorteo', async () => {
+    acciones.fijarSorteoLiga.mockResolvedValue({ ok: false, error: 'Ese empate ya ha cambiado. Recarga la página.' })
+    pantalla({ pestana: 'clasificacion', clasificacion: clasificacionConEmpate() })
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Fijar sorteo' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar sorteo' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ese empate ya ha cambiado')
+    expect(refrescar).not.toHaveBeenCalled()
+  })
+
+  it('en una temporada cerrada el empate se avisa pero no se sortea', () => {
+    pantalla({ pestana: 'clasificacion', clasificacion: clasificacionConEmpate(), edicion: { ...EDICION, cerrada: true } })
+
+    expect(screen.getByText(/Empate sin resolver en la posición 1/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fijar sorteo' })).not.toBeInTheDocument()
   })
 })

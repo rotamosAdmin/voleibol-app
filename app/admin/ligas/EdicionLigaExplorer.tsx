@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { BarChart3, CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
@@ -17,17 +17,19 @@ import type {
   PabellonLiga,
   ParticipanteLiga,
 } from '@/lib/ligas/edicionLiga'
+import type { ClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 import type { AvisoConflicto, JornadaVista } from '@/lib/ligas/jornadasLigaDb'
 import { eliminarJornadaLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
 import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoLiga'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import ClasificacionLiga from './ClasificacionLiga'
 import ListaJornadasLiga from './ListaJornadasLiga'
 import ModalJornadaLiga from './ModalJornadaLiga'
 import ModalPabellonLiga from './ModalPabellonLiga'
 import ModalParticipanteLiga from './ModalParticipanteLiga'
 import ModalQuitarLiga from './ModalQuitarLiga'
 
-export type PestanaEdicion = 'participantes' | 'pabellones' | 'jornadas'
+export type PestanaEdicion = 'participantes' | 'pabellones' | 'jornadas' | 'clasificacion'
 
 type Mensaje = { ok: boolean; texto: string; avisos?: AvisoConflicto[] }
 
@@ -44,8 +46,8 @@ const BOTON_FILA = 'rounded-lg p-1.5 hover:bg-marfil'
 /**
  * Pantalla de una edición de liga (feature #829): participantes y pabellones
  * en pestañas `SegmentTabs` con `href` (`?pestana=`), cada una con su tabla y
- * sus altas en `Modal`. Las pestañas de jornadas y clasificación llegan con
- * las issues siguientes. En una temporada cerrada es de solo consulta (el
+ * sus altas en `Modal`. La pestaña de clasificación (feature #832) es la tabla
+ * provisional con el sorteo manual de los empates. En una temporada cerrada es de solo consulta (el
  * servidor también lo rechaza).
  */
 export default function EdicionLigaExplorer({
@@ -59,6 +61,7 @@ export default function EdicionLigaExplorer({
   partidosLiga,
   yaCruzados,
   duracionPartidoMin,
+  clasificacion,
 }: {
   edicion: CabeceraEdicion
   pestana: PestanaEdicion
@@ -71,6 +74,8 @@ export default function EdicionLigaExplorer({
   partidosLiga: PartidoLigaVista[]
   yaCruzados: [string, string][]
   duracionPartidoMin: number
+  /** Clasificación provisional de la edición (feature #832). */
+  clasificacion: ClasificacionEdicion
 }) {
   const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
@@ -94,6 +99,7 @@ export default function EdicionLigaExplorer({
     { id: 'participantes', etiqueta: 'Participantes', icono: <Users size={18} strokeWidth={1.75} aria-hidden="true" />, href: base },
     { id: 'pabellones', etiqueta: 'Pabellones', icono: <MapPin size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=pabellones` },
     { id: 'jornadas', etiqueta: 'Jornadas', icono: <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=jornadas` },
+    { id: 'clasificacion', etiqueta: 'Clasificación', icono: <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=clasificacion` },
   ]
   const puedeCrearJornada = participantes.length >= 2 && pabellones.length > 0
 
@@ -148,7 +154,7 @@ export default function EdicionLigaExplorer({
         titulo={edicion.ligaNombre}
         subtitulo={`Edición ${edicion.temporadaNombre}${edicion.cerrada ? ' · temporada cerrada, solo consulta' : ''}`}
         acciones={
-          edicion.cerrada || (pestana === 'jornadas' && !puedeCrearJornada) ? undefined : (
+          edicion.cerrada || pestana === 'clasificacion' || (pestana === 'jornadas' && !puedeCrearJornada) ? undefined : (
             <PrimaryButton tono="accion" onClick={() => abrir(altaAbierta)}>
               {textoAlta}
             </PrimaryButton>
@@ -202,6 +208,8 @@ export default function EdicionLigaExplorer({
             estadoVacio={null}
           />
         )
+      ) : pestana === 'clasificacion' ? (
+        <ClasificacionLiga edicionId={edicion.id} clasificacion={clasificacion} soloConsulta={edicion.cerrada} onGuardado={alGuardar} />
       ) : pestana === 'jornadas' ? (
         jornadas.length === 0 ? (
           <EmptyState
