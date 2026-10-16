@@ -30,11 +30,15 @@ function idClub(proveedorCode = 'fmvb'): string {
   return clubIdExterno
 }
 
+// Feature #851: el fichero de un escudo de liga lleva la huella del contenido en el nombre.
+const rutasConVersion: string[] = []
+const rutaDeUrl = (url: string) => url.slice(url.indexOf(`/${BUCKET_ESCUDOS}/`) + BUCKET_ESCUDOS.length + 2)
+
 afterAll(async () => {
   if (creados.length === 0) return
   await crearClienteSupabaseAdmin()
     .storage.from(BUCKET_ESCUDOS)
-    .remove(creados.map((c) => rutaEscudoGuardado(c.proveedorCode, c.clubIdExterno)))
+    .remove([...creados.map((c) => rutaEscudoGuardado(c.proveedorCode, c.clubIdExterno)), ...rutasConVersion])
   await conTransaccionPropietario((client) =>
     client.query('delete from escudos_clubes where club_id_externo = any($1::text[])', [creados.map((c) => c.clubIdExterno)])
   )
@@ -177,5 +181,46 @@ describe('guardarEscudosQueFaltan (techdebt #738)', () => {
 
     expect(await fila('fmvb', falla)).toBeUndefined()
     expect((await fila('fmvb', bien)).url).toContain(`/fmvb/${bien}.png`)
+  })
+})
+
+describe('escudos de una liga (feature #851)', () => {
+  async function pngDeColor(rojo: number): Promise<{ cuerpo: ArrayBuffer; contentType: string }> {
+    const contenido = await sharp({ create: { width: 64, height: 64, channels: 4, background: { r: rojo, g: 90, b: 42, alpha: 1 } } }).png().toBuffer()
+    return { cuerpo: new Uint8Array(contenido).buffer, contentType: 'image/png' }
+  }
+
+  it('los guarda como los de las federaciones y, si el club cambia de escudo, la siguiente sincronización los actualiza', async () => {
+    const proveedor = `liga-${randomUUID().slice(0, 8)}`
+    const participante = randomUUID()
+    creados.push({ proveedorCode: proveedor, clubIdExterno: participante })
+
+    descargar.mockResolvedValue(await pngDeColor(10))
+    await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
+    const primera = (await fila(proveedor, participante)).url!
+    rutasConVersion.push(rutaDeUrl(primera))
+    expect(primera).toContain(`/${proveedor}/${participante}-`)
+
+    // Sin cambios, la misma URL; con otro escudo, otra distinta (no se sirve la antigua desde caché).
+    await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
+    expect((await fila(proveedor, participante)).url).toBe(primera)
+
+    descargar.mockResolvedValue(await pngDeColor(200))
+    await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
+    const nueva = (await fila(proveedor, participante)).url!
+    rutasConVersion.push(rutaDeUrl(nueva))
+    expect(nueva).not.toBe(primera)
+    expect(await urlEscudoGuardado(conTransaccionSistema, proveedor, participante)).toBe(nueva)
+  })
+
+  it('un club de liga sin escudo no deja URL', async () => {
+    const proveedor = `liga-${randomUUID().slice(0, 8)}`
+    const participante = randomUUID()
+    creados.push({ proveedorCode: proveedor, clubIdExterno: participante })
+    descargar.mockResolvedValue(null)
+
+    await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
+
+    expect((await fila(proveedor, participante)).url).toBeNull()
   })
 })

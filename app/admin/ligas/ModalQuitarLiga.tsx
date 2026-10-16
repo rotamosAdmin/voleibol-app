@@ -18,12 +18,17 @@ export default function ModalQuitarLiga({
   quitar,
   onQuitado,
   onCerrar,
+  accion = 'Quitar',
+  mensajeHecho = 'Quitado de la liga.',
 }: {
   titulo: string
   pregunta: string
   quitar: () => Promise<ResultadoEdicionLiga>
   onQuitado: (mensaje: string) => void
   onCerrar: () => void
+  /** Verbo del botón (feature #851: «Borrar» para clubs, partidos y ligas). */
+  accion?: string
+  mensajeHecho?: string
 }) {
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +40,7 @@ export default function ModalQuitarLiga({
     try {
       const resultado = await quitar()
       if (resultado.ok) {
-        onQuitado('Quitado de la liga.')
+        onQuitado(mensajeHecho)
         return
       }
       setError(resultado.error)
@@ -60,7 +65,7 @@ export default function ModalQuitarLiga({
             Cancelar
           </SecondaryButton>
           <PrimaryButton type="button" tono="peligro" onClick={confirmar} disabled={procesando}>
-            {procesando ? 'Quitando…' : 'Quitar'}
+            {procesando ? `${accion.replace(/r$/, 'ndo')}…` : accion}
           </PrimaryButton>
         </div>
       </div>

@@ -10,6 +10,7 @@ import PageHeader from '@/components/ui/PageHeader'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import StatusBadge from '@/components/ui/StatusBadge'
+import type { ClubLiga } from '@/lib/ligas/clubesLiga'
 import type {
   CabeceraEdicion,
   EquipoOpcion,
@@ -18,11 +19,13 @@ import type {
   ParticipanteLiga,
 } from '@/lib/ligas/edicionLiga'
 import type { ClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
-import type { AvisoConflicto, JornadaVista } from '@/lib/ligas/jornadasLigaDb'
-import { eliminarJornadaLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
+import type { AvisoConflicto, JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
+import { eliminarClubDeLiga, eliminarJornadaLiga, eliminarPartidoDeLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
 import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoLiga'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import ClasificacionLiga from './ClasificacionLiga'
+import ClubsParticipantesLiga from './ClubsParticipantesLiga'
+import ModalClubLiga from './ModalClubLiga'
 import ListaJornadasLiga from './ListaJornadasLiga'
 import ModalJornadaLiga from './ModalJornadaLiga'
 import ModalPabellonLiga from './ModalPabellonLiga'
@@ -34,7 +37,10 @@ export type PestanaEdicion = 'participantes' | 'pabellones' | 'jornadas' | 'clas
 type Mensaje = { ok: boolean; texto: string; avisos?: AvisoConflicto[] }
 
 type Abierto =
-  | { tipo: 'participante'; participante: ParticipanteLiga | null }
+  | { tipo: 'club'; club: ClubLiga | null }
+  | { tipo: 'borrar-club'; club: ClubLiga }
+  | { tipo: 'equipo'; club: ClubLiga; participante: ParticipanteLiga | null }
+  | { tipo: 'borrar-partido'; partido: PartidoJornadaVista }
   | { tipo: 'quitar-participante'; participante: ParticipanteLiga }
   | { tipo: 'pabellon'; pabellon: PabellonLiga | null }
   | { tipo: 'quitar-pabellon'; pabellon: PabellonLiga }
@@ -53,6 +59,7 @@ const BOTON_FILA = 'rounded-lg p-1.5 hover:bg-marfil'
 export default function EdicionLigaExplorer({
   edicion,
   pestana,
+  clubes,
   participantes,
   equiposDisponibles,
   pabellones,
@@ -65,6 +72,8 @@ export default function EdicionLigaExplorer({
 }: {
   edicion: CabeceraEdicion
   pestana: PestanaEdicion
+  /** Clubs de la liga (feature #851), el propio primero. */
+  clubes: ClubLiga[]
   participantes: ParticipanteLiga[]
   equiposDisponibles: EquipoOpcion[]
   pabellones: PabellonLiga[]
@@ -96,23 +105,12 @@ export default function EdicionLigaExplorer({
 
   const base = `/admin/ligas/${edicion.ligaId}/${edicion.temporadaId}`
   const opciones = [
-    { id: 'participantes', etiqueta: 'Participantes', icono: <Users size={18} strokeWidth={1.75} aria-hidden="true" />, href: base },
+    { id: 'participantes', etiqueta: 'Clubs participantes', icono: <Users size={18} strokeWidth={1.75} aria-hidden="true" />, href: base },
     { id: 'pabellones', etiqueta: 'Pabellones', icono: <MapPin size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=pabellones` },
     { id: 'jornadas', etiqueta: 'Jornadas', icono: <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=jornadas` },
     { id: 'clasificacion', etiqueta: 'Clasificación', icono: <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=clasificacion` },
   ]
   const puedeCrearJornada = participantes.length >= 2 && pabellones.length > 0
-
-  const columnasParticipantes: DataTableColumna<ParticipanteLiga>[] = [
-    { id: 'nombre', etiqueta: 'Equipo', render: (p) => <span className="font-medium text-ink">{p.nombre}</span> },
-    { id: 'club', etiqueta: 'Club', render: (p) => <span className="text-text-secondary">{p.clubNombre}</span> },
-    { id: 'id-club', etiqueta: 'Id del club', render: (p) => <span className="text-text-secondary">{p.ligaClubId}</span> },
-    {
-      id: 'origen',
-      etiqueta: 'Origen',
-      render: (p) => <StatusBadge label={p.propio ? 'Del club' : 'Externo'} tono={p.propio ? 'exito' : 'neutral'} />,
-    },
-  ]
 
   const columnasPabellones: DataTableColumna<PabellonLiga>[] = [
     { id: 'nombre', etiqueta: 'Pabellón', render: (p) => <span className="font-medium text-ink">{p.nombre}</span> },
@@ -140,9 +138,9 @@ export default function EdicionLigaExplorer({
     )
   }
 
-  const textoAlta = pestana === 'participantes' ? '+ Añadir participante' : pestana === 'pabellones' ? '+ Añadir pabellón' : '+ Añadir jornada'
+  const textoAlta = pestana === 'participantes' ? '+ Añadir club' : pestana === 'pabellones' ? '+ Añadir pabellón' : '+ Añadir jornada'
   const altaAbierta: Abierto =
-    pestana === 'participantes' ? { tipo: 'participante', participante: null } : pestana === 'pabellones' ? { tipo: 'pabellon', pabellon: null } : { tipo: 'jornada' }
+    pestana === 'participantes' ? { tipo: 'club', club: null } : pestana === 'pabellones' ? { tipo: 'pabellon', pabellon: null } : { tipo: 'jornada' }
 
   return (
     <div className="flex flex-col gap-6">
@@ -163,7 +161,7 @@ export default function EdicionLigaExplorer({
         }
       />
 
-      <SegmentTabs opciones={opciones} activa={pestana} />
+      <SegmentTabs opciones={opciones} activa={pestana} variante="bloque" />
 
       {mensaje && (
         <p role={mensaje.ok ? 'status' : 'alert'} className={`text-sm font-body ${mensaje.ok ? 'text-success' : 'text-danger'}`}>
@@ -184,31 +182,16 @@ export default function EdicionLigaExplorer({
       )}
 
       {pestana === 'participantes' ? (
-        participantes.length === 0 ? (
-          <EmptyState
-            icono={<Users size={48} strokeWidth={1.75} className="text-club" />}
-            titulo="Sin participantes"
-            descripcion="Añade los equipos de la liga: los del club y los de otros clubes. Suelen ser entre 10 y 12."
-            primario={edicion.cerrada ? undefined : { label: 'Añadir participante', icono: <Plus size={16} aria-hidden="true" />, onClick: () => abrir(altaAbierta) }}
-          />
-        ) : (
-          <DataTable
-            columnas={columnasParticipantes}
-            filas={participantes}
-            claveFila={(p) => p.id}
-            accionesPorFila={
-              edicion.cerrada
-                ? undefined
-                : (p) =>
-                    acciones(
-                      p.propio ? null : () => abrir({ tipo: 'participante', participante: p }),
-                      () => abrir({ tipo: 'quitar-participante', participante: p }),
-                      p.nombre
-                    )
-            }
-            estadoVacio={null}
-          />
-        )
+        <ClubsParticipantesLiga
+          clubes={clubes}
+          participantes={participantes}
+          soloConsulta={edicion.cerrada}
+          onEditarClub={(club) => abrir({ tipo: 'club', club })}
+          onBorrarClub={(club) => abrir({ tipo: 'borrar-club', club })}
+          onAnadirEquipo={(club) => abrir({ tipo: 'equipo', club, participante: null })}
+          onEditarEquipo={(club, participante) => abrir({ tipo: 'equipo', club, participante })}
+          onQuitarEquipo={(participante) => abrir({ tipo: 'quitar-participante', participante })}
+        />
       ) : pestana === 'clasificacion' ? (
         <ClasificacionLiga edicionId={edicion.id} clasificacion={clasificacion} soloConsulta={edicion.cerrada} onGuardado={alGuardar} />
       ) : pestana === 'jornadas' ? (
@@ -224,7 +207,7 @@ export default function EdicionLigaExplorer({
             primario={edicion.cerrada || !puedeCrearJornada ? undefined : { label: 'Añadir jornada', icono: <Plus size={16} aria-hidden="true" />, onClick: () => abrir(altaAbierta) }}
           />
         ) : (
-          <ListaJornadasLiga jornadas={jornadas} partidosLiga={partidosLiga} soloConsulta={edicion.cerrada} onResultado={setResultadoId} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} />
+          <ListaJornadasLiga jornadas={jornadas} partidosLiga={partidosLiga} soloConsulta={edicion.cerrada} onResultado={setResultadoId} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} onEliminarPartido={(partido) => abrir({ tipo: 'borrar-partido', partido })} />
         )
       ) : pabellones.length === 0 ? (
         <EmptyState
@@ -252,9 +235,35 @@ export default function EdicionLigaExplorer({
         />
       )}
 
-      {abierto?.tipo === 'participante' && (
+      {abierto?.tipo === 'club' && (
+        <ModalClubLiga edicionId={edicion.id} club={abierto.club} onGuardado={alGuardar} onCerrar={() => setAbierto(null)} />
+      )}
+      {abierto?.tipo === 'borrar-club' && (
+        <ModalQuitarLiga
+          titulo="Borrar club"
+          pregunta={`¿Borrar el club «${abierto.club.nombre}» de la liga? Se borra también su escudo.`}
+          quitar={() => eliminarClubDeLiga(edicion.id, abierto.club.id as number)}
+          onQuitado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+          accion="Borrar"
+          mensajeHecho="Club borrado."
+        />
+      )}
+      {abierto?.tipo === 'borrar-partido' && (
+        <ModalQuitarLiga
+          titulo="Borrar partido"
+          pregunta={`¿Borrar el partido ${abierto.partido.localNombre} - ${abierto.partido.visitanteNombre}? Solo se pueden borrar los que aún no se han disputado.`}
+          quitar={() => eliminarPartidoDeLiga(abierto.partido.id)}
+          onQuitado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+          accion="Borrar"
+          mensajeHecho="Partido borrado."
+        />
+      )}
+      {abierto?.tipo === 'equipo' && (
         <ModalParticipanteLiga
           edicionId={edicion.id}
+          club={abierto.club}
           participante={abierto.participante}
           equiposDisponibles={equiposDisponibles}
           onGuardado={alGuardar}

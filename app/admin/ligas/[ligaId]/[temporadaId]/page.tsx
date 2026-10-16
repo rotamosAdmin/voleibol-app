@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerClubesLiga } from '@/lib/ligas/clubesLiga'
 import {
   obtenerCabeceraEdicion,
   obtenerEquiposDisponibles,
@@ -17,7 +18,7 @@ import EdicionLigaExplorer from '../../EdicionLigaExplorer'
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Edición de una liga en una temporada (feature #829): sus participantes y
+ * Edición de una liga en una temporada (feature #829): sus clubs participantes y
  * pabellones, en pestañas (`?pestana=pabellones`; por defecto, participantes).
  */
 export default async function PaginaEdicionLiga({
@@ -41,6 +42,7 @@ export default async function PaginaEdicionLiga({
     if (!edicion) return null
     return {
       edicion,
+      clubes: await obtenerClubesLiga(client, edicion.id),
       participantes: await obtenerParticipantes(client, edicion.id),
       equiposDisponibles: await obtenerEquiposDisponibles(client, edicion.id),
       pabellones: await obtenerPabellonesLiga(client, edicion.id),

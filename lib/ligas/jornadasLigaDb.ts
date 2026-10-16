@@ -355,3 +355,20 @@ export async function eliminarJornada(client: PoolClient, jornadaId: string): Pr
   await client.query('delete from liga_jornadas where id = $1', [jornadaId])
   return { ok: true }
 }
+
+/**
+ * Borra un partido pendiente (feature #851): solo si aún no se ha empezado a
+ * jugar ni se ha anulado. Hace falta para quitar un equipo con partidos.
+ */
+export async function eliminarPartidoLiga(client: PoolClient, partidoId: string): Promise<Resultado> {
+  const { rows } = await client.query<{ edicion_id: string; estado: string }>(
+    'select edicion_id, estado from liga_partidos where id = $1 for update',
+    [partidoId]
+  )
+  if (rows.length === 0) return { ok: false, error: 'El partido ya no existe. Recarga la página.' }
+  const edicion = await edicionAbierta(client, rows[0].edicion_id)
+  if (!edicion.ok) return edicion
+  if (rows[0].estado !== 'pendiente') return { ok: false, error: 'Solo se puede borrar un partido que aún no se ha disputado.' }
+  await client.query('delete from liga_partidos where id = $1', [partidoId])
+  return { ok: true }
+}

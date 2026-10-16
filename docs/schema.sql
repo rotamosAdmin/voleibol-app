@@ -3231,6 +3231,10 @@ CREATE TABLE IF NOT EXISTS "public"."liga_clubes" (
     "proveedor_id" "uuid" NOT NULL,
     "nombre" "text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "escudo_url" "text",
+    "contacto_persona" "text",
+    "contacto_email" "text",
+    "contacto_notas" "text",
     CONSTRAINT "liga_clubes_nombre_check" CHECK (("btrim"("nombre") <> ''::"text"))
 );
 
