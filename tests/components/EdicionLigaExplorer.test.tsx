@@ -66,6 +66,7 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
       pabellones={PABELLONES}
       pabellonesClub={PABELLONES_CLUB}
       jornadas={[]}
+      partidosLiga={[]}
       yaCruzados={[]}
       duracionPartidoMin={60}
       {...props}

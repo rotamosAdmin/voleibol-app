@@ -6,12 +6,15 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 // (feature #604) entran en /admin con sus permisos.
 // `secretaria` (feature #581): gestiona Admin › Personas. Qué puede hacer
 // cada rol se decide en lib/auth/permisos.ts, no aquí.
+// `arbitro` (feature #831): persona con cuenta, a veces de fuera del club, que
+// introduce los resultados de los partidos de liga en su área (/arbitro).
 export type Rol =
   | 'admin'
   | 'secretaria'
   | 'director_tecnico'
   | 'tesorero'
   | 'responsable_material'
+  | 'arbitro'
   | 'entrenador'
   | 'tutor'
   | 'deportista'

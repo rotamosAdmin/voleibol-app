@@ -38,14 +38,16 @@ describe('matriz de permisos (feature #581)', () => {
         'gestionarPersonas',
         'gestionarAdministradores',
         'suprimirPersonas',
+        'introducirResultadosLiga',
       ],
     ],
     ['secretaria', ['accederAdmin', 'gestionarPersonas']],
     ['entrenador', ['accederEntrenador', 'verContactoDeportistas']],
     ['deportista', ['accederDeportista']],
     ['tutor', ['accederFamilia']],
-    ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas']],
+    ['director_tecnico', ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas', 'introducirResultadosLiga']],
     ['responsable_material', ['accederAdmin', 'verPabellones', 'gestionarBalones', 'accederOperaciones', 'verEstadisticas']],
+    ['arbitro', ['accederArbitro', 'introducirResultadosLiga']],
     ['tesorero', []],
   ])('%s tiene exactamente %j', (rol, permisos) => {
     expect([...PERMISOS_POR_ROL[rol]].sort()).toEqual([...permisos].sort())
@@ -77,6 +79,16 @@ describe('matriz de permisos (feature #581)', () => {
     expect(puede(material, 'gestionarPersonas')).toBe(false)
   })
 
+  it('el árbitro solo lleva los partidos de liga: ni Administración ni personas (feature #831)', () => {
+    const arbitro = identidadCon(['arbitro'])
+    expect(puede(arbitro, 'accederArbitro')).toBe(true)
+    expect(puede(arbitro, 'introducirResultadosLiga')).toBe(true)
+    expect(puede(arbitro, 'accederAdmin')).toBe(false)
+    expect(puede(arbitro, 'gestionarDeportivo')).toBe(false)
+    expect(puede(arbitro, 'gestionarPersonas')).toBe(false)
+    expect(puede(arbitro, 'accederEntrenador')).toBe(false)
+  })
+
   it('con varios roles se suman los permisos', () => {
     expect(tienePermiso(['secretaria', 'tutor'], 'accederFamilia')).toBe(true)
     expect(tienePermiso(['secretaria', 'tutor'], 'gestionarPersonas')).toBe(true)
@@ -100,6 +112,9 @@ describe('rutaInicial', () => {
     [['responsable_material'], '/admin/operaciones'],
     [['responsable_material', 'entrenador'], '/admin/operaciones'],
     [['responsable_material', 'director_tecnico'], '/admin'],
+    [['arbitro'], '/arbitro'],
+    [['arbitro', 'entrenador'], '/arbitro'],
+    [['director_tecnico', 'arbitro'], '/admin'],
     [['entrenador'], '/entrenador'],
     [['deportista'], '/deportista'],
     [['tutor'], '/familia'],

@@ -3,6 +3,8 @@
 import { Trash2 } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
+import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import type { JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
 
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -18,11 +20,16 @@ function fechaLarga(fechaISO: string): string {
  */
 export default function ListaJornadasLiga({
   jornadas,
+  partidosLiga,
   soloConsulta,
+  onResultado,
   onEliminar,
 }: {
   jornadas: JornadaVista[]
+  partidosLiga: PartidoLigaVista[]
   soloConsulta: boolean
+  /** Abre el resultado del partido (feature #831). */
+  onResultado: (partidoId: string) => void
   onEliminar: (jornada: JornadaVista) => void
 }) {
   return (
@@ -36,7 +43,25 @@ export default function ListaJornadasLiga({
           {
             id: 'estado',
             etiqueta: 'Estado',
-            render: (p) => <StatusBadge label={p.estado === 'finalizado' ? 'Jugado' : p.estado === 'cancelado' ? 'Cancelado' : 'Pendiente'} tono={p.estado === 'finalizado' ? 'exito' : 'neutral'} />,
+            render: (p) => <StatusBadge label={ETIQUETA_ESTADO_PARTIDO_LIGA[p.estado]} tono={TONO_ESTADO_PARTIDO_LIGA[p.estado]} />,
+          },
+          {
+            id: 'resultado',
+            etiqueta: 'Resultado',
+            render: (p) => {
+              const vista = partidosLiga.find((x) => x.id === p.id)
+              const marcador = vista && vista.setsLocal !== null && vista.setsVisitante !== null ? `${vista.setsLocal} - ${vista.setsVisitante}` : null
+              return (
+                <span className="flex items-center gap-3">
+                  {marcador && <span className="font-display font-bold text-ink">{marcador}</span>}
+                  {vista && (
+                    <button type="button" onClick={() => onResultado(p.id)} className="font-body text-sm font-medium text-club hover:underline">
+                      {soloConsulta ? 'Ver' : 'Resultado'}
+                    </button>
+                  )}
+                </span>
+              )
+            },
           },
         ]
         return (

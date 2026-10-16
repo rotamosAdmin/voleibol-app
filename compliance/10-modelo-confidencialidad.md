@@ -1,8 +1,8 @@
 # Modelo de compromiso de confidencialidad
 
 > Para cada persona con acceso a datos personales a través de la app:
-> entrenadores, junta, administración, secretaría, director técnico y
-> responsable de material. Lo firma cada persona con el club. Orientativo:
+> entrenadores, junta, administración, secretaría, director técnico,
+> responsable de material y árbitros. Lo firma cada persona con el club. Orientativo:
 > revisar con un profesional de protección de datos. El documento firmado
 > **no se sube al repositorio**.
 

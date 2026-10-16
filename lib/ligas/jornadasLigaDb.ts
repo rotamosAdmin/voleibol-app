@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { edicionAbierta, obtenerParticipantes } from './edicionLiga'
 import { generarJornada, type PartidoPropuesto } from './generadorJornada'
+import type { EstadoPartidoLiga } from './resultadoPartidoLiga'
 import { horaDeFranja, validarPartidosJornada, type DatosJornada } from './jornadasLiga'
 
 /**
@@ -26,7 +27,7 @@ export type PartidoJornadaVista = {
   franja: number
   /** `HH:MM` en la zona del club. */
   hora: string
-  estado: 'pendiente' | 'finalizado' | 'cancelado'
+  estado: EstadoPartidoLiga
 }
 
 export type JornadaVista = {
@@ -104,10 +105,10 @@ export async function obtenerDuracionPartidoEdicion(client: PoolClient, edicionI
   return rows[0]?.duracion_partido_min ?? 60
 }
 
-/** Cruces ya jugados o programados en la edición (los cancelados no cuentan). */
+/** Cruces ya jugados o programados en la edición (los no jugados, anulados por un no presentado, no cuentan). */
 export async function obtenerCrucesPrevios(client: PoolClient, edicionId: string): Promise<[string, string][]> {
   const { rows } = await client.query<{ local_id: string; visitante_id: string }>(
-    `select local_id, visitante_id from liga_partidos where edicion_id = $1 and estado <> 'cancelado'`,
+    `select local_id, visitante_id from liga_partidos where edicion_id = $1 and estado <> 'no_jugado'`,
     [edicionId]
   )
   return rows.map((f) => [f.local_id, f.visitante_id])
@@ -405,14 +406,14 @@ async function materializarPartido(
   }
 }
 
-/** Elimina una jornada con sus partidos (y su huella en el cuadrante), salvo que alguno ya esté finalizado. */
+/** Elimina una jornada con sus partidos (y su huella en el cuadrante), salvo que alguno ya esté en curso o finalizado. */
 export async function eliminarJornada(client: PoolClient, jornadaId: string): Promise<Resultado> {
   const { rows } = await client.query<{ edicion_id: string }>('select edicion_id from liga_jornadas where id = $1', [jornadaId])
   if (rows.length === 0) return { ok: false, error: 'La jornada ya no existe. Recarga la página.' }
   const edicion = await edicionAbierta(client, rows[0].edicion_id)
   if (!edicion.ok) return edicion
-  const { rows: jugados } = await client.query("select 1 from liga_partidos where jornada_id = $1 and estado = 'finalizado' limit 1", [jornadaId])
-  if (jugados.length > 0) return { ok: false, error: 'No se puede eliminar una jornada con partidos ya jugados.' }
+  const { rows: jugados } = await client.query("select 1 from liga_partidos where jornada_id = $1 and estado in ('en_curso', 'finalizado') limit 1", [jornadaId])
+  if (jugados.length > 0) return { ok: false, error: 'No se puede eliminar una jornada con partidos en curso o ya jugados.' }
   await client.query('delete from liga_jornadas where id = $1', [jornadaId])
   return { ok: true }
 }

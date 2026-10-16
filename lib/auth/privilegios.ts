@@ -20,6 +20,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   director_tecnico: 'Director técnico',
   tesorero: 'Tesorería',
   responsable_material: 'Responsable de material',
+  arbitro: 'Árbitro',
   entrenador: 'Entrenador',
   tutor: 'Tutor',
   deportista: 'Deportista',
@@ -42,6 +43,7 @@ const PRIVILEGIOS: { permiso: Permiso; texto: string }[] = [
   { permiso: 'gestionarBalones', texto: 'Inventario de balones' },
   { permiso: 'verEstadisticas', texto: 'Estadísticas' },
   { permiso: 'gestionarClub', texto: 'Ajustes del club, pabellones y alertas' },
+  { permiso: 'introducirResultadosLiga', texto: 'Resultados de los partidos de liga' },
   { permiso: 'accederEntrenador', texto: 'Vista de entrenador' },
   { permiso: 'verContactoDeportistas', texto: 'Contacto de los tutores de sus equipos' },
 ]

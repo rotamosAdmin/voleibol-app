@@ -14,13 +14,14 @@ import { crearToken } from './tokens'
  * justo después de insertar el perfil. `rol` solo cambia el texto del
  * email: la misma ruta también invita administradores, no solo entrenadores.
  */
-type RolInvitacion = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador' | 'deportista' | 'tutor'
+type RolInvitacion = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'arbitro' | 'entrenador' | 'deportista' | 'tutor'
 
 const ROL_TEXTO: Record<RolInvitacion, string> = {
   admin: 'administrador/a',
   secretaria: 'secretario/a',
   director_tecnico: 'director/a técnico/a',
   responsable_material: 'responsable de material',
+  arbitro: 'árbitro/a',
   entrenador: 'entrenador/a',
   deportista: 'deportista/a',
   tutor: 'tutor/a',
