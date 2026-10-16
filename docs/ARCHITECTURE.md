@@ -440,6 +440,9 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 
 * `lib/ligas/reglasLiga.ts` — validación pura (compartida con el cliente): reglas de la edición y nombre.
 * `lib/ligas/ligasDeClub.ts` — `obtenerLigas`, `crearLiga`, `actualizarLiga`, `crearEdicion`, `actualizarEdicion`; el permiso lo comprueba el llamante.
+* `lib/ligas/participantesLiga.ts` y `lib/ligas/pabellonesLiga.ts` — validación pura (feature #829) del participante externo, del pabellón externo y de las canchas de un pabellón del club.
+* `lib/ligas/edicionLiga.ts` — participantes y pabellones de una edición (#829): lecturas (`obtenerCabeceraEdicion`, `obtenerParticipantes`, `obtenerEquiposDisponibles`, `obtenerPabellonesLiga`, `obtenerPabellonesDelClub`) y escrituras que comprueban temporada abierta y pertenencia (`anadirParticipantePropio/Externo`, `actualizarParticipanteExterno`, `quitarParticipante`, `anadirPabellonDelClub/Externo`, `actualizarPabellonExterno`, `quitarPabellonLiga`). `participanteTienePartidos` es el gancho que completa la #830.
+* `app/admin/ligas/[ligaId]/[temporadaId]/` — pantalla de la edición (`EdicionLigaExplorer`: pestañas Participantes y Pabellones con `?pestana=`); sus Server Actions están en `app/admin/ligas/actions.ts` (`anadirParticipantePropioLiga`, `guardarParticipanteExternoLiga`, `quitarParticipanteLiga`, `anadirPabellonDelClubLiga`, `guardarPabellonExternoLiga`, `quitarPabellonDeLiga`).
 * `app/admin/ligas/` — pantalla y Server Actions (`gestionarDeportivo`); el logotipo reutiliza `procesarImagenClub`/`subirImagenClub`/`borrarImagenesClub` (`lib/imagenesClub.ts`, tipo `liga` en `lib/formatoImagenClub.ts`).
 * `obtenerCatalogoOrganizadores` toma el logo de `logo_url` y, si no hay, del adaptador (`escudoOrganizadorDelAdaptador`).
 * `construirAdaptador('liga')` lanza hasta que exista `LigaAdapter` (#833), que leerá de las tablas de la liga en vez de una API externa.

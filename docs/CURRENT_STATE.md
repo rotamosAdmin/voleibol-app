@@ -2482,9 +2482,9 @@ Incluye:
 ## Torneos y Ligas (feature #828)
 
 **Estado:** Implementado el alta de la liga como organizador y su edición por
-temporada (sub-issue 2/8 de la analysis #826). Participantes, pabellones,
-jornadas, clasificación y la integración con el resto de la app llegan en
-#829-#833.
+temporada (sub-issue 2/8 de la analysis #826) y, desde la #829, los
+participantes y pabellones de cada edición. Jornadas, clasificación y la
+integración con el resto de la app llegan en #830-#833.
 
 Ruta `/admin/ligas` («Torneos y Ligas» en `AdminSidebar` y en «Más» de móvil),
 con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
@@ -2501,6 +2501,34 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   que un set normal), diferencia mínima (2) y duración del partido en minutos
   (60). Formato solo ida. Se crea desde la liga eligiendo una temporada abierta
   sin edición de esa liga; en una temporada cerrada es de solo consulta.
+* **Pantalla de la edición** (feature #829, `/admin/ligas/<liga>/<temporada>`):
+  cada fila de edición del listado la abre. Pestañas `SegmentTabs` con `href`
+  (`?pestana=pabellones`): **Participantes** y **Pabellones**; las de jornadas y
+  clasificación las añaden las issues siguientes.
+  * **Participantes** (`liga_participantes`; suelen ser 10-12 y se pueden añadir
+    durante la edición): *propio* = un equipo de la temporada de la edición (solo
+    esos; nombre y club se leen en vivo de `equipos` y `clubes`) o *externo* =
+    nombre del equipo y **club**, los dos obligatorios (el club servirá al
+    generador de jornadas de la #830 para preferir cruces entre clubes distintos;
+    los equipos propios cuentan como del mismo club). No se repite un equipo ni
+    un nombre (sin distinguir mayúsculas) en la edición, sea propio o externo.
+    Un externo se edita; un propio se gestiona en Equipos y aquí solo se quita.
+    «Quitar» pide confirmación y no borra el equipo.
+  * **No se quita un participante con partidos:** `participanteTienePartidos`
+    (`lib/ligas/edicionLiga.ts`) es hoy un gancho que siempre devuelve falso,
+    porque los partidos de liga no existen hasta la #830, que lo completa;
+    `quitarParticipante` ya lo respeta.
+  * **Pabellones** (`liga_pabellones`): *del club* = uno de Administración ›
+    Pabellones con sus canchas reales (la segunda es opcional: hay pabellones de
+    pista única; nombre, dirección y canchas se leen en vivo, así que un
+    renombrado se ve en la liga) o *externo* = nombre, dirección y el nombre de
+    sus dos canchas (por defecto «Cancha 1» y «Cancha 2»). El externo existe
+    **solo dentro de la liga**: no es una fila de `pabellones`, así que no aparece
+    en Administración › Pabellones ni en el cuadrante. Un pabellón del club en
+    una liga no se puede borrar de Pabellones mientras siga en ella (FK `RESTRICT`).
+  * Una temporada cerrada no admite altas, cambios ni bajas (pantalla de solo
+    consulta; el servidor también lo rechaza). Mismos permisos que el resto de
+    Torneos y Ligas (`gestionarDeportivo`).
 * **Sin adaptador todavía:** `construirAdaptador('liga')` rechaza el adaptador
   hasta `LigaAdapter` (#833), así que no se pueden enlazar competiciones de la
   liga a equipos.
@@ -2509,8 +2537,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
 ### Archivos principales
 
-* `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`.
-* `lib/ligas/reglasLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` (consultas y escrituras).
+* `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`.
+* `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).
 * `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
 
 ## Ajustes

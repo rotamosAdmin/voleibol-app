@@ -465,6 +465,13 @@ export function registroDeLimpieza() {
       for (const restaurar of restauraciones.splice(0).reverse()) await restaurar()
       // Techdebt #727: cada tipo se borra en lote (una transacción por tipo,
       // no por fila), en el mismo orden de siempre entre tipos.
+      // Feature #829: participantes y pabellones de una edición apuntan a equipos y pabellones (RESTRICT):
+      // las ediciones de las ligas de prueba caen antes que ellos (y arrastran sus filas en cascada).
+      if (ligas.length > 0) {
+        await conTransaccionPropietario((client) =>
+          client.query('delete from liga_ediciones where proveedor_id = any($1::uuid[])', [ligas])
+        )
+      }
       await borrarIncidenciasDePrueba(incidencias.splice(0))
       await borrarCompeticionesDePrueba(competiciones.splice(0))
       await borrarEquiposDePrueba(equipos.splice(0))

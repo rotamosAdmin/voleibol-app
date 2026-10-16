@@ -23,7 +23,7 @@ type Abierto =
 /**
  * Torneos y Ligas (feature #828): cabecera con «Nueva liga» y, por cada liga,
  * su logotipo y nombre con «Nueva edición» y la tabla de sus ediciones por
- * temporada (temporada y reglas). Alta y edición van en `Modal`; los datos se
+ * temporada (temporada y reglas; cada fila abre su edición, con participantes y pabellones — feature #829). Alta y edición van en `Modal`; los datos se
  * recargan con `router.refresh()`. En una temporada cerrada la edición queda
  * de solo consulta (el servidor también lo rechaza).
  */
@@ -131,6 +131,7 @@ export default function LigasExplorer({ ligas, temporadas }: { ligas: Liga[]; te
                     </button>
                   )
                 }
+                filaHref={(e) => `/admin/ligas/${liga.id}/${e.temporadaId}`}
                 estadoVacio={null}
               />
             )}

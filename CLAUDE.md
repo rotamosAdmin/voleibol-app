@@ -433,6 +433,11 @@ club como un organizador más; sin componentes genéricos nuevos (reutiliza
 `PageHeader`, `DataTable`, `Modal`, `EmptyState` y `BloqueImagenClub`, que
 admite el tipo de imagen `liga`).
 
+Y, desde la feature #829 (participantes y pabellones de una edición de
+liga): `EdicionLigaExplorer` y sus modales en `app/admin/ligas/`, también sin
+componentes genéricos nuevos (`SegmentTabs` con `href`, `DataTable`,
+`StatusBadge`, `Modal`, `FormField`, `EmptyState`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
