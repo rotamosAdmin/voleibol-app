@@ -2756,3 +2756,11 @@ que Temporadas y Ajustes › Patrocinadores.
 * Dentro, `DataTable` con `cabecera="texto"` de sus ediciones (Temporada y Reglas, con un lápiz por fila); sin ediciones, `EmptyState` `compacta`. Sin ligas, `EmptyState` con «Nueva liga».
 * Alta y edición en `Modal` (`ModalLiga` con `BloqueImagenClub tipo="liga"`; `ModalEdicionLiga` con `FormField`). Mensaje de guardado en `text-success`/`text-danger` bajo la cabecera.
 * Icono: `Trophy`, ya el de «Competición» en Equipos. En móvil, entrada en «Más».
+
+### Edición de una liga (feature #829)
+
+Sin mockup propio; se compone con lo que ya tiene Equipos de la temporada.
+
+* Enlace «‹ Torneos y ligas» (`ChevronLeft`, mismo que «‹ temporada» en Equipos), `PageHeader` con el nombre de la liga, la temporada como subtítulo y el alta de la pestaña activa (`PrimaryButton tono="accion"`), y `SegmentTabs` (variante píldora, con `href`) con `Users` y `MapPin`.
+* Cada pestaña es un `DataTable` (sin sombras) con lápiz (`Pencil`, solo en lo externo) y `Trash2` en `text-danger` para «Quitar de la liga» — el mismo par que Equipos —, y `StatusBadge` «Del club» (`exito`) / «Externo» (`neutral`). Sin datos, `EmptyState` con el alta.
+* Altas y ediciones en `Modal` `md` con `FormField`; el «Tipo» (equipo del club / externo, pabellón del club / externo) es un `select` del formulario, no una píldora. Quitar pide confirmación en un `Modal` `sm` con `PrimaryButton tono="peligro"`.

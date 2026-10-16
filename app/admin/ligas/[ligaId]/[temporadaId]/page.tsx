@@ -1,0 +1,50 @@
+import { notFound } from 'next/navigation'
+import { conTransaccion } from '@/lib/db/conTransaccion'
+import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
+import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import {
+  obtenerCabeceraEdicion,
+  obtenerEquiposDisponibles,
+  obtenerPabellonesDelClub,
+  obtenerPabellonesLiga,
+  obtenerParticipantes,
+} from '@/lib/ligas/edicionLiga'
+import EdicionLigaExplorer from '../../EdicionLigaExplorer'
+
+const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * Edición de una liga en una temporada (feature #829): sus participantes y
+ * pabellones, en pestañas (`?pestana=pabellones`; por defecto, participantes).
+ */
+export default async function PaginaEdicionLiga({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ ligaId: string; temporadaId: string }>
+  searchParams: Promise<{ pestana?: string }>
+}) {
+  await exigirPermiso('gestionarDeportivo')
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) notFound()
+  const { ligaId, temporadaId } = await params
+  const { pestana: pestanaPedida } = await searchParams
+  if (!RE_UUID.test(ligaId) || !RE_UUID.test(temporadaId)) notFound()
+  const pestana = pestanaPedida === 'pabellones' ? 'pabellones' : 'participantes'
+
+  const datos = await conTransaccion(async (client) => {
+    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+    const edicion = await obtenerCabeceraEdicion(client, ligaId, temporadaId)
+    if (!edicion) return null
+    return {
+      edicion,
+      participantes: await obtenerParticipantes(client, edicion.id),
+      equiposDisponibles: await obtenerEquiposDisponibles(client, edicion.id),
+      pabellones: await obtenerPabellonesLiga(client, edicion.id),
+      pabellonesClub: await obtenerPabellonesDelClub(client),
+    }
+  }, usuarioId)
+  if (!datos) notFound()
+
+  return <EdicionLigaExplorer {...datos} pestana={pestana} />
+}

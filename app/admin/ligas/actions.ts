@@ -1,11 +1,24 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
+import {
+  actualizarParticipanteExterno,
+  actualizarPabellonExterno,
+  anadirPabellonDelClub,
+  anadirPabellonExterno,
+  anadirParticipanteExterno,
+  anadirParticipantePropio,
+  quitarPabellonLiga,
+  quitarParticipante,
+} from '@/lib/ligas/edicionLiga'
 import { actualizarEdicion, actualizarLiga, crearEdicion, crearLiga } from '@/lib/ligas/ligasDeClub'
+import { validarPabellonExterno } from '@/lib/ligas/pabellonesLiga'
+import { validarParticipanteExterno } from '@/lib/ligas/participantesLiga'
 import { validarNombreLiga, validarReglasLiga, type ErroresReglasLiga } from '@/lib/ligas/reglasLiga'
 
 export type ResultadoLiga =
@@ -128,4 +141,79 @@ export async function actualizarEdicionLiga(edicionId: string, reglasEntrada: un
   }
   revalidar()
   return { ok: true }
+}
+
+// ── Participantes y pabellones de una edición (feature #829) ──
+
+export type ResultadoEdicionLiga = { ok: true } | { ok: false; error: string; errores?: Record<string, string> }
+
+/** Ejecuta una escritura de la edición con permiso, id válido y transacción; revalida al terminar. */
+async function escribirEnEdicion(
+  ids: string[],
+  escribir: (client: PoolClient) => Promise<{ ok: true } | { ok: false; error: string }>
+): Promise<ResultadoEdicionLiga> {
+  const autorizacion = await autorizar()
+  if (!autorizacion.ok) return autorizacion
+  if (!ids.every((id) => RE_UUID.test(id))) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
+  try {
+    const resultado = await conTransaccion(escribir, autorizacion.usuarioId)
+    if (!resultado.ok) return resultado
+  } catch {
+    return { ok: false, error: ERROR_GENERICO }
+  }
+  revalidar()
+  return { ok: true }
+}
+
+/** Añade como participante un equipo de la temporada de la edición. */
+export async function anadirParticipantePropioLiga(edicionId: string, equipoId: string): Promise<ResultadoEdicionLiga> {
+  return escribirEnEdicion([edicionId, equipoId], (client) => anadirParticipantePropio(client, edicionId, equipoId))
+}
+
+/** Alta (`participanteId` = null) o edición de un participante externo: nombre y club obligatorios. */
+export async function guardarParticipanteExternoLiga(
+  edicionId: string,
+  participanteId: string | null,
+  entrada: unknown
+): Promise<ResultadoEdicionLiga> {
+  const validacion = validarParticipanteExterno(entrada)
+  if (!validacion.ok) return { ok: false, error: 'Revisa los campos marcados.', errores: validacion.errores }
+  return escribirEnEdicion(participanteId === null ? [edicionId] : [edicionId, participanteId], (client) =>
+    participanteId === null
+      ? anadirParticipanteExterno(client, edicionId, validacion.participante)
+      : actualizarParticipanteExterno(client, participanteId, validacion.participante)
+  )
+}
+
+export async function quitarParticipanteLiga(participanteId: string): Promise<ResultadoEdicionLiga> {
+  return escribirEnEdicion([participanteId], (client) => quitarParticipante(client, participanteId))
+}
+
+/** Añade a la liga un pabellón del club con sus canchas (la segunda es opcional). */
+export async function anadirPabellonDelClubLiga(
+  edicionId: string,
+  pabellonId: string,
+  cancha1Id: string,
+  cancha2Id: string | null
+): Promise<ResultadoEdicionLiga> {
+  return escribirEnEdicion([edicionId, pabellonId], (client) => anadirPabellonDelClub(client, edicionId, pabellonId, cancha1Id, cancha2Id))
+}
+
+/** Alta (`pabellonLigaId` = null) o edición de un pabellón externo, que existe solo dentro de la liga. */
+export async function guardarPabellonExternoLiga(
+  edicionId: string,
+  pabellonLigaId: string | null,
+  entrada: unknown
+): Promise<ResultadoEdicionLiga> {
+  const validacion = validarPabellonExterno(entrada)
+  if (!validacion.ok) return { ok: false, error: 'Revisa los campos marcados.', errores: validacion.errores }
+  return escribirEnEdicion(pabellonLigaId === null ? [edicionId] : [edicionId, pabellonLigaId], (client) =>
+    pabellonLigaId === null
+      ? anadirPabellonExterno(client, edicionId, validacion.pabellon)
+      : actualizarPabellonExterno(client, pabellonLigaId, validacion.pabellon)
+  )
+}
+
+export async function quitarPabellonDeLiga(pabellonLigaId: string): Promise<ResultadoEdicionLiga> {
+  return escribirEnEdicion([pabellonLigaId], (client) => quitarPabellonLiga(client, pabellonLigaId))
 }
