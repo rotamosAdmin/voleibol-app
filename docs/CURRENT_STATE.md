@@ -2666,6 +2666,17 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     queda para la feature #841). Los resultados
     llegan al club en la siguiente sincronización (cron, «Sincronizar ahora» o
     «Actualizar resultado»), no al guardarse.
+  * **API pública de liga** (feature #834, sub-issue 8/8 de la analysis #826,
+    que cierra). Tres `GET` de solo lectura y sin sesión,
+    `/api/ligas/<liga>/<temporada>/{jornadas,resultados,clasificacion}`
+    (`<liga>` = id del proveedor, `<temporada>` = id de la temporada de la
+    edición): jornadas con fecha, pabellón (nombre y dirección) y partidos con
+    su estado (también los anulados); resultados de los finalizados con el
+    marcador en sets y los puntos de cada set; y la clasificación de la #832
+    (los empatados comparten posición y el siguiente salta: 1, 1, 3). Solo
+    datos deportivos, nunca personas ni árbitros; `404` si no existe,
+    listas vacías si aún no hay datos y caché HTTP de un minuto. Ejemplos en
+    `docs/ARCHITECTURE.md` §«API pública de liga».
 
 ### Archivos principales
 
@@ -2673,6 +2684,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 * `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
 * `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga`) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
 * `app/admin/ligas/ClasificacionLiga.tsx` y `ModalSorteoLiga.tsx`, `lib/ligas/clasificacion.ts` (cálculo puro) y `clasificacionDb.ts` (lecturas y sorteo) — clasificación de la edición (#832).
+* `lib/ligas/apiPublica.ts`, `apiPublicaDb.ts` y `respuestaApiLiga.ts`, y `app/api/ligas/[liga]/[edicion]/` — API pública de la edición (#834).
 * `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).
 * `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
 

@@ -47,6 +47,12 @@ Versión del registro: `{{fecha}}`.
   "Medidas".
 - **Destinatarios comunes**: la encargada y sus subencargados (Supabase,
   Vercel, proveedor de email), solo para prestar el servicio.
+- **Publicación sin datos personales (#834)**: la API pública de las ligas del
+  club (`/api/ligas/…`, sin autenticación) expone jornadas, resultados y
+  clasificación con nombres de equipos y clubes; nunca personas (ni árbitros
+  ni deportistas). Un test (`tests/api/ligasPublica.test.ts`) comprueba que
+  no sale ningún dato personal. Si algún día un nombre de equipo identificara
+  a una persona, revisar este punto.
 
 ---
 
