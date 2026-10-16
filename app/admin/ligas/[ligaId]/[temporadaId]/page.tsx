@@ -9,6 +9,7 @@ import {
   obtenerPabellonesLiga,
   obtenerParticipantes,
 } from '@/lib/ligas/edicionLiga'
+import { obtenerCrucesPrevios, obtenerDuracionPartidoEdicion, obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
 import EdicionLigaExplorer from '../../EdicionLigaExplorer'
 
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -30,7 +31,7 @@ export default async function PaginaEdicionLiga({
   const { ligaId, temporadaId } = await params
   const { pestana: pestanaPedida } = await searchParams
   if (!RE_UUID.test(ligaId) || !RE_UUID.test(temporadaId)) notFound()
-  const pestana = pestanaPedida === 'pabellones' ? 'pabellones' : 'participantes'
+  const pestana = pestanaPedida === 'pabellones' || pestanaPedida === 'jornadas' ? pestanaPedida : 'participantes'
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
@@ -42,6 +43,9 @@ export default async function PaginaEdicionLiga({
       equiposDisponibles: await obtenerEquiposDisponibles(client, edicion.id),
       pabellones: await obtenerPabellonesLiga(client, edicion.id),
       pabellonesClub: await obtenerPabellonesDelClub(client),
+      jornadas: await obtenerJornadas(client, edicion.id),
+      yaCruzados: await obtenerCrucesPrevios(client, edicion.id),
+      duracionPartidoMin: await obtenerDuracionPartidoEdicion(client, edicion.id),
     }
   }, usuarioId)
   if (!datos) notFound()

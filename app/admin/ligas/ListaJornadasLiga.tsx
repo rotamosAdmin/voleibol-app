@@ -1,0 +1,70 @@
+'use client'
+
+import { Trash2 } from 'lucide-react'
+import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import StatusBadge from '@/components/ui/StatusBadge'
+import type { JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
+
+const FORMATO_FECHA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+
+function fechaLarga(fechaISO: string): string {
+  return FORMATO_FECHA.format(new Date(`${fechaISO}T00:00:00Z`))
+}
+
+/**
+ * Jornadas de una edición (feature #830): una caja por jornada, con su título
+ * en Oswald y sus datos, y una `DataTable` de sus partidos. Misma composición
+ * que las ediciones de cada liga en `LigasExplorer`.
+ */
+export default function ListaJornadasLiga({
+  jornadas,
+  soloConsulta,
+  onEliminar,
+}: {
+  jornadas: JornadaVista[]
+  soloConsulta: boolean
+  onEliminar: (jornada: JornadaVista) => void
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      {jornadas.map((jornada) => {
+        const columnas: DataTableColumna<PartidoJornadaVista>[] = [
+          { id: 'hora', etiqueta: 'Hora', render: (p) => <span className="font-medium text-ink">{p.hora}</span> },
+          { id: 'cancha', etiqueta: 'Cancha', render: (p) => <span className="text-text-secondary">{jornada.canchas[p.cancha - 1] ?? `Cancha ${p.cancha}`}</span> },
+          { id: 'local', etiqueta: 'Local', render: (p) => <span className="text-ink">{p.localNombre}</span> },
+          { id: 'visitante', etiqueta: 'Visitante', render: (p) => <span className="text-ink">{p.visitanteNombre}</span> },
+          {
+            id: 'estado',
+            etiqueta: 'Estado',
+            render: (p) => <StatusBadge label={p.estado === 'finalizado' ? 'Jugado' : p.estado === 'cancelado' ? 'Cancelado' : 'Pendiente'} tono={p.estado === 'finalizado' ? 'exito' : 'neutral'} />,
+          },
+        ]
+        return (
+          <section key={jornada.id} aria-label={`Jornada ${jornada.numero}`} className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+            <header className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h2 className="font-display text-xl font-bold uppercase tracking-wide text-ink">Jornada {jornada.numero}</h2>
+                <p className="font-body text-sm capitalize text-text-secondary">{fechaLarga(jornada.fecha)}</p>
+                <p className="font-body text-sm text-text-secondary">
+                  {jornada.pabellonNombre} · {jornada.horaInicio} · {jornada.duracionMin} min · {jornada.partidosPorEquipo} partidos por equipo
+                </p>
+              </div>
+              {!soloConsulta && (
+                <button
+                  type="button"
+                  onClick={() => onEliminar(jornada)}
+                  className="rounded-lg p-1.5 text-danger hover:bg-marfil"
+                  aria-label={`Eliminar la jornada ${jornada.numero}`}
+                  title="Eliminar jornada"
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+            </header>
+            <DataTable columnas={columnas} filas={jornada.partidos} claveFila={(p) => p.id} estadoVacio={null} />
+          </section>
+        )
+      })}
+    </div>
+  )
+}

@@ -1,5 +1,6 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -284,6 +285,16 @@ export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> 
 }
 
 /**
+ * Feature #830: un partido de liga (`origen = 'liga'`) nace de una jornada de
+ * Torneos y ligas y vive también en `liga_partidos`: cambiarlo desde aquí lo
+ * desincronizaría. Su gestión (resultado, estado) llega con la #831.
+ */
+async function rechazarPartidoDeLiga(client: PoolClient, partidoId: string): Promise<void> {
+  const { rows } = await client.query("select 1 from partidos where id = $1 and origen = 'liga'", [partidoId])
+  if (rows.length > 0) throw new ErrorValidacion('Un partido de liga se gestiona desde Torneos y ligas.')
+}
+
+/**
  * Alta de partido (issue #346, Fase 5 del análisis #239) — mismo patrón que
  * `crear_entrenamiento_puntual()` pero resuelto en código, no en una función
  * SQL nueva: `insert eventos` + `insert partidos` en la misma transacción
@@ -354,6 +365,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
   try {
     const conflictos = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      await rechazarPartidoDeLiga(client, partidoId)
 
       const { rows: partidoRows } = await client.query<{ evento_id: string; equipo_id: string }>(
         `select p.evento_id, e.equipo_id
@@ -420,6 +432,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
   try {
     const conflictos = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      await rechazarPartidoDeLiga(client, partidoId)
 
       const { rows: partidoRows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id
@@ -463,6 +476,7 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
   try {
     const conflictos = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      await rechazarPartidoDeLiga(client, partidoId)
 
       const { rows } = await client.query<{ equipo_id: string; empezado: boolean; sets_por_partido: number | null }>(
         `select e.equipo_id, e.fecha_hora <= now() as empezado, c.sets_por_partido
@@ -523,6 +537,7 @@ export async function quitarResultadoPartido(partidoId: string): Promise<Resulta
   try {
     const conflictos = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+      await rechazarPartidoDeLiga(client, partidoId)
 
       const { rows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id from partidos p join eventos e on e.id = p.evento_id where p.id = $1`,
