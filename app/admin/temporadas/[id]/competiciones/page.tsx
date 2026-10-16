@@ -5,10 +5,10 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import {
   filtroEstadoDe,
   obtenerCatalogoCompeticiones,
-  obtenerCompeticionesDeTemporada,
   obtenerEquiposOpcionDeTemporada,
   obtenerProveedoresDeTemporada,
 } from '@/lib/temporadas/competicionesDeTemporada'
+import { obtenerCompeticionesDeTemporada } from '@/lib/temporadas/obtenerCompeticionesDeTemporada'
 import CompeticionesExplorer from './CompeticionesExplorer'
 
 /**

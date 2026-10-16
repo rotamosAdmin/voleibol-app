@@ -1,8 +1,7 @@
 import type { PoolClient } from 'pg'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { competicionTerminada, type Modalidad, type SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
+import type { Modalidad, SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
 
 /**
  * Competiciones de una temporada (feature #754): lo que comparten el bloque
@@ -83,72 +82,6 @@ export function esSincronizable(competicion: Pick<CompeticionRow, 'proveedorCode
   return competicion.proveedorCode !== PROVEEDOR_MANUAL && !competicion.terminada
 }
 
-export async function obtenerCompeticionesDeTemporada(client: PoolClient, temporadaId: string): Promise<CompeticionRow[]> {
-  const { rows } = await client.query<{
-    id: string
-    equipo_id: string
-    equipo_nombre: string
-    proveedor_id: string
-    proveedor_nombre: string
-    proveedor_code: string
-    proveedor_adaptador: string
-    external_id: string
-    categoria: string | null
-    genero: string | null
-    division: string | null
-    grupo: string | null
-    nombre: string | null
-    tipo_competicion: string | null
-    estado_sync: string
-    ultima_sincronizacion_en: string | null
-    ultimo_error: string | null
-    tiene_partido_finalizado: boolean
-    created_at: string
-    modalidad: Modalidad
-    sets_por_partido: SetsPorPartido
-    fecha_fin: string | null
-  }>(
-    `select
-       c.id, c.equipo_id, eq.nombre as equipo_nombre,
-       c.proveedor_id, pc.nombre as proveedor_nombre, pc.code as proveedor_code,
-       pc.adaptador as proveedor_adaptador, c.external_id,
-       c.categoria, c.genero, c.division, c.grupo, c.nombre, c.tipo_competicion,
-       c.estado_sync, c.ultima_sincronizacion_en, c.ultimo_error, c.created_at,
-       c.modalidad, c.sets_por_partido, c.fecha_fin,
-       exists(select 1 from partidos p where p.competicion_id = c.id and p.estado = 'finalizado') as tiene_partido_finalizado
-     from competiciones c
-     join equipos eq on eq.id = c.equipo_id
-     join proveedores_competicion pc on pc.id = c.proveedor_id
-    where eq.temporada_id = $1
-    order by eq.nombre, c.created_at, c.id`,
-    [temporadaId]
-  )
-  return rows.map((c) => ({
-    id: c.id,
-    equipoId: c.equipo_id,
-    equipoNombre: c.equipo_nombre,
-    proveedorId: c.proveedor_id,
-    proveedorNombre: c.proveedor_nombre,
-    proveedorCode: c.proveedor_code,
-    proveedorEscudo: escudoOrganizadorDelAdaptador(c.proveedor_adaptador),
-    externalId: c.external_id,
-    categoria: c.categoria,
-    genero: c.genero,
-    division: c.division,
-    grupo: c.grupo,
-    nombre: c.nombre,
-    tipoCompeticion: c.tipo_competicion,
-    estadoSync: c.estado_sync,
-    ultimaSincronizacionEn: c.ultima_sincronizacion_en,
-    ultimoError: c.ultimo_error,
-    tienePartidoFinalizado: c.tiene_partido_finalizado,
-    creadaEn: new Date(c.created_at).toISOString(),
-    modalidad: c.modalidad,
-    setsPorPartido: c.sets_por_partido,
-    fechaFin: c.fecha_fin,
-    terminada: competicionTerminada(c.fecha_fin),
-  }))
-}
 
 /** Equipos de la temporada para el formulario de competición y el filtro Equipo del listado. */
 export async function obtenerEquiposOpcionDeTemporada(client: PoolClient, temporadaId: string): Promise<EquipoOpcion[]> {
