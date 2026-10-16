@@ -16,6 +16,7 @@ import {
   quitarPabellonLiga,
   quitarParticipante,
 } from '@/lib/ligas/edicionLiga'
+import { fijarSorteo } from '@/lib/ligas/clasificacionDb'
 import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
 import { validarDatosJornada, type DatosJornada } from '@/lib/ligas/jornadasLiga'
 import { confirmarJornada, eliminarJornada, proponerJornada, type AvisoConflicto } from '@/lib/ligas/jornadasLigaDb'
@@ -331,4 +332,16 @@ export async function eliminarJornadaLiga(jornadaId: string): Promise<ResultadoE
     revalidatePath('/admin/partidos')
   }
   return resultado
+}
+
+// ── Clasificación (feature #832) ──
+
+/**
+ * Fija a mano el orden de los equipos que siguen empatados en la
+ * clasificación (de primero a último). Se aplica mientras persista ese mismo
+ * empate; el servidor comprueba que sigue siéndolo.
+ */
+export async function fijarSorteoLiga(edicionId: string, orden: unknown): Promise<ResultadoEdicionLiga> {
+  if (!Array.isArray(orden) || !orden.every((id) => typeof id === 'string')) return { ok: false, error: 'El orden del sorteo no es válido.' }
+  return escribirEnEdicion([edicionId, ...(orden as string[])], (client) => fijarSorteo(client, edicionId, orden))
 }

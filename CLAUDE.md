@@ -452,6 +452,12 @@ set a set, empezar, finalizar, corregir y «No presentado» solo para el
 organizador), reutilizado en la pestaña Jornadas de la edición; sin
 componentes genéricos nuevos.
 
+Y, desde la feature #832 (clasificación de la liga): la prop `significados`
+de `TablaClasificacionCompacta` (significado propio por columna en la
+leyenda: los marcadores de la liga, 2-0/2-1/1-2/0-2), y `ClasificacionLiga`
++ `ModalSorteoLiga` (`app/admin/ligas/`, pestaña Clasificación de la
+edición y sorteo manual de los empates); sin componentes genéricos nuevos.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

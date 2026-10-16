@@ -212,16 +212,21 @@ export function TablaClasificacionCompacta({
   filas,
   equipoPropioId,
   expandida = false,
+  significados,
 }: {
   filas: FilaClasificacion[]
   equipoPropioId: string
   expandida?: boolean
+  /** Feature #832: significado de las columnas (por id) que sustituye al de las federaciones, p. ej. los marcadores de la liga del club. */
+  significados?: Record<string, string>
 }) {
   if (filas.length === 0) {
     return <p className="font-body text-sm text-text-secondary">Sin clasificación.</p>
   }
 
-  const columnas = expandida ? COLUMNAS_CLASIFICACION : COLUMNAS_COMPACTA
+  const columnas = (expandida ? COLUMNAS_CLASIFICACION : COLUMNAS_COMPACTA).map((c) =>
+    significados?.[c.id] ? { ...c, significado: significados[c.id] } : c
+  )
   // Fijas en la expandida: fondo de la tarjeta (y el tinte del equipo propio
   // como degradado encima, porque `bg-club/10` es translúcido).
   const fija = expandida ? 'sticky z-10 bg-surface' : ''
@@ -302,7 +307,7 @@ export function TablaClasificacionCompacta({
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto">{tabla}</div>
       {nota}
-      <LeyendaClasificacion />
+      <LeyendaClasificacion columnas={columnas} />
     </div>
   )
 }
@@ -311,7 +316,7 @@ export function TablaClasificacionCompacta({
 export const NOTA_RESULTADO_MANUAL = 'Falta sumar al menos un resultado añadido manualmente.'
 
 /** Enlace «Leyenda» de la clasificación expandida (feature #742): abre un `Modal` con cada abreviatura y su significado. */
-function LeyendaClasificacion() {
+function LeyendaClasificacion({ columnas }: { columnas: ColumnaClasificacion[] }) {
   const [abierta, setAbierta] = useState(false)
 
   return (
@@ -329,7 +334,7 @@ function LeyendaClasificacion() {
           <dl className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 gap-y-2 font-body text-sm">
             <dt className="font-bold text-ink">Pos</dt>
             <dd className="text-text-secondary">Posición en la clasificación</dd>
-            {COLUMNAS_CLASIFICACION.map((c) => (
+            {columnas.map((c) => (
               <Fragment key={c.id}>
                 <dt className="font-bold text-ink">{c.rotulo}</dt>
                 <dd className="text-text-secondary">{c.significado}</dd>

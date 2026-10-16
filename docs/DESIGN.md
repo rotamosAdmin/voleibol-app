@@ -2766,7 +2766,16 @@ Sin mockup propio; se compone con lo que ya tiene Equipos de la temporada.
 * Altas y ediciones en `Modal` `md` con `FormField`; el «Tipo» (equipo del club / externo, pabellón del club / externo) es un `select` del formulario, no una píldora. Quitar pide confirmación en un `Modal` `sm` con `PrimaryButton tono="peligro"`.
 
 
-### Área del árbitro y resultado de un partido de liga (feature #831)
+### Clasificación de una edición de liga (feature #832)
+
+Sin mockup propio; se compone con la tabla expandida de Deportista/web pública y la caja por jornada de #830.
+
+* Cuarta pestaña de `SegmentTabs`: «Clasificación», con `BarChart3`. No tiene botón de alta en la cabecera.
+* Una caja (`border-line`, `rounded-lg`, `bg-surface`, sin sombra) con el título «Clasificación» en Oswald mayúsculas (`text-xl font-bold tracking-wide`), «Provisional · N partidos finalizados» en `text-text-secondary` y `TablaClasificacionCompacta` con `expandida` y `significados` (leyenda de la liga). Solo las columnas de la clasificación completa: los criterios de desempate no se muestran.
+* Empates sin resolver: comparten posición y, bajo la tabla, una línea por empate con `Dices` (`text-club`, no `TriangleAlert`, que es de incidencias) y el enlace «Fijar sorteo» en `text-club`.
+* `ModalSorteoLiga` (`Modal` `sm`): lista numerada con la posición en Oswald `text-club` y botones `ChevronUp`/`ChevronDown` por equipo; «Cancelar» y «Guardar sorteo».
+
+### Área del árbitro y resultado de un partido de liga (feature #831)### Área del árbitro y resultado de un partido de liga (feature #831)
 
 Sin mockup propio; se compone con la ventana de Partidos (`PartidosExplorer`, mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`), sin clasificación.
 

@@ -3348,6 +3348,19 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
 ALTER TABLE "public"."liga_partidos" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."liga_sorteos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "edicion_id" "uuid" NOT NULL,
+    "orden" "uuid"[] NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_sorteos_orden_check" CHECK (("cardinality"("orden") >= 2))
+);
+
+
+ALTER TABLE "public"."liga_sorteos" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "entrenador_id" "uuid",
@@ -4109,6 +4122,11 @@ ALTER TABLE ONLY "public"."liga_partidos"
 
 
 
+ALTER TABLE ONLY "public"."liga_sorteos"
+    ADD CONSTRAINT "liga_sorteos_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_pkey" PRIMARY KEY ("equipo_id");
 
@@ -4400,6 +4418,10 @@ CREATE INDEX "idx_liga_partidos_local_id" ON "public"."liga_partidos" USING "btr
 
 
 CREATE INDEX "idx_liga_partidos_visitante_id" ON "public"."liga_partidos" USING "btree" ("visitante_id");
+
+
+
+CREATE INDEX "idx_liga_sorteos_edicion_id" ON "public"."liga_sorteos" USING "btree" ("edicion_id");
 
 
 
@@ -5061,6 +5083,16 @@ ALTER TABLE ONLY "public"."liga_partidos"
 
 
 
+ALTER TABLE ONLY "public"."liga_sorteos"
+    ADD CONSTRAINT "liga_sorteos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_sorteos"
+    ADD CONSTRAINT "liga_sorteos_edicion_id_fkey" FOREIGN KEY ("edicion_id") REFERENCES "public"."liga_ediciones"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE CASCADE;
 
@@ -5376,6 +5408,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_sorteos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensajes_equipo" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5619,6 +5655,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_participantes" TO "a
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_sorteos" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5891,6 +5931,9 @@ ALTER TABLE "public"."liga_participantes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_partidos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_sorteos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
@@ -6544,6 +6587,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_participantes" TO "app
 
 GRANT ALL ON TABLE "public"."liga_partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_sorteos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_sorteos" TO "app_voleibol";
 
 
 
