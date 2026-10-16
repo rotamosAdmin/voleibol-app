@@ -1,3 +1,4 @@
+import { SQL_DERBI_CLAVE, sinDerbisRepetidos } from '@/lib/competiciones/derbisDeLiga'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -70,6 +71,7 @@ type FilaPartido = {
   competicion_tipo: string | null
   tiene_competicion: boolean
   resultado_sincronizable: boolean
+  derbi_clave: string | null
   entrenador_id: string | null
   entrenador_nombre: string | null
   entrenador_asignado_id: string | null
@@ -143,7 +145,7 @@ async function consultarPartidos(
     condicion += ` and (p.entrenador_id = ${n} or p.entrenador_real_id = ${n} or eq.entrenador_principal_id = ${n} or eq.entrenador_secundario_id = ${n})`
   }
 
-  const { rows } = await client.query<FilaPartido>(
+  const { rows: filas } = await client.query<FilaPartido>(
     `select
        p.id,
        p.competicion as competicion_libre,
@@ -151,6 +153,7 @@ async function consultarPartidos(
        c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
        c.id is not null as tiene_competicion,
        coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual' and ${sqlCompeticionVigente('c')}, false) as resultado_sincronizable,
+       ${SQL_DERBI_CLAVE},
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
        per.nombre as entrenador_nombre,
        p.entrenador_id as entrenador_asignado_id,
@@ -167,6 +170,8 @@ async function consultarPartidos(
     parametros
   )
 
+  // Feature #833: un derbi de liga entre dos equipos del club, una sola vez.
+  const rows = sinDerbisRepetidos(filas)
   const detalles = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
   const filaPorId = new Map(rows.map((r) => [r.id, r]))
 

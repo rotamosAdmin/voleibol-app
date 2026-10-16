@@ -106,6 +106,7 @@ export default function EdicionLigaExplorer({
   const columnasParticipantes: DataTableColumna<ParticipanteLiga>[] = [
     { id: 'nombre', etiqueta: 'Equipo', render: (p) => <span className="font-medium text-ink">{p.nombre}</span> },
     { id: 'club', etiqueta: 'Club', render: (p) => <span className="text-text-secondary">{p.clubNombre}</span> },
+    { id: 'id-club', etiqueta: 'Id del club', render: (p) => <span className="text-text-secondary">{p.ligaClubId}</span> },
     {
       id: 'origen',
       etiqueta: 'Origen',

@@ -98,7 +98,7 @@ describe('guardarLiga', () => {
 
     expect(organizador).toBeDefined()
     expect(organizador?.escudoUrl).toMatch(new RegExp(`^${URL_BUCKET}liga-`))
-    expect(organizador?.campos).toEqual([])
+    expect(organizador?.campos.map((c) => c.clave)).toEqual(['ligaClubId'])
     // Las federaciones conservan su logo estático.
     expect(catalogo.find((o) => o.code === 'fmvb')?.escudoUrl).toBeTruthy()
   })
@@ -232,8 +232,9 @@ describe('ediciones de una liga', () => {
     expect((await ligaDeBD(ligaId))!.ediciones).toHaveLength(0)
   })
 
-  it('el proveedor liga no tiene adaptador todavía: construirAdaptador lo rechaza hasta la #833', async () => {
-    const { construirAdaptador } = await import('@/lib/competiciones/proveedores/construirAdaptador')
-    expect(() => construirAdaptador('liga')).toThrow(/todavía no está disponible/)
+  it('el proveedor liga tiene adaptador y pide el id del club en la liga', async () => {
+    const { construirAdaptador, camposConfiguracionDelAdaptador } = await import('@/lib/competiciones/proveedores/construirAdaptador')
+    expect(() => construirAdaptador('liga')).not.toThrow()
+    expect(camposConfiguracionDelAdaptador('liga')).toEqual([expect.objectContaining({ clave: 'ligaClubId', tipo: 'entero', obligatorio: true })])
   })
 })

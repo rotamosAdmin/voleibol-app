@@ -1,6 +1,7 @@
 import { ManualAdapter } from './ManualAdapter'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
+import { LigaAdapter } from './LigaAdapter'
 import type { CampoConfiguracionOrganizador, CompetitionProvider, ContextoOrganizador, PabellonExternoDTO } from './CompetitionProvider'
 
 /**
@@ -26,10 +27,14 @@ export function construirAdaptador(adaptador: string, contexto?: ContextoOrganiz
       return new FMVBAdapter(contexto)
     case 'rfevb':
       return new RFEVBAdapter(contexto)
+    case 'liga':
+      return new LigaAdapter(contexto)
     default:
       throw new Error(`Adaptador "${adaptador}" todavía no está disponible desde esta pantalla.`)
   }
 }
+
+const ADAPTADORES_CONSTRUIBLES = new Set(['manual', 'fmvb', 'rfevb', 'liga'])
 
 /**
  * Campos de configuración del club que declara el adaptador (feature #750,
@@ -38,13 +43,13 @@ export function construirAdaptador(adaptador: string, contexto?: ContextoOrganiz
  * no sepa construir no piden ninguno.
  */
 export function camposConfiguracionDelAdaptador(adaptador: string): CampoConfiguracionOrganizador[] {
-  if (adaptador !== 'manual' && adaptador !== 'fmvb' && adaptador !== 'rfevb') return []
+  if (!ADAPTADORES_CONSTRUIBLES.has(adaptador)) return []
   return [...(construirAdaptador(adaptador).camposConfiguracion ?? [])]
 }
 
 /** Logo que declara el adaptador (feature #762), o `null` — mismo criterio que `camposConfiguracionDelAdaptador`. */
 export function escudoOrganizadorDelAdaptador(adaptador: string): string | null {
-  if (adaptador !== 'manual' && adaptador !== 'fmvb' && adaptador !== 'rfevb') return null
+  if (!ADAPTADORES_CONSTRUIBLES.has(adaptador)) return null
   return construirAdaptador(adaptador).escudoOrganizador ?? null
 }
 

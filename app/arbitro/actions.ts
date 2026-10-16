@@ -5,7 +5,6 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { cambiarEstadoPartido, finalizarPartido, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
 
@@ -24,9 +23,8 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 type Resultado = { ok: true } | { ok: false; error: string }
 
 /**
- * Ejecuta `accion` con el permiso de resultados comprobado y, después, avisa
- * de los solapes de entrenador que haya abierto la huella del cuadrante.
- * `actor` es el papel con el que se hace el cambio.
+ * Ejecuta `accion` con el permiso de resultados comprobado. `actor` es el
+ * papel con el que se hace el cambio.
  */
 async function conPermiso(
   partidoId: string,
@@ -39,15 +37,12 @@ async function conPermiso(
   try {
     const salida = await conTransaccion(async (client) => {
       const organizador = await comprobarPermiso(client, 'gestionarDeportivo')
-      if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado, conflictos: null }
+      if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado }
       if (!organizador && !(await comprobarPermiso(client, 'introducirResultadosLiga'))) {
-        return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado, conflictos: null }
+        return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado }
       }
-      const resultado = await accion(client, organizador ? 'organizador' : 'arbitro')
-      // Cancelar o reabrir un partido toca el cuadrante: se recalculan los solapes dentro de la misma transacción.
-      return { resultado, conflictos: resultado.ok ? await conflictosPartidoDeEstaTransaccion(client) : null }
+      return { resultado: await accion(client, organizador ? 'organizador' : 'arbitro') }
     }, usuarioId)
-    if (salida.conflictos) notificarConflictosPartido(salida.conflictos)
     if (salida.resultado.ok) {
       revalidatePath('/arbitro')
       revalidatePath('/admin/ligas', 'layout')

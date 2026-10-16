@@ -25,6 +25,8 @@ export type ParticipanteLiga = {
   id: string
   nombre: string
   clubNombre: string
+  /** Id del club dentro de la liga (`liga_clubes.id`, feature #833): el que el club configura en Temporadas para que `LigaAdapter` le devuelva sus partidos. */
+  ligaClubId: number
   /** `equipos.id` del participante propio; `null` en un externo. */
   equipoId: string | null
   propio: boolean
@@ -94,8 +96,8 @@ export async function edicionAbierta(client: PoolClient, edicionId: string): Pro
 
 /** Propios primero y luego externos, cada grupo por nombre. */
 export async function obtenerParticipantes(client: PoolClient, edicionId: string): Promise<ParticipanteLiga[]> {
-  const { rows } = await client.query<{ id: string; equipo_id: string | null; nombre: string; club_nombre: string }>(
-    `select pa.id, pa.equipo_id,
+  const { rows } = await client.query<{ id: string; equipo_id: string | null; nombre: string; club_nombre: string; liga_club_id: number }>(
+    `select pa.id, pa.equipo_id, pa.liga_club_id,
             coalesce(eq.nombre, pa.nombre) as nombre,
             coalesce(c.nombre, pa.club_nombre) as club_nombre
        from liga_participantes pa
@@ -109,6 +111,7 @@ export async function obtenerParticipantes(client: PoolClient, edicionId: string
     id: fila.id,
     nombre: fila.nombre,
     clubNombre: fila.club_nombre,
+    ligaClubId: fila.liga_club_id,
     equipoId: fila.equipo_id,
     propio: fila.equipo_id !== null,
   }))
@@ -141,6 +144,22 @@ async function nombreParticipanteEnUso(client: PoolClient, edicionId: string, no
   return rows.length > 0
 }
 
+/**
+ * Id del club dentro de la liga (feature #833): lo busca por nombre (sin
+ * distinguir mayúsculas) entre los clubes de la liga de la edición y, si no
+ * existe, lo crea. Es el id que el club configura para consultar sus partidos.
+ */
+export async function clubDeLiga(client: PoolClient, edicionId: string, nombre: string): Promise<number> {
+  const { rows } = await client.query<{ id: number }>(
+    `insert into liga_clubes (proveedor_id, nombre)
+     select proveedor_id, btrim($2) from liga_ediciones where id = $1
+     on conflict (proveedor_id, lower(btrim(nombre))) do update set nombre = liga_clubes.nombre
+     returning id`,
+    [edicionId, nombre]
+  )
+  return rows[0].id
+}
+
 export async function anadirParticipantePropio(client: PoolClient, edicionId: string, equipoId: string): Promise<Resultado> {
   const edicion = await edicionAbierta(client, edicionId)
   if (!edicion.ok) return edicion
@@ -149,9 +168,11 @@ export async function anadirParticipantePropio(client: PoolClient, edicionId: st
   if (await nombreParticipanteEnUso(client, edicionId, rows[0].nombre)) {
     return { ok: false, error: 'Ya participa un equipo con ese nombre.' }
   }
+  const { rows: clubRows } = await client.query<{ nombre: string }>('select nombre from clubes where id = club_unico_id()')
+  const ligaClubId = await clubDeLiga(client, edicionId, clubRows[0].nombre)
   const { rowCount } = await client.query(
-    'insert into liga_participantes (edicion_id, equipo_id) values ($1, $2) on conflict do nothing',
-    [edicionId, equipoId]
+    'insert into liga_participantes (edicion_id, equipo_id, liga_club_id) values ($1, $2, $3) on conflict do nothing',
+    [edicionId, equipoId, ligaClubId]
   )
   return rowCount === 0 ? { ok: false, error: 'Ese equipo ya participa en la liga.' } : { ok: true }
 }
@@ -162,10 +183,12 @@ export async function anadirParticipanteExterno(client: PoolClient, edicionId: s
   if (await nombreParticipanteEnUso(client, edicionId, participante.nombre)) {
     return { ok: false, error: 'Ya participa un equipo con ese nombre.' }
   }
-  await client.query('insert into liga_participantes (edicion_id, nombre, club_nombre) values ($1, $2, $3)', [
+  const ligaClubId = await clubDeLiga(client, edicionId, participante.clubNombre)
+  await client.query('insert into liga_participantes (edicion_id, nombre, club_nombre, liga_club_id) values ($1, $2, $3, $4)', [
     edicionId,
     participante.nombre,
     participante.clubNombre,
+    ligaClubId,
   ])
   return { ok: true }
 }
@@ -189,10 +212,12 @@ export async function actualizarParticipanteExterno(client: PoolClient, particip
     [rows[0].edicion_id, participanteId, participante.nombre]
   )
   if (otros.length > 0) return { ok: false, error: 'Ya participa un equipo con ese nombre.' }
-  await client.query('update liga_participantes set nombre = $2, club_nombre = $3 where id = $1', [
+  const ligaClubId = await clubDeLiga(client, rows[0].edicion_id, participante.clubNombre)
+  await client.query('update liga_participantes set nombre = $2, club_nombre = $3, liga_club_id = $4 where id = $1', [
     participanteId,
     participante.nombre,
     participante.clubNombre,
+    ligaClubId,
   ])
   return { ok: true }
 }

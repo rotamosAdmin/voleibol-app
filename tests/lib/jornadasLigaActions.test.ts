@@ -12,7 +12,6 @@ import {
   quitarPabellonDeLiga,
   quitarParticipanteLiga,
 } from '@/app/admin/ligas/actions'
-import { cambiarEstadoPartido, quitarResultadoPartido } from '@/app/admin/temporadas/actions'
 import { obtenerCabeceraEdicion, obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
 import { obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'
@@ -130,18 +129,10 @@ const entrada = (e: { ligaPabellonClub: string }, ids: string[], extra: Record<s
 
 const jornadas = (edicionId: string) => conTransaccionPropietario((client) => obtenerJornadas(client, edicionId))
 
-const eventosDeLiga = (edicionId: string) =>
+/** Feature #833: la liga no escribe en `partidos` (el club los recibe al sincronizar con `LigaAdapter`). */
+const partidosDeLiga = (equipoIds: string[]) =>
   conTransaccionPropietario((client) =>
-    client.query<{ equipo_id: string; cancha_id: string | null; es_local: boolean; rival: string; origen: string; jornada: string; hora: string; duracion_minutos: number }>(
-      `select e.equipo_id, e.cancha_id, p.es_local, p.rival, p.origen, p.jornada, e.duracion_minutos,
-              to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') as hora
-         from eventos e
-         join partidos p on p.evento_id = e.id
-         join liga_partidos lp on lp.id = e.liga_partido_id
-        where lp.edicion_id = $1
-        order by e.fecha_hora, p.es_local desc`,
-      [edicionId]
-    )
+    client.query('select p.id from partidos p join eventos e on e.id = p.evento_id where e.equipo_id = any($1::uuid[])', [equipoIds])
   ).then((r) => r.rows)
 
 describe('proponerJornadaLiga', () => {
@@ -176,7 +167,7 @@ describe('proponerJornadaLiga', () => {
 })
 
 describe('confirmarJornadaLiga', () => {
-  it('guarda la jornada y ocupa el cuadrante: un evento y un partido de liga por equipo propio', async () => {
+  it('guarda la jornada con sus partidos sin escribir en el cuadrante', async () => {
     const e = await crearEscenario()
     const partidos = [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]
 
@@ -187,34 +178,10 @@ describe('confirmarJornadaLiga', () => {
     expect(lista).toHaveLength(1)
     expect(lista[0]).toMatchObject({ numero: 1, fecha: FECHA, horaInicio: '10:00', duracionMin: 60 })
     expect(lista[0].partidos[0]).toMatchObject({ localNombre: e.equipo1.nombre, visitanteNombre: 'Club X 1', hora: '10:00', estado: 'pendiente' })
-
-    const eventos = await eventosDeLiga(e.edicionId)
-    expect(eventos).toHaveLength(1)
-    expect(eventos[0]).toMatchObject({
-      equipo_id: e.equipo1.id,
-      cancha_id: e.pabellonClub.canchas[0],
-      es_local: true,
-      rival: 'Club X 1',
-      origen: 'liga',
-      jornada: 'Jornada 1',
-      hora: '10:00',
-      duracion_minutos: 60,
-    })
+    expect(await partidosDeLiga([e.equipo1.id])).toHaveLength(0)
   })
 
-  it('entre dos equipos del club: el segundo consta como visitante en ese pabellón, sin cancha propia', async () => {
-    const e = await crearEscenario()
-    const partidos = [{ localId: e.p1, visitanteId: e.p2, franja: 1, cancha: 2 }]
-
-    await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.p2]), partidos))
-
-    const eventos = await eventosDeLiga(e.edicionId)
-    expect(eventos).toHaveLength(2)
-    expect(eventos[0]).toMatchObject({ equipo_id: e.equipo1.id, es_local: true, cancha_id: e.pabellonClub.canchas[1], hora: '11:00' })
-    expect(eventos[1]).toMatchObject({ equipo_id: e.equipo2.id, es_local: false, cancha_id: null, hora: '11:00' })
-  })
-
-  it('en un pabellón externo no toca el cuadrante', async () => {
+  it('en un pabellón externo guarda la jornada sin avisos', async () => {
     const e = await crearEscenario()
     const partidos = [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]
 
@@ -222,7 +189,6 @@ describe('confirmarJornadaLiga', () => {
 
     expect(r).toMatchObject({ ok: true, avisos: [] })
     expect((await jornadas(e.edicionId))[0].partidos).toHaveLength(1)
-    expect(await eventosDeLiga(e.edicionId)).toHaveLength(0)
   })
 
   it('no admite un cruce ya programado en otra jornada ni un equipo en las dos canchas a la vez', async () => {
@@ -286,25 +252,6 @@ describe('confirmarJornadaLiga', () => {
   })
 })
 
-describe('partidos de liga en el módulo Partidos', () => {
-  it('no se pueden modificar desde «Gestionar partido»: se gestionan desde Torneos y ligas', async () => {
-    const e = await crearEscenario()
-    await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x]), [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]))
-    const { rows } = await conTransaccionPropietario((client) =>
-      client.query<{ id: string }>(
-        `select p.id from partidos p join eventos ev on ev.id = p.evento_id join liga_partidos lp on lp.id = ev.liga_partido_id where lp.edicion_id = $1`,
-        [e.edicionId]
-      )
-    )
-
-    const estado = await accionComo('admin', () => cambiarEstadoPartido(rows[0].id, 'cancelado'))
-    const resultado = await accionComo('admin', () => quitarResultadoPartido(rows[0].id))
-
-    expect(estado).toMatchObject({ ok: false, error: expect.stringContaining('Torneos y ligas') })
-    expect(resultado).toMatchObject({ ok: false, error: expect.stringContaining('Torneos y ligas') })
-  })
-})
-
 describe('ganchos de la #829', () => {
   it('no se quita un participante con partidos ni un pabellón con jornadas', async () => {
     const e = await crearEscenario()
@@ -318,7 +265,7 @@ describe('ganchos de la #829', () => {
 })
 
 describe('eliminarJornadaLiga', () => {
-  it('borra la jornada con sus partidos y su huella en el cuadrante, y libera el cruce', async () => {
+  it('borra la jornada con sus partidos y libera el cruce', async () => {
     const e = await crearEscenario()
     await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x]), [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]))
     const [jornada] = await jornadas(e.edicionId)
@@ -326,7 +273,6 @@ describe('eliminarJornadaLiga', () => {
     expect(await accionComo('admin', () => eliminarJornadaLiga(jornada.id))).toEqual({ ok: true })
 
     expect(await jornadas(e.edicionId)).toHaveLength(0)
-    expect(await eventosDeLiga(e.edicionId)).toHaveLength(0)
     const otra = await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x]), [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]))
     expect(otra.ok).toBe(true)
   })

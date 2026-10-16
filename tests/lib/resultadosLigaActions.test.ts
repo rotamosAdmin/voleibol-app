@@ -109,41 +109,18 @@ async function programar(e: Escenario, localId: string, visitanteId: string, fec
   return partidos.find((p) => p.localId === localId && p.visitanteId === visitanteId && p.estado !== 'no_jugado')!.id
 }
 
-const huella = (ligaPartidoId: string) =>
-  conTransaccionPropietario((client) =>
-    client
-      .query<{ estado: string; evento_estado: string; sets_favor: number | null; sets_contra: number | null; set1_favor: number | null; set1_contra: number | null }>(
-        `select p.estado, e.estado as evento_estado, p.sets_favor, p.sets_contra, p.set1_favor, p.set1_contra
-           from eventos e join partidos p on p.evento_id = e.id
-          where e.liga_partido_id = $1`,
-        [ligaPartidoId]
-      )
-      .then((r) => r.rows)
-  )
-
 describe('flujo del árbitro', () => {
-  it('empieza el partido, anota sets, finaliza y deja la huella del cuadrante al día', async () => {
+  it('empieza el partido, anota sets, finaliza y guarda el marcador', async () => {
     const e = await crearEscenario()
     const id = await programar(e, e.propio, e.x)
 
     expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
     expect(await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 20 }, { local: 10, visitante: 8 }]))).toEqual({ ok: true })
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'en_curso', setsLocal: 1, setsVisitante: 0 })
-    expect((await huella(id))[0]).toMatchObject({ estado: 'pendiente_programacion', sets_favor: null })
 
     expect(await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))).toEqual({ ok: true })
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'finalizado', setsLocal: 2, setsVisitante: 0, sets: SETS_2_0 })
     // El equipo propio es el local: sus sets son los del local.
-    expect((await huella(id))[0]).toMatchObject({ estado: 'finalizado', sets_favor: 2, sets_contra: 0, set1_favor: 25, set1_contra: 20 })
-  })
-
-  it('la huella de un equipo propio visitante lleva el marcador desde su lado', async () => {
-    const e = await crearEscenario()
-    const id = await programar(e, e.x, e.propio)
-    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
-    await comoArbitro(() => finalizarPartidoLiga(id, [{ local: 20, visitante: 25 }, { local: 22, visitante: 25 }]))
-
-    expect((await huella(id))[0]).toMatchObject({ estado: 'finalizado', sets_favor: 2, sets_contra: 0, set1_favor: 25, set1_contra: 20 })
   })
 
   it('rechaza un marcador que no cumple las reglas y no finaliza un partido sin empezar', async () => {
@@ -211,13 +188,12 @@ describe('permisos', () => {
 })
 
 describe('no presentado', () => {
-  it('anular: no puntúa, cancela la huella del cuadrante y libera el cruce para otra jornada', async () => {
+  it('anular: no puntúa y libera el cruce para otra jornada', async () => {
     const e = await crearEscenario()
     const id = await programar(e, e.propio, e.x)
 
     expect(await accionComo('admin', () => noPresentadoLiga(id, 'visitante', 'anular'))).toEqual({ ok: true })
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'no_jugado', setsLocal: null, setsVisitante: null, ausenteId: e.x })
-    expect((await huella(id))[0]).toMatchObject({ estado: 'cancelado', evento_estado: 'cancelado' })
 
     // El mismo cruce vuelve a poder programarse.
     const otro = await programar(e, e.propio, e.x, '2033-11-12')
@@ -239,7 +215,6 @@ describe('no presentado', () => {
         { local: 25, visitante: 0 },
       ],
     })
-    expect((await huella(id))[0]).toMatchObject({ estado: 'finalizado', sets_favor: 2, sets_contra: 0 })
   })
 
   it('reabrir un anulado lo deja pendiente si su cruce sigue libre, y no si otro partido lo ocupa', async () => {
@@ -250,7 +225,6 @@ describe('no presentado', () => {
     expect((await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'pendiente'))).ok).toBe(false)
     expect(await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'pendiente'))).toEqual({ ok: true })
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'pendiente', ausenteId: null })
-    expect((await huella(id))[0]).toMatchObject({ estado: 'pendiente_programacion', evento_estado: 'pendiente' })
 
     await accionComo('admin', () => noPresentadoLiga(id, 'visitante', 'anular'))
     await programar(e, e.propio, e.x, '2033-11-12')

@@ -47,8 +47,8 @@ const EDICION: CabeceraEdicion = {
 }
 
 const PARTICIPANTES: ParticipanteLiga[] = [
-  { id: 'p-1', nombre: 'ADULTOS 1', clubNombre: 'Club Voleibol Collado Villalba', equipoId: 'eq-1', propio: true },
-  { id: 'p-2', nombre: 'Club X 1', clubNombre: 'Club X', equipoId: null, propio: false },
+  { id: 'p-1', nombre: 'ADULTOS 1', clubNombre: 'Club Voleibol Collado Villalba', ligaClubId: 1, equipoId: 'eq-1', propio: true },
+  { id: 'p-2', nombre: 'Club X 1', clubNombre: 'Club X', ligaClubId: 2, equipoId: null, propio: false },
 ]
 
 const PABELLONES: PabellonLiga[] = [
