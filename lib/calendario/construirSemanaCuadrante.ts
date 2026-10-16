@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
+import { canchaConPareja } from '@/lib/comparticionHorarios'
 
 /**
  * Techdebt #412 (auditoría #402, Fase 2): motor de datos compartido por las
@@ -34,6 +35,7 @@ type FilaHorarioPlanificado = {
   vigente_hasta: string | null
   entrenador_habitual_id: string | null
   fusionado_con_id: string | null
+  compartido_con_equipo: string | null
   equipo_id: string
   equipo_nombre: string
   equipo_tipo_liga: string | null
@@ -59,6 +61,8 @@ export type HorarioSemana = {
   vigente_hasta: string | null
   entrenador_habitual_id: string | null
   fusionado_con_id: string | null
+  /** Feature #827: equipo con el que comparte este entrenamiento (misma cancha y franja). */
+  compartido_con_equipo?: string | null
   equipos: {
     id: string
     nombre: string
@@ -206,6 +210,7 @@ export async function obtenerHorariosYEstadoReal(
   const { rows: horariosRows } = await client.query<FilaHorarioPlanificado>(
     `select
        h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.entrenador_habitual_id, h.fusionado_con_id,
+       eqc.nombre as compartido_con_equipo,
        eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria, eq.temporada_id as equipo_temporada_id,
        eq.entrenador_principal_id as equipo_entrenador_principal_id, eq.entrenador_secundario_id as equipo_entrenador_secundario_id,
        ca.id as cancha_id, ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion
@@ -213,6 +218,8 @@ export async function obtenerHorariosYEstadoReal(
      join equipos eq on eq.id = h.equipo_id
      left join canchas ca on ca.id = h.cancha_id
      left join pabellones pa on pa.id = ca.pabellon_id
+     left join horarios_planificados hc on hc.id = h.compartido_con_id
+     left join equipos eqc on eqc.id = hc.equipo_id
      ${equipoIds ? 'where h.equipo_id = any($1::uuid[])' : ''}`,
     equipoIds ? [equipoIds] : []
   )
@@ -225,6 +232,7 @@ export async function obtenerHorariosYEstadoReal(
     vigente_hasta: h.vigente_hasta,
     entrenador_habitual_id: h.entrenador_habitual_id,
     fusionado_con_id: h.fusionado_con_id,
+    compartido_con_equipo: h.compartido_con_equipo,
     equipos: {
       id: h.equipo_id, nombre: h.equipo_nombre, tipo_liga: h.equipo_tipo_liga, categoria: h.equipo_categoria, temporada_id: h.equipo_temporada_id,
       entrenador_principal_id: h.equipo_entrenador_principal_id, entrenador_secundario_id: h.equipo_entrenador_secundario_id,
@@ -418,9 +426,15 @@ export function entradasRecurrentesDelDia(
       const parejaHorario = h.fusionado_con_id
         ? horarios.find((otro) => otro.id === h.fusionado_con_id)
         : null
-      const canchaNombre = parejaHorario
-        ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
-        : h.canchas?.nombre ?? null
+      // Feature #827: un entrenamiento compartido con otro equipo no se
+      // agrupa (cada equipo tiene su sesión, entrenador y cancelación): se
+      // indica junto a la cancha, «Cancha 1 · con ADULTOS 2».
+      const canchaNombre = canchaConPareja(
+        parejaHorario
+          ? `${h.canchas?.nombre ?? ''} + ${parejaHorario.canchas?.nombre ?? ''}`
+          : h.canchas?.nombre ?? null,
+        h.compartido_con_equipo ?? null
+      )
 
       const base: EntradaRecurrente = {
         id: h.id,

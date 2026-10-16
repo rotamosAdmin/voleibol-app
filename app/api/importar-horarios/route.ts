@@ -5,6 +5,8 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { leerCSV } from '@/lib/csv'
+import { parejaCompartible, type HorarioCandidatoComparticion } from '@/lib/comparticionHorarios'
+import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
@@ -52,6 +54,7 @@ type PabellonFila = { id: string; nombre: string; disponible: boolean }
 type CanchaFila = { id: string; nombre: string; pabellon_id: string; disponible: boolean }
 type EntrenadorFila = { id: string; nombre: string }
 type HorarioExistenteFila = {
+  id: string
   cancha_id: string
   equipo_id: string
   dia_semana: number
@@ -59,6 +62,7 @@ type HorarioExistenteFila = {
   duracion_minutos: number | null
   vigente_desde: string
   vigente_hasta: string | null
+  compartido_con_id: string | null
 }
 
 export async function POST(peticion: Request) {
@@ -87,7 +91,7 @@ export async function POST(peticion: Request) {
          join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'`
     )
     const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
-      `select cancha_id, equipo_id, dia_semana, hora_inicio, duracion_minutos,
+      `select id, cancha_id, equipo_id, dia_semana, hora_inicio, duracion_minutos, compartido_con_id,
               vigente_desde::text as vigente_desde, vigente_hasta::text as vigente_hasta
          from horarios_planificados`
     )
@@ -132,7 +136,11 @@ export async function POST(peticion: Request) {
   const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
 
   const resultados: { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }[] = []
-  const nuevosParaConflicto: { cancha_id: string; equipo_id: string; dia_semana: number; inicio: number; fin: number; fila: number }[] = []
+  const nuevosParaConflicto: {
+    id: string; cancha_id: string; equipo_id: string; dia_semana: number; inicio: number; fin: number; fila: number
+    hora_inicio: string; compartido_con_id: string | null
+  }[] = []
+  const nombreEquipoPorId = new Map(equipos.map((e) => [e.id, e.nombre]))
 
   const filasDatos = filas.slice(1)
 
@@ -230,7 +238,7 @@ export async function POST(peticion: Request) {
     // Comprobar solapamiento con horarios YA existentes en esa cancha — un
     // horario que cruza la medianoche puede solaparse con uno del día
     // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const conflictoExistente = horariosExistentes.find((h) => {
+    const conflictosExistentes = horariosExistentes.filter((h) => {
       if (h.cancha_id !== cancha.id) return false
       const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
       if (!activo) return false
@@ -238,18 +246,30 @@ export async function POST(peticion: Request) {
       const hFin = hInicio + (h.duracion_minutos ?? 90)
       return seSolapanHorarios(diaSemana, inicioMin, finMin, h.dia_semana, hInicio, hFin)
     })
-    if (conflictoExistente) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Se solapa con un horario ya existente en esa cancha.' })
-      continue
-    }
 
     // Comprobar solapamiento con otras filas de este mismo CSV
-    const conflictoEnLote = nuevosParaConflicto.find((n) =>
+    const conflictosEnLote = nuevosParaConflicto.filter((n) =>
       n.cancha_id === cancha.id &&
       seSolapanHorarios(diaSemana, inicioMin, finMin, n.dia_semana, n.inicio, n.fin)
     )
-    if (conflictoEnLote) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `Se solapa con la fila ${conflictoEnLote.fila} de este mismo archivo.` })
+
+    // Feature #827: si coincide exactamente con un único horario de otro
+    // equipo (existente o de una fila anterior), se importa como
+    // entrenamiento compartido, con aviso. Cualquier otro solape en la
+    // cancha sigue rechazando la fila.
+    const candidatos: HorarioCandidatoComparticion[] = [
+      ...conflictosExistentes,
+      ...conflictosEnLote.map((n) => ({ ...n, duracion_minutos: n.fin - n.inicio })),
+    ]
+    const pareja = parejaCompartible(candidatos, {
+      equipoId: equipo.id, diaSemana, horaInicio, duracionMinutos: duracionMin,
+    })
+    if (!pareja && conflictosExistentes.length > 0) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Se solapa con un horario ya existente en esa cancha.' })
+      continue
+    }
+    if (!pareja && conflictosEnLote.length > 0) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: `Se solapa con la fila ${conflictosEnLote[0].fila} de este mismo archivo.` })
       continue
     }
 
@@ -268,30 +288,46 @@ export async function POST(peticion: Request) {
       n.equipo_id === equipo.id && n.cancha_id !== cancha.id &&
       seSolapanHorarios(diaSemana, inicioMin, finMin, n.dia_semana, n.inicio, n.fin)
     )
-    const avisoEquipo = avisoEquipoExistente
+    const avisoSolape = avisoEquipoExistente
       ? 'Este equipo ya tiene otro horario planificado en otra cancha que se solapa.'
       : avisoEquipoEnLote
         ? `Este equipo se solapa con la fila ${avisoEquipoEnLote.fila} de este mismo archivo, en otra cancha.`
         : null
+    const avisoCompartido = pareja
+      ? `Entrenamiento compartido con ${nombreEquipoPorId.get(pareja.equipo_id) ?? 'otro equipo'}.`
+      : null
+    const avisoEquipo = [avisoCompartido, avisoSolape].filter(Boolean).join(' ') || null
 
     // Cada fila válida se inserta en su propia transacción — así un error
     // inesperado de Postgres en una fila (poco probable: equipo/cancha/
     // entrenador y conflictos ya se validaron arriba) no aborta ni bloquea
     // la inserción de las demás filas del mismo archivo.
+    let nuevoId: string
     try {
-      await conTransaccion(async (client) => {
-        await client.query(
+      nuevoId = await conTransaccion(async (client) => {
+        const { rows } = await client.query<{ id: string }>(
           `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
-           values ($1, $2, $3, $4, $5, $6)`,
+           values ($1, $2, $3, $4, $5, $6)
+           returning id`,
           [equipo.id, cancha.id, diaSemana, horaInicio, duracionMin, entrenador.id]
         )
+        if (pareja) await actualizarComparticionHorario(client, rows[0].id, pareja.id)
+        return rows[0].id
       }, usuarioId)
     } catch (errorInsercion) {
       resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + (errorInsercion as Error).message })
       continue
     }
 
-    nuevosParaConflicto.push({ cancha_id: cancha.id, equipo_id: equipo.id, dia_semana: diaSemana, inicio: inicioMin, fin: finMin, fila: numeroFila })
+    if (pareja) {
+      // La pareja ya comparte: que una fila posterior no pueda compartir con ella.
+      const enlazada = [...horariosExistentes, ...nuevosParaConflicto].find((h) => h.id === pareja.id)
+      if (enlazada) enlazada.compartido_con_id = nuevoId
+    }
+    nuevosParaConflicto.push({
+      id: nuevoId, cancha_id: cancha.id, equipo_id: equipo.id, dia_semana: diaSemana, inicio: inicioMin, fin: finMin, fila: numeroFila,
+      hora_inicio: horaInicio, compartido_con_id: pareja?.id ?? null,
+    })
     resultados.push(
       avisoEquipo
         ? { fila: numeroFila, estado: 'aviso', mensaje: `${nombreEquipo} — ${nombreDiaTexto} ${horaInicio}-${horaFin}. ${avisoEquipo}` }

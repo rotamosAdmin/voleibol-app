@@ -52,6 +52,7 @@ type FilaHorario = {
   vigente_desde: string
   vigente_hasta: string | null
   fusionado_con_id: string | null
+  compartido_con_id: string | null
   equipo_nombre: string
   cancha_nombre: string | null
   pabellon_id: string | null
@@ -137,7 +138,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
     const { rows: horarios } = await client.query<FilaHorario>(
       `select
-         h.id, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.fusionado_con_id,
+         h.id, h.hora_inicio, h.duracion_minutos, h.vigente_desde, h.vigente_hasta, h.fusionado_con_id, h.compartido_con_id,
          eq.nombre as equipo_nombre,
          ca.nombre as cancha_nombre, pa.id as pabellon_id, pa.nombre as pabellon_nombre
        from horarios_planificados h
@@ -218,23 +219,38 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   const lugar = (pabellonNombre: string | null, canchaNombre: string | null) =>
     [pabellonNombre, canchaNombre].filter(Boolean).join(' · ') || null
 
-  const entradasRecurrentes: AgendaHoyEntrada[] = (datos.horarios ?? [])
+  const horariosVigentes = (datos.horarios ?? [])
     .filter((h) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy))
+  const estaCancelado = (horarioId: string) => {
+    const estadoSesion = estadoSesionPorHorario.get(horarioId)
+    return estadoSesion ? estadoSesion === 'cancelada' : horariosCanceladosPorOcurrencia.has(horarioId)
+  }
+  // Feature #827: un entrenamiento compartido por dos equipos se presenta
+  // como una única entrada «ADULTOS 1 + ADULTOS 2», salvo que solo uno de
+  // los dos lo haya cancelado (entonces cada uno va por su lado).
+  const parejaCompartida = (h: FilaHorario) => {
+    if (!h.compartido_con_id) return null
+    const pareja = horariosVigentes.find((otro) => otro.id === h.compartido_con_id)
+    return pareja && estaCancelado(pareja.id) === estaCancelado(h.id) ? pareja : null
+  }
+
+  const entradasRecurrentes: AgendaHoyEntrada[] = horariosVigentes
     // Un par fusionado (issue #261) se presenta como una única entrada.
     .filter((h) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
+    .filter((h) => !parejaCompartida(h) || h.id < h.compartido_con_id!)
     .map((h) => {
       const inicio = h.hora_inicio.slice(0, 5)
       const duracionMin = h.duracion_minutos ?? 90
       const fin = minutosAHora(aMinutos(inicio) + duracionMin)
-      const estadoSesion = estadoSesionPorHorario.get(h.id)
-      const cancelada = estadoSesion ? estadoSesion === 'cancelada' : horariosCanceladosPorOcurrencia.has(h.id)
+      const cancelada = estaCancelado(h.id)
+      const pareja = parejaCompartida(h)
 
       return {
         id: `horario-${h.id}`,
         inicioMinutos: aMinutos(inicio),
         horaInicio: inicio,
         horaFin: fin,
-        equipoNombre: h.equipo_nombre,
+        equipoNombre: pareja ? `${h.equipo_nombre} + ${pareja.equipo_nombre}` : h.equipo_nombre,
         lugar: lugar(h.pabellon_nombre, h.cancha_nombre),
         pabellonId: h.pabellon_id ?? null,
         tipo: (cancelada ? 'cancelado' : 'entrenamiento') as AgendaHoyTipo,

@@ -1472,6 +1472,18 @@ CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equ
     and s.estado <> 'cancelada'
     and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
+    -- Feature #827: la otra mitad de un entrenamiento compartido (otro equipo,
+    -- misma cancha y franja) no es un conflicto, con el mismo criterio que
+    -- los fusionados: solo cuando el llamante lo pide (el trigger).
+    and (
+      not p_excluir_fusionados
+      or p_horario_planificado_id is null
+      or not exists (
+        select 1 from horarios_planificados hc
+        where hc.id = p_horario_planificado_id
+          and hc.compartido_con_id = e.horario_planificado_id
+      )
+    )
 
   union all
 
@@ -1499,6 +1511,11 @@ CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equ
       select 1 from horarios_ocurrencias_canceladas hoc
       where hoc.horario_planificado_id = h.id
         and hoc.fecha = dc.fecha_ocurrencia
+    )
+    and (
+      not p_excluir_fusionados
+      or p_horario_planificado_id is null
+      or h.compartido_con_id is distinct from p_horario_planificado_id
     )
 
   union all
@@ -3158,6 +3175,8 @@ CREATE TABLE IF NOT EXISTS "public"."horarios_planificados" (
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "duracion_minutos" integer DEFAULT 90 NOT NULL,
     "fusionado_con_id" "uuid",
+    "compartido_con_id" "uuid",
+    CONSTRAINT "horarios_planificados_compartido_no_autorreferencia" CHECK ((("compartido_con_id" IS NULL) OR ("compartido_con_id" <> "id"))),
     CONSTRAINT "horarios_planificados_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6))),
     CONSTRAINT "horarios_planificados_fusion_no_autorreferencia" CHECK ((("fusionado_con_id" IS NULL) OR ("fusionado_con_id" <> "id")))
 );
@@ -4625,6 +4644,11 @@ ALTER TABLE ONLY "public"."horarios_ocurrencias_canceladas"
 
 ALTER TABLE ONLY "public"."horarios_planificados"
     ADD CONSTRAINT "horarios_planificados_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."horarios_planificados"
+    ADD CONSTRAINT "horarios_planificados_compartido_con_id_fkey" FOREIGN KEY ("compartido_con_id") REFERENCES "public"."horarios_planificados"("id") ON DELETE SET NULL;
 
 
 

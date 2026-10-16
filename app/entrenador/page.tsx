@@ -34,6 +34,7 @@ import { guardarMensajeMultiequipo } from './mensaje/actions'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
+import { canchaConPareja } from '@/lib/comparticionHorarios'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -56,6 +57,8 @@ type SesionHoy = {
   motivo_cancelacion: string | null
   horario_planificado_id: string | null
   horario_fusionado_con_id: string | null
+  /** Feature #827: equipo con el que comparte este entrenamiento. */
+  horario_compartido_con_equipo?: string | null
   entrenador_asignado_id?: string | null
   entrenador_real_id?: string | null
   equipos: { nombre: string; tipo_liga: string | null; entrenador_principal_id?: string | null; entrenador_secundario_id?: string | null } | null
@@ -190,9 +193,12 @@ export default async function PaginaEntrenador({
     // cancelar ni deshacer.
     const terminado = entrenamientoTerminado(sesion.fecha_hora, sesion.duracion_minutos)
 
-    const canchaNombre = sesion._canchaPareja
-      ? `${sesion.canchas?.nombre ?? ''} + ${sesion._canchaPareja}`
-      : sesion.canchas?.nombre ?? null
+    const canchaNombre = canchaConPareja(
+      sesion._canchaPareja
+        ? `${sesion.canchas?.nombre ?? ''} + ${sesion._canchaPareja}`
+        : sesion.canchas?.nombre ?? null,
+      sesion.horario_compartido_con_equipo ?? null
+    )
 
     const contextoCancelacion = {
       equipoNombre: sesion.equipos?.nombre ?? '—',

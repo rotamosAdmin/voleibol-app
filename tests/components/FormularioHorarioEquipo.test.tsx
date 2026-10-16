@@ -180,6 +180,8 @@ describe('FormularioHorarioEquipo', () => {
           vigente_hasta: null,
           equipos: { nombre: 'Alevín A' },
           motivo: 'cancha',
+          equipo_id: 'otro-equipo',
+          compartido_con_id: null,
           entrenador_habitual_id: 'ent-1',
         },
       ],
@@ -192,6 +194,68 @@ describe('FormularioHorarioEquipo', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
+  // Feature #827: mismo hueco exacto (cancha, día, hora y duración) que otro equipo.
+  const HORARIO_OTRO_EQUIPO_MISMA_FRANJA = {
+    id: 'horario-adultos-2',
+    dia_semana: 1,
+    hora_inicio: '18:00:00',
+    duracion_minutos: 90,
+    vigente_desde: '2000-01-01',
+    vigente_hasta: null,
+    equipos: { nombre: 'ADULTOS 2' },
+    motivo: 'cancha' as const,
+    equipo_id: 'equipo-adultos-2',
+    compartido_con_id: null,
+    entrenador_habitual_id: 'ent-1',
+  }
+
+  async function prepararMismaFranjaOtroEquipo(usuario: ReturnType<typeof userEvent.setup>, horaFin = '19:30') {
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: horaFin } })
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [HORARIO_OTRO_EQUIPO_MISMA_FRANJA] })
+  }
+
+  it('feature #827: misma franja exacta que otro equipo pregunta si entrenan juntos y crea con compartirConId', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararMismaFranjaOtroEquipo(usuario)
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    expect(await screen.findByText('La cancha ya está ocupada')).toBeInTheDocument()
+    expect(screen.getByText(/ADULTOS 2 ya entrena el/)).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Entrenan juntos' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ compartirConId: 'horario-adultos-2' }))
+  })
+
+  it('feature #827: cancelar la pregunta de entrenamiento compartido no crea nada', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararMismaFranjaOtroEquipo(usuario)
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    const cabecera = await screen.findByText('La cancha ya está ocupada')
+    await usuario.click(within(cabecera.parentElement as HTMLElement).getByRole('button', { name: 'Cancelar' }))
+
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
+  })
+
+  it('feature #827: con otra duración no se ofrece compartir, sigue bloqueando', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await prepararMismaFranjaOtroEquipo(usuario, '19:00')
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+
+    expect(await screen.findByText(/se solapa con ADULTOS 2/)).toBeInTheDocument()
+    expect(screen.queryByText('La cancha ya está ocupada')).not.toBeInTheDocument()
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
+  })
+
   const CONFLICTO_EQUIPO_UNICO = {
     id: 'horario-otra-cancha',
     dia_semana: 1,
@@ -201,6 +265,8 @@ describe('FormularioHorarioEquipo', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Alevín A' },
     motivo: 'equipo' as const,
+    equipo_id: 'equipo-1',
+    compartido_con_id: null,
     entrenador_habitual_id: 'ent-1',
   }
 

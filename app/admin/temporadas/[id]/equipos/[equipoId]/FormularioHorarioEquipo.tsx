@@ -9,6 +9,9 @@ import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
 import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
+import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntrenamiento'
+import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
+import { parejaCompartible } from '@/lib/comparticionHorarios'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
 
@@ -89,6 +92,7 @@ export default function FormularioHorarioEquipo({
   const [guardando, setGuardando] = useState(false)
   const router = useRouter()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
+  const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
 
   async function crear(evento: React.FormEvent) {
     evento.preventDefault()
@@ -139,7 +143,25 @@ export default function FormularioHorarioEquipo({
     })
 
     const conflictosCancha = conflictos.filter((c) => c.motivo === 'cancha')
-    if (conflictosCancha.length > 0) {
+    // Feature #827: coincide exactamente con el horario de otro equipo en
+    // esta cancha — se pregunta si entrenan juntos (entrenamiento compartido).
+    const pareja = parejaCompartible(conflictosCancha, {
+      equipoId, diaSemana: diaSemanaNum, horaInicio: hora, duracionMinutos: duracionNum,
+    })
+    let compartirConId: string | null = null
+    if (pareja) {
+      const compartir = await pedirDecisionComparticion({
+        horarioParejaId: pareja.id,
+        equipoNombre: pareja.equipos?.nombre ?? 'Otro equipo',
+        diaSemana: pareja.dia_semana,
+        horaInicio: pareja.hora_inicio,
+      })
+      if (!compartir) {
+        setGuardando(false)
+        return
+      }
+      compartirConId = pareja.id
+    } else if (conflictosCancha.length > 0) {
       setGuardando(false)
       const lista = conflictosCancha
         .map((c) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) de ${c.hora_inicio.slice(0, 5)} a ${
@@ -193,6 +215,7 @@ export default function FormularioHorarioEquipo({
       duracionMinutos: duracionNum,
       entrenadorId: entrenadorIdFinal,
       fusionarConId,
+      compartirConId,
     })
 
     setGuardando(false)
@@ -277,6 +300,7 @@ export default function FormularioHorarioEquipo({
       )}
       {error && <p className="text-xs text-danger mt-2">{error}</p>}
       {propuesta && <ModalFusionCanchas propuesta={propuesta} onDecision={decidirFusion} />}
+      {propuestaComparticion && <ModalCompartirEntrenamiento propuesta={propuestaComparticion} onDecision={decidirComparticion} />}
       {propuestaEntrenador && (
         <ModalEntrenadorFusion
           propuesta={propuestaEntrenador}

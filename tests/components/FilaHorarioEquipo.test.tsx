@@ -57,6 +57,7 @@ const HORARIO = {
   cancha_id: 'cancha-1',
   entrenador_habitual_id: 'ent-actual',
   fusionado_con_id: null,
+  compartido_con_id: null,
 }
 
 const EQUIPO = { entrenador_principal_id: 'ent-actual', entrenador_secundario_id: null }
@@ -151,6 +152,7 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
       canchaId: 'cancha-1',
       entrenadorId: 'ent-nuevo',
       fusionarConId: null,
+      compartirConId: null,
     })
     expect(sincronizarEntrenadorSesionPlanificadaHoy).toHaveBeenCalledWith('horario-1', true)
   })
@@ -198,6 +200,8 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     vigente_hasta: null,
     equipos: { nombre: 'Equipo actual' },
     motivo: 'equipo' as const,
+    equipo_id: 'equipo-1',
+    compartido_con_id: null,
     // Mismo entrenador que HORARIO — sin conflicto de entrenador (issue
     // #261) al fusionar, así que estos tests siguen probando solo la
     // decisión de fusión, no ModalEntrenadorFusion (cubierto aparte).
