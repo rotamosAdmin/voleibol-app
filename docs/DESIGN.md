@@ -2766,6 +2766,15 @@ Sin mockup propio; se compone con lo que ya tiene Equipos de la temporada.
 * Altas y ediciones en `Modal` `md` con `FormField`; el «Tipo» (equipo del club / externo, pabellón del club / externo) es un `select` del formulario, no una píldora. Quitar pide confirmación en un `Modal` `sm` con `PrimaryButton tono="peligro"`.
 
 
+### Área del árbitro y resultado de un partido de liga (feature #831)
+
+Sin mockup propio; se compone con la ventana de Partidos (`PartidosExplorer`, mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`), sin clasificación.
+
+* `/arbitro`: `CabeceraPartidos` (balón, sin pestañas), `FilterBar` (Liga, Jornada, Estado; «Por jugar» al entrar) en `md+` y `FiltrosPartidosMovil` en móvil, y una caja `border-line rounded-lg bg-surface` con `CalendarDays` y «Partidos de liga». Sidebar y `BottomNav` con «Partidos» (balón) y «Privacidad» (`FileText`).
+* `FilaPartidoLiga`: misma anatomía que `FilaPartidoModulo` (casilla de fecha `bg-club/10`, «LIGA · Jornada N», local – marcador – visitante, hora y lugar o parciales, `StatusBadge` y `ChevronRight`), sin escudos ni posición. El marcador es `bg-marfil` en `text-club`, visible también en curso.
+* `ModalResultadoPartidoLiga` (`Modal` `md` con `conCerrar`): equipos en Oswald mayúsculas con el marcador en sets entre ambos, `StatusBadge` del estado, filas «Set N» con dos campos de 44 px (`font-display`, `focus:border-club`) y «a 25». Acciones a la derecha: «Empezar partido» (`PrimaryButton`), «Guardar marcador» (`SecondaryButton`) y «Finalizar partido» (`tono="accion"`, acción de competición), «Corregir resultado». «No presentado» (solo el organizador) abre un bloque con borde con las dos decisiones y «Confirmar» (`tono="peligro"`).
+* Pestaña Jornadas de la edición: columna «Resultado» de `ListaJornadasLiga` con el marcador y un enlace «Resultado» que abre el mismo modal.
+
 ### Jornadas de una edición (feature #830)
 
 Sin mockup propio; se compone con `EdicionLigaExplorer` y la caja por liga de `LigasExplorer`.

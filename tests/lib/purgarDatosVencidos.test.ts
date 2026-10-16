@@ -130,7 +130,12 @@ beforeAll(async () => {
     [equipoId]
   )
   const eventoNuevo = await insertarUno(
-    "insert into eventos (equipo_id, fecha_hora, tipo) values ($1, now() - interval '1 day', 'entrenamiento') returning id",
+    // Posterior al inicio de la última temporada cerrada del club, sea la de este
+    // test o un resto de otro (el límite de la purga es el máximo de todas): ayer,
+    // o dos días después de ese inicio si es más tarde.
+    `insert into eventos (equipo_id, fecha_hora, tipo)
+     values ($1, greatest(now() - interval '1 day', (select max(fecha_inicio) from temporadas where cerrada)::timestamp + interval '2 days'), 'entrenamiento')
+     returning id`,
     [equipoId]
   )
   for (const [clave, evento] of [

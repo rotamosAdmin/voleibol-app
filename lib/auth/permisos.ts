@@ -37,6 +37,12 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  *   tutor de los deportistas de los equipos que entrena (detalle de "Mis
  *   equipos"); nunca su DNI, fecha de nacimiento completa, dirección ni email.
  *
+ * - `accederArbitro` (feature #831): el área /arbitro — jornadas y partidos
+ *   de todas las ligas, sin ningún dato personal de deportistas.
+ * - `introducirResultadosLiga` (feature #831): llevar un partido de liga
+ *   (empezar, anotar sets, finalizar, corregir). Anular un no presentado es
+ *   del organizador (`gestionarDeportivo`).
+ *
  * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
  * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
  *
@@ -62,6 +68,8 @@ export type Permiso =
   | 'accederDeportista'
   | 'accederFamilia'
   | 'verContactoDeportistas'
+  | 'accederArbitro'
+  | 'introducirResultadosLiga'
 
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   admin: [
@@ -75,11 +83,13 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'gestionarPersonas',
     'gestionarAdministradores',
     'suprimirPersonas',
+    'introducirResultadosLiga',
   ],
   secretaria: ['accederAdmin', 'gestionarPersonas'],
-  director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas'],
+  director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas', 'introducirResultadosLiga'],
   tesorero: [],
   responsable_material: ['accederAdmin', 'verPabellones', 'gestionarBalones', 'accederOperaciones', 'verEstadisticas'],
+  arbitro: ['accederArbitro', 'introducirResultadosLiga'],
   entrenador: ['accederEntrenador', 'verContactoDeportistas'],
   tutor: ['accederFamilia'],
   deportista: ['accederDeportista'],
@@ -108,6 +118,8 @@ export function rutaInicial(identidad: IdentidadUsuario | null): string {
   // Responsable de material (feature #604): su trabajo diario son las
   // incidencias de material.
   if (puede(identidad, 'accederOperaciones')) return '/admin/operaciones'
+  // Árbitro (feature #831): su área son los partidos de liga.
+  if (puede(identidad, 'accederArbitro')) return '/arbitro'
   if (puede(identidad, 'accederEntrenador')) return '/entrenador'
   // deportista/tutor no son excluyentes entre sí (issue #305): con ambos
   // roles se aterriza en deportista, con la tab de Familia para cambiar.

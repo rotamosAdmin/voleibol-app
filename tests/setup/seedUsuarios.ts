@@ -167,7 +167,7 @@ async function borrarFilasDeUsuarios(client: PoolClient, idsPedidos: string[]): 
  */
 export async function crearPerfilDePrueba(
   email: string,
-  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'entrenador' | 'deportista' | 'tutor' } = {}
+  opciones: { nombre?: string; activo?: boolean; rol?: 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'arbitro' | 'entrenador' | 'deportista' | 'tutor' } = {}
 ): Promise<string> {
   const nombre = opciones.nombre ?? email
   const activo = opciones.activo ?? true

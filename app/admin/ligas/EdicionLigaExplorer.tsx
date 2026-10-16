@@ -19,6 +19,8 @@ import type {
 } from '@/lib/ligas/edicionLiga'
 import type { AvisoConflicto, JornadaVista } from '@/lib/ligas/jornadasLigaDb'
 import { eliminarJornadaLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
+import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoLiga'
+import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import ListaJornadasLiga from './ListaJornadasLiga'
 import ModalJornadaLiga from './ModalJornadaLiga'
 import ModalPabellonLiga from './ModalPabellonLiga'
@@ -54,6 +56,7 @@ export default function EdicionLigaExplorer({
   pabellones,
   pabellonesClub,
   jornadas,
+  partidosLiga,
   yaCruzados,
   duracionPartidoMin,
 }: {
@@ -64,12 +67,16 @@ export default function EdicionLigaExplorer({
   pabellones: PabellonLiga[]
   pabellonesClub: PabellonClubOpcion[]
   jornadas: JornadaVista[]
+  /** Partidos de la edición con su marcador (feature #831). */
+  partidosLiga: PartidoLigaVista[]
   yaCruzados: [string, string][]
   duracionPartidoMin: number
 }) {
   const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
+  const [resultadoId, setResultadoId] = useState<string | null>(null)
+  const partidoResultado = resultadoId ? (partidosLiga.find((p) => p.id === resultadoId) ?? null) : null
 
   function abrir(modal: Abierto) {
     setMensaje(null)
@@ -208,7 +215,7 @@ export default function EdicionLigaExplorer({
             primario={edicion.cerrada || !puedeCrearJornada ? undefined : { label: 'Añadir jornada', icono: <Plus size={16} aria-hidden="true" />, onClick: () => abrir(altaAbierta) }}
           />
         ) : (
-          <ListaJornadasLiga jornadas={jornadas} soloConsulta={edicion.cerrada} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} />
+          <ListaJornadasLiga jornadas={jornadas} partidosLiga={partidosLiga} soloConsulta={edicion.cerrada} onResultado={setResultadoId} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} />
         )
       ) : pabellones.length === 0 ? (
         <EmptyState
@@ -294,6 +301,14 @@ export default function EdicionLigaExplorer({
           quitar={() => quitarPabellonDeLiga(abierto.pabellon.id)}
           onQuitado={alGuardar}
           onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {partidoResultado && (
+        <ModalResultadoPartidoLiga
+          key={`${partidoResultado.id}-${partidoResultado.estado}-${partidoResultado.sets.length}`}
+          partido={partidoResultado}
+          puedeAnular
+          onCerrar={() => setResultadoId(null)}
         />
       )}
     </div>

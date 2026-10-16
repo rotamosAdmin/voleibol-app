@@ -23,6 +23,7 @@ const ETIQUETA_ROL: Record<Rol, string> = {
   director_tecnico: 'dirección técnica',
   tesorero: 'tesorería',
   responsable_material: 'responsable de material',
+  arbitro: 'árbitro',
   entrenador: 'entrenador',
   tutor: 'tutor',
   deportista: 'deportista',

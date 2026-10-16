@@ -2566,10 +2566,48 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       externo** no se toca el cuadrante.
     * **Eliminar jornada** (`Trash2`, con confirmación) borra sus partidos y su
       huella en el cuadrante (cascada `liga_partidos` → `eventos` → `partidos`),
-      salvo que alguno esté ya `finalizado`. El resultado (sets) y su gestión
-      llegan con la #831. Un partido de liga **no se modifica desde «Gestionar
+      salvo que alguno esté ya `en_curso` o `finalizado`. El resultado (sets) y su
+      gestión llegan con la #831 (más abajo). Un partido de liga **no se modifica desde «Gestionar
       partido»** del módulo Partidos (`rechazarPartidoDeLiga` en
       `app/admin/temporadas/actions.ts`): se gestiona desde Torneos y ligas.
+  * **Rol árbitro y resultados** (feature #831, sub-issue 5/8 de la analysis
+    #826; migración `1792180000000_831-arbitro`). Rol nuevo `arbitro` en
+    `persona_roles`: persona con cuenta, a veces de fuera del club, que se da
+    de alta desde Personas (opción «Árbitro» de `FormularioEntrenador`, la ve
+    también la secretaría) y cuya área propia es **`/arbitro`** (permiso
+    `accederArbitro`; aterriza ahí tras el login). Sin acceso a Administración
+    ni a datos de personas: ve los partidos de **todas las ligas** en
+    temporadas abiertas con solo nombres de equipo. El permiso
+    `introducirResultadosLiga` lo tienen el árbitro, el administrador y el
+    director técnico; estos dos lo hacen desde la columna «Resultado» de la
+    pestaña Jornadas de la edición.
+    * **Ventana** (`PartidosLigaExplorer`, la del módulo Partidos): filtros
+      Liga, Jornada y Estado («Por jugar» al entrar; en móvil, panel
+      «Filtros (n)»), filas con la anatomía de `FilaPartidoModulo`
+      (`FilaPartidoLiga`, sin escudos) y, al abrir una, `ModalResultadoPartidoLiga`.
+    * **Estados** de `liga_partidos`: `pendiente` → `en_curso` → `finalizado`,
+      y `no_jugado` (antes `cancelado`). El árbitro empieza el partido, anota
+      los sets (marcador provisional, «Guardar marcador») y lo finaliza; un
+      finalizado **no se edita**: «Corregir resultado» lo devuelve a `en_curso`
+      (conserva los sets). Transiciones en `puedeCambiarEstado`
+      (`lib/ligas/resultadoPartidoLiga.ts`).
+    * **Marcador por sets**, validado con las reglas de la edición (#828)
+      aquí y en el servidor (`validarMarcadorFinal`): cada set llega a 25 (15 el
+      de desempate) con 2 de diferencia — pasado el objetivo se gana por
+      exactamente 2 (26-24, no 27-24) —, gana quien llega a 2 sets (2-0 o 2-1) y
+      no puede haber sets después. Se guarda en `sets_local`/`sets_visitante` y
+      `set1..5_local/visitante` (desde el local).
+    * **No presentado** (solo el organizador, `gestionarDeportivo`): «Anular el
+      partido» lo deja `no_jugado` (no puntúa; su cruce y su franja quedan
+      libres, los índices únicos solo cuentan los no `no_jugado`) o «0-2 al
+      ausente» lo finaliza con 25-0, 25-0 (`setsDeIncomparecencia`);
+      `ausente_id` guarda quién faltó. Reabrir un anulado («Reabrir partido»)
+      falla si otro partido ya ocupa su cruce.
+    * **Cuadrante:** la huella de un partido con equipo propio
+      (`eventos` + `partidos`, `origen = 'liga'`) sigue al partido: finalizado
+      lleva el marcador desde el lado del equipo propio, `no_jugado` cancela el
+      evento (libera la cancha) y volver a pendiente/en curso la restablece
+      (`sincronizarHuella`, `lib/ligas/resultadosLigaDb.ts`).
   * Una temporada cerrada no admite altas, cambios ni bajas (pantalla de solo
     consulta; el servidor también lo rechaza). Mismos permisos que el resto de
     Torneos y Ligas (`gestionarDeportivo`).
@@ -2583,6 +2621,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
 * `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`; y, desde la #830, `ModalJornadaLiga` y `ListaJornadasLiga`.
 * `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
+* `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga`) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
 * `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).
 * `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
 

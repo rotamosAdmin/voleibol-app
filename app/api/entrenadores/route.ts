@@ -8,10 +8,11 @@ import { nombreCompleto, validarNombrePersona } from '@/lib/personas/nombrePerso
 
 const ERROR_DUPLICADO = 'Ya existe una cuenta con ese email. Usa otro distinto.'
 // `secretaria` desde la feature #581; `director_tecnico`, desde la #603;
-// `responsable_material`, desde la #604. Dar de alta un rol de
+// `responsable_material`, desde la #604; `arbitro`, desde la #831 (no entra
+// en Administración: lo da de alta quien tiene `gestionarPersonas`). Dar de alta un rol de
 // Administración (admin, secretaria, director técnico, responsable de material)
 // exige `gestionarAdministradores`; un entrenador, `gestionarPersonas`.
-const ROLES_VALIDOS = ['admin', 'secretaria', 'director_tecnico', 'responsable_material', 'entrenador'] as const
+const ROLES_VALIDOS = ['admin', 'secretaria', 'director_tecnico', 'responsable_material', 'arbitro', 'entrenador'] as const
 type Rol = (typeof ROLES_VALIDOS)[number]
 
 export async function POST(peticion: Request) {

@@ -3324,10 +3324,24 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
     "fecha_hora" timestamp with time zone NOT NULL,
     "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "sets_local" smallint,
+    "sets_visitante" smallint,
+    "set1_local" smallint,
+    "set1_visitante" smallint,
+    "set2_local" smallint,
+    "set2_visitante" smallint,
+    "set3_local" smallint,
+    "set3_visitante" smallint,
+    "set4_local" smallint,
+    "set4_visitante" smallint,
+    "set5_local" smallint,
+    "set5_visitante" smallint,
+    "ausente_id" "uuid",
     CONSTRAINT "liga_partidos_cancha_check" CHECK (("cancha" = ANY (ARRAY[1, 2]))),
     CONSTRAINT "liga_partidos_distintos_check" CHECK (("local_id" <> "visitante_id")),
-    CONSTRAINT "liga_partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'finalizado'::"text", 'cancelado'::"text"]))),
-    CONSTRAINT "liga_partidos_franja_check" CHECK (("franja" >= 0))
+    CONSTRAINT "liga_partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizado'::"text", 'no_jugado'::"text"]))),
+    CONSTRAINT "liga_partidos_franja_check" CHECK (("franja" >= 0)),
+    CONSTRAINT "liga_partidos_sets_check" CHECK ((("sets_local" IS NULL) = ("sets_visitante" IS NULL)))
 );
 
 
@@ -3505,7 +3519,7 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
     "rol" "text" NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'entrenador'::"text", 'tutor'::"text", 'deportista'::"text"])))
+    CONSTRAINT "persona_roles_rol_check" CHECK (("rol" = ANY (ARRAY['admin'::"text", 'secretaria'::"text", 'director_tecnico'::"text", 'tesorero'::"text", 'responsable_material'::"text", 'arbitro'::"text", 'entrenador'::"text", 'tutor'::"text", 'deportista'::"text"])))
 );
 
 
@@ -4465,11 +4479,11 @@ CREATE UNIQUE INDEX "liga_participantes_edicion_nombre_key" ON "public"."liga_pa
 
 
 
-CREATE UNIQUE INDEX "liga_partidos_edicion_cruce_key" ON "public"."liga_partidos" USING "btree" ("edicion_id", LEAST(("local_id")::"text", ("visitante_id")::"text"), GREATEST(("local_id")::"text", ("visitante_id")::"text")) WHERE ("estado" <> 'cancelado'::"text");
+CREATE UNIQUE INDEX "liga_partidos_edicion_cruce_key" ON "public"."liga_partidos" USING "btree" ("edicion_id", LEAST(("local_id")::"text", ("visitante_id")::"text"), GREATEST(("local_id")::"text", ("visitante_id")::"text")) WHERE ("estado" <> 'no_jugado'::"text");
 
 
 
-CREATE UNIQUE INDEX "liga_partidos_jornada_franja_cancha_key" ON "public"."liga_partidos" USING "btree" ("jornada_id", "franja", "cancha") WHERE ("estado" <> 'cancelado'::"text");
+CREATE UNIQUE INDEX "liga_partidos_jornada_franja_cancha_key" ON "public"."liga_partidos" USING "btree" ("jornada_id", "franja", "cancha") WHERE ("estado" <> 'no_jugado'::"text");
 
 
 
@@ -5019,6 +5033,11 @@ ALTER TABLE ONLY "public"."liga_participantes"
 
 ALTER TABLE ONLY "public"."liga_participantes"
     ADD CONSTRAINT "liga_participantes_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_ausente_id_fkey" FOREIGN KEY ("ausente_id") REFERENCES "public"."liga_participantes"("id");
 
 
 

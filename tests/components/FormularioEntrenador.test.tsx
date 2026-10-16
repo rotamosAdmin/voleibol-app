@@ -109,6 +109,7 @@ describe('FormularioEntrenador', () => {
     ['Secretaría', 'secretaria', /Invitar secretario\/a/],
     ['Director técnico', 'director_tecnico', /Invitar director\/a técnico\/a/],
     ['Material', 'responsable_material', /Invitar responsable de material/],
+    ['Árbitro', 'arbitro', /Invitar árbitro\/a/],
   ])('con permiso, al elegir el rol "%s" invita con rol "%s"', async (etiqueta, rol, boton) => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.ruilop' }) } as Response)
@@ -135,10 +136,11 @@ describe('FormularioEntrenador', () => {
     )
   })
 
-  it('sin permiso para dar de alta administración (secretaria), no muestra el selector de rol', () => {
+  it('sin permiso para dar de alta administración (secretaria), solo ofrece entrenador y árbitro (feature #831)', () => {
     render(<FormularioEntrenador />)
 
-    expect(screen.queryByText('Rol')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Entrenador' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Árbitro' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Administrador' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Secretaría' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Director técnico' })).not.toBeInTheDocument()

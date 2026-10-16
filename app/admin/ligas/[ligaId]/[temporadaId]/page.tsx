@@ -10,6 +10,7 @@ import {
   obtenerParticipantes,
 } from '@/lib/ligas/edicionLiga'
 import { obtenerCrucesPrevios, obtenerDuracionPartidoEdicion, obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
+import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
 import EdicionLigaExplorer from '../../EdicionLigaExplorer'
 
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -44,6 +45,7 @@ export default async function PaginaEdicionLiga({
       pabellones: await obtenerPabellonesLiga(client, edicion.id),
       pabellonesClub: await obtenerPabellonesDelClub(client),
       jornadas: await obtenerJornadas(client, edicion.id),
+      partidosLiga: await obtenerPartidosLiga(client, edicion.id),
       yaCruzados: await obtenerCrucesPrevios(client, edicion.id),
       duracionPartidoMin: await obtenerDuracionPartidoEdicion(client, edicion.id),
     }
