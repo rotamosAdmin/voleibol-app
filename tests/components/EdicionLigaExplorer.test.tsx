@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import EdicionLigaExplorer from '@/app/admin/ligas/EdicionLigaExplorer'
 import type { CabeceraEdicion, PabellonClubOpcion, PabellonLiga, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
+import type { JornadaVista } from '@/lib/ligas/jornadasLigaDb'
 
 // Feature #829: pantalla de una edición de liga (participantes y pabellones).
 // Las Server Actions y el router se simulan.
@@ -16,6 +17,9 @@ const acciones = {
   anadirPabellonDelClubLiga: vi.fn(),
   guardarPabellonExternoLiga: vi.fn(),
   quitarPabellonDeLiga: vi.fn(),
+  eliminarJornadaLiga: vi.fn(),
+  proponerJornadaLiga: vi.fn(),
+  confirmarJornadaLiga: vi.fn(),
 }
 vi.mock('@/app/admin/ligas/actions', () => ({
   anadirParticipantePropioLiga: (...a: unknown[]) => acciones.anadirParticipantePropioLiga(...a),
@@ -24,6 +28,9 @@ vi.mock('@/app/admin/ligas/actions', () => ({
   anadirPabellonDelClubLiga: (...a: unknown[]) => acciones.anadirPabellonDelClubLiga(...a),
   guardarPabellonExternoLiga: (...a: unknown[]) => acciones.guardarPabellonExternoLiga(...a),
   quitarPabellonDeLiga: (...a: unknown[]) => acciones.quitarPabellonDeLiga(...a),
+  eliminarJornadaLiga: (...a: unknown[]) => acciones.eliminarJornadaLiga(...a),
+  proponerJornadaLiga: (...a: unknown[]) => acciones.proponerJornadaLiga(...a),
+  confirmarJornadaLiga: (...a: unknown[]) => acciones.confirmarJornadaLiga(...a),
 }))
 
 const EDICION: CabeceraEdicion = {
@@ -58,6 +65,9 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
       equiposDisponibles={[{ id: 'eq-2', nombre: 'ADULTOS 2' }]}
       pabellones={PABELLONES}
       pabellonesClub={PABELLONES_CLUB}
+      jornadas={[]}
+      yaCruzados={[]}
+      duracionPartidoMin={60}
       {...props}
     />
   )
@@ -201,5 +211,70 @@ describe('EdicionLigaExplorer · pabellones', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Quitar Pabellón Municipal de la liga' }))
     expect(screen.getByText(/El pabellón del club no se borra/)).toBeInTheDocument()
+  })
+})
+
+const JORNADA: JornadaVista = {
+  id: 'j-1',
+  numero: 1,
+  fecha: '2026-11-07',
+  ligaPabellonId: 'b-1',
+  pabellonNombre: 'Pabellón Municipal',
+  canchas: ['Pista A', 'Pista B'],
+  horaInicio: '10:00',
+  duracionMin: 60,
+  partidosPorEquipo: 2,
+  equipoIds: ['p-1', 'p-2'],
+  partidos: [
+    { id: 'lp-1', localId: 'p-1', visitanteId: 'p-2', localNombre: 'ADULTOS 1', visitanteNombre: 'Club X 1', cancha: 1, franja: 0, hora: '10:00', estado: 'pendiente' },
+  ],
+}
+
+// Feature #830: pestaña Jornadas.
+describe('EdicionLigaExplorer · jornadas', () => {
+  it('sin jornadas muestra el estado vacío con el alta', () => {
+    pantalla({ pestana: 'jornadas' })
+
+    expect(screen.getByText('Sin jornadas')).toBeInTheDocument()
+    // El de la cabecera y el del estado vacío.
+    expect(screen.getAllByRole('button', { name: /Añadir jornada/ })).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Jornadas' })).toHaveAttribute('href', '/admin/ligas/liga-1/t-1?pestana=jornadas')
+  })
+
+  it('sin pabellones o con menos de dos participantes explica qué falta y no ofrece el alta', () => {
+    pantalla({ pestana: 'jornadas', pabellones: [] })
+
+    expect(screen.getByText(/hacen falta al menos dos participantes y un pabellón/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Añadir jornada/ })).not.toBeInTheDocument()
+  })
+
+  it('lista cada jornada con sus datos y sus partidos', () => {
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA] })
+
+    expect(screen.getByRole('heading', { name: 'Jornada 1' })).toBeInTheDocument()
+    expect(screen.getByText(/Pabellón Municipal · 10:00 · 60 min · 2 partidos por equipo/)).toBeInTheDocument()
+    expect(screen.getByText('Pista A')).toBeInTheDocument()
+    expect(screen.getByText('ADULTOS 1')).toBeInTheDocument()
+    expect(screen.getByText('Club X 1')).toBeInTheDocument()
+  })
+
+  it('elimina una jornada tras confirmar', async () => {
+    acciones.eliminarJornadaLiga.mockResolvedValue({ ok: true })
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar la jornada 1' }))
+    expect(screen.getByText(/Se borran sus partidos/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+
+    await waitFor(() => expect(acciones.eliminarJornadaLiga).toHaveBeenCalledWith('j-1'))
+    await waitFor(() => expect(refrescar).toHaveBeenCalled())
+    expect(screen.getByText('Jornada eliminada.')).toBeInTheDocument()
+  })
+
+  it('en una temporada cerrada es de solo consulta', () => {
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], edicion: { ...EDICION, cerrada: true } })
+
+    expect(screen.queryByRole('button', { name: /Añadir jornada/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Eliminar la jornada 1' })).not.toBeInTheDocument()
   })
 })

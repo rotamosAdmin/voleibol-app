@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
@@ -17,20 +17,25 @@ import type {
   PabellonLiga,
   ParticipanteLiga,
 } from '@/lib/ligas/edicionLiga'
-import { quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
+import type { AvisoConflicto, JornadaVista } from '@/lib/ligas/jornadasLigaDb'
+import { eliminarJornadaLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
+import ListaJornadasLiga from './ListaJornadasLiga'
+import ModalJornadaLiga from './ModalJornadaLiga'
 import ModalPabellonLiga from './ModalPabellonLiga'
 import ModalParticipanteLiga from './ModalParticipanteLiga'
 import ModalQuitarLiga from './ModalQuitarLiga'
 
-export type PestanaEdicion = 'participantes' | 'pabellones'
+export type PestanaEdicion = 'participantes' | 'pabellones' | 'jornadas'
 
-type Mensaje = { ok: boolean; texto: string }
+type Mensaje = { ok: boolean; texto: string; avisos?: AvisoConflicto[] }
 
 type Abierto =
   | { tipo: 'participante'; participante: ParticipanteLiga | null }
   | { tipo: 'quitar-participante'; participante: ParticipanteLiga }
   | { tipo: 'pabellon'; pabellon: PabellonLiga | null }
   | { tipo: 'quitar-pabellon'; pabellon: PabellonLiga }
+  | { tipo: 'jornada' }
+  | { tipo: 'eliminar-jornada'; jornada: JornadaVista }
 
 const BOTON_FILA = 'rounded-lg p-1.5 hover:bg-marfil'
 
@@ -48,6 +53,9 @@ export default function EdicionLigaExplorer({
   equiposDisponibles,
   pabellones,
   pabellonesClub,
+  jornadas,
+  yaCruzados,
+  duracionPartidoMin,
 }: {
   edicion: CabeceraEdicion
   pestana: PestanaEdicion
@@ -55,6 +63,9 @@ export default function EdicionLigaExplorer({
   equiposDisponibles: EquipoOpcion[]
   pabellones: PabellonLiga[]
   pabellonesClub: PabellonClubOpcion[]
+  jornadas: JornadaVista[]
+  yaCruzados: [string, string][]
+  duracionPartidoMin: number
 }) {
   const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
@@ -75,7 +86,9 @@ export default function EdicionLigaExplorer({
   const opciones = [
     { id: 'participantes', etiqueta: 'Participantes', icono: <Users size={18} strokeWidth={1.75} aria-hidden="true" />, href: base },
     { id: 'pabellones', etiqueta: 'Pabellones', icono: <MapPin size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=pabellones` },
+    { id: 'jornadas', etiqueta: 'Jornadas', icono: <CalendarDays size={18} strokeWidth={1.75} aria-hidden="true" />, href: `${base}?pestana=jornadas` },
   ]
+  const puedeCrearJornada = participantes.length >= 2 && pabellones.length > 0
 
   const columnasParticipantes: DataTableColumna<ParticipanteLiga>[] = [
     { id: 'nombre', etiqueta: 'Equipo', render: (p) => <span className="font-medium text-ink">{p.nombre}</span> },
@@ -113,8 +126,9 @@ export default function EdicionLigaExplorer({
     )
   }
 
-  const textoAlta = pestana === 'participantes' ? '+ Añadir participante' : '+ Añadir pabellón'
-  const altaAbierta: Abierto = pestana === 'participantes' ? { tipo: 'participante', participante: null } : { tipo: 'pabellon', pabellon: null }
+  const textoAlta = pestana === 'participantes' ? '+ Añadir participante' : pestana === 'pabellones' ? '+ Añadir pabellón' : '+ Añadir jornada'
+  const altaAbierta: Abierto =
+    pestana === 'participantes' ? { tipo: 'participante', participante: null } : pestana === 'pabellones' ? { tipo: 'pabellon', pabellon: null } : { tipo: 'jornada' }
 
   return (
     <div className="flex flex-col gap-6">
@@ -127,7 +141,7 @@ export default function EdicionLigaExplorer({
         titulo={edicion.ligaNombre}
         subtitulo={`Edición ${edicion.temporadaNombre}${edicion.cerrada ? ' · temporada cerrada, solo consulta' : ''}`}
         acciones={
-          edicion.cerrada ? undefined : (
+          edicion.cerrada || (pestana === 'jornadas' && !puedeCrearJornada) ? undefined : (
             <PrimaryButton tono="accion" onClick={() => abrir(altaAbierta)}>
               {textoAlta}
             </PrimaryButton>
@@ -141,6 +155,18 @@ export default function EdicionLigaExplorer({
         <p role={mensaje.ok ? 'status' : 'alert'} className={`text-sm font-body ${mensaje.ok ? 'text-success' : 'text-danger'}`}>
           {mensaje.texto}
         </p>
+      )}
+      {mensaje?.avisos && mensaje.avisos.length > 0 && (
+        <div role="status" className="font-body text-sm text-ink">
+          <p>Avisos de conflicto con el cuadrante del club (la jornada se ha guardado igualmente):</p>
+          <ul className="list-disc pl-5">
+            {mensaje.avisos.map((a, i) => (
+              <li key={i}>
+                {a.hora} · {a.equipo} {a.motivo === 'cancha' ? 'comparte cancha con' : 'tiene a la vez a'} {a.con}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {pestana === 'participantes' ? (
@@ -168,6 +194,21 @@ export default function EdicionLigaExplorer({
             }
             estadoVacio={null}
           />
+        )
+      ) : pestana === 'jornadas' ? (
+        jornadas.length === 0 ? (
+          <EmptyState
+            icono={<CalendarDays size={48} strokeWidth={1.75} className="text-club" />}
+            titulo="Sin jornadas"
+            descripcion={
+              puedeCrearJornada
+                ? 'Crea una jornada: eliges fecha, pabellón y equipos, y se proponen los enfrentamientos.'
+                : 'Para crear una jornada hacen falta al menos dos participantes y un pabellón en la liga.'
+            }
+            primario={edicion.cerrada || !puedeCrearJornada ? undefined : { label: 'Añadir jornada', icono: <Plus size={16} aria-hidden="true" />, onClick: () => abrir(altaAbierta) }}
+          />
+        ) : (
+          <ListaJornadasLiga jornadas={jornadas} soloConsulta={edicion.cerrada} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} />
         )
       ) : pabellones.length === 0 ? (
         <EmptyState
@@ -210,6 +251,30 @@ export default function EdicionLigaExplorer({
           pabellon={abierto.pabellon}
           pabellonesClub={pabellonesClub}
           onGuardado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto?.tipo === 'jornada' && (
+        <ModalJornadaLiga
+          edicionId={edicion.id}
+          participantes={participantes}
+          pabellones={pabellones}
+          yaCruzados={yaCruzados}
+          duracionPorDefecto={duracionPartidoMin}
+          onConfirmada={(avisos) => {
+            setAbierto(null)
+            setMensaje({ ok: true, texto: 'Jornada creada.', avisos })
+            router.refresh()
+          }}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto?.tipo === 'eliminar-jornada' && (
+        <ModalQuitarLiga
+          titulo="Eliminar jornada"
+          pregunta={`¿Eliminar la jornada ${abierto.jornada.numero}? Se borran sus partidos y dejan de ocupar el cuadrante.`}
+          quitar={() => eliminarJornadaLiga(abierto.jornada.id)}
+          onQuitado={() => alGuardar('Jornada eliminada.')}
           onCerrar={() => setAbierto(null)}
         />
       )}

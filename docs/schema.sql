@@ -3001,6 +3001,7 @@ CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "conflicto_aviso" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "liga_partido_id" "uuid",
     CONSTRAINT "eventos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "eventos_motivo_cancelacion_check" CHECK ((("motivo_cancelacion" IS NULL) OR ("motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))),
     CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text", 'reunion'::"text", 'otro'::"text"])))
@@ -3248,6 +3249,34 @@ CREATE TABLE IF NOT EXISTS "public"."liga_ediciones" (
 ALTER TABLE "public"."liga_ediciones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."liga_jornada_equipos" (
+    "jornada_id" "uuid" NOT NULL,
+    "participante_id" "uuid" NOT NULL
+);
+
+
+ALTER TABLE "public"."liga_jornada_equipos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."liga_jornadas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "edicion_id" "uuid" NOT NULL,
+    "numero" integer NOT NULL,
+    "fecha" "date" NOT NULL,
+    "liga_pabellon_id" "uuid" NOT NULL,
+    "partidos_por_equipo" integer NOT NULL,
+    "hora_inicio" time without time zone NOT NULL,
+    "duracion_min" integer NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_jornadas_duracion_min_check" CHECK ((("duracion_min" >= 10) AND ("duracion_min" <= 300))),
+    CONSTRAINT "liga_jornadas_partidos_por_equipo_check" CHECK ((("partidos_por_equipo" >= 1) AND ("partidos_por_equipo" <= 6)))
+);
+
+
+ALTER TABLE "public"."liga_jornadas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."liga_pabellones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
@@ -3281,6 +3310,28 @@ CREATE TABLE IF NOT EXISTS "public"."liga_participantes" (
 
 
 ALTER TABLE "public"."liga_participantes" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "edicion_id" "uuid" NOT NULL,
+    "jornada_id" "uuid" NOT NULL,
+    "local_id" "uuid" NOT NULL,
+    "visitante_id" "uuid" NOT NULL,
+    "cancha" smallint NOT NULL,
+    "franja" smallint NOT NULL,
+    "fecha_hora" timestamp with time zone NOT NULL,
+    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_partidos_cancha_check" CHECK (("cancha" = ANY (ARRAY[1, 2]))),
+    CONSTRAINT "liga_partidos_distintos_check" CHECK (("local_id" <> "visitante_id")),
+    CONSTRAINT "liga_partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'finalizado'::"text", 'cancelado'::"text"]))),
+    CONSTRAINT "liga_partidos_franja_check" CHECK (("franja" >= 0))
+);
+
+
+ALTER TABLE "public"."liga_partidos" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
@@ -3411,7 +3462,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "posicion_propia" integer,
     "posicion_rival" integer,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
-    CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
+    CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text", 'liga'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
     CONSTRAINT "partidos_posicion_rival_check" CHECK (("posicion_rival" > 0)),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
@@ -4009,6 +4060,26 @@ ALTER TABLE ONLY "public"."liga_ediciones"
 
 
 
+ALTER TABLE ONLY "public"."liga_jornada_equipos"
+    ADD CONSTRAINT "liga_jornada_equipos_pkey" PRIMARY KEY ("jornada_id", "participante_id");
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_edicion_numero_key" UNIQUE ("edicion_id", "numero");
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_id_edicion_key" UNIQUE ("id", "edicion_id");
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_pabellones"
     ADD CONSTRAINT "liga_pabellones_pkey" PRIMARY KEY ("id");
 
@@ -4016,6 +4087,11 @@ ALTER TABLE ONLY "public"."liga_pabellones"
 
 ALTER TABLE ONLY "public"."liga_participantes"
     ADD CONSTRAINT "liga_participantes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_pkey" PRIMARY KEY ("id");
 
 
 
@@ -4241,6 +4317,10 @@ CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("te
 
 
 
+CREATE INDEX "idx_eventos_liga_partido_id" ON "public"."eventos" USING "btree" ("liga_partido_id") WHERE ("liga_partido_id" IS NOT NULL);
+
+
+
 CREATE INDEX "idx_familiares_deportista_familia_id" ON "public"."familiares_deportista" USING "btree" ("familia_id");
 
 
@@ -4265,6 +4345,18 @@ CREATE INDEX "idx_liga_ediciones_temporada_id" ON "public"."liga_ediciones" USIN
 
 
 
+CREATE INDEX "idx_liga_jornada_equipos_participante_id" ON "public"."liga_jornada_equipos" USING "btree" ("participante_id");
+
+
+
+CREATE INDEX "idx_liga_jornadas_edicion_id" ON "public"."liga_jornadas" USING "btree" ("edicion_id");
+
+
+
+CREATE INDEX "idx_liga_jornadas_liga_pabellon_id" ON "public"."liga_jornadas" USING "btree" ("liga_pabellon_id");
+
+
+
 CREATE INDEX "idx_liga_pabellones_edicion_id" ON "public"."liga_pabellones" USING "btree" ("edicion_id");
 
 
@@ -4278,6 +4370,22 @@ CREATE INDEX "idx_liga_participantes_edicion_id" ON "public"."liga_participantes
 
 
 CREATE INDEX "idx_liga_participantes_equipo_id" ON "public"."liga_participantes" USING "btree" ("equipo_id") WHERE ("equipo_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_liga_partidos_edicion_id" ON "public"."liga_partidos" USING "btree" ("edicion_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_jornada_id" ON "public"."liga_partidos" USING "btree" ("jornada_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_local_id" ON "public"."liga_partidos" USING "btree" ("local_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_visitante_id" ON "public"."liga_partidos" USING "btree" ("visitante_id");
 
 
 
@@ -4354,6 +4462,14 @@ CREATE UNIQUE INDEX "liga_participantes_edicion_equipo_key" ON "public"."liga_pa
 
 
 CREATE UNIQUE INDEX "liga_participantes_edicion_nombre_key" ON "public"."liga_participantes" USING "btree" ("edicion_id", "lower"("nombre")) WHERE ("equipo_id" IS NULL);
+
+
+
+CREATE UNIQUE INDEX "liga_partidos_edicion_cruce_key" ON "public"."liga_partidos" USING "btree" ("edicion_id", LEAST(("local_id")::"text", ("visitante_id")::"text"), GREATEST(("local_id")::"text", ("visitante_id")::"text")) WHERE ("estado" <> 'cancelado'::"text");
+
+
+
+CREATE UNIQUE INDEX "liga_partidos_jornada_franja_cancha_key" ON "public"."liga_partidos" USING "btree" ("jornada_id", "franja", "cancha") WHERE ("estado" <> 'cancelado'::"text");
 
 
 
@@ -4617,6 +4733,11 @@ ALTER TABLE ONLY "public"."eventos"
 
 
 ALTER TABLE ONLY "public"."eventos"
+    ADD CONSTRAINT "eventos_liga_partido_id_fkey" FOREIGN KEY ("liga_partido_id") REFERENCES "public"."liga_partidos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."eventos"
     ADD CONSTRAINT "eventos_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE RESTRICT;
 
 
@@ -4836,6 +4957,31 @@ ALTER TABLE ONLY "public"."liga_ediciones"
 
 
 
+ALTER TABLE ONLY "public"."liga_jornada_equipos"
+    ADD CONSTRAINT "liga_jornada_equipos_jornada_id_fkey" FOREIGN KEY ("jornada_id") REFERENCES "public"."liga_jornadas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_jornada_equipos"
+    ADD CONSTRAINT "liga_jornada_equipos_participante_id_fkey" FOREIGN KEY ("participante_id") REFERENCES "public"."liga_participantes"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_edicion_id_fkey" FOREIGN KEY ("edicion_id") REFERENCES "public"."liga_ediciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_jornadas"
+    ADD CONSTRAINT "liga_jornadas_liga_pabellon_id_fkey" FOREIGN KEY ("liga_pabellon_id") REFERENCES "public"."liga_pabellones"("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_pabellones"
     ADD CONSTRAINT "liga_pabellones_cancha_1_id_fkey" FOREIGN KEY ("cancha_1_id") REFERENCES "public"."canchas"("id") ON DELETE RESTRICT;
 
@@ -4873,6 +5019,26 @@ ALTER TABLE ONLY "public"."liga_participantes"
 
 ALTER TABLE ONLY "public"."liga_participantes"
     ADD CONSTRAINT "liga_participantes_equipo_id_fkey" FOREIGN KEY ("equipo_id") REFERENCES "public"."equipos"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_jornada_edicion_fkey" FOREIGN KEY ("jornada_id", "edicion_id") REFERENCES "public"."liga_jornadas"("id", "edicion_id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_local_id_fkey" FOREIGN KEY ("local_id") REFERENCES "public"."liga_participantes"("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_visitante_id_fkey" FOREIGN KEY ("visitante_id") REFERENCES "public"."liga_participantes"("id");
 
 
 
@@ -5171,11 +5337,23 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_jornada_equipos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_jornadas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_pabellones" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_participantes" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -5405,11 +5583,23 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_ediciones" TO "authe
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_jornada_equipos" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_jornadas" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_pabellones" TO "authenticated", "anon" USING (false);
 
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_participantes" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos" TO "authenticated", "anon" USING (false);
 
 
 
@@ -5669,10 +5859,19 @@ ALTER TABLE "public"."intentos_acceso" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."liga_ediciones" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."liga_jornada_equipos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_jornadas" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."liga_pabellones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_participantes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_partidos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
@@ -6304,6 +6503,16 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_ediciones" TO "app_vol
 
 
 
+GRANT ALL ON TABLE "public"."liga_jornada_equipos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_jornada_equipos" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_jornadas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_jornadas" TO "app_voleibol";
+
+
+
 GRANT ALL ON TABLE "public"."liga_pabellones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_pabellones" TO "app_voleibol";
 
@@ -6311,6 +6520,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_pabellones" TO "app_vo
 
 GRANT ALL ON TABLE "public"."liga_participantes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_participantes" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_partidos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos" TO "app_voleibol";
 
 
 

@@ -2503,8 +2503,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   sin edición de esa liga; en una temporada cerrada es de solo consulta.
 * **Pantalla de la edición** (feature #829, `/admin/ligas/<liga>/<temporada>`):
   cada fila de edición del listado la abre. Pestañas `SegmentTabs` con `href`
-  (`?pestana=pabellones`): **Participantes** y **Pabellones**; las de jornadas y
-  clasificación las añaden las issues siguientes.
+  (`?pestana=pabellones|jornadas`): **Participantes**, **Pabellones** y, desde la
+  #830, **Jornadas**; la de clasificación la añade una issue siguiente.
   * **Participantes** (`liga_participantes`; suelen ser 10-12 y se pueden añadir
     durante la edición): *propio* = un equipo de la temporada de la edición (solo
     esos; nombre y club se leen en vivo de `equipos` y `clubes`) o *externo* =
@@ -2514,10 +2514,9 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     un nombre (sin distinguir mayúsculas) en la edición, sea propio o externo.
     Un externo se edita; un propio se gestiona en Equipos y aquí solo se quita.
     «Quitar» pide confirmación y no borra el equipo.
-  * **No se quita un participante con partidos:** `participanteTienePartidos`
-    (`lib/ligas/edicionLiga.ts`) es hoy un gancho que siempre devuelve falso,
-    porque los partidos de liga no existen hasta la #830, que lo completa;
-    `quitarParticipante` ya lo respeta.
+  * **No se quita un participante con partidos** (de cualquier estado):
+    `participanteTienePartidos` (`lib/ligas/edicionLiga.ts`), gancho de la #829
+    completado por la #830, y `quitarParticipante` lo respeta.
   * **Pabellones** (`liga_pabellones`): *del club* = uno de Administración ›
     Pabellones con sus canchas reales (la segunda es opcional: hay pabellones de
     pista única; nombre, dirección y canchas se leen en vivo, así que un
@@ -2526,6 +2525,51 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     **solo dentro de la liga**: no es una fila de `pabellones`, así que no aparece
     en Administración › Pabellones ni en el cuadrante. Un pabellón del club en
     una liga no se puede borrar de Pabellones mientras siga en ella (FK `RESTRICT`).
+  * **No se quita un pabellón con jornadas** (`quitarPabellonLiga`).
+  * **Jornadas** (feature #830, sub-issue 4/8 de la analysis #826;
+    `liga_jornadas`, `liga_jornada_equipos`, `liga_partidos`). La liga no sigue
+    un calendario cerrado: el objetivo es que todos jueguen contra todos (solo
+    ida), pero como no todos acuden a todas las jornadas algunos cruces pueden
+    quedarse sin jugar; la edición termina cuando el organizador decide que no
+    hay más jornadas. «+ Añadir jornada» abre un `Modal` en dos pasos:
+    1. **Datos** (los fija el organizador): fecha, pabellón de la liga (#829),
+       hora del primer partido, duración de cada partido (por defecto la de la
+       edición, 60 min), **partidos por equipo** (1-6, normalmente 2) y los
+       equipos que juegan esa jornada (todos marcados por defecto).
+    2. **Propuesta**, generada en el servidor (`proponerJornadaLiga`, sin
+       escribir nada): lista editable de enfrentamientos con hora, cancha, local
+       y visitante. «Otra propuesta» regenera con otra semilla; se pueden
+       cambiar, quitar y añadir cruces y horas a mano, con la misma validación
+       que el servidor (`validarPartidosJornada`: cruce ya jugado o programado en
+       otra jornada, cruce repetido, equipo en las dos canchas a la vez, misma
+       cancha y hora, fuera del día). Nada se guarda hasta «Confirmar jornada».
+    * **Generador** (`lib/ligas/generadorJornada.ts`, función pura sin BD,
+      determinista dada una semilla): nunca repite un cruce ya jugado o
+      programado; prefiere cruces entre **clubes distintos** (el club de un
+      externo es el que se escribió; los equipos propios cuentan como del mismo
+      club); coloca los partidos en franjas sucesivas de dos canchas sin que un
+      equipo juegue en las dos a la vez (con una sola cancha, un partido por
+      franja); minimiza la espera de cada equipo entre su primer y su último
+      partido (búsqueda local con semilla); y, si no se puede dar a todos el
+      número pedido (cruces agotados, número impar de equipos), propone lo mejor
+      posible e indica a quién le faltan partidos.
+    * **Cuadrante:** si la jornada es en un **pabellón del club**, cada partido
+      con algún equipo propio se materializa como `eventos` + `partidos`
+      (`partidos.origen = 'liga'`, `competicion` = la liga, `jornada` = «Jornada
+      N», `eventos.liga_partido_id`): el equipo físicamente local ocupa la cancha
+      como cualquier partido local; si los dos son del club, el segundo consta
+      como visitante en ese pabellón, sin cancha propia (así el cuadrante no
+      dibuja el partido dos veces). Antes de guardar se comprueba
+      `comprobar_conflicto_horario` y los choques con entrenamientos y partidos
+      del club se **avisan sin bloquear**, igual que un partido local; los
+      solapes de entrenador los abren los triggers de siempre. En un **pabellón
+      externo** no se toca el cuadrante.
+    * **Eliminar jornada** (`Trash2`, con confirmación) borra sus partidos y su
+      huella en el cuadrante (cascada `liga_partidos` → `eventos` → `partidos`),
+      salvo que alguno esté ya `finalizado`. El resultado (sets) y su gestión
+      llegan con la #831. Un partido de liga **no se modifica desde «Gestionar
+      partido»** del módulo Partidos (`rechazarPartidoDeLiga` en
+      `app/admin/temporadas/actions.ts`): se gestiona desde Torneos y ligas.
   * Una temporada cerrada no admite altas, cambios ni bajas (pantalla de solo
     consulta; el servidor también lo rechaza). Mismos permisos que el resto de
     Torneos y Ligas (`gestionarDeportivo`).
@@ -2537,7 +2581,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
 ### Archivos principales
 
-* `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`.
+* `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`; y, desde la #830, `ModalJornadaLiga` y `ListaJornadasLiga`.
+* `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
 * `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).
 * `lib/temporadas/organizadoresDeTemporada.ts` — el logo por organizador.
 

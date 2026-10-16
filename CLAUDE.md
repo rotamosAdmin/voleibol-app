@@ -438,6 +438,12 @@ liga): `EdicionLigaExplorer` y sus modales en `app/admin/ligas/`, también sin
 componentes genéricos nuevos (`SegmentTabs` con `href`, `DataTable`,
 `StatusBadge`, `Modal`, `FormField`, `EmptyState`).
 
+Y, desde la feature #830 (jornadas de liga): `ModalJornadaLiga` y
+`ListaJornadasLiga` (`app/admin/ligas/`, pestaña «Jornadas» de la edición;
+propuesta editable de enfrentamientos en un `Modal` `xl`), sin componentes
+genéricos nuevos (reutiliza `SegmentTabs`, `DataTable`, `StatusBadge`,
+`Modal`, `FormField` y `EmptyState`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -2764,3 +2764,12 @@ Sin mockup propio; se compone con lo que ya tiene Equipos de la temporada.
 * Enlace «‹ Torneos y ligas» (`ChevronLeft`, mismo que «‹ temporada» en Equipos), `PageHeader` con el nombre de la liga, la temporada como subtítulo y el alta de la pestaña activa (`PrimaryButton tono="accion"`), y `SegmentTabs` (variante píldora, con `href`) con `Users` y `MapPin`.
 * Cada pestaña es un `DataTable` (sin sombras) con lápiz (`Pencil`, solo en lo externo) y `Trash2` en `text-danger` para «Quitar de la liga» — el mismo par que Equipos —, y `StatusBadge` «Del club» (`exito`) / «Externo» (`neutral`). Sin datos, `EmptyState` con el alta.
 * Altas y ediciones en `Modal` `md` con `FormField`; el «Tipo» (equipo del club / externo, pabellón del club / externo) es un `select` del formulario, no una píldora. Quitar pide confirmación en un `Modal` `sm` con `PrimaryButton tono="peligro"`.
+
+
+### Jornadas de una edición (feature #830)
+
+Sin mockup propio; se compone con `EdicionLigaExplorer` y la caja por liga de `LigasExplorer`.
+
+* Tercera pestaña de `SegmentTabs`: «Jornadas», con `CalendarDays`. El alta es «+ Añadir jornada» (`PrimaryButton tono="accion"`), que no aparece sin al menos dos participantes y un pabellón (`EmptyState` que lo explica) ni en una temporada cerrada.
+* `ListaJornadasLiga`: una caja por jornada (`border-line`, `rounded-lg`, `bg-surface`, sin sombra) con el título «Jornada N» en Oswald mayúsculas (`text-xl font-bold tracking-wide`, como el nombre de cada liga), la fecha larga, y pabellón · hora · duración · partidos por equipo en `text-text-secondary`; `Trash2` en `text-danger` para eliminar. Dentro, un `DataTable` de sus partidos (hora, cancha, local, visitante, `StatusBadge` de estado).
+* `ModalJornadaLiga` (`Modal` `xl`, `FormField`), en dos pasos: formulario de datos con la lista de equipos en casillas de 44 px de alto, y propuesta editable. Cada partido es una fila con hora, cancha, local, «vs», visitante y `Trash2`, en campos de 44 px con borde (como `FilterBar`, sin píldoras); los errores de validación van en `text-danger` bajo la lista y bloquean «Confirmar jornada». Los avisos de conflicto con el cuadrante, tras confirmar, salen como texto bajo la cabecera de la pantalla (no en amarillo: ese color es de acciones de competición).

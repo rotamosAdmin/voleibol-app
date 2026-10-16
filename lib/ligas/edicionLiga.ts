@@ -82,7 +82,7 @@ export async function obtenerCabeceraEdicion(
 }
 
 /** Temporada de una edición abierta, o el error que devolver (inexistente o cerrada). */
-async function edicionAbierta(client: PoolClient, edicionId: string): Promise<{ ok: true; temporadaId: string } | { ok: false; error: string }> {
+export async function edicionAbierta(client: PoolClient, edicionId: string): Promise<{ ok: true; temporadaId: string } | { ok: false; error: string }> {
   const { rows } = await client.query<{ temporada_id: string }>('select temporada_id from liga_ediciones where id = $1 for update', [edicionId])
   if (rows.length === 0) return { ok: false, error: ERROR_EDICION }
   const errorTemporada = await errorTemporadaCerradaPorId(client, rows[0].temporada_id)
@@ -198,12 +198,15 @@ export async function actualizarParticipanteExterno(client: PoolClient, particip
 }
 
 /**
- * ¿Tiene el participante partidos en la liga? Gancho de la #829: los partidos
- * de liga (jornadas, #830) todavía no existen, así que ninguno los tiene. La
- * #830 lo completa; `quitarParticipante` ya lo respeta.
+ * ¿Tiene el participante partidos en la liga (de cualquier estado)? Desde la
+ * #830, los de sus jornadas; `quitarParticipante` lo respeta.
  */
-export async function participanteTienePartidos(_client: PoolClient, _participanteId: string): Promise<boolean> {
-  return false
+export async function participanteTienePartidos(client: PoolClient, participanteId: string): Promise<boolean> {
+  const { rows } = await client.query(
+    'select 1 from liga_partidos where local_id = $1 or visitante_id = $1 limit 1',
+    [participanteId]
+  )
+  return rows.length > 0
 }
 
 export async function quitarParticipante(client: PoolClient, participanteId: string): Promise<Resultado> {
@@ -331,15 +334,14 @@ export async function actualizarPabellonExterno(client: PoolClient, pabellonLiga
   return { ok: true }
 }
 
-/**
- * Quita un pabellón de la liga. Cuando existan jornadas (#830) con partidos
- * en él, esta función es donde bloquearlo.
- */
+/** Quita un pabellón de la liga, salvo que alguna jornada (#830) se juegue en él. */
 export async function quitarPabellonLiga(client: PoolClient, pabellonLigaId: string): Promise<Resultado> {
   const { rows } = await client.query<{ edicion_id: string }>('select edicion_id from liga_pabellones where id = $1', [pabellonLigaId])
   if (rows.length === 0) return { ok: false, error: 'El pabellón ya no existe. Recarga la página.' }
   const edicion = await edicionAbierta(client, rows[0].edicion_id)
   if (!edicion.ok) return edicion
+  const { rows: jornadas } = await client.query('select 1 from liga_jornadas where liga_pabellon_id = $1 limit 1', [pabellonLigaId])
+  if (jornadas.length > 0) return { ok: false, error: 'No se puede quitar un pabellón en el que hay jornadas.' }
   await client.query('delete from liga_pabellones where id = $1', [pabellonLigaId])
   return { ok: true }
 }

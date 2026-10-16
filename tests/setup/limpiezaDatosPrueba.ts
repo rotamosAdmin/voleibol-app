@@ -467,10 +467,16 @@ export function registroDeLimpieza() {
       // no por fila), en el mismo orden de siempre entre tipos.
       // Feature #829: participantes y pabellones de una edición apuntan a equipos y pabellones (RESTRICT):
       // las ediciones de las ligas de prueba caen antes que ellos (y arrastran sus filas en cascada).
+      // Feature #830: los partidos y las jornadas apuntan a participantes y pabellones sin ON DELETE
+      // (la app los protege así); Postgres no los borra en cascada antes de comprobar esas FK, así que
+      // se borran primero, en el orden que la app nunca necesita (no borra ediciones).
       if (ligas.length > 0) {
-        await conTransaccionPropietario((client) =>
-          client.query('delete from liga_ediciones where proveedor_id = any($1::uuid[])', [ligas])
-        )
+        await conTransaccionPropietario(async (client) => {
+          const ediciones = 'select id from liga_ediciones where proveedor_id = any($1::uuid[])'
+          await client.query(`delete from liga_partidos where edicion_id in (${ediciones})`, [ligas])
+          await client.query(`delete from liga_jornadas where edicion_id in (${ediciones})`, [ligas])
+          await client.query('delete from liga_ediciones where proveedor_id = any($1::uuid[])', [ligas])
+        })
       }
       await borrarIncidenciasDePrueba(incidencias.splice(0))
       await borrarCompeticionesDePrueba(competiciones.splice(0))
