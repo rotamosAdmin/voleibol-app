@@ -2613,6 +2613,9 @@ Incluye:
   área, la cabecera y el pie conservan el suyo hasta recargar). La lista de
   Ajustes y «Subir»/«Bajar» no cambian. No entran en
   «Exportar/Importar configuración» (ni los patrocinadores ni esta opción).
+  Si el archivo de un logotipo no carga (feature #816), en su lugar se lee
+  el nombre del patrocinador en el login, la cabecera y el pie, y «Logotipo
+  no disponible» en esta lista, en vez del icono de imagen rota.
 - Código en `app/admin/ajustes/`.
 
 ## Mi cuenta (feature #723)

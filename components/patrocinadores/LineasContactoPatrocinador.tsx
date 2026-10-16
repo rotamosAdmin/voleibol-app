@@ -47,7 +47,7 @@ export default function LineasContactoPatrocinador({ patrocinador, conEnlace = f
             key={etiqueta}
             className={`flex items-center gap-2 text-sm font-body ${esEnlace ? 'text-club' : 'text-text-secondary'}`}
           >
-            <Icono size={14} strokeWidth={1.75} className="shrink-0" aria-label={etiqueta} />
+            <Icono size={14} strokeWidth={1.75} className="shrink-0" role="img" aria-label={etiqueta} />
             {href !== null ? (
               <a
                 href={href}

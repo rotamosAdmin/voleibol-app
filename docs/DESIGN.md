@@ -1589,6 +1589,20 @@ el ancho. Se cierra con la `X`, «Cerrar», Escape o pulsando fuera; al
 abrirse el foco va al título y al cerrarse vuelve al botón. Con muchos
 patrocinadores la modal hace scroll dentro (la de siempre de `Modal`).
 
+## Logotipo de patrocinador que no carga (feature #816)
+
+El logotipo es obligatorio, pero su archivo puede no cargar (borrado del
+bucket, URL rota). `LogoPatrocinador` (`components/patrocinadores/`, en el
+carrusel del login y del pie, la modal de la cabecera y Ajustes ›
+Patrocinadores) pinta entonces un texto en la misma caja, en vez del
+icono de imagen rota del navegador: el nombre del patrocinador (Inter
+seminegrita 14 px, `text-text-secondary`, centrado, hasta dos líneas) —
+el enlace a la web conserva su nombre accesible — y, en Ajustes, «Logotipo
+no disponible», para que el administrador sepa que debe sustituirlo.
+Mismo patrón `onError` que `EscudoEquipo`. Los iconos de las líneas de
+contacto (`LineasContactoPatrocinador`) son `role="img"` con su etiqueta
+(«Teléfono», «Email»…), para que los lectores de pantalla los anuncien.
+
 ---
 
 # 9. Responsive

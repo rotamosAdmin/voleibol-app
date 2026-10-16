@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { agruparPatrocinadores, type PatrocinadorVisible } from '@/lib/patrocinadores'
+import LogoPatrocinador from './LogoPatrocinador'
 
 /**
  * Medidas de cada variante. `login` (feature #813): hasta 4 a la vez — 2 por
@@ -200,10 +201,7 @@ export default function CarruselPatrocinadores({ patrocinadores, variante = 'log
 
 function Logo({ patrocinador, capacidad, alto }: { patrocinador: PatrocinadorVisible; capacidad: number; alto: string }) {
   const { nombre, logoUrl, web, destinoLogo } = patrocinador
-  const imagen = (
-    // eslint-disable-next-line @next/next/no-img-element -- logotipo guardado en Storage
-    <img src={logoUrl} alt={nombre} className="max-h-full max-w-full object-contain" />
-  )
+  const imagen = <LogoPatrocinador logoUrl={logoUrl} alt={nombre} textoSiFalla={nombre} />
   return (
     <div className={`flex shrink-0 items-center justify-center px-1 ${alto}`} style={{ width: `${100 / capacidad}%` }}>
       {destinoLogo === 'web' ? (

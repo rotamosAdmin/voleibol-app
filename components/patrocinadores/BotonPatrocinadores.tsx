@@ -6,6 +6,7 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import type { PatrocinadorContacto } from '@/lib/patrocinadores'
 import LineasContactoPatrocinador from './LineasContactoPatrocinador'
+import LogoPatrocinador from './LogoPatrocinador'
 
 type Disposicion = { columnas: 1 | 2 | 3; ancho: 'md' | 'xl' | '2xl' }
 
@@ -113,10 +114,7 @@ export default function BotonPatrocinadores({ patrocinadores }: { patrocinadores
 
 function FilaPatrocinador({ patrocinador }: { patrocinador: PatrocinadorContacto }) {
   const { nombre, descripcion, logoUrl, web, destinoLogo } = patrocinador
-  const imagen = (
-    // eslint-disable-next-line @next/next/no-img-element -- logotipo guardado en Storage
-    <img src={logoUrl} alt={nombre} className="max-h-full max-w-full object-contain" />
-  )
+  const imagen = <LogoPatrocinador logoUrl={logoUrl} alt={nombre} textoSiFalla={nombre} />
   return (
     <li className="flex items-start gap-4 border-b border-line py-4">
       <div className="flex h-16 w-24 shrink-0 items-center justify-center sm:w-28">
