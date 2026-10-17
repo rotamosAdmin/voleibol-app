@@ -22,6 +22,13 @@ type KpiCardProps = {
    * monta) dentro de una tarjeta estrecha.
    */
   compacta?: boolean
+  /**
+   * Feature #843 (Pabellones y canchas, «Requieren atención»): caja teñida
+   * del tono del `estado` (`error`: fondo y borde rojos suaves) para la
+   * tarjeta que debe llamar la atención. Sin `estado` distinto de `normal`
+   * no cambia nada.
+   */
+  resaltada?: boolean
 }
 
 const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
@@ -36,7 +43,7 @@ const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
  * (issue #379, épica #377). No conoce el dominio: quien llama traduce su
  * métrica de negocio a `icono`/`titulo`/`valor`/`subtitulo`/`estado`.
  */
-export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'normal', href, onClick, compacta = false }: KpiCardProps) {
+export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'normal', href, onClick, compacta = false, resaltada = false }: KpiCardProps) {
   const clicable = Boolean(href || onClick)
   const tono = TONOS[estado]
 
@@ -46,7 +53,11 @@ export default function KpiCard({ icono, titulo, valor, subtitulo, estado = 'nor
       <p className={`font-display text-3xl font-bold leading-none ${tono.valor}`}>{valor}</p>
     </div>
   ) : (
-    <div className="flex h-full items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
+    <div
+      className={`flex h-full items-center justify-between gap-3 rounded-lg border p-4 ${
+        resaltada && estado === 'error' ? 'border-danger/40 bg-danger/10' : 'border-line bg-surface'
+      }`}
+    >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
           <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tono.badge}`} aria-hidden="true">

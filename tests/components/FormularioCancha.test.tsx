@@ -31,7 +31,7 @@ describe('FormularioCancha', () => {
   it('empieza colapsado, mostrando solo el botón para añadir', () => {
     render(<FormularioCancha pabellonId="pabellon-1" />)
     expect(screen.getByRole('button', { name: '+ Añadir otra cancha' })).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('Pista 3')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Cancha 3')).not.toBeInTheDocument()
   })
 
   it('sin nombre: muestra el error y no llama a la Server Action', async () => {
@@ -51,13 +51,13 @@ describe('FormularioCancha', () => {
     render(<FormularioCancha pabellonId="pabellon-1" />)
 
     await abrirFormulario(usuario)
-    await usuario.type(screen.getByPlaceholderText('Pista 3'), 'Pista 3')
+    await usuario.type(screen.getByPlaceholderText('Cancha 3'), 'Cancha 3')
     await usuario.type(screen.getByLabelText('V4000'), '12')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     await screen.findByRole('button', { name: '+ Añadir otra cancha' })
     expect(routerRefresh).toHaveBeenCalled()
-    expect(crearCancha).toHaveBeenCalledWith('pabellon-1', 'Pista 3', 12, 0)
+    expect(crearCancha).toHaveBeenCalledWith('pabellon-1', 'Cancha 3', 12, 0)
   })
 
   it('si falla la Server Action: muestra el mensaje de error y no colapsa el formulario', async () => {
@@ -66,11 +66,11 @@ describe('FormularioCancha', () => {
     render(<FormularioCancha pabellonId="pabellon-1" />)
 
     await abrirFormulario(usuario)
-    await usuario.type(screen.getByPlaceholderText('Pista 3'), 'Pista 3')
+    await usuario.type(screen.getByPlaceholderText('Cancha 3'), 'Cancha 3')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     expect(await screen.findByText('No se ha podido añadir: fallo de red')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Pista 3')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Cancha 3')).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 })

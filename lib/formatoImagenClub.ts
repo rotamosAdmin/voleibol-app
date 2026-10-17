@@ -12,7 +12,7 @@ export type TipoImagenClub = 'escudo' | 'login'
  * logotipo de cada patrocinador (feature #812, Ajustes › Patrocinadores) y
  * el de cada liga (feature #828, Torneos y Ligas).
  */
-export type TipoImagenAlmacenada = TipoImagenClub | 'patrocinador' | 'liga'
+export type TipoImagenAlmacenada = TipoImagenClub | 'patrocinador' | 'liga' | 'pabellon'
 
 export const FORMATOS_IMAGEN_CLUB = ['image/png', 'image/jpeg', 'image/webp']
 export const FORMATOS_IMAGEN_CLUB_ETIQUETA = 'PNG, JPG o WEBP'
@@ -40,6 +40,8 @@ export const CONFIGURACION_IMAGEN: Record<
   patrocinador: { etiqueta: 'Logotipo', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px, fondo transparente' },
   // Feature #828: logotipo de una liga del club (Torneos y Ligas), como el del patrocinador.
   liga: { etiqueta: 'Logotipo de la liga', ladoMaximo: 512, formatoSalida: 'image/png', recomendacion: 'Recomendado 512 × 512 px, fondo transparente' },
+  // Feature #843: foto de un pabellón (Pabellones y canchas) — JPEG, es una fotografía sin transparencia.
+  pabellon: { etiqueta: 'Imagen del pabellón', ladoMaximo: 1200, formatoSalida: 'image/jpeg', recomendacion: 'Recomendado 1200 × 800 px' },
 }
 
 /** Motivo por el que el archivo elegido no se admite, o null si es válido. */

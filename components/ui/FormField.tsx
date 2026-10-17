@@ -5,6 +5,13 @@ type FormFieldProps = {
   htmlFor: string
   error?: string
   helper?: string
+  /**
+   * Feature #843 (panel «Editar pabellón», mockup
+   * `gestionPabellones_Desktop.png`): `club` pinta el rótulo en verde
+   * institucional y seminegrita, como el mockup. `ink` (por defecto) es el
+   * de siempre.
+   */
+  tonoEtiqueta?: 'ink' | 'club'
   children: ReactNode
 }
 
@@ -19,10 +26,10 @@ type FormFieldProps = {
  * — FormField solo decide cuándo mostrar el mensaje de error en vez del
  * texto de ayuda.
  */
-export default function FormField({ label, htmlFor, error, helper, children }: FormFieldProps) {
+export default function FormField({ label, htmlFor, error, helper, tonoEtiqueta = 'ink', children }: FormFieldProps) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={htmlFor} className="text-sm font-medium font-body text-ink">
+      <label htmlFor={htmlFor} className={`text-sm font-body ${tonoEtiqueta === 'club' ? 'font-semibold text-club' : 'font-medium text-ink'}`}>
         {label}
       </label>
       {children}

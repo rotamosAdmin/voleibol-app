@@ -5,7 +5,6 @@ import PaginaEquipos from '@/app/admin/temporadas/[id]/equipos/page'
 import PaginaPersonas from '@/app/admin/personas/page'
 import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
-import FormularioPabellon from '@/app/admin/pabellones/FormularioPabellon'
 import PaginaDetalleEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/page'
 import PaginaTemporadas from '@/app/admin/temporadas/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
@@ -686,11 +685,9 @@ describe('director técnico (feature #603)', () => {
     expect(contieneTexto(elemento, pabellon!.nombre)).toBe(true)
     expect(valoresDeProp(elemento, 'soloLectura').length).toBeGreaterThan(0)
     expect(valoresDeProp(elemento, 'soloLectura').every((valor) => valor === true)).toBe(true)
-    expect(elementos(elemento).some((e) => e.type === FormularioPabellon)).toBe(false)
 
     const comoAdmin = await accionComo('admin', () => PaginaPabellones())
     expect(valoresDeProp(comoAdmin, 'soloLectura').every((valor) => valor === false)).toBe(true)
-    expect(elementos(comoAdmin).some((e) => e.type === FormularioPabellon)).toBe(true)
   })
 
   it('en Operaciones solo ve las de Dirección Técnica, las asignadas a un director técnico o las que abrió uno', async () => {
@@ -762,7 +759,6 @@ describe('responsable de material (feature #604)', () => {
     expect(valoresDeProp(elemento, 'soloLectura').every((valor) => valor === true)).toBe(true)
     expect(valoresDeProp(elemento, 'soloBalones').length).toBeGreaterThan(0)
     expect(valoresDeProp(elemento, 'soloBalones').every((valor) => valor === true)).toBe(true)
-    expect(elementos(elemento).some((e) => e.type === FormularioPabellon)).toBe(false)
 
     const comoDirector = await accionComo('directorTecnico', () => PaginaPabellones())
     expect(valoresDeProp(comoDirector, 'soloBalones').every((valor) => valor === false)).toBe(true)

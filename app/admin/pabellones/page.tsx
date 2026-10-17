@@ -4,9 +4,8 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
-import EmptyState from '@/components/ui/EmptyState'
-import FormularioPabellon from './FormularioPabellon'
-import FilaPabellon from './FilaPabellon'
+import PabellonesExplorer from './PabellonesExplorer'
+import type { TipoPabellon } from '@/lib/pabellones/tipos'
 import type { ProveedorFederacionOpcion } from './actions'
 
 type CanchaConBalones = {
@@ -28,6 +27,9 @@ type PabellonConCanchas = {
   proveedor_direccion_id: string | null
   proveedor_direccion_nombre: string | null
   pabellon_externo_id: string | null
+  tipo: TipoPabellon
+  descripcion: string | null
+  imagen_url: string | null
   canchas: CanchaConBalones[]
 }
 type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
@@ -65,9 +67,13 @@ export default async function PaginaPabellones() {
           proveedor_direccion_id: string | null
           proveedor_direccion_nombre: string | null
           pabellon_externo_id: string | null
+          tipo: TipoPabellon
+          descripcion: string | null
+          imagen_url: string | null
         }>(
           `select p.id, p.nombre, p.direccion, p.disponible, p.cierre_fecha_fin, p.sede_partidos,
-                  p.proveedor_direccion_id, pc.nombre as proveedor_direccion_nombre, p.pabellon_externo_id
+                  p.proveedor_direccion_id, pc.nombre as proveedor_direccion_nombre, p.pabellon_externo_id,
+                  p.tipo, p.descripcion, p.imagen_url
              from pabellones p
              left join proveedores_competicion pc on pc.id = p.proveedor_direccion_id
             order by p.nombre`
@@ -149,37 +155,29 @@ export default async function PaginaPabellones() {
     })),
   }))
 
-  return (
-    <div>
-      <PageHeader titulo="Pabellones y canchas" icono={<MapPin size={28} className="text-club" aria-hidden="true" />} />
+  // Sin sesión o con error, las consultas de balones no se han hecho: no se
+  // calcula ningún faltante (el listado no avisa de lo que no puede saber).
+  const avisosBalones = Boolean(usuarioId) && !error
 
-      {!soloLectura && (
-        <div className="mt-6">
-          <FormularioPabellon proveedores={proveedores ?? []} />
-        </div>
-      )}
-
-      <div className="mt-6 space-y-4">
-        {error && (
-          <p className="text-sm font-body text-danger">
-            No se han podido cargar los pabellones: {error.message}
-          </p>
-        )}
-
-        {!error && pabellonesConDisponibles.length === 0 && (
-          <EmptyState
-            compacta
-            icono={<MapPin size={32} className="text-club" aria-hidden="true" />}
-            titulo="Sin pabellones"
-            descripcion={`Todavía no hay pabellones creados.${soloLectura ? '' : ' Añade el primero arriba.'}`}
-          />
-        )}
-
-        {pabellonesConDisponibles.map((pabellon) => (
-          <FilaPabellon key={pabellon.id} pabellon={pabellon} proveedores={proveedores ?? []} soloLectura={soloLectura} soloBalones={soloBalones} />
-        ))}
+  if (error) {
+    return (
+      <div>
+        <PageHeader titulo="Pabellones y canchas" icono={<MapPin size={28} className="text-club" aria-hidden="true" />} />
+        <p className="mt-6 text-sm font-body text-danger" role="alert">
+          No se han podido cargar los pabellones: {error.message}
+        </p>
       </div>
-    </div>
+    )
+  }
+
+  return (
+    <PabellonesExplorer
+      pabellones={pabellonesConDisponibles}
+      proveedores={proveedores ?? []}
+      avisosBalones={avisosBalones}
+      soloLectura={soloLectura}
+      soloBalones={soloBalones}
+    />
   )
 }
 

@@ -8,9 +8,22 @@ import { crearCancha } from './actions'
 
 const CAMPO_CLASE = 'h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-body text-ink focus:border-club focus:outline-none'
 
-export default function FormularioCancha({ pabellonId }: { pabellonId: string }) {
+/**
+ * `abierto` (feature #843): sin el botón «+ Añadir otra cancha», directamente
+ * el formulario, para quien ya tiene su propio botón (el «Añadir cancha» del
+ * panel del pabellón). `onListo` avisa al añadir o cancelar.
+ */
+export default function FormularioCancha({
+  pabellonId,
+  abierto = false,
+  onListo,
+}: {
+  pabellonId: string
+  abierto?: boolean
+  onListo?: () => void
+}) {
   const idPrefix = useId()
-  const [mostrar, setMostrar] = useState(false)
+  const [mostrar, setMostrar] = useState(abierto)
   const [nombre, setNombre] = useState('')
   const [v4000, setV4000] = useState('')
   const [v5000, setV5000] = useState('')
@@ -38,6 +51,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
     setMostrar(false)
     setError(null)
     router.refresh()
+    onListo?.()
   }
 
   if (!mostrar) {
@@ -59,7 +73,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
           id={`${idPrefix}-nombre`}
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
-          placeholder="Pista 3"
+          placeholder="Cancha 3"
           autoFocus
           className={`${CAMPO_CLASE} w-24`}
         />
@@ -91,7 +105,7 @@ export default function FormularioCancha({ pabellonId }: { pabellonId: string })
       </PrimaryButton>
       <button
         type="button"
-        onClick={() => { setMostrar(false); setError(null) }}
+        onClick={() => { setMostrar(false); setError(null); onListo?.() }}
         className="text-xs font-body text-text-secondary hover:text-ink"
       >
         Cancelar
