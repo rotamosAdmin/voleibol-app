@@ -1,5 +1,6 @@
 import type { ConflictoHorarioPartido, DatosPartido, ResultadoTemporadas } from '@/app/admin/temporadas/actions'
 import type { DatosResultadoManual } from '@/lib/partidos/resultadoManual'
+import type { OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
@@ -22,7 +23,8 @@ export type PartidoEditable = {
   /** Feature #689: la federación aún no lo ha programado (`partidos.fecha_por_confirmar`). */
   fechaPorConfirmar: boolean
   esLocal: boolean
-  canchaId: string | null
+  /** Feature #841: pabellón completo o algunas canchas; `null` si es de visitante o aún no tiene pabellón. */
+  ocupacion: OcupacionPartido | null
   lugar: string | null
   direccion: string | null
   jornada: string | null
@@ -51,7 +53,7 @@ export type AccionesGestionPartidos = {
   actualizar: (partidoId: string, datos: DatosPartido) => Promise<ResultadoTemporadas>
   cambiarEstado: (partidoId: string, nuevoEstado: string) => Promise<ResultadoTemporadas>
   comprobarConflicto: (
-    canchaId: string,
+    canchaIds: string[],
     fechaHoraISO: string,
     duracionMinutos: number,
     equipoId: string

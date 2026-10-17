@@ -17,6 +17,7 @@ afterAll(() => limpieza.limpiar())
 // hereda RLS), replicando la policy "Entrenador actualiza su partido o admin
 // todos" (entrenador_id = app_current_user_id()).
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
+const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 
 async function idPerfilPorEmail(email: string): Promise<string> {
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
@@ -41,7 +42,7 @@ async function crearPartidoDePrueba(
     rival: `Rival de prueba ${randomUUID()}`,
     fechaHoraISO: '2030-10-05T18:00:00+02:00',
     esLocal: true,
-    canchaId: CANCHA_SEED_ID,
+    ocupacion: { pabellonId: PABELLON_SEED_ID, canchaIds: [CANCHA_SEED_ID] },
     lugar: null,
     direccion: null,
     jornada: 'Jornada 3',
@@ -85,7 +86,7 @@ describe('actualizarBalonesEntregados', () => {
     const equipoId = await crearEquipoDePrueba()
     const partidoId = await crearPartidoDePrueba(equipoId, idPrincipal, {
       esLocal: false,
-      canchaId: null,
+      ocupacion: null,
       lugar: 'Pabellón del rival',
     })
 

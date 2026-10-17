@@ -1,4 +1,5 @@
 import { SQL_DERBI_CLAVE, sinDerbisRepetidos } from '@/lib/competiciones/derbisDeLiga'
+import type { OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -36,7 +37,8 @@ export type PartidoAdmin = PartidoCalendarioDeportista & {
 export type DatosEdicionPartido = {
   /** El asignado (`partidos.entrenador_id`), no el responsable tras una reasignación. */
   entrenadorAsignadoId: string | null
-  canchaId: string | null
+  /** Feature #841: pabellón completo o algunas canchas (`null` si es de visitante o aún no casó con un pabellón). */
+  ocupacion: OcupacionPartido | null
   /** Texto libre `partidos.competicion`. */
   competicionLibre: string | null
   /** Feature #799: sets por partido de la competición (validación del resultado manual); `null` sin competición o sin número fijo. */
@@ -75,7 +77,10 @@ type FilaPartido = {
   entrenador_id: string | null
   entrenador_nombre: string | null
   entrenador_asignado_id: string | null
+  es_local: boolean
   cancha_id: string | null
+  pabellon_id: string | null
+  canchas_elegidas: string[]
   sets_por_partido: number | null
 }
 
@@ -115,6 +120,12 @@ export async function obtenerPartidosAdmin(usuarioId: string | null | undefined,
 export async function obtenerPartidosEntrenador(usuarioId: string | null | undefined, rango: RangoPartidosAdmin): Promise<ResultadoPartidosAdmin> {
   if (!usuarioId) return { ...SIN_PARTIDOS }
   return conTransaccion((client) => consultarPartidos(client, usuarioId, rango, usuarioId), usuarioId)
+}
+
+function ocupacionDeFila(fila: FilaPartido): OcupacionPartido | null {
+  if (!fila.es_local || !fila.pabellon_id) return null
+  if (fila.cancha_id) return { pabellonId: fila.pabellon_id, canchaIds: [fila.cancha_id] }
+  return { pabellonId: fila.pabellon_id, canchaIds: fila.canchas_elegidas.length > 0 ? fila.canchas_elegidas : null }
 }
 
 const SIN_PARTIDOS: ResultadoPartidosAdmin = { partidos: [], equipos: [], entrenadores: [], temporada: null, error: null }
@@ -157,7 +168,10 @@ async function consultarPartidos(
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
        per.nombre as entrenador_nombre,
        p.entrenador_id as entrenador_asignado_id,
+       p.es_local,
        e.cancha_id,
+       coalesce(e.pabellon_id, (select ca.pabellon_id from canchas ca where ca.id = e.cancha_id)) as pabellon_id,
+       array(select ec.cancha_id from evento_canchas ec where ec.evento_id = e.id) as canchas_elegidas,
        c.sets_por_partido
      from partidos p
      join eventos e on e.id = p.evento_id
@@ -197,7 +211,7 @@ async function consultarPartidos(
         : {
             edicion: {
               entrenadorAsignadoId: fila.entrenador_asignado_id,
-              canchaId: fila.cancha_id,
+              ocupacion: ocupacionDeFila(fila),
               competicionLibre: fila.competicion_libre,
               setsPorPartido: fila.sets_por_partido,
             },

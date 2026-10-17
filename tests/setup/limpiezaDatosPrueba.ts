@@ -132,7 +132,15 @@ async function borrarPabellonesDePrueba(pabellonIds: string[]): Promise<void> {
         // Issue #325 (Fase 3, contract) / #345: mismo motivo que en
         // borrarEquipoDePrueba — sesiones y partidos caen en cascada al
         // borrar eventos.
-        await client.query('delete from eventos where cancha_id = any($1::uuid[])', [canchaIds])
+        // Feature #841: un partido también puede ocupar el pabellón entero
+        // (eventos.pabellon_id, ON DELETE RESTRICT) o varias canchas
+        // (evento_canchas, que cae en cascada al borrar el evento).
+        await client.query(
+          `delete from eventos
+            where cancha_id = any($1::uuid[]) or pabellon_id = any($2::uuid[])
+               or id in (select evento_id from evento_canchas where cancha_id = any($1::uuid[]))`,
+          [canchaIds, pabellonIds]
+        )
         await client.query('delete from pabellones where id = any($1::uuid[])', [pabellonIds])
       })
       return

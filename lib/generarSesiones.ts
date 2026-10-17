@@ -261,7 +261,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
+       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
        left join horarios_planificados h on h.id = e.horario_planificado_id
        left join horarios_planificados hc on hc.id = h.compartido_con_id
        left join equipos eqc on eqc.id = hc.equipo_id

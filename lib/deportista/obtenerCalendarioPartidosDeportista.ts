@@ -164,7 +164,7 @@ async function consultarPartidosCalendario(
      left join competiciones c on c.id = p.competicion_id
      left join proveedores_competicion pc on pc.id = c.proveedor_id
      left join canchas ca on ca.id = e.cancha_id
-     left join pabellones pa on pa.id = ca.pabellon_id
+     left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
      left join asistencias_evento ae on ae.evento_id = e.id and ae.deportista_id = coalesce($3::uuid, (select persona_id from usuarios where id = $2))
      where ${CONDICION_FILTRO[filtro]}
      order by e.fecha_hora asc`,

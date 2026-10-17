@@ -20,6 +20,7 @@ import {
   type CanchaCuadrante,
   type EntradaRecurrenteConAcciones,
   type FilaPartidoCuadrante,
+  ocupaCancha,
   type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
@@ -170,12 +171,13 @@ export default async function PaginaCuadranteEntrenador({
          pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, coalesce(pa.entrenador_real_id, pa.entrenador_id) as entrenador_id,
          e.fecha_hora, e.duracion_minutos,
          eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
-         ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre
+         ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre,
+         array(select canchas_ocupadas_evento(e.id)) as canchas_ocupadas
        from partidos pa
        join eventos e on e.id = pa.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pab on pab.id = ca.pabellon_id
+       left join pabellones pab on pab.id = coalesce(ca.pabellon_id, e.pabellon_id)
        where e.fecha_hora >= $1 and e.fecha_hora < $2
          and not pa.fecha_por_confirmar`,
       [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
@@ -194,7 +196,7 @@ export default async function PaginaCuadranteEntrenador({
       equipos: {
         nombre: p.equipo_nombre, tipo_liga: p.equipo_tipo_liga, categoria: p.equipo_categoria,
       },
-      canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre } },
+      canchas: { id: p.cancha_id, nombre: p.cancha_nombre, pabellones: { id: p.pabellon_id, nombre: p.pabellon_nombre }, ocupadas: p.canchas_ocupadas },
     }))
 
     // El nombre de cada entrenador implicado (principal/secundario del
@@ -360,7 +362,7 @@ export default async function PaginaCuadranteEntrenador({
 
     return todas.filter((e) => {
       if (pabellonFiltro && e.cancha?.pabellones?.id !== pabellonFiltro) return false
-      if (canchaFiltro && e.cancha?.id !== canchaFiltro) return false
+      if (canchaFiltro && !ocupaCancha(e.cancha, canchaFiltro)) return false
       if (entrenadorFiltro && e.entrenadorId !== entrenadorFiltro) return false
       return true
     })

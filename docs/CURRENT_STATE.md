@@ -1473,6 +1473,37 @@ visitantes muestran su lugar como antes, y ahora también en "Hoy en el
 club". El texto y el enlace salen de `lib/partidos/lugarPartido.ts`. Los
 partidos ya sincronizados se corrigen en la siguiente sincronización.
 
+### Los partidos en pabellones del club ocupan cancha (feature #841)
+
+Todo partido local que se juega en un pabellón del club ocupa cancha, venga
+de la federación, de una liga o de un alta manual. Un partido de visitante,
+o uno en un pabellón ajeno, no ocupa nada del club.
+
+- **Por defecto, el pabellón completo** (todas sus canchas): un partido usa
+  la pista entera aunque para entrenar se divida. Al crear o editar un
+  partido (Partidos › «Nuevo partido» / «Gestionar partido») se elige el
+  pabellón y, si tiene varias canchas, «Pabellón completo» o «Solo algunas
+  canchas» (se marcan; poco frecuente).
+- **Sincronización:** el `lugar` del proveedor se casa con un pabellón del
+  club (por nombre o dirección, sin tildes ni signos; si casan varios gana el
+  más largo y un empate no elige ninguno). Si no casa, el partido no ocupa
+  nada: no se inventa. Cada sincronización reprocesa también los partidos ya
+  cargados. Una elección manual de canchas (o guardar un partido cambiando
+  dónde juega) no se pisa; guardarlo sin cambiar su ocupación (p. ej. solo
+  el entrenador) no lo marca como manual.
+- **Cuadrantes:** el filtro por pabellón muestra el partido si ocupa alguna
+  de sus canchas, y el de cancha si ocupa esa; el partido se ve como
+  «Local · <pabellón>» (con cancha si es una sola).
+- **Conflictos:** `comprobar_conflicto_horario` cuenta estos partidos como
+  ocupación de cancha — choques con entrenamientos y otros partidos; el
+  aviso al crear un partido comprueba cada una de sus canchas.
+- Un pabellón con partidos asignados no se puede borrar (como ya pasaba con
+  los que tienen una cancha asignada). Se mantiene el «Local · <lugar del
+  proveedor>» para el partido que no casa con ningún pabellón.
+
+Datos: `eventos.pabellon_id` (pabellón completo), `evento_canchas` (varias
+canchas) y `partidos.canchas_manual`; ver `docs/DATABASE.md`.
+
 ### Jornada, partidos jugados y calendario (feature #807)
 
 En Partidos de Administración, de Entrenador y de la web pública (mismo

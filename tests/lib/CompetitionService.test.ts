@@ -1086,3 +1086,78 @@ describe('CompetitionService.sincronizarCompeticion — posición y resultado ma
     expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: false, sets_favor: 3, sets_contra: 2, set1_favor: 20 })
   })
 })
+
+describe('CompetitionService.sincronizarCompeticion — pabellón del club (feature #841)', () => {
+  async function crearPabellonDelClub(): Promise<{ pabellonId: string; canchaIds: string[]; nombre: string }> {
+    const pabellonId = randomUUID()
+    const nombre = `Pabellón de prueba ${pabellonId}`
+    const { error } = await admin.from('pabellones').insert({ id: pabellonId, nombre, direccion: `Calle ${pabellonId}` })
+    if (error) throw error
+    limpieza.pabellon(pabellonId)
+    const canchaIds = [randomUUID(), randomUUID()]
+    for (const [i, id] of canchaIds.entries()) {
+      const { error: errorCancha } = await admin.from('canchas').insert({ id, pabellon_id: pabellonId, nombre: `Cancha ${i + 1}` })
+      if (errorCancha) throw errorCancha
+    }
+    return { pabellonId, canchaIds, nombre }
+  }
+
+  function fixtureConLugar(externalId: string, esLocal: boolean, lugar: string | null): FixtureDTO {
+    return { externalId, rival: 'Rival', fechaHoraISO: '2099-10-11T18:00:00+02:00', esLocal, jornada: '1', lugar, clubIdExterno: null, rivalClubIdExterno: null }
+  }
+
+  async function ocupadasDe(competicionId: string, externalId: string): Promise<string[]> {
+    const { data: partido } = await admin.from('partidos').select('evento_id').eq('competicion_id', competicionId).eq('external_id', externalId).single()
+    const { data } = await admin.rpc('canchas_ocupadas_evento', { p_evento_id: partido!.evento_id })
+    return ((data as string[] | null) ?? []).sort()
+  }
+
+  it('un local cuyo lugar casa con un pabellón del club lo ocupa completo; un visitante o un lugar ajeno, nada', async () => {
+    const { canchaIds, nombre, pabellonId } = await crearPabellonDelClub()
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+    const local = `l-${randomUUID()}`
+    const visitante = `v-${randomUUID()}`
+    const ajeno = `a-${randomUUID()}`
+    const fixtures = [
+      fixtureConLugar(local, true, `${nombre.toUpperCase()}, Calle ${pabellonId}`),
+      fixtureConLugar(visitante, false, `${nombre}, Calle ${pabellonId}`),
+      fixtureConLugar(ajeno, true, 'Pabellón de otro club, Calle Lejana 7'),
+    ]
+
+    const resultado = await accionComo('admin', () => new CompetitionService(new ProveedorPrueba({ fixtures })).sincronizarCompeticion(competicionId))
+    expect(resultado).toEqual({ ok: true })
+
+    expect(await ocupadasDe(competicionId, local)).toEqual([...canchaIds].sort())
+    expect(await ocupadasDe(competicionId, visitante)).toEqual([])
+    expect(await ocupadasDe(competicionId, ajeno)).toEqual([])
+  })
+
+  it('una nueva sincronización reprocesa los ya cargados y no pisa la elección manual de canchas', async () => {
+    const { canchaIds, nombre } = await crearPabellonDelClub()
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+    const externalId = `r-${randomUUID()}`
+    const sincronizar = (lugar: string | null) =>
+      accionComo('admin', () =>
+        new CompetitionService(new ProveedorPrueba({ fixtures: [fixtureConLugar(externalId, true, lugar)] })).sincronizarCompeticion(competicionId)
+      )
+
+    // Cargado sin que el lugar case todavía.
+    expect(await sincronizar(null)).toEqual({ ok: true })
+    expect(await ocupadasDe(competicionId, externalId)).toEqual([])
+
+    // El proveedor ya informa del lugar: lo ocupa completo.
+    expect(await sincronizar(nombre)).toEqual({ ok: true })
+    expect(await ocupadasDe(competicionId, externalId)).toEqual([...canchaIds].sort())
+
+    // El administrador elige solo una cancha: otra sincronización no la cambia.
+    const { data: partido } = await admin.from('partidos').select('id, evento_id').eq('competicion_id', competicionId).eq('external_id', externalId).single()
+    await admin.from('eventos').update({ cancha_id: canchaIds[0], pabellon_id: null }).eq('id', partido!.evento_id)
+    await admin.from('partidos').update({ canchas_manual: true }).eq('id', partido!.id)
+    expect(await sincronizar(nombre)).toEqual({ ok: true })
+    expect(await ocupadasDe(competicionId, externalId)).toEqual([canchaIds[0]])
+  })
+})

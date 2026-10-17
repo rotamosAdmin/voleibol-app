@@ -21,6 +21,7 @@ afterAll(() => limpieza.limpiar())
 // sede local no comprueban solapes, así que no hace falta una cancha propia
 // por test (a diferencia de lo que exige un test de "sin conflicto").
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
+const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 
 async function crearEquipoDePrueba(): Promise<string> {
   const nombre = `Equipo de prueba ${randomUUID()}`
@@ -35,7 +36,7 @@ function datosVisitante(equipoId: string): DatosPartido {
     rival: `Rival de prueba ${randomUUID()}`,
     fechaHoraISO: '2030-10-05T18:00:00+02:00',
     esLocal: false,
-    canchaId: null,
+    ocupacion: null,
     lugar: 'Pabellón del rival',
     direccion: null,
     jornada: 'Jornada 3',
@@ -86,7 +87,7 @@ describe('crearPartido', () => {
 
   it('un admin puede crear un partido local con cancha propia', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const datos: DatosPartido = { ...datosVisitante(equipoId), esLocal: true, canchaId: CANCHA_SEED_ID, lugar: null, direccion: null }
+    const datos: DatosPartido = { ...datosVisitante(equipoId), esLocal: true, ocupacion: { pabellonId: PABELLON_SEED_ID, canchaIds: [CANCHA_SEED_ID] }, lugar: null, direccion: null }
 
     const resultado = await accionComo('admin', () => crearPartido(datos))
     expect(resultado).toEqual({ ok: true })
@@ -102,9 +103,9 @@ describe('crearPartido', () => {
   it('rechaza un partido local sin cancha y uno visitante sin lugar', async () => {
     const equipoId = await crearEquipoDePrueba()
 
-    const sinCancha = await accionComo('admin', () => crearPartido({ ...datosVisitante(equipoId), esLocal: true, canchaId: null }))
+    const sinCancha = await accionComo('admin', () => crearPartido({ ...datosVisitante(equipoId), esLocal: true, ocupacion: null }))
     expect(sinCancha.ok).toBe(false)
-    if (!sinCancha.ok) expect(sinCancha.error).toMatch(/cancha/i)
+    if (!sinCancha.ok) expect(sinCancha.error).toMatch(/pabell/i)
 
     const sinLugar = await accionComo('admin', () => crearPartido({ ...datosVisitante(equipoId), lugar: null }))
     expect(sinLugar.ok).toBe(false)
@@ -145,7 +146,7 @@ describe('actualizarPartido / cambiarEstadoPartido', () => {
       rival: 'Rival editado',
       fechaHoraISO: '2030-11-12T20:30:00+01:00',
       esLocal: true,
-      canchaId: CANCHA_SEED_ID,
+      ocupacion: { pabellonId: PABELLON_SEED_ID, canchaIds: [CANCHA_SEED_ID] },
       lugar: null,
       direccion: null,
       jornada: 'Jornada 7',

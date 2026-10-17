@@ -312,7 +312,7 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
         rival: 'Rival de prueba',
         fechaHoraISO: '2030-11-15T17:30:00',
         esLocal: false,
-        canchaId: null,
+        ocupacion: null,
         lugar: 'Pabellón visitante',
         direccion: null,
         jornada: null,
@@ -357,7 +357,7 @@ describe('comprobarConflictoHorarioPartido', () => {
 
   it.each(['entrenadorPrincipal', 'secretaria'] as const)('%s no puede consultarlo', async (usuario) => {
     const resultado = await accionComo(usuario, () =>
-      comprobarConflictoHorarioPartido(CANCHA_INEXISTENTE, '2026-06-20T10:00:00.000Z', 120, randomUUID())
+      comprobarConflictoHorarioPartido([CANCHA_INEXISTENTE], '2026-06-20T10:00:00.000Z', 120, randomUUID())
     )
 
     expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
@@ -365,7 +365,7 @@ describe('comprobarConflictoHorarioPartido', () => {
 
   it('el director técnico sí puede consultarlo', async () => {
     const resultado = await accionComo('directorTecnico', () =>
-      comprobarConflictoHorarioPartido(CANCHA_INEXISTENTE, '2026-06-20T10:00:00.000Z', 120, randomUUID())
+      comprobarConflictoHorarioPartido([CANCHA_INEXISTENTE], '2026-06-20T10:00:00.000Z', 120, randomUUID())
     )
 
     expect(resultado).toEqual({ ok: true, conflictos: [] })

@@ -16,6 +16,7 @@ afterAll(async () => {
 })
 
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
+const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 
 async function idPerfilPorEmail(email: string): Promise<string> {
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
@@ -37,7 +38,7 @@ async function crearPartidoDePrueba(entrenadorId: string | null, estado?: string
     rival: `Rival de prueba ${randomUUID()}`,
     fechaHoraISO: '2030-10-05T18:00:00+02:00',
     esLocal: true,
-    canchaId: CANCHA_SEED_ID,
+    ocupacion: { pabellonId: PABELLON_SEED_ID, canchaIds: [CANCHA_SEED_ID] },
     lugar: null,
     direccion: null,
     jornada: null,

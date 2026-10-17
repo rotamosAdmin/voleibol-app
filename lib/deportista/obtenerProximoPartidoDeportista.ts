@@ -111,7 +111,7 @@ export async function obtenerProximoPartidoDeportista(
        left join competiciones c on c.id = p.competicion_id
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
+       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
        where (e.equipo_id = any($1::uuid[])
               or ${sqlConvocadaEnPartido('coalesce($3::uuid, (select persona_id from usuarios where id = $4))')})
          and e.fecha_hora >= now()

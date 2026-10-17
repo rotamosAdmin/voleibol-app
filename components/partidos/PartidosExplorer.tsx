@@ -245,7 +245,7 @@ export default function PartidosExplorer({
       fechaHora: partido.fechaHora,
       fechaPorConfirmar: partido.fechaPorConfirmar ?? false,
       esLocal: partido.esLocal,
-      canchaId: partido.edicion.canchaId,
+      ocupacion: partido.edicion.ocupacion,
       lugar: partido.lugar,
       direccion: partido.direccion,
       jornada: partido.jornada,
