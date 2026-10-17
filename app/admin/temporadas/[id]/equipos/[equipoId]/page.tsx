@@ -178,7 +178,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
        from sesiones s
        join eventos e on e.id = s.evento_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
+       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
        left join usuarios pr on pr.id = s.entrenador_real_id
        left join personas prp on prp.id = pr.persona_id
        where e.equipo_id = $1 and e.horario_planificado_id is null

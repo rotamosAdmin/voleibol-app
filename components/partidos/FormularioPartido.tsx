@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
-import { usePabellonCancha } from '@/lib/pabellonCancha'
+import SelectorOcupacionPartido from './SelectorOcupacionPartido'
+import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
 import { entrenadorTrasCambiarEquipo, principalDelEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
@@ -36,7 +36,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
   const [fecha, setFecha] = useState('')
   const [hora, setHora] = useState('')
   const [esLocal, setEsLocal] = useState(true)
-  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones)
+  const seleccionOcupacion = useOcupacionPartido(pabellones)
   const [lugar, setLugar] = useState('')
   const [direccion, setDireccion] = useState('')
   const [jornada, setJornada] = useState('')
@@ -58,8 +58,9 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
       setError('Completa equipo, rival, fecha y hora.')
       return
     }
-    if (esLocal && !canchaId) {
-      setError('Selecciona la cancha donde se juega.')
+    const ocupacion = esLocal ? seleccionOcupacion.ocupacion() : null
+    if (esLocal && !ocupacion) {
+      setError(seleccionOcupacion.pabellonId ? 'Selecciona al menos una cancha.' : 'Selecciona el pabellón donde se juega.')
       return
     }
     if (!esLocal && !lugar.trim()) {
@@ -75,7 +76,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
     // cancha propia del club, así que no hay nada que comprobar.
     if (esLocal) {
       const resultadoConflicto = await acciones.comprobarConflicto(
-        canchaId,
+        seleccionOcupacion.canchasAComprobar(),
         construirFechaHora(fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
         equipoId
@@ -110,7 +111,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
       rival: rival.trim(),
       fechaHoraISO: construirFechaHora(fecha, hora),
       esLocal,
-      canchaId: esLocal ? canchaId : null,
+      ocupacion,
       lugar: esLocal ? null : lugar.trim(),
       direccion: esLocal ? null : direccion.trim() || null,
       jornada: jornada.trim() || null,
@@ -195,14 +196,15 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
       </FormField>
 
       {esLocal ? (
-        <SelectorPabellonCancha
+        <SelectorOcupacionPartido
           pabellones={pabellones}
-          pabellonId={pabellonId}
-          canchaId={canchaId}
-          onChangePabellon={cambiarPabellon}
-          onChangeCancha={setCanchaId}
+          pabellonId={seleccionOcupacion.pabellonId}
+          modo={seleccionOcupacion.modo}
+          canchaIds={seleccionOcupacion.canchaIds}
+          onChangePabellon={seleccionOcupacion.cambiarPabellon}
+          onChangeModo={seleccionOcupacion.setModo}
+          onAlternarCancha={seleccionOcupacion.alternarCancha}
           idPrefix="partido-"
-          disposicion="en-fila"
         />
       ) : (
         <>

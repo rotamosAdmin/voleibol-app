@@ -35,7 +35,7 @@ const PARTIDO: PartidoEditable = {
   fechaHora: '2099-06-15T18:00:00+02:00',
   fechaPorConfirmar: false,
   esLocal: true,
-  canchaId: 'cancha-1',
+  ocupacion: { pabellonId: 'pab-1', canchaIds: null },
   lugar: null,
   direccion: null,
   jornada: null,

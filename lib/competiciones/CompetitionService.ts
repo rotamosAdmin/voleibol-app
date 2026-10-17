@@ -3,6 +3,7 @@ import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
+import { asignarPabellonPartidoSincronizado, obtenerPabellonesParaCasar } from '@/lib/partidos/ocupacionPartido'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 import type {
   ClasificacionDTO,
@@ -269,6 +270,9 @@ export class CompetitionService {
       const resultados = resultadosProveedor.map((r) => corregirActaIrregular(r, sets))
 
       const conflictos = await enTransaccion(async (client) => {
+        // Feature #841: un partido local en un pabellón del club ocupa su
+        // cancha; el lugar del proveedor se casa con los pabellones del club.
+        const pabellonesClub = await obtenerPabellonesParaCasar(client)
         for (const fixture of fixtures) {
           const { rows: existentes } = await client.query<{ id: string; evento_id: string }>(
             'select id, evento_id from partidos where competicion_id = $1 and external_id = $2',
@@ -285,6 +289,7 @@ export class CompetitionService {
               'update partidos set rival = $1, es_local = $2, jornada = $3, lugar = $4, club_id_externo = $5, rival_club_id_externo = $6, fecha_por_confirmar = $7 where id = $8',
               [fixture.rival, fixture.esLocal, fixture.jornada, fixture.lugar, fixture.clubIdExterno, fixture.rivalClubIdExterno, fixture.fechaPorConfirmar ?? false, existente.id]
             )
+            await asignarPabellonPartidoSincronizado(client, existente.id, fixture.esLocal, fixture.lugar, pabellonesClub)
           } else {
             const { rows: eventoRows } = await client.query<{ id: string }>(
               `insert into eventos (tipo, equipo_id, fecha_hora, estado)
@@ -292,9 +297,10 @@ export class CompetitionService {
                returning id`,
               [competicion.equipo_id, fixture.fechaHoraISO]
             )
-            await client.query(
+            const { rows: partidoRows } = await client.query<{ id: string }>(
               `insert into partidos (evento_id, rival, es_local, jornada, lugar, competicion_id, external_id, origen, club_id_externo, rival_club_id_externo, fecha_por_confirmar)
-               values ($1, $2, $3, $4, $5, $6, $7, 'sincronizado', $8, $9, $10)`,
+               values ($1, $2, $3, $4, $5, $6, $7, 'sincronizado', $8, $9, $10)
+               returning id`,
               [
                 eventoRows[0].id,
                 fixture.rival,
@@ -308,6 +314,7 @@ export class CompetitionService {
                 fixture.fechaPorConfirmar ?? false,
               ]
             )
+            await asignarPabellonPartidoSincronizado(client, partidoRows[0].id, fixture.esLocal, fixture.lugar, pabellonesClub)
           }
         }
 

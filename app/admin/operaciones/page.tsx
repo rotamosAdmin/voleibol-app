@@ -101,7 +101,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
            left join eventos se on se.id = s.evento_id
            left join equipos seq on seq.id = se.equipo_id
            left join canchas sca on sca.id = se.cancha_id
-           left join pabellones spa on spa.id = sca.pabellon_id
+           left join pabellones spa on spa.id = coalesce(sca.pabellon_id, se.pabellon_id)
            left join partidos pa on pa.id = o.partido_id
            left join eventos pae on pae.id = pa.evento_id
            left join equipos peq on peq.id = pae.equipo_id

@@ -788,6 +788,17 @@ $$;
 ALTER FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uuid", "p_fecha" "date", "p_motivo" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."canchas_ocupadas_evento"("p_evento_id" "uuid") RETURNS SETOF "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select c.id from canchas c where evento_ocupa_cancha(p_evento_id, c.id);
+$$;
+
+
+ALTER FUNCTION "public"."canchas_ocupadas_evento"("p_evento_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."club_unico_id"() RETURNS "uuid"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -904,14 +915,14 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
 
   -- Issue #348: un partido programado en esta cancha también ocupa el hueco
   -- — mismo criterio que la rama de cancha de existe_solape(), pero contra
-  -- "partidos". Un partido de visitante (es_local = false) no tiene
-  -- eventos.cancha_id, así que e.cancha_id = p_cancha_id ya lo excluye sin
-  -- comprobar es_local aparte.
+  -- "partidos". Feature #841: ocupa la cancha según evento_ocupa_cancha()
+  -- (una cancha, varias o el pabellón completo); un partido de visitante no
+  -- tiene cancha ni pabellón propios, así que no la ocupa.
   select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
   from partidos pa
   join eventos e on e.id = pa.evento_id
   join equipos eq on eq.id = e.equipo_id
-  where e.cancha_id = p_cancha_id
+  where evento_ocupa_cancha(e.id, p_cancha_id)
     and pa.estado <> 'cancelado'
     and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90))
@@ -920,16 +931,16 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
 
   -- Issue #348: el propio equipo (p_equipo_id) ya tiene un partido a la vez
   -- en otro sitio — a diferencia de la rama 'equipo' de sesiones, aquí SÍ
-  -- puede haber e.cancha_id nulo (partido de visitante) y sigue siendo un
-  -- conflicto real para el equipo, así que se usa "is distinct from" en vez
-  -- de "<>" (que con NULL no compara como true).
+  -- puede no ocupar ninguna cancha (partido de visitante) y sigue siendo un
+  -- conflicto real para el equipo; feature #841: lo es cuando no ocupa la
+  -- cancha comprobada (si la ocupa, es la misma ocupación, no «otro sitio»).
   select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
   from partidos pa
   join eventos e on e.id = pa.evento_id
   join equipos eq on eq.id = e.equipo_id
   where p_equipo_id is not null
     and e.equipo_id = p_equipo_id
-    and e.cancha_id is distinct from p_cancha_id
+    and not evento_ocupa_cancha(e.id, p_cancha_id)
     and pa.estado <> 'cancelado'
     and e.fecha_hora < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora < e.fecha_hora + make_interval(mins => coalesce(e.duracion_minutos, 90));
@@ -1444,6 +1455,30 @@ $$;
 
 
 ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1 from eventos e
+    where e.id = p_evento_id
+      and (
+        e.cancha_id = p_cancha_id
+        or exists (select 1 from evento_canchas ec where ec.evento_id = e.id and ec.cancha_id = p_cancha_id)
+        or (
+          e.pabellon_id is not null
+          and e.cancha_id is null
+          and not exists (select 1 from evento_canchas ec where ec.evento_id = e.id)
+          and exists (select 1 from canchas c where c.id = p_cancha_id and c.pabellon_id = e.pabellon_id)
+        )
+      )
+  );
+$$;
+
+
+ALTER FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equipo_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_duracion_minutos" integer, "p_horario_planificado_id" "uuid" DEFAULT NULL::"uuid", "p_excluir_sesion_id" "uuid" DEFAULT NULL::"uuid", "p_excluir_fusionados" boolean DEFAULT false) RETURNS TABLE("evento_id" "uuid", "sesion_id" "uuid", "horario_planificado_id" "uuid", "motivo" "text", "materializada" boolean)
@@ -2987,6 +3022,15 @@ CREATE TABLE IF NOT EXISTS "public"."escudos_clubes" (
 ALTER TABLE "public"."escudos_clubes" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."evento_canchas" (
+    "evento_id" "uuid" NOT NULL,
+    "cancha_id" "uuid" NOT NULL
+);
+
+
+ALTER TABLE "public"."evento_canchas" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "tipo" "text" DEFAULT 'entrenamiento'::"text" NOT NULL,
@@ -3521,6 +3565,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "resultado_manual" boolean DEFAULT false NOT NULL,
     "posicion_propia" integer,
     "posicion_rival" integer,
+    "canchas_manual" boolean DEFAULT false NOT NULL,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
@@ -4020,6 +4065,11 @@ ALTER TABLE ONLY "public"."escudos_clubes"
 
 
 
+ALTER TABLE ONLY "public"."evento_canchas"
+    ADD CONSTRAINT "evento_canchas_pkey" PRIMARY KEY ("evento_id", "cancha_id");
+
+
+
 ALTER TABLE ONLY "public"."eventos"
     ADD CONSTRAINT "eventos_horario_fecha_unica" UNIQUE ("horario_planificado_id", "fecha_hora");
 
@@ -4384,6 +4434,10 @@ CREATE INDEX "idx_equipos_club_id" ON "public"."equipos" USING "btree" ("club_id
 
 
 CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("temporada_id");
+
+
+
+CREATE INDEX "idx_evento_canchas_cancha_id" ON "public"."evento_canchas" USING "btree" ("cancha_id");
 
 
 
@@ -4792,6 +4846,16 @@ ALTER TABLE ONLY "public"."equipos"
 
 ALTER TABLE ONLY "public"."equipos"
     ADD CONSTRAINT "equipos_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."evento_canchas"
+    ADD CONSTRAINT "evento_canchas_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."evento_canchas"
+    ADD CONSTRAINT "evento_canchas_evento_id_fkey" FOREIGN KEY ("evento_id") REFERENCES "public"."eventos"("id") ON DELETE CASCADE;
 
 
 
@@ -5388,6 +5452,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."escud
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."evento_canchas" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."eventos" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5674,6 +5742,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."escudos_clubes" TO "authe
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."evento_canchas" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."eventos" TO "authenticated", "anon" USING (false);
 
 
@@ -5928,6 +6000,9 @@ ALTER TABLE "public"."equipos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."escudos_clubes" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."evento_canchas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."eventos" ENABLE ROW LEVEL SECURITY;
@@ -6193,6 +6268,12 @@ GRANT ALL ON FUNCTION "public"."cancelar_ocurrencia_horario"("p_horario_id" "uui
 
 
 
+REVOKE ALL ON FUNCTION "public"."canchas_ocupadas_evento"("p_evento_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."canchas_ocupadas_evento"("p_evento_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."canchas_ocupadas_evento"("p_evento_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."club_unico_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."club_unico_id"() TO "app_voleibol";
@@ -6274,6 +6355,12 @@ GRANT ALL ON FUNCTION "public"."es_admin"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") TO "app_voleibol";
 
 
 
@@ -6545,6 +6632,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipos" TO "app_voleibol";
 
 GRANT ALL ON TABLE "public"."escudos_clubes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."escudos_clubes" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."evento_canchas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."evento_canchas" TO "app_voleibol";
 
 
 

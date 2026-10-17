@@ -38,7 +38,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
        left join competiciones c on c.id = p.competicion_id
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
+       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
        left join usuarios asu on asu.id = p.entrenador_id
        left join personas asp on asp.id = asu.persona_id
        left join usuarios rlu on rlu.id = p.entrenador_real_id

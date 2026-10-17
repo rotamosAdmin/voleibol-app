@@ -6,9 +6,9 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
-import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
+import SelectorOcupacionPartido from './SelectorOcupacionPartido'
 import BloqueResultadoManual from './BloqueResultadoManual'
-import { usePabellonCancha } from '@/lib/pabellonCancha'
+import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
 import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
@@ -63,7 +63,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
   const [fecha, setFecha] = useState(inicial.fecha)
   const [hora, setHora] = useState(inicial.hora)
   const [esLocal, setEsLocal] = useState(partido.esLocal)
-  const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, partido.canchaId ?? undefined)
+  const seleccionOcupacion = useOcupacionPartido(pabellones, partido.ocupacion)
   const [lugar, setLugar] = useState(partido.lugar ?? '')
   const [direccion, setDireccion] = useState(partido.direccion ?? '')
   const [jornada, setJornada] = useState(partido.jornada ?? '')
@@ -91,8 +91,9 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
       setError('Completa equipo, rival, fecha y hora.')
       return
     }
-    if (esLocal && !canchaId) {
-      setError('Selecciona la cancha donde se juega.')
+    const ocupacion = esLocal ? seleccionOcupacion.ocupacion() : null
+    if (esLocal && !ocupacion) {
+      setError(seleccionOcupacion.pabellonId ? 'Selecciona al menos una cancha.' : 'Selecciona el pabellón donde se juega.')
       return
     }
     if (!esLocal && !lugar.trim()) {
@@ -108,7 +109,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
     // horario no sabe que esta fila es la que se está editando).
     if (esLocal) {
       const resultadoConflicto = await acciones.comprobarConflicto(
-        canchaId,
+        seleccionOcupacion.canchasAComprobar(),
         construirFechaHora(fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
         equipoId
@@ -144,7 +145,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
       rival: rival.trim(),
       fechaHoraISO: construirFechaHora(fecha, hora),
       esLocal,
-      canchaId: esLocal ? canchaId : null,
+      ocupacion,
       lugar: esLocal ? null : lugar.trim(),
       direccion: esLocal ? null : direccion.trim() || null,
       jornada: jornada.trim() || null,
@@ -278,14 +279,15 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
           </FormField>
 
           {esLocal ? (
-            <SelectorPabellonCancha
+            <SelectorOcupacionPartido
               pabellones={pabellones}
-              pabellonId={pabellonId}
-              canchaId={canchaId}
-              onChangePabellon={cambiarPabellon}
-              onChangeCancha={setCanchaId}
+              pabellonId={seleccionOcupacion.pabellonId}
+              modo={seleccionOcupacion.modo}
+              canchaIds={seleccionOcupacion.canchaIds}
+              onChangePabellon={seleccionOcupacion.cambiarPabellon}
+              onChangeModo={seleccionOcupacion.setModo}
+              onAlternarCancha={seleccionOcupacion.alternarCancha}
               idPrefix="editar-partido-"
-              disposicion="en-fila"
             />
           ) : (
             <>

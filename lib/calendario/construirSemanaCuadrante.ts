@@ -148,10 +148,23 @@ export type FilaPartidoCuadrante = {
   cancha_nombre: string | null
   pabellon_id: string | null
   pabellon_nombre: string | null
+  /** Feature #841: canchas que ocupa el partido (`canchas_ocupadas_evento()`); vacío si no ocupa ninguna. */
+  canchas_ocupadas: string[]
 }
 
 /** Cancha embebida en las entradas puntuales y de partido de los cuadrantes. */
-export type CanchaCuadrante = { id: string | null; nombre: string | null; pabellones: { id: string | null; nombre: string | null } }
+export type CanchaCuadrante = {
+  id: string | null
+  nombre: string | null
+  pabellones: { id: string | null; nombre: string | null }
+  /** Feature #841: solo en los partidos — todas las canchas que ocupa (el pabellón entero, varias o una). */
+  ocupadas?: string[]
+}
+
+/** El filtro por cancha de los cuadrantes: un partido se muestra si ocupa esa cancha, aunque ocupe otras. */
+export function ocupaCancha(cancha: CanchaCuadrante | null | undefined, canchaId: string): boolean {
+  return cancha?.ocupadas ? cancha.ocupadas.includes(canchaId) : cancha?.id === canchaId
+}
 
 export const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 

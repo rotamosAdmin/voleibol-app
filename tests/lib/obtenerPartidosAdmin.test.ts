@@ -194,7 +194,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const { partidos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
     expect(partidos.find((p) => p.id === partidoId)!.edicion).toEqual({
       entrenadorAsignadoId: idPrincipal,
-      canchaId: null,
+      ocupacion: null,
       competicionLibre: 'Copa de prueba',
       // Feature #799: sin competición enlazada, sin número de sets.
       setsPorPartido: null,

@@ -26,7 +26,6 @@ async function completarFormularioLocalValido(usuario: ReturnType<typeof userEve
   fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
   fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
   await usuario.selectOptions(screen.getByLabelText('Pabellón'), PABELLON.id)
-  await usuario.selectOptions(screen.getByLabelText('Cancha'), 'cancha-1')
 }
 
 describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
@@ -53,7 +52,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
     expect(comprobarConflictoHorarioPartido).not.toHaveBeenCalled()
     expect(crearPartido).toHaveBeenCalledWith(
-      expect.objectContaining({ esLocal: false, lugar: 'Pabellón del rival', direccion: null, canchaId: null })
+      expect.objectContaining({ esLocal: false, lugar: 'Pabellón del rival', direccion: null, ocupacion: null })
     )
   })
 
@@ -90,7 +89,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
 
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
     expect(comprobarConflictoHorarioPartido).toHaveBeenCalledWith(
-      'cancha-1',
+      ['cancha-1'],
       construirFechaHora('2099-06-15', '18:00'),
       DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
       EQUIPO.id
@@ -116,6 +115,50 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 18:00'))
     expect(crearPartido).toHaveBeenCalled()
+  })
+
+  it('feature #841: por defecto ocupa el pabellón completo y se comprueba cada una de sus canchas', async () => {
+    const usuario = userEvent.setup()
+    const onCreado = vi.fn()
+    const dosCanchas = { id: 'pab-2', nombre: 'Municipal', canchas: [{ id: 'c-1', nombre: 'Cancha 1' }, { id: 'c-2', nombre: 'Cancha 2' }] }
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[dosCanchas]} onCreado={onCreado} />)
+    fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
+    await usuario.selectOptions(screen.getByLabelText('Pabellón'), 'pab-2')
+
+    vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(comprobarConflictoHorarioPartido).toHaveBeenCalledWith(['c-1', 'c-2'], expect.any(String), DURACION_PARTIDO_MINUTOS_POR_DEFECTO, EQUIPO.id)
+    expect(crearPartido).toHaveBeenCalledWith(expect.objectContaining({ ocupacion: { pabellonId: 'pab-2', canchaIds: null } }))
+  })
+
+  it('feature #841: «Solo algunas canchas» pide marcar al menos una y guarda solo las marcadas', async () => {
+    const usuario = userEvent.setup()
+    const onCreado = vi.fn()
+    const dosCanchas = { id: 'pab-2', nombre: 'Municipal', canchas: [{ id: 'c-1', nombre: 'Cancha 1' }, { id: 'c-2', nombre: 'Cancha 2' }] }
+    render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[dosCanchas]} onCreado={onCreado} />)
+    fireEvent.change(screen.getByLabelText('Rival'), { target: { value: 'Club Rival' } })
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2099-06-15' } })
+    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '18:00' } })
+    await usuario.selectOptions(screen.getByLabelText('Pabellón'), 'pab-2')
+    await usuario.selectOptions(screen.getByLabelText('Ocupa'), 'algunas')
+
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+    expect(await screen.findByText('Selecciona al menos una cancha.')).toBeInTheDocument()
+    expect(crearPartido).not.toHaveBeenCalled()
+
+    vi.mocked(comprobarConflictoHorarioPartido).mockResolvedValue({ ok: true, conflictos: [] })
+    vi.mocked(crearPartido).mockResolvedValue({ ok: true })
+    await usuario.click(screen.getByLabelText('Cancha 2'))
+    await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
+
+    await waitFor(() => expect(onCreado).toHaveBeenCalled())
+    expect(comprobarConflictoHorarioPartido).toHaveBeenCalledWith(['c-2'], expect.any(String), DURACION_PARTIDO_MINUTOS_POR_DEFECTO, EQUIPO.id)
+    expect(crearPartido).toHaveBeenCalledWith(expect.objectContaining({ ocupacion: { pabellonId: 'pab-2', canchaIds: ['c-2'] } }))
   })
 
   it('partido local con conflicto y se cancela: no crea nada', async () => {

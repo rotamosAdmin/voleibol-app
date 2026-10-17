@@ -71,7 +71,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = ca.pabellon_id
+       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
        where e.fecha_hora >= now() and p.estado <> 'cancelado'
        order by e.fecha_hora asc
        limit 2`

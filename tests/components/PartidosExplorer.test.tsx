@@ -601,9 +601,9 @@ describe('PartidosExplorer', () => {
   })
 
   describe('Gestionar partido (feature #755)', () => {
-    const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: 'Liga local', setsPorPartido: 5 }
+    const EDICION = { entrenadorAsignadoId: 'ent-ana', ocupacion: { pabellonId: 'pab-1', canchaIds: null }, competicionLibre: 'Liga local', setsPorPartido: 5 }
     const CADETE_EDITABLE = partido({ edicion: EDICION })
-    const FINALIZADO_EDITABLE = { ...ALEVIN_FINALIZADO, edicion: { ...EDICION, canchaId: null } }
+    const FINALIZADO_EDITABLE = { ...ALEVIN_FINALIZADO, edicion: { ...EDICION, ocupacion: null } }
     const GESTION = {
       acciones: {
         crear: vi.fn(),
@@ -636,7 +636,7 @@ describe('PartidosExplorer', () => {
       expect(within(modal).getByLabelText('Rival')).toHaveValue('Leganés')
       expect(within(modal).getByLabelText('Competición')).toHaveValue('Liga local')
       expect(within(modal).getByLabelText('Entrenador')).toHaveValue('ent-ana')
-      expect(within(modal).getByLabelText('Cancha')).toHaveValue('cancha-1')
+      expect(within(modal).getByLabelText('Pabellón')).toHaveValue('pab-1')
       // El detalle se cierra al abrir la gestión: un solo modal.
       expect(screen.queryByText('Información del partido')).not.toBeInTheDocument()
     })
@@ -721,7 +721,7 @@ describe('PartidosExplorer', () => {
     })
 
     describe('bloque «Resultado» de «Gestionar partido»', () => {
-      const EDICION = { entrenadorAsignadoId: 'ent-ana', canchaId: 'cancha-1', competicionLibre: null, setsPorPartido: 5 }
+      const EDICION = { entrenadorAsignadoId: 'ent-ana', ocupacion: { pabellonId: 'pab-1', canchaIds: null }, competicionLibre: null, setsPorPartido: 5 }
       const guardarResultado = vi.fn()
       const quitarResultado = vi.fn()
       const GESTION = {

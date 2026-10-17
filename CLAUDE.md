@@ -472,6 +472,12 @@ Y, desde la feature #843 (listado de pabellones con indicadores de atención):
 fondo oscurecido), `FilterBar` (`fin`), `DataTable` (`unidades`), `KpiCard`
 (`resaltada`), `StatusBadge` (`punto`) y `FormField` (`tonoEtiqueta`).
 
+Y, desde la feature #841 (los partidos en pabellones del club ocupan
+cancha): `SelectorOcupacionPartido` (`components/partidos/`, pabellón +
+«Pabellón completo»/«Solo algunas canchas» de un partido local; sustituye a
+`SelectorPabellonCancha` en `FormularioPartido` y `ModalPartido`); sin
+componentes genéricos nuevos.
+
 Y, como seguimiento de la #851 (fin del alta de un deportista):
 `ModalAltaCompletada` (`app/admin/personas/`) — «Alta completada» con
 usuario y/o email y, sin email, la contraseña temporal

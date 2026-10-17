@@ -5,6 +5,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
+import { guardarOcupacionEvento, guardarOcupacionManual, type OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import { primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
 import {
   guardarOrganizadoresDeTemporada,
@@ -26,7 +27,8 @@ export type DatosPartido = {
   rival: string
   fechaHoraISO: string
   esLocal: boolean
-  canchaId: string | null
+  /** Feature #841: pabellón completo o algunas canchas; `null` si es de visitante. */
+  ocupacion: OcupacionPartido | null
   lugar: string | null
   direccion: string | null
   jornada: string | null
@@ -38,7 +40,8 @@ function validarDatosPartido(datos: DatosPartido): string | null {
   if (!datos.equipoId) return 'Selecciona el equipo.'
   if (!datos.rival.trim()) return 'Indica el rival.'
   if (!datos.fechaHoraISO) return 'Indica la fecha y hora del partido.'
-  if (datos.esLocal && !datos.canchaId) return 'Selecciona la cancha donde se juega.'
+  if (datos.esLocal && !datos.ocupacion?.pabellonId) return 'Selecciona el pabellón donde se juega.'
+  if (datos.esLocal && datos.ocupacion?.canchaIds?.length === 0) return 'Selecciona al menos una cancha.'
   if (!datos.esLocal && !datos.lugar?.trim()) return 'Indica el lugar donde se juega.'
   return null
 }
@@ -57,7 +60,7 @@ export type ConflictoHorarioPartido = { sesion_id: string | null; equipo_nombre:
  * pueda descartar el propio partido de sus resultados.
  */
 export async function comprobarConflictoHorarioPartido(
-  canchaId: string,
+  canchaIds: string[],
   fechaHoraISO: string,
   duracionMinutos: number,
   equipoId: string
@@ -69,11 +72,23 @@ export async function comprobarConflictoHorarioPartido(
     const conflictos = await conTransaccion(async (client) => {
       // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-      const { rows } = await client.query<ConflictoHorarioPartido>(
-        'select sesion_id, equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
-        [canchaId, fechaHoraISO, duracionMinutos, equipoId]
-      )
-      return rows
+      // Feature #841: un partido puede ocupar varias canchas (o el pabellón
+      // entero): se comprueba cada una y se descartan los avisos repetidos.
+      const vistos = new Set<string>()
+      const conflictos: ConflictoHorarioPartido[] = []
+      for (const canchaId of canchaIds) {
+        const { rows } = await client.query<ConflictoHorarioPartido>(
+          'select sesion_id, equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
+          [canchaId, fechaHoraISO, duracionMinutos, equipoId]
+        )
+        for (const fila of rows) {
+          const clave = [fila.sesion_id, fila.equipo_nombre, fila.hora_texto, fila.motivo].join('|')
+          if (vistos.has(clave)) continue
+          vistos.add(clave)
+          conflictos.push(fila)
+        }
+      }
+      return conflictos
     }, usuarioId)
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
@@ -308,16 +323,16 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
       if (errorTemporada) throw new Error(errorTemporada)
 
       const { rows: eventoRows } = await client.query<{ id: string }>(
-        `insert into eventos (tipo, equipo_id, cancha_id, fecha_hora, estado)
-         values ('partido', $1, $2, $3, 'pendiente')
+        `insert into eventos (tipo, equipo_id, fecha_hora, estado)
+         values ('partido', $1, $2, 'pendiente')
          returning id`,
-        [datos.equipoId, datos.esLocal ? datos.canchaId : null, datos.fechaHoraISO]
+        [datos.equipoId, datos.fechaHoraISO]
       )
       const eventoId = eventoRows[0].id
 
       await client.query(
-        `insert into partidos (evento_id, rival, entrenador_id, es_local, lugar, direccion, jornada, competicion)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        `insert into partidos (evento_id, rival, entrenador_id, es_local, lugar, direccion, jornada, competicion, canchas_manual)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           eventoId,
           datos.rival.trim(),
@@ -327,8 +342,10 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
           datos.esLocal ? null : datos.direccion?.trim() || null,
           datos.jornada?.trim() || null,
           datos.competicion?.trim() || null,
+          datos.esLocal,
         ]
       )
+      await guardarOcupacionEvento(client, eventoId, datos.esLocal ? datos.ocupacion : null)
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
       // de entrenador; aquí solo se recogen para avisar por email.
       return conflictosPartidoDeEstaTransaccion(client)
@@ -369,12 +386,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
         (await errorTemporadaCerrada(client, equipoActualId)) ?? (await errorTemporadaCerrada(client, datos.equipoId))
       if (errorTemporada) throw new Error(errorTemporada)
 
-      await client.query('update eventos set equipo_id = $1, cancha_id = $2, fecha_hora = $3 where id = $4', [
-        datos.equipoId,
-        datos.esLocal ? datos.canchaId : null,
-        datos.fechaHoraISO,
-        eventoId,
-      ])
+      await client.query('update eventos set equipo_id = $1, fecha_hora = $2 where id = $3', [datos.equipoId, datos.fechaHoraISO, eventoId])
 
       await client.query(
         `update partidos
@@ -391,6 +403,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
           partidoId,
         ]
       )
+      await guardarOcupacionManual(client, partidoId, eventoId, datos.esLocal ? datos.ocupacion : null)
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
       // de entrenador; aquí solo se recogen para avisar por email.
       return conflictosPartidoDeEstaTransaccion(client)
