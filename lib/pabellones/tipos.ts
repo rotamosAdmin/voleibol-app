@@ -28,3 +28,11 @@ export function validarDescripcionPabellon(descripcion: string | null | undefine
   }
   return { ok: true, valor: limpia || null }
 }
+
+export const ERROR_NOMBRE_PABELLON = 'El nombre no puede quedar vacío.'
+
+/** Feature #844: nombre limpio o el motivo por el que no vale (lo comparten el panel y las Server Actions). */
+export function validarNombrePabellon(nombre: string | null | undefined): { ok: true; valor: string } | { ok: false; error: string } {
+  const limpio = (nombre ?? '').trim()
+  return limpio ? { ok: true, valor: limpio } : { ok: false, error: ERROR_NOMBRE_PABELLON }
+}

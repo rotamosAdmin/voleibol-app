@@ -9,7 +9,7 @@ import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/c
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
-import { esTipoPabellon, validarDescripcionPabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
+import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 /** `enlace` (feature #751): temporada activa en la que completar los datos del club del proveedor, si faltan. */
@@ -73,6 +73,8 @@ export async function crearPabellon(
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
+  const nombreValido = validarNombrePabellon(nombre)
+  if (!nombreValido.ok) return nombreValido
   const direccionLimpia = direccion.trim() || null
   if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
   if (!esTipoPabellon(tipo)) return { ok: false, error: 'El tipo de instalación no es válido.' }
@@ -86,7 +88,7 @@ export async function crearPabellon(
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
         `insert into pabellones (nombre, direccion, club_id, sede_partidos, proveedor_direccion_id, pabellon_externo_id, tipo, descripcion)
          values ($1, $2, club_unico_id(), $3, $4, $5, $6, $7) returning id`,
-        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor]
+        [nombreValido.valor, direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor]
       )
       const pabellonId = pabellonCreado[0].id
 
@@ -119,6 +121,8 @@ export async function actualizarPabellon(
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
+  const nombreValido = validarNombrePabellon(nombre)
+  if (!nombreValido.ok) return nombreValido
   const direccionLimpia = direccion.trim() || null
   if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
   if (!esTipoPabellon(tipo)) return { ok: false, error: 'El tipo de instalación no es válido.' }
@@ -134,7 +138,7 @@ export async function actualizarPabellon(
             set nombre = $1, direccion = $2, sede_partidos = $3, proveedor_direccion_id = $4, pabellon_externo_id = $5,
                 tipo = $6, descripcion = $7
           where id = $8`,
-        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor, id]
+        [nombreValido.valor, direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor, id]
       )
       return true
     }, usuarioId)

@@ -85,6 +85,18 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     expect(borrado).toEqual({ ok: true })
   })
 
+  it('rechaza un nombre vacío al crear y al editar, sin tocar la base (feature #844)', async () => {
+    const { id, nombre } = await crearPabellonDePrueba()
+
+    const creado = await accionComo('admin', () => crearPabellon('   ', 'Calle Falsa 123', []))
+    expect(creado).toEqual({ ok: false, error: 'El nombre no puede quedar vacío.' })
+
+    const editado = await accionComo('admin', () => actualizarPabellon(id, '', 'Calle Nueva 456'))
+    expect(editado).toEqual({ ok: false, error: 'El nombre no puede quedar vacío.' })
+    const { data } = await admin.from('pabellones').select('nombre').eq('id', id).single()
+    expect(data?.nombre).toBe(nombre)
+  })
+
   it('un entrenador (no admin) NO puede crear, editar ni borrar un pabellón', async () => {
     const { id: pabellonId, nombre } = await crearPabellonDePrueba()
 
