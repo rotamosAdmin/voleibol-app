@@ -464,6 +464,14 @@ Y, desde la feature #851 (clubs participantes de la liga):
 y las props `accion` y `mensajeHecho` de `ModalQuitarLiga` («Borrar» clubs,
 partidos y ligas); sin componentes genéricos nuevos.
 
+Y, desde la feature #843 (listado de pabellones con indicadores de atención):
+`PabellonesExplorer` (`app/admin/pabellones/`) — `PageHeader` + `FilterBar` +
+`KpiCard` + `DataTable`, con `PanelPabellon` (alta y edición) y `MenuFilaPabellon`
+(⋮ de cada fila); sin componentes genéricos nuevos: ampliaciones por props de
+`Modal` (`posicion="lateral"` y `pie`: panel derecho fijo bajo la cabecera, sin
+fondo oscurecido), `FilterBar` (`fin`), `DataTable` (`unidades`), `KpiCard`
+(`resaltada`), `StatusBadge` (`punto`) y `FormField` (`tonoEtiqueta`).
+
 Y, como seguimiento de la #851 (fin del alta de un deportista):
 `ModalAltaCompletada` (`app/admin/personas/`) — «Alta completada» con
 usuario y/o email y, sin email, la contraseña temporal

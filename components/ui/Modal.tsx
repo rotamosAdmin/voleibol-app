@@ -17,7 +17,7 @@ type ModalProps = {
    * la cabecera verde de la app (`AppHeader`, 72 px), a todo el ancho, con
    * asa y sin oscurecer el fondo; ignora `ancho`.
    */
-  posicion?: 'centro' | 'superior'
+  posicion?: 'centro' | 'superior' | 'lateral'
   /** Feature #741: sustituye al rótulo de `titulo` (que sigue dando el nombre accesible del diálogo). */
   cabecera?: ReactNode
   /**
@@ -27,6 +27,17 @@ type ModalProps = {
    * derecha de su primera fila (`pr-8`).
    */
   conCerrar?: boolean
+  /**
+   * Feature #843 (Pabellones y canchas, mockup
+   * `public/Mocks/venues/gestionPabellones_Desktop.png`): con
+   * `posicion="lateral"` — panel fijo a la derecha, bajo la cabecera verde,
+   * de alto completo (a todo el ancho en móvil) y SIN fondo oscurecido: el
+   * listado de detrás sigue visible y usable, así que no cierra al pulsar
+   * fuera (sí con Escape o la `X` que ponga quien lo use en su `cabecera`).
+   * `cabecera` queda fija arriba, `children` hace scroll y `pie` (acciones)
+   * queda fijo abajo. Ignora `ancho` y `conCerrar`.
+   */
+  pie?: ReactNode
 }
 
 /**
@@ -60,7 +71,7 @@ const ANCHO_CLASE: Record<NonNullable<ModalProps['ancho']>, string> = {
  * y heredaba la opacidad. Los eventos de React siguen subiendo por el árbol
  * de componentes, de ahí los `stopPropagation`.
  */
-export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posicion = 'centro', cabecera, conCerrar = false }: ModalProps) {
+export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posicion = 'centro', cabecera, conCerrar = false, pie }: ModalProps) {
   // Techdebt #760: useLayoutEffect, no useEffect — se ejecuta en el mismo
   // commit que inserta el diálogo, así que no hay ningún momento en que se
   // vea el diálogo sin que Escape lo cierre. Con useEffect, si se abría por
@@ -92,6 +103,24 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
   if (!enCliente) return null
 
   const superior = posicion === 'superior'
+
+  if (posicion === 'lateral') {
+    return createPortal(
+      <div
+        role="dialog"
+        aria-label={titulo}
+        className="fixed bottom-0 right-0 top-[72px] z-40 flex w-full flex-col border-l border-line bg-surface md:max-w-[396px]"
+      >
+        {cabecera ??
+          (titulo && (
+            <h2 className="border-b border-line px-4 py-3 font-display text-sm font-bold uppercase tracking-wide text-ink">{titulo}</h2>
+          ))}
+        <div className="flex-1 overflow-y-auto p-4">{children}</div>
+        {pie && <div className="border-t border-line bg-surface p-4">{pie}</div>}
+      </div>,
+      document.body,
+    )
+  }
 
   return createPortal(
     <div

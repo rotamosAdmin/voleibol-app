@@ -19,6 +19,11 @@ type FilterBarProps = {
    * línea, se reparte en varias. Sin él, la barra queda como siempre.
    */
   inicio?: ReactNode
+  /**
+   * Feature #843 (Pabellones y canchas): acción de la misma barra, a la
+   * derecha de los filtros (el botón «Nuevo pabellón» del mockup).
+   */
+  fin?: ReactNode
 }
 
 /**
@@ -65,7 +70,7 @@ export function CampoFilterBar({
   )
 }
 
-export default function FilterBar({ filtros, valores, onCambiar, resultados, inicio }: FilterBarProps) {
+export default function FilterBar({ filtros, valores, onCambiar, resultados, inicio, fin }: FilterBarProps) {
   const selects = (
     <div className="flex flex-wrap gap-4">
       {filtros.map((filtro) => (
@@ -104,6 +109,7 @@ export default function FilterBar({ filtros, valores, onCambiar, resultados, ini
           {contador}
         </>
       )}
+      {fin}
     </div>
   )
 }

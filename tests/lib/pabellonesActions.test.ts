@@ -64,7 +64,7 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
         { nombre: 'Pista 2', balonesV4000: 0, balonesV5000: 3 },
       ])
     )
-    expect(creado).toEqual({ ok: true })
+    expect(creado).toMatchObject({ ok: true })
 
     const { data: fila } = await admin
       .from('pabellones')
@@ -167,7 +167,7 @@ describe('crearPabellon / actualizarPabellon — sede_partidos', () => {
     const creado = await accionComo('admin', () =>
       crearPabellon(nombre, 'Ferial, S/N', [], true, proveedorId, '325')
     )
-    expect(creado).toEqual({ ok: true })
+    expect(creado).toMatchObject({ ok: true })
 
     const { data: fila } = await admin
       .from('pabellones')

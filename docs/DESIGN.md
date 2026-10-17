@@ -288,6 +288,13 @@ móvil apenas queda fondo que pulsar. Quien lo usa deja `pr-8` en su primera
 fila. Primer uso: los detalles de partido (`DetallePartidoJugadoModal` y
 `DetalleProximoPartidoModal`, en móvil y escritorio); la `X` pasa por el
 mismo cierre que Escape o el fondo (con el aviso de respuesta sin guardar).
+Prop `posicion="lateral"` y `pie` (feature #843, mockup
+`public/Mocks/venues/gestionPabellones_Desktop.png`): panel fijo a la derecha
+(396 px en desktop/tablet, a todo el ancho en móvil), bajo la cabecera verde, de
+alto completo, borde izquierdo de 1 px, sin sombra y SIN fondo oscurecido: el
+listado de detrás sigue visible y usable, así que no cierra al pulsar fuera (sí
+con Escape o la `X` de su `cabecera`). `cabecera` fija arriba, contenido con su
+propio scroll y `pie` (acciones) fijo abajo. Primer uso: «Editar pabellón».
 Prop `ancho="xl"` (`max-w-3xl`, feature #742): la clasificación expandida
 de «Ver completa». Prop `ancho="2xl"` (`max-w-5xl`, feature #814): la
 modal de patrocinadores de la cabecera en tres columnas. Con un modal abierto sobre otro (la leyenda de la
@@ -1065,6 +1072,36 @@ con `Handshake`.
   `*`, opcionales con «(opcional)». Guarda al momento («Guardar»).
 * Mensaje de guardado (`text-success`) o error (`text-danger`) bajo la
   cabecera; cada acción actúa al momento, sin «Guardar cambios» de pestaña.
+
+## Pabellones y canchas (feature #843)
+
+Mockup contractual `public/Mocks/venues/gestionPabellones_Desktop.png` (móvil:
+`gestionPabellones_Mobile.png`). Título «Pabellones y canchas» en Inter negrita
+sin mayúsculas (`PageHeader tipografiaTitulo="texto"`, como pide el mockup) con
+icono `MapPin` verde a la izquierda y subtítulo. Una barra (`FilterBar`) con
+buscador, Estado, Tipo y «Nuevo pabellón» (`PrimaryButton` verde); debajo, una
+caja blanca con cuatro `KpiCard` (la de «Requieren atención» con `resaltada`:
+fondo y borde rojos suaves) y la tabla (`DataTable cabecera="texto"`,
+`unidades="pabellones"`): miniatura redondeada de 56 px, tipo con `Building2`,
+dirección con `MapPin`, estado con `StatusBadge punto` y, si hay faltantes de
+balones, `TriangleAlert` + «N cancha(s)»; acciones con lápiz (`Pencil`) y menú
+`MoreVertical`.
+
+Panel «Editar pabellón» (`PanelPabellon`, `Modal posicion="lateral"`): cabecera
+con `SquarePen` y `X` en verde; alerta roja «Este pabellón requiere atención»
+con «Ver detalles» (cancha y tipo de balón afectados); imagen de 120 px de alto con
+«Cambiar imagen» superpuesto; rótulos de campo en verde seminegrita
+(`FormField tonoEtiqueta="club"`); «Canchas del pabellón (n)» con «Añadir cancha» y
+una fila por cancha (icono `LayoutGrid`, estado «Correcto» / «Necesita revisión» /
+«Cerrada» / «Sin comprobar», `ChevronRight`); «Eliminar» (`Trash2`, contorno
+rojo) y «Guardar cambios» (`Save`, verde) fijos al pie. Los estados siempre
+tienen texto o icono además del color.
+
+Del mockup no se reproducen las notificaciones ni el sello «Patrocinadores» de la
+cabecera (son de `AppHeader`, ya resuelto), ni el segundo renglón de la dirección
+(«Collado Villalba (Madrid)»): la dirección es un único campo de texto. En móvil
+el detalle es el mismo panel, a pantalla completa bajo la cabecera, no una página
+aparte; la gestión de balones del mockup móvil es el `FilaCancha` existente.
 
 ## Interruptor (feature #812)
 

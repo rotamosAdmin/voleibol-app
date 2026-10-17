@@ -3467,8 +3467,13 @@ CREATE TABLE IF NOT EXISTS "public"."pabellones" (
     "sede_partidos" boolean DEFAULT false NOT NULL,
     "proveedor_direccion_id" "uuid",
     "pabellon_externo_id" "text",
+    "tipo" "text" DEFAULT 'pabellon'::"text" NOT NULL,
+    "descripcion" "text",
+    "imagen_url" "text",
+    CONSTRAINT "pabellones_descripcion_longitud" CHECK ((("descripcion" IS NULL) OR ("char_length"("descripcion") <= 500))),
     CONSTRAINT "pabellones_disponible_sin_cierre" CHECK (((("disponible" = true) AND ("cierre_fecha_fin" IS NULL) AND ("cerrado_en" IS NULL) AND ("cerrado_por" IS NULL)) OR ("disponible" = false))),
-    CONSTRAINT "pabellones_sede_partidos_requiere_direccion" CHECK ((("sede_partidos" = false) OR ("direccion" IS NOT NULL)))
+    CONSTRAINT "pabellones_sede_partidos_requiere_direccion" CHECK ((("sede_partidos" = false) OR ("direccion" IS NOT NULL))),
+    CONSTRAINT "pabellones_tipo_valido" CHECK (("tipo" = ANY (ARRAY['pabellon'::"text", 'exterior'::"text"])))
 );
 
 

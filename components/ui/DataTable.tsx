@@ -67,6 +67,14 @@ type DataTableProps<T> = {
    * como el mockup).
    */
   cabecera?: 'mayusculas' | 'texto'
+  /**
+   * Feature #843 (Pabellones y canchas, mockup
+   * `gestionPabellones_Desktop.png`): nombre en plural de lo que lista
+   * («pabellones»). Con él, el pie muestra siempre «Mostrando 1 - 7 de 7
+   * pabellones» (los botones de página solo si hay más de una); sin él, el
+   * pie sigue siendo «Página x de y» y solo aparece con más de una página.
+   */
+  unidades?: string
 }
 
 const CLASE_CABECERA = {
@@ -119,6 +127,7 @@ export default function DataTable<T>({
   seleccion,
   ordenExterno,
   cabecera = 'mayusculas',
+  unidades,
 }: DataTableProps<T>) {
   const router = useRouter()
   const [ordenInterno, setOrdenInterno] = useState<DataTableOrden | null>(null)
@@ -290,11 +299,14 @@ export default function DataTable<T>({
         </div>
       )}
 
-      {totalPaginas > 1 && (
+      {(totalPaginas > 1 || unidades) && (
         <div className="flex items-center justify-between border-t border-line px-4 py-3">
           <p className="text-sm font-body text-text-secondary">
-            Página {paginaActual + 1} de {totalPaginas}
+            {unidades
+              ? `Mostrando ${paginaActual * pageSize + 1} - ${paginaActual * pageSize + filasPagina.length} de ${filasOrdenadas.length} ${unidades}`
+              : `Página ${paginaActual + 1} de ${totalPaginas}`}
           </p>
+          {totalPaginas > 1 && (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -315,6 +327,7 @@ export default function DataTable<T>({
               <ChevronRightIcon size={16} />
             </button>
           </div>
+          )}
         </div>
       )}
     </div>

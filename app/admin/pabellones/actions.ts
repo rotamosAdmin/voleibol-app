@@ -8,6 +8,8 @@ import { nombreDia } from '@/lib/diasSemana'
 import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
+import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
+import { esTipoPabellon, validarDescripcionPabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 /** `enlace` (feature #751): temporada activa en la que completar los datos del club del proveedor, si faltan. */
@@ -51,28 +53,40 @@ function construirResumenAfectados(filas: FilaAfectado[]): string {
   return `Equipos afectados (${equipos.length}): ${equipos.join(', ')}.\n${lineas.join('\n')}`
 }
 
+/** `id` (feature #843): el del pabellón creado, para subirle la imagen elegida en el alta. */
+export type ResultadoCrearPabellon = { ok: true; id: string } | { ok: false; error: string }
+
+/**
+ * Feature #843: `tipo` y `descripcion` van al final y son opcionales, así
+ * que quien no los pasa crea un 'pabellon' sin descripción, como siempre.
+ */
 export async function crearPabellon(
   nombre: string,
   direccion: string,
   canchas: CanchaNueva[],
   sedePartidos: boolean = false,
   proveedorDireccionId: string | null = null,
-  pabellonExternoId: string | null = null
-): Promise<ResultadoPabellones> {
+  pabellonExternoId: string | null = null,
+  tipo: TipoPabellon = 'pabellon',
+  descripcion: string | null = null
+): Promise<ResultadoCrearPabellon> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   const direccionLimpia = direccion.trim() || null
   if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
+  if (!esTipoPabellon(tipo)) return { ok: false, error: 'El tipo de instalación no es válido.' }
+  const descripcionValida = validarDescripcionPabellon(descripcion)
+  if (!descripcionValida.ok) return descripcionValida
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+    const pabellonId = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
 
       const { rows: pabellonCreado } = await client.query<{ id: string }>(
-        `insert into pabellones (nombre, direccion, club_id, sede_partidos, proveedor_direccion_id, pabellon_externo_id)
-         values ($1, $2, club_unico_id(), $3, $4, $5) returning id`,
-        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId]
+        `insert into pabellones (nombre, direccion, club_id, sede_partidos, proveedor_direccion_id, pabellon_externo_id, tipo, descripcion)
+         values ($1, $2, club_unico_id(), $3, $4, $5, $6, $7) returning id`,
+        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor]
       )
       const pabellonId = pabellonCreado[0].id
 
@@ -82,11 +96,11 @@ export async function crearPabellon(
           [pabellonId, cancha.nombre, cancha.balonesV4000, cancha.balonesV5000]
         )
       }
-      return true
+      return pabellonId
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
+    if (!pabellonId) return { ok: false, error: ERROR_NO_ADMIN }
+    return { ok: true, id: pabellonId }
   } catch (error) {
     return { ok: false, error: 'No se ha podido crear el pabellón: ' + (error as Error).message }
   }
@@ -98,13 +112,18 @@ export async function actualizarPabellon(
   direccion: string,
   sedePartidos: boolean = false,
   proveedorDireccionId: string | null = null,
-  pabellonExternoId: string | null = null
+  pabellonExternoId: string | null = null,
+  tipo: TipoPabellon = 'pabellon',
+  descripcion: string | null = null
 ): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   const direccionLimpia = direccion.trim() || null
   if (sedePartidos && !direccionLimpia) return { ok: false, error: ERROR_SEDE_PARTIDOS_SIN_DIRECCION }
+  if (!esTipoPabellon(tipo)) return { ok: false, error: 'El tipo de instalación no es válido.' }
+  const descripcionValida = validarDescripcionPabellon(descripcion)
+  if (!descripcionValida.ok) return descripcionValida
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -112,9 +131,10 @@ export async function actualizarPabellon(
 
       await client.query(
         `update pabellones
-            set nombre = $1, direccion = $2, sede_partidos = $3, proveedor_direccion_id = $4, pabellon_externo_id = $5
-          where id = $6`,
-        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, id]
+            set nombre = $1, direccion = $2, sede_partidos = $3, proveedor_direccion_id = $4, pabellon_externo_id = $5,
+                tipo = $6, descripcion = $7
+          where id = $8`,
+        [nombre.trim(), direccionLimpia, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcionValida.valor, id]
       )
       return true
     }, usuarioId)
@@ -123,6 +143,46 @@ export async function actualizarPabellon(
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Feature #843: pone, cambia o quita (`formData` sin archivo) la imagen de un
+ * pabellón. Mismo orden que el escudo de un club de liga: permiso → validar
+ * y subir al bucket `club` → escribir la URL → borrar la imagen anterior
+ * (solo con la escritura ya confirmada).
+ */
+export async function cambiarImagenPabellon(id: string, formData: FormData): Promise<ResultadoPabellones> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  const archivo = formData.get('imagen')
+  let nuevaUrl: string | null = null
+  if (archivo instanceof File && archivo.size > 0) {
+    const procesada = await procesarImagenClub(archivo, 'pabellon')
+    if (!procesada.ok) return { ok: false, error: procesada.error }
+    nuevaUrl = await subirImagenClub(procesada.imagen, 'pabellon')
+    if (!nuevaUrl) return { ok: false, error: 'No se ha podido subir la imagen. Inténtalo de nuevo.' }
+  }
+
+  try {
+    const anterior = await conTransaccion(async (client): Promise<{ url: string | null } | null> => {
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
+      const { rows } = await client.query<{ imagen_url: string | null }>('select imagen_url from pabellones where id = $1', [id])
+      if (rows.length === 0) throw new Error('El pabellón ya no existe.')
+      await client.query('update pabellones set imagen_url = $1 where id = $2', [nuevaUrl, id])
+      return { url: rows[0].imagen_url }
+    }, usuarioId)
+
+    if (!anterior) {
+      await borrarImagenesClub([nuevaUrl])
+      return { ok: false, error: ERROR_NO_ADMIN }
+    }
+    await borrarImagenesClub([anterior.url])
+    return { ok: true }
+  } catch (error) {
+    await borrarImagenesClub([nuevaUrl])
+    return { ok: false, error: 'No se ha podido guardar la imagen: ' + (error as Error).message }
   }
 }
 
@@ -171,14 +231,15 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
+    const borrado = await conTransaccion(async (client): Promise<{ imagenUrl: string | null } | null> => {
+      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
 
-      await client.query('delete from pabellones where id = $1', [id])
-      return true
+      const { rows } = await client.query<{ imagen_url: string | null }>('delete from pabellones where id = $1 returning imagen_url', [id])
+      return { imagenUrl: rows[0]?.imagen_url ?? null }
     }, usuarioId)
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    if (!borrado) return { ok: false, error: ERROR_NO_ADMIN }
+    await borrarImagenesClub([borrado.imagenUrl])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
