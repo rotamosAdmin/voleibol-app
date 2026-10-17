@@ -139,6 +139,23 @@ describe('PanelPabellon (edición)', () => {
     expect(actualizarPabellon).not.toHaveBeenCalled()
   })
 
+  it('errores junto a su campo: nombre y dirección inválidos, y se limpian al corregirlos (feature #844)', async () => {
+    montar({ pabellon: pabellon({ direccion: null }) })
+    await userEvent.clear(screen.getByLabelText('Nombre *'))
+    await userEvent.click(screen.getByRole('switch', { name: 'Sede de partidos' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    const nombre = screen.getByLabelText('Nombre *')
+    const direccion = screen.getByLabelText('Dirección *')
+    expect(nombre).toHaveAttribute('aria-invalid', 'true')
+    expect(direccion).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('El nombre no puede quedar vacío.')).toBeInTheDocument()
+    expect(actualizarPabellon).not.toHaveBeenCalled()
+    await userEvent.type(nombre, 'Pabellón Norte')
+    expect(screen.queryByText('El nombre no puede quedar vacío.')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('switch', { name: 'Sede de partidos' }))
+    expect(screen.queryByText(/necesita dirección — escríbela/)).not.toBeInTheDocument()
+  })
+
   it('sede de partidos sin dirección: error y sin llamar a la Server Action', async () => {
     montar({ pabellon: pabellon({ direccion: null }) })
     await userEvent.click(screen.getByRole('switch', { name: 'Sede de partidos' }))

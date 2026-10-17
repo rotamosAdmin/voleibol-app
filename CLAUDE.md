@@ -484,6 +484,10 @@ usuario y/o email y, sin email, la contraseña temporal
 (`ContrasenaTemporalGenerada`); `FormularioDeportista` lo entrega con la prop
 `onAltaCompletada` y `PersonasExplorer` cierra el alta y lo muestra.
 
+Y, desde la feature #844 (alta y edición de pabellones): sin componentes
+nuevos — `PanelPabellon` muestra los errores de validación junto a cada campo
+con el `error` de `FormField`.
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

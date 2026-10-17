@@ -2496,6 +2496,11 @@ total, sin necesitar agrupación).
   La dirección se puede escribir a mano o importar desde cualquiera de los
   proveedores de competiciones activos del club (FMVB, RFEVB), eligiendo de
   la lista de pabellones que ese proveedor tiene asociados al club.
+- Validación del alta y la edición (feature #844): los errores salen junto a su
+  campo (nombre vacío; dirección vacía en una sede de partidos), se limpian al
+  corregirlos y evitan guardar. Las Server Actions `crearPabellon` y
+  `actualizarPabellon` revalidan el nombre (`validarNombrePabellon`,
+  `lib/pabellones/tipos.ts`). Sin migración ni componentes nuevos.
 
 ---
 

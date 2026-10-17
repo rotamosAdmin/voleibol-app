@@ -25,7 +25,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { motivoImagenNoValida } from '@/lib/formatoImagenClub'
 import { faltantesDeCancha, resumenFaltantesPabellon } from '@/lib/pabellones/faltantes'
-import { MAX_DESCRIPCION_PABELLON, TIPOS_PABELLON, type TipoPabellon } from '@/lib/pabellones/tipos'
+import { MAX_DESCRIPCION_PABELLON, TIPOS_PABELLON, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 import { reducirImagenClub } from '@/lib/reducirImagenClub'
 import { actualizarPabellon, cambiarImagenPabellon, crearPabellon, type ProveedorFederacionOpcion } from './actions'
 import FilaCancha from './FilaCancha'
@@ -36,6 +36,11 @@ import { useAccionesPabellon } from './useAccionesPabellon'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none disabled:bg-marfil disabled:text-text-secondary'
+const CLASE_CAMPO_ERROR = 'border-danger focus:border-danger'
+
+/** Errores de validación del formulario, cada uno junto a su campo (feature #844). */
+type ErroresCampo = { nombre?: string; direccion?: string }
+const ERROR_DIRECCION_SEDE = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala de un proveedor.'
 
 type Props = {
   /** `null` = alta de un pabellón nuevo («Nuevo pabellón»). */
@@ -107,6 +112,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
   const [procesandoImagen, setProcesandoImagen] = useState(false)
   const [errorImagen, setErrorImagen] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [errores, setErrores] = useState<ErroresCampo>({})
   const [guardando, setGuardando] = useState(false)
   const [verDetalles, setVerDetalles] = useState(false)
   const [canchaAbiertaId, setCanchaAbiertaId] = useState<string | null>(null)
@@ -158,14 +164,13 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
   async function guardar(evento?: React.FormEvent) {
     evento?.preventDefault()
     if (guardando || bloqueado) return
-    if (!nombre.trim()) {
-      setError('El nombre no puede quedar vacío.')
-      return
+    const nombreValido = validarNombrePabellon(nombre)
+    const nuevosErrores: ErroresCampo = {
+      ...(!nombreValido.ok && { nombre: nombreValido.error }),
+      ...(sedePartidos && !direccion.trim() && { direccion: ERROR_DIRECCION_SEDE }),
     }
-    if (sedePartidos && !direccion.trim()) {
-      setError('Un pabellón sede de partidos necesita dirección — escríbela o impórtala de un proveedor.')
-      return
-    }
+    setErrores(nuevosErrores)
+    if (Object.keys(nuevosErrores).length > 0) return
     setError(null)
     setGuardando(true)
 
@@ -333,13 +338,17 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
           )}
 
           <form id={`${idPrefix}-formulario`} onSubmit={guardar} className="flex flex-col gap-4">
-            <FormField label="Nombre *" htmlFor={`${idPrefix}-nombre`} tonoEtiqueta="club">
+            <FormField label="Nombre *" htmlFor={`${idPrefix}-nombre`} tonoEtiqueta="club" error={errores.nombre}>
               <input
                 id={`${idPrefix}-nombre`}
                 value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
+                onChange={(e) => {
+                  setNombre(e.target.value)
+                  setErrores((e0) => ({ ...e0, nombre: undefined }))
+                }}
+                aria-invalid={errores.nombre ? true : undefined}
                 disabled={bloqueado || soloBalones}
-                className={CLASE_CAMPO}
+                className={`${CLASE_CAMPO} ${errores.nombre ? CLASE_CAMPO_ERROR : ''}`}
               />
             </FormField>
 
@@ -362,7 +371,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
               </div>
             </FormField>
 
-            <FormField label={sedePartidos ? 'Dirección *' : 'Dirección'} htmlFor={`${idPrefix}-direccion`} tonoEtiqueta="club">
+            <FormField label={sedePartidos ? 'Dirección *' : 'Dirección'} htmlFor={`${idPrefix}-direccion`} tonoEtiqueta="club" error={errores.direccion} helper={sedePartidos ? undefined : 'Obligatoria solo si el pabellón es sede de partidos.'}>
               <div className="relative">
                 <MapPin size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-club" aria-hidden="true" />
                 <input
@@ -370,8 +379,9 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                   value={direccion}
                   onChange={(e) => cambiarDireccion(e.target.value)}
                   placeholder="Calle, número y localidad"
+                  aria-invalid={errores.direccion ? true : undefined}
                   disabled={bloqueado || soloBalones}
-                  className={`${CLASE_CAMPO} pl-10`}
+                  className={`${CLASE_CAMPO} pl-10 ${errores.direccion ? CLASE_CAMPO_ERROR : ''}`}
                 />
               </div>
               {pabellon?.proveedor_direccion_nombre && proveedorDireccionId && (
@@ -426,7 +436,10 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
             <div className="flex flex-col gap-1">
               <Interruptor
                 activo={sedePartidos}
-                onCambiar={setSedePartidos}
+                onCambiar={(v) => {
+                  setSedePartidos(v)
+                  if (!v) setErrores((e0) => ({ ...e0, direccion: undefined }))
+                }}
                 etiqueta="Sede de partidos"
                 disabled={bloqueado || soloBalones}
               />
