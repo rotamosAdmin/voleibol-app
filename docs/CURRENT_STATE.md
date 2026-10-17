@@ -998,6 +998,7 @@ mockup es de la issue #535.
 - Auditoría automática
 - Estadísticas por entrenador
 - Estadísticas por equipo
+- Balones asignados por cancha y tipo (feature #845): el detalle de cada cancha tiene la sección «Balones asignados» con una fila por tipo del catálogo (V4000 y V5000; `lib/pabellones/tiposBalon.ts`), con la cantidad esperada y los disponibles. Un tipo sin cantidad sale «Sin configurar», distinto de 0, y no genera avisos de faltantes. Los campos aceptan solo enteros ≥ 0 (vacío = sin configurar; se valida en cliente y en las Server Actions) y se apilan en una columna en móvil. Guardar la cantidad esperada no toca lo perdido en entrenamientos y partidos. El alta de pabellón y «Añadir cancha» usan los mismos campos (`CamposBalones`). Los detalles y formularios en modal se cierran con la «X». Datos en `canchas_balones` (migración `1792240000000`).
 
 ---
 

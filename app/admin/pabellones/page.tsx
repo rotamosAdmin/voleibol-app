@@ -7,16 +7,16 @@ import PageHeader from '@/components/ui/PageHeader'
 import PabellonesExplorer from './PabellonesExplorer'
 import type { TipoPabellon } from '@/lib/pabellones/tipos'
 import type { ProveedorFederacionOpcion } from './actions'
+import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
 
 type CanchaConBalones = {
   id: string
   nombre: string
   pabellon_id: string
-  balones_v4000: number
-  balones_v5000: number
   disponible: boolean
   cierre_fecha_fin: string | null
 }
+type FilaBalonAsignado = { cancha_id: string; tipo_balon: string; cantidad: number }
 type PabellonConCanchas = {
   id: string
   nombre: string
@@ -45,11 +45,12 @@ export default async function PaginaPabellones() {
   const soloBalones = soloLectura && puede(identidad, 'gestionarBalones')
   const usuarioId = await obtenerUsuarioActual()
 
-  const { pabellones, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
+  const { pabellones, asignados, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarPermiso(client, 'verPabellones'))) {
           return {
             pabellones: [] as PabellonConCanchas[],
+            asignados: [] as FilaBalonAsignado[],
             perdidosEntrenos: [] as FilaSesionBalon[],
             noDevueltosPartidos: [] as FilaPartidoBalon[],
             proveedores: [] as ProveedorFederacionOpcion[],
@@ -79,7 +80,10 @@ export default async function PaginaPabellones() {
             order by p.nombre`
         )
         const { rows: canchasRows } = await client.query<CanchaConBalones>(
-          'select id, nombre, pabellon_id, balones_v4000, balones_v5000, disponible, cierre_fecha_fin from canchas'
+          'select id, nombre, pabellon_id, disponible, cierre_fecha_fin from canchas'
+        )
+        const { rows: asignados } = await client.query<FilaBalonAsignado>(
+          'select cancha_id, tipo_balon, cantidad from canchas_balones'
         )
         const pabellones = pabellonesRows.map((p) => ({
           ...p,
@@ -109,6 +113,7 @@ export default async function PaginaPabellones() {
 
         return {
           pabellones,
+          asignados,
           perdidosEntrenos,
           noDevueltosPartidos,
           proveedores,
@@ -117,42 +122,45 @@ export default async function PaginaPabellones() {
       }, usuarioId)
     : {
         pabellones: [] as PabellonConCanchas[],
+        asignados: [] as FilaBalonAsignado[],
         perdidosEntrenos: [] as FilaSesionBalon[],
         noDevueltosPartidos: [] as FilaPartidoBalon[],
         proveedores: [] as ProveedorFederacionOpcion[],
         error: null as { message: string } | null,
       }
 
-  // Sumamos, por cancha Y por tipo de balón, todo lo perdido en
-  // entrenamientos y partidos, para calcular cuántos quedan disponibles
-  // ahora mismo de cada tipo.
-  const perdidosV4000 = new Map<string, number>()
-  const perdidosV5000 = new Map<string, number>()
-
-  function sumar(mapa: Map<string, number>, canchaId: string, cantidad: number) {
-    mapa.set(canchaId, (mapa.get(canchaId) ?? 0) + cantidad)
+  // Cantidad esperada por cancha y tipo (solo los configurados) y, restando
+  // todo lo perdido en entrenamientos y partidos, cuántos quedan de cada tipo.
+  const balonesPorCancha = new Map<string, BalonesAsignados>()
+  for (const fila of asignados ?? []) {
+    balonesPorCancha.set(fila.cancha_id, { ...balonesPorCancha.get(fila.cancha_id), [fila.tipo_balon]: fila.cantidad })
   }
+  const perdidos = new Map<string, number>()
+  const clave = (canchaId: string, tipo: string) => `${canchaId}:${tipo}`
 
   for (const s of perdidosEntrenos ?? []) {
-    const mapa = s.tipo_balon === 'v5000' ? perdidosV5000 : perdidosV4000
-    sumar(mapa, s.cancha_id, s.balones_perdidos ?? 0)
+    perdidos.set(clave(s.cancha_id, s.tipo_balon), (perdidos.get(clave(s.cancha_id, s.tipo_balon)) ?? 0) + (s.balones_perdidos ?? 0))
   }
   for (const p of noDevueltosPartidos ?? []) {
-    const mapa = p.tipo_balon === 'v5000' ? perdidosV5000 : perdidosV4000
-    sumar(mapa, p.cancha_id, p.balones_no_devueltos ?? 0)
+    perdidos.set(clave(p.cancha_id, p.tipo_balon), (perdidos.get(clave(p.cancha_id, p.tipo_balon)) ?? 0) + (p.balones_no_devueltos ?? 0))
   }
 
   const pabellonesConDisponibles = (pabellones ?? []).map((pabellon) => ({
     ...pabellon,
-    canchas: ordenarCanchas(pabellon.canchas).map((cancha) => ({
-      ...cancha,
-      disponiblesV4000: cancha.balones_v4000 - (perdidosV4000.get(cancha.id) ?? 0),
-      disponiblesV5000: cancha.balones_v5000 - (perdidosV5000.get(cancha.id) ?? 0),
-      // Cerrar un pabellón no toca las filas de "canchas" (issue #258,
-      // análisis #257) — la disponibilidad real de cada cancha se calcula
-      // aquí, no se guarda.
-      efectivamenteDisponible: pabellon.disponible && cancha.disponible,
-    })),
+    canchas: ordenarCanchas(pabellon.canchas).map((cancha) => {
+      const balones = balonesPorCancha.get(cancha.id) ?? {}
+      return {
+        ...cancha,
+        balones,
+        disponibles: Object.fromEntries(
+          Object.entries(balones).map(([tipo, cantidad]) => [tipo, (cantidad ?? 0) - (perdidos.get(clave(cancha.id, tipo)) ?? 0)])
+        ),
+        // Cerrar un pabellón no toca las filas de "canchas" (issue #258,
+        // análisis #257) — la disponibilidad real de cada cancha se calcula
+        // aquí, no se guarda.
+        efectivamenteDisponible: pabellon.disponible && cancha.disponible,
+      }
+    }),
   }))
 
   // Sin sesión o con error, las consultas de balones no se han hecho: no se

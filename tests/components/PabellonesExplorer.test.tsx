@@ -26,10 +26,8 @@ function cancha(id: string, disponiblesV4000 = 10) {
   return {
     id,
     nombre: `Cancha ${id}`,
-    balones_v4000: 10,
-    balones_v5000: 0,
-    disponiblesV4000,
-    disponiblesV5000: 0,
+    balones: { v4000: 10 },
+    disponibles: { v4000: disponiblesV4000 },
     disponible: true,
     cierre_fecha_fin: null,
     efectivamenteDisponible: true,

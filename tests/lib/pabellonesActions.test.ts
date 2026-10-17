@@ -60,8 +60,8 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
 
     const creado = await accionComo('admin', () =>
       crearPabellon(nombre, 'Calle Falsa 123', [
-        { nombre: 'Pista 1', balonesV4000: 2, balonesV5000: 1 },
-        { nombre: 'Pista 2', balonesV4000: 0, balonesV5000: 3 },
+        { nombre: 'Pista 1', balones: { v4000: 2, v5000: 1 } },
+        { nombre: 'Pista 2', balones: { v4000: null, v5000: 3 } },
       ])
     )
     expect(creado).toMatchObject({ ok: true })
@@ -74,6 +74,16 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
     expect(fila).toBeTruthy()
     expect(fila?.club_id).toBeTruthy()
     expect(fila?.canchas).toHaveLength(2)
+    const { data: balones } = await admin
+      .from('canchas_balones')
+      .select('tipo_balon, cantidad')
+      .in('cancha_id', fila!.canchas.map((c: { id: string }) => c.id))
+      .order('tipo_balon')
+    expect(balones).toEqual([
+      { tipo_balon: 'v4000', cantidad: 2 },
+      { tipo_balon: 'v5000', cantidad: 1 },
+      { tipo_balon: 'v5000', cantidad: 3 },
+    ])
 
     const editado = await accionComo('admin', () => actualizarPabellon(fila!.id, nombre, 'Calle Nueva 456'))
     expect(editado).toEqual({ ok: true })
@@ -207,22 +217,25 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const nombre = `Cancha de prueba ${randomUUID()}`
 
-    const creada = await accionComo('admin', () => crearCancha(pabellonId, nombre, 4, 2))
+    const creada = await accionComo('admin', () => crearCancha(pabellonId, nombre, { v4000: 4, v5000: 2 }))
     expect(creada).toEqual({ ok: true })
 
     const { data: fila } = await admin.from('canchas').select('id').eq('nombre', nombre).single()
     expect(fila).toBeTruthy()
 
-    const editada = await accionComo('admin', () => actualizarCancha(fila!.id, nombre, 5, 6))
+    const editada = await accionComo('admin', () => actualizarCancha(fila!.id, nombre, { v4000: 5, v5000: 0 }))
     expect(editada).toEqual({ ok: true })
 
-    const { data: filaEditada } = await admin
-      .from('canchas')
-      .select('balones_v4000, balones_v5000')
-      .eq('id', fila!.id)
-      .single()
-    expect(filaEditada?.balones_v4000).toBe(5)
-    expect(filaEditada?.balones_v5000).toBe(6)
+    // 0 es una cantidad configurada; null deja el tipo sin configurar.
+    const leer = async () =>
+      (await admin.from('canchas_balones').select('tipo_balon, cantidad').eq('cancha_id', fila!.id).order('tipo_balon')).data
+    expect(await leer()).toEqual([
+      { tipo_balon: 'v4000', cantidad: 5 },
+      { tipo_balon: 'v5000', cantidad: 0 },
+    ])
+
+    expect(await accionComo('admin', () => actualizarCancha(fila!.id, nombre, { v5000: null }))).toEqual({ ok: true })
+    expect(await leer()).toEqual([{ tipo_balon: 'v4000', cantidad: 5 }])
 
     const borrada = await accionComo('admin', () => borrarCancha(fila!.id, nombre))
     expect(borrada).toEqual({ ok: true })
@@ -233,13 +246,13 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
     const { id: canchaId, nombre } = await crearCanchaDePrueba(pabellonId)
 
     const creada = await accionComo('entrenadorPrincipal', () =>
-      crearCancha(pabellonId, `Intrusa ${randomUUID()}`, 0, 0)
+      crearCancha(pabellonId, `Intrusa ${randomUUID()}`, {})
     )
     expect(creada.ok).toBe(false)
     if (!creada.ok) expect(creada.error).toMatch(/administrador/i)
 
     const editada = await accionComo('entrenadorPrincipal', () =>
-      actualizarCancha(canchaId, 'Nombre no autorizado', 9, 9)
+      actualizarCancha(canchaId, 'Nombre no autorizado', { v4000: 9, v5000: 9 })
     )
     expect(editada.ok).toBe(false)
     if (!editada.ok) expect(editada.error).toMatch(/administrador/i)
@@ -260,11 +273,16 @@ describe('actualizarBalonesCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const { id: canchaId, nombre } = await crearCanchaDePrueba(pabellonId)
 
-    expect(await accionComo('responsableMaterial', () => actualizarBalonesCancha(canchaId, 7, 3))).toEqual({ ok: true })
-    const { data } = await admin.from('canchas').select('nombre, balones_v4000, balones_v5000').eq('id', canchaId).single()
-    expect(data).toEqual({ nombre, balones_v4000: 7, balones_v5000: 3 })
+    expect(await accionComo('responsableMaterial', () => actualizarBalonesCancha(canchaId, { v4000: 7, v5000: 3 }))).toEqual({ ok: true })
+    const { data } = await admin.from('canchas').select('nombre').eq('id', canchaId).single()
+    expect(data).toEqual({ nombre })
+    const { data: balones } = await admin.from('canchas_balones').select('tipo_balon, cantidad').eq('cancha_id', canchaId).order('tipo_balon')
+    expect(balones).toEqual([
+      { tipo_balon: 'v4000', cantidad: 7 },
+      { tipo_balon: 'v5000', cantidad: 3 },
+    ])
 
-    const renombrada = await accionComo('responsableMaterial', () => actualizarCancha(canchaId, 'Otro nombre', 1, 1))
+    const renombrada = await accionComo('responsableMaterial', () => actualizarCancha(canchaId, 'Otro nombre', { v4000: 1, v5000: 1 }))
     expect(renombrada.ok).toBe(false)
     expect((await accionComo('responsableMaterial', () => borrarCancha(canchaId, nombre))).ok).toBe(false)
     expect((await accionComo('responsableMaterial', () => crearPabellon(`Intruso ${randomUUID()}`, '', []))).ok).toBe(false)
@@ -274,8 +292,25 @@ describe('actualizarBalonesCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
 
-    const resultado = await accionComo(usuario, () => actualizarBalonesCancha(canchaId, 99, 99))
+    const resultado = await accionComo(usuario, () => actualizarBalonesCancha(canchaId, { v4000: 99, v5000: 99 }))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para editar los balones.' })
+  })
+})
+
+describe('validación de balones (feature #845)', () => {
+  it.each([
+    [{ v4000: -1 }, 'enteros'],
+    [{ v4000: 1.5 }, 'enteros'],
+    [{ v9999: 3 }, 'no existe'],
+  ])('rechaza %j sin tocar la base', async (balones, texto) => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
+
+    const resultado = await accionComo('admin', () => actualizarCancha(canchaId, 'Nombre', balones))
+    expect(resultado.ok).toBe(false)
+    if (!resultado.ok) expect(resultado.error).toMatch(new RegExp(texto))
+    const { data } = await admin.from('canchas_balones').select('cancha_id').eq('cancha_id', canchaId)
+    expect(data).toEqual([])
   })
 })
 

@@ -28,6 +28,7 @@ import { faltantesDeCancha, resumenFaltantesPabellon } from '@/lib/pabellones/fa
 import { MAX_DESCRIPCION_PABELLON, TIPOS_PABELLON, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 import { reducirImagenClub } from '@/lib/reducirImagenClub'
 import { actualizarPabellon, cambiarImagenPabellon, crearPabellon, type ProveedorFederacionOpcion } from './actions'
+import CamposBalones, { balonesDeTextos, type TextosBalones } from './CamposBalones'
 import FilaCancha from './FilaCancha'
 import FormularioCancha from './FormularioCancha'
 import type { CanchaPabellon, PabellonPantalla } from './modelo'
@@ -119,7 +120,8 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
   const [anadiendoCancha, setAnadiendoCancha] = useState(false)
   // Alta: canchas iniciales (como en el antiguo FormularioPabellon).
   const [numeroCanchas, setNumeroCanchas] = useState<1 | 2>(1)
-  const [balones, setBalones] = useState({ v4000a: '', v5000a: '', v4000b: '', v5000b: '' })
+  const [balonesA, setBalonesA] = useState<TextosBalones>({})
+  const [balonesB, setBalonesB] = useState<TextosBalones>({})
 
   const entradaImagen = useRef<HTMLInputElement>(null)
   const vistaLocal = useRef<string | null>(null)
@@ -176,12 +178,19 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
 
     let id = pabellon?.id ?? null
     if (creando) {
+      const a = balonesDeTextos(balonesA)
+      const b = balonesDeTextos(balonesB)
+      if (!a.ok || (numeroCanchas === 2 && !b.ok)) {
+        setGuardando(false)
+        setError(!a.ok ? a.error : !b.ok ? b.error : null)
+        return
+      }
       const canchas =
         numeroCanchas === 1
-          ? [{ nombre: 'Pista única', balonesV4000: Number(balones.v4000a) || 0, balonesV5000: Number(balones.v5000a) || 0 }]
+          ? [{ nombre: 'Pista única', balones: a.valor }]
           : [
-              { nombre: 'Pista 1', balonesV4000: Number(balones.v4000a) || 0, balonesV5000: Number(balones.v5000a) || 0 },
-              { nombre: 'Pista 2', balonesV4000: Number(balones.v4000b) || 0, balonesV5000: Number(balones.v5000b) || 0 },
+              { nombre: 'Pista 1', balones: a.valor },
+              { nombre: 'Pista 2', balones: b.ok ? b.valor : {} },
             ]
       const alta = await crearPabellon(nombre, direccion, canchas, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcion)
       if (!alta.ok) {
@@ -460,25 +469,19 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                     <option value={2}>2 canchas</option>
                   </select>
                 </FormField>
-                <div className="grid grid-cols-2 gap-2">
-                  <FormField label={numeroCanchas === 1 ? 'Balones V4000' : 'Cancha 1 · V4000'} htmlFor={`${idPrefix}-v4000-a`}>
-                    <input id={`${idPrefix}-v4000-a`} type="number" min={0} placeholder="0" value={balones.v4000a} onChange={(e) => setBalones({ ...balones, v4000a: e.target.value })} className={CLASE_CAMPO} />
-                  </FormField>
-                  <FormField label={numeroCanchas === 1 ? 'Balones V5000' : 'Cancha 1 · V5000'} htmlFor={`${idPrefix}-v5000-a`}>
-                    <input id={`${idPrefix}-v5000-a`} type="number" min={0} placeholder="0" value={balones.v5000a} onChange={(e) => setBalones({ ...balones, v5000a: e.target.value })} className={CLASE_CAMPO} />
-                  </FormField>
-                  {numeroCanchas === 2 && (
-                    <>
-                      <FormField label="Cancha 2 · V4000" htmlFor={`${idPrefix}-v4000-b`}>
-                        <input id={`${idPrefix}-v4000-b`} type="number" min={0} placeholder="0" value={balones.v4000b} onChange={(e) => setBalones({ ...balones, v4000b: e.target.value })} className={CLASE_CAMPO} />
-                      </FormField>
-                      <FormField label="Cancha 2 · V5000" htmlFor={`${idPrefix}-v5000-b`}>
-                        <input id={`${idPrefix}-v5000-b`} type="number" min={0} placeholder="0" value={balones.v5000b} onChange={(e) => setBalones({ ...balones, v5000b: e.target.value })} className={CLASE_CAMPO} />
-                      </FormField>
-                    </>
-                  )}
-                </div>
-                <p className="text-xs font-body text-text-secondary">Los balones V5000 solo se usan con equipos de liga Nacional — déjalo en 0 si no aplica.</p>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 text-sm font-body font-semibold text-ink">
+                    {numeroCanchas === 1 ? 'Balones asignados' : 'Balones asignados · Cancha 1'}
+                  </legend>
+                  <CamposBalones idPrefix={`${idPrefix}-a`} textos={balonesA} onCambio={(tipo, texto) => setBalonesA({ ...balonesA, [tipo]: texto })} />
+                </fieldset>
+                {numeroCanchas === 2 && (
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-1 text-sm font-body font-semibold text-ink">Balones asignados · Cancha 2</legend>
+                    <CamposBalones idPrefix={`${idPrefix}-b`} textos={balonesB} onCambio={(tipo, texto) => setBalonesB({ ...balonesB, [tipo]: texto })} />
+                  </fieldset>
+                )}
+                <p className="text-xs font-body text-text-secondary">Los balones V5000 solo se usan con equipos de liga Nacional — déjalo vacío si no aplica.</p>
               </fieldset>
             )}
           </form>

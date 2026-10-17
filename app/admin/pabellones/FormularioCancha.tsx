@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { crearCancha } from './actions'
+import CamposBalones, { balonesDeTextos, type TextosBalones } from './CamposBalones'
 
 const CAMPO_CLASE = 'h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-body text-ink focus:border-club focus:outline-none'
 
@@ -25,8 +26,7 @@ export default function FormularioCancha({
   const idPrefix = useId()
   const [mostrar, setMostrar] = useState(abierto)
   const [nombre, setNombre] = useState('')
-  const [v4000, setV4000] = useState('')
-  const [v5000, setV5000] = useState('')
+  const [textos, setTextos] = useState<TextosBalones>({})
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
@@ -38,7 +38,13 @@ export default function FormularioCancha({
       return
     }
 
-    const resultado = await crearCancha(pabellonId, nombre, Number(v4000) || 0, Number(v5000) || 0)
+    const balones = balonesDeTextos(textos)
+    if (!balones.ok) {
+      setError(balones.error)
+      return
+    }
+
+    const resultado = await crearCancha(pabellonId, nombre, balones.valor)
 
     if (!resultado.ok) {
       setError(resultado.error)
@@ -46,8 +52,7 @@ export default function FormularioCancha({
     }
 
     setNombre('')
-    setV4000('')
-    setV5000('')
+    setTextos({})
     setMostrar(false)
     setError(null)
     router.refresh()
@@ -78,28 +83,9 @@ export default function FormularioCancha({
           className={`${CAMPO_CLASE} w-24`}
         />
       </FormField>
-      <FormField label="V4000" htmlFor={`${idPrefix}-v4000`}>
-        <input
-          id={`${idPrefix}-v4000`}
-          type="number"
-          min={0}
-          value={v4000}
-          onChange={(e) => setV4000(e.target.value)}
-          placeholder="0"
-          className={`${CAMPO_CLASE} w-20`}
-        />
-      </FormField>
-      <FormField label="V5000" htmlFor={`${idPrefix}-v5000`}>
-        <input
-          id={`${idPrefix}-v5000`}
-          type="number"
-          min={0}
-          value={v5000}
-          onChange={(e) => setV5000(e.target.value)}
-          placeholder="0"
-          className={`${CAMPO_CLASE} w-20`}
-        />
-      </FormField>
+      <div className="w-full">
+        <CamposBalones idPrefix={`${idPrefix}-balones`} textos={textos} onCambio={(tipo, texto) => setTextos({ ...textos, [tipo]: texto })} />
+      </div>
       <PrimaryButton type="submit" className="h-9 px-3 text-xs">
         Añadir
       </PrimaryButton>

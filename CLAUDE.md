@@ -484,6 +484,12 @@ usuario y/o email y, sin email, la contraseña temporal
 (`ContrasenaTemporalGenerada`); `FormularioDeportista` lo entrega con la prop
 `onAltaCompletada` y `PersonasExplorer` cierra el alta y lo muestra.
 
+Y, desde la feature #845 (cantidades esperadas de balones por cancha):
+`CamposBalones` (`app/admin/pabellones/`) — un campo por tipo del catálogo
+`lib/pabellones/tiposBalon.ts`, vacío = «sin configurar»; reutilizado tal
+cual en `FilaCancha`, `FormularioCancha` y el alta de `PanelPabellon`; sin
+componentes genéricos nuevos.
+
 Y, desde la feature #844 (alta y edición de pabellones): sin componentes
 nuevos — `PanelPabellon` muestra los errores de validación junto a cada campo
 con el `error` de `FormField`.
