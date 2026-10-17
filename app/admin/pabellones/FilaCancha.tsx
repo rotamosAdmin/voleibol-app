@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { TriangleAlert } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { TIPOS_BALON } from '@/lib/pabellones/tiposBalon'
 import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './actions'
@@ -176,7 +177,7 @@ export default function FilaCancha({
           {TIPOS_BALON.map((tipo) => {
             const asignados = cancha.balones[tipo.id]
             const disponibles = cancha.disponibles[tipo.id]
-            const faltan = asignados !== undefined && disponibles !== undefined && disponibles < asignados
+            const faltan = asignados !== undefined && asignados > 0 && disponibles !== undefined && disponibles < asignados
             return (
               <li key={tipo.id} className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm font-body">
                 <span className="font-medium text-ink">{tipo.etiqueta}</span>
@@ -184,7 +185,9 @@ export default function FilaCancha({
                   <span className="text-text-secondary">Sin configurar</span>
                 ) : (
                   <span className={faltan ? 'text-danger' : 'text-text-secondary'}>
+                    {faltan && <TriangleAlert size={14} className="mr-1 inline align-[-2px]" aria-hidden="true" />}
                     {disponibles ?? asignados} disponibles <span className="text-text-secondary">(de {asignados})</span>
+                    {faltan && <span className="font-medium"> · faltan {asignados - disponibles}</span>}
                   </span>
                 )}
               </li>

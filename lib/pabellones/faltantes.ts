@@ -27,12 +27,13 @@ export type ResumenFaltantes = {
 /**
  * Faltantes de balones de una cancha: un tipo falta cuando sus disponibles
  * (asignados menos lo perdido en entrenamientos y partidos) quedan por
- * debajo de los asignados. Un tipo sin configurar no se vigila.
+ * debajo de los asignados. Un tipo sin configurar o con cantidad esperada 0
+ * no se vigila (feature #846): no puede faltar lo que no se espera.
  */
 export function faltantesDeCancha(cancha: CanchaConDisponibles): FaltanteCancha[] {
   return TIPOS_BALON.flatMap((t) => {
     const asignados = cancha.balones[t.id]
-    if (asignados === undefined) return []
+    if (asignados === undefined || asignados === 0) return []
     const disponibles = cancha.disponibles[t.id] ?? asignados
     if (disponibles >= asignados) return []
     return [{ canchaId: cancha.id, canchaNombre: cancha.nombre, tipo: t.etiqueta, asignados, disponibles, faltan: asignados - disponibles }]

@@ -26,8 +26,27 @@ describe('faltantesDeCancha', () => {
     expect(faltantesDeCancha(cancha({ balones: {}, disponibles: { v4000: -2 } }))).toEqual([])
   })
 
-  it('un tipo configurado a 0 no falta mientras no se pierda ninguno', () => {
+  it('un tipo con cantidad esperada 0 no falta, aunque se haya perdido alguno', () => {
     expect(faltantesDeCancha(cancha({ balones: { v4000: 0 }, disponibles: { v4000: 0 } }))).toEqual([])
+    expect(faltantesDeCancha(cancha({ balones: { v4000: 0 }, disponibles: { v4000: -2 } }))).toEqual([])
+  })
+
+  it('con cero disponibles falta todo lo esperado', () => {
+    const r = faltantesDeCancha(cancha({ disponibles: { v4000: 0 } }))
+    expect(r.map((f) => [f.disponibles, f.faltan])).toEqual([[0, 10]])
+  })
+
+  it('más disponibles que esperados no es un faltante', () => {
+    expect(faltantesDeCancha(cancha({ disponibles: { v4000: 12 } }))).toEqual([])
+  })
+
+  it('la incidencia desaparece cuando la disponibilidad vuelve a coincidir', () => {
+    expect(faltantesDeCancha(cancha({ disponibles: { v4000: 7 } }))).toHaveLength(1)
+    expect(faltantesDeCancha(cancha({ disponibles: { v4000: 10 } }))).toEqual([])
+  })
+
+  it('un tipo con cantidad esperada pero sin dato de disponibles no se da por faltante', () => {
+    expect(faltantesDeCancha(cancha({ balones: { v4000: 10, v5000: 4 }, disponibles: { v4000: 10 } }))).toEqual([])
   })
 
   it('detecta los dos tipos a la vez', () => {

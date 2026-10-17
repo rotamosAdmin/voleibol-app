@@ -264,7 +264,7 @@ export default function PabellonesExplorer({
               <span className="mt-2 flex items-start gap-1.5 font-body text-xs text-danger">
                 <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                 <span>
-                  {f.resumen.faltantes.map((x) => `${x.canchaNombre} (${x.tipo}: ${x.disponibles} / ${x.asignados})`).join(' · ')}
+                  {f.resumen.faltantes.map((x) => `${x.canchaNombre} (${x.tipo}: ${x.disponibles} / ${x.asignados}, faltan ${x.faltan})`).join(' · ')}
                 </span>
               </span>
             )}
