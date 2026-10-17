@@ -1,5 +1,6 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
@@ -9,6 +10,7 @@ import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/c
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
+import { validarBalonesAGuardar, type BalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tiposBalon'
 import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
@@ -21,7 +23,23 @@ export type ProveedorFederacionOpcion = { id: string; code: string; nombre: stri
 
 const ERROR_SEDE_PARTIDOS_SIN_DIRECCION = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala desde un proveedor de competiciones.'
 
-type CanchaNueva = { nombre: string; balonesV4000: number; balonesV5000: number }
+type CanchaNueva = { nombre: string; balones: BalonesAGuardar }
+type ClienteBd = PoolClient
+
+/** Guarda la cantidad esperada de cada tipo: `null` borra la fila (sin configurar); no toca los tipos no enviados. */
+async function guardarBalones(client: ClienteBd, canchaId: string, balones: Array<[TipoBalonId, number | null]>) {
+  for (const [tipo, cantidad] of balones) {
+    if (cantidad === null) {
+      await client.query('delete from canchas_balones where cancha_id = $1 and tipo_balon = $2', [canchaId, tipo])
+    } else {
+      await client.query(
+        `insert into canchas_balones (cancha_id, tipo_balon, cantidad) values ($1, $2, $3)
+         on conflict (cancha_id, tipo_balon) do update set cantidad = excluded.cantidad`,
+        [canchaId, tipo, cantidad]
+      )
+    }
+  }
+}
 
 type FilaAfectado = {
   equipo_id: string
@@ -80,6 +98,12 @@ export async function crearPabellon(
   if (!esTipoPabellon(tipo)) return { ok: false, error: 'El tipo de instalación no es válido.' }
   const descripcionValida = validarDescripcionPabellon(descripcion)
   if (!descripcionValida.ok) return descripcionValida
+  const canchasValidas: Array<{ nombre: string; balones: Array<[TipoBalonId, number | null]> }> = []
+  for (const cancha of canchas) {
+    const balonesValidos = validarBalonesAGuardar(cancha.balones)
+    if (!balonesValidos.ok) return balonesValidos
+    canchasValidas.push({ nombre: cancha.nombre, balones: balonesValidos.valor })
+  }
 
   try {
     const pabellonId = await conTransaccion(async (client) => {
@@ -92,11 +116,12 @@ export async function crearPabellon(
       )
       const pabellonId = pabellonCreado[0].id
 
-      for (const cancha of canchas) {
-        await client.query(
-          'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
-          [pabellonId, cancha.nombre, cancha.balonesV4000, cancha.balonesV5000]
+      for (const cancha of canchasValidas) {
+        const { rows } = await client.query<{ id: string }>(
+          'insert into canchas (pabellon_id, nombre) values ($1, $2) returning id',
+          [pabellonId, cancha.nombre]
         )
+        await guardarBalones(client, rows[0].id, cancha.balones)
       }
       return pabellonId
     }, usuarioId)
@@ -255,15 +280,17 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
  * responsable de material puede editar en Pabellones (`gestionarBalones`).
  * Nombre, cierres y borrado siguen con `gestionarClub` (`actualizarCancha`).
  */
-export async function actualizarBalonesCancha(id: string, balonesV4000: number, balonesV5000: number): Promise<ResultadoPabellones> {
+export async function actualizarBalonesCancha(id: string, balones: BalonesAGuardar): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  const balonesValidos = validarBalonesAGuardar(balones)
+  if (!balonesValidos.ok) return balonesValidos
 
   try {
     const puedeEditar = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarBalones'))) return false
 
-      await client.query('update canchas set balones_v4000 = $1, balones_v5000 = $2 where id = $3', [balonesV4000, balonesV5000, id])
+      await guardarBalones(client, id, balonesValidos.valor)
       return true
     }, usuarioId)
 
@@ -277,22 +304,19 @@ export async function actualizarBalonesCancha(id: string, balonesV4000: number, 
 export async function actualizarCancha(
   id: string,
   nombre: string,
-  balonesV4000: number,
-  balonesV5000: number
+  balones: BalonesAGuardar
 ): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  const balonesValidos = validarBalonesAGuardar(balones)
+  if (!balonesValidos.ok) return balonesValidos
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
-      await client.query('update canchas set nombre = $1, balones_v4000 = $2, balones_v5000 = $3 where id = $4', [
-        nombre.trim(),
-        balonesV4000,
-        balonesV5000,
-        id,
-      ])
+      await client.query('update canchas set nombre = $1 where id = $2', [nombre.trim(), id])
+      await guardarBalones(client, id, balonesValidos.valor)
       return true
     }, usuarioId)
 
@@ -325,20 +349,22 @@ export async function borrarCancha(id: string, nombre: string): Promise<Resultad
 export async function crearCancha(
   pabellonId: string,
   nombre: string,
-  balonesV4000: number,
-  balonesV5000: number
+  balones: BalonesAGuardar
 ): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  const balonesValidos = validarBalonesAGuardar(balones)
+  if (!balonesValidos.ok) return balonesValidos
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
 
-      await client.query(
-        'insert into canchas (pabellon_id, nombre, balones_v4000, balones_v5000) values ($1, $2, $3, $4)',
-        [pabellonId, nombre.trim(), balonesV4000, balonesV5000]
+      const { rows } = await client.query<{ id: string }>(
+        'insert into canchas (pabellon_id, nombre) values ($1, $2) returning id',
+        [pabellonId, nombre.trim()]
       )
+      await guardarBalones(client, rows[0].id, balonesValidos.valor)
       return true
     }, usuarioId)
 

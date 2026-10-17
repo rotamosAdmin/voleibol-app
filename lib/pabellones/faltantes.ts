@@ -1,16 +1,18 @@
+import { TIPOS_BALON, type BalonesAsignados } from './tiposBalon'
+
 export type CanchaConDisponibles = {
   id: string
   nombre: string
-  balones_v4000: number
-  balones_v5000: number
-  disponiblesV4000: number
-  disponiblesV5000: number
+  /** Cantidad esperada por tipo; un tipo sin configurar no aparece. */
+  balones: BalonesAsignados
+  /** Asignados menos lo perdido en entrenamientos y partidos, por tipo. */
+  disponibles: Partial<Record<string, number>>
 }
 
 export type FaltanteCancha = {
   canchaId: string
   canchaNombre: string
-  tipo: 'V4000' | 'V5000'
+  tipo: string
   asignados: number
   disponibles: number
   faltan: number
@@ -25,22 +27,16 @@ export type ResumenFaltantes = {
 /**
  * Faltantes de balones de una cancha: un tipo falta cuando sus disponibles
  * (asignados menos lo perdido en entrenamientos y partidos) quedan por
- * debajo de los asignados — mismo criterio que `FilaCancha` (`pocosV4000`/
- * `pocosV5000`), para que el aviso de la lista y el detalle no discrepen.
+ * debajo de los asignados. Un tipo sin configurar no se vigila.
  */
 export function faltantesDeCancha(cancha: CanchaConDisponibles): FaltanteCancha[] {
-  const tipos = [
-    { tipo: 'V4000' as const, asignados: cancha.balones_v4000, disponibles: cancha.disponiblesV4000 },
-    { tipo: 'V5000' as const, asignados: cancha.balones_v5000, disponibles: cancha.disponiblesV5000 },
-  ]
-  return tipos
-    .filter((t) => t.disponibles < t.asignados)
-    .map((t) => ({
-      canchaId: cancha.id,
-      canchaNombre: cancha.nombre,
-      ...t,
-      faltan: t.asignados - t.disponibles,
-    }))
+  return TIPOS_BALON.flatMap((t) => {
+    const asignados = cancha.balones[t.id]
+    if (asignados === undefined) return []
+    const disponibles = cancha.disponibles[t.id] ?? asignados
+    if (disponibles >= asignados) return []
+    return [{ canchaId: cancha.id, canchaNombre: cancha.nombre, tipo: t.etiqueta, asignados, disponibles, faltan: asignados - disponibles }]
+  })
 }
 
 export function resumenFaltantesPabellon(canchas: CanchaConDisponibles[]): ResumenFaltantes {

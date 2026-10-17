@@ -1,13 +1,12 @@
 import type { TipoPabellon } from '@/lib/pabellones/tipos'
+import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
 
 /** Cancha con lo que quedan de balones: lo calcula `page.tsx` (asignados − perdidos en entrenamientos y partidos). */
 export type CanchaPabellon = {
   id: string
   nombre: string
-  balones_v4000: number
-  balones_v5000: number
-  disponiblesV4000: number
-  disponiblesV5000: number
+  balones: BalonesAsignados
+  disponibles: Partial<Record<string, number>>
   disponible: boolean
   cierre_fecha_fin: string | null
   efectivamenteDisponible: boolean

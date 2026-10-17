@@ -1,40 +1,34 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { TIPOS_BALON } from '@/lib/pabellones/tiposBalon'
 import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './actions'
+import CamposBalones, { balonesDeTextos, textosDeBalones, type TextosBalones } from './CamposBalones'
 import FormularioCierre from './FormularioCierre'
-
-type Cancha = {
-  id: string
-  nombre: string
-  balones_v4000: number
-  balones_v5000: number
-  disponiblesV4000: number
-  disponiblesV5000: number
-  disponible: boolean
-  cierre_fecha_fin: string | null
-  efectivamenteDisponible: boolean
-}
+import type { CanchaPabellon } from './modelo'
 
 // `soloLectura` (feature #603): sin ninguna acción. `soloBalones` (feature
 // #604, junto a `soloLectura`): solo "Editar", con el nombre bloqueado —
 // el responsable de material cambia el inventario de balones y nada más.
+// Feature #845: la sección «Balones asignados» recorre el catálogo de tipos;
+// un tipo sin cantidad se muestra «Sin configurar», distinto de 0.
 export default function FilaCancha({
   cancha,
   soloLectura = false,
   soloBalones = false,
 }: {
-  cancha: Cancha
+  cancha: CanchaPabellon
   soloLectura?: boolean
   soloBalones?: boolean
 }) {
+  const idPrefix = useId()
   const [editando, setEditando] = useState(false)
   const [nombre, setNombre] = useState(cancha.nombre)
-  const [v4000, setV4000] = useState(String(cancha.balones_v4000))
-  const [v5000, setV5000] = useState(String(cancha.balones_v5000))
+  const [textos, setTextos] = useState<TextosBalones>(() => textosDeBalones(cancha.balones))
   const [error, setError] = useState<string | null>(null)
+  const [errorBalones, setErrorBalones] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [mostrandoCierre, setMostrandoCierre] = useState(false)
   const [procesandoCierre, setProcesandoCierre] = useState(false)
@@ -57,12 +51,19 @@ export default function FilaCancha({
       setError('Ponle un nombre a la cancha.')
       return
     }
+    const balones = balonesDeTextos(textos)
+    if (!balones.ok) {
+      setError(null)
+      setErrorBalones(balones.error)
+      return
+    }
     setGuardando(true)
     setError(null)
+    setErrorBalones(null)
 
     const resultado = soloBalones
-      ? await actualizarBalonesCancha(cancha.id, Number(v4000) || 0, Number(v5000) || 0)
-      : await actualizarCancha(cancha.id, nombre, Number(v4000) || 0, Number(v5000) || 0)
+      ? await actualizarBalonesCancha(cancha.id, balones.valor)
+      : await actualizarCancha(cancha.id, nombre, balones.valor)
 
     setGuardando(false)
 
@@ -77,9 +78,9 @@ export default function FilaCancha({
   function cancelar() {
     setEditando(false)
     setError(null)
+    setErrorBalones(null)
     setNombre(cancha.nombre)
-    setV4000(String(cancha.balones_v4000))
-    setV5000(String(cancha.balones_v5000))
+    setTextos(textosDeBalones(cancha.balones))
   }
 
   async function borrar() {
@@ -92,56 +93,51 @@ export default function FilaCancha({
     router.refresh()
   }
 
-  const tieneV5000 = cancha.balones_v5000 > 0
-  const pocosV4000 = cancha.disponiblesV4000 < cancha.balones_v4000
-  const pocosV5000 = cancha.disponiblesV5000 < cancha.balones_v5000
-
   if (editando) {
     return (
-      <div className="border border-club bg-club/10 rounded-lg p-3 w-56">
-        <label className="block text-[10px] font-medium text-text-secondary mb-1">Nombre de la cancha</label>
-        <input
-          value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          autoFocus={!soloBalones}
-          disabled={soloBalones}
-          className="w-full border border-line rounded-md px-2 py-1.5 text-sm mb-2 bg-surface disabled:opacity-50"
-        />
-
-        <div className="flex gap-2 mb-2">
-          <div className="flex-1">
-            <label className="block text-[10px] font-medium text-text-secondary mb-1">Balones V4000</label>
-            <input
-              type="number"
-              min={0}
-              value={v4000}
-              onChange={(e) => setV4000(e.target.value)}
-              className="w-full border border-line rounded-md px-2 py-1.5 text-sm bg-surface"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="block text-[10px] font-medium text-text-secondary mb-1">Balones V5000</label>
-            <input
-              type="number"
-              min={0}
-              value={v5000}
-              onChange={(e) => setV5000(e.target.value)}
-              className="w-full border border-line rounded-md px-2 py-1.5 text-sm bg-surface"
-            />
-          </div>
+      <div className="flex flex-col gap-3 rounded-lg border border-club bg-club/10 p-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${idPrefix}-nombre`} className="text-sm font-body font-medium text-ink">
+            Nombre de la cancha
+          </label>
+          <input
+            id={`${idPrefix}-nombre`}
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            autoFocus={!soloBalones}
+            disabled={soloBalones}
+            className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none disabled:opacity-50"
+          />
         </div>
 
-        {error && <p className="text-xs text-danger mb-2">{error}</p>}
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-body font-semibold text-club">Balones asignados</legend>
+          <CamposBalones
+            idPrefix={idPrefix}
+            textos={textos}
+            onCambio={(tipo, texto) => setTextos({ ...textos, [tipo]: texto })}
+            error={errorBalones ?? undefined}
+          />
+          <p className="text-xs font-body text-text-secondary">
+            Es la cantidad que debería haber en la cancha, no el material disponible. Déjalo vacío si no está configurado.
+          </p>
+        </fieldset>
 
-        <div className="flex gap-2">
+        {error && (
+          <p role="alert" className="text-sm font-body text-danger">
+            {error}
+          </p>
+        )}
+
+        <div className="flex items-center gap-3">
           <button
             onClick={guardar}
             disabled={guardando}
-            className="text-xs bg-club text-white rounded-md px-3 py-1.5 hover:bg-club/90 transition-colors disabled:opacity-50"
+            className="h-9 rounded-lg bg-club px-4 text-sm font-body font-medium text-white transition-colors hover:bg-club/90 disabled:opacity-50"
           >
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
-          <button onClick={cancelar} className="text-xs text-text-secondary px-2">
+          <button onClick={cancelar} className="text-sm font-body text-text-secondary hover:text-ink">
             Cancelar
           </button>
         </div>
@@ -150,13 +146,13 @@ export default function FilaCancha({
   }
 
   return (
-    <div className="border border-line rounded-lg p-3 w-56">
-      <div className="flex justify-between items-start mb-1.5">
+    <div className="rounded-lg border border-line p-3">
+      <div className="mb-1.5 flex items-start justify-between">
         <p className="text-sm font-medium">{cancha.nombre}</p>
         {!soloLectura && (
           <button
             onClick={borrar}
-            className="text-text-secondary hover:text-danger text-xs shrink-0"
+            className="shrink-0 text-xs text-text-secondary hover:text-danger"
             aria-label={`Borrar ${cancha.nombre}`}
             title="Borrar cancha"
           >
@@ -174,31 +170,42 @@ export default function FilaCancha({
         </div>
       )}
 
-      <p className={`text-xs ${pocosV4000 ? 'text-danger' : 'text-text-secondary'}`}>
-        V4000: {cancha.disponiblesV4000} disponibles <span className="text-text-secondary">(de {cancha.balones_v4000})</span>
-      </p>
-      {tieneV5000 && (
-        <p className={`text-xs ${pocosV5000 ? 'text-danger' : 'text-text-secondary'}`}>
-          V5000: {cancha.disponiblesV5000} disponibles <span className="text-text-secondary">(de {cancha.balones_v5000})</span>
-        </p>
-      )}
+      <section aria-label="Balones asignados" className="mt-2">
+        <h4 className="mb-1 text-sm font-body font-semibold text-club">Balones asignados</h4>
+        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+          {TIPOS_BALON.map((tipo) => {
+            const asignados = cancha.balones[tipo.id]
+            const disponibles = cancha.disponibles[tipo.id]
+            const faltan = asignados !== undefined && disponibles !== undefined && disponibles < asignados
+            return (
+              <li key={tipo.id} className="flex items-baseline justify-between gap-3 px-3 py-2 text-sm font-body">
+                <span className="font-medium text-ink">{tipo.etiqueta}</span>
+                {asignados === undefined ? (
+                  <span className="text-text-secondary">Sin configurar</span>
+                ) : (
+                  <span className={faltan ? 'text-danger' : 'text-text-secondary'}>
+                    {disponibles ?? asignados} disponibles <span className="text-text-secondary">(de {asignados})</span>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </section>
 
-      {error && <p className="text-xs text-danger mt-1">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
 
       {soloLectura && soloBalones && (
-        <div className="flex items-center gap-3 mt-2">
-          <button onClick={() => setEditando(true)} className="text-xs text-club font-medium hover:underline">
+        <div className="mt-2 flex items-center gap-3">
+          <button onClick={() => setEditando(true)} className="text-xs font-medium text-club hover:underline">
             Editar balones
           </button>
         </div>
       )}
 
       {!soloLectura && (
-        <div className="flex items-center gap-3 mt-2">
-          <button
-            onClick={() => setEditando(true)}
-            className="text-xs text-club font-medium hover:underline"
-          >
+        <div className="mt-2 flex items-center gap-3">
+          <button onClick={() => setEditando(true)} className="text-xs font-medium text-club hover:underline">
             Editar
           </button>
           {cancha.disponible ? (

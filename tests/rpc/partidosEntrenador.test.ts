@@ -475,11 +475,22 @@ describe('balones_disponibles_pabellon', () => {
     const { error } = await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón 587 ${pabellonId}` })
     if (error) throw error
     limpieza.pabellon(pabellonId)
-    const { error: errorCanchas } = await admin.from('canchas').insert([
-      { pabellon_id: pabellonId, nombre: 'Pista 1', balones_v4000: 10, balones_v5000: 1 },
-      { pabellon_id: pabellonId, nombre: 'Pista 2', balones_v4000: 15, balones_v5000: 2 },
-    ])
+    const { data: canchas, error: errorCanchas } = await admin
+      .from('canchas')
+      .insert([
+        { pabellon_id: pabellonId, nombre: 'Pista 1' },
+        { pabellon_id: pabellonId, nombre: 'Pista 2' },
+      ])
+      .select('id, nombre')
+      .order('nombre')
     if (errorCanchas) throw errorCanchas
+    const { error: errorBalones } = await admin.from('canchas_balones').insert([
+      { cancha_id: canchas![0].id, tipo_balon: 'v4000', cantidad: 10 },
+      { cancha_id: canchas![0].id, tipo_balon: 'v5000', cantidad: 1 },
+      { cancha_id: canchas![1].id, tipo_balon: 'v4000', cantidad: 15 },
+      { cancha_id: canchas![1].id, tipo_balon: 'v5000', cantidad: 2 },
+    ])
+    if (errorBalones) throw errorBalones
 
     const { rows } = await sql(
       `select balones_disponibles_pabellon($1, 'v4000') as v4000, balones_disponibles_pabellon($1, 'v5000') as v5000`,

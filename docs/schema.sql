@@ -386,7 +386,11 @@ CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "
     SET "search_path" TO 'public'
     AS $$
   select
-    case when p_tipo_balon = 'v5000' then c.balones_v5000 else c.balones_v4000 end
+    coalesce((
+        select b.cantidad
+        from canchas_balones b
+        where b.cancha_id = c.id and b.tipo_balon = p_tipo_balon
+      ), 0)
     - coalesce((
         select sum(s.balones_perdidos)
         from sesiones s
@@ -2790,8 +2794,6 @@ CREATE TABLE IF NOT EXISTS "public"."canchas" (
     "pabellon_id" "uuid" NOT NULL,
     "nombre" "text" DEFAULT 'Pista única'::"text" NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "balones_v4000" integer DEFAULT 0 NOT NULL,
-    "balones_v5000" integer DEFAULT 0 NOT NULL,
     "disponible" boolean DEFAULT true NOT NULL,
     "cierre_fecha_fin" "date",
     "cerrado_en" timestamp with time zone,
@@ -2801,6 +2803,18 @@ CREATE TABLE IF NOT EXISTS "public"."canchas" (
 
 
 ALTER TABLE "public"."canchas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."canchas_balones" (
+    "cancha_id" "uuid" NOT NULL,
+    "tipo_balon" "text" NOT NULL,
+    "cantidad" integer NOT NULL,
+    CONSTRAINT "canchas_balones_cantidad_no_negativa" CHECK (("cantidad" >= 0)),
+    CONSTRAINT "canchas_balones_tipo_valido" CHECK (("tipo_balon" ~ '^[a-z0-9_]{1,30}$'::"text"))
+);
+
+
+ALTER TABLE "public"."canchas_balones" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."catalogo_competiciones_proveedor" (
@@ -3980,6 +3994,11 @@ ALTER TABLE ONLY "public"."auditoria_datos_personales"
 
 
 
+ALTER TABLE ONLY "public"."canchas_balones"
+    ADD CONSTRAINT "canchas_balones_pkey" PRIMARY KEY ("cancha_id", "tipo_balon");
+
+
+
 ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_pkey" PRIMARY KEY ("id");
 
@@ -4744,6 +4763,11 @@ ALTER TABLE ONLY "public"."asistencias_evento"
 
 
 
+ALTER TABLE ONLY "public"."canchas_balones"
+    ADD CONSTRAINT "canchas_balones_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."canchas"
     ADD CONSTRAINT "canchas_cerrado_por_fkey" FOREIGN KEY ("cerrado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
@@ -5412,6 +5436,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."canch
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."canchas_balones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."catalogo_competiciones_proveedor" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5718,6 +5746,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."asistencias_evento" TO "a
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."canchas_balones" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."catalogo_competiciones_proveedor" TO "authenticated", "anon" USING (false);
 
 
@@ -5964,6 +5996,9 @@ ALTER TABLE "public"."auditoria_datos_personales" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."canchas" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."canchas_balones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."catalogo_competiciones_proveedor" ENABLE ROW LEVEL SECURITY;
@@ -6573,6 +6608,11 @@ GRANT SELECT ON TABLE "public"."auditoria_datos_personales" TO "app_voleibol";
 
 GRANT ALL ON TABLE "public"."canchas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."canchas" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."canchas_balones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."canchas_balones" TO "app_voleibol";
 
 
 

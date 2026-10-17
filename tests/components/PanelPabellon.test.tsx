@@ -40,10 +40,8 @@ function cancha(id: string, nombre: string, disponiblesV4000 = 10) {
   return {
     id,
     nombre,
-    balones_v4000: 10,
-    balones_v5000: 0,
-    disponiblesV4000,
-    disponiblesV5000: 0,
+    balones: { v4000: 10 },
+    disponibles: { v4000: disponiblesV4000 },
     disponible: true,
     cierre_fecha_fin: null,
     efectivamenteDisponible: true,
@@ -128,7 +126,16 @@ describe('PanelPabellon (edición)', () => {
     montar()
     await userEvent.click(screen.getByRole('button', { name: 'Abrir Cancha 1 - Principal' }))
     expect(screen.getAllByRole('dialog')).toHaveLength(2)
-    expect(screen.getByText(/V4000: 8 disponibles/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Balones asignados' })).toBeInTheDocument()
+    expect(screen.getByText(/8 disponibles/)).toBeInTheDocument()
+  })
+
+  it('el detalle de la cancha se cierra con la «X»', async () => {
+    montar()
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir Cancha 1 - Principal' }))
+    const detalle = screen.getAllByRole('dialog')[1]
+    await userEvent.click(within(detalle).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
   })
 
   it('guardar sin nombre: error y sin llamar a la Server Action', async () => {
@@ -302,7 +309,7 @@ describe('PanelPabellon (alta)', () => {
     expect(crearPabellon).toHaveBeenCalledWith(
       'Pabellón Sur',
       '',
-      [{ nombre: 'Pista única', balonesV4000: 10, balonesV5000: 0 }],
+      [{ nombre: 'Pista única', balones: { v4000: 10, v5000: null } }],
       false,
       null,
       null,
@@ -317,14 +324,16 @@ describe('PanelPabellon (alta)', () => {
     montar({ pabellon: null })
     await userEvent.type(screen.getByLabelText('Nombre *'), 'Pabellón Sur')
     await userEvent.selectOptions(screen.getByLabelText('Número de canchas'), '2')
-    await userEvent.type(screen.getByLabelText('Cancha 1 · V4000'), '10')
-    await userEvent.type(screen.getByLabelText('Cancha 2 · V4000'), '8')
-    await userEvent.type(screen.getByLabelText('Cancha 2 · V5000'), '4')
+    const v4000 = screen.getAllByLabelText('Balones V4000')
+    const v5000 = screen.getAllByLabelText('Balones V5000')
+    await userEvent.type(v4000[0], '10')
+    await userEvent.type(v4000[1], '8')
+    await userEvent.type(v5000[1], '4')
     await userEvent.click(screen.getByRole('button', { name: 'Crear pabellón' }))
     await waitFor(() => expect(crearPabellon).toHaveBeenCalled())
     expect(vi.mocked(crearPabellon).mock.calls[0][2]).toEqual([
-      { nombre: 'Pista 1', balonesV4000: 10, balonesV5000: 0 },
-      { nombre: 'Pista 2', balonesV4000: 8, balonesV5000: 4 },
+      { nombre: 'Pista 1', balones: { v4000: 10, v5000: null } },
+      { nombre: 'Pista 2', balones: { v4000: 8, v5000: 4 } },
     ])
   })
 

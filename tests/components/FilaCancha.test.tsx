@@ -26,10 +26,8 @@ vi.mock('@/app/admin/pabellones/actions', () => ({
 function crearCancha(overrides: Partial<{
   id: string
   nombre: string
-  balones_v4000: number
-  balones_v5000: number
-  disponiblesV4000: number
-  disponiblesV5000: number
+  balones: Record<string, number>
+  disponibles: Record<string, number>
   disponible: boolean
   cierre_fecha_fin: string | null
   efectivamenteDisponible: boolean
@@ -37,10 +35,8 @@ function crearCancha(overrides: Partial<{
   return {
     id: 'cancha-1',
     nombre: 'Pista 1',
-    balones_v4000: 10,
-    balones_v5000: 0,
-    disponiblesV4000: 8,
-    disponiblesV5000: 0,
+    balones: { v4000: 10 },
+    disponibles: { v4000: 8 },
     disponible: true,
     cierre_fecha_fin: null,
     efectivamenteDisponible: true,
@@ -57,12 +53,15 @@ describe('FilaCancha', () => {
     vi.mocked(reabrirCancha).mockReset()
   })
 
-  it('muestra el bloque V5000 solo si balones_v5000 > 0', () => {
+  it('«Balones asignados» muestra cada tipo; el no configurado sale «Sin configurar», distinto de 0', () => {
     const { rerender } = render(<FilaCancha cancha={crearCancha()} />)
-    expect(screen.queryByText(/V5000:/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Balones asignados' })).toBeInTheDocument()
+    expect(screen.getByText(/8 disponibles/)).toBeInTheDocument()
+    expect(screen.getByText('Sin configurar')).toBeInTheDocument()
 
-    rerender(<FilaCancha cancha={crearCancha({ balones_v5000: 5, disponiblesV5000: 5 })} />)
-    expect(screen.getByText(/V5000:/)).toBeInTheDocument()
+    rerender(<FilaCancha cancha={crearCancha({ balones: { v4000: 10, v5000: 0 }, disponibles: { v4000: 8, v5000: 0 } })} />)
+    expect(screen.queryByText('Sin configurar')).not.toBeInTheDocument()
+    expect(screen.getByText(/0 disponibles/)).toBeInTheDocument()
   })
 
   it('guardar sin nombre: muestra el error y no llama a la Server Action', async () => {
@@ -77,7 +76,7 @@ describe('FilaCancha', () => {
     expect(actualizarCancha).not.toHaveBeenCalled()
   })
 
-  it('guardar correcto: llama a actualizarCancha tratando valores no numéricos como 0', async () => {
+  it('guardar correcto: llama a actualizarCancha y un campo vacío queda sin configurar (null)', async () => {
     const usuario = userEvent.setup()
     vi.mocked(actualizarCancha).mockResolvedValue({ ok: true })
     render(<FilaCancha cancha={crearCancha()} />)
@@ -88,7 +87,32 @@ describe('FilaCancha', () => {
 
     await screen.findByRole('button', { name: 'Editar' })
     expect(routerRefresh).toHaveBeenCalled()
-    expect(actualizarCancha).toHaveBeenCalledWith('cancha-1', 'Pista 1', 0, 0)
+    expect(actualizarCancha).toHaveBeenCalledWith('cancha-1', 'Pista 1', { v4000: null, v5000: null })
+  })
+
+  it('una cantidad negativa o decimal muestra el error y no llama a la Server Action', async () => {
+    const usuario = userEvent.setup()
+    render(<FilaCancha cancha={crearCancha()} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.clear(inputJuntoAEtiqueta('Balones V4000'))
+    await usuario.type(inputJuntoAEtiqueta('Balones V4000'), '-1')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText(/deben ser números enteros, 0 o más/)).toBeInTheDocument()
+    expect(actualizarCancha).not.toHaveBeenCalled()
+  })
+
+  it('un error al guardar se muestra y se sigue editando', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarCancha).mockResolvedValue({ ok: false, error: 'Error al guardar: x' })
+    render(<FilaCancha cancha={crearCancha()} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Error al guardar: x')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
   })
 
   it('"Cancelar" revierte los campos al valor original de la prop', async () => {
@@ -160,7 +184,7 @@ describe('FilaCancha en solo lectura (feature #603)', () => {
     render(<FilaCancha cancha={crearCancha()} soloLectura />)
 
     expect(screen.getByText('Pista 1')).toBeInTheDocument()
-    expect(screen.getByText(/V4000: 8 disponibles/)).toBeInTheDocument()
+    expect(screen.getByText(/8 disponibles/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })
@@ -180,7 +204,7 @@ describe('FilaCancha solo balones (feature #604)', () => {
     await usuario.type(inputJuntoAEtiqueta('Balones V4000'), '12')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(actualizarBalonesCancha).toHaveBeenCalledWith('cancha-1', 12, 0)
+    expect(actualizarBalonesCancha).toHaveBeenCalledWith('cancha-1', { v4000: 12, v5000: null })
     expect(actualizarCancha).not.toHaveBeenCalled()
   })
 })

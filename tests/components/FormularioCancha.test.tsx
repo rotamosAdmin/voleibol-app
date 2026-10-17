@@ -52,12 +52,12 @@ describe('FormularioCancha', () => {
 
     await abrirFormulario(usuario)
     await usuario.type(screen.getByPlaceholderText('Cancha 3'), 'Cancha 3')
-    await usuario.type(screen.getByLabelText('V4000'), '12')
+    await usuario.type(screen.getByLabelText('Balones V4000'), '12')
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     await screen.findByRole('button', { name: '+ Añadir otra cancha' })
     expect(routerRefresh).toHaveBeenCalled()
-    expect(crearCancha).toHaveBeenCalledWith('pabellon-1', 'Cancha 3', 12, 0)
+    expect(crearCancha).toHaveBeenCalledWith('pabellon-1', 'Cancha 3', { v4000: 12, v5000: null })
   })
 
   it('si falla la Server Action: muestra el mensaje de error y no colapsa el formulario', async () => {
