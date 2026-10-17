@@ -297,6 +297,24 @@ describe('actualizarBalonesCancha', () => {
   })
 })
 
+describe('cantidades de balones: cero y vacío (feature #847)', () => {
+  it('0 se guarda como 0 y vacío (null) deja el tipo sin configurar, borrando su fila', async () => {
+    const { id: pabellonId } = await crearPabellonDePrueba()
+    const { id: canchaId, nombre } = await crearCanchaDePrueba(pabellonId)
+    const leer = async () =>
+      (await admin.from('canchas_balones').select('tipo_balon, cantidad').eq('cancha_id', canchaId).order('tipo_balon')).data
+
+    expect(await accionComo('admin', () => actualizarCancha(canchaId, nombre, { v4000: 0, v5000: 5 }))).toEqual({ ok: true })
+    expect(await leer()).toEqual([
+      { tipo_balon: 'v4000', cantidad: 0 },
+      { tipo_balon: 'v5000', cantidad: 5 },
+    ])
+
+    expect(await accionComo('admin', () => actualizarCancha(canchaId, nombre, { v4000: null, v5000: null }))).toEqual({ ok: true })
+    expect(await leer()).toEqual([])
+  })
+})
+
 describe('validación de balones (feature #845)', () => {
   it.each([
     [{ v4000: -1 }, 'enteros'],

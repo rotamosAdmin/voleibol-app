@@ -187,10 +187,10 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
       }
       const canchas =
         numeroCanchas === 1
-          ? [{ nombre: 'Pista única', balones: a.valor }]
+          ? [{ nombre: 'Cancha única', balones: a.valor }]
           : [
-              { nombre: 'Pista 1', balones: a.valor },
-              { nombre: 'Pista 2', balones: b.ok ? b.valor : {} },
+              { nombre: 'Cancha 1', balones: a.valor },
+              { nombre: 'Cancha 2', balones: b.ok ? b.valor : {} },
             ]
       const alta = await crearPabellon(nombre, direccion, canchas, sedePartidos, proveedorDireccionId, pabellonExternoId, tipo, descripcion)
       if (!alta.ok) {

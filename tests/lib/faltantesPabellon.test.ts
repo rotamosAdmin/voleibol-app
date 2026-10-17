@@ -74,3 +74,21 @@ describe('resumenFaltantesPabellon', () => {
     expect(resumenFaltantesPabellon([])).toEqual({ faltantes: [], canchasAfectadas: 0, balonesFaltantes: 0 })
   })
 })
+
+// Feature #847: la página calcula disponibles = asignados − perdidos (lo perdido
+// sale de entrenamientos y partidos, no de la cantidad esperada). Cambiar la
+// cantidad esperada no toca lo perdido: lo que falta sigue siendo lo perdido.
+describe('cantidad esperada frente a disponibilidad real', () => {
+  const perdidos = 2
+  it.each([4, 10, 20])('con %i esperados y 2 perdidos, faltan 2', (asignados) => {
+    const r = faltantesDeCancha(cancha({ balones: { v4000: asignados }, disponibles: { v4000: asignados - perdidos } }))
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ asignados, disponibles: asignados - perdidos, faltan: perdidos })
+  })
+
+  it('sin pérdidas, subir o bajar lo esperado no genera faltantes', () => {
+    for (const asignados of [1, 10, 50]) {
+      expect(faltantesDeCancha(cancha({ balones: { v4000: asignados }, disponibles: { v4000: asignados } }))).toEqual([])
+    }
+  })
+})
