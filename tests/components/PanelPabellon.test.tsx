@@ -281,6 +281,59 @@ describe('PanelPabellon (edición)', () => {
     expect(screen.queryByRole('button', { name: /Cambiar imagen|Subir imagen/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Abrir Cancha 1 - Principal' })).toBeInTheDocument()
   })
+
+  it('sin canchas: avisa, sin alerta de atención y sigue ofreciendo «Añadir cancha»', () => {
+    montar({ pabellon: pabellon({ canchas: [] }) })
+    expect(screen.getByRole('heading', { name: 'Canchas del pabellón (0)' })).toBeInTheDocument()
+    expect(screen.getByText('Este pabellón todavía no tiene canchas.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Añadir cancha' })).toBeInTheDocument()
+  })
+
+  it('una sola cancha, correcta: sin alerta y «Correcto»', () => {
+    montar({ pabellon: pabellon({ canchas: [cancha('c1', 'Cancha única')] }) })
+    expect(screen.getByRole('heading', { name: 'Canchas del pabellón (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Correcto')).toBeInTheDocument()
+  })
+
+  it('varias canchas: solo la que tiene faltantes necesita revisión', () => {
+    montar()
+    expect(screen.getByRole('heading', { name: 'Canchas del pabellón (2)' })).toBeInTheDocument()
+    expect(screen.getAllByText('Necesita revisión')).toHaveLength(1)
+    expect(screen.getAllByText('Correcto')).toHaveLength(1)
+  })
+
+  it('solo balones (responsable de material): campos y guardado bloqueados, canchas abribles', () => {
+    montar({ soloBalones: true })
+    expect(screen.getByLabelText('Nombre *')).toBeDisabled()
+    expect(screen.getByLabelText('Tipo *')).toBeDisabled()
+    expect(screen.getByLabelText('Dirección')).toBeDisabled()
+    expect(screen.getByLabelText('Estado *')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Añadir cancha' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cambiar imagen|Subir imagen/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir Cancha 1 - Principal' })).toBeInTheDocument()
+  })
+
+  it('accesibilidad: diálogo con nombre, alerta de atención, estado de «Ver detalles» y cierre accesible', async () => {
+    montar()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Este pabellón requiere atención')
+    const detalles = screen.getByRole('button', { name: 'Ver detalles' })
+    expect(detalles).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(detalles)
+    expect(detalles).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument()
+  })
+
+  it('accesibilidad: el campo con error queda marcado como inválido', async () => {
+    montar()
+    await userEvent.clear(screen.getByLabelText('Nombre *'))
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText('El nombre no puede quedar vacío.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Nombre *')).toHaveAttribute('aria-invalid', 'true')
+  })
 })
 
 describe('PanelPabellon (alta)', () => {
@@ -309,7 +362,7 @@ describe('PanelPabellon (alta)', () => {
     expect(crearPabellon).toHaveBeenCalledWith(
       'Pabellón Sur',
       '',
-      [{ nombre: 'Pista única', balones: { v4000: 10, v5000: null } }],
+      [{ nombre: 'Cancha única', balones: { v4000: 10, v5000: null } }],
       false,
       null,
       null,
@@ -332,9 +385,31 @@ describe('PanelPabellon (alta)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Crear pabellón' }))
     await waitFor(() => expect(crearPabellon).toHaveBeenCalled())
     expect(vi.mocked(crearPabellon).mock.calls[0][2]).toEqual([
-      { nombre: 'Pista 1', balones: { v4000: 10, v5000: null } },
-      { nombre: 'Pista 2', balones: { v4000: 8, v5000: 4 } },
+      { nombre: 'Cancha 1', balones: { v4000: 10, v5000: null } },
+      { nombre: 'Cancha 2', balones: { v4000: 8, v5000: 4 } },
     ])
+  })
+
+  // `min=0`/`step=1` hacen que el navegador (y jsdom) bloqueen el envío con su
+  // propia validación nativa antes de llegar a `balonesDeTextos`, que sigue
+  // siendo la red de seguridad (ver CamposBalones.test.tsx) para «1e3» o «1,5».
+  it.each([['-1'], ['1.5']])('balones «%s»: el campo queda inválido y no se llama a la Server Action', async (texto) => {
+    montar({ pabellon: null })
+    await userEvent.type(screen.getByLabelText('Nombre *'), 'Pabellón Sur')
+    await userEvent.type(screen.getByLabelText('Balones V4000'), texto)
+    await userEvent.click(screen.getByRole('button', { name: 'Crear pabellón' }))
+    expect(screen.getByLabelText('Balones V4000')).toBeInvalid()
+    expect(crearPabellon).not.toHaveBeenCalled()
+  })
+
+  it('balones: 0 se guarda como 0 y vacío como «sin configurar» (null)', async () => {
+    vi.mocked(crearPabellon).mockResolvedValue({ ok: true, id: 'nuevo-1' })
+    montar({ pabellon: null })
+    await userEvent.type(screen.getByLabelText('Nombre *'), 'Pabellón Sur')
+    await userEvent.type(screen.getByLabelText('Balones V4000'), '0')
+    await userEvent.click(screen.getByRole('button', { name: 'Crear pabellón' }))
+    await waitFor(() => expect(crearPabellon).toHaveBeenCalled())
+    expect(vi.mocked(crearPabellon).mock.calls[0][2]).toEqual([{ nombre: 'Cancha única', balones: { v4000: 0, v5000: null } }])
   })
 
   it('si la Server Action falla, muestra su mensaje y no cierra', async () => {

@@ -2502,6 +2502,12 @@ total, sin necesitar agrupación).
   corregirlos y evitan guardar. Las Server Actions `crearPabellon` y
   `actualizarPabellon` revalidan el nombre (`validarNombrePabellon`,
   `lib/pabellones/tipos.ts`). Sin migración ni componentes nuevos.
+- Pruebas de la gestión de pabellones (feature #847): cantidades de balones
+  (0, vacío, negativo, decimal), catálogo de tipos extensible
+  (`CamposBalones`), faltantes frente a lo perdido, pabellones con 0, 1 y
+  varias canchas, `soloBalones` y accesibilidad básica del panel. Las canchas
+  iniciales del alta se llaman «Cancha única» / «Cancha 1» / «Cancha 2» (antes
+  «Pista»). Sin migración ni componentes nuevos.
 
 ---
 

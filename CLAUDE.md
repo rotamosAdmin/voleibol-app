@@ -494,6 +494,10 @@ Y, desde la feature #844 (alta y edición de pabellones): sin componentes
 nuevos — `PanelPabellon` muestra los errores de validación junto a cada campo
 con el `error` de `FormField`.
 
+Y, desde la feature #847 (pruebas, accesibilidad y responsive de
+Pabellones): sin componentes nuevos — solo tests; las canchas iniciales del
+alta de `PanelPabellon` se llaman «Cancha única» / «Cancha 1» / «Cancha 2».
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),
