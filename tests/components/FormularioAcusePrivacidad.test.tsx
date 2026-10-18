@@ -43,10 +43,8 @@ describe('FormularioAcusePrivacidad', () => {
 
     expect(screen.getByText('Responsable')).toBeInTheDocument()
     expect(screen.getByText('Gestionar la actividad deportiva del club.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Leer la política de privacidad completa' })).toHaveAttribute(
-      'href',
-      '/privacidad',
-    )
+    // Feature #863: la política completa se abre en una modal.
+    expect(screen.getByRole('button', { name: 'Leer la política de privacidad completa' })).toBeInTheDocument()
     expect(screen.queryByText(/en nombre de/)).not.toBeInTheDocument()
   })
 

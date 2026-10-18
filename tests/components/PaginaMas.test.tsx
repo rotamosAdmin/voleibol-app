@@ -52,8 +52,10 @@ describe('PaginaMas (admin)', () => {
     expect(screen.getByRole('link', { name: /Cuadrante/ })).toHaveAttribute('href', '/admin/cuadrante')
     expect(screen.getByRole('link', { name: /Reasignaciones/ })).toHaveAttribute('href', '/admin/reasignaciones')
     expect(screen.getByRole('link', { name: /Estadísticas/ })).toHaveAttribute('href', '/admin/estadisticas')
-    // Feature #577: la política de privacidad, accesible también con sesión.
-    expect(screen.getByRole('link', { name: /Privacidad/ })).toHaveAttribute('href', '/privacidad')
+    // Feature #577: la política de privacidad, accesible también con sesión;
+    // desde la #863 abre una modal en vez de navegar.
+    expect(screen.getByRole('button', { name: /Privacidad/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Privacidad/ })).not.toBeInTheDocument()
   })
 
   it('no repite Inicio/Personas/Temporadas (ya están en el BottomNav, issue #362)', async () => {

@@ -183,7 +183,9 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   "Última actualización · Versión N". Enlazada desde las 4 pantallas
   previas al login (`AuthLayout`), el sidebar y "Más" de Admin y
   Entrenador (`FileText`, "Privacidad") y un pie discreto en Deportista y
-  Familia.
+  Familia. Desde la feature #863, todos esos accesos (y el de la pantalla
+  de acuse) abren la política en una modal con `X`, no en la página
+  completa; `/privacidad` queda para el email y el acceso directo.
 - El email de invitación incluye la primera capa ("Información básica") y
   el enlace a la política.
 - Cookies: solo técnicas (sesión y estado OAuth), sin banner; se informa

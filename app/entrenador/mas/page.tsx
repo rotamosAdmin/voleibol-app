@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText, User } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
+import FilaPrivacidadMas from '@/components/ui/FilaPrivacidadMas'
 
 // Incidencia, Solicitud, Partidos y (desde la issue #440) Mensaje al
 // equipo no caben ya en las 4 columnas de BottomNav (issue #335) —
@@ -44,12 +45,6 @@ const ENLACES = [
     descripcion: 'Tus datos de acceso: nombre, correo y contraseña',
     icon: <User size={20} strokeWidth={1.75} />,
   },
-  {
-    href: '/privacidad',
-    titulo: 'Privacidad',
-    descripcion: 'Política de privacidad del club',
-    icon: <FileText size={20} strokeWidth={1.75} />,
-  },
 ]
 
 /**
@@ -83,6 +78,9 @@ export default function PaginaMasEntrenador() {
             <ChevronRight size={18} className="shrink-0 text-club" aria-hidden="true" />
           </Link>
         ))}
+
+        {/* Feature #863: la política se abre en una modal, no en otra página. */}
+        <FilaPrivacidadMas icono={<FileText size={20} strokeWidth={1.75} />} />
       </div>
     </div>
   )

@@ -29,6 +29,33 @@ describe('LayoutAdmin', () => {
     }
   })
 
+  // Feature #863: `visibles()` reconstruye cada item; si no copia `modal`, el
+  // sidebar de desktop navega a /privacidad en vez de abrir la modal.
+  it('Privacidad llega al sidebar con modal: "privacidad"', async () => {
+    const elemento = await accionComo('admin', () => LayoutAdmin({ children: null }))
+
+    const items: { href: string; modal?: string }[] = []
+    const recorrer = (nodo: unknown): void => {
+      if (Array.isArray(nodo)) return nodo.forEach(recorrer)
+      if (!nodo || typeof nodo !== 'object') return
+      const props = (nodo as { props?: Record<string, unknown> }).props
+      if (!props) return
+      for (const valor of Object.values(props)) {
+        if (Array.isArray(valor) && valor.every((v) => v && typeof v === 'object' && 'href' in v)) {
+          items.push(...(valor as { href: string; modal?: string }[]))
+        } else if (valor && typeof valor === 'object') {
+          if ('items' in (valor as object)) recorrer({ props: valor })
+          else recorrer(valor)
+        }
+      }
+    }
+    recorrer(elemento)
+
+    const privacidad = items.filter((item) => item.href === '/privacidad')
+    expect(privacidad.length).toBeGreaterThan(0)
+    expect(privacidad.every((item) => item.modal === 'privacidad')).toBe(true)
+  })
+
   it('una secretaria solo ve Personas y Privacidad', async () => {
     const elemento = await accionComo('secretaria', () => LayoutAdmin({ children: null }))
 

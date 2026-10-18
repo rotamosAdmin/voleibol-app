@@ -3,12 +3,15 @@
 import { ReactNode } from 'react'
 import Link from 'next/link'
 import { useHrefActivo } from '@/lib/design/useHrefActivo'
+import BotonPrivacidad from '@/components/ui/BotonPrivacidad'
 
 type BottomNavItem = {
   href: string
   label: string
   /** Icono ya renderizado (p. ej. `<Home size={20} strokeWidth={2.25} />`) — nunca la referencia al componente: cruzar el límite Server/Client de Next.js con un componente Lucide como dato de prop (en vez de como elemento) revienta con "Only plain objects can be passed to Client Components". */
   icon: ReactNode
+  /** Feature #863: en lugar de navegar a `href`, abre la política de privacidad en una modal. */
+  modal?: 'privacidad'
 }
 
 type BottomNavProps = {
@@ -39,6 +42,19 @@ export default function BottomNav({ items }: BottomNavProps) {
     >
       {items.map((item) => {
         const activo = item.href === hrefActivo
+        const contenido = (
+          <>
+            {item.icon}
+            <span className="whitespace-nowrap text-[11px] font-medium font-body">{item.label}</span>
+          </>
+        )
+        if (item.modal === 'privacidad') {
+          return (
+            <BotonPrivacidad key={item.href} className="flex flex-col items-center justify-center gap-1 text-text-secondary">
+              {contenido}
+            </BotonPrivacidad>
+          )
+        }
         return (
           <Link
             key={item.href}
@@ -47,8 +63,7 @@ export default function BottomNav({ items }: BottomNavProps) {
               activo ? 'text-club' : 'text-text-secondary'
             }`}
           >
-            {item.icon}
-            <span className="whitespace-nowrap text-[11px] font-medium font-body">{item.label}</span>
+            {contenido}
           </Link>
         )
       })}

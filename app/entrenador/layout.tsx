@@ -33,7 +33,7 @@ const ENLACES = [
   { href: '/entrenador/mensaje', label: 'Mensaje al equipo', icon: <MessageSquare size={20} strokeWidth={1.75} /> },
   // Política de privacidad (feature #577): página pública fuera de este
   // layout (/privacidad), mismo icono que en Admin.
-  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
+  { href: '/privacidad', label: 'Privacidad', modal: 'privacidad' as const, icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
 // BottomNav (docs/DESIGN.md §21, issue #228): accesos directos + "Más"

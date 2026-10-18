@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { registrarAcusePrivacidad } from '@/lib/actions/auth'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import BotonPrivacidad from '@/components/ui/BotonPrivacidad'
 import { navegarConCargaCompleta } from '@/lib/navegacionCompleta'
 import type { FilaPrimeraCapa } from '@/lib/textosLegales'
 import type { HijoCubierto } from '@/lib/acuseTextosLegales'
@@ -59,9 +59,9 @@ export default function FormularioAcusePrivacidad({ textoLegalId, filas, hijos }
         </dl>
       )}
 
-      <Link href="/privacidad" className="font-body text-sm text-club hover:underline">
+      <BotonPrivacidad className="self-start font-body text-sm text-club hover:underline">
         Leer la política de privacidad completa
-      </Link>
+      </BotonPrivacidad>
 
       {hijos.length > 0 && (
         <div className="flex flex-col gap-1 font-body text-sm text-ink">

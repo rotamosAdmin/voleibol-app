@@ -18,13 +18,13 @@ import { usuarioCabecera } from '@/lib/cuentaPropia'
 // Privacidad). Sin patrocinadores de pago ni datos de personas.
 const ENLACES = [
   { href: '/arbitro', label: 'Partidos', icon: <VolleyballIcon size={20} /> },
-  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
+  { href: '/privacidad', label: 'Privacidad', modal: 'privacidad' as const, icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
 // Iconos ya renderizados (elemento, no componente): ver el comentario de TABS_MOBILE de app/entrenador/layout.tsx.
 const TABS_MOBILE = [
   { href: '/arbitro', label: 'Partidos', icon: <VolleyballIcon size={20} /> },
-  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={2.25} /> },
+  { href: '/privacidad', label: 'Privacidad', modal: 'privacidad' as const, icon: <FileText size={20} strokeWidth={2.25} /> },
 ]
 
 export default async function LayoutArbitro({ children }: { children: React.ReactNode }) {

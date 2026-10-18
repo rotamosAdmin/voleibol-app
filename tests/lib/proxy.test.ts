@@ -69,6 +69,11 @@ describe('proxy — rutas públicas', () => {
     expect(response.headers.get('location')).toBeNull()
   })
 
+  it('deja pasar /api/privacidad sin sesión (feature #863: la modal de privacidad también se abre en el login)', async () => {
+    const response = await proxy(new NextRequest('http://localhost/api/privacidad'))
+    expect(response.status).toBe(200)
+  })
+
   it('deja pasar /privacidad con sesión (enlace desde dentro de la app)', async () => {
     const response = await proxy(await construirPeticion('entrenadorAjeno', 'http://localhost/privacidad'))
     expect(response.headers.get('location')).toBeNull()
