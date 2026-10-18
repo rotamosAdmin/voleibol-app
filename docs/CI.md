@@ -472,6 +472,19 @@ darse por vencido; se mantiene el `docker login` porque no hace daño y
 podría ayudar en otros escenarios de cuota, pero no es la mitigación
 real de este error.
 
+### Caché de las imágenes (techdebt #865)
+
+Para no descargarlas en cada ejecución (~2m25s de arranque, y con ello el
+throttling de arriba), el job de integración guarda las imágenes
+`supabase/*` con `actions/cache` (`docker save` → `~/supabase-imagenes.tar`) y
+las restaura con `docker load` antes de `supabase start`. La clave es
+`supabase-imagenes-<versión de npx supabase>-<SO>`: `npx supabase` usa la
+versión de `package.json`, no la de `supabase/setup-cli`. Al subir la CLI la
+clave cambia sola y se descargan las imágenes nuevas una vez. Tras una
+ejecución sin caché, la siguiente debe tardar ~1m menos en ese paso. Una
+caché creada en un PR solo la lee ese PR; `main` crea la suya tras el merge.
+`postgres-meta` se excluye también (`-x`): solo lo usa Studio.
+
 ---
 
 ## Motivo
