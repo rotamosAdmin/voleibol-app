@@ -202,6 +202,15 @@ export interface CompetitionProvider {
   getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]>
 
   /**
+   * Enlace al acta de un partido finalizado (feature #860), o `null` si el
+   * organizador todavía no la ha publicado. Solo lo implementan los
+   * adaptadores de organizadores que dan acta (FMVBAdapter); además
+   * `proveedores_competicion.ofrece_acta` decide si CompetitionService lo
+   * llama. Puede lanzar: un fallo no impide sincronizar el resto.
+   */
+  obtenerActa?(externalId: string): Promise<string | null>
+
+  /**
    * Busca una única competición del catálogo del proveedor por su
    * `externalId` (issue #524) — usado para resolver/cachear el grupo que el
    * admin ha localizado navegando la exploración en cascada de abajo

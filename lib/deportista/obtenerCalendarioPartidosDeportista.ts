@@ -12,6 +12,8 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   detalleSets: { favor: number; contra: number }[] | null
   /** Feature #799: el marcador lo puso a mano un administrador y el organizador aún no ha publicado el suyo (`partidos.resultado_manual`). */
   resultadoManual?: boolean
+  /** Feature #860: enlace al acta del organizador; solo si el partido está `finalizado` y su organizador ofrece acta (`proveedores_competicion.ofrece_acta`). */
+  actaUrl?: string | null
 }
 
 /**
@@ -122,6 +124,8 @@ export type FilaPartidoCalendario = {
   resultado_manual?: boolean
   posicion_propia?: number | null
   posicion_rival?: number | null
+  /** Feature #860: ya filtrada (organizador con acta y partido finalizado) por la consulta y por `web_publica_partidos`. */
+  acta_url?: string | null
 }
 
 const CONDICION_FILTRO = {
@@ -151,6 +155,7 @@ async function consultarPartidosCalendario(
        p.set1_favor, p.set1_contra, p.set2_favor, p.set2_contra, p.set3_favor, p.set3_contra,
        p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
        p.competicion_id, p.resultado_manual, p.posicion_propia, p.posicion_rival,
+       case when pc.ofrece_acta and p.estado = 'finalizado' then p.acta_url end as acta_url,
        e.fecha_hora, e.duracion_minutos,
        eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
        c.grupo as competicion_grupo, c.tipo_competicion,
@@ -219,6 +224,7 @@ export function mapearPartidoCalendario(p: FilaPartidoCalendario): Omit<PartidoC
     resultadoManual: p.resultado_manual ?? false,
     posicionPropia: p.posicion_propia ?? null,
     posicionRival: p.posicion_rival ?? null,
+    actaUrl: p.acta_url ?? null,
   }
 }
 

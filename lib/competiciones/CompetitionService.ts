@@ -14,6 +14,7 @@ import type {
 } from './proveedores/CompetitionProvider'
 import { guardarEscudosQueFaltan } from './escudosGuardados'
 import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } from './actaIrregular'
+import { guardarActas, obtenerActasPendientes } from './actasPartidos'
 import { competicionTerminada, errorCompeticionTerminada, type SetsPorPartido } from './reglasCompeticion'
 import { buscarFilaEquipo, hayJornadasDisputadas } from './filaRivalClasificacion'
 
@@ -269,6 +270,11 @@ export class CompetitionService {
       const externalIdsActaIrregular = resultadosProveedor.filter((r) => esActaIrregular(r, sets)).map((r) => r.externalId)
       const resultados = resultadosProveedor.map((r) => corregirActaIrregular(r, sets))
 
+      // Feature #860: actas de los partidos finalizados, pedidas antes de abrir la transacción de escritura.
+      const actas = await enTransaccion((client) =>
+        obtenerActasPendientes(client, this.provider, competicion.proveedor_id, competicionId, resultados)
+      )
+
       const conflictos = await enTransaccion(async (client) => {
         // Feature #841: un partido local en un pabellón del club ocupa su
         // cancha; el lugar del proveedor se casa con los pabellones del club.
@@ -425,11 +431,15 @@ export class CompetitionService {
           )
         }
 
+        await guardarActas(client, competicionId, actas)
+
         if (externalIdsActaIrregular.length > 0) {
           // Sin marcador, aunque una sincronización anterior hubiera guardado
           // uno — salvo un resultado manual (feature #799), que se mantiene.
+          // Feature #860: tampoco acta.
           await client.query(
             `update partidos set
+               acta_url = null,
                sets_favor = null, sets_contra = null,
                set1_favor = null, set1_contra = null, set2_favor = null, set2_contra = null,
                set3_favor = null, set3_contra = null, set4_favor = null, set4_contra = null,

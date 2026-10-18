@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, Users, CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings, Trophy } from 'lucide-react'
+import { Home, Users, Layers3, CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings, Trophy } from 'lucide-react'
 import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
@@ -37,9 +37,9 @@ type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Pe
 
 const ENLACES: Enlace[] = [
   { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
-  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
+  { href: '/admin/temporadas', label: 'Temporadas', icon: <Layers3 size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/pabellones', label: 'Pabellones y canchas', icon: <MapPin size={20} strokeWidth={1.75} />, permiso: 'verPabellones' },
-  { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
+  { href: '/admin/cuadrante', label: 'Cuadrante', icon: <CalendarClock size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
   // Feature #632: mismo balón que "Próximos partidos" del Resumen, cuyo "Ver todos" lleva aquí.
   { href: '/admin/partidos', label: 'Partidos', icon: <VolleyballIcon size={20} />, permiso: 'gestionarDeportivo' },
   // Feature #828: ligas organizadas por el propio club; `Trophy` ya identifica las competiciones (Equipos › Competición).
@@ -69,7 +69,7 @@ const ENLACES_ADMINISTRACION: Enlace[] = [
 const TABS_MOBILE: Enlace[] = [
   { href: '/admin', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/personas', label: 'Personas', icon: <Users size={20} strokeWidth={2.25} />, permiso: 'gestionarPersonas' },
-  { href: '/admin/temporadas', label: 'Temporadas', icon: <CalendarDays size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
+  { href: '/admin/temporadas', label: 'Temporadas', icon: <Layers3 size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
   { href: '/admin/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} />, permiso: 'gestionarDeportivo' },
   // Sin "Más" (responsable de material, feature #604), sus módulos van
   // directos al BottomNav; con "Más" (admin, director técnico) ya están

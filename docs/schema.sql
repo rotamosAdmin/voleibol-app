@@ -3580,6 +3580,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "posicion_propia" integer,
     "posicion_rival" integer,
     "canchas_manual" boolean DEFAULT false NOT NULL,
+    "acta_url" "text",
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
@@ -3692,6 +3693,7 @@ CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "descripcion" "text",
     "logo_url" "text",
+    "ofrece_acta" boolean DEFAULT false NOT NULL,
     CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text", 'liga'::"text"]))),
     CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text", 'liga'::"text"])))
 );
@@ -3941,7 +3943,11 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
     "p"."competicion_id",
     "p"."resultado_manual",
     "p"."posicion_propia",
-    "p"."posicion_rival"
+    "p"."posicion_rival",
+        CASE
+            WHEN ("pc"."ofrece_acta" AND ("p"."estado" = 'finalizado'::"text")) THEN "p"."acta_url"
+            ELSE NULL::"text"
+        END AS "acta_url"
    FROM ((((((("public"."partidos" "p"
      JOIN "public"."eventos" "e" ON (("e"."id" = "p"."evento_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))

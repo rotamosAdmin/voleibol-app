@@ -54,6 +54,12 @@ export function escudoOrganizadorDelAdaptador(adaptador: string): string | null 
   return construirAdaptador(adaptador).escudoOrganizador ?? null
 }
 
+/** Si el adaptador sabe obtener el acta de un partido (feature #860): solo entonces tiene sentido «Ofrece acta». */
+export function adaptadorObtieneActas(adaptador: string): boolean {
+  if (!ADAPTADORES_CONSTRUIBLES.has(adaptador)) return false
+  return typeof construirAdaptador(adaptador).obtenerActa === 'function'
+}
+
 /**
  * Resuelve la función de escudo del proveedor a partir de
  * `proveedores_competicion.code` (issue #505, generaliza `/api/escudos/[clubIdExterno]`

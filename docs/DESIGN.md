@@ -222,11 +222,14 @@ Cuatro elementos:
 
 ## AdminSidebar
 
-Sidebar claro de administración. Reutilizado tal cual en Entrenador desde
+Sidebar claro de administración. Iconos de navegación (feature #853, igual
+en Admin, Entrenador y accesos rápidos del Resumen): Temporadas `Layers3` y
+Cuadrante `CalendarClock` (en sidebar, `BottomNav` y "Más"), para no repetir
+`CalendarDays`; Torneos y Ligas sigue con `Trophy`. Reutilizado tal cual en Entrenador desde
 la issue #565 (mockup `public/Mocks/Staff/VentanaEntrenador_Desktop.png`),
 mismo componente y mismo tamaño de fila que en Admin — sin variante propia.
 Opciones de Entrenador: las 7 que tenía TopTabs (Inicio `Home`, Cuadrante
-`CalendarDays`, Entrenamiento puntual `Zap`, Partidos `Swords`, Incidencia
+`CalendarClock`, Entrenamiento puntual `Zap`, Partidos `Swords`, Incidencia
 general `TriangleAlert`, Solicitud `Send`, Mensaje al equipo
 `MessageSquare`), no las del mockup; Partidos y Mensaje usan los iconos ya
 fijados en `/entrenador/mas`, no los del mockup. La caja "Cambiar equipo" y

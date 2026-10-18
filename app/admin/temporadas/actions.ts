@@ -6,6 +6,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { guardarOcupacionEvento, guardarOcupacionManual, type OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
+import { adaptadorObtieneActas } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
 import {
   guardarOrganizadoresDeTemporada,
@@ -170,6 +171,32 @@ export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
     return { ok: true, ...datos }
   } catch (error) {
     return { ok: false, error: 'No se han podido cargar los organizadores: ' + (error as Error).message }
+  }
+}
+
+/**
+ * Feature #860: «Ofrece acta» de un organizador. Es del organizador, no de la
+ * temporada. Solo se activa si su adaptador sabe obtener actas.
+ */
+export async function actualizarOfreceActaOrganizador(proveedorId: string, ofreceActa: boolean): Promise<ResultadoTemporadas> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+
+  try {
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return ERROR_NO_ADMIN
+
+      const { rows } = await client.query<{ adaptador: string }>('select adaptador from proveedores_competicion where id = $1', [proveedorId])
+      if (!rows[0]) return 'El organizador no existe.'
+      if (ofreceActa && !adaptadorObtieneActas(rows[0].adaptador)) return 'Este organizador no permite obtener actas.'
+
+      await client.query('update proveedores_competicion set ofrece_acta = $1 where id = $2', [ofreceActa, proveedorId])
+      return null
+    }, usuarioId)
+
+    return resultado ? { ok: false, error: resultado } : { ok: true }
+  } catch (error) {
+    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
   }
 }
 

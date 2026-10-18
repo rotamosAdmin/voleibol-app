@@ -10,6 +10,7 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
+import EnlaceActa from '@/components/partidos/EnlaceActa'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 
 type DetallePartidoJugadoModalProps = {
@@ -128,6 +129,12 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
       {partido.resultadoManual && (
         <div className="mt-2 flex justify-center">
           <StatusBadge label={ETIQUETA_RESULTADO_MANUAL} tono="neutral" />
+        </div>
+      )}
+      {/* Feature #860 */}
+      {partido.actaUrl && (
+        <div className="mt-1 flex justify-center">
+          <EnlaceActa url={partido.actaUrl} variante="detalle" />
         </div>
       )}
 

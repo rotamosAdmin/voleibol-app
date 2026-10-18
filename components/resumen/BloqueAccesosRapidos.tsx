@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { LayoutGrid, CalendarDays, Users, BarChart3 } from 'lucide-react'
+import { LayoutGrid, Layers3, CalendarClock, Users, BarChart3 } from 'lucide-react'
 
 type BloqueAccesosRapidosProps = {
   hrefTemporadas: string
@@ -13,12 +13,12 @@ type AccesoRapidoClave = 'temporadas' | 'personas' | 'cuadrante' | 'estadisticas
 
 // Iconos reutilizados tal cual de app/admin/layout.tsx (AdminSidebar/BottomNav)
 // y app/admin/mas/page.tsx en vez de inventar una segunda asociación
-// icono-concepto para el mismo módulo — Temporadas y Cuadrante comparten
-// CalendarDays también ahí.
+// icono-concepto para el mismo módulo — Temporadas (Layers3) y Cuadrante (CalendarClock) usan
+// los mismos iconos que el menú (feature #853).
 const FILAS: { clave: AccesoRapidoClave; titulo: string; descripcion: string; icono: ReactNode }[] = [
-  { clave: 'temporadas', titulo: 'Temporadas', descripcion: 'Equipos y competiciones', icono: <CalendarDays size={24} strokeWidth={1.75} /> },
+  { clave: 'temporadas', titulo: 'Temporadas', descripcion: 'Equipos y competiciones', icono: <Layers3 size={24} strokeWidth={1.75} /> },
   { clave: 'personas', titulo: 'Personas', descripcion: 'Entrenadores, deportistas y familias', icono: <Users size={24} strokeWidth={1.75} /> },
-  { clave: 'cuadrante', titulo: 'Cuadrante', descripcion: 'Vista completa de entrenamientos', icono: <CalendarDays size={24} strokeWidth={1.75} /> },
+  { clave: 'cuadrante', titulo: 'Cuadrante', descripcion: 'Vista completa de entrenamientos', icono: <CalendarClock size={24} strokeWidth={1.75} /> },
   { clave: 'estadisticas', titulo: 'Estadísticas', descripcion: 'Material, incidencias y reportes', icono: <BarChart3 size={24} strokeWidth={1.75} /> },
 ]
 

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Home, CalendarDays, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
+import { Home, CalendarClock, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
 import { Suspense } from 'react'
 import AppLayout from '@/layout/AppLayout'
 import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
@@ -25,7 +25,7 @@ import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 // fuera (el filtro de equipo vive en BloqueEquiposEntrenador).
 const ENLACES = [
   { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={1.75} /> },
-  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={1.75} /> },
+  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarClock size={20} strokeWidth={1.75} /> },
   { href: '/entrenador/puntual', label: 'Entrenamiento puntual', icon: <Zap size={20} strokeWidth={1.75} /> },
   { href: '/entrenador/partido', label: 'Partidos', icon: <Swords size={20} strokeWidth={1.75} /> },
   { href: '/entrenador/incidencia/nueva', label: 'Incidencia general', icon: <TriangleAlert size={20} strokeWidth={1.75} /> },
@@ -55,7 +55,7 @@ const ENLACES = [
 // Components" — como elemento (JSX) sí es serializable.
 const TABS_MOBILE = [
   { href: '/entrenador', label: 'Inicio', icon: <Home size={20} strokeWidth={2.25} /> },
-  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
+  { href: '/entrenador/cuadrante', label: 'Cuadrante', icon: <CalendarClock size={20} strokeWidth={2.25} /> },
   { href: '/entrenador/puntual', label: 'Entreno extra', icon: <Zap size={20} strokeWidth={2.25} /> },
   { href: '/entrenador/mas', label: 'Más', icon: <Ellipsis size={20} strokeWidth={2.25} /> },
 ]

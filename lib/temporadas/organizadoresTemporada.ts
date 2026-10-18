@@ -23,6 +23,10 @@ export type OrganizadorCatalogo = {
   /** Feature #762: logo que declara su adaptador (`public/organizadores/`); `null` = icono genérico. */
   escudoUrl: string | null
   campos: CampoConfiguracionOrganizador[]
+  /** Feature #860: el organizador permite consultar el acta de sus partidos (`proveedores_competicion.ofrece_acta`). */
+  ofreceActa: boolean
+  /** Feature #860: su adaptador sabe obtener actas; sin esto `ofreceActa` no se puede activar. */
+  admiteActa: boolean
 }
 
 /** Organizador habilitado en una temporada, con los datos del club para él. */

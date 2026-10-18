@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings, Trophy, User } from 'lucide-react'
+import { CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings, Trophy, User } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
@@ -33,7 +33,7 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     href: '/admin/cuadrante',
     titulo: 'Cuadrante',
     descripcion: 'Consulta el cuadrante semanal de entrenamientos',
-    icon: <CalendarDays size={20} strokeWidth={1.75} />,
+    icon: <CalendarClock size={20} strokeWidth={1.75} />,
   },
   {
     href: '/admin/partidos',

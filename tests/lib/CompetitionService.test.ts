@@ -1161,3 +1161,115 @@ describe('CompetitionService.sincronizarCompeticion — pabellón del club (feat
     expect(await ocupadasDe(competicionId, externalId)).toEqual([canchaIds[0]])
   })
 })
+
+describe('CompetitionService.sincronizarCompeticion — actas (feature #860)', () => {
+  class ProveedorConActas extends ProveedorPrueba {
+    readonly pedidas: string[] = []
+    constructor(
+      opciones: ConstructorParameters<typeof ProveedorPrueba>[0],
+      private readonly actas: Record<string, string | null | Error>
+    ) {
+      super(opciones)
+    }
+
+    async obtenerActa(externalId: string): Promise<string | null> {
+      this.pedidas.push(externalId)
+      const acta = this.actas[externalId] ?? null
+      if (acta instanceof Error) throw acta
+      return acta
+    }
+  }
+
+  function fixture(externalId: string): FixtureDTO {
+    return { externalId, rival: 'Rival', fechaHoraISO: '2026-10-11T18:00:00+02:00', esLocal: true, jornada: '1', lugar: null, clubIdExterno: null, rivalClubIdExterno: null }
+  }
+
+  // Cambia «Ofrece acta» del proveedor de prueba y lo deja como estaba.
+  async function conOfreceActa(valor: boolean, prueba: (proveedorId: string) => Promise<void>) {
+    const proveedorId = await obtenerProveedorManualId()
+    const { data: previo } = await admin.from('proveedores_competicion').select('ofrece_acta').eq('id', proveedorId).single()
+    await admin.from('proveedores_competicion').update({ ofrece_acta: valor }).eq('id', proveedorId)
+    try {
+      await prueba(proveedorId)
+    } finally {
+      await admin.from('proveedores_competicion').update({ ofrece_acta: previo!.ofrece_acta }).eq('id', proveedorId)
+    }
+  }
+
+  async function actaDe(competicionId: string, externalId: string) {
+    const { data } = await admin.from('partidos').select('acta_url').eq('competicion_id', competicionId).eq('external_id', externalId).single()
+    return data!.acta_url as string | null
+  }
+
+  it('guarda el acta de los partidos finalizados, sin repetir la petición ni fallar si una falla', async () => {
+    await conOfreceActa(true, async (proveedorId) => {
+      const equipoId = await crearEquipoDePrueba()
+      const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+      const ok = `ok-${randomUUID()}`
+      const falla = `falla-${randomUUID()}`
+      const pendiente = `pend-${randomUUID()}`
+      const irregular = `irr-${randomUUID()}`
+      const proveedor = new ProveedorConActas(
+        {
+          fixtures: [ok, falla, pendiente, irregular].map(fixture),
+          resultados: [
+            { externalId: ok, estado: 'finalizado', setsFavor: 3, setsContra: 0 },
+            { externalId: falla, estado: 'finalizado', setsFavor: 3, setsContra: 1 },
+            { externalId: pendiente, estado: 'confirmado' },
+            { externalId: irregular, estado: 'finalizado', setsFavor: 0, setsContra: 0 },
+          ],
+        },
+        { [ok]: 'https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=1', [falla]: new Error('FMVB caído'), [irregular]: 'https://x.example/a' }
+      )
+      const sincronizar = () => accionComo('admin', () => new CompetitionService(proveedor).sincronizarCompeticion(competicionId))
+
+      expect(await sincronizar()).toEqual({ ok: true })
+      expect(await actaDe(competicionId, ok)).toBe('https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=1')
+      expect(await actaDe(competicionId, falla)).toBeNull()
+      expect(await actaDe(competicionId, pendiente)).toBeNull()
+      expect(await actaDe(competicionId, irregular)).toBeNull()
+      expect([...proveedor.pedidas].sort()).toEqual([falla, ok].sort())
+
+      // Segunda sincronización: solo vuelve a pedir la que falló.
+      proveedor.pedidas.length = 0
+      expect(await sincronizar()).toEqual({ ok: true })
+      expect(proveedor.pedidas).toEqual([falla])
+    })
+  })
+
+  it('si el organizador no ofrece acta, no la pide ni la guarda', async () => {
+    await conOfreceActa(false, async (proveedorId) => {
+      const equipoId = await crearEquipoDePrueba()
+      const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+      const externalId = `x-${randomUUID()}`
+      const proveedor = new ProveedorConActas(
+        { fixtures: [fixture(externalId)], resultados: [{ externalId, estado: 'finalizado', setsFavor: 3, setsContra: 0 }] },
+        { [externalId]: 'https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=1' }
+      )
+
+      expect(await accionComo('admin', () => new CompetitionService(proveedor).sincronizarCompeticion(competicionId))).toEqual({ ok: true })
+      expect(proveedor.pedidas).toEqual([])
+      expect(await actaDe(competicionId, externalId)).toBeNull()
+    })
+  })
+
+  it('si el partido pasa a acta irregular, quita el acta guardada', async () => {
+    await conOfreceActa(true, async (proveedorId) => {
+      const equipoId = await crearEquipoDePrueba()
+      const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+      const externalId = `x-${randomUUID()}`
+      const actas = { [externalId]: 'https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=1' }
+      const sincronizar = (setsFavor: number, setsContra: number) =>
+        accionComo('admin', () =>
+          new CompetitionService(
+            new ProveedorConActas({ fixtures: [fixture(externalId)], resultados: [{ externalId, estado: 'finalizado', setsFavor, setsContra }] }, actas)
+          ).sincronizarCompeticion(competicionId)
+        )
+
+      await sincronizar(3, 0)
+      expect(await actaDe(competicionId, externalId)).not.toBeNull()
+      await sincronizar(1, 2)
+      expect(await actaDe(competicionId, externalId)).toBeNull()
+    })
+  })
+})
