@@ -8,6 +8,7 @@ import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasifica
 import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
 import { marcarResultadosManuales } from '@/lib/competiciones/filaRivalClasificacion'
+import { mapearPartidoCompeticion, type FilaPartidoCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
 
 type FilaClub = {
   id: string
@@ -97,6 +98,10 @@ export async function obtenerDatosWebPublica(
     'select * from web_publica_clasificaciones where club_id = $1 order by competicion_id, posicion',
     [club.id]
   )
+  const { rows: filasPartidosCompeticion } = await client.query<FilaPartidoCompeticion>(
+    'select * from web_publica_partidos_competicion where club_id = $1 order by competicion_id, fecha_hora',
+    [club.id]
+  )
   const { rows: patrocinadoresOrigen } = await client.query<PatrocinadorVisible>(
     `select id, nombre, logo_url as "logoUrl", web, destino_logo as "destinoLogo"
        from web_publica_patrocinadores
@@ -183,6 +188,7 @@ export async function obtenerDatosWebPublica(
         ),
       })),
       patrocinadores: [],
+      partidosCompeticion: filasPartidosCompeticion.map(mapearPartidoCompeticion),
     },
     escudoClubOrigen: club.escudo_url,
     patrocinadoresOrigen,
@@ -201,6 +207,15 @@ export function escudosNecesarios(datos: DatosWebPublica): { proveedorCode: stri
     anadir(p.proveedorCode, p.rivalClubIdExterno)
   }
   for (const c of datos.clasificaciones) for (const f of c.filas) anadir(f.proveedorCode, f.clubIdExterno)
+  // Feature #868: los escudos de los resultados de la jornada y del historial del rival.
+  const proveedorDeCompeticion = new Map<string, string | null>()
+  for (const c of datos.clasificaciones) proveedorDeCompeticion.set(c.competicionId, c.filas[0]?.proveedorCode ?? null)
+  for (const p of datos.partidos) if (p.competicionId) proveedorDeCompeticion.set(p.competicionId, p.proveedorCode)
+  for (const p of datos.partidosCompeticion ?? []) {
+    const proveedorCode = proveedorDeCompeticion.get(p.competicionId) ?? null
+    anadir(proveedorCode, p.local.clubIdExterno)
+    anadir(proveedorCode, p.visitante.clubIdExterno)
+  }
   return [...pares.values()]
 }
 

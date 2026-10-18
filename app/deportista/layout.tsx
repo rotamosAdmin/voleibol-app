@@ -12,7 +12,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
+import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 
 // Mi actividad/Calendario siempre visibles (issue #328; "Mi actividad",
 // antes "Mis equipos", desde la feature #694); Familia se añade
@@ -65,7 +65,7 @@ export default async function LayoutDeportista({ children }: { children: React.R
       pie={<EnlacePrivacidad />}
     >
       {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

@@ -15,6 +15,7 @@ import type {
 import { guardarEscudosQueFaltan } from './escudosGuardados'
 import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } from './actaIrregular'
 import { guardarActas, obtenerActasPendientes } from './actasPartidos'
+import { guardarPartidosCompeticion } from './partidosCompeticion'
 import { competicionTerminada, errorCompeticionTerminada, type SetsPorPartido } from './reglasCompeticion'
 import { buscarFilaEquipo, hayJornadasDisputadas } from './filaRivalClasificacion'
 
@@ -258,10 +259,12 @@ export class CompetitionService {
     }
 
     try {
-      const [fixtures, resultadosProveedor, clasificacion] = await Promise.all([
+      const [fixtures, resultadosProveedor, clasificacion, partidosCompeticion] = await Promise.all([
         this.provider.getFixtures(ref),
         this.provider.getResults(ref),
         this.provider.getStandings(ref),
+        // Feature #868: sin esta operación (Manual, CSV) no se guarda nada.
+        this.provider.getCompetitionMatches?.(ref),
       ])
       // Feature #769: un partido "finalizado" sin ganador (acta irregular)
       // se guarda como no finalizado y sin marcador, y genera una alerta.
@@ -489,6 +492,9 @@ export class CompetitionService {
         }
 
         await guardarPosicionesAlComenzar(client, competicionId, clasificacion, competicion.equipo_id)
+
+        // Feature #868: todos los partidos del grupo, para el resto de la jornada y el historial del rival.
+        if (partidosCompeticion) await guardarPartidosCompeticion(client, competicionId, partidosCompeticion, sets)
 
         await client.query(
           `update competiciones

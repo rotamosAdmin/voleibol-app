@@ -16,6 +16,7 @@ import {
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import type { CargarAnalisisRival } from './ProveedorAnalisisRival'
+import ResultadosRival from './ResultadosRival'
 
 type AnalisisRivalModalProps = {
   partidoId: string
@@ -153,6 +154,9 @@ export default function AnalisisRivalModal({
               <TablaComparativa titulo="Contundencia" filas={CONTUNDENCIA} analisis={analisis} equipoNombre={equipoNombre} />
             </>
           )}
+
+          {/* Feature #868: tras Balance y Contundencia, antes de los enfrentamientos previos. */}
+          <ResultadosRival resultados={analisis.resultadosRival ?? []} proveedorCode={analisis.proveedorCode} />
 
           <hr className="my-4 border-line" />
           <h3 className="font-body text-sm font-bold text-ink">Enfrentamientos previos</h3>

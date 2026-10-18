@@ -1603,14 +1603,41 @@ En la app (las cuatro áreas) y en la web pública:
   valoración orientativa («más fuerte / parejo / asequible», ±15 puntos de
   % de victorias; si alguno de los dos ha jugado menos de 5 partidos,
   avisa de que hay pocos datos y la estimación puede no ser acertada) y los
-  enfrentamientos previos en la competición. Solo hay
-  partidos del club: no se puede mostrar la racha del rival contra otros.
+  enfrentamientos previos en la competición y, desde la feature #868, el
+  desplegable «Detalle de resultados del rival (N)» con todos sus partidos de la
+  competición (ver más abajo).
   En la app lo carga `obtenerAnalisisRivalAction` (`lib/actions/`), que
   cada layout pasa a `ProveedorAnalisisRival`; en la web pública se calcula
   sobre `datos.json` (`lib/webPublica/analisisRivalWebPublica.ts`), sin
   la valoración ni su aviso de pocos datos — solo los datos comparativos:
   la web es abierta y no califica a los rivales (bugfix #805). Regla
   común: `lib/partidos/analisisRival.ts`.
+- **Resultados del resto de la jornada y del rival (feature #868).** Cada
+  sincronización de una competición de FMVB o RFEVB guarda **todos** los
+  partidos del grupo (`partidos_competicion`, local y visitante tal cual
+  los da el organizador; un finalizado sin ganador se guarda como no
+  finalizado y sin marcador, como el acta irregular de la #769). Con ellos:
+  - **Resultados de la jornada.** En el detalle de un partido jugado, bajo
+    «Ver acta» (y, como «Resultados jornada», bajo «Acta» en las filas de
+    Partidos, sin entrar en el detalle), «Resultados de la jornada» abre una modal con el resto de
+    encuentros de esa jornada (nuestro partido no sale): escudos, marcador
+    en sets y parciales; los no disputados, «vs» sin hora ni resultado.
+    Se actualiza en cada sincronización. Solo con competición sincronizada
+    y jornada.
+  - **Detalle de resultados del rival.** En «Análisis de {rival}», tras
+    Contundencia, desplegable «Detalle de resultados del rival (N)» (también
+    accesible desde las filas de Partidos: el nombre del rival es un enlace al
+    análisis) con sus partidos jugados jornada a jornada
+    («J03 · Pierde 2-3 ante Equipo Z», con parciales), incluidos los jugados
+    contra nuestro equipo. Solo cuentan los anteriores al inicio del
+    partido: una vez empezado, no cambia (`lib/partidos/resultadosCompeticion.ts`).
+  En la app los cargan `obtenerAnalisisRivalAction` y
+  `obtenerResultadosJornadaAction` (`lib/actions/analisisRival.ts`, que cada
+  layout pasa a `ProveedorAnalisisRival`); en la web pública se calculan
+  sobre `datos.json` (`partidosCompeticion`, opcional: un fichero anterior
+  no los trae y los bloques no se muestran). Un resultado puesto a mano en
+  nuestro partido (`resultado_manual`) no se refleja en estas listas, que
+  son las del organizador.
 - **Resultado manual.** «Gestionar partido» lleva un bloque «Resultado» en
   partidos ya empezados: sets obligatorios (validados con los sets por
   partido de la competición) y puntos por set opcionales

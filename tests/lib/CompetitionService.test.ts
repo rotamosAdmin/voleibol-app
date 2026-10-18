@@ -8,6 +8,7 @@ import type {
   CompeticionCatalogoDTO,
   CompetitionProvider,
   FixtureDTO,
+  PartidoCompeticionDTO,
   ResultadoDTO,
 } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { accionComo } from '../setup/peticionComo'
@@ -1271,5 +1272,96 @@ describe('CompetitionService.sincronizarCompeticion — actas (feature #860)', (
       await sincronizar(1, 2)
       expect(await actaDe(competicionId, externalId)).toBeNull()
     })
+  })
+})
+
+describe('CompetitionService.sincronizarCompeticion — partidos de la competición (feature #868)', () => {
+  class ProveedorConPartidos extends ProveedorPrueba {
+    constructor(opciones: ConstructorParameters<typeof ProveedorPrueba>[0], private readonly partidos: PartidoCompeticionDTO[]) {
+      super(opciones)
+    }
+
+    async getCompetitionMatches(): Promise<PartidoCompeticionDTO[]> {
+      return this.partidos
+    }
+  }
+
+  function partido(externalId: string, extra: Partial<PartidoCompeticionDTO> = {}): PartidoCompeticionDTO {
+    return {
+      externalId,
+      jornada: '5',
+      fechaHoraISO: '2026-10-11T18:00:00+02:00',
+      fechaPorConfirmar: false,
+      localNombre: 'Local',
+      localClubIdExterno: '1',
+      visitanteNombre: 'Visitante',
+      visitanteClubIdExterno: '2',
+      estado: 'confirmado',
+      ...extra,
+    }
+  }
+
+  async function guardados(competicionId: string) {
+    const { data } = await admin
+      .from('partidos_competicion')
+      .select('external_id, jornada, estado, sets_local, sets_visitante, detalle_sets, local_club_id_externo')
+      .eq('competicion_id', competicionId)
+      .order('external_id')
+    return data ?? []
+  }
+
+  async function nuevaCompeticion() {
+    const equipoId = await crearEquipoDePrueba()
+    const proveedorId = await obtenerProveedorManualId()
+    return crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
+  }
+
+  const sincronizar = (competicionId: string, proveedor: CompetitionProvider) =>
+    accionComo('admin', () => new CompetitionService(proveedor).sincronizarCompeticion(competicionId))
+
+  it('guarda todos los partidos del grupo, también los ajenos, y en la siguiente sincronización actualiza sin duplicar ni conservar los que ya no existen', async () => {
+    const competicionId = await nuevaCompeticion()
+    const a = `a-${randomUUID()}`
+    const b = `b-${randomUUID()}`
+    const c = `c-${randomUUID()}`
+
+    expect(await sincronizar(competicionId, new ProveedorConPartidos({}, [partido(a), partido(b)]))).toEqual({ ok: true })
+    expect((await guardados(competicionId)).map((f) => [f.external_id, f.estado, f.sets_local])).toEqual(
+      [[a, 'confirmado', null], [b, 'confirmado', null]].sort(([x], [y]) => String(x).localeCompare(String(y)))
+    )
+
+    // El organizador publica el resultado de `a` y sustituye `b` por `c`.
+    const detalle = [{ local: 25, visitante: 20 }, { local: 25, visitante: 22 }, { local: 25, visitante: 10 }]
+    await sincronizar(
+      competicionId,
+      new ProveedorConPartidos({}, [partido(a, { estado: 'finalizado', setsLocal: 3, setsVisitante: 0, detalleSets: detalle }), partido(c)])
+    )
+
+    const filas = await guardados(competicionId)
+    expect(filas.map((f) => f.external_id).sort()).toEqual([a, c].sort())
+    expect(filas.find((f) => f.external_id === a)).toMatchObject({ estado: 'finalizado', sets_local: 3, sets_visitante: 0, detalle_sets: detalle })
+  })
+
+  it('un finalizado sin ganador (acta irregular) se guarda como confirmado y sin marcador', async () => {
+    const competicionId = await nuevaCompeticion()
+    const a = `a-${randomUUID()}`
+    await sincronizar(
+      competicionId,
+      new ProveedorConPartidos({}, [partido(a, { estado: 'finalizado', setsLocal: 0, setsVisitante: 0, detalleSets: [{ local: 0, visitante: 0 }] })])
+    )
+    expect((await guardados(competicionId))[0]).toMatchObject({ estado: 'confirmado', sets_local: null, sets_visitante: null, detalle_sets: null })
+  })
+
+  it('una respuesta vacía (probable fallo transitorio) no borra lo ya guardado', async () => {
+    const competicionId = await nuevaCompeticion()
+    await sincronizar(competicionId, new ProveedorConPartidos({}, [partido(`a-${randomUUID()}`)]))
+    await sincronizar(competicionId, new ProveedorConPartidos({}, []))
+    expect(await guardados(competicionId)).toHaveLength(1)
+  })
+
+  it('un proveedor sin getCompetitionMatches (Manual, CSV) no guarda nada', async () => {
+    const competicionId = await nuevaCompeticion()
+    expect(await sincronizar(competicionId, new ProveedorPrueba({}))).toEqual({ ok: true })
+    expect(await guardados(competicionId)).toEqual([])
   })
 })

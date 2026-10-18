@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { ChevronRight, Clock, MapPin } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { EscudoEquipo } from '@/components/deportista/ClasificacionCard'
@@ -12,6 +12,9 @@ import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import EnlaceActa from './EnlaceActa'
+import EnlaceResultadosJornada from './EnlaceResultadosJornada'
+import AnalisisRivalModal from './AnalisisRivalModal'
+import { useCargarAnalisisRival } from './ProveedorAnalisisRival'
 
 type FilaPartidoModuloProps = {
   partido: PartidoAdmin
@@ -58,6 +61,13 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
  * Feature #860: un partido finalizado con acta (`actaUrl`) lleva «Acta»
  * (`EnlaceActa`) a la derecha, antes de las acciones del rol.
  *
+ * Feature #868: bajo «Acta», «Resultados jornada» (`EnlaceResultadosJornada`,
+ * variante `fila`) y, con competición sincronizada, el nombre del rival abre
+ * su análisis (`AnalisisRivalModal`) sin entrar en el detalle. El nombre está
+ * dentro del botón de la fila, así que es un `span` pulsable (el análisis
+ * también se alcanza con teclado desde el detalle) y la modal cuelga de la
+ * fila, no del botón: los clics de una modal burbujean por el árbol de React.
+ *
  * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
  * resultado. Por debajo de `lg` (móvil y tablet, sin mockup propio): la
  * columna de hora/lugar o parciales baja bajo los equipos, los dos equipos
@@ -73,6 +83,10 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
   const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
   const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+
+  const [analisisAbierto, setAnalisisAbierto] = useState(false)
+  const cargarAnalisis = useCargarAnalisisRival()
+  const rivalConAnalisis = !!cargarAnalisis && !!partido.competicionId
 
   const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true, posicion: partido.posicionPropia }
   const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false, posicion: partido.posicionRival }
@@ -113,7 +127,20 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
         </span>
       )}
       <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
-      <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+      {!lado.propio && rivalConAnalisis ? (
+        <span
+          onClick={(e) => {
+            e.stopPropagation()
+            setAnalisisAbierto(true)
+          }}
+          title="Ver análisis del rival"
+          className="min-w-0 cursor-pointer truncate font-body text-sm text-club underline decoration-dotted underline-offset-2 hover:text-club/80"
+        >
+          {lado.nombre}
+        </span>
+      ) : (
+        <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+      )}
     </span>
   )
 
@@ -196,13 +223,31 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
        */}
       <div className={`flex shrink-0 basis-full items-center justify-end gap-1 pb-3 lg:basis-auto lg:pb-0 ${huecoAcciones ? 'lg:w-60' : 'lg:w-48'}`}>
         {/* Feature #860: el acta de un partido finalizado, antes de las acciones del rol. */}
-        {finalizado && partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
+        {finalizado && (partido.actaUrl || partido.competicionId) && (
+          <div className="flex flex-col items-end">
+            {partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
+            {/* Feature #868 */}
+            <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
+          </div>
+        )}
         {acciones}
         <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
           <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
           <ChevronRight size={18} strokeWidth={1.75} className="text-text-secondary" />
         </button>
       </div>
+
+      {analisisAbierto && cargarAnalisis && (
+        <AnalisisRivalModal
+          partidoId={partido.id}
+          rival={partido.rival}
+          rivalClubIdExterno={partido.rivalClubIdExterno}
+          proveedorCode={partido.proveedorCode}
+          equipoNombre={partido.equipoNombre}
+          cargar={cargarAnalisis}
+          onCerrar={() => setAnalisisAbierto(false)}
+        />
+      )}
     </div>
   )
 }
