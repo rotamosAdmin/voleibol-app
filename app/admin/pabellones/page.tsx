@@ -8,6 +8,7 @@ import PabellonesExplorer from './PabellonesExplorer'
 import type { TipoPabellon } from '@/lib/pabellones/tipos'
 import type { ProveedorFederacionOpcion } from './actions'
 import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
+import type { ItemChecklist } from '@/lib/pabellones/checklist'
 
 type CanchaConBalones = {
   id: string
@@ -32,6 +33,7 @@ type PabellonConCanchas = {
   imagen_url: string | null
   canchas: CanchaConBalones[]
 }
+type FilaChecklist = { id: string; pabellon_id: string; texto: string; requiere_foto: boolean; orden: number }
 type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
 
@@ -45,7 +47,7 @@ export default async function PaginaPabellones() {
   const soloBalones = soloLectura && puede(identidad, 'gestionarBalones')
   const usuarioId = await obtenerUsuarioActual()
 
-  const { pabellones, asignados, perdidosEntrenos, noDevueltosPartidos, proveedores, error } = usuarioId
+  const { pabellones, asignados, perdidosEntrenos, noDevueltosPartidos, proveedores, itemsChecklist, error } = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarPermiso(client, 'verPabellones'))) {
           return {
@@ -54,6 +56,7 @@ export default async function PaginaPabellones() {
             perdidosEntrenos: [] as FilaSesionBalon[],
             noDevueltosPartidos: [] as FilaPartidoBalon[],
             proveedores: [] as ProveedorFederacionOpcion[],
+            itemsChecklist: [] as FilaChecklist[],
             error: { message: 'Solo un administrador puede ver esto' },
           }
         }
@@ -111,8 +114,14 @@ export default async function PaginaPabellones() {
             order by nombre`
         )
 
+        // Feature #450: elementos de la checklist de cierre de cada pabellón.
+        const { rows: itemsChecklist } = await client.query<FilaChecklist>(
+          'select id, pabellon_id, texto, requiere_foto, orden from pabellon_checklist_items order by orden, created_at'
+        )
+
         return {
           pabellones,
+          itemsChecklist,
           asignados,
           perdidosEntrenos,
           noDevueltosPartidos,
@@ -126,6 +135,7 @@ export default async function PaginaPabellones() {
         perdidosEntrenos: [] as FilaSesionBalon[],
         noDevueltosPartidos: [] as FilaPartidoBalon[],
         proveedores: [] as ProveedorFederacionOpcion[],
+        itemsChecklist: [] as FilaChecklist[],
         error: null as { message: string } | null,
       }
 
@@ -147,6 +157,9 @@ export default async function PaginaPabellones() {
 
   const pabellonesConDisponibles = (pabellones ?? []).map((pabellon) => ({
     ...pabellon,
+    checklist: (itemsChecklist ?? [])
+      .filter((i) => i.pabellon_id === pabellon.id)
+      .map((i): ItemChecklist => ({ id: i.id, texto: i.texto, requiereFoto: i.requiere_foto, orden: i.orden })),
     canchas: ordenarCanchas(pabellon.canchas).map((cancha) => {
       const balones = balonesPorCancha.get(cancha.id) ?? {}
       return {

@@ -512,6 +512,16 @@ Y, desde la feature #847 (pruebas, accesibilidad y responsive de
 Pabellones): sin componentes nuevos — solo tests; las canchas iniciales del
 alta de `PanelPabellon` se llaman «Cancha única» / «Cancha 1» / «Cancha 2».
 
+Y, desde la feature #450 (checklist de cierre del pabellón):
+`ChecklistCierreModal` y `AvisoCierresPendientes`
+(`components/pabellones/`) — la checklist que se pasa al cerrar la última
+actividad del día en un pabellón (entrenamiento, o partido local con el botón
+«Finalizar partido») y el aviso del dashboard de Entrenador de las
+pendientes —, y `ChecklistPabellon` + `CierresPabellonModal`
+(`app/admin/pabellones/`, sección del panel «Editar pabellón» y su «Ver
+cierres»: histórico de cierres y de entrenamientos cerrados por el sistema); sin componentes genéricos nuevos (reutilizan
+`Modal`, `PrimaryButton`, `SecondaryButton`, `FormField` e `Interruptor`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

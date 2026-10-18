@@ -48,6 +48,7 @@ function pabellon(id: string, nombre: string, o: Record<string, unknown> = {}) {
     tipo: 'pabellon' as const,
     descripcion: null,
     imagen_url: null,
+    checklist: [],
     canchas: [cancha(`${id}-1`)],
     ...o,
   }

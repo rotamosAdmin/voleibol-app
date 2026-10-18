@@ -12,6 +12,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import ActionRow from '@/components/ui/ActionRow'
 import CounterField from '@/components/ui/CounterField'
 import Modal from '@/components/ui/Modal'
+import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import {
@@ -76,6 +77,8 @@ export default function PantallaSesion({
   // una recarga completa.
   const [huecoLibre, setHuecoLibre] = useState(huecoLibreInicial)
   const [guardando, setGuardando] = useState(false)
+  // Feature #450: última actividad del día en un pabellón con checklist de cierre.
+  const [mostrarChecklist, setMostrarChecklist] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
@@ -272,10 +275,17 @@ export default function PantallaSesion({
     setGuardando(false)
 
     if (!resultado.ok) {
-      setError(resultado.error)
+      if (resultado.requiereChecklist) setMostrarChecklist(true)
+      else setError(resultado.error)
       return
     }
 
+    router.push('/entrenador')
+    router.refresh()
+  }
+
+  function alCerrarConChecklist() {
+    setMostrarChecklist(false)
     router.push('/entrenador')
     router.refresh()
   }
@@ -550,6 +560,20 @@ export default function PantallaSesion({
               </div>
             </div>
           </Modal>
+        )}
+
+        {mostrarChecklist && (
+          <ChecklistCierreModal
+            objetivo={{
+              tipo: 'sesion',
+              id: sesion.id,
+              sesionParejaId: sesion.sesion_pareja_id,
+              comentario: comentario.trim() || null,
+            }}
+            onCerrar={() => setMostrarChecklist(false)}
+            onCompletado={alCerrarConChecklist}
+            onReasignado={alCerrarConChecklist}
+          />
         )}
       </div>
     </div>
