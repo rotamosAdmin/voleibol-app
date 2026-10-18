@@ -210,7 +210,7 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
   }
 
   return (
-    <Modal titulo={patrocinador ? 'Editar patrocinador' : 'Añadir patrocinador'} onCerrar={onCerrar} ancho="lg">
+    <Modal titulo={patrocinador ? 'Editar patrocinador' : 'Añadir patrocinador'} onCerrar={() => !guardando && onCerrar()} ancho="lg" conCerrar>
       <form onSubmit={guardar} noValidate className="flex flex-col gap-6">
         <p className="text-sm font-body text-text-secondary">Los campos con * son obligatorios.</p>
         <BloqueImagenClub

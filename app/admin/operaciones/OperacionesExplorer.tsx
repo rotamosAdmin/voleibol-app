@@ -429,7 +429,7 @@ export default function OperacionesExplorer({
       )}
 
       {modalNuevaTareaAbierto && (
-        <Modal titulo="Nueva tarea" onCerrar={() => setModalNuevaTareaAbierto(false)}>
+        <Modal titulo="Nueva tarea" onCerrar={() => setModalNuevaTareaAbierto(false)} conCerrar>
           <ModalNuevaTarea
             onCreada={() => {
               setModalNuevaTareaAbierto(false)
@@ -440,7 +440,7 @@ export default function OperacionesExplorer({
       )}
 
       {confirmandoEliminar && (
-        <Modal titulo="Eliminar operaciones" onCerrar={() => !procesandoMasivo && setConfirmandoEliminar(false)}>
+        <Modal titulo="Eliminar operaciones" onCerrar={() => !procesandoMasivo && setConfirmandoEliminar(false)} conCerrar>
           <div className="flex flex-col gap-4">
             <p className="text-sm font-body text-ink">
               ¿Eliminar {operacionesSeleccionadas.length === 1 ? '1 operación' : `${operacionesSeleccionadas.length} operaciones`}? Esta acción no se puede deshacer.
@@ -464,13 +464,13 @@ export default function OperacionesExplorer({
       )}
 
       {modalCriteriosAbierto && (
-        <Modal titulo="Criterios de alerta" onCerrar={() => setModalCriteriosAbierto(false)}>
+        <Modal titulo="Criterios de alerta" onCerrar={() => setModalCriteriosAbierto(false)} conCerrar>
           <ModalCriteriosAlerta />
         </Modal>
       )}
 
       {modalConfigurarAlertasAbierto && (
-        <Modal titulo="Configurar alertas" onCerrar={() => setModalConfigurarAlertasAbierto(false)}>
+        <Modal titulo="Configurar alertas" onCerrar={() => setModalConfigurarAlertasAbierto(false)} conCerrar>
           <ModalConfigurarAlertas
             configuracionInicial={configuracionAlertasActual}
             onCancelar={() => setModalConfigurarAlertasAbierto(false)}

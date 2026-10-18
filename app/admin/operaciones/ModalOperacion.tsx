@@ -116,7 +116,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
   }
 
   return (
-    <Modal titulo="Gestionar operación" onCerrar={onCerrar}>
+    <Modal titulo="Gestionar operación" onCerrar={onCerrar} conCerrar>
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={operacion.estado === 'abierta' ? 'Abierta' : 'Resuelta'} tono={operacion.estado === 'abierta' ? 'advertencia' : 'exito'} />

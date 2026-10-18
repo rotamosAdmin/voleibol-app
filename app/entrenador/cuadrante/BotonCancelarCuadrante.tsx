@@ -66,7 +66,7 @@ export default function BotonCancelarCuadrante({
       </button>
 
       {mostrarModal && (
-        <Modal titulo="Cancelar entrenamiento" onCerrar={cerrar}>
+        <Modal titulo="Cancelar entrenamiento" onCerrar={cerrar} conCerrar>
           <div className="flex flex-col gap-3">
             <p className="text-sm font-body text-text-secondary">
               {contexto.equipoNombre}

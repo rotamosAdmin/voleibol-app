@@ -21,7 +21,7 @@ export default function ModalFusionCanchas({
   onDecision: (decision: DecisionFusionHorarios) => void
 }) {
   return (
-    <Modal titulo="Coincide con otro horario del equipo" onCerrar={() => onDecision({ decision: 'cancelar' })}>
+    <Modal titulo="Coincide con otro horario del equipo" onCerrar={() => onDecision({ decision: 'cancelar' })} conCerrar>
       <p className="text-sm font-body text-text-secondary">
         Este equipo ya tiene otro horario planificado el {nombreDia(propuesta.diaSemana)} a las{' '}
         {propuesta.horaInicio.slice(0, 5)}, en otra cancha del mismo pabellón. ¿Es el mismo entrenamiento

@@ -157,7 +157,7 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
         )}
         {superior && <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-line" aria-hidden="true" />}
         {cabecera ?? (titulo && (
-          <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink">{titulo}</h2>
+          <h2 className={`mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink ${conCerrar ? 'pr-8' : ''}`}>{titulo}</h2>
         ))}
         {children}
       </div>

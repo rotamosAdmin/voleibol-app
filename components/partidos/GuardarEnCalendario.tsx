@@ -68,7 +68,7 @@ export default function GuardarEnCalendario({ partido, variante = 'boton' }: Gua
       )}
 
       {abierto && (
-        <Modal titulo="Guardar en calendario" onCerrar={() => setAbierto(false)}>
+        <Modal titulo="Guardar en calendario" onCerrar={() => setAbierto(false)} conCerrar>
           <p className="font-body text-sm text-text-secondary">{evento.titulo}</p>
           <ul className="mt-3 flex flex-col divide-y divide-line rounded-lg border border-line">
             <OpcionCalendario icono={<LogoGoogle size={18} />} texto="Google Calendar" href={enlaceGoogleCalendar(evento)} onElegir={() => setAbierto(false)} />

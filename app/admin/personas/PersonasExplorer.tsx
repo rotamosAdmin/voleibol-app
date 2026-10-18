@@ -557,7 +557,7 @@ export default function PersonasExplorer({
       )}
 
       {modalAltaAbierto && (
-        <Modal titulo={actual.botonLabel} onCerrar={alCerrarAlta}>
+        <Modal titulo={actual.botonLabel} onCerrar={alCerrarAlta} conCerrar>
           {actual.formulario}
         </Modal>
       )}

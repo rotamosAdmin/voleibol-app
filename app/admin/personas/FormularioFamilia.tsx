@@ -174,7 +174,7 @@ export default function FormularioFamilia({
       )}
 
       {modalAbierto && (
-        <Modal titulo="Seleccionar hijos" onCerrar={() => setModalAbierto(false)}>
+        <Modal titulo="Seleccionar hijos" onCerrar={() => setModalAbierto(false)} conCerrar>
           <div className="flex flex-col gap-2">
             {deportistasDisponibles.length === 0 && (
               <p className="text-sm font-body text-text-secondary">

@@ -33,7 +33,7 @@ export default function NuevoPartido({ acciones, opciones }: NuevoPartidoProps) 
       </PrimaryButton>
 
       {abierto && (
-        <Modal titulo="Nuevo partido" onCerrar={() => setAbierto(false)}>
+        <Modal titulo="Nuevo partido" onCerrar={() => setAbierto(false)} conCerrar>
           <FormularioPartido
             acciones={acciones}
             equipos={opciones.equipos}

@@ -129,7 +129,7 @@ export default function BloqueProteccionDatos({
       </InfoBlock>
 
       {confirmando && (
-        <Modal titulo={TITULOS[confirmando]} onCerrar={() => setConfirmando(null)} ancho="md">
+        <Modal titulo={TITULOS[confirmando]} onCerrar={() => !procesando && setConfirmando(null)} ancho="md" conCerrar>
           <div className="flex flex-col gap-4 font-body text-sm text-ink">
             {confirmando === 'baja' && (
               <p>

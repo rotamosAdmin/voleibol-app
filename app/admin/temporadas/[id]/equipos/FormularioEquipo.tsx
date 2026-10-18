@@ -29,11 +29,14 @@ export default function FormularioEquipo({
   equipo,
   onGuardado,
   onCancelar,
+  onGuardando,
 }: {
   temporadaId: string
   equipo?: EquipoEditable
   onGuardado: () => void
   onCancelar: () => void
+  /** Feature #782: avisa de que está guardando, para que la `X` del modal que lo contiene se comporte como «Cancelar». */
+  onGuardando?: (guardando: boolean) => void
 }) {
   const [nombre, setNombre] = useState(equipo?.nombre ?? '')
   const [tipoLiga, setTipoLiga] = useState(equipo?.tipoLiga ?? '')
@@ -52,10 +55,12 @@ export default function FormularioEquipo({
 
     setError(null)
     setGuardando(true)
+    onGuardando?.(true)
     const resultado = equipo
       ? await actualizarEquipo(equipo.id, nombre, tipoLiga, categoria, genero)
       : await crearEquipo(nombre, tipoLiga, categoria, genero, temporadaId)
     setGuardando(false)
+    onGuardando?.(false)
 
     if (!resultado.ok) {
       setError(resultado.error)

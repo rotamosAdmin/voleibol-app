@@ -20,7 +20,7 @@ export default function ModalConflictoEntrenadorHabitual({
   onDecision: (decision: DecisionCambioEntrenador) => void
 }) {
   return (
-    <Modal titulo="Cambio de entrenador habitual" onCerrar={() => onDecision({ aplicar: false })}>
+    <Modal titulo="Cambio de entrenador habitual" onCerrar={() => onDecision({ aplicar: false })} conCerrar>
       <p className="text-sm font-body text-text-secondary">
         La sesión de <strong>hoy</strong> de este horario ya está a cargo de{' '}
         <strong>{nombreActual}</strong> (reasignación manual). ¿Qué quieres hacer?

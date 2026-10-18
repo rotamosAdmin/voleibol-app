@@ -68,7 +68,7 @@ export default function ModalDorsalPosiciones({
   }
 
   return (
-    <Modal titulo={`${capitania ? 'Dorsal, posiciones y capitanía' : 'Dorsal y posiciones'} — ${nombre}`} onCerrar={onCerrar}>
+    <Modal titulo={`${capitania ? 'Dorsal, posiciones y capitanía' : 'Dorsal y posiciones'} — ${nombre}`} onCerrar={() => !guardando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-4">
         <CamposDorsalPosiciones estado={estado} />
 

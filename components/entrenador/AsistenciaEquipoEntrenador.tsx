@@ -170,7 +170,7 @@ export default function AsistenciaEquipoEntrenador({
       )}
 
       {detalleAbierto && (
-        <Modal titulo="Asistencia del equipo" onCerrar={cerrarDetalle} ancho="md">
+        <Modal titulo="Asistencia del equipo" onCerrar={cerrarDetalle} ancho="md" conCerrar>
           <DetalleAsistencia
             eventos={eventos}
             totales={totales}

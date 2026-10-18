@@ -113,7 +113,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   }
 
   return (
-    <Modal titulo="Editar datos personales" onCerrar={onCerrar}>
+    <Modal titulo="Editar datos personales" onCerrar={onCerrar} conCerrar>
       <div className="flex flex-col gap-3">
         <CamposNombreApellidos idPrefix="edicion" valor={nombre} onCambiar={setNombre} />
         {editaFechaNacimiento && (

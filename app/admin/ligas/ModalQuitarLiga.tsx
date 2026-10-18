@@ -52,7 +52,7 @@ export default function ModalQuitarLiga({
   }
 
   return (
-    <Modal titulo={titulo} onCerrar={onCerrar}>
+    <Modal titulo={titulo} onCerrar={() => !procesando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-4">
         <p className="font-body text-sm text-ink">{pregunta}</p>
         {error && (

@@ -126,7 +126,7 @@ export default function ModalCompeticion({
 
   if (editando) {
     return (
-      <Modal titulo="Editar competición" onCerrar={onCerrar} ancho="md">
+      <Modal titulo="Editar competición" onCerrar={onCerrar} ancho="md" conCerrar>
         <FormularioCompeticion
           temporadaId={temporadaId}
           equipos={equipos}
@@ -141,7 +141,7 @@ export default function ModalCompeticion({
 
   if (confirmandoBorrado) {
     return (
-      <Modal titulo="Borrar competición" onCerrar={onCerrar} ancho="md">
+      <Modal titulo="Borrar competición" onCerrar={() => !borrando && onCerrar()} ancho="md" conCerrar>
         <div className="flex flex-col gap-3">
           <p className="text-sm font-body text-text-secondary">
             Vas a borrar <strong className="text-ink">{etiquetaCompeticion(competicion)}</strong> de{' '}

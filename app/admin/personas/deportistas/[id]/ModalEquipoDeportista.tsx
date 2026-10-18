@@ -71,7 +71,7 @@ export default function ModalEquipoDeportista({
   }
 
   return (
-    <Modal titulo={`${altaActual ? 'Cambiar de equipo' : 'Asignar equipo'} — ${nombre}`} onCerrar={onCerrar}>
+    <Modal titulo={`${altaActual ? 'Cambiar de equipo' : 'Asignar equipo'} — ${nombre}`} onCerrar={() => !guardando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-4">
         {altaActual && (
           <p className="font-body text-sm text-text-secondary">

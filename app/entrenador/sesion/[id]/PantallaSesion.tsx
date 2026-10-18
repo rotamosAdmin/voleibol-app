@@ -471,7 +471,7 @@ export default function PantallaSesion({
         </div>
 
         {mostrarReasignar && (
-          <Modal titulo={sustituido ? 'Cambiar sustitución' : 'Reasignar entrenamiento'} onCerrar={cerrarReasignar}>
+          <Modal titulo={sustituido ? 'Cambiar sustitución' : 'Reasignar entrenamiento'} onCerrar={cerrarReasignar} conCerrar>
             <div className="flex flex-col gap-3">
               <p className="font-body text-sm text-text-secondary">¿Quién va a llevar este entrenamiento?</p>
               <select
@@ -498,7 +498,7 @@ export default function PantallaSesion({
         )}
 
         {mostrarCancelar && (
-          <Modal titulo="Cancelar entrenamiento" onCerrar={cerrarCancelar}>
+          <Modal titulo="Cancelar entrenamiento" onCerrar={cerrarCancelar} conCerrar>
             <div className="flex flex-col gap-3">
               <p className="font-body text-sm text-text-secondary">¿Por qué se cancela este entrenamiento?</p>
               <select
@@ -528,7 +528,7 @@ export default function PantallaSesion({
         )}
 
         {mostrarDeshacer && (
-          <Modal titulo="Deshacer cancelación" onCerrar={cerrarDeshacer}>
+          <Modal titulo="Deshacer cancelación" onCerrar={cerrarDeshacer} conCerrar>
             <div className="flex flex-col gap-3">
               <p className="font-body text-sm text-text-secondary">¿Por qué se deshace la cancelación?</p>
               <select

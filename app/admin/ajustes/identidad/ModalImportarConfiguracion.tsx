@@ -50,7 +50,7 @@ export default function ModalImportarConfiguracion({
   onCerrar,
 }: ModalImportarConfiguracionProps) {
   return (
-    <Modal titulo="Importar configuración" onCerrar={aplicando ? () => {} : onCerrar} ancho="lg">
+    <Modal titulo="Importar configuración" onCerrar={aplicando ? () => {} : onCerrar} ancho="lg" conCerrar>
       <p className="mb-4 break-all text-sm font-body text-text-secondary">{nombreArchivo}</p>
 
       {estado.tipo === 'error' ? (

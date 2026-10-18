@@ -24,7 +24,7 @@ describe('ModalCrearCuentaDeportista', () => {
     expect(screen.getByText(/Cuenta creada con el usuario ana\.rui\./)).toBeInTheDocument()
     expect(onCreada).not.toHaveBeenCalled()
 
-    await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await usuario.click(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!)
     expect(onCreada).toHaveBeenCalledTimes(1)
   })
 

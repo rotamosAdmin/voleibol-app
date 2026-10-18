@@ -236,7 +236,7 @@ function EditorMensaje({ equipos, comunicados, inicial, onGuardar, onCerrar, onG
   }
 
   return (
-    <Modal titulo="Mensaje del entrenador" onCerrar={onCerrar} ancho="md">
+    <Modal titulo="Mensaje del entrenador" onCerrar={onCerrar} ancho="md" conCerrar>
       <form onSubmit={enviar} className="flex flex-col gap-4">
         {equipos.length > 1 && (
           <fieldset className="flex flex-col gap-2">
