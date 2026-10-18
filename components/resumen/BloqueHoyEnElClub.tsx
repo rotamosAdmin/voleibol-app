@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import MarcadorPartido from '@/components/deportista/MarcadorPartido'
+import EnlaceActa from '@/components/partidos/EnlaceActa'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
@@ -233,6 +234,7 @@ function FilaEntrada({
         >
           {texto}
         </button>
+        {finalizado && partido.actaUrl && <EnlaceActa url={partido.actaUrl} className="relative z-10" />}
         {puedeActualizarResultadoPartido(partido, entrada.resultadoSincronizable) && (
           <button
             type="button"

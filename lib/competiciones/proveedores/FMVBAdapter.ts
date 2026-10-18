@@ -98,6 +98,8 @@ type PartidoFMVB = {
   puntos_visitante_juego_5?: string
 }
 
+type DatosPartidoFMVB = { imagenActa?: string | null }
+
 type PartidoConJornada = PartidoFMVB & { jornadaNumero: string }
 
 type ClasificacionFilaFMVB = {
@@ -219,6 +221,26 @@ function setsDetalleFMVB(p: PartidoFMVB, esLocal: boolean): { favor: number; con
   })
 
   return sets.length > 0 ? sets : null
+}
+
+/**
+ * Feature #860: `getPartido` da el acta como un `<a href='…'>Ver Acta</a>`
+ * (acta electrónica: `Public/ResumenPartido.aspx?Id=…`; de imagen:
+ * `api/ImagenActa/imagenActaPartido?Id=…`). Se devuelve solo el `href`, y solo
+ * si es http(s) del mismo servidor que la API: es texto de un tercero que
+ * acaba como enlace en la app.
+ */
+export function enlaceActaFMVB(imagenActa: string | null | undefined, urlBaseApi: string): string | null {
+  const href = /href\s*=\s*(['"])(.*?)\1/i.exec(imagenActa ?? '')?.[2]
+  if (!href) return null
+  try {
+    const enlace = new URL(href.replace(/&amp;/g, '&'), urlBaseApi)
+    if (enlace.protocol !== 'https:' && enlace.protocol !== 'http:') return null
+    if (enlace.host !== new URL(urlBaseApi).host) return null
+    return enlace.toString()
+  } catch {
+    return null
+  }
 }
 
 // Mapeo de estado (issue #391): FMVB no expone un campo de estado directo,
@@ -449,6 +471,11 @@ export class FMVBAdapter implements CompetitionProvider {
           ...(detalleSets && { detalleSets }),
         }
       })
+  }
+
+  async obtenerActa(externalId: string): Promise<string | null> {
+    const datos = await obtenerJSON<DatosPartidoFMVB>('competiciones/getPartido', { partidoId: externalId })
+    return enlaceActaFMVB(datos?.imagenActa, urlBase())
   }
 
   async getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]> {

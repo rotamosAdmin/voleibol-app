@@ -1505,6 +1505,42 @@ o uno en un pabellón ajeno, no ocupa nada del club.
 Datos: `eventos.pabellon_id` (pabellón completo), `evento_canchas` (varias
 canchas) y `partidos.canchas_manual`; ver `docs/DATABASE.md`.
 
+### Acta del partido (feature #860)
+
+Un partido finalizado de un organizador que ofrece acta lleva un enlace al
+acta en la web del organizador, que se abre en una pestaña nueva:
+
+- **Dónde.** En la fila de resultado — «Acta» (`EnlaceActa`, icono
+  `FileText`) en `FilaPartidoModulo` (Partidos de Administración,
+  Entrenador y web pública), en las filas de `CalendarioPartidosCard` /
+  `DetalleCalendarioPartidosModal` (Deportista, Familia, Entrenador) y en
+  «Hoy en el club» — y en el detalle del partido jugado — «Ver acta» bajo el
+  marcador (`DetallePartidoJugadoModal`). Al ser un enlace, va al lado del
+  botón de la fila, nunca dentro. La fila de un partido visitante en «Hoy» del
+  Entrenador no lo lleva (toda la tarjeta es un botón); sí su detalle.
+- **Cuándo.** Solo partidos `finalizado` con acta guardada
+  (`partidos.acta_url`) y de un organizador con
+  `proveedores_competicion.ofrece_acta`. Un partido con acta irregular
+  (feature #769) se guarda como no finalizado y no la tiene. Si el organizador
+  deja de ofrecer acta, los enlaces ya guardados dejan de verse (la consulta y
+  `web_publica_partidos` los filtran).
+- **«Ofrece acta».** Es del organizador, no de la temporada: sin marcar por
+  defecto, marcado en la Federación Madrileña (FMVB) y no en la RFEVB. Se
+  edita con un `Interruptor` en el bloque «Organizadores» de la
+  configuración de la temporada (en modo «Editar», actúa al momento; Server
+  Action `actualizarOfreceActaOrganizador`) y solo aparece en los
+  organizadores cuyo adaptador sabe obtener actas
+  (`CompetitionProvider.obtenerActa`, hoy solo FMVB).
+- **Obtención (FMVB).** La sincronización pide `competiciones/getPartido`
+  (`partidoId` = `partidos.external_id`) de cada finalizado sin acta y
+  guarda el `href` de `imagenActa` (acta electrónica,
+  `Public/ResumenPartido.aspx?Id=…`, o acta de imagen,
+  `api/ImagenActa/imagenActaPartido?Id=…`) en `partidos.acta_url`
+  (`lib/competiciones/actasPartidos.ts`). Solo se acepta http(s) del mismo
+  servidor que la API. Un fallo al pedir un acta no falla la sincronización:
+  se reintenta en la siguiente, que también completa los finalizados
+  anteriores. No se guarda en un resultado puesto a mano.
+
 ### Jornada, partidos jugados y calendario (feature #807)
 
 En Partidos de Administración, de Entrenador y de la web pública (mismo

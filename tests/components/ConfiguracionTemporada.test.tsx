@@ -31,7 +31,7 @@ const CATALOGO: OrganizadorCatalogo[] = [
     code: 'fmvb',
     nombre: 'FMVB',
     descripcion: 'Federación Madrileña de Voleibol',
-    escudoUrl: null,
+    escudoUrl: null, ofreceActa: false, admiteActa: false,
     campos: [{ clave: 'clubId', etiqueta: 'Id del club en FMVB', tipo: 'entero', obligatorio: true }],
   },
   {
@@ -39,13 +39,13 @@ const CATALOGO: OrganizadorCatalogo[] = [
     code: 'rfevb',
     nombre: 'RFEVB',
     descripcion: 'Real Federación Española de Voleibol',
-    escudoUrl: null,
+    escudoUrl: null, ofreceActa: false, admiteActa: false,
     campos: [
       { clave: 'clubId', etiqueta: 'Id del club en RFEVB', tipo: 'entero', obligatorio: true },
       { clave: 'gruposIds', etiqueta: 'Ids de grupo', tipo: 'listaEnteros', obligatorio: true },
     ],
   },
-  { proveedorId: 'p-manual', code: 'manual', nombre: 'Manual', descripcion: null, escudoUrl: null, campos: [] },
+  { proveedorId: 'p-manual', code: 'manual', nombre: 'Manual', descripcion: null, escudoUrl: null, ofreceActa: false, admiteActa: false, campos: [] },
 ]
 
 const ORGANIZADORES: OrganizadorDeTemporada[] = [{ proveedorId: 'p-fmvb', configuracion: { clubId: '21' }, competiciones: 2 }]

@@ -24,10 +24,10 @@ describe('FormularioTemporada · organizadores propuestos (feature #750)', () =>
           code: 'fmvb',
           nombre: 'FMVB',
           descripcion: 'Federación Madrileña de Voleibol',
-          escudoUrl: null,
+          escudoUrl: null, ofreceActa: false, admiteActa: false,
           campos: [{ clave: 'clubId', etiqueta: 'Id del club en FMVB', tipo: 'entero', obligatorio: true }],
         },
-        { proveedorId: 'p-manual', code: 'manual', nombre: 'Manual', descripcion: null, escudoUrl: null, campos: [] },
+        { proveedorId: 'p-manual', code: 'manual', nombre: 'Manual', descripcion: null, escudoUrl: null, ofreceActa: false, admiteActa: false, campos: [] },
       ],
       propuesta: [{ proveedorId: 'p-fmvb', configuracion: { clubId: '21' } }],
     })

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { Info, Landmark } from 'lucide-react'
+import Interruptor from '@/components/ui/Interruptor'
 import StatusBadge from '@/components/ui/StatusBadge'
 import {
   faltanDatosOrganizador,
@@ -23,6 +24,8 @@ import ModalDatosOrganizador from './ModalDatosOrganizador'
  * `ModalDatosOrganizador`; si se cancela, queda sin marcar. Uno con
  * competiciones en la temporada (`competiciones`) no se puede desmarcar.
  * Usado en `ConfiguracionTemporada` y en el alta (`FormularioTemporada`).
+ * Feature #860: «Ofrece acta» (`Interruptor`) en los organizadores que saben
+ * obtener actas.
  */
 export default function SelectorOrganizadores({
   catalogo,
@@ -30,6 +33,7 @@ export default function SelectorOrganizadores({
   onCambiar,
   competiciones = {},
   enlaceCompeticiones,
+  onCambiarActa,
 }: {
   catalogo: OrganizadorCatalogo[]
   seleccion: OrganizadorSeleccionado[]
@@ -37,9 +41,27 @@ export default function SelectorOrganizadores({
   competiciones?: Record<string, number>
   /** Feature #754: listado de competiciones de la temporada filtrado por ese organizador. */
   enlaceCompeticiones?: (proveedorId: string) => string
+  /**
+   * Feature #860: «Ofrece acta» de los organizadores que saben obtenerla.
+   * Es del organizador, no de la temporada, así que actúa al momento (sin
+   * «Guardar») y devuelve el error, o `null`. Sin él, solo lectura.
+   */
+  onCambiarActa?: (proveedorId: string, ofreceActa: boolean) => Promise<string | null>
 }) {
   const [enModal, setEnModal] = useState<OrganizadorCatalogo | null>(null)
   const [bloqueado, setBloqueado] = useState<string | null>(null)
+  const [actas, setActas] = useState<Record<string, boolean>>({})
+  const [errorActa, setErrorActa] = useState<{ proveedorId: string; mensaje: string } | null>(null)
+
+  async function cambiarActa(organizador: OrganizadorCatalogo, ofrece: boolean) {
+    setErrorActa(null)
+    setActas((previo) => ({ ...previo, [organizador.proveedorId]: ofrece }))
+    const error = await onCambiarActa?.(organizador.proveedorId, ofrece)
+    if (error) {
+      setActas((previo) => ({ ...previo, [organizador.proveedorId]: !ofrece }))
+      setErrorActa({ proveedorId: organizador.proveedorId, mensaje: error })
+    }
+  }
 
   function configuracionDe(proveedorId: string): ConfiguracionOrganizador | null {
     return seleccion.find((o) => o.proveedorId === proveedorId)?.configuracion ?? null
@@ -121,6 +143,23 @@ export default function SelectorOrganizadores({
                   >
                     {onCambiar ? 'Editar datos' : 'Ver datos'}
                   </button>
+                </div>
+              )}
+
+              {organizador.admiteActa && (
+                <div className="flex flex-col gap-1 pl-12">
+                  <Interruptor
+                    activo={actas[organizador.proveedorId] ?? organizador.ofreceActa}
+                    onCambiar={(ofrece) => cambiarActa(organizador, ofrece)}
+                    etiqueta="Ofrece acta"
+                    nombreAccesible={`Ofrece acta: ${organizador.nombre}`}
+                    disabled={!onCambiarActa}
+                  />
+                  {errorActa?.proveedorId === organizador.proveedorId && (
+                    <p role="alert" className="font-body text-xs text-danger">
+                      {errorActa.mensaje}
+                    </p>
+                  )}
                 </div>
               )}
 

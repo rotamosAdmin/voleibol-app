@@ -494,6 +494,13 @@ Y, desde la feature #844 (alta y edición de pabellones): sin componentes
 nuevos — `PanelPabellon` muestra los errores de validación junto a cada campo
 con el `error` de `FormField`.
 
+Y, desde la feature #860 (acta del partido): `EnlaceActa`
+(`components/partidos/`, «Acta»/«Ver acta» con `FileText`, en una pestaña
+nueva) en las filas de resultado y en `DetallePartidoJugadoModal`; va al lado
+del botón de una fila, nunca dentro (`actaUrl` de `PartidoCalendarioDeportista`);
+la prop `onCambiarActa` de `SelectorOrganizadores` («Ofrece acta» con
+`Interruptor`).
+
 Y, desde la feature #847 (pruebas, accesibilidad y responsive de
 Pabellones): sin componentes nuevos — solo tests; las canchas iniciales del
 alta de `PanelPabellon` se llaman «Cancha única» / «Cancha 1» / «Cancha 2».

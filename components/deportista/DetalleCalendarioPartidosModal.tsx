@@ -14,6 +14,7 @@ import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
+import EnlaceActa from '@/components/partidos/EnlaceActa'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -263,8 +264,12 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   }
 
   return (
-    <button type="button" onClick={onAbrir} className="flex w-full items-start gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil">
-      {contenido}
-    </button>
+    // Feature #860: el acta es un enlace, así que va al lado del botón de la fila, no dentro.
+    <div className="flex items-start gap-1 border-b border-line last:border-b-0 hover:bg-marfil">
+      <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-start gap-3 py-3 text-left">
+        {contenido}
+      </button>
+      {haySets && partido.actaUrl && <EnlaceActa url={partido.actaUrl} className="mt-2" />}
+    </div>
   )
 }

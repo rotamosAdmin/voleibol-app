@@ -11,6 +11,7 @@ import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
+import EnlaceActa from './EnlaceActa'
 
 type FilaPartidoModuloProps = {
   partido: PartidoAdmin
@@ -53,6 +54,9 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
  * al partido («3º») en una casilla de ancho fijo junto al escudo, del lado
  * del marcador (por debajo de `lg`, delante del escudo); y «Resultado
  * manual» bajo los parciales si el marcador lo puso un administrador.
+ *
+ * Feature #860: un partido finalizado con acta (`actaUrl`) lleva «Acta»
+ * (`EnlaceActa`) a la derecha, antes de las acciones del rol.
  *
  * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
  * resultado. Por debajo de `lg` (móvil y tablet, sin mockup propio): la
@@ -191,6 +195,8 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
        * todo pegado a la derecha: [acciones] estado ›.
        */}
       <div className={`flex shrink-0 basis-full items-center justify-end gap-1 pb-3 lg:basis-auto lg:pb-0 ${huecoAcciones ? 'lg:w-60' : 'lg:w-48'}`}>
+        {/* Feature #860: el acta de un partido finalizado, antes de las acciones del rol. */}
+        {finalizado && partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
         {acciones}
         <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
           <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />

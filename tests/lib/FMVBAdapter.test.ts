@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
+import { enlaceActaFMVB, FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB, temporadaFMVBActual } from '@/lib/competiciones/proveedores/FMVBAdapter'
 import type { ContextoOrganizador } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 // Issue #360: FMVBAdapter es el primer CompetitionProvider que habla con una
@@ -681,5 +681,46 @@ describe('obtenerEscudoFMVB', () => {
     const escudo = await obtenerEscudoFMVB('id-inexistente')
 
     expect(escudo).toBeNull()
+  })
+})
+
+// Feature #860: enlace al acta, de getPartido.imagenActa.
+describe('FMVBAdapter.obtenerActa (feature #860)', () => {
+  const ELECTRONICA = "<a href='https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=71339' target='_blank'>Ver Acta</a>"
+  const IMAGEN =
+    "<a href='https://intranet.fmvoley.com/api/ImagenActa/imagenActaPartido?Id=71332&width=0&height=0&rnd=79' target='_blank'>Ver Acta</a>"
+
+  it('pide getPartido con el id del partido y devuelve el enlace de un acta electrónica', async () => {
+    const fetchMock = mockFetchConRespuestas({ 'competiciones/getPartido?partidoId=71339': { id: 71339, imagenActa: ELECTRONICA } })
+    const enlace = await new FMVBAdapter(CONTEXTO).obtenerActa('71339')
+    expect(enlace).toBe('https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=71339')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('devuelve el enlace de un acta de imagen con sus parámetros', async () => {
+    mockFetchConRespuestas({ 'competiciones/getPartido?partidoId=71332': { id: 71332, imagenActa: IMAGEN } })
+    expect(await new FMVBAdapter(CONTEXTO).obtenerActa('71332')).toBe(
+      'https://intranet.fmvoley.com/api/ImagenActa/imagenActaPartido?Id=71332&width=0&height=0&rnd=79'
+    )
+  })
+
+  it('sin acta publicada devuelve null', async () => {
+    mockFetchConRespuestas({ 'competiciones/getPartido?partidoId=1': { id: 1, imagenActa: '' } })
+    expect(await new FMVBAdapter(CONTEXTO).obtenerActa('1')).toBeNull()
+  })
+})
+
+describe('enlaceActaFMVB (feature #860)', () => {
+  it('descarta lo que no es un enlace http(s) del servidor de la API', () => {
+    expect(enlaceActaFMVB("<a href='javascript:alert(1)'>Ver Acta</a>", URL_BASE)).toBeNull()
+    expect(enlaceActaFMVB("<a href='https://otro-sitio.example/acta?Id=1'>Ver Acta</a>", URL_BASE)).toBeNull()
+    expect(enlaceActaFMVB('sin enlace', URL_BASE)).toBeNull()
+    expect(enlaceActaFMVB(null, URL_BASE)).toBeNull()
+  })
+
+  it('resuelve un enlace relativo contra la API y entiende comillas dobles y &amp;', () => {
+    expect(enlaceActaFMVB('<a href="/Public/ResumenPartido.aspx?Id=5&amp;x=1">Ver Acta</a>', URL_BASE)).toBe(
+      'https://intranet.fmvoley.com/Public/ResumenPartido.aspx?Id=5&x=1'
+    )
   })
 })

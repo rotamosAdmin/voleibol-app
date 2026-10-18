@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { camposConfiguracionDelAdaptador, escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
+import { adaptadorObtieneActas, camposConfiguracionDelAdaptador, escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import {
   mismaConfiguracion,
   textosDeConfiguracion,
@@ -32,8 +32,9 @@ export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<
     descripcion: string | null
     adaptador: string
     logo_url: string | null
+    ofrece_acta: boolean
   }>(
-    `select id, code, nombre, descripcion, adaptador, logo_url
+    `select id, code, nombre, descripcion, adaptador, logo_url, ofrece_acta
        from proveedores_competicion
       where activo = true
       order by (tipo <> 'federacion'), nombre`
@@ -46,6 +47,8 @@ export async function obtenerCatalogoOrganizadores(client: PoolClient): Promise<
     // Feature #828: el logo de una liga es suyo (`logo_url`, editable); el de una federación, el estático de su adaptador.
     escudoUrl: p.logo_url ?? escudoOrganizadorDelAdaptador(p.adaptador),
     campos: camposConfiguracionDelAdaptador(p.adaptador),
+    ofreceActa: p.ofrece_acta,
+    admiteActa: adaptadorObtieneActas(p.adaptador),
   }))
 }
 

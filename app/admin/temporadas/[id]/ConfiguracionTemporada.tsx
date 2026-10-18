@@ -15,7 +15,7 @@ import {
 } from '@/lib/temporadas/datosTemporada'
 import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
 import type { OrganizadorDeTemporada } from '@/lib/temporadas/organizadoresDeTemporada'
-import { actualizarTemporada } from '../actions'
+import { actualizarOfreceActaOrganizador, actualizarTemporada } from '../actions'
 import SelectorOrganizadores from '../SelectorOrganizadores'
 
 const CLASE_CAMPO = 'h-11 w-full min-w-0 rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
@@ -105,6 +105,14 @@ export default function ConfiguracionTemporada({
     setEditando(true)
   }
 
+  // Feature #860: «Ofrece acta» actúa al momento (es del organizador, no de la temporada).
+  async function cambiarOfreceActa(proveedorId: string, ofreceActa: boolean): Promise<string | null> {
+    const resultado = await actualizarOfreceActaOrganizador(proveedorId, ofreceActa)
+    if (!resultado.ok) return resultado.error
+    router.refresh()
+    return null
+  }
+
   function cancelar() {
     setEditando(false)
     setErrores({})
@@ -188,6 +196,7 @@ export default function ConfiguracionTemporada({
             onCambiar={editando ? setSeleccion : undefined}
             competiciones={competicionesPorOrganizador}
             enlaceCompeticiones={(proveedorId) => `/admin/temporadas/${temporada.id}/competiciones?organizador=${proveedorId}`}
+            onCambiarActa={editando ? cambiarOfreceActa : undefined}
           />
         </div>
 

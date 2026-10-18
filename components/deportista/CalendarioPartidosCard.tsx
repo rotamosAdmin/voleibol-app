@@ -12,6 +12,7 @@ import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
+import EnlaceActa from '@/components/partidos/EnlaceActa'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -234,11 +235,9 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   return (
-    <button
-      type="button"
-      onClick={onAbrir}
-      className="flex w-full items-center gap-3 border-b border-line py-3 text-left last:border-b-0 hover:bg-marfil"
-    >
+    // Feature #860: el acta es un enlace, así que va al lado del botón de la fila, no dentro.
+    <div className="flex items-center gap-1 border-b border-line last:border-b-0 hover:bg-marfil">
+    <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left">
       <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-club/10 px-1 py-1 font-body text-xs leading-tight">
         {/* Feature #743: sin programar, la fecha de su jornada (la hora dice "por confirmar"). */}
         <span className="text-club">{diaSemana}</span>
@@ -287,5 +286,7 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
         {etiquetaTipoPartido(partido)}
       </span>
     </button>
+    {haySets && partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
+    </div>
   )
 }
