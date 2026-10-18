@@ -92,7 +92,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     enlaces
       .filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso))
       .filter((enlace) => !enlace.ocultarCon || !puede(identidad, enlace.ocultarCon))
-      .map(({ href, label, icon }) => ({ href, label, icon }))
+      .map(({ href, label, icon, modal }) => ({ href, label, icon, modal }))
 
   return (
     <AppLayout
