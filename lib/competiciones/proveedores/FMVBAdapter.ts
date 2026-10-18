@@ -11,6 +11,7 @@ import type {
   FixtureDTO,
   OpcionCatalogoExterno,
   PabellonExternoDTO,
+  PartidoCompeticionDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
 import { datoClubOrganizador } from './datoClubOrganizador'
@@ -471,6 +472,33 @@ export class FMVBAdapter implements CompetitionProvider {
           ...(detalleSets && { detalleSets }),
         }
       })
+  }
+
+  // Feature #868: todos los partidos del grupo, con local y visitante tal cual.
+  async getCompetitionMatches(ref: CompetitionRef): Promise<PartidoCompeticionDTO[]> {
+    const partidos = await this.partidosDelGrupo(ref.externalId)
+    return partidos.map((p): PartidoCompeticionDTO => {
+      const estado = estadoPartidoFMVB(p)
+      const base: PartidoCompeticionDTO = {
+        externalId: String(p.id),
+        jornada: p.jornadaNumero,
+        fechaHoraISO: fechaHoraISOFMVB(p.fecha, p.hora),
+        fechaPorConfirmar: sinProgramarFMVB(p),
+        localNombre: p.equipo_local.trim(),
+        localClubIdExterno: p.clubLocalId || null,
+        visitanteNombre: p.equipo_visitante.trim(),
+        visitanteClubIdExterno: p.clubVisitanteId || null,
+        estado,
+      }
+      if (estado !== 'finalizado') return base
+      const detalle = setsDetalleFMVB(p, true)
+      return {
+        ...base,
+        setsLocal: numeroONulo(p.sets_local),
+        setsVisitante: numeroONulo(p.sets_visitante),
+        ...(detalle && { detalleSets: detalle.map((s) => ({ local: s.favor, visitante: s.contra })) }),
+      }
+    })
   }
 
   async obtenerActa(externalId: string): Promise<string | null> {

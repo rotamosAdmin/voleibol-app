@@ -13,7 +13,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede, type Permiso } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
+import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 
 // Iconos: mismos que ya identifican cada módulo en el resto de la app
 // (docs/DESIGN.md §6 AdminSidebar, issue #321) — Reasignaciones es el
@@ -117,7 +117,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       pie={puede(identidad, 'gestionarDeportivo') ? undefined : <EnlacePrivacidad />}
     >
       {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

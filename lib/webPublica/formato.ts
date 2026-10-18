@@ -2,6 +2,7 @@ import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { PaletaClub } from '@/lib/paletaClub'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
+import type { PartidoCompeticion } from '@/lib/partidos/resultadosCompeticion'
 
 /**
  * Versión del formato de `datos.json` de la web pública (feature #728).
@@ -57,6 +58,13 @@ export type DatosWebPublica = {
   /** Partidos de la temporada activa, sin datos de personas (`entrenadorId`/`entrenadorNombre` siempre `null`). */
   partidos: PartidoAdmin[]
   clasificaciones: ClasificacionDeEquipo[]
+  /**
+   * Todos los partidos de las competiciones de la temporada activa (feature
+   * #868): resultados del resto de la jornada y historial del rival. Opcional:
+   * un `datos.json` de antes no lo trae y los bloques no se muestran, sin subir
+   * la versión.
+   */
+  partidosCompeticion?: PartidoCompeticion[]
   /**
    * Patrocinadores activos en su orden, para la franja del pie (bugfix #823;
    * solo la franja, sin contacto). `logoUrl`, relativo a la carpeta del club

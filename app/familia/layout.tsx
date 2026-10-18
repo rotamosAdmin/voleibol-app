@@ -12,7 +12,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
+import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 
 // Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
 // solo cuando la persona tiene también rol deportista (issue #305) — deportista y
@@ -66,7 +66,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       pie={<EnlacePrivacidad />}
     >
       {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

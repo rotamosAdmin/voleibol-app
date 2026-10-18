@@ -724,3 +724,94 @@ describe('enlaceActaFMVB (feature #860)', () => {
     )
   })
 })
+
+
+describe('FMVBAdapter.getCompetitionMatches', () => {
+  // Feature #868: todos los partidos del grupo, no solo los del club propio, con local y visitante tal cual.
+  it('devuelve también los partidos ajenos, sin perspectiva propia y con los sets de cada equipo', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=33915': [{ id: 40506, fecha: '04/10/2026', numero: '3' }],
+      'competiciones/getPartidosByJornada?jornadaId=40506': [
+        {
+          id: 1, // ajeno, finalizado 3-1 con parciales y un quinto set "0-0" sin jugar
+          fecha: '03/10/2026',
+          hora: '12:00',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'CVLEGANES.COM A A ',
+          equipo_visitante: 'CUV ALCORCÓN AZUL',
+          clubLocalId: '27',
+          clubVisitanteId: '22',
+          finalizado: true,
+          esAplazado: false,
+          sets_local: '3',
+          sets_visitante: '1',
+          puntos_local_juego_1: '25',
+          puntos_visitante_juego_1: '15',
+          puntos_local_juego_2: '20',
+          puntos_visitante_juego_2: '25',
+          puntos_local_juego_3: '25',
+          puntos_visitante_juego_3: '23',
+          puntos_local_juego_4: '25',
+          puntos_visitante_juego_4: '10',
+          puntos_local_juego_5: '0',
+          puntos_visitante_juego_5: '0',
+        },
+        {
+          id: 2, // nuestro, aún sin jugar
+          fecha: '04/10/2026',
+          hora: '10:00',
+          pabellon: 'X',
+          direccion: '',
+          equipo_local: 'RIVAL',
+          equipo_visitante: 'CV COLLADO VILLALBA  A',
+          clubLocalId: '30',
+          clubVisitanteId: '21',
+          finalizado: false,
+          esAplazado: false,
+        },
+        {
+          id: 3, // sin programar: hora 0:00
+          fecha: '04/10/2026',
+          hora: '0:00',
+          pabellon: '',
+          direccion: '',
+          equipo_local: 'A',
+          equipo_visitante: 'B',
+          clubLocalId: '1',
+          clubVisitanteId: '2',
+          finalizado: false,
+          esAplazado: false,
+        },
+      ],
+    })
+
+    const adapter = new FMVBAdapter(CONTEXTO)
+    const partidos = await adapter.getCompetitionMatches({ externalId: '33915', temporadaExterna: '2026-2027' })
+
+    expect(partidos).toHaveLength(3)
+    expect(partidos[0]).toEqual({
+      externalId: '1',
+      jornada: '3',
+      fechaHoraISO: expect.any(String),
+      fechaPorConfirmar: false,
+      localNombre: 'CVLEGANES.COM A A',
+      localClubIdExterno: '27',
+      visitanteNombre: 'CUV ALCORCÓN AZUL',
+      visitanteClubIdExterno: '22',
+      estado: 'finalizado',
+      setsLocal: 3,
+      setsVisitante: 1,
+      detalleSets: [
+        { local: 25, visitante: 15 },
+        { local: 20, visitante: 25 },
+        { local: 25, visitante: 23 },
+        { local: 25, visitante: 10 },
+      ],
+    })
+    // No finalizado: sin marcador.
+    expect(partidos[1]).toMatchObject({ externalId: '2', estado: 'confirmado', localClubIdExterno: '30', visitanteClubIdExterno: '21' })
+    expect(partidos[1]).not.toHaveProperty('setsLocal')
+    expect(partidos[2]).toMatchObject({ externalId: '3', estado: 'pendiente_programacion', fechaPorConfirmar: true })
+  })
+})

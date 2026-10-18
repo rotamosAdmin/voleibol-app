@@ -1489,6 +1489,30 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
   * «Enfrentamientos previos»: fecha, Local/Visitante, marcador en Oswald
     (`text-club` si se ganó, `text-danger` si no), parciales y, si lo es,
     «Resultado manual».
+  * «Detalle de resultados del rival (N)» (feature #868, `ResultadosRival`; va tras la tabla «Contundencia», antes de «Enfrentamientos previos»): botón
+    plegado por defecto (`ChevronDown`/`ChevronUp`, `aria-expanded`,
+    44 px) — al final de la temporada son 22 partidos. Abierto, una línea
+    por partido jugado del rival, del más antiguo al más reciente: «J01»
+    (`text-xs`), `EscudoEquipo` del contrario y «Vence 3-0 a Equipo X» /
+    «Pierde 2-3 ante Equipo Z» (el marcador en `text-club` si ganó,
+    `text-danger` si perdió), con los parciales de cada set debajo en
+    `text-xs`. Solo partidos anteriores al nuestro y con marcador; sin
+    ninguno, la sección no se pinta.
+* **Resultados de la jornada** (feature #868): en el detalle de un partido
+  jugado, bajo «Ver acta» y con su mismo aspecto, el botón «Resultados de
+  la jornada» (`ListChecks` 16 px, `text-club`, 44 px;
+  `EnlaceResultadosJornada`; en las filas de `FilaPartidoModulo`, variante
+  `fila`: «Resultados jornada» en `text-xs` bajo «Acta», y el nombre del rival
+  en `text-club` con subrayado punteado abre el análisis sin entrar en el
+  detalle) abre `ResultadosJornadaModal` (`Modal
+  ancho="md"`, `conCerrar`, título «Jornada N», encima del detalle). Una
+  fila por partido del resto de la jornada: nombre y `EscudoEquipo` del
+  local a la derecha, marcador en Oswald (`text-ink`) en una columna fija
+  de 56 px, escudo y nombre del visitante a la izquierda; el ganador en
+  negrita `text-ink` y el otro en `text-text-secondary`, parciales
+  centrados en `text-xs`. Un partido no disputado lleva «vs» en vez del
+  marcador, sin hora ni resultado (`StatusBadge` «Aplazado» si lo está).
+  Sin más partidos, `EmptyState compacta`.
 * **Resultado manual**: `StatusBadge` neutro «Resultado manual» bajo los
   parciales de la fila y del detalle disputado; «· manual» en
   `text-text-secondary` tras el marcador de las listas compactas.

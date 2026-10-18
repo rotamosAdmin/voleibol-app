@@ -87,6 +87,26 @@ export type ResultadoDTO = {
   detalleSets?: { favor: number; contra: number }[] | null
 }
 
+// DTO de `getCompetitionMatches()` (feature #868): un partido cualquiera del
+// grupo, no solo de nuestro equipo. A diferencia de `FixtureDTO`/`ResultadoDTO`
+// no está normalizado a nuestra perspectiva: local y visitante tal cual los da
+// el organizador, y los sets/puntos de cada uno en su orden. Los sets solo
+// vienen con `estado: 'finalizado'`.
+export type PartidoCompeticionDTO = {
+  externalId: string
+  jornada: string | null
+  fechaHoraISO: string
+  fechaPorConfirmar: boolean
+  localNombre: string
+  localClubIdExterno: string | null
+  visitanteNombre: string
+  visitanteClubIdExterno: string | null
+  estado: EstadoPartido
+  setsLocal?: number | null
+  setsVisitante?: number | null
+  detalleSets?: { local: number; visitante: number }[] | null
+}
+
 // DTO de `getStandings()`: una fila de la clasificación. Mismos campos que
 // `clasificaciones` salvo `equipo_id` (lo resuelve CompetitionService,
 // priorizando `clubIdExterno` cuando el proveedor lo da y si no comparando
@@ -200,6 +220,14 @@ export interface CompetitionProvider {
   getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]>
   getResults(ref: CompetitionRef): Promise<ResultadoDTO[]>
   getStandings(ref: CompetitionRef): Promise<ClasificacionDTO[]>
+
+  /**
+   * Todos los partidos del grupo (feature #868), para los resultados del
+   * resto de la jornada y el historial del rival. Solo lo implementan los
+   * adaptadores que ya descargan el calendario completo (FMVBAdapter,
+   * RFEVBAdapter); sin él, CompetitionService no guarda nada.
+   */
+  getCompetitionMatches?(ref: CompetitionRef): Promise<PartidoCompeticionDTO[]>
 
   /**
    * Enlace al acta de un partido finalizado (feature #860), o `null` si el

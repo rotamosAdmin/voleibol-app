@@ -11,7 +11,7 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
 import { obtenerClubActual } from '@/lib/club'
 import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
+import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
 // public/Mocks/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
@@ -95,7 +95,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
       tabsMobile={TABS_MOBILE}
     >
       {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction}>{children}</ProveedorAnalisisRival>
+      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
     </AppLayout>
   )
 }

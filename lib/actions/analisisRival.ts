@@ -3,8 +3,10 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerFilasClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerPartidosCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
 import { obtenerPartidosCalendarioPorIds } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { calcularAnalisisRival, type AnalisisRival } from '@/lib/partidos/analisisRival'
+import { resultadosRestoJornada, type ResultadosJornada } from '@/lib/partidos/resultadosCompeticion'
 
 /**
  * Feature #799: análisis del rival de un partido (`AnalisisRivalModal`),
@@ -27,6 +29,26 @@ export async function obtenerAnalisisRivalAction(partidoId: string): Promise<Ana
       [partido.competicionId, partido.id]
     )
     const partidosCompeticion = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
-    return calcularAnalisisRival(partido, filas, partidosCompeticion)
+    const todosLosPartidos = await obtenerPartidosCompeticion(client, partido.competicionId)
+    return calcularAnalisisRival(partido, filas, partidosCompeticion, todosLosPartidos)
+  }, usuarioId)
+}
+
+/**
+ * Feature #868: resultados del resto de encuentros de la jornada de un
+ * partido (`ModalResultadosJornada`), con los mismos permisos que el análisis
+ * del rival. `null` si el partido no existe, no se ve con los permisos de
+ * quien pregunta, no tiene competición sincronizada o no tiene jornada.
+ */
+export async function obtenerResultadosJornadaAction(partidoId: string): Promise<ResultadosJornada | null> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return null
+
+  return conTransaccion(async (client) => {
+    const [partido] = await obtenerPartidosCalendarioPorIds(client, [partidoId], usuarioId)
+    if (!partido?.competicionId) return null
+
+    const partidosCompeticion = await obtenerPartidosCompeticion(client, partido.competicionId)
+    return resultadosRestoJornada(partido, partidosCompeticion, partido.proveedorCode)
   }, usuarioId)
 }

@@ -116,6 +116,57 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     expect(deAdmin.find((p) => p.id === finalizado)!.entrenadorNombre).toBeTruthy()
   })
 
+  it('incluye todos los partidos de la competición (feature #868), marcando cuál es el de nuestro equipo, y sus escudos', async () => {
+    const { id: equipoId, clubId } = await crearEquipo()
+    const competicionId = await crearCompeticion(equipoId)
+    const externalIdPropio = randomUUID()
+    const externalIdAjeno = randomUUID()
+    const partidoId = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), {
+      origen: 'sincronizado',
+      competicion_id: competicionId,
+      external_id: externalIdPropio,
+      jornada: '5',
+    })
+    const comun = { competicion_id: competicionId, jornada: '5', fecha_hora: construirFechaHora('2031-11-08', '12:00'), estado: 'finalizado' }
+    await admin.from('partidos_competicion').insert([
+      { ...comun, external_id: externalIdPropio, local_nombre: 'Nuestro', local_club_id_externo: '111', visitante_nombre: 'Rival', visitante_club_id_externo: '222' },
+      {
+        ...comun,
+        external_id: externalIdAjeno,
+        local_nombre: 'Ajeno A',
+        local_club_id_externo: '333',
+        visitante_nombre: 'Ajeno B',
+        visitante_club_id_externo: '444',
+        sets_local: 3,
+        sets_visitante: 1,
+        detalle_sets: [{ local: 25, visitante: 20 }],
+      },
+    ])
+
+    const { datos } = await datosWebPublica(clubId)
+
+    const propio = datos.partidosCompeticion!.find((p) => p.id === externalIdPropio)!
+    const ajeno = datos.partidosCompeticion!.find((p) => p.id === externalIdAjeno)!
+    expect(propio.partidoId).toBe(partidoId)
+    expect(ajeno).toMatchObject({
+      partidoId: null,
+      competicionId,
+      jornada: '5',
+      local: { nombre: 'Ajeno A', clubIdExterno: '333' },
+      visitante: { nombre: 'Ajeno B', clubIdExterno: '444' },
+      setsLocal: 3,
+      setsVisitante: 1,
+      detalleSets: [{ local: 25, visitante: 20 }],
+    })
+    expect(ajeno.fechaHora).toMatch(/Z$/)
+    expect(escudosNecesarios(datos)).toEqual(
+      expect.arrayContaining([
+        { proveedorCode: 'fmvb', clubIdExterno: '333' },
+        { proveedorCode: 'fmvb', clubIdExterno: '444' },
+      ])
+    )
+  })
+
   it('el JSON no contiene el nombre de ningún entrenador ni de la tabla personas', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const { data: nombres } = await admin.rpc('nombres_usuarios', { p_ids: [idPrincipal] })
@@ -281,6 +332,7 @@ describe('patrocinadores de la web pública (bugfix #823)', () => {
 describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
   // Techdebt #738: + `web_publica_escudos` (escudos guardados por la app).
   // Bugfix #823: + `web_publica_patrocinadores` (franja del pie).
+  // Feature #868: + `web_publica_partidos_competicion` (resto de la jornada y rival).
   const VISTAS = [
     'web_publica_club',
     'web_publica_equipos',
@@ -288,9 +340,10 @@ describe('rol web_publica y vistas web_publica_* (feature #728)', () => {
     'web_publica_clasificaciones',
     'web_publica_escudos',
     'web_publica_patrocinadores',
+    'web_publica_partidos_competicion',
   ]
 
-  it('web_publica solo puede leer las 6 vistas, y nada de las tablas', async () => {
+  it('web_publica solo puede leer las 7 vistas, y nada de las tablas', async () => {
     const privilegios = await conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ tabla: string; select: boolean; insert: boolean }>(
         `select c.relname as tabla,

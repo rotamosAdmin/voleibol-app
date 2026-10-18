@@ -522,6 +522,15 @@ pendientes —, y `ChecklistPabellon` + `CierresPabellonModal`
 cierres»: histórico de cierres y de entrenamientos cerrados por el sistema); sin componentes genéricos nuevos (reutilizan
 `Modal`, `PrimaryButton`, `SecondaryButton`, `FormField` e `Interruptor`).
 
+Y, desde la feature #868 (resultados del resto de la jornada y del rival):
+`EnlaceResultadosJornada` + `ResultadosJornadaModal` (`components/partidos/`)
+— «Resultados de la jornada» bajo «Ver acta» en `DetallePartidoJugadoModal`,
+con el resto de encuentros de la jornada en un `Modal` (escudos, «vs» sin
+resultado si no se han jugado) — y `ResultadosRival` (desplegable «Resultados
+del rival (N)» en `AnalisisRivalModal`); `ProveedorAnalisisRival` recibe la
+segunda función de carga `cargarJornada`; sin componentes genéricos nuevos
+(reutilizan `Modal`, `EmptyState`, `StatusBadge` y `EscudoEquipo`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

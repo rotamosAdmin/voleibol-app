@@ -1,6 +1,7 @@
 import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { buscarFilaEquipo, hayJornadasDisputadas, mismoRival } from '@/lib/competiciones/filaRivalClasificacion'
+import { historialRival, type PartidoCompeticion, type ResultadoRival } from './resultadosCompeticion'
 
 /**
  * Feature #799: análisis del rival de un partido, para valorar si es un
@@ -70,6 +71,13 @@ export type AnalisisRival = {
   pocosDatos: boolean
   /** Partidos de nuestro equipo contra este rival en la competición, ya disputados antes de este, del más antiguo al más reciente. */
   enfrentamientos: EnfrentamientoPrevio[]
+  /**
+   * Feature #868: partidos del rival en la competición anteriores al nuestro
+   * (contra cualquier equipo, no solo nosotros), del más antiguo al más
+   * reciente. Vacío si todavía no se han guardado los de la competición.
+   * Opcional: un `datos.json` de la web pública anterior a la #868 no lo trae.
+   */
+  resultadosRival?: ResultadoRival[]
 }
 
 export type PartidoParaAnalisis = Pick<
@@ -120,11 +128,13 @@ export function valorarRival(rival: CifrasEquipo | null, propias: CifrasEquipo |
  * @param partido el partido cuyo rival se analiza.
  * @param filas clasificación de su competición (la fila propia lleva `equipoId`).
  * @param partidosCompeticion partidos de nuestro equipo en esa misma competición (puede incluir `partido`).
+ * @param todosLosPartidos feature #868: todos los partidos de la competición, de los que sale `resultadosRival`.
  */
 export function calcularAnalisisRival(
   partido: PartidoParaAnalisis,
   filas: FilaClasificacion[],
-  partidosCompeticion: PartidoParaAnalisis[]
+  partidosCompeticion: PartidoParaAnalisis[],
+  todosLosPartidos: PartidoCompeticion[] = []
 ): AnalisisRival {
   const hayJornadas = hayJornadasDisputadas(filas)
   const filaRival = buscarFilaEquipo(filas, partido.rival, partido.rivalClubIdExterno)
@@ -168,5 +178,6 @@ export function calcularAnalisisRival(
     pocosDatos:
       valoracion !== null && Math.min(cifrasRival!.jugados ?? 0, cifrasPropias!.jugados ?? 0) < MINIMO_PARTIDOS_VALORACION_RIVAL,
     enfrentamientos,
+    resultadosRival: historialRival(partido, todosLosPartidos),
   }
 }

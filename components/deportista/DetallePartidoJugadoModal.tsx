@@ -11,6 +11,7 @@ import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import StatusBadge from '@/components/ui/StatusBadge'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
+import EnlaceResultadosJornada from '@/components/partidos/EnlaceResultadosJornada'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 
 type DetallePartidoJugadoModalProps = {
@@ -137,6 +138,10 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
           <EnlaceActa url={partido.actaUrl} variante="detalle" />
         </div>
       )}
+      {/* Feature #868: bajo el acta; solo con competición sincronizada y jornada. */}
+      <div className="flex justify-center">
+        <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} />
+      </div>
 
       <hr className="my-4 border-line" />
 

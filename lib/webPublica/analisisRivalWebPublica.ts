@@ -17,5 +17,6 @@ export function analisisRivalWebPublica(datos: DatosWebPublica, partidoId: strin
   if (!partido?.competicionId) return null
   const filas = datos.clasificaciones.find((c) => c.competicionId === partido.competicionId)?.filas ?? []
   const partidosCompeticion = datos.partidos.filter((p) => p.competicionId === partido.competicionId)
-  return { ...calcularAnalisisRival(partido, filas, partidosCompeticion), valoracion: null, pocosDatos: false }
+  const todosLosPartidos = (datos.partidosCompeticion ?? []).filter((p) => p.competicionId === partido.competicionId)
+  return { ...calcularAnalisisRival(partido, filas, partidosCompeticion, todosLosPartidos), valoracion: null, pocosDatos: false }
 }
