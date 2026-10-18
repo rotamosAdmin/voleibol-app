@@ -33,7 +33,7 @@ import { obtenerAnalisisRivalAction } from '@/lib/actions/analisisRival'
 // Pabellones, Operaciones, Estadísticas y Privacidad. Sin permiso = visible
 // para todo el que entra en /admin. `ocultarCon`: se oculta a quien tiene
 // ese otro permiso (ver TABS_MOBILE).
-type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Permiso; ocultarCon?: Permiso }
+type Enlace = { href: string; label: string; icon: React.ReactNode; permiso?: Permiso; ocultarCon?: Permiso; modal?: 'privacidad' }
 
 const ENLACES: Enlace[] = [
   { href: '/admin', label: 'Resumen', icon: <Home size={20} strokeWidth={1.75} />, permiso: 'gestionarDeportivo' },
@@ -51,7 +51,7 @@ const ENLACES: Enlace[] = [
   // Política de privacidad (feature #577): página pública fuera de este
   // layout (/privacidad). `FileText` y no `ShieldCheck`, que ya identifica
   // el bloque "Administración" de las fichas de persona.
-  { href: '/privacidad', label: 'Privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
+  { href: '/privacidad', label: 'Privacidad', modal: 'privacidad', icon: <FileText size={20} strokeWidth={1.75} /> },
 ]
 
 // Bloque "Administración" al pie del sidebar (feature #670, mockup

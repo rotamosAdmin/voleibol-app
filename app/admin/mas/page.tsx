@@ -3,6 +3,7 @@ import { CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, File
 import PageHeader from '@/components/ui/PageHeader'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
+import FilaPrivacidadMas from '@/components/ui/FilaPrivacidadMas'
 import { exigirPermiso, puede, type Permiso } from '@/lib/auth/permisos'
 
 // Solo los módulos reales de la app (mockup F056_Admin_Mobile_More.png
@@ -76,12 +77,6 @@ const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.
     descripcion: 'Tus datos de acceso: nombre, correo y contraseña',
     icon: <User size={20} strokeWidth={1.75} />,
   },
-  {
-    href: '/privacidad',
-    titulo: 'Privacidad',
-    descripcion: 'Política de privacidad del club',
-    icon: <FileText size={20} strokeWidth={1.75} />,
-  },
 ]
 
 /**
@@ -116,6 +111,9 @@ export default async function PaginaMas() {
             <ChevronRight size={18} className="shrink-0 text-club" aria-hidden="true" />
           </Link>
         ))}
+
+        {/* Feature #863: la política se abre en una modal, no en otra página. */}
+        <FilaPrivacidadMas icono={<FileText size={20} strokeWidth={1.75} />} />
 
         <FilaCerrarSesionMas />
       </div>

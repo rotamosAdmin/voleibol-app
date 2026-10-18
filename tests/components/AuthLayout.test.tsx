@@ -26,17 +26,19 @@ describe('AuthLayout', () => {
 
   // Feature #577 (art. 13 RGPD): se informa antes de tener cuenta, así que
   // las 4 pantallas previas al login enlazan la política.
-  it('enlaza la política de privacidad', () => {
+  // Feature #863: se abre en una modal, no en otra página.
+  it('ofrece la política de privacidad como botón que abre una modal', () => {
     render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
 
-    expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad')
+    expect(screen.getByRole('button', { name: 'Política de privacidad' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Política de privacidad' })).not.toBeInTheDocument()
   })
 
   // Feature #733: el nombre de la aplicación, discreto, junto a la política.
   it('muestra "Rotamos" en el pie, junto al enlace de privacidad', () => {
     render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
 
-    const pie = screen.getByRole('link', { name: 'Política de privacidad' }).closest('p')
+    const pie = screen.getByRole('button', { name: 'Política de privacidad' }).closest('p')
     expect(pie).toHaveTextContent('Política de privacidad · Rotamos')
     expect(pie).toHaveClass('text-text-secondary')
   })

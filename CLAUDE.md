@@ -501,6 +501,13 @@ del botón de una fila, nunca dentro (`actaUrl` de `PartidoCalendarioDeportista`
 la prop `onCambiarActa` de `SelectorOrganizadores` («Ofrece acta» con
 `Interruptor`).
 
+Y, desde la feature #863 (política de privacidad como modal):
+`BotonPrivacidad` + `ModalPrivacidad` (`components/ui/`) — botón que abre la
+política en un `Modal` `xl` con `X`, usado por `EnlacePrivacidad`,
+`FilaPrivacidadMas` y la prop `modal: "privacidad"` de los items de
+`AdminSidebar` y `BottomNav`; la ruta pública `GET /api/privacidad` carga el
+texto (no una Server Action: la web pública estática no las admite).
+
 Y, desde la feature #847 (pruebas, accesibilidad y responsive de
 Pabellones): sin componentes nuevos — solo tests; las canchas iniciales del
 alta de `PanelPabellon` se llaman «Cancha única» / «Cancha 1» / «Cancha 2».

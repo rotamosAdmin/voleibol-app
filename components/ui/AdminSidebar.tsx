@@ -3,12 +3,15 @@
 import { ReactNode } from 'react'
 import Link from 'next/link'
 import { useHrefActivo } from '@/lib/design/useHrefActivo'
+import BotonPrivacidad from '@/components/ui/BotonPrivacidad'
 
 type AdminSidebarItem = {
   href: string
   label: string
   /** Icono ya renderizado — mismo motivo que BottomNav (ver su comentario). */
   icon: ReactNode
+  /** Feature #863: en lugar de navegar a `href`, abre la política de privacidad en una modal. */
+  modal?: 'privacidad'
 }
 
 type AdminSidebarProps = {
@@ -48,18 +51,29 @@ export default function AdminSidebar({ items, seccion }: AdminSidebarProps) {
     <ul className="space-y-1">
       {elementos.map((item) => {
         const activo = item.href === hrefActivo
+        const contenido = (
+          <>
+            <span className="shrink-0">{item.icon}</span>
+            <span className="min-w-0 text-left leading-tight group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
+          </>
+        )
         return (
           <li key={item.href}>
-            <Link
-              href={item.href}
-              title={item.label}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-body ${
-                activo ? 'bg-club/10 text-club' : 'text-ink hover:bg-marfil'
-              }`}
-            >
-              <span className="shrink-0">{item.icon}</span>
-              <span className="min-w-0 leading-tight group-data-[colapsado=true]/sidebar:hidden">{item.label}</span>
-            </Link>
+            {item.modal === 'privacidad' ? (
+              <BotonPrivacidad title={item.label} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-body text-ink hover:bg-marfil">
+                {contenido}
+              </BotonPrivacidad>
+            ) : (
+              <Link
+                href={item.href}
+                title={item.label}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-body ${
+                  activo ? 'bg-club/10 text-club' : 'text-ink hover:bg-marfil'
+                }`}
+              >
+                {contenido}
+              </Link>
+            )}
           </li>
         )
       })}
