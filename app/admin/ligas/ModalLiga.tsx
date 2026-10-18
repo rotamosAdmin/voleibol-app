@@ -100,7 +100,7 @@ export default function ModalLiga({
   }
 
   return (
-    <Modal titulo={liga ? 'Editar liga' : 'Nueva liga'} onCerrar={onCerrar} ancho="md">
+    <Modal titulo={liga ? 'Editar liga' : 'Nueva liga'} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
       <form onSubmit={guardar} noValidate className="flex flex-col gap-6">
         <p className="text-sm font-body text-text-secondary">Los campos con * son obligatorios.</p>
         <BloqueImagenClub

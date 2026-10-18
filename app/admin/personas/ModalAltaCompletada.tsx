@@ -29,7 +29,7 @@ export default function ModalAltaCompletada({ alta, onCerrar }: { alta: AltaComp
   const conCuenta = alta.username !== null
 
   return (
-    <Modal titulo="Alta completada" onCerrar={onCerrar}>
+    <Modal titulo="Alta completada" onCerrar={onCerrar} conCerrar>
       <div className="flex flex-col gap-4">
         <p className="text-sm font-body text-ink">
           {alta.mensaje ?? (

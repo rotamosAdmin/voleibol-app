@@ -142,7 +142,7 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
   const avisoNombre = avisoNombreCortoNoEncaja(borrador.nombre, borrador.nombreCorto)
 
   return (
-    <Modal titulo="Datos del club" onCerrar={onCerrar} ancho="lg">
+    <Modal titulo="Datos del club" onCerrar={onCerrar} ancho="lg" conCerrar>
       <form onSubmit={aplicar} noValidate className="flex flex-col gap-6">
         <p className="text-sm font-body text-text-secondary">Los campos con * son obligatorios.</p>
         {SECCIONES.map((seccion) => (

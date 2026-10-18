@@ -45,7 +45,7 @@ export default function ModalContrasenaTemporal({ nombre, generar, onCerrar, onG
   }
 
   return (
-    <Modal titulo="Contraseña temporal" onCerrar={cerrar}>
+    <Modal titulo="Contraseña temporal" onCerrar={() => !generando && cerrar()} conCerrar>
       {contrasena ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm font-body text-text-secondary">

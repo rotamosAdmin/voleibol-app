@@ -28,7 +28,7 @@ export default function DetalleDiaSemanaModal({ dia, onCerrar }: { dia: DiaMiSem
   const activos = dia.eventos.filter((e) => !e.cancelado)
 
   return (
-    <Modal titulo={tituloDiaSemana(dia.fecha)} onCerrar={onCerrar} ancho="md">
+    <Modal titulo={tituloDiaSemana(dia.fecha)} onCerrar={onCerrar} ancho="md" conCerrar>
       {dia.eventos.length === 0 ? (
         <EmptyState
           compacta

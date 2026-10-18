@@ -272,7 +272,7 @@ describe('PersonasExplorer — fin del alta de un deportista', () => {
     expect(screen.getByText('ana.ruiz')).toBeInTheDocument()
     expect(screen.getByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
 
-    await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await usuario.click(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!)
     expect(screen.queryByRole('dialog', { name: 'Alta completada' })).not.toBeInTheDocument()
   })
 })

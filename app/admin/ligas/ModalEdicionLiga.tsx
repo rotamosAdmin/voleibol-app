@@ -104,7 +104,7 @@ export default function ModalEdicionLiga({
   const sinTemporadas = !edicion && disponibles.length === 0
 
   return (
-    <Modal titulo={edicion ? `Editar edición · ${edicion.temporadaNombre}` : `Nueva edición · ${liga.nombre}`} onCerrar={onCerrar} ancho="md">
+    <Modal titulo={edicion ? `Editar edición · ${edicion.temporadaNombre}` : `Nueva edición · ${liga.nombre}`} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
       <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
         {!edicion && (
           <FormField

@@ -177,7 +177,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
   }
 
   return (
-    <Modal titulo="Gestionar partido" onCerrar={onCerrar}>
+    <Modal titulo="Gestionar partido" onCerrar={onCerrar} conCerrar>
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />

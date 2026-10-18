@@ -126,7 +126,7 @@ export default function MisEquiposEntrenador({ equipos, equipoSeleccionadoId, on
       )}
 
       {listaAbierta && (
-        <Modal titulo="Mis equipos" onCerrar={() => setListaAbierta(false)} ancho="md">
+        <Modal titulo="Mis equipos" onCerrar={() => setListaAbierta(false)} ancho="md" conCerrar>
           <div className="flex max-h-96 flex-col gap-2 overflow-y-auto">
             {equipos.map((equipo) => (
               <FilaEquipo

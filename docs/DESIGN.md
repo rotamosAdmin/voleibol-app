@@ -291,6 +291,18 @@ móvil apenas queda fondo que pulsar. Quien lo usa deja `pr-8` en su primera
 fila. Primer uso: los detalles de partido (`DetallePartidoJugadoModal` y
 `DetalleProximoPartidoModal`, en móvil y escritorio); la `X` pasa por el
 mismo cierre que Escape o el fondo (con el aviso de respuesta sin guardar).
+Feature #782: la llevan ya todos los modales de la app con título —
+detalles de Deportista/Familia/Entrenador, acciones del Entrenador,
+Partidos, web pública, Operaciones, Personas, Temporadas, Ligas, Horarios,
+Pabellones y Ajustes (también Patrocinadores)—; con `titulo`, `Modal` deja `pr-8` al rótulo cuando
+hay `conCerrar`, y en los que ponen su propia cabecera o primera fila se
+deja `pr-8` ahí. La `X` pasa siempre por el mismo cierre que el botón
+«Cancelar»/«Volver»/«Cerrar» del modal (mismos avisos) y, si ese botón se
+deshabilita mientras guarda, el `onCerrar` que se pasa a `Modal` también
+ignora el cierre en ese estado (`() => !guardando && cerrar()`), de modo
+que la `X`, Escape y el fondo se comportan igual que «Cancelar». Solo
+quedan sin `conCerrar` los paneles con su propia `X` (`PanelFiltrosMovil`,
+`posicion="lateral"`).
 Prop `posicion="lateral"` y `pie` (feature #843, mockup
 `public/Mocks/venues/gestionPabellones_Desktop.png`): panel fijo a la derecha
 (396 px en desktop/tablet, a todo el ancho en móvil), bajo la cabecera verde, de

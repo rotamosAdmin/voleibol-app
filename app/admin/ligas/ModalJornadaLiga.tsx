@@ -144,7 +144,7 @@ export default function ModalJornadaLiga({
   const nCanchas = pabellon?.canchas.length ?? 2
 
   return (
-    <Modal titulo="Añadir jornada" onCerrar={onCerrar} ancho="xl">
+    <Modal titulo="Añadir jornada" onCerrar={() => !cargando && onCerrar()} ancho="xl" conCerrar>
       {partidos === null ? (
         <form
           onSubmit={(e) => {

@@ -30,7 +30,7 @@ export default function ModalElegirEquipos({ equipos, actual, onElegir, onCerrar
   const sinEquipos = modo === 'equipos' && ids.length === 0
 
   return (
-    <Modal titulo="¿Qué quieres consultar?" onCerrar={onCerrar} ancho="md">
+    <Modal titulo="¿Qué quieres consultar?" onCerrar={onCerrar} ancho="md" conCerrar>
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Equipos a consultar</legend>
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-4 py-3 hover:bg-marfil">

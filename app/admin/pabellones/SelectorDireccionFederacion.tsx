@@ -69,7 +69,7 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
   }
 
   return (
-    <Modal titulo="Importar dirección de un proveedor" onCerrar={onCerrar}>
+    <Modal titulo="Importar dirección de un proveedor" onCerrar={onCerrar} conCerrar>
       <div className="flex flex-col gap-3">
         <FormField label="Proveedor" htmlFor="selector-direccion-proveedor">
           <div className="flex gap-2">

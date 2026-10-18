@@ -275,7 +275,7 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
       ))}
 
       {modalTutorAbierto && (
-        <Modal titulo="Añadir tutor" onCerrar={() => setModalTutorAbierto(false)}>
+        <Modal titulo="Añadir tutor" onCerrar={() => setModalTutorAbierto(false)} conCerrar>
           <FormularioAnadirTutor
             familiaId={familia.id}
             personasVinculables={personasVinculables}
@@ -285,7 +285,7 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
       )}
 
       {fichando && (
-        <Modal titulo={`Fichar a ${fichando.nombre} como deportista`} onCerrar={() => setFichando(null)}>
+        <Modal titulo={`Fichar a ${fichando.nombre} como deportista`} onCerrar={() => setFichando(null)} conCerrar>
           <FormularioFicharDeportista
             personaId={fichando.personaId}
             equiposDisponibles={equiposDisponibles}

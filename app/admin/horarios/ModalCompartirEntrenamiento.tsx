@@ -20,7 +20,7 @@ export default function ModalCompartirEntrenamiento({
   onDecision: (compartir: boolean) => void
 }) {
   return (
-    <Modal titulo="La cancha ya está ocupada" onCerrar={() => onDecision(false)}>
+    <Modal titulo="La cancha ya está ocupada" onCerrar={() => onDecision(false)} conCerrar>
       <p className="text-sm font-body text-text-secondary">
         {propuesta.equipoNombre} ya entrena el {nombreDia(propuesta.diaSemana)} a las{' '}
         {propuesta.horaInicio.slice(0, 5)} en esta misma cancha. ¿Entrenan juntos? Cada equipo mantendrá su

@@ -78,7 +78,7 @@ export default function ModalParticipanteLiga({
   }
 
   return (
-    <Modal titulo={participante ? 'Editar equipo' : `Añadir equipo a ${club.nombre}`} onCerrar={onCerrar} ancho="md">
+    <Modal titulo={participante ? 'Editar equipo' : `Añadir equipo a ${club.nombre}`} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
       <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
         {club.propio ? (
           <FormField

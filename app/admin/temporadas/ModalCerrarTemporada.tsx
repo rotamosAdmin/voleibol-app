@@ -46,7 +46,7 @@ export default function ModalCerrarTemporada({
   }
 
   return (
-    <Modal titulo="Cerrar temporada" onCerrar={onCerrar}>
+    <Modal titulo="Cerrar temporada" onCerrar={() => !procesando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-3">
         <p className="text-sm font-body text-text-secondary">
           Vas a cerrar <strong className="text-ink">{temporadaNombre}</strong>. A partir de ahora quedará en

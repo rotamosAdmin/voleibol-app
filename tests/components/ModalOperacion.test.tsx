@@ -331,7 +331,7 @@ describe('ModalOperacion · solicitud de restablecimiento', () => {
 
     expect(generarContrasenaTemporalDesdeSolicitud).toHaveBeenCalledWith(OPERACION_RESTABLECIMIENTO.id)
     expect(await screen.findByTestId('contrasena-temporal')).toHaveTextContent('abcDEF234xyz')
-    await usuario.click(screen.getByRole('button', { name: 'Cerrar' }))
+    await usuario.click(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!)
     expect(onGuardado).toHaveBeenCalled()
   })
 

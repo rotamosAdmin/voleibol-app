@@ -136,7 +136,7 @@ export default function MenuPatrocinador({ nombre, esPrimero, esUltimo, ocupado,
       )}
 
       {confirmando && (
-        <Modal titulo="Eliminar patrocinador" onCerrar={() => !eliminando && setConfirmando(false)}>
+        <Modal titulo="Eliminar patrocinador" onCerrar={() => !eliminando && setConfirmando(false)} conCerrar>
           <div className="flex flex-col gap-4">
             <p className="text-sm font-body text-text-secondary">
               ¿Eliminar a <strong className="text-ink">{nombre}</strong>? Dejará de mostrarse en la aplicación y se borrará su

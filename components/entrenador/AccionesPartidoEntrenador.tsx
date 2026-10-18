@@ -169,7 +169,7 @@ export default function AccionesPartidoEntrenador({
       )}
 
       {mostrarReasignar && (
-        <Modal titulo={sustituido ? 'Cambiar sustitución' : 'Reasignar partido'} onCerrar={cerrarReasignar}>
+        <Modal titulo={sustituido ? 'Cambiar sustitución' : 'Reasignar partido'} onCerrar={cerrarReasignar} conCerrar>
           <div className="flex flex-col gap-3">
             <p className="font-body text-sm text-text-secondary">¿Quién va a llevar este partido?</p>
             <select
@@ -200,7 +200,7 @@ export default function AccionesPartidoEntrenador({
       )}
 
       {mostrarAplazamiento && (
-        <Modal titulo="Solicitar aplazamiento" onCerrar={cerrarAplazamiento}>
+        <Modal titulo="Solicitar aplazamiento" onCerrar={cerrarAplazamiento} conCerrar>
           <div className="flex flex-col gap-3">
             <FormField label="Motivo" htmlFor={`aplazamiento-motivo-${partidoId}`}>
               <textarea

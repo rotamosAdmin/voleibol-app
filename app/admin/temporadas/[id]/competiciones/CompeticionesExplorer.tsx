@@ -284,7 +284,7 @@ export default function CompeticionesExplorer({
       )}
 
       {modalAlta && (
-        <Modal titulo="Nueva competición" onCerrar={() => setModalAlta(false)} ancho="md">
+        <Modal titulo="Nueva competición" onCerrar={() => setModalAlta(false)} ancho="md" conCerrar>
           <FormularioCompeticion
             temporadaId={temporada.id}
             equipos={equipos}

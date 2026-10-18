@@ -482,7 +482,7 @@ export default function FichaDeportista({
       )}
 
       {modalEquipo === 'quitar' && equipoActual && (
-        <Modal titulo={`Quitar equipo — ${deportista.nombre}`} onCerrar={cerrarModalEquipo}>
+        <Modal titulo={`Quitar equipo — ${deportista.nombre}`} onCerrar={() => !quitando && cerrarModalEquipo()} conCerrar>
           <div className="flex flex-col gap-4">
             <p className="font-body text-sm text-ink">
               El alta en {equipoActual.nombre} se cerrará hoy y quedará en el historial. El deportista se quedará sin equipo en esta

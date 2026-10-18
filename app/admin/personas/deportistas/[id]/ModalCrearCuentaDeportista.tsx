@@ -53,7 +53,7 @@ export default function ModalCrearCuentaDeportista({
 
   if (cuentaSinEmail) {
     return (
-      <Modal titulo="Crear cuenta" onCerrar={onCreada}>
+      <Modal titulo="Crear cuenta" onCerrar={onCreada} conCerrar>
         <div className="flex flex-col gap-4">
           <p className="text-sm font-body text-text-secondary">{mensajeCuentaCreada(cuentaSinEmail.username, false)}</p>
           <ContrasenaTemporalGenerada contrasena={cuentaSinEmail.contrasena}>
@@ -67,7 +67,7 @@ export default function ModalCrearCuentaDeportista({
   }
 
   return (
-    <Modal titulo="Crear cuenta" onCerrar={onCerrar}>
+    <Modal titulo="Crear cuenta" onCerrar={onCerrar} conCerrar>
       <div className="flex flex-col gap-3">
         <CampoEmailCuenta idPrefix="cuenta-deportista" email={email} onCambiarEmail={setEmail} />
         {error && <p className="text-sm font-body text-danger">{error}</p>}

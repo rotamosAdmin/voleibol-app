@@ -123,7 +123,7 @@ export default function ModalPabellonLiga({
   const sinPabellonesClub = origen === 'club' && pabellonesClub.length === 0
 
   return (
-    <Modal titulo={pabellon ? 'Editar pabellón' : 'Añadir pabellón'} onCerrar={onCerrar} ancho="md">
+    <Modal titulo={pabellon ? 'Editar pabellón' : 'Añadir pabellón'} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
       <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
         {!pabellon && (
           <FormField label="Tipo de pabellón *" htmlFor="pabellon-origen">

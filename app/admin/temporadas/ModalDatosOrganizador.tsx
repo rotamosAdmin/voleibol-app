@@ -50,7 +50,7 @@ export default function ModalDatosOrganizador({
   }
 
   return (
-    <Modal titulo={`Datos del club en ${organizador.nombre}`} onCerrar={onCerrar}>
+    <Modal titulo={`Datos del club en ${organizador.nombre}`} onCerrar={onCerrar} conCerrar>
       <form onSubmit={aceptar} noValidate className="flex flex-col gap-4">
         {organizador.descripcion && <p className="font-body text-sm text-text-secondary">{organizador.descripcion}</p>}
 

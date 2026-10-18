@@ -65,7 +65,7 @@ export default function ModalSorteoLiga({
   }
 
   return (
-    <Modal titulo="Fijar sorteo" onCerrar={onCerrar}>
+    <Modal titulo="Fijar sorteo" onCerrar={() => !procesando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-4">
         <p className="font-body text-sm text-text-secondary">
           Estos equipos siguen empatados en la posición {posicion} tras todos los criterios. Ordénalos como haya salido el sorteo; se aplica mientras el empate sea

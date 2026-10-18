@@ -39,7 +39,7 @@ export default function FormularioCierre({ titulo, alConfirmar, onExito, onCerra
   }
 
   return (
-    <Modal titulo={titulo} onCerrar={onCerrar}>
+    <Modal titulo={titulo} onCerrar={onCerrar} conCerrar>
       <div className="space-y-3">
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">Motivo del cierre</label>

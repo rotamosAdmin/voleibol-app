@@ -51,7 +51,7 @@ export default function ModalActivarTemporada({
   }
 
   return (
-    <Modal titulo="Activar temporada" onCerrar={onCerrar}>
+    <Modal titulo="Activar temporada" onCerrar={() => !procesando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-3">
         {candidatas.length > 1 && (
           <FormField label="Temporada" htmlFor="activar-temporada">

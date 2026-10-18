@@ -67,7 +67,7 @@ export default function BotonDeshacerCuadrante({
       </button>
 
       {mostrarModal && (
-        <Modal titulo="Deshacer cancelación" onCerrar={cerrar}>
+        <Modal titulo="Deshacer cancelación" onCerrar={cerrar} conCerrar>
           <div className="flex flex-col gap-3">
             <p className="text-sm font-body text-text-secondary">
               {contexto.equipoNombre}

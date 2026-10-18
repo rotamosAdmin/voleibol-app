@@ -38,7 +38,7 @@ export default function ModalEntrenadorFusion({
   const rolDe = (id: string) => rolEntrenadorEquipo(id, equipo)
 
   return (
-    <Modal titulo="¿Quién lleva el entrenamiento fusionado?" onCerrar={() => onDecision(null)}>
+    <Modal titulo="¿Quién lleva el entrenamiento fusionado?" onCerrar={() => onDecision(null)} conCerrar>
       <p className="text-sm font-body text-text-secondary">
         Los dos horarios que se van a fusionar tienen un entrenador distinto. El total de balones de las dos
         pistas pasa a ser responsabilidad de una única persona — elige quién.

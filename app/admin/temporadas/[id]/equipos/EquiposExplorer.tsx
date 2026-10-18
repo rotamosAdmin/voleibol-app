@@ -58,6 +58,8 @@ export default function EquiposExplorer({
   const [borrando, setBorrando] = useState<EquipoTemporada | null>(null)
   const [errorBorrado, setErrorBorrado] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  // Feature #782: la `X` de «Nuevo/Editar equipo» no cierra mientras el formulario guarda (su «Cancelar» está deshabilitado).
+  const [guardandoEquipo, setGuardandoEquipo] = useState(false)
 
   const filas = filtrarEquipos(equipos, { busqueda, ...filtros })
   const hrefTemporada = `/admin/temporadas/${temporada.id}`
@@ -255,19 +257,19 @@ export default function EquiposExplorer({
       )}
 
       {modalAlta && (
-        <Modal titulo="Nuevo equipo" onCerrar={() => setModalAlta(false)} ancho="md">
-          <FormularioEquipo temporadaId={temporada.id} onGuardado={alGuardar} onCancelar={() => setModalAlta(false)} />
+        <Modal titulo="Nuevo equipo" onCerrar={() => !guardandoEquipo && setModalAlta(false)} ancho="md" conCerrar>
+          <FormularioEquipo temporadaId={temporada.id} onGuardado={alGuardar} onCancelar={() => setModalAlta(false)} onGuardando={setGuardandoEquipo} />
         </Modal>
       )}
 
       {editando && (
-        <Modal titulo="Editar equipo" onCerrar={() => setEditando(null)} ancho="md">
-          <FormularioEquipo temporadaId={temporada.id} equipo={editando} onGuardado={alGuardar} onCancelar={() => setEditando(null)} />
+        <Modal titulo="Editar equipo" onCerrar={() => !guardandoEquipo && setEditando(null)} ancho="md" conCerrar>
+          <FormularioEquipo temporadaId={temporada.id} equipo={editando} onGuardado={alGuardar} onCancelar={() => setEditando(null)} onGuardando={setGuardandoEquipo} />
         </Modal>
       )}
 
       {borrando && (
-        <Modal titulo="Borrar equipo" onCerrar={cerrarBorrado}>
+        <Modal titulo="Borrar equipo" onCerrar={() => !procesando && cerrarBorrado()} conCerrar>
           <div className="flex flex-col gap-4">
             <p className="font-body text-sm text-ink">
               ¿Borrar el equipo «{borrando.nombre}»? Esta acción no se puede deshacer.

@@ -45,7 +45,7 @@ describe('ModalAltaCompletada', () => {
     const onCerrar = vi.fn()
     render(<ModalAltaCompletada alta={BASE} onCerrar={onCerrar} />)
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Cerrar' }))
+    await userEvent.setup().click(screen.getAllByRole('button', { name: 'Cerrar' }).at(-1)!)
 
     expect(onCerrar).toHaveBeenCalled()
   })
