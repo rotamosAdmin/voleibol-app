@@ -1,5 +1,6 @@
 import type { TipoPabellon } from '@/lib/pabellones/tipos'
 import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
+import type { ItemChecklist } from '@/lib/pabellones/checklist'
 
 /** Cancha con lo que quedan de balones: lo calcula `page.tsx` (asignados − perdidos en entrenamientos y partidos). */
 export type CanchaPabellon = {
@@ -26,4 +27,6 @@ export type PabellonPantalla = {
   descripcion: string | null
   imagen_url: string | null
   canchas: CanchaPabellon[]
+  /** Feature #450: elementos de la checklist de cierre del pabellón. */
+  checklist: ItemChecklist[]
 }

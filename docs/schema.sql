@@ -2834,6 +2834,39 @@ CREATE TABLE IF NOT EXISTS "public"."catalogo_competiciones_proveedor" (
 ALTER TABLE "public"."catalogo_competiciones_proveedor" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."cierres_pabellon" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "pabellon_id" "uuid" NOT NULL,
+    "fecha" "date" NOT NULL,
+    "asignado_a" "uuid" NOT NULL,
+    "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
+    "completado_en" timestamp with time zone,
+    "completado_por" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "cierres_pabellon_completado_coherente" CHECK ((("estado" = 'pendiente'::"text") = ("completado_en" IS NULL))),
+    CONSTRAINT "cierres_pabellon_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'completado'::"text"])))
+);
+
+
+ALTER TABLE "public"."cierres_pabellon" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."cierres_pabellon_items" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "cierre_id" "uuid" NOT NULL,
+    "item_id" "uuid",
+    "texto" "text" NOT NULL,
+    "requiere_foto" boolean NOT NULL,
+    "orden" integer NOT NULL,
+    "foto_ruta" "text",
+    "foto_en" timestamp with time zone,
+    CONSTRAINT "cierres_pabellon_items_foto_coherente" CHECK ((("foto_ruta" IS NULL) = ("foto_en" IS NULL)))
+);
+
+
+ALTER TABLE "public"."cierres_pabellon_items" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."clasificaciones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "competicion_id" "uuid" NOT NULL,
@@ -3512,6 +3545,20 @@ CREATE TABLE IF NOT EXISTS "public"."operaciones" (
 ALTER TABLE "public"."operaciones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."pabellon_checklist_items" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "pabellon_id" "uuid" NOT NULL,
+    "texto" "text" NOT NULL,
+    "requiere_foto" boolean DEFAULT false NOT NULL,
+    "orden" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "pabellon_checklist_items_texto_longitud" CHECK ((("char_length"("btrim"("texto")) >= 1) AND ("char_length"("btrim"("texto")) <= 120)))
+);
+
+
+ALTER TABLE "public"."pabellon_checklist_items" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."pabellones" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "nombre" "text" NOT NULL,
@@ -3581,6 +3628,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "posicion_rival" integer,
     "canchas_manual" boolean DEFAULT false NOT NULL,
     "acta_url" "text",
+    "cierre_material_en" timestamp with time zone,
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
@@ -4020,6 +4068,21 @@ ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
 
 
 
+ALTER TABLE ONLY "public"."cierres_pabellon_items"
+    ADD CONSTRAINT "cierres_pabellon_items_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon"
+    ADD CONSTRAINT "cierres_pabellon_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon"
+    ADD CONSTRAINT "cierres_pabellon_un_cierre_por_dia" UNIQUE ("pabellon_id", "fecha");
+
+
+
 ALTER TABLE ONLY "public"."clasificaciones"
     ADD CONSTRAINT "clasificaciones_pkey" PRIMARY KEY ("id");
 
@@ -4265,6 +4328,11 @@ ALTER TABLE ONLY "public"."operaciones"
 
 
 
+ALTER TABLE ONLY "public"."pabellon_checklist_items"
+    ADD CONSTRAINT "pabellon_checklist_items_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."pabellones"
     ADD CONSTRAINT "pabellones_pkey" PRIMARY KEY ("id");
 
@@ -4379,6 +4447,14 @@ CREATE INDEX "auditoria_datos_personales_club_idx" ON "public"."auditoria_datos_
 
 
 CREATE INDEX "auditoria_datos_personales_persona_idx" ON "public"."auditoria_datos_personales" USING "btree" ("persona_id", "creado_en");
+
+
+
+CREATE INDEX "cierres_pabellon_asignado_pendiente_idx" ON "public"."cierres_pabellon" USING "btree" ("asignado_a") WHERE ("estado" = 'pendiente'::"text");
+
+
+
+CREATE INDEX "cierres_pabellon_items_cierre_id_idx" ON "public"."cierres_pabellon_items" USING "btree" ("cierre_id");
 
 
 
@@ -4630,6 +4706,10 @@ CREATE UNIQUE INDEX "liga_partidos_jornada_franja_cancha_key" ON "public"."liga_
 
 
 
+CREATE INDEX "pabellon_checklist_items_pabellon_id_idx" ON "public"."pabellon_checklist_items" USING "btree" ("pabellon_id", "orden");
+
+
+
 CREATE UNIQUE INDEX "partidos_competicion_external_id_unico" ON "public"."partidos" USING "btree" ("competicion_id", "external_id") WHERE ("external_id" IS NOT NULL);
 
 
@@ -4786,6 +4866,31 @@ ALTER TABLE ONLY "public"."canchas"
 
 ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
     ADD CONSTRAINT "catalogo_competiciones_proveedor_proveedor_id_fkey" FOREIGN KEY ("proveedor_id") REFERENCES "public"."proveedores_competicion"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon"
+    ADD CONSTRAINT "cierres_pabellon_asignado_a_fkey" FOREIGN KEY ("asignado_a") REFERENCES "public"."usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon"
+    ADD CONSTRAINT "cierres_pabellon_completado_por_fkey" FOREIGN KEY ("completado_por") REFERENCES "public"."usuarios"("id");
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon_items"
+    ADD CONSTRAINT "cierres_pabellon_items_cierre_id_fkey" FOREIGN KEY ("cierre_id") REFERENCES "public"."cierres_pabellon"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon_items"
+    ADD CONSTRAINT "cierres_pabellon_items_item_id_fkey" FOREIGN KEY ("item_id") REFERENCES "public"."pabellon_checklist_items"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."cierres_pabellon"
+    ADD CONSTRAINT "cierres_pabellon_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE CASCADE;
 
 
 
@@ -5309,6 +5414,11 @@ ALTER TABLE ONLY "public"."operaciones"
 
 
 
+ALTER TABLE ONLY "public"."pabellon_checklist_items"
+    ADD CONSTRAINT "pabellon_checklist_items_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."pabellones"
     ADD CONSTRAINT "pabellones_cerrado_por_fkey" FOREIGN KEY ("cerrado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
@@ -5450,6 +5560,14 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."catal
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."cierres_pabellon" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."cierres_pabellon_items" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."clasificaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -5583,6 +5701,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."mensa
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."operaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."pabellon_checklist_items" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -5760,6 +5882,14 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."catalogo_competiciones_pr
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."cierres_pabellon" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."cierres_pabellon_items" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."clasificaciones" TO "authenticated", "anon" USING (false);
 
 
@@ -5841,6 +5971,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_destinata
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."pabellon_checklist_items" TO "authenticated", "anon" USING (false);
 
 
 
@@ -6010,6 +6144,12 @@ ALTER TABLE "public"."canchas_balones" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."catalogo_competiciones_proveedor" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."cierres_pabellon" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."cierres_pabellon_items" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."clasificaciones" ENABLE ROW LEVEL SECURITY;
 
 
@@ -6125,6 +6265,9 @@ ALTER TABLE "public"."mensajes_equipo_lecturas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."operaciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."pabellon_checklist_items" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."pabellones" ENABLE ROW LEVEL SECURITY;
@@ -6627,6 +6770,16 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."catalogo_competiciones_prov
 
 
 
+GRANT ALL ON TABLE "public"."cierres_pabellon" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."cierres_pabellon" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."cierres_pabellon_items" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."cierres_pabellon_items" TO "app_voleibol";
+
+
+
 GRANT ALL ON TABLE "public"."clasificaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."clasificaciones" TO "app_voleibol";
 
@@ -6823,6 +6976,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo_lecturas" T
 
 GRANT ALL ON TABLE "public"."operaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."operaciones" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."pabellon_checklist_items" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."pabellon_checklist_items" TO "app_voleibol";
 
 
 

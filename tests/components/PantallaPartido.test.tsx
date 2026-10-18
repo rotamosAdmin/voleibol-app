@@ -9,6 +9,7 @@ import {
   reasignarPartido,
 } from '@/app/entrenador/partido/[id]/actions'
 import { crearSolicitud } from '@/lib/operaciones/crearSolicitud'
+import { cargarChecklistCierre, cerrarPartidoMaterial } from '@/app/entrenador/cierre-pabellon/actions'
 
 // Detalle de partido del entrenador (issue #347; rediseñado en la feature
 // #587): cabecera igual que el detalle de Deportista, quién lo lleva,
@@ -27,6 +28,14 @@ vi.mock('@/app/entrenador/partido/[id]/actions', () => ({
   actualizarBalonesEntregados: vi.fn(),
   actualizarDevolucionBalones: vi.fn(),
   reasignarPartido: vi.fn(),
+}))
+
+vi.mock('@/app/entrenador/cierre-pabellon/actions', () => ({
+  cerrarPartidoMaterial: vi.fn(),
+  cargarChecklistCierre: vi.fn(),
+  completarChecklistCierre: vi.fn(),
+  reasignarChecklistCierre: vi.fn(),
+  subirFotoChecklist: vi.fn(),
 }))
 
 vi.mock('@/lib/operaciones/crearSolicitud', () => ({
@@ -52,6 +61,7 @@ function partidoBase(overrides: Overrides = {}) {
     balonesEntregados: 3 as number | null,
     todosDevueltos: true,
     balonesNoDevueltos: 0,
+    cierreMaterial: false,
     balonesPabellon: 40 as number | null,
     entrenadorAsignadoId: PRINCIPAL as string | null,
     entrenadorAsignadoNombre: 'Ana Principal' as string | null,
@@ -104,6 +114,8 @@ beforeEach(() => {
   vi.mocked(actualizarDevolucionBalones).mockReset().mockResolvedValue({ ok: true })
   vi.mocked(reasignarPartido).mockReset().mockResolvedValue({ ok: true })
   vi.mocked(crearSolicitud).mockReset().mockResolvedValue({ ok: true })
+  vi.mocked(cerrarPartidoMaterial).mockReset().mockResolvedValue({ ok: true })
+  vi.mocked(cargarChecklistCierre).mockReset()
 })
 
 describe('PantallaPartido', () => {
@@ -295,5 +307,54 @@ describe('PantallaPartido', () => {
 
     renderPantalla({ estado: 'cancelado' })
     expect(screen.queryByRole('link', { name: 'Ver en Google Maps' })).not.toBeInTheDocument()
+  })
+})
+
+// Feature #450: «Finalizar partido» cierra el partido para la gestión del
+// material, distinto de que la federación lo dé por finalizado.
+describe('PantallaPartido · Finalizar partido (feature #450)', () => {
+  it('cierra el partido para el material y deja el botón deshabilitado', async () => {
+    const usuario = userEvent.setup()
+    renderPantalla()
+
+    await usuario.click(screen.getByRole('button', { name: 'Finalizar partido' }))
+
+    await waitFor(() => expect(cerrarPartidoMaterial).toHaveBeenCalledWith('p1'))
+    expect(await screen.findByRole('button', { name: 'Partido finalizado' })).toBeDisabled()
+  })
+
+  it('un partido que la federación da por finalizado sigue ofreciendo cerrarlo para el material', () => {
+    renderPantalla({ estado: 'finalizado' })
+    expect(screen.getByRole('button', { name: 'Finalizar partido' })).toBeEnabled()
+  })
+
+  it('un partido ya cerrado para el material llega con el botón deshabilitado', () => {
+    renderPantalla({ cierreMaterial: true })
+    expect(screen.getByRole('button', { name: 'Partido finalizado' })).toBeDisabled()
+  })
+
+  it('si es lo último del día en un pabellón con checklist, la abre en vez de cerrar', async () => {
+    vi.mocked(cerrarPartidoMaterial).mockResolvedValue({ ok: false, error: 'Completa la checklist', requiereChecklist: true })
+    vi.mocked(cargarChecklistCierre).mockResolvedValue({
+      ok: true,
+      pabellonId: 'pab',
+      pabellonNombre: 'Benlliure',
+      fecha: '2026-11-15',
+      items: [{ id: 'i1', texto: 'Puerta cerrada', requiereFoto: false, orden: 1 }],
+      companeros: [],
+    })
+    const usuario = userEvent.setup()
+    renderPantalla()
+
+    await usuario.click(screen.getByRole('button', { name: 'Finalizar partido' }))
+
+    expect(await screen.findByText('Checklist de cierre')).toBeInTheDocument()
+    expect(cargarChecklistCierre).toHaveBeenCalledWith({ tipo: 'partido', id: 'p1' })
+    expect(screen.getByRole('button', { name: 'Finalizar partido' })).toBeEnabled()
+  })
+
+  it('un visitante no gestiona material: no hay botón', () => {
+    renderPantalla({ esLocal: false, balonesEntregados: null, balonesPabellon: null, todosDevueltos: null })
+    expect(screen.queryByRole('button', { name: 'Finalizar partido' })).not.toBeInTheDocument()
   })
 })

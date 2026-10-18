@@ -28,6 +28,7 @@ import { faltantesDeCancha, resumenFaltantesPabellon } from '@/lib/pabellones/fa
 import { MAX_DESCRIPCION_PABELLON, TIPOS_PABELLON, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 import { reducirImagenClub } from '@/lib/reducirImagenClub'
 import { actualizarPabellon, cambiarImagenPabellon, crearPabellon, type ProveedorFederacionOpcion } from './actions'
+import ChecklistPabellon from './ChecklistPabellon'
 import CamposBalones, { balonesDeTextos, type TextosBalones } from './CamposBalones'
 import FilaCancha from './FilaCancha'
 import FormularioCancha from './FormularioCancha'
@@ -528,6 +529,8 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
               )}
             </section>
           )}
+
+          {!creando && <ChecklistPabellon pabellonId={pabellon.id} pabellonNombre={pabellon.nombre} items={pabellon.checklist} soloLectura={soloLectura || soloBalones} />}
         </div>
       </Modal>
 

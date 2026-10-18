@@ -20,6 +20,8 @@ import BloqueEquiposEntrenador from '@/components/entrenador/BloqueEquiposEntren
 import ProximosPartidosEntrenador from '@/components/entrenador/ProximosPartidosEntrenador'
 import UltimosResultadosEntrenador from '@/components/entrenador/UltimosResultadosEntrenador'
 import MiSemanaEntrenador from '@/components/entrenador/MiSemanaEntrenador'
+import AvisoCierresPendientes from '@/components/pabellones/AvisoCierresPendientes'
+import { cierresPendientesDeUsuario } from '@/lib/pabellones/cierrePabellon'
 import BotonDeshacerCancelacion from './BotonDeshacerCancelacion'
 import BotonCancelarCuadrante from './cuadrante/BotonCancelarCuadrante'
 import {
@@ -106,11 +108,13 @@ export default async function PaginaEntrenador({
   // Issue #508: entrenamientos + partidos de hoy y sesiones "como segundo
   // entrenador" vienen del bundle del dashboard (`eventosHoy`). El
   // comunicado queda fuera de ese bundle (ver `obtenerDashboardEntrenador`).
-  const [dashboard, equiposMensaje, comunicados, temporadaNombre] = await Promise.all([
+  const [dashboard, equiposMensaje, comunicados, temporadaNombre, cierresPendientes] = await Promise.all([
     obtenerDashboardEntrenador(usuarioId),
     obtenerEquiposEntrenador(usuarioId),
     obtenerComunicadosVigentesEntrenador(usuarioId),
     obtenerNombreTemporadaActiva(usuarioId),
+    // Feature #450: checklists de cierre de pabellón que tiene pendientes.
+    conTransaccion((client) => cierresPendientesDeUsuario(client, usuarioId), usuarioId),
   ])
   const {
     sesiones,
@@ -418,6 +422,8 @@ export default async function PaginaEntrenador({
           </div>
         }
       />
+
+      <AvisoCierresPendientes cierres={cierresPendientes} />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">

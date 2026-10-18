@@ -4,8 +4,11 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { referenciaDeSesion, requiereChecklist } from '@/lib/pabellones/cierrePabellon'
 
-export type ResultadoSesion = { ok: true } | { ok: false; error: string }
+// `requiereChecklist` (feature #450): era la última actividad del día en un
+// pabellón con checklist de cierre, así que no se finaliza hasta completarla.
+export type ResultadoSesion = { ok: true } | { ok: false; error: string; requiereChecklist?: true }
 
 export type ContextoEmailSesion = {
   equipoNombre: string
@@ -229,8 +232,14 @@ export async function finalizarSesion(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    const autorizado = await conTransaccion(async (client) => {
-      if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return false
+    const resultado = await conTransaccion(async (client) => {
+      if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return 'sin-permiso' as const
+
+      const ref = await referenciaDeSesion(client, sesionId)
+      if (ref) {
+        const sesionIds = [sesionId, ...(sesionParejaId ? [sesionParejaId] : [])]
+        if ((await requiereChecklist(client, ref, { sesionIds })).requiere) return 'checklist' as const
+      }
 
       await client.query("update sesiones set estado = 'finalizada', observaciones = $2 where id = $1", [
         sesionId,
@@ -242,10 +251,13 @@ export async function finalizarSesion(
           comentario,
         ])
       }
-      return true
+      return 'ok' as const
     }, usuarioId)
 
-    if (!autorizado) return { ok: false, error: 'No tienes permiso sobre esta sesión' }
+    if (resultado === 'sin-permiso') return { ok: false, error: 'No tienes permiso sobre esta sesión' }
+    if (resultado === 'checklist') {
+      return { ok: false, error: 'Completa la checklist del pabellón para finalizar.', requiereChecklist: true }
+    }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido finalizar: ' + (error as Error).message }

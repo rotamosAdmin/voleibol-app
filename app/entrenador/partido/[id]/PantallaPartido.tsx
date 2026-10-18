@@ -3,13 +3,16 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Square } from 'lucide-react'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import CabeceraDetallePartido, { type PartidoCabeceraDetalle } from '@/components/deportista/CabeceraDetallePartido'
 import StatusBadge from '@/components/ui/StatusBadge'
 import CounterField from '@/components/ui/CounterField'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
 import AccionesPartidoEntrenador, { type ReasignacionPartido } from '@/components/entrenador/AccionesPartidoEntrenador'
 import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
+import { cerrarPartidoMaterial } from '@/app/entrenador/cierre-pabellon/actions'
 import { actualizarBalonesEntregados, actualizarDevolucionBalones } from './actions'
 
 type Partido = {
@@ -19,6 +22,8 @@ type Partido = {
   balonesEntregados: number | null
   todosDevueltos: boolean | null
   balonesNoDevueltos: number
+  /** Feature #450: el entrenador ya lo ha cerrado para la gestión del material (`cierre_material_en`), distinto de que la federación lo dé por finalizado. */
+  cierreMaterial: boolean
   /** Feature #587: balones disponibles en todo el pabellón (`balones_disponibles_pabellon()`) — valor de "Balones entregados" mientras nadie lo toque. `null` si es visitante. */
   balonesPabellon: number | null
   entrenadorAsignadoId: string | null
@@ -62,6 +67,9 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
   const [todosDevueltos, setTodosDevueltos] = useState(partido.todosDevueltos ?? true)
   const [balonesNoDevueltos, setBalonesNoDevueltos] = useState(partido.balonesNoDevueltos)
   const [error, setError] = useState<string | null>(null)
+  const [cerradoMaterial, setCerradoMaterial] = useState(partido.cierreMaterial)
+  const [cerrando, setCerrando] = useState(false)
+  const [mostrarChecklist, setMostrarChecklist] = useState(false)
 
   // --- Reasignación ---
   const [entrenadorRealId, setEntrenadorRealId] = useState(partido.entrenadorRealId)
@@ -90,6 +98,29 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
       if (!resultado.ok) setError(resultado.error)
       else setError(null)
     })
+  }
+
+  // Feature #450: «Finalizar partido» cierra el partido para el material. Si
+  // es lo último del día en un pabellón con checklist, la pide antes.
+  async function finalizarPartido() {
+    setCerrando(true)
+    setError(null)
+    const resultado = await cerrarPartidoMaterial(partido.id)
+    setCerrando(false)
+    if (resultado.ok) {
+      setCerradoMaterial(true)
+      router.refresh()
+    } else if (resultado.requiereChecklist) {
+      setMostrarChecklist(true)
+    } else {
+      setError(resultado.error)
+    }
+  }
+
+  function alCerrarConChecklist() {
+    setMostrarChecklist(false)
+    setCerradoMaterial(true)
+    router.refresh()
   }
 
   function cambiarBalonesNoDevueltos(delta: number) {
@@ -188,6 +219,16 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
                 />
                 Todos los balones han sido devueltos
               </label>
+
+              <PrimaryButton
+                type="button"
+                onClick={finalizarPartido}
+                disabled={cerradoMaterial || cerrando || balonesBloqueados}
+                className="mt-6 flex w-full items-center justify-center gap-2"
+              >
+                <Square size={18} className="fill-current" aria-hidden="true" />
+                {cerradoMaterial ? 'Partido finalizado' : cerrando ? 'Guardando…' : 'Finalizar partido'}
+              </PrimaryButton>
             </>
           )}
 
@@ -205,6 +246,15 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
             onAplazamientoSolicitado={() => setEstado('solicitud_aplazamiento')}
           />
         </div>
+
+        {mostrarChecklist && (
+          <ChecklistCierreModal
+            objetivo={{ tipo: 'partido', id: partido.id }}
+            onCerrar={() => setMostrarChecklist(false)}
+            onCompletado={alCerrarConChecklist}
+            onReasignado={alCerrarConChecklist}
+          />
+        )}
       </div>
     </div>
   )

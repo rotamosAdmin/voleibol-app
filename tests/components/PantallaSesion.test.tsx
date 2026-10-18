@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PantallaSesion from '@/app/entrenador/sesion/[id]/PantallaSesion'
+import { cargarChecklistCierre } from '@/app/entrenador/cierre-pabellon/actions'
 import {
   actualizarBalonesRecibidos,
   actualizarBalonesPerdidos,
@@ -36,6 +37,13 @@ vi.mock('@/app/entrenador/sesion/[id]/actions', () => ({
   cancelarEntrenamientoSesion: vi.fn(),
   deshacerCancelacionSesion: vi.fn(),
   finalizarSesion: vi.fn(),
+}))
+
+vi.mock('@/app/entrenador/cierre-pabellon/actions', () => ({
+  cargarChecklistCierre: vi.fn(),
+  completarChecklistCierre: vi.fn(),
+  reasignarChecklistCierre: vi.fn(),
+  subirFotoChecklist: vi.fn(),
 }))
 
 const ENTRENADORES = [
@@ -366,5 +374,28 @@ describe('PantallaSesion — entrenamiento fusionado (issue #261)', () => {
 
     await waitFor(() => expect(screen.getByText('Cancelado')).toBeInTheDocument())
     expect(cancelarEntrenamientoSesion).toHaveBeenCalledWith('s1', 'faltan_jugadores', CONTEXTO_ESPERADO, 's2')
+  })
+
+  // Feature #450: la última sesión del día en un pabellón con checklist de
+  // cierre no se finaliza hasta completarla.
+  it('finalizar entrenamiento: si el servidor pide la checklist, la abre y no navega', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(finalizarSesion).mockResolvedValue({ ok: false, error: 'Completa la checklist', requiereChecklist: true })
+    vi.mocked(cargarChecklistCierre).mockResolvedValue({
+      ok: true,
+      pabellonId: 'pab',
+      pabellonNombre: 'Benlliure',
+      fecha: '2026-09-06',
+      items: [{ id: 'i1', texto: 'Puerta cerrada', requiereFoto: false, orden: 1 }],
+      companeros: [],
+    })
+    renderPantalla({ sesion: sesionBase({ estado: 'en_curso', sesion_pareja_id: 's2' }) })
+
+    await usuario.click(screen.getByRole('button', { name: /Finalizar entrenamiento/ }))
+
+    expect(await screen.findByText('Checklist de cierre')).toBeInTheDocument()
+    expect(cargarChecklistCierre).toHaveBeenCalledWith({ tipo: 'sesion', id: 's1', sesionParejaId: 's2', comentario: null })
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(screen.queryByText('Completa la checklist')).not.toBeInTheDocument()
   })
 })
