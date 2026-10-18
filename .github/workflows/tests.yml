@@ -235,6 +235,26 @@ jobs:
         # la cuota asociada al token en vez de la cuota anónima compartida.
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
+      - name: Versión de Supabase para la caché de imágenes
+        # `npx supabase` usa la versión de package.json (no la de
+        # setup-cli): la clave de la caché sigue a esa.
+        id: version-supabase
+        run: echo "version=$(npx supabase --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Restaurar las imágenes de Supabase
+        # Evita descargar ~9 imágenes en cada ejecución (2m25s de arranque
+        # y los "toomanyrequests" de ghcr.io). Si no hay caché, se guardan
+        # al final del job (paso posterior automático de actions/cache).
+        id: cache-imagenes
+        uses: actions/cache@v4
+        with:
+          path: ~/supabase-imagenes.tar
+          key: supabase-imagenes-${{ steps.version-supabase.outputs.version }}-${{ runner.os }}
+
+      - name: Cargar las imágenes en Docker
+        if: steps.cache-imagenes.outputs.cache-hit == 'true'
+        run: docker load -i ~/supabase-imagenes.tar
+
       - name: Levantar Supabase local
         # Excluye servicios que la suite de tests no ejercita.
         #
@@ -253,7 +273,7 @@ jobs:
         # intermitente, no una caída — reintentar tras una pausa basta.
         run: |
           for intento in 1 2 3 4 5; do
-            if npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector; then
+            if npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta; then
               exit 0
             fi
             echo "Intento $intento/5 falló al levantar Supabase (probable throttling de ghcr.io)."
@@ -262,6 +282,10 @@ jobs:
           done
           echo "::error::No se pudo levantar Supabase local tras 5 intentos."
           exit 1
+
+      - name: Guardar las imágenes de Supabase para la caché
+        if: steps.cache-imagenes.outputs.cache-hit != 'true'
+        run: docker save -o ~/supabase-imagenes.tar $(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'supabase/')
 
       - name: Aplicar migraciones de node-pg-migrate
         # supabase start solo reproduce supabase/migrations/*.
